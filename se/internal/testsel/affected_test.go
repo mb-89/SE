@@ -1,0 +1,330 @@
+package testsel
+
+import (
+	"encoding/json"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"se/internal/checks"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/git"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+)
+
+// The element tests of CK3.1 (ch7/i2/packages/CK3.1.md, "Tests").
+
+// goPasses answers each `go test -json` with a pass for each test of -run in each package, except the tests in
+// fail ("<import path>.<test>"), and records each run.
+func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string) sio.Result {
+	return func(args []string, _ string) sio.Result {
+		*runs = append(*runs, strings.Join(args, " "))
+		var names, pkgs []string
+		for i := 3; i < len(args); i++ {
+			if args[i] == "-run" && i+1 < len(args) {
+				names = strings.Split(strings.Trim(args[i+1], "^()$"), "|")
+				i++
+				continue
+			}
+			pkgs = append(pkgs, args[i])
+		}
+		var out strings.Builder
+		for _, p := range pkgs {
+			for _, n := range names {
+				action := "pass"
+				if fail[p+"."+n] {
+					action = "fail"
+				}
+				out.WriteString(`{"Action":"` + action + `","Package":"` + p + `","Test":"` + n + `"}` + "\n")
+			}
+		}
+		return sio.Result{Stdout: out.String()}
+	}
+}
+
+// S-1 (the card, F29.a): after a one-file change, asking for all tests runs the tests of the packages that build
+// from the file, not the module; each other test is named with its reason.
+func TestOneFileChangeRunsSmallSubset(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	if err != nil || o.Selected != 1 || o.Total != 3 || len(runs) != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
+		t.Fatalf("%+v %v %q", o, err, runs)
+	}
+	want := map[string]string{"a/a_test.go::TestA": ReasonNotTouched, "a/a_test.go::TestA2": ReasonNotTouched}
+	if !mapsEqual(o.Left, want) {
+		t.Errorf("left %v, want %v", o.Left, want)
+	}
+	a := Test(x, []string{"--all"}, nil)
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "2 not run: "+ReasonNotTouched) {
+		t.Errorf("se test --all: %+v", a)
+	}
+}
+
+// S-2 (the card, F29.a): a direct test command of the agent is refused and names se test; the PS3.1 entry of the
+// guard loads and matches the same commands.
+func TestDirectTestCommandRefused(t *testing.T) {
+	x, _, _, _ := goWorld(t)
+	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		a := checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})
+		if a.Kind != cli.Refusal || a.Note.Remedy != "se test" || !strings.Contains(a.Note.Cause, "outside SE's test tool") {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+	b, err := os.ReadFile("../../process/guards/programs.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l struct {
+		Format, Module string
+		Entries        []struct{ Guard, Match, Cause, Expectation, Remedy string }
+	}
+	if err := yaml.Unmarshal(b, &l); err != nil || l.Format != "blocklist/2" || l.Module != "programs" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	var matches []string
+	for _, e := range l.Entries {
+		if e.Guard != "tests.direct" || e.Remedy != "se test" || e.Cause == "" || e.Expectation == "" {
+			t.Errorf("entry %+v", e)
+		}
+		matches = append(matches, e.Match)
+	}
+	if !slices.Equal(matches, []string{"go test", "pytest", "npx jest"}) {
+		t.Errorf("matches %q", matches)
+	}
+}
+
+// S-3 (F29.b): a change of unclear reach, go.mod, touches every test of its module.
+func TestUnclearReachRunsModule(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"go.mod"}, "t1")
+	if err != nil || o.Selected != 3 || len(o.Left) != 0 || runs[0] != "test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b" {
+		t.Fatalf("%+v %v %q", o, err, runs)
+	}
+}
+
+// S-4 (F29.b): a change that no package builds from touches no test: nothing runs.
+func TestDocChangeRunsNone(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"README.md", "c/notes.txt"}, "t1")
+	if err != nil || o.Selected != 0 || len(runs) != 0 {
+		t.Fatalf("%+v %v %q", o, err, runs)
+	}
+}
+
+// S-5 (S4): a test that passed before on the same inputs does not run again; a changed input runs it.
+func TestPassedOnSameInputsReused(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 1 {
+		t.Fatalf("first: %+v %v", o, err)
+	}
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
+	if err != nil || o.Selected != 0 || len(runs) != 1 || o.Left["b/b_test.go::TestB"] != ReasonPassed {
+		t.Fatalf("second: %+v %v %q", o, err, runs)
+	}
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
+	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || o.Selected != 1 || len(runs) != 2 {
+		t.Fatalf("changed: %+v %v %q", o, err, runs)
+	}
+}
+
+// S-7 (bless change 2): a test runs only when it is asked AND touched.
+func TestAskAndTouched(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	// c touches b only. Asked for a: a is not touched, b is not asked; nothing runs.
+	o, err := SelectAsk(x, Ask{Names: []string{"a"}}, "HEAD", []string{"c/c.go"}, "t1")
+	want := map[string]string{"a/a_test.go::TestA": ReasonNotTouched, "a/a_test.go::TestA2": ReasonNotTouched,
+		"b/b_test.go::TestB": ReasonNotAsked}
+	if err != nil || o.Selected != 0 || len(runs) != 0 || !mapsEqual(o.Left, want) {
+		t.Fatalf("asked a: %+v %v %q", o, err, runs)
+	}
+	// Asked for the touched test by its id: it runs.
+	o, err = SelectAsk(x, Ask{Names: []string{"b/b_test.go::TestB"}}, "HEAD", []string{"c/c.go"}, "t2")
+	if err != nil || o.Selected != 1 || len(runs) != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
+		t.Fatalf("asked TestB: %+v %v %q", o, err, runs)
+	}
+	// go.mod touches all; asked for one test file: only its tests run.
+	o, err = SelectAsk(x, Ask{Names: []string{"a/a_test.go"}}, "HEAD", []string{"go.mod"}, "t3")
+	if err != nil || o.Selected != 2 || runs[1] != "test -json -count=1 -run ^(TestA|TestA2)$ m/a" ||
+		o.Left["b/b_test.go::TestB"] != ReasonNotAsked {
+		t.Fatalf("asked a/a_test.go: %+v %v %q", o, err, runs)
+	}
+	// The CLI takes names: se test <name>...
+	if a := Test(x, []string{"b/"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "asked: b/") {
+		t.Errorf("se test b/: %+v", a)
+	}
+}
+
+// S-7 for pytest and Jest: the names of the ask narrow their own selection; an ask that names nothing of the
+// language does not start its runner.
+func TestAskNarrowsOtherRunners(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	p.Teach("pytest --testmon -q -rA tests/test_y.py::test_f src", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
+	p.Teach("jest --ci --json --passWithNoTests --changedSince=HEAD src", sio.Result{Stdout: `{"numTotalTests": 0, "testResults": []}`})
+	p.Teach("jest --ci --json --passWithNoTests --changedSince=HEAD src/a.test.js", sio.Result{Stdout: `{"numTotalTests": 0, "testResults": []}`})
+	ask := Ask{Names: []string{"tests/test_y.py::test_f", "src", "a/a_test.go"}} // a folder goes to every runner
+	if r, err := pyTests(x, selection{ask: ask}); err != nil || len(r.tests) != 1 {
+		t.Errorf("pytest: %+v %v", r, err)
+	}
+	if _, err := jestTests(x, selection{ask: ask, base: "HEAD"}); err != nil {
+		t.Errorf("jest: %v", err)
+	}
+	if _, err := jestTests(x, selection{ask: Ask{Names: []string{"src/a.test.js::a adds"}}, base: "HEAD"}); err != nil {
+		t.Errorf("jest file: %v", err)
+	}
+	if r, err := pyTests(x, selection{ask: Ask{Names: []string{"a/a_test.go"}}}); err != nil || r.total != 0 {
+		t.Errorf("pytest not asked: %+v %v", r, err)
+	}
+}
+
+// Choose is the rule alone: ask AND touched, then the filter; each test not run has one reason.
+func TestChoose(t *testing.T) {
+	known := []string{"x/x_test.go::TestX", "x/y_test.go::TestY", "z/z_test.go::TestZ", "w/w_test.go::TestW"}
+	touched := func(id string) bool { return !strings.HasPrefix(id, "z/") }
+	filter := func(id string) string {
+		if strings.HasSuffix(id, "TestY") {
+			return ReasonSuiteOnly
+		}
+		return ""
+	}
+	c := Choose(Ask{Names: []string{"x", "z/z_test.go"}}, known, touched, filter)
+	want := map[string]string{"x/y_test.go::TestY": ReasonSuiteOnly, "z/z_test.go::TestZ": ReasonNotTouched,
+		"w/w_test.go::TestW": ReasonNotAsked}
+	if !slices.Equal(c.Run, []string{"x/x_test.go::TestX"}) || !mapsEqual(c.Left, want) {
+		t.Errorf("%+v", c)
+	}
+	c = Choose(AskAll(), known, touched, nil)
+	if !slices.Equal(c.Run, []string{"x/x_test.go::TestX", "x/y_test.go::TestY", "w/w_test.go::TestW"}) ||
+		c.Left["z/z_test.go::TestZ"] != ReasonNotTouched {
+		t.Errorf("all: %+v", c)
+	}
+	for _, tc := range []struct {
+		name, id string
+		want     bool
+	}{{"x", "x/x_test.go::TestX", true}, {"x/", "x/x_test.go::TestX", true}, {"x", "xy/x_test.go::TestX", false},
+		{"x/x_test.go", "x/x_test.go::TestX", true}, {"x/x_test.go::TestX", "x/x_test.go::TestX2", false}, {".", "x/x_test.go::TestX", true}} {
+		if got := (Ask{Names: []string{tc.name}}).Wants(tc.id); got != tc.want {
+			t.Errorf("%q wants %q: %v", tc.name, tc.id, got)
+		}
+	}
+}
+
+// contractWorld is a module m with package c, whose contract suite c/contract_test.go is c's module suite in
+// modules.toml, and package b, whose test builds from c.
+func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	for p, s := range map[string]string{
+		"se.toml": "format = \"settings/1\"\n", "go.mod": "module m\n\ngo 1.24\n",
+		"modules.toml": "format = \"modules/1\"\n\n[[module]]\nname = \"c\"\nfolder = \"c/\"\nsuite = \"c/contract_test.go\"\n",
+		"c/c.go":       "package c\n", "c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) {}\n",
+		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+	} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	g := git.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["contract_test.go"]}
+{"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
+{"ImportPath": "m/c.test", "Dir": "/tmp/go-build", "Deps": ["m/c [m/c.test]", "testing"]}
+{"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
+`})
+	x := sio.IO{Files: tree, Git: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+		Harness: harness.NewFake(nil)}
+	return x, tree, p
+}
+
+// S-8 (DEC-8g, bless change 1): the ripple stops at a passing contract. A change in c runs c's contract suite
+// first; b passed before and builds from c only through the contract, so b does not run while the suite passes.
+// A failing suite lets the ripple through: b runs.
+func TestRippleStopsAtPassingContract(t *testing.T) {
+	x, tree, p := contractWorld(t)
+	var runs []string
+	fail := map[string]bool{}
+	p.TeachProgram("go", goPasses(&runs, fail))
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	if err != nil || o.Passed != 2 || !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestContract)$ m/c",
+		"test -json -count=1 -run ^(TestB)$ m/b"}) {
+		t.Fatalf("first: %+v %v %q", o, err, runs)
+	}
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
+	if err != nil || o.Passed != 1 || len(runs) != 3 || o.Left["b/b_test.go::TestB"] != ReasonContract {
+		t.Fatalf("contract holds: %+v %v %q", o, err, runs)
+	}
+	fail["m/c.TestContract"] = true
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// v3\n"))
+	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
+	if err != nil || o.Failed != 1 || len(runs) != 5 || runs[4] != "test -json -count=1 -run ^(TestB)$ m/b" {
+		t.Fatalf("contract fails: %+v %v %q", o, err, runs)
+	}
+}
+
+// S-9 (bless change 3): the tool filter takes a suite-only test out of a work run, with its reason.
+func TestFilterReasons(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"a/a_test.go", "c/c.go"}, "t1")
+	if err != nil || o.Selected != 1 || o.Left["a/a_test.go::TestA"] != ReasonSuiteOnly {
+		t.Fatalf("%+v %v %q", o, err, runs)
+	}
+}
+
+// S-3 (F29.b): a changed file a package embeds, or one in its testdata folder, touches that package's tests.
+func TestEmbeddedAndTestdataTouch(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: regexp.MustCompile(`("ImportPath": "m/a", "Dir": "/r/a", "GoFiles": \["a.go"\])`).
+		ReplaceAllString(goList, `$1, "EmbedFiles": ["page.html"]`)})
+	_ = tree.Seed("a/page.html", []byte("<p>changed</p>\n"))
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"a/page.html"}, "t1")
+	if err != nil || o.Selected != 2 || runs[0] != "test -json -count=1 -run ^(TestA|TestA2)$ m/a" {
+		t.Fatalf("embedded: %+v %v %q", o, err, runs)
+	}
+	_ = tree.Seed("b/testdata/in.txt", []byte("x\n"))
+	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"b/testdata/in.txt"}, "t2")
+	if err != nil || o.Selected != 1 || runs[1] != "test -json -count=1 -run ^(TestB)$ m/b" {
+		t.Fatalf("testdata: %+v %v %q", o, err, runs)
+	}
+}
+
+func mapsEqual(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
