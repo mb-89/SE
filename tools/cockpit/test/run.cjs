@@ -92,6 +92,7 @@ test('T1 opens from disk, one file, no other host', async (b, fake) => {
 test('T2 first use shows the token help; menu reopens it; forget token', async (b, fake) => {
   const { page } = await open(b, fake, { fresh: true });
   await page.waitForSelector('#help[open]', { timeout: 5000 });
+  eq((await page.textContent('#menu [data-action="help"]')).trim(), 'Help', 'the help button reads just Help, before first use too');
   const text = await page.textContent('#help');
   for (const w of ['Fine-grained', 'Only select repositories', 'Issues', 'Read and write', 'Metadata', 'local storage', 'Forget token', 'Revoke'])
     assert(text.includes(w), 'help names ' + w);
