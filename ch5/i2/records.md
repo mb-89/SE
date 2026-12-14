@@ -1150,6 +1150,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   hub. Restart time after a crash does not matter; a second copy must never start.
 - **Why:** The hub Pugh matrix (`ch5/i2/hub-pugh.md`, spikes in `ch5/i2/spikes/`). B passes every gate and wins every
   weight draw; no outside system fits as a whole. The person blessed B once the outside survey found none better.
+- **Pure code over a state set:** module code is pure. Everything a module keeps lives in a separate data structure,
+  its state set, one per workspace. The hub binds the right state set to each request; the module only works over
+  it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
+  A second module process is never started because two users hold different data.
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
   requests is caught by the test, not by the mechanism.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
