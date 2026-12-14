@@ -1,0 +1,144 @@
+<title>Review copy sketch</title>
+<meta name="claude:search" content="A hand-drawn sketch of the review sidebar on an SE document at phone width. It shows a served document whose comments go to SE at once, a document snapshot whose comments are saved into the file and sent back, and the same document switched to the other view with commenting still on. A table lists where a comment goes in each case.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design sketch for one reviewer, same family as the PG1.2 sketch
+   IDEA a phone in the hand: the document, its review sidebar docked at the bottom
+   PICTURE three phone mock-ups: served, snapshot, other view; each with the sidebar open
+   COLOUR white ground, ink, green for live, amber for snapshot, blue for comments
+   TYPE Figtree 800 titles + Figtree text
+   LAYOUT laptop: three phones in a row; phone: one column, in that order */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#e8eaee);--mute:light-dark(#5b6170,#9aa1ae);--rule:light-dark(#dfe2e8,#2a2f39);--panel:light-dark(#f6f7f9,#161a21);--paper:light-dark(#ffffff,#1b2029);--desk:light-dark(#e9ebef,#0a0c10);--live:light-dark(#00804a,#3fcf8e);--snap:light-dark(#9a6200,#ffc14d);--snapbg:light-dark(#fff4dc,#33270c);--note:light-dark(#0a5cff,#7aa7ff);--notebg:light-dark(#e8f0ff,#14213d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,5vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-weight:800;font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:18px}
+.cap{font-size:14px;color:var(--mute);margin:8px 2px 0}
+.cap b{color:var(--ink)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+.phone{border:1px solid var(--rule);border-radius:18px;background:var(--desk);overflow:hidden;max-width:412px;width:100%;margin-inline:auto;display:flex;flex-direction:column;height:640px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:14px}
+.bar .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .m{color:var(--mute);white-space:nowrap}
+.badge{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.live{color:var(--live);border:1px solid var(--live)}
+.static{color:var(--snap);border:1px solid var(--snap)}
+.read{flex:1;overflow:hidden;padding:12px}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-radius:3px;padding:12px 14px;font-size:14px;box-shadow:0 1px 0 var(--rule)}
+.flow{background:var(--paper);padding:4px 2px;font-size:14px}
+.pno{display:block;text-align:right;font-size:13px;color:var(--mute);margin-top:6px}
+.sheet h3,.flow h3{font-size:16px;margin:0 0 6px}
+mark{background:var(--notebg);color:inherit;border-bottom:2px solid var(--note);padding:0 1px}
+.marker{background:var(--snapbg);border-left:4px solid var(--snap);padding:6px 10px;margin:0 0 10px;border-radius:4px;font-size:14px}
+.marker small{display:block;color:var(--mute);font-size:13px}
+.side{background:var(--panel);border-top:2px solid var(--rule);padding:10px 12px;font-size:14px;max-height:52%;overflow:hidden}
+.side .h{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:6px}
+.side .h span:last-child{color:var(--mute);font-weight:400}
+.c{background:var(--notebg);border-left:4px solid var(--note);padding:6px 10px;margin:6px 0;border-radius:4px}
+.c q{display:block;color:var(--mute);font-size:13px;quotes:"\201C" "\201D"}
+.c b{color:var(--note)}
+.st{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;flex-wrap:wrap}
+.ok{color:var(--live);font-weight:600}
+.wait{color:var(--snap);font-weight:600}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:8px;padding:6px 12px;font-size:14px;font-weight:600}
+.btn.p{border-color:var(--snap);color:var(--snap)}
+.tabs{display:flex;gap:4px;padding:6px 12px 0;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px}
+.tabs span{padding:4px 8px;border-radius:6px 6px 0 0}
+.tabs .on{background:var(--bg);font-weight:600}
+.toggle{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);padding:6px 12px;border-bottom:1px solid var(--rule);background:var(--panel)}
+.sw{display:inline-block;width:30px;height:16px;border-radius:99px;background:var(--rule);position:relative;vertical-align:middle}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600}
+@media(max-width:900px){.trio{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>A review copy is a document snapshot with the review sidebar.</h1>
+  <p class="lead">One comment mechanism, two ways home. Served, each comment goes to SE at once. In a snapshot, comments are saved into the file, and the file goes back.</p>
+  <p class="cap">Hand-drawn sketch at phone width. obs-html draws the real pages and its own Comments bar. What each document does with its comments is decided later, per document.</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap trio">
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span class="t">Architecture</span><span class="badge live">Live</span></div>
+      <div class="read"><div class="sheet">
+        <h3>1. Modules</h3>
+        <p>Each module is its own program. <mark>One process per module version</mark> serves every workspace on that version.</p>
+        <span class="pno">page 3 of 12</span>
+      </div></div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>docked at the bottom</span></div>
+        <div class="c"><q>One process per module version</q><b>You:</b> what happens on Windows here?
+          <div class="st"><span class="ok">Sent to SE</span> stored as a note, the agent is told</div></div>
+      </div>
+    </div>
+    <p class="cap"><b>Served.</b> Opens in the document view. Each comment reaches SE at once; there is nothing to save.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span class="t">architecture-7f3a.html</span><span class="badge static">Snapshot</span></div>
+      <div class="read"><div class="sheet">
+        <div class="marker">Static snapshot of architecture<small>made 14:02, rule: holds all</small></div>
+        <p>Each module is its own program. <mark>Every installed module starts</mark> when SE starts.</p>
+        <span class="pno">page 3 of 12</span>
+      </div></div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>Reviewer: Kim</span></div>
+        <div class="c"><q>Every installed module starts</q><b>Kim:</b> even on a laptop on battery?
+          <div class="st"><span class="wait">Not saved yet</span></div></div>
+        <div class="btns"><span class="btn p">Save</span><span class="btn">Copy comments</span></div>
+      </div>
+    </div>
+    <p class="cap"><b>Snapshot, from review/.</b> A colleague comments with a browser only, saves, and sends the file back.</p>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="bar"><span class="t">Architecture</span><span class="badge live">Live</span></div>
+      <div class="tabs"><span class="on">Modules</span><span>Hub</span><span>Claims</span></div>
+      <div class="toggle"><span>Show as pages</span><span class="sw"></span></div>
+      <div class="read"><div class="flow">
+        <h3>1. Modules</h3>
+        <p>A module keeps no state. <mark>Values live in the workspace's process model.</mark></p>
+      </div></div>
+      <div class="side">
+        <div class="h"><span>Comments</span><span>2 on this document</span></div>
+        <div class="c"><q>Values live in the workspace's process model.</q><b>You:</b> name the sidecar here.
+          <div class="st"><span class="ok">Sent to SE</span></div></div>
+      </div>
+    </div>
+    <p class="cap"><b>Other view.</b> The reader turns "Show as pages" off. The text flows; commenting works the same.</p>
+  </div>
+
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Where a comment goes</h2>
+  <p>The mechanism is shared by every document. Where a document keeps its comments, and whether an agent acts on them, is that document's later choice.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Case</th><th>When the reader comments</th><th>Where it ends up</th><th>Who is told</th></tr></thead>
+    <tbody>
+      <tr><td>Served document</td><td>sent to SE at once</td><td>one note per comment, in <code>review/&lt;document&gt;/</code></td><td>the connected agent, through the hub</td></tr>
+      <tr><td>Snapshot, saved</td><td>kept in the page until Save</td><td>inside the snapshot file</td><td>nobody yet: the file goes back by hand</td></tr>
+      <tr><td>Snapshot, returned</td><td>already in the file</td><td>the same notes, merged by id (PG3.3)</td><td>the connected agent, as above</td></tr>
+      <tr><td>Served, SE gone</td><td>"Not sent", kept in the page</td><td>Save keeps them in a file (PG1.3)</td><td>later, when the file comes back</td></tr>
+    </tbody>
+  </table></div>
+</div></div>
