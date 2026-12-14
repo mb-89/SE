@@ -93,3 +93,61 @@ Element (`se/internal/learn/notes/add_test.go`):
 - A-5 `TestNoSessionOrBlankTextRefused`.
 - A-6 `TestLogLineHasNoText`.
 - A-7 `TestOpenSetStartsFromSavedValue`: two adds after a start with one saved note give three entries.
+
+## Red
+
+The tests ran first against a stub `Add` that gave the plain error "not built".
+
+- A-1, A-2, A-4, A-6, A-7, C1, C2, C4/C5, C6/C7: `Ask: refused: learn failed to answer notes/add: not built.`
+- A-3: `the cause "learn failed to answer notes/add: not built"; want the store's cause`, `notes/open: map[]; want
+  only the saved note`, `the scripted call 1, notes/local, did not happen`.
+- A-5: `kit: want a refusal with cause, expectation and remedy (Q5), got the plain error not built`.
+- C3 passed in red: the hub refuses a newer version before the element sees it. The test stays as a guard.
+
+After the first build, two tests were still red. A-3: `notes/open: map[]`, because Learn wrote the saved set only
+on the first add. Now `Serve` writes it at start. C6: `the element's log message lacks the fields step, tokens`;
+a fixture of the note's log line was recorded (`log/a-note-kept-locally.yaml`).
+
+## Output
+
+Outcome: the person or an agent types "/se:note <text>" in the middle of a step, gets "noted" at once and goes on
+working; the note is kept privately with its session, and SE counts it as open. **Reached** for the Learn element:
+an ask on `notes/add` is answered "noted <id>", the note is in `notes/local`, and `notes/open` lists it. Not yet
+reachable by a person: nothing starts the Learn and Log elements in the hub (HUB1.4), and the `/se:note` and
+`se note` commands are other packages (AB6, command line).
+
+**Built.**
+
+- `se/internal/learn/notes/add.go`: `New(port, saved)`, `Serve()` (writes the saved `notes/open`, then answers
+  `notes/add`), `Add(ask)`, `ID(session, text)`.
+- Fixtures: `request/a-note-on-the-climate-chamber.yaml`, `request/a-note-on-the-examples.yaml` (the asks),
+  `answer/noted.yaml`, `log/a-note-kept-locally.yaml`.
+- Tests: `se/internal/learn/notes/contract_test.go` (C1 to C7), `add_test.go` (A-1 to A-7).
+
+`gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass. `SE_HUB_OFF=1 go test -race` passes for the
+package. No door was touched.
+
+**Differences from the design input.**
+
+- `Serve` writes the saved `notes/open` at start, so a reader sees the saved notes before the first add.
+- A failed `log/append` does not undo a kept note. The note is kept; only its trace is lost.
+- A failed write of `notes/open` after a keep is refused; the note stays in the local store under its id, and a
+  retry gives the same id (N3), so nothing is doubled.
+
+**Findings for later packages.**
+
+- **HUB1.4.** `New` takes the saved `notes/open`. The hub's start of the Learn element passes the value it saved at
+  the idle stop (DEC-U41).
+- **LN1.2.** With the bless, the store choice is fixed: local only. LN1.2 ("artifact where offered, else local")
+  must change its card or be dropped. The wire `learn.store-best: notes/artifact` is now unused.
+- **LN1.4 (collectors).** A note on another machine cannot be collected: only local notes exist now (LOG1.3's
+  finding).
+- **AB6 and the command line.** They send `notes/add` with `args.text` and the session. An ask with no session is
+  refused.
+
+## Open
+
+1. **The contract examples of `notes/add` script `notes/artifact`.** With the bless, Learn never calls it. C1 and
+  C2 run the examples' asks with `notes/local` scripted in its place. The examples also write `n-1` and `n-2`;
+  Learn gives hash ids. Question for the person: change the two examples in `contracts.cue` to `notes/local` with
+  the hash ids, and drop `notes/artifact` and its wire? The same holds for the example of `notes/open`.
