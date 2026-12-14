@@ -9,6 +9,9 @@ estimate_min: 240
 ---
 # HUB1.4 Module supervisor
 
+Outcome: when SE starts, every installed module runs and answers through the hub, and a crashed or missing
+module gives its caller a clear answer at once, instead of a timeout or a second copy.
+
 Bottom line: when SE starts, the hub starts every installed module, one process per module version per machine. It
 is the only path to a module. A second hub or a second module copy cannot start. No element moves here. The old
 card is too big for one issue (DEC-U43) and was written for WebAssembly (DEC-U44, replaced by DEC-U46). "Proposed
@@ -116,6 +119,29 @@ Door suite, `SE_REAL=1`, Linux here:
 - D3 `TestRealModulesStartAndEnd`: a real `se hub` with a test record starts `echo`; a killed hub leaves no module.
 - D4 `TestRealMicroInfo`: `$SRV.INFO.se-echo` in the module account names the version and the endpoints.
 
+## Red
+
+Each test failed against empty stubs, for the reason it guards:
+
+- T1 `TestOneHubLock`: `second lock: <nil>; want the refusal another hub runs`
+- T2 `TestInstalledModulesStartWithHub`: `started echo 0, twin 0, all 0; want 1, 1, 2`
+- T3 `TestStartingAnswersAtOnce`: `panic: test timed out after 5s` (no wait of 200 ms was made)
+- T4 `TestOneProcessPerVersion`: `ask echo/ask: nats: no responders available for request`
+- T5 `TestSecondCopyExits`: nil process at `supervise_test.go:295` (no module was started)
+- T6 `TestHandshakeMismatch`: `ask echo/ask: nats: no responders available for request`
+- T7 `TestCrashAnswersInFlight`: `ask echo/ask: nats: no responders available for request`
+- T8 `TestRestartLimit`: `ask echo/ask: nats: no responders available for request`
+- T9 `TestModulesKeepNoHubAlive`: `3 workspace clients among [SE_HUB_ADMIN se-hub:ws-1 mod:MOD_echo_1.0.0+aaaaaaaa]; want 0`
+- T10 `TestModuleReachesNoWorkspace`: `ask echo/ask: nats: no responders available for request`
+- T11 `TestRouterHasNoElements`: passed at once. It did not exist before; I added it, and it holds.
+- `TestRecordAndVersion` (added): `{Components:[]} <nil>` (the record was not read)
+- Module SDK: `endpoints map[]; want echo-ask on mod.*.echo.ask ...`, `exit 0; want 4`, `no hello`
+- `osdoor.TestTryLock`: `fake second: not held`; `real while another process holds it: held false, <nil>; want held`
+- D1 `TestRealOneCopy`: `a copy exited with 0; want 4`
+- D2 `TestRealHubLock`: `both hubs run`
+- D3 `TestRealModulesStartAndEnd`: `ask: nats: no responders available for request`
+- D4 `TestRealMicroInfo`: `no hello: nats: timeout`
+
 ## Time per request
 
 The person finds about 0.3 ms per request a lot. The bench2 numbers (p50, 2 KB, Linux cloud container) split it so:
@@ -147,6 +173,73 @@ For scale: 0.3 ms is about 0.6 % of the 50 ms hook budget. Nothing is measured o
    `components.json` (S3); IN1.8 must write it. The card change is in "Proposed split".
 3. **Values stay where they are.** Until HUB1.5, values live in the process that writes them (HUB1.2). No element is
    a module before HUB1.10, so nothing breaks.
+
+## Output
+
+Outcome reached in memory and on Linux: the hub starts the installed modules at its own start, forwards each ask,
+and answers "disabled", "starting", "stopped while it answered" or "broken" at once. Not reached on Windows: built,
+not run.
+
+### For the person (output)
+
+1. The hub starts every enabled module of `components.json` when it starts, one process per module version.
+2. A second hub stops at its OS lock with exit code 4 and "another hub runs"; a second module copy exits with 4.
+3. A crash during an ask answers that ask at once; three crashes in a minute make the module "broken" for a minute.
+4. Risk: the Windows lock and job object compile (`GOOS=windows go vet ./...`) but never ran.
+
+### What was built, where
+
+- `se/internal/hub/supervise.go`: the install record (`Component`, `Record`, strict `ReadRecord`, `VersionOf`),
+  the port `Procs`, and the `Supervisor`: start at hub start, register per workspace, forward, hello check,
+  restart limits, `Tick`, `Stop`, the idle count of workspace clients.
+- `se/internal/hub/hublock.go`: the hub lock `hub.lock` (S1), `HubRuns`, `ExitHubRuns`.
+- `se/internal/hub/daemon.go`: `Serve` takes the lock first, reads the record, runs the supervisor, binds module
+  tokens and the hub's own connections in its auth, and counts only workspace clients for the idle stop.
+- `se/internal/hub/procs_real.go`, `job_windows.go`, `job_other.go`: real processes; the job object on Windows.
+- `se/internal/hub/fakeprocs.go`, `fake.go`: processes in memory; the fake hub now has the hub lock, wildcard
+  endpoints, module grants and the supervisor's register.
+- `se/internal/hub/start.go`: `StartModules` sends `modules` with the register (S6).
+- `se/internal/module/`: the SDK (`Run`, `Serve`, `Main`, `Hello`, the variables) on a NATS micro service; the
+  test module `testdata/echo`.
+- `se/internal/io/osdoor/`: `TryLock` for Unix, Windows and the fake.
+- `se/cmd/se/main.go`: `se hub` reads `SE_COMPONENTS`, else `~/.se/components.json`, and exits 4 when a hub runs.
+- `se/internal/io/programs/scan_test.go`: `internal/hub/procs_real.go` is named as a door that starts processes,
+  with its reason, as the test asks.
+
+### How it differs from the design input
+
+- S12: the hub sees a module die by the exit of its process (the `Procs` port), not by its closed connection. A
+  module exits when its connection closes, so both end the same.
+- S8: the hub's own connection into an account logs in with the user `se-hub:<account>` and the admin token as
+  password, and has the client name `se-hub:`. The idle stop counts connections by account and that name.
+- S5: the names of a disabled module are answered with "disabled"; side tools get no subscription.
+- S13: a held copy (exit 4) is started again at the next `Tick` (at most 1 s in the daemon). The daemon tick is now
+  at most 1 s, was 1 min.
+- T1 and T9 run in memory on parts of the daemon: the hub lock with the fake lock, and the idle count. D2 and the
+  old `TestRealIdleStop` cover the real daemon.
+- A missing or broken `components.json` gives a hub with no modules. It does not stop the hub.
+
+### Removed (DEC-U52)
+
+- The idle stop by `s.NumClients() > 1`: replaced by the count of workspace clients.
+- The 5 s claim as the only guard against a second hub: the claim stays only to let callers wait; the OS lock
+  decides. No old module start path existed: the old card "elements in the hub on first use" was never built.
+
+### Untested
+
+- `osdoor` `TryLock` on Windows (`LockFileEx` with fail-immediately) and `job_windows.go`: built, vetted, not run.
+- macOS: vetted only.
+
+### Findings for later packages
+
+1. No se call sends `modules` yet: `StartModules` exists, but the CLI has no editable mode. HUB1.9 or IN1.8.
+2. The micro service runs the asks of one name one after another in the module. A hanging ask holds the asks behind
+   it to that name in that module; the hub's forward is concurrent. HUB1.5 or HUB1.6.
+3. `dependencies` is read but not used: all modules start at once (S5). HUB1.9 uses it for install.
+4. A broken record is silent: the detached daemon has no place to report it. The installer's repair (IN1.8) or a
+   hub status request should show it.
+5. The proposed split is not written into `ch6/i2/packages.yaml`; that is the integrator's change.
+6. Module programs are not yet checked for outside-world imports (AT1.5 change in the split).
 
 ## Proposed split
 
