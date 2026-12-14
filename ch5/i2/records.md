@@ -1059,3 +1059,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   `items/changed` to refresh what changed; a removed item must reach them too (IT1.2).
 - **Applies to:** IT1.2, IT1.5, `ch6/i2/contracts/contracts.cue` examples of `items/changed`.
 
+### DEC-U40 No GitHub sandbox; the style stays provisional
+
+- **Change:** Modules test against the local Git fake. Only the Git door's own test meets real Git, on a bare
+  repository in a temporary folder; no test or agent run uses a repository on GitHub. SB1 keeps its local
+  bare-repository reset and its guard; its reset of a remote by URL has no caller and goes. Pages built during
+  iteration 2 use the style through `obs-html --style` on a checkout of the style's provisional branch; a release
+  comes with the acceptance of the obs work, done by the agent.
+- **Why:** The person: one door test meets the real world, and a GitHub sandbox solves no problem that the local
+  bare repository does not. Nothing should wait for a release step of the person.
+- **Applies to:** SB1, AT1.1, WE1.1, PG1, obs-html-style-generic.
+

@@ -349,9 +349,9 @@ From `se/`:
   hard to undo.
 - **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
   checks again, then report. A test must not depend on which fixtures or files other packages add.
-- **The person's queue holds only the person's choices.** A technical choice inside SE is decided by the agent and
-  recorded. An item that reaches the person stands alone in their terms: what happens today, what they would see,
-  and the options.
+- **The person's queue holds design inputs to bless.** A technical choice inside SE is decided by the agent and
+  recorded. The queue (the cockpit) holds design inputs that wait for the person's review, and the rare step only
+  the person can do. Each item stands alone in their terms: what happens today, what they would see, the options.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
