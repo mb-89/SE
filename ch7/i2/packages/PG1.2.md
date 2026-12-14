@@ -190,3 +190,105 @@ The page test kit (PG1.5) is not accepted yet, so these tests do not use its cod
   place writes into a snapshot, and its connected path is D5's address. obs-html: a Snapshot menu entry that posts
   to `pages/snapshot`; the marker's final place. CP1: the cockpit is now served at a fixed address; its token is per
   address.
+
+## Red
+
+Each test failed against stubs with the right signatures, for its own reason (before any behaviour was built):
+
+- `TestContractOpenAnswersTheExamples`: `contract_test.go:53: refused: no responder answers pages/open. Expected: pages answers pages/open while se runs. Remedy: run the command again; if it  …`
+- `TestContractSnapshotAnswersTheExample`: `contract_test.go:69: refused: no responder answers pages/snapshot. Expected: pages answers pages/snapshot while se runs. Remedy: run the command again …`
+- `TestContractSnapshotRefusesAPageWithNoRule`: `contract_test.go:80: refusal refused: no responder answers pages/snapshot. Expected: pages answers pages/snapshot while se runs. Remedy: run the comma …`
+- `TestContractSnapshotAsksTheQuestions`: `contract_test.go:89: refused: no responder answers pages/snapshot. Expected: pages answers pages/snapshot while se runs. Remedy: run the command again …`
+- `TestContractRefusesNewer`: `contract_test.go:113: pages/open v2: nats: no responders available for request; want a refusal`
+- `TestShellSnapshotGoesThroughTheHub`: `contract_test.go:136: se snapshot cockpit: 2 true, out "", err "se: refused: no responder answers pages/snapshot; expected: pages answers pages/snapsh …`
+- `TestStartsServerOnceAndReusesIt`: `open_test.go:19: starts [], links "" and ""; want one start and one link`
+- `TestDeadServerStartedAgain`: `open_test.go:33: starts [], link ""; want a second start and the new server's link`
+- `TestLinkCarriesTokens`: `open_test.go:43: link ""; want "http://127.0.0.1:40001/status.html?obs-live=t1&obs-answers=t1"`
+- `TestVaultKeptInStateFolder`: `open_test.go:55: vaults map[]; want the vault of status`
+- `TestOpensBrowserOnce`: `open_test.go:68: browser [], answer {Text: Link:}; want one open of the link and "opened status"`
+- `TestCloudSessionSaysItCannotOpen`: `open_test.go:79: answer {Text: Link:}, starts [], browser []; want the cloud line only`
+- `TestCockpitIsServed`: `open_test.go:90: starts []; want [file 47130 tools/cockpit/cockpit.html]`
+- `TestServerFollowsWorkspaceClaim`: `open_test.go:115: claims []; want [page:ws:status page:cockpit]`
+- `TestSameAnswerAfterRestart`: `open_test.go:131: answers {Text: Link:}, {Text: Link:}, {Text: Link:}, starts []; want the same answer twice and a second server`
+- `TestUnknownPageIsRefused`: `open_test.go:140: got <nil>; want a refusal`
+- `TestFileServerServesOneFile`: `open_test.go:159: GET /cockpit.html?se-page=k1: 404; want 200`
+- `TestReturnedCommentsBecomeNotes`: `readback_test.go:35: fakehub: the scripted call 1, notes/add, did not happen`
+- `TestPageWithoutRuleIsRefused`: `snapshot_test.go:50: got <nil>; want a refusal`
+- `TestSnapshotHoldsWhatTheRuleSays`: `snapshot_test.go:66: snapshot ""; want wp-12 and not wp-14`
+- `TestDocumentHoldsAll`: `snapshot_test.go:79: snapshot lacks "The work.":`
+- `TestCockpitSnapshotHoldsNoData`: `snapshot_test.go:98: cockpit snapshot:`
+- `TestQuestionsBeforeSnapshot`: `snapshot_test.go:124: without a choice: {Path: Questions:[]}, files []; want the question and no file`
+- `TestMarkerInEverySnapshot`: `snapshot_test.go:147: cockpit snapshot lacks "":`
+- `TestSnapshotNeverGoesLive`: `snapshot_test.go:176: no snapshot`
+- `TestSnapshotGoesToReviewOutOfGit`: `snapshot_test.go:196: path ""; want review/cockpit-<ID>.html`
+- `TestServedPageHasNoMarker`: `snapshot_test.go:214: vaults map[]; want the vault of status`
+
+## Output
+
+Outcome: reached in code, not yet for the person. The serve logic, the one snapshot mechanism, the marker, the
+read-back of returned comments and the `pages/snapshot` request are built and tested in memory. The person cannot
+run `se cockpit` or `se snapshot` end to end yet: no module serves on the real hub, and four doors are missing.
+
+### For the person
+
+1. **Answer to your note:** no new door. `pages/snapshot` is a hub request in the contracts, beside `pages/open`.
+   `se snapshot <page>` and the agent tool `snapshot` reach it through the hub.
+2. **Returned comments become notes (DEC-U64).** `data.ReadBack` reads a returned snapshot through the files door.
+   Each comment and reply becomes one note through `notes/add`, the existing notes path. The note text starts "From
+   outside, unverified:", then the author and the file. Notes are private (DEC-U9). Nothing acts on a comment.
+3. **The marker earns its place (DEC-U62).** The visible line is "Static snapshot of <page>, <time> UTC". The rule
+   and the ID are only in the `se-snapshot` meta, for SE. This changes S-6 from the design input.
+4. **Risk:** the real suite (O-6, O-7, O-11, S-R1) is not built. obs-html, the browser door, the Git door's
+   `Exclude`, the sidecar and the claims do not exist here. The logic uses them through small interfaces.
+
+### What I built, where
+
+All in `se/internal/pages/data/`.
+
+| File | What |
+|---|---|
+| `page.go` | `Page`, `Kind`, `Rule`, `Question`, the page list `List` with `Register`, `Cockpit`, the shared rules `HoldsAll` and `HoldsNoData`. |
+| `marker.go` | `Marker` with `Line` and `Meta`; the slot `Place` (vault page) and `PlaceFile` (file page). |
+| `snapshot.go` | `Snapshot`: the rule, its questions, the marker, the build, the offline check, `Exclude("review/")`, the write to `review/<page>-<ID>.html`. |
+| `open.go` | `Open`: the page list, the vault in the state folder, one server per page and workspace (the cockpit: one per machine at a fixed port), reuse or restart, the claim, the browser, the cloud line. |
+| `fileserver.go` | `FileServer`: the HTTP handler of one finished file with its token; anything else is 404. |
+| `readback.go` | `ReadBack` and the comment island reader (SP5's reader, comments only). |
+| `serve.go` | `Module.Serve`: answers `pages/open` and `pages/snapshot` on the port of `pages`; `Choices`. |
+
+Contracts: `pages/snapshot` in `contracts.cue` (one example, one error case), `contracts.json` (by `cue export`
+through `contracts63.py`, 0 errors), `ports.yaml` and `wiring.yaml` (`pages.snapshot`, `agent.snapshot`,
+`shell.snapshot`, and `pages.note: notes/add` for the read-back), copied to `se/internal/hub/contracts/`. The
+command `snapshot` in `se/internal/registry/manifests/pages.yaml`.
+
+Tests: 27 in the package. Contract (6): the two `pages/open` examples, the `pages/snapshot` example and error case,
+its questions, a newer major version, and `se snapshot cockpit` from the shell through the hub. Open (11): O-1 to
+O-5, O-8 to O-10, an unknown page, the file server. Snapshot (9): S-1 to S-9. Read-back (1): S-10. They pass with
+the hub on and with `SE_HUB_OFF=1`.
+
+### How it differs from the design input
+
+- `Register` is a method of `List`, and `HoldsAll` and `HoldsNoData` are types. SE forbids package-level state
+  (`TestNoGlobalState`).
+- `choices` is one text of `key=value` pairs split by commas. The command line has no map input.
+- The marker's visible line holds the page and the time only (DEC-U62); the meta holds all four fields.
+- The snapshot ID is the time and the start of a hash of the content, so two snapshots are two files.
+- The doors are interfaces in the package (`Servers`, `Sidecar`, `Claims`, `Browser`, `Excluder`, `WriteVault`,
+  `Doors`). Their real versions belong to door and hub packages (findings 1 to 3).
+- Not built: the real suite, the command `se pages serve-file`, and the wiring of `Module` into the running `se`.
+- The contract script warns that the command `snapshot` is in no story. I did not change a story (brief rule).
+
+### Findings for later packages
+
+1. **Hub (HUB1.x):** the sidecar, the claims and the declared output (DEC-U46) do not exist. `Open` needs all three;
+   `Snapshot` needs the declared output for `review/`.
+2. **Doors:** a browser door (`xdg-open`, `open`, `start`), the Git door's `Exclude`, and the programs door's
+   detached start that reads the server's address from stdout.
+3. **App:** `cli.Line.Answered` is nil in `se`, so every hub command prints "not built yet". A package must start
+   the modules on the real hub and set `Answered`.
+4. **Read-back way in:** `ReadBack` has no command or agent tool yet. The smallest way is an arg of
+   `pages/snapshot` (for example `returned: <path>`). It is a contract change, so I did not add it.
+5. **Stories:** a story line for `se snapshot` would clear the contract warning.
+6. **PG3.1:** its review copy is `Snapshot` with `HoldsAll{}`; its file path and `Exclude` are here. **PG1.4:**
+   its `Holds` fits `Rule.Holds`. **obs-html:** a Snapshot menu entry that posts to `pages/snapshot`.
+7. **DEC-U65 (merged during the build):** `ReadBack` writes no note itself. It asks `notes/add`, so the note
+   template belongs to Learn's notes package. A snapshot is a copy of a page, not content of a new kind.
