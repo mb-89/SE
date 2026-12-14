@@ -9,6 +9,9 @@ estimate_min: 90
 ---
 # EX1.2 Resolved values with source
 
+Outcome: a person or an agent can ask help where a setting's value comes from, and a template field's value once
+PS2.1 is built, and get the value with its source in one short line.
+
 Bottom line: help answers "where does this value come from?" with one short line, for example
 `guard.git.force-push: off, source: chat`. The settings half is built now; the template half waits for PS2.1.
 
@@ -107,6 +110,10 @@ Each test ran against a stub `resolve.go` with the right signatures and empty bo
   another's work. For its value and its source: se cfg get guard.git.force-push."; want its own default`
 
 ## Output
+
+Outcome: a person or an agent can ask help where a setting's value comes from, and a template field's value once
+PS2.1 is built, and get the value with its source in one short line. Reached for settings; not yet for template
+fields, which wait for PS2.1.
 
 Bottom line: the settings half is built and green. `se help where does guard.git.force-push come from` answers
 `guard.git.force-push: off, source: chat`. The template half waits for PS2.1, as R5 says.
