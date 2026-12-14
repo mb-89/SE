@@ -192,7 +192,7 @@ tests against the fake pass, three runs in a row after the last change from the 
 
 1. **What you accept:** the file `tools/cockpit/cockpit.html`. Open it from disk; the help shows on first use.
 2. **It does what you blessed:** three queues with counts, the summary, the link and three buttons per waiting item,
-   one comment and one label change per answer, polling every 5 seconds at no rate when nothing changed.
+   one comment and one label change per answer, polling (every 10 seconds since part 3) at no rate when nothing changed.
 3. **Who answered, as you asked:** every answer counts, from any login, through an app or not. Each answered item
    shows its author and app, for example "by pat-person via claude". An answered state without a fitting answer
    shows under "Problems".
@@ -269,17 +269,29 @@ written after the block and passed at once; it has no red run. T2, T13, T17 and 
 the stored setting is now a list, the problem texts are new, and there are seven chapters. All 21 tests pass in six
 runs in a row.
 
+### Send back 1, part 3: poll every 10 seconds, spread over the repositories
+
+**For the person:**
+
+1. **10 seconds:** the default poll interval is now 10 s, not 5 s (D4). The setting still allows 2 s or more.
+2. **Spread, not in a burst:** with several repositories, each one is asked every 10 s, and the asks are spread
+   evenly over those 10 s. With four repositories, the page asks one of them every 2.5 s, in turn.
+3. **Start:** the first read at page start still reads every repository at once, one time.
+
+Test T23 was written first and failed for its reason (`assert default 10 s: got null`). It checks the 10 s default
+and, with four repositories, the round-robin order and the even spread. All 22 tests pass, three runs in a row.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T22. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T23. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (21 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (22 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

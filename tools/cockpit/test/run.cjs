@@ -509,6 +509,34 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   eq((await page.textContent('#agents-text')).trim(), t.trim(), 'chapter shows the same text');
 });
 
+test('T23 default poll every 10 s; several repositories are polled in turn, evenly spread', async (b, fake) => {
+  seedStates(fake);
+  {
+    const { page, ctx } = await open(b, fake, { hash: '#api=' + fake.url });
+    await ready(page);
+    eq(await page.getAttribute('#status', 'data-interval-ms'), '10000', 'default 10 s');
+    await page.click('#menu > summary');
+    await page.click('#menu [data-action="settings"]');
+    eq(await page.inputValue('#s-interval'), '10', 'settings show 10');
+    await ctx.close();
+  }
+  for (const r of ['acme/b', 'acme/c', 'acme/d']) fake.add({ repo: r, number: 1, title: 'X1 One', labels: ['se:package', 'se:iter-1'] });
+  const { page } = await open(b, fake, { poll: 400, storage: { 'se-cockpit.repos': 'acme/proj\nacme/b\nacme/c\nacme/d' } });
+  await ready(page);
+  const n0 = fake.log.length;
+  await until(() => fake.log.slice(n0).filter((r) => r.query.per_page === '1').length >= 16, 8000, '16 head probes');
+  const heads = fake.log.slice(n0).filter((r) => r.query.per_page === '1').slice(0, 16);
+  const repo = (r) => r.path.split('/').slice(2, 4).join('/');
+  const seq = heads.map(repo);
+  for (let k = 4; k < seq.length; k++) eq(seq[k], seq[k - 4], 'round robin at ' + k);
+  eq(new Set(seq.slice(0, 4)).size, 4, 'each repository once per round');
+  const gaps = heads.slice(1).map((r, k) => r.t - heads[k].t);
+  const avg = gaps.reduce((x, y) => x + y, 0) / gaps.length;
+  assert(avg > 70 && avg < 160, 'probes spread about 100 ms apart, avg ' + avg.toFixed(0));
+  assert(Math.max(...gaps) < 250, 'no burst gap: max ' + Math.max(...gaps));
+  assert(Math.min(...gaps) > 30, 'not all at once: min ' + Math.min(...gaps));
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

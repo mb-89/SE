@@ -140,7 +140,7 @@ function createFake(opts = {}) {
 
   async function handle(req, res) {
     const u = new URL(req.url, 'http://x');
-    const rec = { method: req.method, path: u.pathname, query: Object.fromEntries(u.searchParams), inm: req.headers['if-none-match'] || null, auth: req.headers.authorization || null, cache: req.headers['cache-control'] || null };
+    const rec = { t: Date.now(), method: req.method, path: u.pathname, query: Object.fromEntries(u.searchParams), inm: req.headers['if-none-match'] || null, auth: req.headers.authorization || null, cache: req.headers['cache-control'] || null };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, Object.assign({}, CORS, {
         'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE',

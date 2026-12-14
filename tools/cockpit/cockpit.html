@@ -478,8 +478,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           <b>Settings</b> in the menu.</li>
       <li>One token covers all of them: in chapter 1, choose <b>All repositories</b>, or select each repository.
           Each needs <b>Issues: Read and write</b>.</li>
-      <li>The page asks each repository with its own ETag, every few seconds. A repository without changes costs
-          no rate.</li>
+      <li>The page asks each repository with its own ETag, every 10 seconds (a setting). With several
+          repositories, the asks are spread evenly over those 10 seconds, not sent all at once. A repository without
+          changes costs no rate.</li>
       <li>If one repository fails (not found, or no access), a line names that repository and the reason. The
           other repositories still work.</li>
       <li>Keep test repositories out of the list; they belong in test runs only.</li>
@@ -534,6 +535,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function repos() { return parseRepos(load(KEY.repos) || load(KEY.oldRepo)).filter((r) => REPO_RE.test(r)); }
 
   const DEFAULT_API = 'https://api.github.com';
+  // Each repository is asked every 10 s by default; with several, the asks are spread evenly over that time.
+  const DEFAULT_POLL_S = 10;
   const PACKAGE = 'se:package';
   const STATES = ['se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted'];
   const ANSWERED = { 'se:input-blessed': ['input', ['bless', 'bless-with-changes']], 'se:sent-back': [null, ['send-back']], 'se:accepted': ['output', ['bless', 'bless-with-changes']] };
@@ -550,8 +553,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (ok) { api = hash.get('api').replace(/\/$/, ''); pollFloorMs = 100; } else { apiRefused = true; }
   }
   function pollMs() {
-    if (pollFloorMs < 2000 && hash.has('poll')) return Math.max(pollFloorMs, Number(hash.get('poll')) || 5000);
-    const s = Number(load(KEY.interval)) || 5;
+    if (pollFloorMs < 2000 && hash.has('poll')) return Math.max(pollFloorMs, Number(hash.get('poll')) || DEFAULT_POLL_S * 1000);
+    const s = Number(load(KEY.interval)) || DEFAULT_POLL_S;
     return Math.max(2, s) * 1000;
   }
 
@@ -751,7 +754,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       await retryLabels();
       let changed = false;
       let last = 304;
-      for (const repo of repos()) {
+      // One repository per tick, in turn; the ticks spread the repositories evenly over the poll interval.
+      const list = repos();
+      const turn = list.length ? [list[rr++ % list.length]] : [];
+      for (const repo of turn) {
         const st = rs(repo);
         try {
           if (!st.read) { await readRepo(repo); changed = true; continue; }
@@ -773,7 +779,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     finally { running = false; }
     schedule();
   }
-  function schedule(ms) { if (timer) clearTimeout(timer); if (!apiRefused) timer = setTimeout(poll, ms != null ? ms : pollMs()); }
+  let rr = 0;
+  function tickMs() { return pollMs() / Math.max(1, repos().length); }
+  function schedule(ms) { if (timer) clearTimeout(timer); if (!apiRefused) timer = setTimeout(poll, ms != null ? ms : tickMs()); }
   function setLive() {
     if (banner.dataset.kind === 'paused' || banner.dataset.kind === 'offline') setBanner('');
     statusEl.dataset.state = 'live';
@@ -815,7 +823,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function info() {
     const parts = [];
     if (me) parts.push('Token user: ' + me);
-    parts.push('Polls: ' + polls + ', every ' + pollMs() / 1000 + ' s');
+    statusEl.dataset.intervalMs = String(pollMs());
+    parts.push('Polls: ' + polls + '; each repository every ' + pollMs() / 1000 + ' s');
     if (rate.used != null) parts.push('Rate used: ' + rate.used + ' of ' + rate.limit);
     $('#info').textContent = parts.join(' · ');
   }
@@ -1183,7 +1192,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   });
   function showSettings() {
     $('#s-repo').value = repos().join('\n');
-    $('#s-interval').value = String(Number(load(KEY.interval)) || 5);
+    $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -1200,7 +1209,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     store(KEY.repos, list.join('\n'));
     store(KEY.oldRepo, null);
     store(KEY.iter, $('#s-iter').value);
-    store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || 5)));
+    store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
