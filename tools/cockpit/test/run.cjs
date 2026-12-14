@@ -392,7 +392,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'Buffer: about', 'BUF +', 'DEP ', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'building 3 of 4', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -664,7 +664,7 @@ test('T27 only se:wait-input and se:wait-output wait for the person, also betwee
     await swap('se:input-blessed', 'se:build', 'buffer', 'working');
     await swap('se:build', 'se:wait-output', 'buffer', 'waiting');
     const tag = await page.textContent('[data-item="' + n + '"] .tag');
-    eq(tag.trim(), 'built', 'the waiting item says built, not building');
+    assert(!tag.includes('building'), 'the waiting item does not say building: ' + tag);
     await ctx.close();
   }
 });
@@ -698,7 +698,7 @@ test('T29 outputs are apart from inputs: their own part, "Built", the output fir
   eq(JSON.stringify(await part('output')), '[7]', 'built part');
   assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
   assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Built: accept the result'), 'output heading');
-  eq((await page.textContent('[data-item="7"] .tag')).trim(), 'built', 'output tag');
+  eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
   await openItem(page, 7);
   assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Built: accept the result'), 'panel says built');
   eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Output', 'output first');
@@ -766,7 +766,7 @@ function built(fake, n, title, est, realMin, labels, state) {
     events: [{ event: 'labeled', label: 'se:build', at: iso(t0) }, { event: 'unlabeled', label: 'se:build', at: iso(t0 + realMin * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(t0 + realMin * 60e3) }] });
 }
 
-test('T32 estimates: calibrated from finished builds, building and buffer totals, target, unknowns', async (b, fake) => {
+test('T32 estimates: calibrated silently from finished builds; one time per queue; no text about unknowns', async (b, fake) => {
   built(fake, 1, 'AA1.1 One', 30, 60, [], 'closed');
   built(fake, 2, 'AA1.2 Two', 20, 20, [], 'closed');
   built(fake, 3, 'AA1.3 Three', 10, 30, ['se:accepted']);
@@ -776,22 +776,19 @@ test('T32 estimates: calibrated from finished builds, building and buffer totals
     fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(e), comments: [{ body: answer('input', 'bless', FM(e)) }] });
   const { page, ctx } = await open(b, fake, { poll: 300 });
   await ready(page);
-  await until(async () => (await page.textContent('#calib')).includes('2.0'), 5000, 'factor');
-  assert((await page.textContent('#calib')).includes('from 3 builds'), 'calibration source: ' + await page.textContent('#calib'));
-  assert((await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 'item: calibrated');
-  assert((await page.textContent('[data-item="7"] .tag')).includes('about 1 h 30 min'), 'item: hours');
-  const work = await page.textContent('[data-queue="working"] .lead');
-  assert(work.includes('about 40 min left') && work.includes('1 without estimate'), 'building total: ' + work);
-  const buf = await page.textContent('[data-queue="buffer"] .lead');
-  assert(buf.includes('Buffer: about 40 min with 4 workers'), 'buffer time: ' + buf);
-  assert(!/target/i.test(buf), 'no target in the buffer line: ' + buf);
-  assert(buf.includes('1 without estimate'), 'unknown named: ' + buf);
+  // Factor 2.0 (the median of 2, 1 and 3). #4 needs 40 more min; #6 runs 30 min, #7 90 min, beside it.
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 5000, 'factor');
+  assert((await page.textContent('[data-item="7"] .tag')).includes('about 1.5 h'), 'item: hours');
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'being worked on: until the last build ends');
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), 'about 1.5 h', 'buffer: until the last blessed item ends');
+  const view = await page.textContent('#view-queues');
+  assert(!/without estimate|alibrat|target|left|workers/i.test(view), 'no detail text: ' + view.slice(0, 300));
   eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'nothing written to GitHub');
   // Cached: a reload reads no events of finished builds again.
   const reads = fake.eventReads;
   await page.reload();
   await ready(page);
-  await until(async () => (await page.textContent('#calib')).includes('2.0'), 5000, 'factor after reload');
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 30 min'), 5000, 'factor after reload');
   eq(fake.eventReads - reads, 1, 'only the building item read again');
   // No target anywhere: not in the settings, not in the help.
   await page.click('#menu > summary');
@@ -807,8 +804,8 @@ test('T33 not calibrated yet below 3 finished builds: factor 1', async (b, fake)
   fake.add({ number: 6, title: 'CC1.1 Small', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(15), comments: [{ body: answer('input', 'bless', FM(15)) }] });
   const { page } = await open(b, fake);
   await ready(page);
-  await until(async () => (await page.textContent('#calib')).includes('not calibrated yet (2 of 3)'), 5000, 'not calibrated');
-  assert((await page.textContent('[data-item="6"] .tag')).includes('about 15 min'), 'factor 1');
+  await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('about 15 min'), 5000, 'factor 1');
+  assert(!/alibrat/i.test(await page.textContent('#view-queues')), 'no calibration text');
 });
 
 const VERSIONS = H(2, 'Versions') + '<table><thead><tr><th>Version</th><th>Date</th><th>Event</th><th>What changed</th></tr></thead><tbody>' +
@@ -836,7 +833,7 @@ test('T34 the versions list: open at the top, the person\'s actions merged in, n
   assert(await page.isVisible('[data-item="70"] .versions'), 'open');
 });
 
-test('T35 flow tags: BUF +n frees packages, DEP n counts all that depend; read only where needed', async (b, fake) => {
+test('T35 flow tags: BUFnn frees packages, DEPnn counts all that depend; two digits; read only where needed', async (b, fake) => {
   fake.add({ number: 1, title: 'AA1 Root', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   fake.add({ number: 2, title: 'AA2 Second', labels: ['se:package', 'se:iter-2'], blockedBy: [1] });
   fake.add({ number: 3, title: 'AA3 Third', labels: ['se:package', 'se:iter-2'], blockedBy: [1, 2] });
@@ -848,17 +845,17 @@ test('T35 flow tags: BUF +n frees packages, DEP n counts all that depend; read o
   const { page } = await open(b, fake, { poll: 150, storage: { 'se-cockpit.repos': 'acme/proj\nacme/other' } });
   await ready(page);
   const tags = async (sel) => (await page.textContent(sel + ' .flow')).replace(/\s+/g, ' ').trim();
-  await until(async () => (await tags('[data-key="acme/proj#1"]')) === 'BUF +2 DEP 4', 5000, 'tags of #1: ' + await tags('[data-key="acme/proj#1"]').catch(() => ''));
-  eq(await tags('[data-key="acme/other#1"]'), 'BUF +1 DEP 1', 'cross-repository');
+  await until(async () => (await tags('[data-key="acme/proj#1"]')) === 'BUF02 DEP04', 5000, 'tags of #1: ' + await tags('[data-key="acme/proj#1"]').catch(() => ''));
+  eq(await tags('[data-key="acme/other#1"]'), 'BUF01 DEP01', 'cross-repository');
   await page.click('#tabs [data-tab="plan"]');
-  eq(await tags('#plan [data-key="acme/proj#3"]'), 'BUF +1 DEP 1', 'plan: #3');
-  eq(await tags('#plan [data-key="acme/proj#2"]'), 'BUF +0 DEP 2', 'plan: #2');
+  eq(await tags('#plan [data-key="acme/proj#3"]'), 'BUF01 DEP01', 'plan: #3');
+  eq(await tags('#plan [data-key="acme/proj#2"]'), 'BUF00 DEP02', 'plan: #2');
   assert(await page.$eval('#plan [data-key="acme/proj#2"] .buf', (x) => x.classList.contains('zero')), 'zero dimmed');
   eq(fake.depReads, 5, 'dependencies read only for issues with blockers');
   // A change to one issue re-reads only that issue's dependencies.
   const r0 = fake.depReads;
   fake.change(4, (i) => { i.blockedBy = [3, 2]; });
-  await until(async () => (await tags('#plan [data-key="acme/proj#2"]')) === 'BUF +0 DEP 2', 3000, 'still');
+  await until(async () => (await tags('#plan [data-key="acme/proj#2"]')) === 'BUF00 DEP02', 3000, 'still');
   await until(() => fake.depReads > r0, 3000, 'one re-read');
   await new Promise((r) => setTimeout(r, 600));
   eq(fake.depReads - r0, 1, 'only the changed issue');
@@ -867,42 +864,57 @@ test('T35 flow tags: BUF +n frees packages, DEP n counts all that depend; read o
   await phoneCheck(page, 'queues with flow tags');
 });
 
-test('T36 a reload renders from the cache at once and asks only one head probe per repository', async (b, fake) => {
+test('T36 a reload draws the saved state at once; the marks stay grey until each repository answers 304', async (b, fake) => {
   seedStates(fake);
   fake.add({ repo: 'acme/obs', number: 1, title: 'OB1 Other', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
   await ready(page);
-  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'cache saved');
+  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
+  // Small: only the fields the page uses; no rendered bodies.
+  const saved = await page.evaluate(() => localStorage.getItem('se-cockpit.cache'));
+  assert(saved && !saved.includes('body_html":"<') && !saved.includes('Technical text'), 'no rendered bodies, no full bodies');
+  assert(saved.length < 12000, 'small: ' + saved.length + ' characters');
   const n0 = fake.log.length;
   fake.delayMs = 1500;
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
-  eq(fake.log.length - n0 <= 2, true, 'rendered before GitHub answered');
-  eq(JSON.stringify(await items(page, 'waiting')), '[4,1,7]', 'queues from the cache');
-  assert((await page.textContent('#status-text')).includes('from cache'), 'marked from cache');
-  await until(async () => !(await page.textContent('#status-text')).includes('checking'), 8000, 'checked');
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,1,7]', 'queues from the saved state');
+  eq(fake.log.length - n0 <= 2, true, 'drawn before GitHub answered');
+  // The marks are the only sign of an old state: grey until confirmed; no banner, no text.
+  eq(await page.getAttribute('#status', 'data-state'), 'idle', 'grey while checking');
+  eq(JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))), '["checking","checking"]', 'repository marks grey');
+  eq((await page.textContent('#banner')).trim(), '', 'no banner');
+  await page.waitForSelector('#status[data-state="live"]', { timeout: 5000 });
+  await until(async () => JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'marks green');
   fake.delayMs = 0;
   const reqs = fake.log.slice(n0);
   eq(reqs.length, 2, 'only two requests: ' + reqs.map((r) => r.path + '?' + new URLSearchParams(r.query)).join(' '));
-  assert(reqs.every((r) => r.query.per_page === '1' && r.status === 304), 'two head probes, both 304');
-  await page.click('#menu > summary');
-  await page.click('#menu [data-action="settings"]');
-  assert((await page.textContent('#s-requests')).includes('This page load: 2 requests, 0 rate used'), 'counter: ' + await page.textContent('#s-requests'));
-  // A changed issue: one since read; comments only for that issue.
-  await page.click('#settings [data-action="close"]');
+  assert(reqs.every((r) => r.query.per_page === '1' && r.status === 304 && r.inm), 'two head probes with If-None-Match, both 304');
+  // A changed issue: one since read; its comments are asked with their ETag.
+  const n2 = fake.log.length;
+  fake.change(5, (i) => { i.title = 'Blessed input, new title'; });
+  await page.reload();
+  await until(async () => (await page.textContent('[data-item="5"] .title')) === 'Blessed input, new title', 5000, 'change read');
+  await new Promise((r) => setTimeout(r, 300));
+  const after = fake.log.slice(n2).filter((r) => /\/comments/.test(r.path));
+  eq(JSON.stringify(after.map((r) => r.path)), '["/repos/acme/proj/issues/5/comments"]', 'comments of the changed issue only');
+  assert(after[0].inm, 'with If-None-Match');
   // Clear cache: the next load reads everything again.
   await page.click('#menu > summary');
   await page.click('#menu [data-action="settings"]');
+  eq(await page.$('#s-requests'), null, 'no request counter');
   const n1 = fake.log.length;
   await page.click('#s-clear');
   await until(async () => fake.log.slice(n1).some((r) => r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1'), 5000, 'full read after clear');
   await ready(page);
   const help = await page.textContent('#help [data-chapter-body="cache"]');
-  assert(help.includes('IndexedDB') && help.includes('Clear cache'), 'help chapter on the cache');
+  assert(help.includes('local storage') && help.includes('Clear cache'), 'help chapter on the cache');
 });
 
 test('T37 an answer collapses the item to its row and removes it; the next row takes its place; the buffer row shows the answer', async (b, fake) => {
   for (let n = 1; n <= 12; n++) fake.add({ number: n, title: 'AA' + n + ' Item ' + n, labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  // Rows below the waiting queue, so the page is long enough to scroll the next queue into place.
+  for (let n = 21; n <= 32; n++) fake.add({ number: n, title: 'BB' + n + ' Ready ' + n });
   const { page } = await open(b, fake, { poll: 60000 });
   await page.setViewportSize({ width: 412, height: 800 });
   await ready(page);
@@ -1048,6 +1060,65 @@ test('T41 an error part-way: what loaded stays with the error; the next poll rea
   await until(async () => (await items(page, 'buffer')).includes(8), 5000, 'read by the next poll');
   await ready(page);
   eq(await page.getAttribute('#footer', 'data-pending'), '0', 'nothing left');
+});
+
+test('T42 the help has a close X at its top right that stays while the help scrolls; Escape closes too', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await page.setViewportSize({ width: 412, height: 700 });
+  await ready(page);
+  const openHelp = async () => { await page.click('#menu > summary'); await page.click('#menu [data-action="help"]'); await page.waitForSelector('#help[open]'); };
+  await openHelp();
+  await page.click('#help [data-chapter="agents"]');
+  eq(await page.$$eval('#help button', (bs) => bs.filter((x) => /^close$/i.test(x.textContent.trim())).length), 0, 'no close button at the bottom');
+  // Scrolled to the end, the X is still at the top right of the help, on screen.
+  await page.$eval('#help', (h) => { h.scrollTop = h.scrollHeight; });
+  const pos = await page.$eval('#help .dlg-x button', (x) => { const r = x.getBoundingClientRect(); const d = x.closest('dialog').getBoundingClientRect(); return { top: r.top - d.top, right: d.right - r.right, vis: r.top >= 0 && r.bottom <= innerHeight }; });
+  assert(pos.vis && pos.top < 30 && pos.right < 30, 'X at the top right after scrolling: ' + JSON.stringify(pos));
+  assert(await page.$eval('#help', (h) => h.scrollTop > 200), 'the help did scroll');
+  await page.click('#help .dlg-x button');
+  assert(!(await page.$('#help[open]')), 'X closes');
+  // Keyboard: the X takes the focus and Enter closes; Escape closes too.
+  await openHelp();
+  await page.focus('#help .dlg-x button');
+  await page.keyboard.press('Enter');
+  assert(!(await page.$('#help[open]')), 'Enter on the X closes');
+  await openHelp();
+  await page.keyboard.press('Escape');
+  assert(!(await page.$('#help[open]')), 'Escape closes');
+});
+
+test('T43 one schedule: builds first, then blessed items in plan order on 4 workers, after their dependencies', async (b, fake) => {
+  // Factor 1 (no finished builds). Builds: AA1 needs 40 more min (60, started 20 min ago), AA2 30.
+  fake.add({ number: 1, title: 'AA1 Build one', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(60), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 20 * 60e3) }] });
+  fake.add({ number: 2, title: 'AA2 Build two', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now()) }] });
+  // Blessed, in plan order: CC1 30; CC2 80 after AA1; CC3 20; CC4 40 after CC1; CC5 40; CC6 without estimate.
+  const bl = (n, title, est, blockedBy) => fake.add({ number: n, title, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(est), blockedBy, comments: [{ body: answer('input', 'bless', FM(est)) }] });
+  bl(11, 'CC1 One', 30); bl(12, 'CC2 Two', 80, [1]); bl(13, 'CC3 Three', 20); bl(14, 'CC4 Four', 40, [11]); bl(15, 'CC5 Five', 40); bl(16, 'CC6 Six', null);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  // t=0: AA1, AA2, CC1, CC3 run. t=20: CC5 (to 60). t=30: CC4 (CC1 done). t=40: AA1 done, CC2 starts; it ends at 120.
+  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === 'about 2 h', 5000, 'buffer time: ' + await page.textContent('[data-queue="buffer"] .qtime'));
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'until the last build ends');
+  assert(!/without estimate/.test(await page.textContent('#view-queues')), 'no text about the item without estimate');
+  eq((await page.textContent('[data-item="16"] .tag')).includes('min'), false, 'its row shows no time');
+  // Two workers: the blessed items wait for AA2 (30) and AA1 (40); the buffer ends later.
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  await page.fill('#s-workers', '2');
+  await page.click('#s-save');
+  // t=30: CC1 (to 60). t=40: CC2, first in plan order once AA1 is done (to 120). t=60: CC3 (to 80). t=80: CC4
+  // (to 120). t=120: CC5 (to 160) and CC6. Last: 160 min.
+  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === 'about 2.5 h', 3000, 'two workers: ' + await page.textContent('[data-queue="buffer"] .qtime'));
+  eq(await page.textContent('[data-queue="working"] .qtime'), 'about 40 min', 'builds unchanged');
+  // An empty queue shows no time.
+  for (const n of [1, 2]) fake.change(n, (i) => { i.state = 'closed'; });
+  for (const n of [11, 12, 13, 14, 15, 16]) fake.change(n, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await ready(page);
+  eq(await count(page, 'buffer'), 0, 'buffer empty');
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), '', 'no time for an empty buffer');
 });
 
 (async () => {
