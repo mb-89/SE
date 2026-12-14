@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strings"
 
-	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -212,33 +211,6 @@ func noteRefusal() error {
 type Config struct {
 	// List is the path of the private list; `~/` is the person's home folder.
 	List string
-}
-
-// FromSettings reads a value of settings/effective: the setting private.list. The default, and a set without the
-// key, give DefaultList.
-func FromSettings(v sio.Value) (Config, error) {
-	c := Config{List: DefaultList}
-	for _, m := range v.Messages {
-		s, ok := m.(*msg.Settings)
-		if !ok {
-			return c, &msg.Refusal{Cause: "settings/effective holds a " + msg.NameOf(m) + ", not a setting",
-				Expectation: "settings/effective holds settings (contracts.json)",
-				Remedy:      "fix the writer of settings/effective"}
-		}
-		if p, ok := s.Value.(string); s.Key == KeyList && ok && strings.TrimSpace(p) != "" {
-			c.List = strings.TrimSpace(p)
-		}
-	}
-	return c, nil
-}
-
-// ReadSettingsRaw reads one message of settings/effective from its bytes. A newer major version is refused with Q5.
-func ReadSettingsRaw(data []byte) (Config, error) {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return Config{List: DefaultList}, err
-	}
-	return FromSettings(sio.Value{Name: "settings/effective", Messages: []msg.Message{m}, Provided: true})
 }
 
 // Load reads the private list at the path of c through read. `~/` becomes home. A missing list gives the public list

@@ -69,9 +69,10 @@ answers to the design input's questions). Their code may be thrown away, but kee
 
 ## Report
 
-Start the message with its bottom line: done or not. Then "For the person:" with a short list of exactly what
-the person blesses or accepts, in plain words (a risk taken, something they will see or must install). Write
-"For the person: nothing" when there is nothing; then the integrator accepts it without them. When done, or when you
+Start the message with its bottom line: done or not. Then "For the person:", an executive summary of 3 to 6
+plain lines saying exactly what the person blesses or accepts: what SE will do or show, the main choice and what
+was rejected, any risk taken. Write "For the person: nothing" only for boilerplate: a port or copy of an existing
+pattern, with no behaviour a user sees and no choice between real alternatives. Then the integrator accepts it. When done, or when you
 cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
 `send_message` tool:
 
