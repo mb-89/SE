@@ -1,0 +1,95 @@
+---
+id: LN1.1
+title: Capture a note
+group: LN1
+serves: [F54.a, F8.e]
+in: [LOG1.3, MSG1.2]
+where: [se/internal/learn/notes/add.go]
+estimate_min: 75
+---
+# LN1.1 Capture a note
+
+Outcome: the person or an agent types "/se:note <text>" in the middle of a step, gets "noted" at once and goes on
+working; the note is kept privately with its session, and SE counts it as open.
+
+For the person:
+
+- "/se:note <text>" records the note and answers "noted" at once; the work goes on in the same turn.
+- The note goes to the private local store only (LOG1.3's notes store, outside the repository). No artifact.
+- SE counts the open notes, but the count and the log never hold the note's text.
+- The same note sent twice in a session is kept once.
+- Left out: which step the note was taken in (the session is recorded, the step comes later); the field report and
+  the retro.
+
+## Changes at bless
+
+The person blessed the design input as it was, with the proposal at its top: "the person does not want artifact
+database writes; drop SP8; notes go to the private local store only".
+
+- N2: Learn calls only `notes/local`. It never calls `notes/artifact`. Before, it called the artifact first.
+- N3: Learn always makes the id (the hash id). Before, the artifact's answer gave it.
+- N7: the log line is `<id> kept locally`.
+- Tests: A-2 is now `TestKeptLocallyOnly`, A-3 is `TestLocalStoreRefuses`. C1 and C2 script `notes/local` in place
+  of the `notes/artifact` call of the examples (see Open 1).
+- DEC-U52: no old note code is kept beside this one. DEC-U53: the Outcome sentence above. DEC-U54: this package
+  touches no page.
+
+## What the package does
+
+It builds the Learn element's answer to `notes/add` (`/se:note`, `se note`). The ask carries the note's text and
+the session. Learn keeps the note in the private local store of the Log (`notes/local`). It adds the note to
+`notes/open`, without the text, and answers "noted" at once. The work goes on in the same turn (DEC-U9).
+
+## Interfaces
+
+| Way | Who calls | Through | Request | Answer |
+|---|---|---|---|---|
+| In: capture | the person (typed `/se:note <text>`), an agent, the shell (`se note <text>`) | hub request `notes/add`, answered by the instance `learn` | `request`: `kind`, `args.text` (the note, not empty), `actor`, `proof`, `session` (needed) | `answer`: `text: "noted <id>"`, `needs_person: false`; or a Q5 refusal (`cause`, `expectation`, `remedy`) |
+| Out: keep | Learn calls the Log element | hub request `notes/local` | `note`: `op: keep`, `id`, `session`, `text` | `note`: `id`, `session` (no text) |
+| Out: count | Learn writes, the agent, pages, process and work read | hub value `notes/open` (a set keyed by `id`) | | `note` per open note: `id`, `session`; never `text` |
+| Out: trace | Learn calls the Log element | hub request `log/append` | `log`: `session`, `kind: note`, `text: "<id> kept locally"` | `answer` |
+
+The commands `/se:note` and `se note` that send the ask are AB6 and the command line packages, not this one.
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| N1 | Package `se/internal/learn/notes`, `Add(ask)`, served as the instance `learn` on the port `add`. | The card's `where`. | |
+| N2 | Store: call `notes/local` with `op: keep`, the id, the session and the text. A refusal is passed on with Q5. | Bless: the private local store only. | The artifact first, then local (the first design input): the person does not want artifact writes. |
+| N3 | The id: `n-` and the first 12 hex digits of SHA-256 of the session, a newline and the text. | LOG1.3's finding: keep the same id on a retry. The same text twice in one session is one note. | A counter: a retry after a crash makes a second note. |
+| N4 | The source is the ask's `session`. An ask with no session is refused with Q5 (remedy: send it from a session). The note's `step` stays empty here. | The ask's args are only `text` (contract). The session value has a package, not a step, and it does not outlive the hook (AB1.2 finding). | Read `session/events` for the step: a port with no contract row here, and its value is not reliable yet. |
+| N5 | `notes/open` is a set keyed by id: `{id, session}`, never the text (its invariant). Learn holds the set and writes it after each add. It starts from the saved value it is given (DEC-U41: elements save their values at an idle stop). | The contract's `writes`. DEC-U41 answers LOG1.3's open point 1 for the ids Learn needs. | List the local store at start: the contract has no `list` op. |
+| N6 | The answer is `text: "noted <id>"`, `needs_person: false`. | The examples want `=~"noted"`. The id lets a person refer to it. | Echo the text: a note is private; the answer may reach a log. |
+| N7 | One `log/append`, `kind: note`, text `<id> kept locally`. Never the note's text. | The log shows that a note was taken. The text stays in the private store (F54.b). | No log line: a lost note would leave no trace. |
+| N8 | An empty text, or one of only spaces, is refused with Q5 before any call. | `#Text` is non-empty; a blank note is a slip. | |
+
+## Ports and message types
+
+- Answers `notes/add` (`request` → `answer`) as the instance `learn`.
+- Calls `notes/local` (`note` → `note`) and `log/append`.
+- Writes `notes/open` (`note`, a set by `id`).
+- Not called: `notes/artifact` (wired as `learn.store-best`); no port is built for it (bless).
+- Types: `msg.Request`, `msg.Answer`, `msg.Note`, `msg.Log`, `msg.Refusal`.
+
+## Tests
+
+Contract (`se/internal/learn/notes/contract_test.go`, instance `learn`, fake hub):
+
+- C1, C2 answer the asks of the examples "a note on the climate chamber" and "a note on the examples". The scripted
+  call is `notes/local` in place of `notes/artifact` (Open 1). The answer matches "noted"; `notes/open` is written.
+- C3 refuses a newer major version (through `fakehub.AskRaw`).
+- C4, C5 `notes/local`: the ask is within assume; the answer of "a session without artifact tools" is taken.
+- C6, C7 `log/append`: within assume; the answer of "an operation" is taken.
+
+Element (`se/internal/learn/notes/add_test.go`):
+
+- A-1 `TestNoteMidStepRecordedWithSource` (the card): a note in session `s-41` is kept with its session and listed
+  in `notes/open` without its text.
+- A-2 `TestKeptLocallyOnly`: the note goes to `notes/local` with the hash id; no `notes/artifact` call.
+- A-3 `TestLocalStoreRefuses`: the refusal reaches the caller with cause, expectation and remedy; `notes/open` is
+  unchanged.
+- A-4 `TestSameNoteSameId`: a retry gives the same id and one entry.
+- A-5 `TestNoSessionOrBlankTextRefused`.
+- A-6 `TestLogLineHasNoText`.
+- A-7 `TestOpenSetStartsFromSavedValue`: two adds after a start with one saved note give three entries.
