@@ -401,6 +401,22 @@ func TestNoArtifactToolsDegrades(t *testing.T) {
 	}
 }
 
+// TestALocalNoteMovesThroughAnotherSession: a note of a Copilot session is queued once a Claude Code session is
+// open, and that session writes it (LN1.2 S4).
+func TestALocalNoteMovesThroughAnotherSession(t *testing.T) {
+	db := newDB()
+	b := New("p", link)
+	b.Hint(start("copilot", "c-1"))
+	b.Hint(start("claude", "s-2"))
+	if _, err := keep(t, b, "n-000000000001", "c-1", "one"); err != nil {
+		t.Fatalf("keep of the Copilot note with a Claude Code session open: %v", err)
+	}
+	step(t, b, db, post("s-2", "Bash", `{}`, "ok"))
+	if db.docs["n-000000000001"].data["session"] != "c-1" {
+		t.Errorf("the artifact holds %v; want the note of c-1", db.docs)
+	}
+}
+
 // TestLinkFrom: the environment wins over the user setting; neither gives "".
 func TestLinkFrom(t *testing.T) {
 	set := []msg.Message{&msg.Settings{Key: LinkSetting, Value: "https://claude.ai/artifact/from-settings"}}

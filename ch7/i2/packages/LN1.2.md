@@ -103,6 +103,58 @@ Contract tests (`verification.md`, LN1.2: `notes/artifact` 3), as the instance `
 - C2 the refusal "the harness has no artifact tools" is taken; the note stays local.
 - C3 the ask with `op: return` is within `assume`.
 
+## Red
+
+Run on a stub `Shared` that kept notes only locally. Each line is the first failure of the test.
+
+- `TestPerHarness`: `store_test.go:97: fakehub: the scripted call 2, notes/artifact, did not happen`
+- `TestLocalFirst`: `store_test.go:115: the answer "noted n-a9356edd1d18"`
+- `TestAQueuedNoteStaysLocal`: `store_test.go:135: moving []; want n-a9356edd1d18 still moving`
+- `TestALocalNoteMovesLater`: `store_test.go:167: fakehub: the scripted call 2, notes/artifact, did not happen`
+- `TestReSendAfterRestart`: `store_test.go:183: fakehub: the scripted call 1, notes/artifact, did not happen`
+- `TestOptOut`: `store_test.go:195: the answer "noted n-a9356edd1d18"`
+- `TestNoTextInLogOrCount`: `store_test.go:214: the log line "n-a9356edd1d18 kept locally"`
+- `TestNoArtifactToolsStaysLocal`: `store_test.go:232: the first answer "noted n-a9356edd1d18"`
+- `TestContractArtifactCaller`: `store_test.go:277: fakehub: the scripted call 2, notes/artifact, did not happen`
+
+## Output
+
+Outcome: a note goes to the shared notes artifact where the session can reach it, else it stays on the machine and
+moves to the artifact by itself later; the person always knows which. **Reached for the Learn element.** The
+answer says where each note is. A refused or missing artifact never fails a note. A note moves, and loses its local
+copy, only when the artifact port holds it. The real write depends on AB7's hook wiring (AB7 Output, HUB1.4).
+
+What was built, in `se/internal/learn/notes/`:
+
+- `store.go`: `Shared` with `NewShared(port, saved)`, `Keep`, `Move(session)`, `Moving()`; the setting
+  `notes.store`.
+- `add.go`: the `Store` interface now returns `Kept` (the kept note, `Where` for the log line, `Why` for the
+  answer). `Mover` is a store that moves notes on a session event. `New` gives `Shared`; `Serve` watches
+  `session/events` and calls `Move`. `Local` stays as the plain local store.
+- `store_test.go`: S-1 to S-6, S-8, S-9 and the caller side of `notes/artifact` (C1 to C3 in one test).
+- LN1.1's tests are ported (DEC-U52): its capture tests run on `Local` through `NewWith`; `Where()` is gone.
+
+Based on LN1.1: its branch `claude/happy-tesla-va0d5i-night-ln1-1` is merged into this branch. LN1.1 is not in the
+base yet, so this branch carries it.
+
+Differs from the design input:
+
+- `Move` runs on each session event (start, resume, compaction, end), not also on each add. A moving note keeps its
+  local copy a little longer; nothing is lost.
+- The log line is `<id> kept locally, queued for the notes artifact` while a note moves. The note is still local
+  then, so "sent to the notes artifact" would not be true.
+- S8 (a start line "<n> notes wait on this machine") is not built. It needs the hook path of AB7's finding.
+- S-7 (only the own project moves) has no test of its own: one Learn instance serves one workspace, so it holds by
+  construction.
+- `return` and `delete` asks carry the note's session: the hub refuses a `#Note` without it.
+
+Findings for later packages:
+
+- **LN1.4.** List through `Shared.Moving()` (local copies) and `notes/artifact` `return` (the mirror). A note can be
+  in both for a short time; the id is the same, so count it once.
+- **The contract examples** of `notes/open` and `notes/add` call `notes/artifact` first. The store calls
+  `notes/local` first (S1). The integrator decides whether the examples change.
+
 ## Open
 
 1. LN1.1 is built, not merged. This package builds on its branch content once it is in the base.

@@ -116,6 +116,67 @@ Contract tests (`verification.md`, AB7: `notes/artifact` 3), as the instance `ag
 - C2 refuses the error "the harness has no artifact tools" with its cause, expectation and remedy.
 - C3 refuses an ask outside `assume` (a `keep` with no text).
 
+## Red
+
+Run on a stub with the same API that did nothing. Each line is the first failure of the test.
+
+- `TestANoteOutlivesItsSession`: `notes_test.go:148: the artifact holds map[]; want the note`
+- `TestOneHintOneBatch`: `notes_test.go:185: no call in the hint "": unexpected end of JSON input`
+- `TestCommittedMarksStored`: `notes_test.go:206: return of a queued note answered; want the refusal "not seen in the notes artifact yet"`
+- `TestADuplicateIsNotWrittenTwice`: `notes_test.go:228: the next hint ""; want only n-000000000002`
+- `TestDeleteIsPinned`: `notes_test.go:247: the delete ""; want it pinned to version 1`
+- `TestNoArtifactRefuses`: `notes_test.go:269: keep with no link found: <nil>; want the contract's refusal`
+- `TestIgnoredHintsMarkLocal`: `notes_test.go:278: no probe at the start`
+- `TestFindTheArtifactByTitle`: `notes_test.go:298: the first hint ""; want an Artifact list`
+- `TestAHintHoldsOneProject`: `notes_test.go:331: the hint ""; want only project p`
+- `TestHintCost`: `notes_test.go:343: the hint costs about 0 tokens; want 1 to 450`
+- `TestNoTextOnDisk`: passed on the stub (a guard: the stub imports no door either).
+- `TestNoArtifactToolsDegrades`: `notes_test.go:377: keep in a Copilot session: <nil>; want "no artifacts here"`
+- `TestLinkFrom`: `notes_test.go:408: env and setting: ""; want the env`
+
+Written after the code, so no red run: the contract tests C1 to C3, and `TestALocalNoteMovesThroughAnotherSession`.
+That test came with a fix found while writing LN1.2's Output (see "Differs from the design input").
+
+## Output
+
+Outcome: a note that SE keeps goes, with no person present, into the one private "SE notes" artifact, so a
+collector in any later session on any machine reads it and deletes it. **Reached in memory, not yet in a real
+session.** The port, its outbox, its hints and its reading of tool results work against a fake agent and a fake
+artifact. The hook client does not call it yet (see Open 2 and the finding for HUB1.4).
+
+What was built, in `se/internal/agent/notes/`:
+
+- `notes.go`: `Binding` with `New(project, link)`, `Serve(port)` (answers `notes/artifact`), `Answer(ask)`,
+  `Hint(event)`, `Seen(event)`, `Refresh()`, `Link()`, the callback `OnLink`, and `LinkFrom(env, settings)`.
+- `notes_test.go`: T1 to T12, `TestALocalNoteMovesThroughAnotherSession` and `TestLinkFrom`. The fake agent sends
+  each hinted call to a fake database that refuses as SP8 recorded.
+- `contract_test.go`: C1 to C3 as the instance `agent` on the fake hub.
+
+Differs from the design input:
+
+- A11 and A14 are one rule: one hint that is not acted on within three tool results makes a session local, when no
+  artifact result was seen in it before. Three failed writes also make it local.
+- A `keep` is refused only when the note's session is local and no other session of the binding can take a hint.
+  So a Copilot note moves later through a Claude Code session of the same project (LN1.2 S4).
+- `return` and `delete` of a note that the mirror does not hold are refused "not seen in the notes artifact yet".
+  A `delete` of a note whose pin failed is refused "changed in the notes artifact"; the collector reads again first.
+- The hint priority: a message for the person (once), the search for the link, the writes, a `get` for an unknown
+  version, a `query` for `Refresh`.
+
+Findings for later packages:
+
+- **HUB1.4 and AB1.2 (`se-hook`).** `se-hook` runs once per event and keeps no state. The outbox and the mirror
+  live in the Agent binding module. The hook client needs two requests to it (`agent/notes-hint`, `agent/notes-seen`);
+  the hub refuses names that are not in `contracts.json`. Until a contract row exists, `Hint` and `Seen` are Go
+  calls only. Wire them on `SessionStart`, `UserPromptSubmit` and `PostToolUse` (Seen first, then Hint).
+- **The real result texts are not measured.** The batch and mismatch texts follow SP8's run log. The shape of a
+  `query` result (`documents` with `doc_id`, `version`, `data`) and of an `Artifact list` result (one line per
+  artifact with its title and link) are assumptions. The parsers accept JSON and plain lines. The first real
+  session must check both.
+- **LN1.4.** Call `Refresh()` before a collection, so the mirror holds the notes of other machines. A `delete` needs
+  the mirror's version; after a failed pin, read again before the next delete.
+- **The hub checks `#Note` on every ask:** `session` is needed, also on `return` and `delete`.
+
 ## Open
 
 1. `#Note` has no `project` field. The binding adds the project in the artifact document only. If a collector must

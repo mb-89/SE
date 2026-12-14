@@ -162,7 +162,7 @@ func (b *Binding) keep(n *msg.Note) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: "the note to keep has no text", Expectation: "a keep with the note's text",
 			Remedy: "send the text with the keep"}
 	}
-	if s := b.sessions[n.Session]; s != nil && s.local {
+	if s := b.sessions[n.Session]; s != nil && s.local && !b.open() {
 		return nil, noArtifacts()
 	}
 	kept := &msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, ID: n.ID, Session: n.Session}
@@ -190,6 +190,16 @@ func (b *Binding) remove(id string) ([]msg.Message, error) {
 		b.outbox = append(b.outbox, job{op: "delete", doc: e.doc})
 	}
 	return []msg.Message{&msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, ID: id, Session: e.doc.Session}}, nil
+}
+
+// open tells whether some session can still take a hint: a note of a local session moves through it (LN1.2 S4).
+func (b *Binding) open() bool {
+	for _, s := range b.sessions {
+		if !s.local {
+			return true
+		}
+	}
+	return false
 }
 
 // queued gives the place of id in the outbox, or -1.
