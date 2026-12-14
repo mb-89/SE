@@ -14,11 +14,14 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/releases"
 	"se/internal/msg"
 )
 
@@ -46,12 +49,29 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	h := seHub(env, git.Top(dir))
-	code, out, errs := run(in, env, h)
+	top := git.Top(dir)
+	h := seHub(env, top)
+	code, out, errs := run(in, env, h, disk(env, top))
 	h.Close()
 	os.Stdout.WriteString(out)
 	os.Stderr.WriteString(errs)
 	os.Exit(code)
+}
+
+// home gives the person's home folder under env.
+func home(env map[string]string) string {
+	if h := env["HOME"]; h != "" {
+		return h
+	}
+	return env["USERPROFILE"]
+}
+
+// disk is the files port of the repository at top, with the home folder and the installed SE (~/.se), as se has
+// it (cmd/se). The client only reads through it.
+func disk(env map[string]string, top string) sio.Files {
+	h := home(env)
+	return files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: h + "/.se", Home: h},
+		Clock: clock.Real{}}
 }
 
 // seHub is the hub of the project at top, as se opens it (cmd/se), with the call wait of D2. The daemon is the se
@@ -78,18 +98,24 @@ func seHub(env map[string]string, top string) *hub.Lazy {
 	})
 }
 
-// run answers one hook event on h: the exit code, standard output and standard error for the harness.
-func run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
+// run answers one hook event on h, with the files port fs: the exit code, standard output and standard error for
+// the harness.
+func run(stdin []byte, env map[string]string, h sio.Hub, fs sio.Files) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
 	if s, ok := session(ev, env); ok {
+		a := identify(ev, env, fs)
 		if err := write(h, s); err != nil {
-			return ad.Answer(failed(ev, "session/events not written: "+err.Error()))
+			f := failed(ev, "session/events not written: "+err.Error())
+			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
 		}
-		return 0, "", ""
+		if a.Context == "" && a.Notice == "" {
+			return 0, "", ""
+		}
+		return ad.Answer(a)
 	}
 	a, ok := action(ev)
 	if !ok {
@@ -110,6 +136,22 @@ func run(stdin []byte, env map[string]string, h sio.Hub) (int, string, string) {
 		reason += "; expected: " + v.Expectation
 	}
 	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+}
+
+// identify gives the identity of SE for a session start (AB1.3): nothing where SE's status bar shows or after a
+// compaction; else the notice for the person and the context for the agent.
+func identify(ev sio.Event, env map[string]string, fs sio.Files) sio.Answer {
+	a := sio.Answer{Event: ev.Kind}
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	if ev.Kind != "session-start" || m.Source == "compact" || start.BarShows(ev.Dialect, env, fs) {
+		return a
+	}
+	id := start.Identify(releases.This, home(env)+"/.se", fs)
+	a.Notice, a.Context = id.Notice, id.Context
+	return a
 }
 
 // write writes the session message on session/events.
