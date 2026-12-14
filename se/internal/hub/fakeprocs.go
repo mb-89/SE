@@ -153,7 +153,8 @@ func (p *FakeProc) Crash(code int, text string) { p.end(code, text) }
 // Kill ends the process as SIGKILL does.
 func (p *FakeProc) Kill() { p.end(-1, "killed") }
 
-// end ends the process once: its connections close, its locks go, and the supervisor hears of its exit.
+// end ends the process once: its connections close, its locks go, the supervisor hears of its exit, and Dead
+// closes.
 func (p *FakeProc) end(code int, text string) {
 	p.once.Do(func() {
 		f := p.procs
@@ -167,7 +168,7 @@ func (p *FakeProc) end(code int, text string) {
 		for _, c := range conns {
 			c.Close()
 		}
-		close(p.dead)
 		p.exited(code, text)
+		close(p.dead) // after the supervisor heard of the exit, so a test that waits for it sees its effect
 	})
 }

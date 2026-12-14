@@ -5,6 +5,7 @@ group: HUB1
 serves: [DEC-U46, DEC-U47, DEC-U41]
 in: [HUB1.3]
 where: [se/internal/hub/supervise.go, se/internal/hub/daemon.go, se/internal/hub/job_windows.go, se/internal/module/, se/internal/io/osdoor/]
+estimate_min: 240
 ---
 # HUB1.4 Module supervisor
 
@@ -68,6 +69,20 @@ split" at the end gives seven packages; this file is the first.
 - Hub-internal messages: `hub.register` with `modules`; `hub.hello`. Neither is in `contracts.cue`.
 - To callers: `msg.Refusal` for "starting", "stopped while it answered", "broken", "disabled", "another hub runs"
   and a handshake mismatch. No change of `contracts.cue`.
+
+## Interfaces
+
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| Hub start | se, at the first call of the machine | the command `se hub` (detached daemon) | none; reads `components.json` at `SE_COMPONENTS`, else `~/.se/components.json` | exit 0 at idle stop; exit 4 and "another hub runs" when the lock `hub.lock` is held |
+| Workspace register | se, each call | NATS request `hub.register` in the admin account | `{workspace, modules?}`: the workspace name; `modules` is the folder of its own builds | `msg.Reply`: `answer` is the workspace token, or `refused` (Q5) |
+| Ask a module | an element, a hook, the shell: any workspace client | NATS request `se.<workspace>.<name>` in the workspace account | the ask, as the name defines it | the module's `msg.Reply`, or a hub refusal: disabled, starting, broken, stopped while it answered, handshake mismatch |
+| Forward | the hub | NATS request `mod.<workspace>.<name>` in the account `MOD_<module>_<version>` | the ask, unchanged | the module's `msg.Reply` |
+| Module start | the hub | the program path of `components.json`, with `SE_MODULE`, `SE_MODULE_VERSION`, `SE_MODULE_TOKEN`, `SE_MODULE_URL`, `SE_MODULE_LOCKS` | none | exit 0 when its connection closes; exit 4 when its lock is held; exit 3 when it cannot join |
+| Hello | the module | NATS publish `hub.hello` in its account | `Hello{protocol, module, version, names, pid}` | none; a mismatch stops the module |
+| Service info | a person or an agent with the module token | `$SRV.PING`, `$SRV.INFO`, `$SRV.STATS` of the service `se-<module>` | none | NATS micro info: name, version, endpoints |
+| Install record | the installer (IN1.8) writes, the hub reads | the file `components.json` | `{components: [{name, version, program, hub, names, dependencies, enabled}]}` | none |
+| Module SDK | a module program | Go: `module.Main(names, handler)`; `handler(workspace, name, ask) reply` | the ask | the reply |
 
 ## Tests
 

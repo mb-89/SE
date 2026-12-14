@@ -131,6 +131,21 @@ func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 	return func() { _ = s.Unsubscribe() }, nil
 }
 
+// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+		go func() {
+			if r := fn(m.Data); r != nil && m.Reply != "" {
+				_ = m.Respond(r)
+			}
+		}()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = s.Unsubscribe() }, nil
+}
+
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
 	m, err := c.nc.Request(subject, data, timeout)
 	if errors.Is(err, nats.ErrNoResponders) {

@@ -210,14 +210,18 @@ func TestRealHubLock(t *testing.T) {
 		code int
 		text *strings.Builder
 	}, 2)
-	go func() { ends <- struct {
-		code int
-		text *strings.Builder
-	}{exitCode(a.Wait()), &errA} }()
-	go func() { ends <- struct {
-		code int
-		text *strings.Builder
-	}{exitCode(b.Wait()), &errB} }()
+	go func() {
+		ends <- struct {
+			code int
+			text *strings.Builder
+		}{exitCode(a.Wait()), &errA}
+	}()
+	go func() {
+		ends <- struct {
+			code int
+			text *strings.Builder
+		}{exitCode(b.Wait()), &errB}
+	}()
 	select {
 	case e := <-ends:
 		if e.code != ExitHubRuns || !strings.Contains(e.text.String(), "another hub runs") {
@@ -286,4 +290,3 @@ func TestRealModulesStartAndEnd(t *testing.T) {
 		}
 	}
 }
-

@@ -78,12 +78,48 @@ func LockPath(dir, module, version string) string {
 // Run is a module program's main: lock, join, serve, say hello, and wait for the end of the connection. It gives
 // the exit code: 0 when the connection ended, ExitHeld when another copy holds the lock.
 func Run(s Sys, names []string, handle Handler) int {
+	module, version := s.Env[NameEnv], s.Env[VersionEnv]
+	unlock, held, err := s.TryLock(LockPath(s.Env[LocksEnv], module, version))
+	if held {
+		return ExitHeld
+	}
+	if err != nil {
+		return ExitNoHub
+	}
+	defer unlock()
+	e, err := s.Dial(s.Env[URLEnv], s.Env[TokenEnv], Service(module), version)
+	if err != nil {
+		return ExitNoHub
+	}
+	h := Hello{Protocol: Protocol, Module: module, Version: version, Names: names, Pid: s.Pid}
+	if err := Serve(e, h, handle); err != nil {
+		return ExitNoHub
+	}
+	<-e.Closed()
 	return 0
 }
 
 // Serve adds an endpoint mod.*.<name> for each name and then says hello h on HelloSubject.
 func Serve(e Endpoints, h Hello, handle Handler) error {
-	return nil
+	for _, name := range h.Names {
+		n := name
+		err := e.Add(strings.ReplaceAll(n, "/", "-"), Subject("*", n), func(subject string, data []byte) []byte {
+			return handle(workspaceOf(subject), n, data)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return e.Publish(HelloSubject, mustJSON(h))
+}
+
+// workspaceOf gives the workspace part of a subject mod.<workspace>.<name>.
+func workspaceOf(subject string) string {
+	parts := strings.SplitN(subject, ".", 3)
+	if len(parts) < 3 {
+		return ""
+	}
+	return parts[1]
 }
 
 // mustJSON gives v as JSON; v is a plain struct.

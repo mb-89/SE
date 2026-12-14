@@ -70,8 +70,9 @@ func (f *Fake) HoldClaim(at time.Time) {
 // Kill ends the hub that runs, as SIGKILL does: its connections end and the standing file stays behind.
 func (f *Fake) Kill() {
 	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, h := range f.hubs {
+	hubs := append([]*fakeHub(nil), f.hubs...)
+	f.mu.Unlock()
+	for _, h := range hubs { // end takes f.mu to free the hub lock
 		h.end()
 	}
 }

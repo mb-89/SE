@@ -232,6 +232,9 @@ func TestMain(m *testing.M) {
 		}
 		if err := Serve(os.Getenv(DirEnv), idle, nil, os.Getenv(RecordEnv)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			if HubRuns(err) { // as se's main does
+				os.Exit(ExitHubRuns)
+			}
 			os.Exit(1)
 		}
 		os.Exit(0)
