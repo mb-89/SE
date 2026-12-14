@@ -13,6 +13,7 @@ estimate_min: 210
 |---|---|---|
 | 1 | Initial version | |
 | 2 | Changed after the person's answers | The three questions are answered; the Work queue owns the step states, and the contract change for it is added. |
+| 3 | Design implemented | Built as blessed; a checkpoint made by hand, with no SE-Inputs, compares no definition hash. |
 
 Outcome: when a step's definition, inputs or output change, SE shows that step out of date and the steps that read
 from it unknown, from Git and the files alone. It also writes the status summary that the band, `se status` and
@@ -117,9 +118,93 @@ New fixtures: `step/brake-test-rig-iteration-2-step-3.2.yaml`, `finding/i2-w1.ya
 
 The old tests of `se/internal/state` stay green; they now run through the new derivation.
 
+## Changes at bless
+
+None: blessed with no change text.
+
+## Red
+
+Run against a stub `state.go` and `writer.go` with the types and empty functions, so each test compiles and fails on
+behaviour:
+
+- S-1: `state_test.go:82: green|out of date|unknown|next = "|||", want "|a b c||a"`
+- S-2: `state_test.go:108: green|out of date|unknown|next = "|||", want "a|b|c|b"`
+- S-3: `state_test.go:120: green|out of date|unknown|next = "|||", want "|a b c||a"`
+- S-4: `state_test.go:145: no out-of-date step: {Of:map[] Green:[] ...}`
+- S-5: `state_test.go:157: green|out of date|unknown|next = "|||", want "|a b||a"`
+- S-6: `state_test.go:178: done [], strange []`
+- S-7: `state_test.go:196: inputs "", hash "", state ""`
+- C-1 and C-2: `contract_test.go: work/state after Write: {... Provided:false ...}` (nothing written)
+- Q reader cases: `contract_test.go:102: Q = <nil> <nil>, want ?`; `Q = <nil>`; `kit: want a refusal with cause,
+  expectation and remedy (Q5), got no refusal`
+
+S-3 first failed for a wrong reason (`a.md is owned by no element`: the fake's write rules). The test now edits the
+tree with `Seed`, and failed on the states.
+
 ## Open
 
-1. Finding for the gate packages: gate states (`open`, `passed`) in `steps/gates` are not static either. By the same
-   answer they belong to the Work queue. This package leaves them where they are.
-2. Finding for the Work module package: with the contract change, a hub-only Work queue derives from
-   `steps/resolved`, `vc/read` (the log) and `items/changed` (file hashes). That adapter is not built here.
+Nothing for the person.
+
+## Output
+
+Outcome: when a step's definition, inputs or output change, SE shows that step out of date and the steps that read
+from it unknown, from Git and the files alone. It also writes the status summary that the band, `se status` and
+the cockpit read. **Reached** in Go: `se state` and every other caller of `state.ReadStatus` use the new derivation.
+The status summary is written by `Writer`; no Work module runs it yet (finding 1).
+
+### For the person
+
+- Each step is green, unknown or out of date, derived at each read; nothing is stored. Two reads give the same
+  states, and a read writes no file and no commit (F4.f).
+- A changed definition makes the step out of date and its readers unknown (F43). Uncommitted edits count.
+- One narrowing: a checkpoint made by hand with no `SE-Inputs` compares no definition hash. A chapter 6 case (S3.r1)
+  commits `SE-Step` alone and expects the step green. `se checkpoint` and `se step done` always write `SE-Inputs`, so
+  the definition counts for them.
+- The contract change is in: `steps/resolved` has no step state but `inputs`, `owns` and `def_hash`; `work/state`
+  has `steps`; the Work queue reads `work/packages` for Q (a new port `queue`).
+
+### What was built
+
+- `se/internal/work/state/state.go`: `Read`, `InputHash`, `Holds`, `Step`, `States`. Ported from
+  `se/internal/state/status.go` and `inputs.go`.
+- `se/internal/work/state/writer.go`: `Writer.Write` (work/state) and `Queue` (Q from work/packages).
+- `se/internal/state`: `ReadStatus` and `Inputs` call the new package; `inputs.go`, the old `states`, `holds` and
+  `ready` are removed (DEC-U52). `state.Step` has `DefHash`, set from the installed CUE process.
+- The contract: `contracts.cue` (`#Step`, `steps/resolved`, `work/state`), `ports.yaml` and `wiring.yaml` (work's
+  port `queue`), `contracts.json`, `contracts.md` and their copies in `se/internal/hub/contracts/`;
+  `se/tests/contracts/cases.json` written again (571 cases). `msg.Step`: `inputs`, `owns`, `def_hash`; a step with a
+  state is refused.
+- Fixtures: `step/brake-test-rig-iteration-2-step-3.2.yaml`, `finding/i2-w1.yaml`, `note/two-open.yaml`,
+  `trace/four-issues.yaml`, `package/three-waiting.yaml`; `step/step-6.3-in-work.yaml` lost its state.
+- Tests: `state_test.go` S-1 to S-7, `contract_test.go` (claims `CT.work.work/state.1` and `.2`,
+  `CT.work.work/packages.4` to `.7`).
+- `gofmt -l .`, `go vet ./...` (also `GOOS=windows`) and `go test ./...` in `se/` pass after the merge of night.
+
+### Differences from the design input
+
+- W3 narrowed (above): with no `SE-Inputs` on the checkpoint, a step with no inputs has nothing to compare.
+- W6: the checkpoints are read from the trailers with `vc`'s trailer names, not with `vc.Read`, which refuses a
+  commit with no `SE-Version`.
+- `work/state` has 2 writer cases, not 3: "writes within the invariant" is an always-on check of the kit. The writer
+  checks each message it writes (`State.Check`) in both cases.
+- The Q reader of `work/packages` is a new port, so 4 new reader cases are generated and built here.
+- S-1 shows that a changed output of b makes c out of date, not unknown: c's input hash changes with b's file,
+  uncommitted included. A changed definition of a leaves b and c unknown.
+
+### Findings for later packages
+
+1. The Work module package: run `Writer` with `States` from `Read`, and fill `Project` and `Iteration` from the
+   settings. A hub-only Work queue reads `steps/resolved` (now with `inputs`, `owns`, `def_hash`), `vc/read` and
+   `items/changed`; that adapter is not built.
+2. Process steps (the writer of `steps/resolved`): write `inputs`, `owns` and `def_hash` from `process.Use`, and no
+   step state.
+3. PG8, AB5, WQ7.6: read each step's state from `work/state.steps`, never from `steps/resolved`.
+4. All installed steps share one definition hash (they all use `#Step`). A change to `#Step` makes every step out of
+   date; a change to one step's own values does not. PS1.2 may want the resolved hash in `SE-Inputs` too.
+5. `verification.md` lists `work/state` 3 for WQ1.1; the generator gives 2 cases plus the always-on check.
+
+### Time
+
+- **Work:** 30 min (design input and its update about 20, build about 10).
+- **Overhead:** 15 min (reading the card, records, contracts and old code; the merges; the reports).
+- **Lost:** 2 min (a test filter that skipped S-1, so it never ran; S3.r1 after the definition hash).
