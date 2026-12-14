@@ -4,6 +4,7 @@ package sandbox
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -75,7 +76,7 @@ func Reset(o Options) (Result, error) {
 	if err := g.check(origin); err != nil {
 		return Result{}, err
 	}
-	if err := g.Fetch(origin); err != nil {
+	if err := g.Fetch(origin, branch); err != nil && !errors.Is(err, sio.ErrNotFound) { // an empty sandbox has no main
 		return Result{}, err
 	}
 	var now map[string][]byte // the committed files the seed replaces
@@ -256,11 +257,11 @@ func (g *Guard) check(remote string) error {
 		"use a clone of the sandbox whose origin is "+g.URL)
 }
 
-func (g *Guard) Fetch(remote string) error {
+func (g *Guard) Fetch(remote, branch string) error {
 	if err := g.check(remote); err != nil {
 		return err
 	}
-	return g.VersionControl.Fetch(remote)
+	return g.VersionControl.Fetch(remote, branch)
 }
 
 func (g *Guard) Push(remote, ref string) error {

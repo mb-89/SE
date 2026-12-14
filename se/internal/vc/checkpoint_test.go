@@ -187,19 +187,16 @@ func TestStopAndResume(t *testing.T) {
 	worker()
 
 	var g sio.VersionControl = f // the new session: the same machine, a new port value
-	l, err := g.Log("HEAD")
+	r, err := Resume(g, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var last Checkpoint
-	found := false
-	for _, c := range l {
-		if last, found = Read(c); found {
-			break
-		}
+	last := r.Last
+	if !r.Found || last.Step != "3.2" || last.Handover.Next != "3.3 qualities" || last.Inputs != "9f2c4e1a" {
+		t.Errorf("the new session reads %+v; want step 3.2 done, 3.3 next", r)
 	}
-	if !found || last.Step != "3.2" || last.Handover.Next != "3.3 qualities" || last.Inputs != "9f2c4e1a" {
-		t.Errorf("the new session reads %+v %v; want step 3.2 done, 3.3 next", last, found)
+	if got := r.Short(); got != "3.2 done, next 3.3; after it: 1 file" {
+		t.Errorf("status bar: %q", got)
 	}
 	if b, err := tree.Read("docs/qualities/Q1.md"); err != nil || string(b) != "half of Q1" {
 		t.Errorf("the half-written file: %q %v", b, err)
