@@ -6,7 +6,7 @@ title: Handover
 > [!bluf]
 > Two things wait for you: decide who hosts the
 > long-lived responders, and settle IT1.5 and IT1.2. Everything else is decided or in hand: a cleanup session removes
-> the night's test defects, and a script prunes 62 of the 89 branches of mb-89/SE when you run it.
+> the night's test defects, and a script prunes 72 of the 89 branches of mb-89/SE when you run it.
 
 
 For the person, the morning after the night run. This vault is also published as a private artifact, "The first
