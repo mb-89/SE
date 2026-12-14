@@ -8,7 +8,14 @@ where: [se/internal/guard/verdict.go]
 ---
 # PS3.1 Verdict for any actor
 
-For the person: nothing
+For the person:
+
+- SE gives one answer, allowed or refused, to every action of anyone (agent, worker or person), whichever way it comes in.
+- A refusal always says why, what is expected, what to do instead, and the exact command that lets you switch that guard off.
+- What it refuses at first: a force push (also the hidden forms), a push that skips the checks, and a change of the hook path. The shell rules of the night run first.
+- You switch a guard off as a setting; SE then lets those actions through and logs each one. Who may switch, and a warning level, come later.
+- Each refusal and each let-through by a switched-off guard is logged. Plain allowed actions are not, so the log does not flood.
+- Left out: protected settings files and reserved acts (later packages). Rejected: one guard per door, rules written in code.
 
 ## What the package does
 

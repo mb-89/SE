@@ -12,9 +12,8 @@ For the person:
 
 - **One file:** the bootstrap is one file, `RUNME.cmd`, that cmd, PowerShell and sh all run. `RUNME` is a link to
   it, so `se/RUNME` still works in sh. `RUNME.ps1` goes.
-- **The line in cmd is `se\RUNME showcase`.** cmd reads `se/RUNME` as the program `se` with a switch `/RUNME`, so
-  story 1's line cannot run in cmd as written. PowerShell 7 and sh take `se/RUNME`. The story stays as it is (only
-  you change a story); the README shows the cmd form. Open below.
+- **The line in cmd is `se\RUNME showcase`.** cmd reads `se/RUNME` as the program `se` with a switch `/RUNME`.
+  Story 1 keeps `se/RUNME showcase` (sh and PowerShell 7); the README gives the cmd form.
 - **Risk taken:** on a Windows clone without symbolic links, `RUNME` becomes a one-line text file. cmd skips it and
   runs `RUNME.cmd`. PowerShell may try to open the text file instead; then the PowerShell line is `se\RUNME.cmd`.
   Only a run on Windows shows which.
@@ -38,6 +37,7 @@ hand every word to the `runme` program. All logic after the bootstrap stays in G
 | R5 | The polyglot's lines are plain ASCII with LF line ends, and `.gitattributes` marks `RUNME.cmd` as `eol=lf`. cmd reads LF-only batch files when no label crosses a 512-byte block; the batch part keeps its labels in the first block. | sh breaks on CR; a CRLF file breaks the sh part. | CRLF: the sh part fails on Linux. |
 | R6 | `RUNME.ps1` is removed. Its one use in the documents (`powershell -ExecutionPolicy Bypass -File ...`) becomes `se\RUNME`. | One file; no execution-policy step for the person. | Keep it as an alias: two entry points to keep. |
 | R7 | Tests: a Go test in `se/` reads `RUNME.cmd` and checks the polyglot's structure (the header, both parts, no CR, the labels in the first 512 bytes). The real suite (`SE_REAL=1`) runs `sh se/RUNME --version` in a fresh temporary copy on Linux. cmd and PowerShell are the person's run on Windows (Q12, F1.d). | No Windows in the container; the structure test catches the faults that break one shell. | Wine: not Windows 11, and not on the host list. |
+| R8 | Story 1 keeps `se/RUNME showcase`; the README gives the cmd form `se\\RUNME showcase`. | Decided by the person through the integrator: sh and PowerShell take the story's line; only cmd needs the backslash. | Change the story. |
 
 ## Ports and message types
 
@@ -53,7 +53,3 @@ None. RUNME runs before SE exists. No contract row for IN1.1.
   through `sh RUNME`.
 - Windows 11, cmd and PowerShell 7: the person's demonstration (above).
 
-## Open
-
-1. **Story 1's line in cmd.** `se/RUNME showcase` cannot run in cmd. Question for the person: change the story to
-   show `se\RUNME showcase` for cmd, or keep it and let the README carry the cmd form?

@@ -8,7 +8,14 @@ where: [se/internal/vc/worktree/setup.go]
 ---
 # WE1.1 Worktree ready in one step
 
-For the person: nothing
+For the person:
+
+- One call makes a fresh workspace for a worker: its own branch, the project's own hooks, the dependencies installed, and no settings carried over from another project.
+- The workspace lives in SE's state folder, outside your project folder.
+- A worker cannot start if Git has no name and email; SE stops at once and says how to set them. SE never invents an identity.
+- If any step fails, nothing is left behind.
+- Dependencies are installed for Go, uv and npm projects. Rejected: free setup commands in a setting.
+- Risk: tested on Linux only; Windows is the known debt.
 
 ## What the package does
 

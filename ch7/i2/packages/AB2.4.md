@@ -8,7 +8,13 @@ where: [se/internal/agent/transcript.go]
 ---
 # AB2.4 Transcript reader
 
-For the person: nothing
+For the person:
+
+- SE reads the agent's own transcript to get the time and tokens of each SE step, which SE cannot see itself.
+- Steps come from SE's log; the transcript only adds the tokens. Cache reads are kept apart from new input, since they cost less.
+- A message the transcript writes on several lines is counted once, so tokens are not inflated.
+- Lines it cannot read are named, not hidden.
+- Claude only. Copilot's file is undocumented and Copilot is backlogged. No real transcript goes into the repository.
 
 ## What the package does
 

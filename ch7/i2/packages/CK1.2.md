@@ -8,7 +8,13 @@ where: [se/internal/checks/verdict.go]
 ---
 # CK1.2 Push verdict
 
-For the person: nothing
+For the person:
+
+- SE answers "may this tree be pushed?": to dev, no if any error is open; to release, no also on a warning. Info never blocks.
+- A refusal names the first three open findings and what to do: fix them, or ask you to lower a level.
+- The first check behind it: a link to an item that does not exist is an error.
+- The answer is reused while nothing changes, so a repeated push costs nothing.
+- Risk: the 17 old checks are not in this answer until each is moved over; the old push gate stays for the old push until then.
 
 ## What the package does
 

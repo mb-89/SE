@@ -8,7 +8,13 @@ where: [se/tests/pages/]
 ---
 # PG1.5 Page test kit
 
-For the person: nothing
+For the person:
+
+- One test kit for every SE page. In a real browser it fails a page with a cut-off label, a page wider than a phone or a desktop window, or a button that is enabled while SE would refuse its action.
+- It also checks that a refusal from SE shows on the page with why, what is expected and what to do.
+- It checks that the page loads nothing from outside, and that the top band holds only Home, the breadcrumbs, the tabs and the menu.
+- It takes light and dark screenshots at phone and desktop width for the reviews.
+- It drives Chrome, Edge or Chromium from Go. Rejected: Playwright (Node or Python). Risk: a machine with no such browser cannot run the page tests.
 
 ## What the package does
 

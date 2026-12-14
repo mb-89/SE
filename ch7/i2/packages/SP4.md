@@ -9,7 +9,13 @@ where: ch5/i2/spikes/github-issues/
 ---
 # SP4 GitHub issues spike
 
-For the person: nothing
+For the person:
+
+- A short trial: can SE keep the work plan in GitHub issues and check them every minute at no cost to the rate limit?
+- No test repository is made and no issue is written (the record drops the GitHub sandbox). Only read calls on this project's repository.
+- What needs a write (blocked-by links, writing a body, "write only if unchanged") is answered from GitHub's documentation, marked "not run".
+- It measures how large our real design inputs and outputs are against the issue size limit.
+- Risk: the rate numbers come from this session's token and may differ from yours.
 
 ## What it does
 

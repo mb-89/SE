@@ -11,8 +11,11 @@ where: ch5/i2/spikes/notes-artifact/
 
 For the person:
 
-- The spike makes one private test notes artifact in your claude.ai account, with made-up notes. You will see it in
-  your artifact list. It stays until you delete it.
+- A short trial: can SE keep your notes in one private notes artifact per project, written and read by the agent, in the main session and in a worker?
+- It measures what one note costs in tokens and model turns. If each note needs a turn of its own, the fallback is the private local store.
+- Each note is one entry in the artifact's own small database, so two sessions do not overwrite each other. Rejected: one page holding all notes.
+- The spike makes one private test notes artifact in your claude.ai account, with made-up notes. It stays until you delete it; nothing else is needed from you.
+- A local session and Copilot are answered from documentation, marked "not run".
 
 ## What it does
 

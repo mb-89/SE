@@ -8,7 +8,13 @@ where: [se/internal/learn/notes/add.go]
 ---
 # LN1.1 Capture a note
 
-For the person: nothing
+For the person:
+
+- "/se:note <text>" records the note and answers "noted" at once; the work goes on in the same turn.
+- The note goes to the private notes artifact where the agent has one, else to a private local store. Never into the repository.
+- SE counts the open notes, but the count and the log never hold the note's text.
+- The same note sent twice in a session is kept once.
+- Left out: which step the note was taken in (the session is recorded, the step comes later); the field report and the retro.
 
 ## What the package does
 

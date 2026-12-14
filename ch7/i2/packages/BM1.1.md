@@ -8,7 +8,13 @@ where: [tools/benchmark/replay/]
 ---
 # BM1.1 Replay
 
-For the person: nothing
+For the person:
+
+- A benchmark tool replays a recorded session through today's SE, with no model and no cost, and says whether SE now decides each tool call the same way as it did then.
+- It also times each hook call against the 50 ms budget. Over budget is shown, never a failure, so a slow machine does not fail SE.
+- The recorded decisions come from the session's log; they are not stored a second time.
+- Until the guard is built, the report says on its first line that no guard answered. It does not hide that.
+- Left out: runs with a real model, with and without SE, and the history (the next benchmark package). No container is needed.
 
 ## What the package does
 

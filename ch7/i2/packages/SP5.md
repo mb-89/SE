@@ -9,7 +9,13 @@ where: ch5/i2/spikes/pages/
 ---
 # SP5 Save-in-place spike
 
-For the person: nothing
+For the person:
+
+- A short trial: can one page file open offline, show live data when SE runs, and save your answers back into the same file?
+- It runs in the container's Chromium only. Firefox and Safari are marked "not run here", with what their documentation says.
+- The save dialog itself cannot be clicked in a headless browser. The trial proves the write without the dialog and marks the dialog "needs a device".
+- It records whether a page opened as a file may talk to SE on your machine; if not, SE must serve live pages itself.
+- Rejected: installing more browsers in the container (its rules forbid it).
 
 ## What it does
 
