@@ -117,3 +117,70 @@ contract row.
 - R-8 `TestStatusBarWords`: the words and the example of each case in "Status bar words".
 
 Door suite (`SE_REAL=1`): R-1 on two real clones of a bare repository in a temporary folder (DEC-U40).
+
+## Red
+
+The tests ran first against a stub `resume.go`: the types, and functions that answer nothing. Each test failed
+because the stub found no checkpoint and gave no words:
+
+- R-1 `resume_test.go:74: last checkpoint: {Found:false Last:{Step: …} … Remote: Newer:<nil> …}`
+- R-2 `resume_test.go:96: changed: []`
+- R-3 `resume_test.go:114: last checkpoint: {Found:false …}`
+- R-4 `resume_test.go:134: after: []`
+- R-5 `resume_test.go:152: status bar: ""`
+- R-6 `resume_test.go:178: {Found:false … Warning:}`
+- R-7 `resume_test.go:203: no checkpoint: []`
+- R-8 `resume_test.go:228: got "", want "3.2 done, next 3.3"` (and one line for each of the ten cases)
+
+## Output
+
+Outcome: A new session, on any machine, starts where the work stopped, without you explaining it again.
+Reached for the report: `vc.Resume` names the last checkpoint, what follows it and a newer checkpoint on the
+remote, on the fake and on two real clones. Not yet seen by a person: the status bar (AB5) must call
+`Report.Short()` to show it.
+
+For the person:
+
+- The status bar words are as in "Status bar words", unchanged. Example after a crash: `3.2 done, next 3.3; after
+  it: 2 files`. Example on a clone that is behind: `3.2 done, next 3.3; remote has 3.3, pull first`.
+- Nothing shows them yet. AB5 is not built, and no code writes `work/state` today. AB5 calls `Report.Short()`.
+- The longer form (`Report.Lines()`) has no command yet. AB4.3 or a later command shows it on demand.
+
+### What was built
+
+- `se/internal/vc/resume.go`: `Resume(g) (Report, error)`, `Report.Short()` (R7) and `Report.Lines()` (R6).
+- `se/internal/vc/resume_test.go`: R-1 to R-8 on the Git fake, and the door test `TestResumeRealTwoClones` on two
+  real clones of a bare repository (`SE_REAL=1`). It also pulls and then reads `3.3 done, next 3.4`.
+- `TestStopAndResume` of VC2.1 had its own loop to find the last checkpoint. It now calls `Resume` (DEC-U52: one
+  reader, the old loop is removed).
+
+### Differences from the design input
+
+- R4 names "the branch's upstream remote". The port has no call for the upstream of the current branch. `Resume`
+  takes the remote that `DefaultBranch` gives: the default branch's upstream, else the only remote. It then compares
+  `<remote>/<current branch>`. A project with two remotes and no upstream on the default branch gets no remote check.
+- R4 compares by commit ids: a remote checkpoint is newer when HEAD's history does not hold its commit. `Unpushed`
+  was not used, because `git cherry` drops an empty commit whose patch equals another, and a handover-only
+  checkpoint is an empty commit.
+- R6 line 3 lists the changed files by name, as R-2 asks. With many files the line is long.
+- The `Remotes` call of the design input is not used; `DefaultBranch` gives the remote.
+
+### Checks
+
+`gofmt -l .` is empty; `go vet ./...` and `go test ./...` in `se/` pass, the old tests included. With `SE_REAL=1`
+the door test passes in `se/internal/vc`.
+
+### Findings for later packages
+
+- AB5: put `Report.Short()` into the `step` field of `work/state`. The contract's `step` is "the step in work"; the
+  words fit as text, so no contract change is needed. If AB5 wants the step id alone, it reads `Report.Last.Step`.
+- `state.Status.Lines()` (C03) also gives a resume point: "<step> changed after its last checkpoint: <files>". It
+  reads the process model, `Resume` does not. Two resume texts exist now. A later package (AB5 or the `se status`
+  owner) picks one for the session start and removes the other (DEC-U52).
+- `Resume` fetches once per call. A status bar that refreshes on a timer must not call it on every tick; it calls
+  it at session start and after a checkpoint.
+
+## Open
+
+- None that needs the person. The choice of remote (first difference above) is the smallest decision; a later
+  port call for the current branch's upstream would replace it.
