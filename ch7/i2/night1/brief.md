@@ -27,15 +27,9 @@ input before you build, its output before it is merged. Between the two reviews,
 
 ## Steps
 
-A design input that was blessed with changes: first apply the person's change text to the design input, commit
-it, and note it under "Changes at bless". Then start with step 2.
-
-
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
-   Keep it short. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
-   (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
-   file, HTTP route), and the request and answer message types with their fields.
+   Keep it short.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
    send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
    cockpit, or sends it back with a note; the integrator passes either on to you.
