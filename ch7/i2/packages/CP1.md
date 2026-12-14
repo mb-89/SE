@@ -1,0 +1,158 @@
+---
+id: CP1
+title: Cockpit as one HTML file on GitHub
+group: CP1
+serves: [DEC-U43, DEC-U27, IF6.b]
+in: [SP4, SP5]
+where: [tools/cockpit/]
+---
+# CP1 Cockpit as one HTML file on GitHub
+
+## For the person
+
+You bless these points. Everything after this list is technical and mine to decide.
+
+1. **What you get:** one file, `tools/cockpit/cockpit.html`. Open it from disk with a double click. It needs no
+   install, keeps no data of its own and talks only to GitHub.
+2. **What you see:** three collapsible queues with counts: "Waiting for you", "Being worked on" and "Buffer" (work
+   agents can do without you). Done work and blocked work are not shown; a line at the bottom counts them.
+3. **How you answer:** a waiting item opens with its "For the person" summary, a link to the full issue, and three
+   buttons: Bless (or Accept), Bless with changes, Send back. The last two need typed text.
+4. **Your answer is written once:** a comment with your text and a fingerprint of what you read, then a label. If the
+   issue changed after you opened it, the page refuses the answer and shows the new version.
+5. **Token:** a fine-grained GitHub token for this repository only (issues read and write). The page keeps it in
+   the browser's local storage. The built-in help says how to make it, and how to remove it. Risk: other HTML files
+   opened from disk in the same browser can read it.
+6. **Live:** the page asks GitHub every 5 seconds whether anything changed. An unchanged answer costs no rate.
+
+## Bottom line
+
+The cockpit is a hand-written HTML file with plain JavaScript and no build step. It reads the work packages from
+the issues of one repository, sorts them into three queues by their `se:` state label, and writes the person's
+answers back as one comment and one label change. Agents and the cockpit never talk; the issues are the only
+shared state. This file also fixes the issue protocol that IS1.1, WQ2 and WQ5 must write and read. You decide the
+six points above.
+
+## What the package does
+
+- Opens from `file://`. On first use, it shows the token help and asks for the repository (`owner/name`) and the
+  token. Both go into local storage. The menu at the top right holds Help, Settings, Forget token and the last
+  poll's state.
+- Reads all open issues with the label `se:package` once, then polls with the head probe of SP4.
+- Puts each open package into one of three queues by its state label (see "Issue protocol"), in issue number order.
+  The issue number is the plan order, because IS1.1 writes the issues in plan order.
+- Shows a waiting item's executive summary, its link, and the three buttons. Writes the answer.
+- Shows each item of "Being worked on" with its state (designing or building), its assignee, and its last change.
+- Shows the size of the Buffer as its count. The count tells the person whether they can step away.
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| D1 | One hand-written HTML file, plain JavaScript, inline CSS, no framework and no build step. | The person opens it from disk; nothing to install or build. A small page needs no framework. | obs and obs-html: they make documents from a vault, not a live client; and they need Python and a build (`direction.md`). React or Preact from a CDN: a network host other than GitHub. |
+| D2 | No WebAssembly. | Nothing needs it: GitHub renders the Markdown (D5), the browser hashes (D7). | A Go-to-wasm Markdown renderer: about 2 MB for a job GitHub already does. |
+| D3 | Talk to `api.github.com` only, through REST, with `X-GitHub-Api-Version: 2022-11-28`. | GitHub answers `Access-Control-Allow-Origin: *` and exposes `ETag` and the rate headers, so a `file://` page (origin `null`) can call it with a token (checked against this repository). | GraphQL: no ETags, every query costs points. A local proxy or server: an install, and DEC-U43 forbids it. |
+| D4 | Poll with SP4's head probe: `GET /issues?labels=se:package&state=all&sort=updated&direction=desc&per_page=1` with `If-None-Match`, every 5 seconds (setting, minimum 2). On a 200, one `since=` read of the changed issues. Every request uses `fetch` with `cache: "no-store"`; the page keeps the ETags itself. | A 304 costs no rate (SP4: 24 of 24). `no-store` stops the browser from serving GitHub's `max-age=60` copy (SP4 finding 6). `state=all` lets the page see a close and drop the item. | Polling every page (5 calls, a page re-read for one change). The browser's own HTTP cache: it can serve a 60-second-old list. Events API: it lags by minutes. |
+| D5 | Ask GitHub for rendered HTML (`Accept: application/vnd.github.full+json`), and pass `body_html` through an allowlist sanitizer before it enters the page. | GitHub renders the issue as the person sees it on github.com. The sanitizer is a second wall: the token sits in this page's storage. | A Markdown library in the page: more code, and its own escape bugs. Trusting `body_html` alone: one GitHub bug would expose the token. A sandboxed iframe per summary: sizing and links get awkward; the allowlist is simpler. |
+| D6 | The summary is the section under the heading "For the person" in the body: the first one for a design input, the one inside "Output" for an output. Without it, the item shows "No summary" and only Send back is offered. | The brief already demands this section in every package file, and IS1.2 copies the file into the body. A missing summary is a broken package, not a reason to bless blind. | A summary in a separate comment: two places to keep in step. The first N lines of the body: front matter and headings come first. |
+| D7 | Each answer carries `body_sha256`, the SHA-256 of the raw issue body the person read (WebCrypto). | WQ5.3 binds a bless to its content. An agent can check that the person blessed what it wrote. | The issue's `updated_at`: it also changes for a label or a comment. |
+| D8 | Write once, in SP4's order: read the issue again with `If-None-Match`; on 304, post the answer comment, then change the labels; on 200, refuse and show the new version. | GitHub has no `If-Match` on issues (SP4). This keeps the open window to one round trip. | Writing blind: an answer to text the person never saw. |
+| D9 | The comment is the record; the label is the index. If the label change fails after the comment, the page retries it on the next poll. | One comment is the person's answer with its text; labels are only for filtering and can be fixed from the comment. | Label first: a label without its text loses the person's words. |
+| D10 | Token in `localStorage` under `se-cockpit.token`. "Forget token" deletes it. The help says how to revoke it on GitHub. | The person asked for local storage. A repository-only token with issues access limits the harm. | Session storage only: the person types the token after every browser restart. A token in the file: the file goes into Git. |
+| D11 | The API base can change only to `http://127.0.0.1` or `http://localhost` (for the fake), through `#api=` in the page address. | The tests need a fake GitHub. Any other host could steal the token through a crafted link. | A free setting for the API base. |
+| D12 | The page acts as the token's GitHub user (`GET /user`, shown in the menu). It never writes when that user is not the one in the setting "Person's login", which the first use fills from `GET /user`. | Blessing is reserved for the person (F56.e). | No check: the page could answer with an agent's token. |
+| D13 | Tests run in Node with the pre-installed Playwright and Chromium, against a fake GitHub API in the same Node process. One read probe runs against `mb-89/SE`, read only, outside the normal suite. | Same pattern as SP5's `run.cjs`. Playwright for Go is not installed. No write reaches a real repository (DEC-U40). | `chromedp` in a Go test: a new module dependency for one tool page. |
+
+## Issue protocol
+
+IS1.1 writes it, WQ2 and the dispatcher (WQ3) read and set it, the worker skill (IS1.2) sets its own states. The
+cockpit reads all of it and writes only the person's answers. All SE labels start with `se:`, so they never clash
+with the old SE's labels in `mb-89/SE` (`ready`, `in-progress`, and others).
+
+**Fixed labels**
+
+- `se:package`: every package issue. The cockpit and the dispatcher filter on it, so pull requests never wake a
+  poll (SP4).
+- `se:iter-<n>`: the iteration (DEC18). The cockpit shows one iteration; the setting is the label, default the
+  highest one found.
+
+**State labels.** An open package has at most one.
+
+| Label | Set by | Meaning | Cockpit queue |
+|---|---|---|---|
+| none, with `blocked_by` 0 | IS1.1 | ready to start | Buffer |
+| none, with `blocked_by` above 0 | IS1.1 | waits for another package | not shown, counted as blocked |
+| `se:design` | worker | design input in work | Being worked on |
+| `se:wait-input` | worker | design input waits for the person | Waiting for you |
+| `se:input-blessed` | cockpit | input blessed, build not started | Buffer |
+| `se:build` | worker | build in work | Being worked on |
+| `se:wait-output` | worker | output waits for the person | Waiting for you |
+| `se:sent-back` | cockpit | sent back, rework not started | Buffer |
+| `se:accepted` | cockpit | output accepted, merge by SE | not shown (done) |
+| closed issue | SE (WQ2.3) | merged | not shown (done) |
+
+`blocked_by` is `issue_dependencies_summary.blocked_by` in the list, so the cockpit needs no link read (SP4 finding
+3). An open issue with two state labels shows under "Problems" in the bottom line, with its number.
+
+**The answer comment.** The cockpit writes exactly one comment per answer. Its first line is a machine line in an
+HTML comment, so GitHub does not show it:
+
+```
+<!-- se:answer {"v":1,"tab":"input","act":"bless-with-changes","body_sha256":"<64 hex>"} -->
+**Blessed with changes** (design input)
+
+<the person's text>
+```
+
+- `tab`: `input` or `output`.
+- `act`: `bless`, `bless-with-changes` or `send-back`. For the output tab, the page says "Accept", the protocol
+  still says `bless`, as F56 does.
+- The text is required for `bless-with-changes` and `send-back`, and absent for `bless`.
+- Then the labels: remove the wait label, add `se:input-blessed`, `se:accepted` or `se:sent-back`.
+
+**What the readers must do.** The worker reads the newest `se:answer` comment written by the person's login. It
+checks `body_sha256` against the body it wrote. A mismatch means the person saw another version: the worker puts the
+item back to the wait label and says so. Agents never write an `se:answer` comment (finding for IS1.2).
+
+## Tests
+
+All but T12 run in Chromium headless, with the page opened from `file://` and every request routed. A request to
+any host other than the fake fails the test.
+
+| # | Test | Shows |
+|---|---|---|
+| T1 | The page opens from disk with only the fake reachable; it loads no other resource; the file is one file under 100 KB. | No install, no other host |
+| T2 | First use with empty storage shows the token help with every step; the menu opens it again; "Forget token" empties `se-cockpit.token`. | Token help walks a first use |
+| T3 | A fake with one issue per state row puts each in the right queue, with the right counts; closed, accepted and blocked issues are not shown; the bottom line counts them; each queue collapses. | Three queues |
+| T4 | A waiting item shows exactly its "For the person" section (input or output section by its label), the issue link and three buttons; an item without the section offers only Send back. | Summary |
+| T5 | Bless writes one comment with the machine line and the right `body_sha256`, then removes the wait label and adds the new one. Bless with changes and Send back refuse an empty text. | A bless writes a label and a comment |
+| T6 | The fake changes the body after the page shows it; Bless writes nothing and the new version shows. | Write once on a stale read |
+| T7 | Twenty polls with nothing changed: every request carries `If-None-Match`, the fake answers 304, and the fake's rate count does not move. The fake answers `Cache-Control: max-age=60`, and it still sees every poll. | Unchanged poll costs no rate |
+| T8 | A label change in the fake shows in the page within one poll; a close removes the item. | Live |
+| T9 | A body with `<script>`, an `onerror` attribute and a `javascript:` link shows none of them and runs nothing. | Sanitizer |
+| T10 | A 401 opens the help with "token refused"; a 403 with `Retry-After` stops polling for that time and says so; a token user other than the person's login blocks every write. | Errors and the reserved act |
+| T11 | `#api=https://example.com` is refused, and the token goes to no host but the API base. | Token stays home |
+| T12 | Read probe, not in the normal suite: the page, from `file://`, reads `mb-89/SE` twice with the head probe; the second read is a 304 and `X-RateLimit-Used` does not move. No write. | Real GitHub, read only |
+
+## Findings for later packages
+
+1. **Two buffers.** The person's "Buffer" is the agents' ready work. DEC-U27 counts the items that wait for the
+   person, which is the cockpit's "Waiting for you". WQ3.2 must count `se:wait-input` and `se:wait-output`. The
+   words in DEC-U27 and F57.c should follow the person's meaning (open point for WQ3.2).
+2. **State in labels, not the assignee.** IF6.b says the assignee shows whose turn it is. All agents act through one
+   GitHub login, so the assignee cannot tell a worker from the person. The protocol uses state labels; the assignee
+   stays a hint. IS1.1 and WQ2.1 take this protocol.
+3. **The reserved act is only as strong as the login.** If agents write with the person's own GitHub login, an
+   agent could write an `se:answer`. IS1.2 must refuse it; a separate bot login for agents would close it.
+4. **Shared file origin.** In Chromium, pages opened from disk share one storage. A page served from GitHub Pages
+   would get its own origin. PG work can offer that later.
+5. **Body above the limit.** If a body lacks its summary because it was cut at 65,536 characters (DEC-U43 size
+   rule), the cockpit shows "No summary". The split happens in the cut, not here.
+
+## Red
+
+Filled in at step 2.
+
+## Output
+
+Filled in at step 4.
