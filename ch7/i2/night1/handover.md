@@ -34,7 +34,7 @@ is open.
 | mb-89/SE | `claude/happy-tesla-va0d5i-night` | 28 planned and 15 extra packages merged, all suites green, with the hub off too |
 | mb-89/SE | `claude/happy-tesla-va0d5i-night-<package>` | each worker's own branch, already merged into the night branch |
 | mb-89/obs | `claude/se-ui-provisional` | O3 and O4 pushed |
-| mb-89/obs-html | `claude/se-ui-provisional` | O1, O2, O5, O6 and the O7 names pushed; O3 and O4 not built (they need the core) |
+| mb-89/obs-html | `claude/se-ui-provisional` | O1 to O6 and the O7 names pushed, last `44e5ae6` |
 | mb-89/obs-html-style-generic | `claude/se-ui-provisional` | not pushed (see 1) |
 
 ## Open points by package
@@ -99,6 +99,17 @@ Points from the obs-html session for O5 to O7:
 - Progress shows in tables, trees and print, not in card metrics: that is a core change.
 - The O7 names are flat under `color` (`progress-track`) and are aliases in obs-html; the style gives the values.
   Live is green, Reconnecting amber. The text forms are "4 of 10" and "40%".
+
+Points from the obs-html session for O3 and O4:
+
+- The core pin points at the obs branch `claude/se-ui-provisional`. It must go back to a tag before any release.
+- An answered page keeps the vault's value in the editor and shows the sent value beside it. obs never writes the
+  vault; the caller applies the edit.
+- Send carries only the edited field, not its projection. Send shows on every page with a property editor, as O3
+  says.
+- The newer core brought a stricter style lint; two test vaults are on the diagnosed list instead of reworked.
+- An editor embedded from another note still edits the host chapter's field. This was so before.
+- An unsaved edit is lost on reload. A reopened saved copy sends its edits again, with the same value.
 
 ## What comes next
 
