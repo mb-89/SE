@@ -16,6 +16,46 @@ parameters:
     default: error
     values: ["off", info, warn, error, critical]
     help: the level of the finding that a requirement has no example (an input and the output you expect)
+  - key: finding.prose.sentence
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+  - key: finding.prose.paragraph
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that a paragraph has more than 6 sentences
+  - key: finding.prose.words
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that prose uses a word of SE's word list in place of the common word
+  - key: finding.prose.guess
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that prose marks a guess, such as probably or TBD
+  - key: finding.prose.foreshadow
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that prose points to later text, such as see below
+  - key: finding.prose.enumeration
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that one sentence joins four or more items
+  - key: finding.prose.once
+    type: text
+    default: warn
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that two items hold the same sentence of 12 or more words
+  - key: finding.prose.vale
+    type: text
+    default: critical
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that Vale, the prose checker, does not run
 guards:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -34,4 +74,36 @@ help:
   - topic: boundary.git
     kind: rule
     text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    see: [release]
+  - topic: prose.sentence
+    kind: rule
+    text: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100). Split the sentence.
+    see: [release]
+  - topic: prose.paragraph
+    kind: rule
+    text: A paragraph has at most 6 sentences, so that a reader sees its point. Split the paragraph, or put its facts in a list.
+    see: [release]
+  - topic: prose.words
+    kind: rule
+    text: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
+    see: [release]
+  - topic: prose.guess
+    kind: rule
+    text: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Say what is known, or name the open point.
+    see: [release]
+  - topic: prose.foreshadow
+    kind: rule
+    text: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text. Give the fact here, or link to it.
+    see: [release]
+  - topic: prose.enumeration
+    kind: rule
+    text: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+    see: [release]
+  - topic: prose.once
+    kind: rule
+    text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
+    see: [release]
+  - topic: prose.vale
+    kind: rule
+    text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
     see: [release]

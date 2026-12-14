@@ -13,6 +13,54 @@
   v: 1
   value: error
 - by: se
+  key: finding.prose.enumeration
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.foreshadow
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.guess
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.once
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.paragraph
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.sentence
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
+  key: finding.prose.vale
+  source: default
+  type: settings
+  v: 1
+  value: critical
+- by: se
+  key: finding.prose.words
+  source: default
+  type: settings
+  v: 1
+  value: warn
+- by: se
   key: guard.git.force-push
   source: default
   type: settings
