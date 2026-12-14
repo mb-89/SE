@@ -1432,3 +1432,13 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   their template. The person: "we should have the template items first, and the mechanisms that test that something
   adheres to templates first, and then we build the items."
 - **Applies to:** BD1.1, BD1.2, BD1.3, PS2.2, PS2.6, PS2.7, PS2.8, every content package, the worker brief.
+
+### DEC-U66 No backwards compatibility
+
+- **Change:** SE builds nothing for old formats, old files or old commands. No migration code, no reader for an old
+  format, no special message for an old file.
+  - A project that has only an old file (for example `se.toml` without `se.yaml`) is simply not an SE project.
+  - When something old must be upgraded, the person tells an agent, and the agent ports it by hand.
+- **Why:** The person: "We are bootstrapping. We're not building machinery for stuff that is maybe used twice
+  ever. If we need something old upgraded, we just tell the agent."
+- **Applies to:** ST1.5, IN1.6, every package; the worker brief. It goes with DEC-U52 (port over, then remove the old).
