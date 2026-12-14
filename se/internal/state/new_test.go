@@ -39,7 +39,7 @@ func TestNewWithNoGitIdentity(t *testing.T) {
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
-	want := "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.toml, .gitignore in p\n"
+	want := "se: critical: cannot commit in p (Author identity unknown); remedy: commit se.yaml, .gitignore in p\n"
 	if a.Kind != cli.Critical || errs.String() != want {
 		t.Fatalf("%q\nwant %q", errs.String(), want)
 	}

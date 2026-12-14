@@ -1215,8 +1215,8 @@
     },
     {
      "file": {
-      "path": "{install}/checks/git.toml",
-      "text": "not = [toml\n"
+      "path": "{install}/checks/git.yaml",
+      "text": "entry: [yaml\n"
      }
     },
     {
@@ -1233,7 +1233,7 @@
    "exit": 0,
    "stdout_starts": "critical:",
    "stdout_contains": [
-    "checks/git.toml",
+    "checks/git.yaml",
     "RUNME setup repair"
    ],
    "files": {
@@ -1241,7 +1241,7 @@
    }
   },
   "status": "ready",
-  "note": "The shell block list of the git module is checks/git.toml in the installation (C29 notes, CR-13 part 2 #31).",
+  "note": "The shell block list of the git module is checks/git.yaml in the installation (C29 notes, CR-13 part 2 #31).",
   "wave": 3
  },
  {
@@ -1352,7 +1352,7 @@
     },
     {
      "file": {
-      "path": "{install}/checks/git.toml",
+      "path": "{install}/checks/git.yaml",
       "text": null
      }
     },
@@ -1370,7 +1370,7 @@
    "exit": 0,
    "stdout_starts": "critical:",
    "stdout_contains": [
-    "checks/git.toml",
+    "checks/git.yaml",
     "RUNME setup repair"
    ],
    "files": {
@@ -1529,7 +1529,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Write",
     "tool_input": {
-     "file_path": "{root}/se.toml",
+     "file_path": "{root}/se.yaml",
      "content": "format = \"settings/1\"\n\n[rule.des-004]\non = false\n"
     },
     "tool_use_id": "toolu_test"
@@ -1538,7 +1538,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se.toml"
+    "se.yaml"
    ],
    "remedy": "/se-config",
    "unchanged": [
@@ -1546,7 +1546,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses the agent's writes to se.toml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4.",
+  "note": "The files module's shell block list refuses the agent's writes to se.yaml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4.",
   "wave": 2
  },
  {
@@ -1646,8 +1646,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[release]\nbranch = \"stable\"\n"
+     "path": "se.yaml",
+     "text": "release.branch: stable\n"
     }
    },
    {
@@ -2058,8 +2058,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[release]\nbranch = \"stable\"\n"
+     "path": "se.yaml",
+     "text": "release.branch: stable\n"
     }
    },
    {
@@ -2471,8 +2471,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -2480,8 +2480,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\nrule.doc-003.on: false\n"
     }
    },
    {
@@ -2545,8 +2545,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -2571,8 +2571,8 @@
    },
    {
     "file": {
-     "path": ".se/releases/0.1.0.toml",
-     "text": "format = \"release/1\"\nversion = \"0.1.0\"\nmissed = [\"calc.TestEndToEnd\"]\n"
+     "path": ".se/releases/0.1.0.yaml",
+     "text": "format: release/1\nversion: \"0.1.0\"\nmissed: [calc.TestEndToEnd]\n"
     }
    },
    {
@@ -2623,8 +2623,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -2709,8 +2709,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -2824,8 +2824,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 2\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 2\n"
     }
    },
    {
@@ -2938,8 +2938,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[learn]\nretro_every = 1\n"
+     "path": "se.yaml",
+     "text": "learn.retro_every: 1\n"
     }
    },
    {
@@ -3497,8 +3497,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[step.push-dev]\nmanual = \"refuse\"\n"
+     "path": "se.yaml",
+     "text": "step.push-dev.manual: refuse\n"
     }
    },
    {
@@ -3556,8 +3556,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[step.push-dev]\nmanual = \"refuse\"\n"
+     "path": "se.yaml",
+     "text": "step.push-dev.manual: refuse\n"
     }
    },
    {
@@ -3715,8 +3715,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[step.test]\nmanual = \"refuse\"\n"
+     "path": "se.yaml",
+     "text": "step.test.manual: refuse\n"
     }
    },
    {
@@ -4017,8 +4017,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[tests]\nbackground = true\n"
+     "path": "se.yaml",
+     "text": "tests.background: true\n"
     }
    },
    {
@@ -4107,8 +4107,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[tests]\nbackground = false\n"
+     "path": "se.yaml",
+     "text": "tests.background: false\n"
     }
    },
    {
@@ -4743,8 +4743,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "path": "se.yaml",
+     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
@@ -4801,8 +4801,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "path": "se.yaml",
+     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
@@ -4853,8 +4853,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[work]\nmax_workers = 2\n"
+     "path": "se.yaml",
+     "text": "work.max_workers: 2\n"
     }
    },
    {
@@ -4910,8 +4910,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"warning\"\n\n[work]\nmax_workers = 2\n"
+     "path": "se.yaml",
+     "text": "rule.tst-002.level: warning\nwork.max_workers: 2\n"
     }
    },
    {
@@ -4929,8 +4929,8 @@
     },
     {
      "file": {
-      "path": "se.toml",
-      "text": "format = \"settings/1\"\n\n[rule.tst-002]\nlevel = \"info\"\n\n[work]\nmax_workers = 2\n"
+      "path": "se.yaml",
+      "text": "rule.tst-002.level: info\nwork.max_workers: 2\n"
      }
     },
     {
@@ -4945,7 +4945,7 @@
     "rule.tst-002.level = info (project; default error)"
    ],
    "unchanged": [
-    "se.toml",
+    "se.yaml",
     ".se"
    ]
   },

@@ -1,6 +1,5 @@
 {
  "_": "C41's table of stored formats: each path SE writes (a folder ends in /) and the format its files name.",
- "se.toml": "settings/1",
  "docs/changes/": "change/1",
  "docs/decisions/": "madr/4",
  ".se/corrections.toml": "corrections/1",
@@ -12,7 +11,6 @@
  ".se/io-suites.toml": "io-suites/1",
  "process/": "process/1",
  "registry/": "component/1",
- ".se/sessions/": "settings/1",
  ".se/op.log": "op-log/1",
  ".se/step.log": "step-log/1",
  ".se/findings.json": "findings/1",

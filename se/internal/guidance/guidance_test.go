@@ -22,7 +22,7 @@ func repo(tree *files.Fake) *git.Fake {
 func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))
 	}
@@ -135,7 +135,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for this step: skill interfaces (why: tagged with step 6.1") {
 		t.Fatalf("c1 after c2 loaded: %+v", a)
 	}
-	tree.Delete("se.toml")
+	tree.Delete("se.yaml")
 	tree.Delete(ledgerPath)
 	if _, err := StepContext(x, "6.1"); err != nil {
 		t.Fatal(err)

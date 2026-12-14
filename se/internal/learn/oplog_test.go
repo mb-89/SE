@@ -10,7 +10,7 @@ import (
 // it comes first.
 func TestLogFormatLineOnce(t *testing.T) {
 	x, tree := project()
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	var wg sync.WaitGroup
 	for range 40 {
 		wg.Add(1)

@@ -37,7 +37,7 @@ func decideIn(t *testing.T, se bool, args ...string) (cli.Answer, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	if se {
-		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
 	}
 	x := sio.IO{Files: tree, Git: repo(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	return Decide(x, args), tree

@@ -20,7 +20,7 @@ import (
 func door(t *testing.T, lists map[string]*string) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se", Install: "/se"})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := git.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {
@@ -29,7 +29,7 @@ func door(t *testing.T, lists map[string]*string) sio.IO {
 	_ = g.CheckoutNew("work")
 	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {}}`))
 	for _, m := range shellModules() {
-		b, err := install.File(sio.IO{}, "checks/"+m+".toml")
+		b, err := install.File(sio.IO{}, "checks/"+m+".yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +39,7 @@ func door(t *testing.T, lists map[string]*string) sio.IO {
 			}
 			b = []byte(*l)
 		}
-		_ = tree.Seed("/se/checks/"+m+".toml", b)
+		_ = tree.Seed("/se/checks/"+m+".yaml", b)
 	}
 	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
@@ -54,8 +54,8 @@ func call(x sio.IO, line string) cli.Answer {
 // C29 use 1, error 2 (CR-11 K3, K10): the door has no rules of its own; it applies the installed lists. An edit of a
 // list changes what it does; a missing or unreadable list blocks nothing and gives the critical finding se-008.
 func TestDoorAppliesInstalledLists(t *testing.T) {
-	edited := "format = \"blocklist/1\"\nmodule = \"git\"\n\n[[entry]]\nmatch = \"git stash\"\ndo = \"refuse\"\n" +
-		"cause = \"no stash here\"\nremedy = \"commit it\"\n"
+	edited := "format: blocklist/1\nmodule: git\nentry:\n  - match: git stash\n    do: refuse\n" +
+		"    cause: no stash here\n    remedy: commit it\n"
 	x := door(t, map[string]*string{"git": &edited})
 	if a := call(x, "git push --no-verify origin work"); a.Kind != cli.Done {
 		t.Errorf("an entry taken out of the list still refuses: %+v", a)
@@ -63,7 +63,7 @@ func TestDoorAppliesInstalledLists(t *testing.T) {
 	if a := call(x, "git stash"); a.Kind != cli.Refusal || a.Note.Cause != "no stash here" || a.Note.Remedy != "commit it" {
 		t.Errorf("an entry added to the list: %+v", a)
 	}
-	bad := "not = [toml\n"
+	bad := "entry: [yaml\n"
 	x = door(t, map[string]*string{"programs": nil, "git": &bad})
 	a := call(x, "go test ./...")
 	if a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -75,8 +75,8 @@ func TestDoorAppliesInstalledLists(t *testing.T) {
 			found = append(found, f.Cause)
 		}
 	}
-	if len(found) != 2 || !strings.Contains(strings.Join(found, " "), "checks/programs.toml") ||
-		!strings.Contains(strings.Join(found, " "), "checks/git.toml") {
+	if len(found) != 2 || !strings.Contains(strings.Join(found, " "), "checks/programs.yaml") ||
+		!strings.Contains(strings.Join(found, " "), "checks/git.yaml") {
 		t.Errorf("se-008: %+v", a.Findings)
 	}
 	if a := call(x, "se hook prompt"); a.Kind != cli.Refusal {

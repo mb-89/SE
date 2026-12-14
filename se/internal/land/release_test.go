@@ -28,7 +28,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +65,8 @@ func release(x sio.IO, answer string) (cli.Answer, string) {
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.tst-002.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.toml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.tst-002.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
@@ -84,7 +84,7 @@ func TestReleaseTags(t *testing.T) {
 	if a, _ = release(x, "y\n"); a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
-	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.toml"); err != nil || !strings.HasPrefix(string(b), "format = \"release/1\"\n") ||
+	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.HasPrefix(string(b), "format: release/1\n") ||
 		!strings.Contains(string(b), "rule.tst-002.level = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
 	}
@@ -105,11 +105,11 @@ func TestReleaseTags(t *testing.T) {
 // C32 error 1 (F16): an open warning gives no tag, with the finding.
 func TestReleaseOpenWarning(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
-	if err := checks.Apply(x, []api.Finding{{Rule: "doc-003", Path: "se.toml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+	if err := checks.Apply(x, []api.Finding{{Rule: "doc-003", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
 	a, out := release(x, "y\n")
-	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.toml:1 (main point late)" ||
+	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.yaml:1 (main point late)" ||
 		a.Note.Remedy != "put the main point first; then se push release" {
 		t.Fatalf("got %+v %q", a, out)
 	}
@@ -122,7 +122,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.des-004.on: false\n"))
 	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
@@ -202,8 +202,8 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed; remedy: RUNME setup repair)") {
 		t.Fatalf("runner missing: %+v", a)
 	}
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.se-007.on = false\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.se-007.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.toml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.se-007.on: false\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.se-007.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	a, out = release(x, "y\n")

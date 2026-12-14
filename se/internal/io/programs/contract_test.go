@@ -236,7 +236,7 @@ func TestRealGoAdapter(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for p, s := range map[string]string{
-		"se.toml":       "format = \"settings/1\"\n",
+		"se.yaml":       "{}\n",
 		"go.mod":        "module m\n\ngo 1.22\n",
 		"a/a.go":        "package a\n\nfunc A() int { return 1 }\n",
 		"a/a_test.go":   "package a\n\nimport \"testing\"\n\nfunc TestPass(t *testing.T) {}\n\nfunc TestFail(t *testing.T) { t.Fatal(\"no\") }\n",
