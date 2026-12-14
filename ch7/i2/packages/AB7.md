@@ -31,6 +31,17 @@ For the person:
 The other half: [LN1.2](LN1.2.md) decides, per note, whether it goes to the artifact or stays local, and moves
 local notes later. This package is the port that LN1.2 calls.
 
+## Changes at bless
+
+The person blessed with one change: degrade properly where a harness has no artifact tools (Copilot, or any other).
+
+- A10 and A11 are replaced by A14: SE finds out once per session whether the agent has artifact tools. Where it has
+  none, notes stay local with no error, no hint the agent cannot act on, and no message to the person.
+- A9: the person is told at most once per session, and only when the artifact tools work and the link is unclear.
+- New test T12 `TestNoArtifactToolsDegrades` (Copilot, and Claude Code without artifact tools).
+- Facts now true: the integrator made "SE notes" once; the cloud environment sets `SE_NOTES_ARTIFACT`. The link is
+  never written into the repository; tests use a made-up link.
+
 ## What the package does
 
 It builds the Agent binding's answer to `notes/artifact` (ops `keep`, `return`, `delete`). SE's Go processes cannot
@@ -56,6 +67,7 @@ outbox, pinned to the version that the mirror holds.
 | A10 | `notes/artifact` refuses "no artifacts here" (the contract's error) in three cases: the harness is not Claude Code, no artifact is known, or the session is marked local. | The contract's error example; LN1.2 then keeps the note local. | Accept the note and wait: the person would believe it is in the artifact. |
 | A11 | A session is marked local when the agent did not act on two hints in a row, or after three failed writes. The hint stops for the rest of that session. | A harness without artifact tools cannot be seen from Go (SP8 answer 4). The agent ignores the hint, and the cost stops after two hints. | Ask the agent "do you have artifact tools?": a turn of its own. |
 | A12 | The hint for a session holds only notes of the session's own project. | The hint puts note text into this session's context. Text of project A must not appear in a session of project B. | Move every local note on the machine in any session. |
+| A14 | Detection, once per session (bless). A dialect other than `claude`: local at once, no hint. Claude Code: the first hint is the probe. When three tool results pass with no `ArtifactData` or `Artifact` result, the session is local, with no further hint and no message. A Claude Code session with no link and no `Artifact` result is local too. | The person: "this will not work in Copilot, so it needs to degrade properly". The Go process cannot see the tool list (SP8 answer 4), so one ignored hint is the cheapest proof. | Two hints (the first design): one more hint the agent cannot act on. An error for the person: nothing is wrong, the notes are safe locally. |
 | A13 | The artifact page: a small read-only page (`page.html`, from SP8) with the `db` capability and the rule `notes` read and write `admin`. It ships in this package; the integrator publishes it once as "SE notes". | SP8 step 5: with this rule, a person who is not the editor reads nothing. | A page with an edit form: one more way to write notes. |
 
 ## Interfaces
@@ -93,6 +105,8 @@ keeps versions and refuses as SP8 recorded.
   with two, nothing is saved and the hint says so.
 - T9 `TestAHintHoldsOneProject`: queued notes of two projects; a session of project A gets only A's notes.
 - T10 `TestHintCost`: the hint for five notes of 80 characters is at most 450 tokens (characters / 4).
+- T12 `TestNoArtifactToolsDegrades` (bless): a Copilot session gets no hint and `keep` is refused "no artifacts here";
+  a Claude Code session that ignores the probe is local after three tool results, with no second hint.
 - T11 `TestNoTextOnDisk`: after T1, no file that the package wrote holds a note text (the files and state ports of
   the fake hub record every write).
 

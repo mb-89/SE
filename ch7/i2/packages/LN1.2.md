@@ -27,6 +27,17 @@ For the person:
 
 The other half: [AB7](AB7.md) is the port to the artifact that this store calls; it writes through the agent.
 
+## Changes at bless
+
+The person blessed with one change: degrade properly where a harness has no artifact tools (Copilot, or any other).
+
+- S7: where the session has no artifact tools, `notes/artifact` refuses "no artifacts here" (AB7 A14). The note
+  stays local with no error. The answer reads "noted <id> (kept locally: no notes artifact here)" once per session;
+  later notes of that session get the plain "noted <id> (kept locally)".
+- New test S-9 `TestNoArtifactToolsStaysLocal`: a session with no artifact tools keeps every note local, with no
+  error, and asks `notes/artifact` only once in that session.
+- LN1.1 is merged into this branch from its own branch; it is not in the base yet.
+
 ## What the package does
 
 It adds a second `Store` to the Learn element (LN1.1's interface): `Shared`. `Shared.Keep` keeps the note in
@@ -82,6 +93,8 @@ In `se/internal/learn/notes/store_test.go`, in memory, fake hub, fake `notes/loc
 - S-6 `TestOptOut`: `notes.store: local`: no call to `notes/artifact`; the answer says "this project keeps notes
   local".
 - S-7 `TestOnlyOwnProjectMoves`: local notes of two workspaces; a session of one moves only its own.
+- S-9 `TestNoArtifactToolsStaysLocal` (bless): a session with no artifact tools keeps every note local, with no
+  error, and calls `notes/artifact` once.
 - S-8 `TestNoTextInLogOrCount`: the log lines and `notes/open` never hold a note text.
 
 Contract tests (`verification.md`, LN1.2: `notes/artifact` 3), as the instance `learn`, caller side:
