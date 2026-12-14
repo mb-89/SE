@@ -146,8 +146,8 @@ needs only the packages before it.
 ```yaml
       HUB1.4: {title: Module supervisor, kind: enabler, serves: [DEC-U46, DEC-U41], in: [HUB1.3], do: "Start one process per module version on first request; lock out a second hub or copy.", out: module supervisor, where: [se/internal/hub/supervise.go, se/internal/module/, se/internal/io/osdoor/], test: "ten first asks start one process; a second copy or hub exits at its lock; a start answers starting after 200 ms; a crash answers its caller at once"}
       HUB1.5: {title: State sets and the process model, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Keep each module's state set per workspace in the hub; bind it to each request; save on idle stop.", out: state sets in the hub, where: [se/internal/hub/model.go, se/internal/module/], test: "one process serves two state sets with their own answers; a state set replaced between two asks gives the new answer from the same process; a module restarted between two asks answers the same; an idle hub saves values and the next one loads them"}
-      HUB1.6: {title: Pure-function inputs and outputs, kind: enabler, serves: [DEC-U46, Q11.d], in: [HUB1.5, MF1.1], do: "Push each request's declared inputs to the module and write its declared outputs.", out: declared module inputs and outputs, where: [se/internal/hub/pure.go, se/internal/registry/manifest.go], test: "a module gets only its declared inputs; an undeclared write is refused; no module can name another workspace"}
-      HUB1.7: {title: Claims, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Count claims per resource and claimer; drop a claimer's claims when its connection closes.", out: hub claims, where: [se/internal/hub/claims.go], test: "a resource is free at zero claims; a killed claimer's claims go; the claimer's identity comes from the server, not the message"}
+      HUB1.6: {title: Pure-function inputs and outputs, kind: enabler, serves: [DEC-U46, Q11.d], in: [HUB1.5, MF1.1], do: "Push declared inputs, timer ticks included; write declared outputs to values and files.", out: declared module inputs and outputs, where: [se/internal/hub/pure.go, se/internal/registry/manifest.go], test: "a module gets only its declared inputs; a declared 30 s tick arrives as an input from the clock port; a declared file output is written by the hub through the file door and excluded through the version-control door; an undeclared write is refused; no module can name another workspace"}
+      HUB1.7: {title: Claims, kind: enabler, serves: [DEC-U46], in: [HUB1.4], do: "Count claims per resource id and claimer; drop a claimer's claims on disconnect; tell the owner at zero.", out: hub claims, where: [se/internal/hub/claims.go], test: "a resource is free at zero claims and its owner gets a zero event; a killed claimer's claims go; the claimer's identity comes from the server, not the message; ids record:<project>:<id> and page:<workspace>:<page> are accepted, others refused"}
       HUB1.8: {title: Hot swap, kind: enabler, serves: [DEC-U46], in: [HUB1.5, HUB1.7], do: "Start a module's new version, move workspaces to it, drain the old one; at most two live.", out: module hot swap, where: [se/internal/hub/swap.go], test: "a swap loses no request; another workspace stays on its version; a third version waits for the drain; the new version claims before the old drains"}
       HUB1.9: {title: Log as the first module, kind: port, serves: [DEC-U46, Q14], in: [HUB1.6, LOG1.1], do: "Run Log as a module process and count each module's requests and time.", out: Log module and profile, where: [se/internal/log/, se/internal/hub/profile.go], test: "the LOG1.1 contract tests pass through the hub; the no-state test restarts Log between two asks; the profile shows requests and their time"}
 ```
@@ -165,7 +165,12 @@ Notes on the split:
   kit for other modules.
 - HUB1.6 adds the manifest fields `inputs` and `outputs`. The capability per request (bench2 part 8 (a)) waits for a
   module that must read what it cannot declare. No such module is known yet.
-- HUB1.7 and HUB1.4 are independent of HUB1.5; HUB1.7 can run beside HUB1.5.
+- HUB1.6 has no timer inside a module. A tick (for example CK1.3's 30 s tick) is a declared input that the hub
+  sends from the clock port. A file output (`review/`, the state folder) is written by the hub through the file
+  door. The hub adds Git's exclude through the version-control door (PG3.1, PG1.2).
+- HUB1.7 takes claim ids of two forms: `record:<project>:<id>` (VC2.4 claims the next record number before a
+  write) and `page:<workspace>:<page>`. At zero claims the hub sends an event, so PG1.2's page server can stop.
+- HUB1.7 does not need HUB1.5; it can run beside HUB1.5.
 - The index as one module per machine (R26) stays with IT1, on top of HUB1.7.
 - Old `in` of HUB1.4 that move: MF1.1 to HUB1.6, LOG1.1 to HUB1.9. IT1.1 and CL1 are no longer needed by any of
   the six.
