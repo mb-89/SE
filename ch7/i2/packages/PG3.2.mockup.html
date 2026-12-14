@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comments in the file</title>
+<meta name="description" content="A hand-drawn, clickable mockup of PG3.2: a colleague opens an SE snapshot file in a browser, comments, saves, a second colleague replies, and SE reads every comment back. Made-up data.">
+<style>
+/* A sketch for one reviewer, same family as the PG1.2 and PG3.1 sketches.
+   One phone-sized page in the middle, a stepper above it, a short caption under it. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14161a;--mute:#5b6170;--rule:#dfe2e8;--panel:#f6f7f9;--paper:#ffffff;--desk:#e9ebef;--snap:#9a6200;--snapbg:#fff4dc;--note:#0a5cff;--notebg:#e8f0ff;--ok:#00804a;--okbg:#e3f6ec;--bad:#b3261e;--badbg:#fde8e6;--mark:#fff1a8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--snap:#ffc14d;--snapbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714;--mark:#5a4a00}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--snap:#ffc14d;--snapbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714;--mark:#5a4a00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.steps button{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.steps button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 0 16px;font-size:14px;color:var(--mute)}
+.opts label{display:flex;gap:6px;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:start}
+@media (max-width:760px){.stage{grid-template-columns:1fr}}
+.frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--desk);margin-inline:auto;width:100%;max-width:720px;transition:max-width .2s}
+.frame.phone{max-width:412px}
+.chrome{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.chrome .url{flex:1;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrome .off{color:var(--snap);font-weight:600}
+.page{background:var(--paper);min-height:460px;position:relative;padding:14px 16px 0}
+.marker{background:var(--snapbg);color:var(--snap);border-radius:8px;padding:6px 10px;font-size:13px;margin:0 0 12px}
+.page h2{font-size:20px;margin:0 0 8px}
+.page p{margin:0 0 10px}
+.hl{background:var(--mark);border-bottom:2px solid var(--note);border-radius:2px}
+.dock{margin:14px -16px 0;border-top:1px solid var(--rule);background:var(--panel)}
+.dock .tabs{display:flex;gap:4px;padding:6px 8px}
+.dock .tabs span{font-size:13px;padding:4px 10px;border-radius:6px}
+.dock .tabs .on{background:var(--notebg);color:var(--note);font-weight:600}
+.bar{padding:8px 12px 12px;border-top:1px solid var(--rule);background:var(--bg);font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.row input,.row textarea{font:inherit;font-size:14px;border:1px solid var(--rule);border-radius:6px;padding:5px 8px;background:var(--paper);color:var(--ink);flex:1}
+.row textarea{min-height:52px;resize:vertical}
+.btn{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+.btn.primary{background:var(--note);border-color:var(--note);color:#fff}
+.thread{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;margin:0 0 8px;background:var(--paper)}
+.thread .who{font-weight:600;font-size:13px}
+.thread .when{color:var(--mute);font-size:12px}
+.thread .q{color:var(--mute);font-size:12px;font-style:italic}
+.thread .reply{margin:6px 0 0 12px;padding-left:8px;border-left:2px solid var(--rule)}
+.say{font-size:13px;border-radius:6px;padding:6px 8px;margin:6px 0 0}
+.say.ok{background:var(--okbg);color:var(--ok)}
+.say.warn{background:var(--snapbg);color:var(--snap)}
+.say.bad{background:var(--badbg);color:var(--bad)}
+.notice{position:absolute;top:10px;right:10px;left:10px;background:var(--notebg);color:var(--ink);border:1px solid var(--note);border-radius:8px;padding:8px 10px;font-size:13px}
+.dialog{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog .box{background:var(--paper);color:var(--ink);border-radius:10px;padding:14px;max-width:320px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:14px}
+.dialog .box h3{margin:0 0 6px;font-size:16px}
+.dialog .box .row{justify-content:flex-end;margin:10px 0 0}
+.se{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+aside h3{font-size:15px;margin:0 0 6px}
+aside p,aside li{font-size:14px;color:var(--mute)}
+aside ul{padding-left:18px;margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Comments in the file</h1>
+  <p class="lead">A colleague with only a browser comments on an SE snapshot and saves it. Click through the steps. The Comments bar is obs-html's; PG3.2 adds no page code. Data is made up.</p>
+
+  <ul class="steps" role="toolbar" aria-label="Steps">
+    <li><button data-step="open" aria-pressed="true">1 Open the file</button></li>
+    <li><button data-step="comment" aria-pressed="false">2 Comment</button></li>
+    <li><button data-step="unsaved" aria-pressed="false">3 Unsaved</button></li>
+    <li><button data-step="save" aria-pressed="false">4 Save</button></li>
+    <li><button data-step="leave" aria-pressed="false">5 Leave early</button></li>
+    <li><button data-step="second" aria-pressed="false">6 Second colleague</button></li>
+    <li><button data-step="back" aria-pressed="false">7 What SE reads</button></li>
+  </ul>
+  <div class="opts">
+    <label><input type="checkbox" id="phone" checked> Phone width (412 px)</label>
+    <label>Browser
+      <select id="browser">
+        <option value="chrome">Chrome or Edge (save in place)</option>
+        <option value="other">Firefox or Safari (download)</option>
+      </select>
+    </label>
+    <label>Name typed
+      <select id="named">
+        <option value="yes">Ben Ortiz</option>
+        <option value="no">none</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="stage">
+    <div class="frame phone" id="frame">
+      <div class="chrome"><span class="url" id="url">file:///Users/ben/Downloads/queue-7f3a.html</span><span class="off">offline</span></div>
+      <div class="page" id="page">
+        <p class="marker">Static snapshot of Queue, 2026-12-14 09:00 UTC</p>
+        <h2>PG3.1 Review copy</h2>
+        <p>The review copy is a snapshot of the page. <span id="hl">It keeps the reader's view</span>, so a document stays paged and an app page stays an app page.</p>
+        <p>Comments on the page go into the file when the reader saves it.</p>
+
+        <div class="notice" id="notice" hidden><b>This HTML has changed.</b> Comments changed since this HTML was last saved. <button class="btn" type="button">Download changed HTML</button></div>
+
+        <div class="dock">
+          <div class="tabs"><span>Contents</span><span class="on">Comments <b id="count">1</b></span><span>View</span></div>
+          <div class="bar">
+            <div class="row"><input id="name" aria-label="Your name" placeholder="Your name"></div>
+            <div id="threads"></div>
+            <div class="row" id="compose"><textarea id="text" aria-label="Comment">Which view does a cockpit snapshot keep?</textarea></div>
+            <div class="row"><button class="btn primary" id="add" type="button">Comment</button><button class="btn" id="save" type="button">Save</button><button class="btn" type="button">Load</button><button class="btn" type="button">Copy</button></div>
+            <div id="say"></div>
+          </div>
+        </div>
+
+        <div class="dialog" id="dialog" hidden><div class="box" id="dialogBox"></div></div>
+      </div>
+    </div>
+
+    <aside id="aside"></aside>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const steps = [...document.querySelectorAll("[data-step]")];
+  let step = "open";
+
+  const stored = {who: "Ana Lima", when: "13 Dec, 16:20", quote: "", text: "Good. Please also show the snapshot marker on a phone.", replies: []};
+  const ben = () => $("named").value === "yes" ? "Ben Ortiz" : "Reviewer";
+  const mine = () => ({who: ben(), when: "14 Dec, 10:02", quote: "It keeps the reader's view", text: "Which view does a cockpit snapshot keep?", replies: []});
+
+  const thread = (t) => `<div class="thread"><div><span class="who">${t.who}</span> <span class="when">${t.when}</span></div>` +
+    (t.quote ? `<div class="q">“${t.quote}”</div>` : "") + `<div>${t.text}</div>` +
+    t.replies.map((r) => `<div class="reply"><span class="who">${r.who}</span> <span class="when">${r.when}</span><div>${r.text}</div></div>`).join("") + `</div>`;
+
+  const notes = {
+    open: ["Open the file", "The colleague got the snapshot by mail and opened it from the disk, with no network. The marker says what it is. Ana's comment was stored in SE and is in the file (PG3.1 Feed).", "B-1, B-5"],
+    comment: ["Comment", "The colleague types a name, marks text and writes a comment. Without a name, obs-html writes “Reviewer”: switch “Name typed” to none to see it.", "B-1"],
+    unsaved: ["Unsaved", "The comment is in the page's island, not yet in the file. obs-html shows a notice with a download.", "B-1"],
+    save: ["Save", "Chrome and Edge write the file the reader picks. Firefox and Safari download a copy named after the page. Switch “Browser” to compare.", "B-1, B-2, B-4"],
+    leave: ["Leave early", "Closing the tab with unsaved comments asks first. This is obs-html's guard; PG3.2 does not change it.", "none (obs-html's own)"],
+    second: ["Second colleague", "Cleo opens Ben's saved copy, replies to Ben and saves. The file now holds Ana's, Ben's and Cleo's entries. Its island names only Cleo as the reader.", "B-3"],
+    back: ["What SE reads", "comments.Read takes the one island from the saved file and checks it with CUE on obs's own schema. A broken file is refused with cause, expectation and remedy.", "C-5, C-6, C-7, B-1, B-3"],
+  };
+
+  const render = () => {
+    steps.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.step === step)));
+    $("frame").classList.toggle("phone", $("phone").checked);
+    const chrome = $("browser").value === "chrome";
+    const after = ["comment", "unsaved", "save", "leave", "second", "back"].includes(step);
+    $("name").value = step === "open" ? "" : (step === "second" || step === "back" ? "Cleo Park" : ($("named").value === "yes" ? "Ben Ortiz" : ""));
+    $("hl").className = after ? "hl" : "";
+    $("compose").hidden = !(step === "comment" || step === "second");
+    $("text").value = step === "second" ? "A cockpit snapshot holds no data (DEC-U54), so the view is the frame only." : "Which view does a cockpit snapshot keep?";
+    $("add").textContent = step === "second" ? "Reply" : "Comment";
+    $("url").textContent = step === "second" || step === "back"
+      ? "file:///home/cleo/Mail/" + (chrome ? "queue-7f3a.html" : "Queue-reviewed.html")
+      : "file:///Users/ben/Downloads/queue-7f3a.html";
+
+    const list = [stored];
+    if (after && step !== "comment") {
+      const m = mine();
+      if (step === "second" || step === "back") m.replies.push({who: "Cleo Park", when: "14 Dec, 11:40", text: "A cockpit snapshot holds no data (DEC-U54), so the view is the frame only."});
+      list.push(m);
+    }
+    $("threads").innerHTML = list.map(thread).join("");
+    $("count").textContent = String(list.reduce((n, t) => n + 1 + t.replies.length, 0));
+    $("notice").hidden = !(step === "unsaved" || step === "leave");
+
+    let say = "";
+    if (step === "save") say = chrome ? `<p class="say ok">HTML saved.</p>`
+      : `<p class="say warn">Download started. The browser cannot confirm it was saved; unsaved changes remain.</p>`;
+    if (step === "comment" && $("named").value === "no") say = `<p class="say warn">No name typed: this comment will be by “Reviewer” (finding for obs-html).</p>`;
+    $("say").innerHTML = say;
+
+    const dlg = $("dialog"), box = $("dialogBox");
+    dlg.hidden = !(step === "leave" || (step === "save" && chrome));
+    if (step === "leave") box.innerHTML = `<h3>Leave site?</h3><p>Changes you made may not be saved.</p><div class="row"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button" data-close>Leave</button></div>`;
+    if (step === "save" && chrome) box.innerHTML = `<h3>Save as</h3><div class="row"><input value="queue-7f3a.html" aria-label="File name"></div><p style="color:var(--mute);font-size:13px">The reader may pick the file they opened, or a new name. The browser's own dialog; a device test (Open).</p><div class="row"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button" data-close>Save</button></div>`;
+
+    const [title, text, tests] = notes[step];
+    let extra = "";
+    if (step === "back") extra = `<h3 style="margin-top:12px">comments.Read on Cleo's file</h3><div class="se">names: [Cleo Park]
+comments: 3
+  c-ana-1   Ana Lima   on chapter pg3-1
+  c-ben-1   ${ben().padEnd(10)} “It keeps the reader's view”
+  c-cleo-1  Cleo Park  reply to c-ben-1
+decisions: 0  states: 0</div>
+<h3 style="margin-top:12px">A file with two islands</h3><div class="se" style="color:var(--bad)">Refused: Queue-reviewed.html holds 2 comment islands.
+Expected: one island, as obs-html saves it.
+Remedy: send the file as the browser saved it.</div>`;
+    $("aside").innerHTML = `<h3>${title}</h3><p>${text}</p><p><b>Tests:</b> ${tests}</p>${extra}`;
+  };
+
+  steps.forEach((b) => b.addEventListener("click", () => { step = b.dataset.step; render(); }));
+  ["phone", "browser", "named"].forEach((id) => $(id).addEventListener("change", render));
+  $("add").addEventListener("click", () => { step = step === "second" ? "back" : "unsaved"; render(); });
+  $("save").addEventListener("click", () => { step = "save"; render(); });
+  $("dialog").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) { $("dialog").hidden = true; } });
+  render();
+})();
+</script>
+</body>
+</html>
