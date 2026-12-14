@@ -1494,3 +1494,61 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - A full buffer next to a free worker slot is a fault of the integrator.
 - **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
 - **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.
+
+### DEC-U73 Hub values live in memory; a stopped hub starts at the defaults
+
+- **Change:** Amends DEC-U41. A hub value lives only while the hub runs. An idle stop, a crash or a reboot resets
+  every value to its contract default. The elements do not save values on an idle stop and do not load them at a
+  start. Their writers set them again.
+  - HUB1.5 keeps the values in memory (JetStream memory storage), not on disk.
+  - A value that must outlive the hub belongs in the config, or later in a marked value (DEC-U74).
+- **Why:** The person: "If nobody uses that thing anymore and it goes away, we don't need to store the old values.
+  It's dangerous to store them. If the system is switched off, when it's switched on, we are back at the defaults.
+  That's the normal behavior."
+- **Applies to:** DEC-U41, HUB1.4, HUB1.5.
+
+### DEC-U74 A parked idea is one line in backlog.md with its notes
+
+- **Change:** When the person says "park this" about an idea, the integrator writes one line in `backlog.md` and the
+  idea's notes in `ch8/`. Nothing is planned and no package is made. A parked idea becomes a function only when the
+  person takes it out of the backlog.
+  - This is not the cockpit's Park (CP1.3), which sets an item that waits for the person aside.
+- **Why:** The person asked where a parked idea goes: "It's an idea that's backlogged? Probably a function that's
+  backlogged. Figure something out."
+- **Applies to:** backlog.md, ch8, the integrator.
+
+### DEC-U75 A small contract change needs no bless from the person
+
+- **Change:** A contract change that only adds what a blessed package needs (a request, an operation, an argument)
+  does not wait for the person. The integrator approves it and starts it. The person sees it as an output.
+  - A change that alters a requirement, a story or behaviour the person sees still goes to the person.
+- **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
+  every contract change needs me. This is not substantial."
+- **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
