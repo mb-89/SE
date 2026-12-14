@@ -205,6 +205,9 @@ type Programs interface {
 	// it answers the program's exit code (an agent session, C21; CR-13 #845). A failing program is an exit code, not
 	// an error; a missing program and a program not on the list are errors, as for Run.
 	Interactive(name string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
+	// Tool runs a side tool that se tool built (TL1.1 L7) with the terminal handed over, as Interactive does. path
+	// is the built program's absolute path; it must be inside the door's tool cache, else the call is refused.
+	Tool(path string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
@@ -376,6 +379,11 @@ type IO struct {
 	At func(dir string) IO
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
+	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
+	// tools/ holds the side tools' source (TL1.1 L3). CopyFiles is the files module of that folder; it writes only
+	// the tool cache .build/tools/. "" and nil where the caller hands none.
+	Copy      string
+	CopyFiles Files
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 }
