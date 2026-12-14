@@ -1208,8 +1208,8 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Change:** Every design input has `estimate_min` in its front matter: the agent's own guess of the minutes the
   build takes. SE measures the real time of each build (from `se:build` to `se:wait-output`) and keeps a calibration
   factor, the median of real over estimate. The factor is never shown to agents, so their guesses stay their own.
-  The cockpit shows calibrated times for the items in work and in the buffer, spread over the worker limit, and
-  compares the buffer with a target length (default 90 minutes).
+  The cockpit shows two calibrated durations: how long the buffer is and how long the items in work still need,
+  spread over the worker limit. It sets no target: the person decides how long a buffer they want.
 - **Why:** The person wants to fill the buffer for a known time before going away: "if I want to go for an hour,
   I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
 - **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
