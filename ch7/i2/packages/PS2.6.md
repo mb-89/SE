@@ -22,6 +22,7 @@ fix today's shape (the night brief, DEC-U53, DEC-U68, DEC-U71), not the prelimin
 | v1 | Initial version | Design input written. |
 | v2 | Initial version | The templates can move to se-templates unchanged (W11). |
 | v3 | Blessed with changes | The output part starts at `## Design output` (DEC-U80). |
+| v4 | Design implemented | Built; the design output is new. |
 
 ## For the person
 
@@ -211,3 +212,85 @@ errors by path; the real check with findings is PS2.2's.
   `sections` of a sample body are as expected.
 - T-10 `TestSchemaOfOpenSections` (W10): the schema of `#DesignInput` has no `additionalProperties: false` on
   `body.sections`.
+
+## Red
+
+Run against a stub `Parts` that gives nil and no `work-item/` files (`go test ./internal/templates/`):
+
+- T-1 `TestWorkItemTemplatesLoad`: `template Card not in the set [Item Requirement SIPOC StepItem]` (and the same for
+  `DesignInput`, `DesignOutput`, `Part`).
+- T-2 `TestTodaysInputChecksClean`: `template DesignInput not in the set [Item Requirement SIPOC StepItem]`.
+- T-3 `TestPreliminaryInputsNameWhatIsMissing`: `template DesignInput not in the set [...]`.
+- T-4 `TestMissingEstimateIsAnError`: `template DesignInput not in the set [...]`.
+- T-5 `TestOutcomeFirst`: `template DesignInput not in the set [...]`.
+- T-6 `TestForThePersonFirst`: `template DesignInput not in the set [...]`.
+- T-7 `TestOutputShape`: `template DesignInput not in the set [...]`.
+- T-8 `TestCardShape`: `template Card not in the set [...]`.
+- T-9 `TestPartsSkipCodeFences`: `parts: null`.
+- T-10 `TestSchemaOfOpenSections`: `DesignInput has no schema`.
+
+With the templates in place, the first run gave a second red, as W10 foresaw: `field body.sections uses a pattern
+constraint on field names, which SE does not write as JSON Schema` for `#Part`, `#DesignInput` and `#DesignOutput`.
+
+## Design output
+
+Outcome: An agent or a check can ask CUE whether a plan card, a design input or a design output has the right shape,
+and gets each missing or wrong part by name. **Reached** for the templates and the reader. The running check with
+findings is PS2.2's; the tests stand in for it.
+
+### For the person
+
+- `#Card`, `#DesignInput` and `#DesignOutput` exist in CUE and fix today's shape. The design output starts at
+  `## Design output` (DEC-U80).
+- Every package file in `ch7/i2/packages/`, the brief and the cockpit test now say `## Design output`. The cockpit
+  itself changes in CP1.3; until both are merged, the cockpit test fails on the heading.
+- Each preliminary design input now gives errors that name what is missing: `estimate_min`, `where`, the
+  "Outcome:" line, "For the person" and the other required sections, and the old fields `element` and `review`.
+- Finding for PS2.2: CUE reports only the first conflict of an item. A check that names every missing part must walk
+  the fields, as the test helper does.
+- No deviation that changes what a later package gets, except the one line in PS2.1's schema walker (W10).
+
+### What was built
+
+- `se/process/templates/work-item/work-item.cue`: `#Card`, `#Part`, `#DesignInput`, `#DesignOutput`, with a help
+  text on every field. The file names no path and refers only to `#Item` (W11).
+- `se/process/templates/embed.go`: the embed line is `*.cue work-item/*.cue`.
+- `se/internal/templates/body.go`: `Parts(body)`, the heading split. It skips headings in code fences and gives a
+  repeated heading " (2)".
+- `se/internal/templates/schema.go`: an open struct `{...}` is no longer refused; a pattern with a value of its own
+  (`[string]: int`) still is (W10).
+- `se/internal/templates/workitem_test.go` with fixtures in `testdata/workitem/`: T-1 to T-10.
+- The move to `## Design output` (DEC-U80): 79 files in `ch7/i2/packages/`, `ch7/i2/night1/brief.md`,
+  `tools/cockpit/test/run.cjs`.
+
+### How it differs from the design input
+
+- The CUE draft is unchanged except the section name `"Design output"` (the bless) and `string &` before each
+  pattern on `lead` and `outline`.
+- The fixtures: `input.md` is this file's design input as blessed; `output.md` is the same with a short design
+  output. No night file had a `### Time` section yet, so none could serve as the output fixture.
+- The test helper walks the item field by field and asks the template, not the unified value, whether a field is
+  allowed. CUE's `Validate` stops at the first conflict, and a unified value loses its closedness there.
+- Text in older package files that tells the history of the heading (DI1.2's O1, CP1's D6) stays as written: it
+  is the record of what was decided then.
+
+### Findings for later packages
+
+- PS2.2: CUE gives only the first conflict. Walk the fields; check closedness and required fields against the
+  template value (`Allows`, the constraint type of each selector), as `walk` in `workitem_test.go` does.
+- PS2.2: `designinput.Parse` turns numbers into float64 through JSON. Build the CUE value from JSON bytes
+  (`CompileBytes`), not with `Encode`, so `estimate_min: 120` stays an int.
+- PS2.2: remove DI1.1's and DI1.2's section lists and `ReadAt` once the template check runs (W9, DEC-U52). DI1.2
+  still looks for `# Design output` at level 1; DEC-U80 settles its open point 1.
+- CS1: 238 of 254 cards have no `estimate_min`. PG1.2, PG1.4, CK5.4 and WQ4.2 lose part of their title to a stray
+  key; quote those titles.
+- CP1.3: the cockpit test now expects `## Design output` in the help text and as the first section of an output.
+- The move card to se-templates (DEC-U78): `work-item/work-item.cue` moves as it is; only the embed line goes.
+
+### Time
+
+- **Work:** 95 min: design input, templates, reader, tests, the heading move, this write-up.
+- **Overhead:** 30 min: reading the brief, records and earlier packages, merging the base, two reports, waiting
+  for the full test run.
+- **Lost:** 20 min: CUE stops at the first conflict (three tries to walk it), `BottomKind` is zero, quoted paths in
+  CUE errors.
