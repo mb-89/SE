@@ -1,0 +1,39 @@
+SP4 read probes on mb-89/SE (GET only). Token: the session's, through its proxy, limit 15000 an hour,
+shared with the other sessions of the run. "used" is X-RateLimit-Used from the response headers.
+
+P1 conditional list (per_page=50, then per_page=1, sort=updated)
+  200 used 23 | 200 used 24 | 200 used 25 (ETag read) | 304 x4 used 25 | 200 used 26
+  200 used 56 (ETag read) | 304 x20 used 56 | 200 used 57
+  The ETag is weak on a 200 (W/"...") and strong on a 304. If-None-Match with the weak form matches.
+  Cache-Control on a 200: private, max-age=60, s-maxage=60. No X-Poll-Interval on the issue list.
+
+P2 full list, state=all, sort=created, per_page=100 (issues and pull requests together)
+  25 pages, 2434 items (1171 issues, 1263 pull requests)
+  pages 1-5 (500 items): 761072 712526 729743 748223 759543 bytes = 3.71 MB, 1.20 s to 1.34 s each, 6.5 s
+  all 25 pages: 0.41 MB to 1.69 MB a page, about 1.2 s to 1.5 s each
+P3 poll of pages 1-5 with their ETags: 5 x 304, 6.1 s, 0 points (one other session's call fell between)
+P3b head probe (per_page=1, sort=updated): 304 in 0.53 s, 0 points
+P4 since=<last update - 2 days>: 1 call, 1 point, 41 items
+
+P5 dependencies
+  Every issue in the list carries issue_dependencies_summary {blocked_by, total_blocked_by, blocking, total_blocking}.
+  issues blocked by another: 135 of 1171; with any link: 247; with an open blocker (blocked_by > 0): 10 (9 of them open)
+  #2299 total_blocked_by 2, blocked_by 0; GET .../dependencies/blocked_by -> #125 closed, #2163 closed (1 point)
+  So blocked_by counts the OPEN blockers only. The dispatcher needs no link read to see "ready".
+  Sub-issues: 16 issues have sub-issues (sub_issues_summary in the list).
+
+Bodies on mb-89/SE (the old SE wrote design input and field reports into them)
+  issues: max 58858 chars (#1187), 9 over 16384, 1 over 32768
+  pull requests: max 62373 chars (#2199), 15 over 32768
+
+Bodies of this run, ch7/i2/packages/*.md (design input with output in one file), characters / bytes
+  47 files, 46 with an Output section, median 10129 chars
+  largest: IT1.1 16717/16721, HUB1.2 15974/15984, PR1 14330, MF1.1 13336, RG1.2 13122, EX1.1 12937
+  spikes, package file + note: SP2 3632 + 15732 = 19364 (largest), SP11 3125 + 9994 = 13119
+
+Quackitect (tickets as files on main), measured on mb-89/SE with git
+  git ls-remote origin: 1847 refs, 112546 bytes, 0.41 s, no REST point
+  git fetch of one branch with no change: 0.35 s, no REST point
+  quackitect spec/tickets: 1465 ticket files
+
+Write probes (write-probes.sh): NOT RUN. mb-89/se-sandbox is not attached to this session.
