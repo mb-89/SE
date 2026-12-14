@@ -17,7 +17,7 @@ const INPUT_BODY = [
   '## For the person', '', '1. **What you get:** one thing.', '2. **Risk:** none.', '',
   '## Bottom line', '', 'Technical text that is not the summary.', '',
 ].join('\n');
-const OUTPUT_BODY = INPUT_BODY + ['## Output', '', '### For the person', '', '- Built the thing.', '- It differs in one point.', '', '### Details', '', 'Long output text.', ''].join('\n');
+const OUTPUT_BODY = INPUT_BODY + ['## Design output', '', '### For the person', '', '- Built the thing.', '- It differs in one point.', '', '### Details', '', 'Long output text.', ''].join('\n');
 
 // A raw body that only carries its estimate; the tests give its rendered HTML.
 const BODY_X = '---\nestimate_min: 10\n---\nx';
@@ -395,7 +395,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Built: accept the result', 'next', 'Park', 'Parked', 'Accepted by the integrator', 'Blocked', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Accepted by the integrator', 'Blocked', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels', 'has no estimate_min'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -504,8 +504,8 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   const t = m[1];
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
   for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
-    'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
-    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', '## Versions', 'Changed after send-back', 'Design implemented', 'Initial version', 'Example: a design input', 'Example: an output',
+    'blocked_by', '## For the person', '## Design output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
+    'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', '## Versions', 'Changed after send-back', 'Design implemented', 'Initial version', 'Example: a design input', 'Example: a design output',
     'se:parked', 'tools/cockpit/check.cjs', 'Accepted by the integrator (DEC-U76): ', '.se/calibration.yaml', 'Do not open']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
@@ -594,7 +594,7 @@ const TICKET_IN = '<hr><div class="markdown-heading" dir="auto"><h2 class="headi
   H(2, 'Decisions') + '<table><thead><tr><th>#</th><th>Decision</th><th>Reason</th><th>Rejected</th></tr></thead><tbody><tr><td>D1</td><td>' + 'averyveryverylongwordwithoutspaces'.repeat(4) + '</td><td>why</td><td>other</td></tr></tbody></table>' +
   '<details><summary>More detail</summary><p>Inner detail text.</p></details>' +
   H(2, 'Tests') + '<p>Test list text.</p><p><img src="https://images.example.com/x.png" alt="diagram"></p>';
-const TICKET_OUT = TICKET_IN + H(2, 'Output') + H(3, 'For the person') + '<ul><li>Built the thing.</li></ul>' + H(3, 'Details') + '<p>Long output text.</p>';
+const TICKET_OUT = TICKET_IN + H(2, 'Design output') + H(3, 'For the person') + '<ul><li>Built the thing.</li></ul>' + H(3, 'Details') + '<p>Long output text.</p>';
 
 test('T25 an open item shows the ticket: bottom line first, the rest folded, safe', async (b, fake) => {
   fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: BODY_X, body_html: TICKET_IN });
@@ -620,10 +620,10 @@ test('T25 an open item shows the ticket: bottom line first, the rest folded, saf
   assert(!outside.some((u) => u.includes('images.example.com')), 'image not loaded');
   await page.click('[data-item="50"] details.fold[data-section="Decisions"] > summary');
   assert(await page.isVisible('[data-item="50"] .ticket details:not(.fold) > summary >> text=More detail'), 'body details kept');
-  // Output: the Output first and open, with its own For the person; the design input folded below.
+  // Design output: it comes first and open, with its own For the person; the design input folded below.
   await openItem(page, 51);
   const first = await page.$eval('[data-item="51"] .ticket', (t) => t.firstElementChild.dataset.section);
-  eq(first, 'Output', 'Output first');
+  eq(first, 'Design output', 'Design output first');
   assert(await page.isVisible('[data-item="51"] .ticket >> text=Built the thing'), 'output summary open');
   eq(await page.$eval('[data-item="51"] details.fold[data-section="Details"]', (d) => d.open), false, 'output details folded');
   eq(await page.$eval('[data-item="51"] details.fold[data-section="Design input"]', (d) => d.open), false, 'design input folded');
@@ -693,7 +693,7 @@ test('T28 one bless button: text in the box makes it a bless with changes', asyn
   assert(!help.includes('Bless with changes</b>') && help.includes('changes box'), 'help explains the one button');
 });
 
-test('T29 outputs are apart from inputs: their own part, "Built", the output first', async (b, fake) => {
+test('T29 design outputs are apart from design inputs: their own part, the design output first', async (b, fake) => {
   seedStates(fake);
   const { page } = await open(b, fake);
   await ready(page);
@@ -701,11 +701,11 @@ test('T29 outputs are apart from inputs: their own part, "Built", the output fir
   eq(JSON.stringify(await part('input')), '[4]', 'design inputs part');
   eq(JSON.stringify(await part('output')), '[7]', 'built part');
   assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
-  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Built: accept the result'), 'output heading');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Design outputs: accept the result'), 'output heading');
   eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
   await openItem(page, 7);
-  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Built: accept the result'), 'panel says built');
-  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Output', 'output first');
+  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Design output: accept the result'), 'panel says design output');
+  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Design output', 'design output first');
   eq(await page.$eval('[data-item="7"] details.fold[data-section="Design input"] > summary', (x) => x.textContent), 'Design input (blessed before)', 'blessed input folded below');
   // One part empty: it hides; the other stays.
   fake.change(7, (i) => { i.labels = i.labels.filter((l) => l !== 'se:wait-output').concat(['se:build']); });
@@ -1132,6 +1132,22 @@ function runCheck(args, input) {
   const { spawnSync } = require('child_process');
   return spawnSync(process.execPath, [CHECK, ...args], { input, encoding: 'utf8' });
 }
+
+test('T54 the design output: only the heading "## Design output" is read, and the page says "Design output"', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 Old heading', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: '---\nestimate_min: 10\n---\n' + INPUT_BODY.replace(/^---[\s\S]*?---\n/, '') + '## Output\n\n### For the person\n\n- Old form.\n' });
+  fake.add({ number: 2, title: 'AA2 New heading', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: OUTPUT_BODY });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  assert((await page.textContent('[data-item="1"] .panel')).includes('No summary: this design output'), 'old heading not read: ' + (await page.textContent('[data-item="1"] .panel')).slice(0, 120));
+  await openItem(page, 2);
+  const panel = await page.textContent('[data-item="2"] .panel');
+  assert(panel.includes('Read the full design output') && panel.includes('Design output: accept the result'), 'says design output');
+  await page.click('[data-item="2"] button[data-act="bless"]');
+  await until(() => fake.issues.get(2).comments.length === 1, 3000, 'accepted');
+  const c = fake.issues.get(2).comments[0].body;
+  assert(c.includes('**Accepted** (design output)') && c.includes('"tab":"output"'), 'comment says design output; the tab field stays: ' + c);
+});
 
 test('T44 park: a waiting item goes to Parked by a label, and back; no comment; the agents see no change', async (b, fake) => {
   fake.add({ number: 1, title: 'AA1 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: IN_EST(30) });

@@ -54,7 +54,7 @@ Ten new tests, T44 to T53, written first. Each failed against the page before th
 - T52 version star: `assert: the page has a version`
 - T53 offline: `assert parked from the saved state: got "[]", want "[4]"`
 
-## Output
+## Design output
 
 Outcome: the person parks what they do not understand yet, reads each queue as a number and a time, and never sees
 an item in the wrong shape. **Reached.**
@@ -86,9 +86,9 @@ an item in the wrong shape. **Reached.**
 | `tools/cockpit/check.cjs` | The writer check. It loads the checks from the page with Node's `vm`; it holds no check of its own. |
 | `.se/calibration.yaml` | The warning lines, the format, `builds: []`. |
 | `.gitignore` | `/.se/` was ignored as a whole; now `/.se/*` with `!/.se/calibration.yaml`, so only this file is tracked. |
-| `tools/cockpit/test/run.cjs`, `fake-github.cjs` | T44 to T53. The fake serves the contents API and the repository comment list. |
+| `tools/cockpit/test/run.cjs`, `fake-github.cjs` | T44 to T54. The fake serves the contents API and the repository comment list. |
 
-Tests: `node tools/cockpit/test/run.cjs` gives `all passed` (52 tests), two full runs in a row. In `se/`: `gofmt -l`
+Tests: `node tools/cockpit/test/run.cjs` gives `all passed` (53 tests, T54 included), two full runs in a row. In `se/`: `gofmt -l`
 is empty, `go vet ./...` and `GOOS=windows go vet ./...` pass, `go test ./...` passes. No Go code changed.
 
 ### Interfaces
@@ -113,6 +113,12 @@ is empty, `go vet ./...` and `GOOS=windows go vet ./...` pass, `go test ./...` p
 4. **Calibration: the page only reads the file.** The integrator writes the entries (DEC-U71). The in-browser
    measurement from closed items' events is gone, with its stored key.
 5. **The head probe stays only for the connection mark at the start.** Polls and reloads ask the open list.
+6. **"Design output" (added during the build, from the person at PS2.6's bless):** the page reads only the heading
+   `## Design output`, not `## Output` (DEC-U66). It says "Design input" and "Design output" to the person: the
+   part "Design outputs: accept the result", the panel line, "Read the full design output", the answer comment
+   "(design output)", the help and the agent block. The labels `se:wait-input`, `se:wait-output` and the answer field
+   `tab` stay. PS2.6 migrates the package files and the brief; this file already uses the new heading. T54 tests it;
+   red first: `assert: old heading not read: acme/proj · Built: accept the resultOutputFor the person`.
 
 ### Findings for later packages
 

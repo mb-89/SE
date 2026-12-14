@@ -26,7 +26,7 @@ in the page says how to call it.
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T53. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T54. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.

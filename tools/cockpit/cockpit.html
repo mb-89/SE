@@ -43,11 +43,11 @@ Every work item is one issue with these labels:
 | `se:design` | the agent | the agent writes the design input | Being worked on |
 | `se:wait-input` | the agent | the design input waits for the person | Waiting for you |
 | `se:input-blessed` | the cockpit | the person blessed the design input | Buffer |
-| `se:build` | the agent | the agent builds the output | Being worked on |
+| `se:build` | the agent | the agent builds the design output | Being worked on |
 | `se:wait-output` | the agent | the output waits for the person | Waiting for you |
-| `se:sent-back` | the cockpit | the person sent the input or the output back | Buffer |
-| `se:accepted` | the cockpit, or the integrator (DEC-U76) | the output is accepted; merge, then close | done |
-| issue closed | the integrator, when the output is accepted and merged | done | done |
+| `se:sent-back` | the cockpit | the person sent the design input or the design output back | Buffer |
+| `se:accepted` | the cockpit, or the integrator (DEC-U76) | the design output is accepted; merge, then close | done |
+| issue closed | the integrator, when the design output is accepted and merged | done | done |
 
 An item in the Buffer states (none, `se:input-blessed`, `se:sent-back`) with an open blocker is not in the Buffer: it
 is counted as blocked. Two state labels on one open issue are an error: the cockpit lists the issue under
@@ -83,7 +83,7 @@ Always give your own guess. Every open item carries `estimate_min`, also a plan 
 problem in the cockpit, and it is never counted as zero minutes.
 
 The person's cockpit calibrates the estimates with the file `.se/calibration.yaml` in the repository. Do not open
-that file: it biases your estimates (DEC-U72). Only the integrator appends to it, one entry per accepted output,
+that file: it biases your estimates (DEC-U72). Only the integrator appends to it, one entry per accepted design output,
 with mechanical numbers from the labels.
 
 ## Workers
@@ -127,33 +127,34 @@ The body is the work item's document in Markdown. It starts with the versions li
 |---|---|---|---|
 | v1 | 2026-12-14 | Initial version | Design input written. |
 | v2 | 2026-12-15 | Changed after send-back | One tab instead of two. |
-| v3 | 2026-12-16 | Design implemented | Built; the Output section is new. |
+| v3 | 2026-12-16 | Design implemented | Built; the Design output section is new. |
 ```
 
 - It comes first in the body, before everything else (after the front matter).
 - Four columns: Version (`v1`, `v2`, ...), Date (`YYYY-MM-DD`), Event, What changed.
 - One short sentence per row in "What changed".
 - Three events: `Initial version` (the first design input), `Changed after send-back` (a rework), `Design
-  implemented` (the build; the Output section is new).
+  implemented` (the build; the Design output section is new).
 - Add a row each time you change the body for the person. The cockpit shows the list open at the top of the item,
   newest first, and merges the person's own answers into it. It never folds it, and it shows no diff.
 
 Then the cockpit reads two sections:
 
-- A heading `## For the person`, before any `## Output` heading: the executive summary of the design input. Write
+- A heading `## For the person`, before any `## Design output` heading: the executive summary of the design input. Write
   3 to 6 plain lines that say exactly what the person blesses: what will be done or shown, the main choice and what
   was rejected, any risk taken.
-- A heading `## Output`, and under it `### For the person`: the executive summary of the output, in the same form.
+- A heading `## Design output`, and under it `### For the person`: the executive summary of the design output, in
+  the same form. The cockpit reads only this heading.
 
 Write the body BLUF (bottom line up front), with progressive disclosure:
 
-1. First the bottom line and `## For the person`. For an output, `## Output` with its `### For the person` comes
+1. First the bottom line and `## For the person`. For a design output, `## Design output` with its `### For the person` comes
    first in what the person reads; the cockpit puts it on top by itself.
 2. Then the details, each as its own level-2 section (`## Decisions`, `## Tests`, and so on).
 
 The cockpit shows the body itself. It keeps open: the text before the first heading, the title (`#`),
 `## For the person` and `## Bottom line`. It folds every other level-2 section; the person opens one with a tap.
-For an output, it shows `## Output` first, with its `### For the person` open and its other `###` sections folded,
+For a design output, it shows `## Design output` first, with its `### For the person` open and its other `###` sections folded,
 and folds the whole design input below. So plain Markdown headings are enough. Where you want a fold inside a
 section, `<details><summary>…</summary>…</details>` works too: it is the only raw HTML the cockpit keeps. It loads
 no image: an image shows as a link.
@@ -165,9 +166,9 @@ for an issue body); split the work item if it does not fit.
 
 - The agent creates the issue, writes the body, and sets `se:design`, `se:wait-input`, `se:build` and
   `se:wait-output`.
-- The integrator accepts an output that went to plan (DEC-U76): it sets `se:accepted` and writes one comment that
+- The integrator accepts a design output that went to plan (DEC-U76): it sets `se:accepted` and writes one comment that
   starts with `Accepted by the integrator (DEC-U76): `, then one line why. That comment has no `se:answer` marker.
-  The cockpit shows the item once to the person, with Send back. The integrator closes the issue when its output is
+  The cockpit shows the item once to the person, with Send back. The integrator closes the issue when its design output is
   accepted and merged.
 - The cockpit writes the answer comments and sets `se:input-blessed`, `se:accepted` and `se:sent-back`.
 - An agent never writes an answer comment, and never sets an answer state label itself.
@@ -186,8 +187,8 @@ The cockpit writes exactly one comment per answer. Its first line is a machine l
 ```
 
 - `v`: the format version, now `1`.
-- `tab`: `input` (the design input) or `output`.
-- `act`: `bless`, `bless-with-changes` or `send-back`. The page has one Bless button (Accept for an output): with
+- `tab`: `input` (the design input) or `output` (the design output).
+- `act`: `bless`, `bless-with-changes` or `send-back`. The page has one Bless button (Accept for a design output): with
   text in its changes box, it writes `bless-with-changes`; with an empty box, `bless`.
 - `body_sha256`: the SHA-256, in lowercase hex, of the issue body (UTF-8) that the person read.
 - The text after the first two lines is the person's words. It is present for `bless-with-changes` and
@@ -206,8 +207,8 @@ An answer from any GitHub login counts. The cockpit shows who wrote it, and the 
    - `input` and `bless-with-changes`: apply the person's text to the design input, then go on as for `bless`.
    - `output` and `bless` or `bless-with-changes`: apply any changes, merge the work; the integrator closes the
      issue.
-   - `send-back` (either tab): read the person's text, remove `se:sent-back`, add `se:design` (input) or
-     `se:build` (output), rework, then set the wait label again.
+   - `send-back` (either tab): read the person's text, remove `se:sent-back`, add `se:design` (design input) or
+     `se:build` (design output), rework, then set the wait label again.
 5. Read with conditional requests: send `If-None-Match` with the last `ETag`; a `304` costs no rate.
 
 ## Example: a design input that waits for the person
@@ -248,7 +249,7 @@ estimate_min: 45
 - T1: a file with an unknown key gives one error that names the key.
 ```
 
-## Example: an output that waits for the person
+## Example: a design output that waits for the person
 
 Title: `AB1.2 Read the settings file`
 
@@ -257,13 +258,13 @@ Labels: `se:package`, `se:iter-2`, `se:wait-output`
 Body: the design input as above, with one more row in the versions list:
 
 ```
-| v2 | 2026-12-15 | Design implemented | Built; the Output section is new. |
+| v2 | 2026-12-15 | Design implemented | Built; the Design output section is new. |
 ```
 
 and then, at the end:
 
 ```
-## Output
+## Design output
 
 ### For the person
 
@@ -572,11 +573,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           Git; click the version to download it, then open the new file.</li>
       <li><b>An error part-way:</b> what has loaded stays, the error shows at the top, and the bottom line says
           "Not read yet: n". The next poll reads the rest.</li>
-      <li><b>Waiting for you:</b> "Design inputs: bless the plan" holds what an agent wants to build. "Built: accept the result"
-          holds finished work; its design input, which you blessed before, is folded below the
-          result. "Parked" holds what you set aside. Its count is what the agents wait for, parked items included;
+      <li><b>Waiting for you:</b> "Design inputs: bless the plan" holds what an agent wants to build. "Design outputs: accept the result"
+          holds finished work; its design input, which you blessed before, is folded below the design
+          output. "Parked" holds what you set aside. Its count is what the agents wait for, parked items included;
           its time is the build time these items hold.</li>
-      <li><b>Accepted by the integrator:</b> outputs that went to plan, which the integrator accepted for you
+      <li><b>Accepted by the integrator:</b> design outputs that went to plan, which the integrator accepted for you
           (DEC-U76). Each shows once, one line each, with Send back. At the next start, the ones you have seen are
           gone. They are not counted.</li>
       <li><b>Being worked on:</b> packages an agent designs or builds now.</li>
@@ -605,7 +606,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <p>Open an item under "Waiting for you". It shows its summary ("For the person") and a link to the full text
        on GitHub. Then click:</p>
     <ul>
-      <li><b>Bless</b> (or <b>Accept</b> for a built result): yes. With text in the changes box, it is a yes with
+      <li><b>Bless</b> (or <b>Accept</b> for a design output): yes. With text in the changes box, it is a yes with
           those changes; with an empty box, a plain yes.</li>
       <li><b>Park</b>: not now. The item goes to "Parked", for when you understand it better. The label
           <code>se:parked</code> keeps your phone and your desktop in step; no comment is written, and the agents
@@ -840,7 +841,7 @@ var SEChecks = (function () {
   const QUEUES = [
     { id: 'waiting', name: 'Waiting for you',
       parts: [{ id: 'input', head: 'Design inputs: bless the plan' },
-              { id: 'output', head: 'Built: accept the result' },
+              { id: 'output', head: 'Design outputs: accept the result' },
               { id: 'parked', head: 'Parked' },
               { id: 'integrator', head: 'Accepted by the integrator' }] },
     { id: 'working', name: 'Being worked on', parts: [{ id: 'all', head: null }] },
@@ -1537,7 +1538,7 @@ var SEChecks = (function () {
     const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
     const nodes = [...doc.getElementById('r').childNodes].filter((n) => n.nodeType === 1);
     let outputAt = -1, outputLevel = 0;
-    for (let k = 0; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.text === 'output') { outputAt = k; outputLevel = h.level; break; } }
+    for (let k = 0; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.text === 'design output') { outputAt = k; outputLevel = h.level; break; } }
     let from = tab === 'output' ? outputAt + 1 : 0;
     let to = tab === 'output' ? nodes.length : (outputAt < 0 ? nodes.length : outputAt);
     if (tab === 'output' && outputAt < 0) return null;
@@ -1564,8 +1565,8 @@ var SEChecks = (function () {
 
   // ---------- The ticket: bottom line first, the rest folded ----------
   // The body is split at its level 1 and 2 headings. Open: the text before the first heading, the title (level 1),
-  // "For the person" and "Bottom line". Every other section is folded and opens on a tap. For an output, the
-  // "Output" section comes first, with its own "For the person" open; the design input is folded below it.
+  // "For the person" and "Bottom line". Every other section is folded and opens on a tap. For a design output, the
+  // "Design output" section comes first, with its own "For the person" open; the design input is folded below it.
   const OPEN = ['for the person', 'bottom line', 'bluf'];
   function splitSections(nodes, maxLevel) {
     const out = [{ title: null, level: 0, head: null, nodes: [] }];
@@ -1660,11 +1661,11 @@ var SEChecks = (function () {
     const sections = all.filter((x, k) => k !== vAt);
     const ticket = el('div', { class: 'ticket' });
     if (vAt >= 0) ticket.append(versionsEl(all[vAt], comments));
-    const at = sections.findIndex((x) => x.level === 2 && x.title === 'output');
+    const at = sections.findIndex((x) => x.level === 2 && x.title === 'design output');
     if (tab !== 'output' || at < 0) { ticket.append(renderInput(sections, true)); return ticket; }
-    // Output first: its heading, then its subsections; "For the person" open, the rest folded.
+    // The design output first: its heading, then its subsections; "For the person" open, the rest folded.
     const out = sections[at];
-    const top = el('section', { class: 'open-section', 'data-section': 'Output' });
+    const top = el('section', { class: 'open-section', 'data-section': 'Design output' });
     top.append(clean(inert(out.head)));
     const subs = splitSections(out.nodes, 3);
     let marked = false;
@@ -2023,7 +2024,7 @@ var SEChecks = (function () {
     const cc = ccache.get(k);
     const sum = buildTicket(o.issue.body_html, tab, cc && cc.comments);
     const replies = repliesEl(k);
-    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
+    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.' }));
     const ta = el('textarea', { class: 'answer-text', placeholder: 'Changes box. ' + word + ' with text here = ' + word.toLowerCase() + ' with these changes; empty = plain ' + word.toLowerCase() + '. Send back needs the reason here.' });
     ta.value = keepText;
     const msg = el('div', { class: 'msg' });
@@ -2040,8 +2041,8 @@ var SEChecks = (function () {
       b.addEventListener('click', () => (act === 'park' || act === 'unpark' ? parkItem(k, act === 'park', msg, buttons) : answer(k, act, ta, msg, buttons)));
       buttons.append(b);
     }
-    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Built: accept the result' : 'Design input: bless the plan') }), replies || '', sum,
-      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'output' : 'design input') + ' on GitHub' }),
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Design output: accept the result' : 'Design input: bless the plan') }), replies || '', sum,
+      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'design output' : 'design input') + ' on GitHub' }),
       ta, buttons, msg);
     if (block) msg.textContent = block;
     if (note) msg.textContent = note;
@@ -2105,7 +2106,7 @@ var SEChecks = (function () {
       }
       const hash = await sha256Hex(o.issue.body);
       const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
-      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
+      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'design output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
       await gh(rp + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
       written = true;
       const parked = baseLabels(issues.get(k) || o.issue).includes(PARKED);
