@@ -28,6 +28,8 @@ fix today's shape (the night brief, DEC-U53, DEC-U68, DEC-U71), not the prelimin
 - **Two checks of the same shape for a while.** DI1.1 and DI1.2 still check the preliminary shape in Go. Proposed:
   PS2.2 removes their section lists when it checks items against templates (DEC-U52 names the package). Rejected:
   remove them here; PS2.2's checker does not exist yet, so nothing would replace them.
+- **Where the templates live:** in `se/process/templates/work-item/` until a later card moves SE's generic templates to
+  `mb-89/se-templates`. The files name no path and no Go code knows them, so they move unchanged (W11).
 - **The output starts at `## Output`,** as the cockpit and the brief read it. This answers DI1.2's open point 1;
   DI1.2 chose `# Design output`.
 - A card without `estimate_min` is an error. Today 238 of 254 cards in `ch6/i2/packages.yaml` have none; CS1 brings
@@ -148,6 +150,7 @@ templates. Checking items in the running system, with findings, stays with PS2.2
 | W6 | Required sections: For the person, Decisions, Interfaces, Tests. Other sections are free (`...`). An Output needs `### For the person` first and `### Time` last, with Work, Overhead and Lost. | The brief's step 1 and step 4; DEC-U71. Free sections keep the shape about content, not form. | Required `Red` and `Open`: Red exists only after step 2; Open is often empty. |
 | W7 | `#Card` is closed. A key the plan does not define, such as `push and tag`, is an error. | Four cards in `ch6/i2/packages.yaml` hold such keys: YAML reads a comma in an unquoted flow title as the end of the value. | An open card: the broken keys stay hidden. |
 | W8 | The files go to `se/process/templates/work-item/`. The embed line in `embed.go` grows to `*.cue work-item/*.cue`. | The card's `where`; PS2.1's finding. Load already reads sub-folders. | All templates in one folder: the card names the sub-folder. |
+| W11 | The template files can move to the repository `mb-89/se-templates` unchanged. They name no path, import nothing and refer only to `#Item` by name. No Go code knows a work item template: `Parts` is generic, and the tests get the templates through `Load`. Until the move card is built, they live in `se/process/templates/work-item/` and are embedded as SE's default set. | The person, through the integrator: generic templates live in se-templates, every project loads them, others overlay them by name. | A Go list of the built-in work item templates: it would have to change at the move. |
 | W9 | DI1.1 and DI1.2 keep their Go checks until PS2.2 checks items against templates; PS2.2 then removes them. | DEC-U52 asks to remove the old or name the package that does. PS2.2 builds the checker that replaces them. | Remove them here: no checker would replace them. |
 | W10 | If PS2.1's schema walker refuses the open struct `{...}` as a pattern constraint, the walker grows to accept it. An open struct writes no `additionalProperties: false`. | `...` is not a pattern on names; JSON Schema has the same meaning by default. | Close every `sections` struct: each new section in a file would be an error. |
 
