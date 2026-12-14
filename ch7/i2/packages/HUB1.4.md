@@ -38,6 +38,10 @@ You bless these points. Each is what you will see on your machine.
 7. **Not in this package.** Hub off (`SE_HUB_OFF=1`): with it, hosted elements do not answer; that is handled if the
    benchmark tries it. Programs (`programs/run`) are not run by the hub: a program needs the caller's terminal.
 
+8. **The hub is one Go program.** The elements are compiled into it and installed with it; Go spreads their work
+   over the cores. The one exception: a provisional component in another language (for example Python) runs as its
+   own process, joins the hub over the bus, and serves its names. SE never starts such a component on first use.
+
 ## What the package does
 
 It makes the hub process run the elements that the night built as libraries. The hub's routing code (`hub`
@@ -65,6 +69,7 @@ host saves the values of each workspace to the state folder; at the next start i
 | A12 | The hosted set is `log` (`log/append`, `log/read`, `notes/local`), `items` (`items/get`, `items/put`; writes `findings/items`), `clock` (writes `clock/minute`), `help` (`help/ask`) and `vc` (`vc/read`, `vc/write`, with a port adapter around `vc.Serve`). | Those are the elements the night built with a responder or a writer. Items needs `vc/read` at its start (IT1.1 finding). | Host `programs`: a program needs the caller's terminal (For the person, 7). |
 | A13 | The host's asks go as actor `agent`, session `se` (IT1.1 I10). Each element start goes to `log/append` (kind `operation`, text `hub: started <element> in <ms> ms`). | The person sees in the log why a first call got "starting". | No log. |
 | A14 | No change for the hub off. With `SE_HUB_OFF=1` a call to a hosted name gets "no responder", as today. | The person: hub off is not a design target. | A host on the static router (the first design input, A10). |
+| A15 | Activation on first use applies only to elements compiled into the hub: a manifest with `host: on-first-use` and a Go start function (H1). The host subscribes only to the names of those elements. Every other name is left free: an outside component (for example a provisional Python one) joins with the workspace token and answers its names over the bus as any client does. While it is not attached, its names give "no responder", as today; the host starts nothing for them. | The person: one Go program, elements compiled in; an outside component is its own process. A host subscription on its names would be a second responder and split its requests (HUB1.2 R4). | Spawn outside components on first use: the hub would start foreign processes and need their install. |
 
 ## Ports and message types
 
@@ -102,6 +107,9 @@ marked door.
   Items writes again. A broken `values.json` is ignored and logged.
 - H13 `TestRegisterKeepsTop`: `hub.register` with a folder stores it in the book; a restarted hub calls
   `OnWorkspace` with the same folder.
+- H15 `TestOutsideComponentServes`: a name with no compiled-in element (a test name in a wiring of the test) is not
+  subscribed by the host; a client in the workspace's account answers it over the bus, and a call reaches that
+  client. With no such client, the call gets "no responder" and nothing starts.
 - H14 (door, `SE_REAL=1`) `TestRealHubHostsLog`: the real `se` binary and a real hub; the first `log/append` of a
   temporary project is answered and writes the log line in the state folder; `se hub` is the only SE process.
 
