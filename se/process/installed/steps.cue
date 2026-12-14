@@ -1,4 +1,4 @@
-// The process of the installation (C42): a project with no process/model.toml uses it.
+// The process of the installation (C42): a project with no .cue file in process/ uses it.
 package model
 
 uses: {

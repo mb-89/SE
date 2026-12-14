@@ -16,7 +16,7 @@ import (
 const Version = releases.This
 
 // Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.toml,
+// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
 // step's inputs, C42). Only E2 commits, on the work branch. The checkpoint of a gate is pushed (C26).
 func Checkpoint(x sio.IO, args []string) cli.Answer {
@@ -124,11 +124,11 @@ func onDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 }
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.toml and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml and docs/decisions/. Any other
 // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".se/corrections.toml" && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
