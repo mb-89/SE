@@ -24,6 +24,7 @@ whatever set the one template loader gives; it has no template path of its own.
 | v1 | Initial version. |
 | v2 | After the person's note: help reads the set of the one template loader; no path of its own for built-in templates. |
 | v3 | Bless with a change: `se help <name>` takes a key or field path, not a sentence, and help resolves the name. |
+| v4 | Design implemented: names resolve, each template has an entry, mistyped names get the closest. |
 
 ## Changes at bless
 
@@ -117,3 +118,81 @@ Verification of F8.g (`se/internal/help/verify_test.go`, through the fake hub):
 
 Kept and adjusted: EX1.2's R-1 (a bare key now resolves), R-2, R-3, R-4 and R-6. R-6 also checks that a restart gives the same field answers.
 Removed: R-5 (F7).
+
+## Red
+
+Run against stubs with the new signatures (`Resolve(ss, es, ts, q)`, `Templates`, an empty `TemplateEntries`):
+
+- R-1 `TestWhichQuestionsResolve`: `"workers.cap": <nil> false`
+- E-1 `TestValueFromParentTemplateNamesIt`: `"requirement.title": no resolve answer`
+- E-2 `TestMistypedFirstPartGivesClosest`: `"requirment.status": no resolve answer`
+- E-3 `TestTemplateEntryIsFound`: `se help item template: ... no help entry for "item template"`
+- E-4 `TestNestedFieldTakesOuterSource`: `"stepitem.sipoc.process": no resolve answer`
+- E-5 `TestTemplateBeatsSettingFirstPart`: `"guard.level": no resolve answer`
+- E-8 `TestBareNameResolves`: `"requirement.status": no resolve answer`
+- E-6 `TestEachKindHasWorkingLink`: `a setting's value, se help plan.deadline: "the date the plan must meet, ..."; want
+  ", source: "`, and `a template field's value, se help requirement.title: no link`
+- E-7 `TestHelpRunsNoCommand` and `TestSameFieldAnswersAfterRestart` passed against the stubs: help made no call
+  before, and the stub answers were equal. They guard what the build must keep.
+
+## Output
+
+Outcome: a person or an agent can ask help where a template field's value comes from, and get the value and the
+template that set it, one click away. A mistyped key gets the closest keys, for settings and fields alike.
+**Reached** for every asker of `help/ask` (the session, the agent's tool, a module). The shell's `se help` still
+gives "not implemented": no process serves `help/ask` there yet (EX1.1's finding for RG1, unchanged).
+
+Bottom line: `se help requirement.status` answers `requirement.status: "review" | "done", source: template`, link
+`se help requirement template`. `se help requirement.title` links `se help item template`, the parent that set it.
+
+### For the person
+
+- `se help <name>` resolves a setting key or a template field path, as blessed. A question that holds such a name
+  resolves the same way; EX1.2's list of asking words is gone.
+- A setting's answer keeps its line (`workers.cap: 2, source: se.yaml`) and now also carries the key's help text,
+  so its link (`se help workers.cap`) leads to that text.
+- Each template has a help entry, `se help requirement template`: "The template Requirement is an item that states
+  what SE must do. Parents: Item. Version: requirement@5e502be3. Fields: id, title (from Item), status, ...".
+- A mistyped name gets the closest names: `requirment.status` gives `requirement.status`, `gaurd.git.force-push`
+  gives `guard.git.force-push`.
+- A value is shown as CUE simplifies it: `requirement.title: !="", source: template`. CUE drops `string &` because
+  `!=""` already implies it. I kept CUE's form rather than write my own printer.
+
+### What was built, where
+
+- `se/internal/help/resolve.go`: `Resolve` takes the template set; `Templates` (the one call to the loader);
+  `TemplateEntries`; `field`, `child`, `fieldsOf`, `oneLine`, `closest`, `names`. The asking-words list and the
+  "template model not built" answer are removed (DEC-U52).
+- `se/internal/help/help.go`: `Serve` takes the set from `Templates` once; `Ask(p, ts, ask)` adds the template
+  entries to the manifest entries on each ask.
+- Tests: `resolve_test.go` (R-1 changed, R-5 removed, E-1 to E-5, E-8), `verify_test.go` (E-6, E-7 and the field
+  restart check).
+
+### How it differs from the design input
+
+- F1: `Serve` loads the set once with `templates.Load`, not through a `Cache` per ask. The files do not change while
+  help runs, so a cache keyed by their hash would only add code. When the loader takes pushed files, that one call
+  changes.
+- F2, the order: an exact setting key first, then a help entry's topic (so `work.rule` and `boundary.git` keep their
+  entries), then a template name, then a setting's first part, then near names. An unknown dotted word with no near
+  name falls back to EX1.1's search.
+- F6: a mistyped first part uses `cli.Near` (only close names), so a dotted word such as `e.g` gives no false hit.
+- An empty setting value shows as `""`.
+
+### Findings for later packages
+
+- The card that moves SE's templates to se-templates and overlays them: change only `help.Templates`. The source
+  label stays `template`; if the person wants the layer (generic, other, project), that is a new label there.
+- RG1 (EX1.1's finding, still open): the shell's `se help` needs a process that serves `help/ask`.
+- PS2.1: `Template.Source` names the template for a top-level field only; a nested field takes its outer field's.
+
+### Time
+
+- **Work:** 20 minutes (design input 12, build and tests 8).
+- **Overhead:** 10 minutes (reading the brief, cards, records and code; two merges; three reports).
+- **Lost:** 3 minutes (a script edit deleted `SettingsName`; a closest-answer text redone for R-4; two probes for
+  the CUE value format).
+
+## Open
+
+Nothing for the person.
