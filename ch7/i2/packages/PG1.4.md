@@ -148,3 +148,96 @@ Real suite (`SE_REAL=1`, as PG1.1's T12), `se/internal/pages/view/real_test.go`:
 
 The page test kit (PG1.5) is not accepted yet, so these tests do not use its code. Once it is merged, the page
 packages run it on pages that use the three modes; its stage 2 then checks that a row opens in place at 412 px.
+
+## Changes at bless
+
+Blessed as is, with no change text.
+
+## Red
+
+Stage 1, every function a stub (`ParseTemplate`, `Content`, `Page`, `Embed`, `Table` give zero values; the frame
+ignores `Unlisted`):
+
+- T15: `the vault lacks row-a.md: [".obsidian/snippets/se-band.css" "cockpit.md" "item-a.md" "manifest.md" "queue.md"]`.
+- V-1: `the frame refuses the page: the page title "" is not allowed`; `the template has no field`.
+- V-2: `the content starts "" want the prefix "> [!bluf]\n> One content per item, in three modes.\n\n^lead\n"` (and
+  for the first paragraph and the title).
+- V-3: `fields []; want ["state" "estimate_min" "blessed" "serves" "due" "owner" "budget"]`.
+- V-4: `no Other fields with group`; `front matter map[]; want group and state kept`.
+- V-5: `the text value is not shown`.
+- V-6: `got <nil>; want a refusal with cause, expectation (want) and remedy`, for each of the four schemas.
+- V-7: `page "" with 0 views; want the item's title and one view`.
+- V-8: `markdown ""; want "![[pg1-4#^lead]]\n\n[[pg1-4|Open the full item]]\n"`.
+- V-9: `no base fence`.
+- V-10: `page 0 views, embed 0 notes, table 0 notes; want one each`.
+- V-11: `Slug("PG1.4") = ""; want "pg1-4"`; `got <nil>; want a refusal naming both IDs`.
+- V-12: `2 texts; want at least 4`.
+- V-13: `0 embed keeps []; want ["a"]`.
+- V-14: `mode 1 is not marked as a document`.
+
+Stage 2, against the real obs (`SE_REAL=1`), before V-R1 was written:
+
+- `base fence 1, filters: Unsupported Bases filter: template == "work-package" && (file.name == "a" || file.name ==
+  "b"). Write comparisons such as status == "done", combined with and, or and not`. obs takes no `&&` and `||` in a
+  filter text; it takes `and` and `or` as YAML maps. V-9 now expects the maps.
+
+## Output
+
+Outcome: any item of any template can be read on a phone as its own page, inside another page, or as a table row
+that opens in place, always with its bottom line first. **Reached** for the three modes in obs-html at 412 px, with
+one limit: on a phone the floating window of mode 2 depends on obs-html's fallback (see Findings).
+
+### For the person
+
+1. **Built as blessed.** One content per item, bottom line first, in three modes. A table row opens the full item
+   under it, and the page stays. The bottom line in another page is the item's own block, so a comment lands on the
+   item.
+2. **Checked in a real browser at 412 px:** the table has no sideways scroll, a tap opens the row in place, and the
+   page shows no console error. "Open the full item" shows the item in obs-html's floating window.
+3. **Two small changes from the design:** the table's first column is the item's title, not its file name, and the
+   column heads are the field titles ("Estimate min", not `estimate_min`). An opened row shows the note's text only,
+   because that text already holds the fields; so nothing shows twice.
+4. **Risk carried:** the floating window is a Picture-in-Picture window. Most phone browsers do not have it, so
+   on a phone obs-html uses its own fallback. The page test kit should check that at 412 px.
+
+### Built
+
+- `se/internal/pages/view/template.go`: `ParseTemplate`, a JSON Schema reader that keeps the order of the
+  properties, follows a local `$ref` and refuses with cause, expectation and remedy.
+- `se/internal/pages/view/view.go`: `Content`, `Page`, `Embed`, `Table`, `Slug`, `Holds` and `Holds.Keep`,
+  `ItemPage`, `Part`.
+- `se/internal/pages/frame/frame.go`: `View.Unlisted`. Unlisted notes are files of the vault, not lines of the
+  manifest; their slugs are checked with the others.
+- Tests: `view_test.go` (V-1 to V-14), `real_test.go` (V-R1), `frame_test.go` (T15). Fixtures in `testdata/`.
+
+`gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass after the merge of the base, the old tests included.
+`SE_REAL=1 SE_OBS_STYLE=<style checkout> go test ./internal/pages/...` passes with obs-html from
+`claude/se-ui-provisional`.
+
+### Differences from the design input
+
+- **Table columns (V8):** the first column is `title`, not `file.name`. A `properties` block gives each column the
+  field's title as its head. In the browser, the title cell still opens the row in place.
+- **Opened row (V8):** `detailFields: []`, not the template's fields. The note's text already holds the fields with
+  their help (V4); listing them again would show each field twice.
+- **Filters (V8):** YAML `and` and `or` maps; obs refuses `&&` and `||` (see Red).
+- **More refusals in `Table`:** an item of another template, a column asked for twice, and `title` as a chosen
+  column.
+- **The template's name** is the base name of its `$id` (without `.json` and `.schema`), else its title. It must
+  match the items' `template` field.
+- **Values** show as one line of text: a list joined with commas, a map as JSON, a boolean as yes or no. `<`, `>`
+  and `&` are written as entities, so no item value adds HTML (V11).
+- **"Every shipped template"** is each `*.schema.json` under `se/` outside `testdata/`: none today.
+
+### Findings for later packages
+
+- **PG1.5 and the page packages:** the floating window is `documentPictureInPicture`. Chromium has it; most phone
+  browsers do not. Stage 2 of the kit should open "Open the full item" at 412 px with the API removed, and check
+  obs-html's fallback.
+- **obs-html:** the floating window shows a note's front matter before its body. For an item of PG1.4 the fields
+  then show twice (raw, then with their help). A view option like `detailFields` for the floating window would fix
+  it.
+- **PS2.1:** give each template schema an `$id` whose base name is the value of the items' `template` field.
+- **The snapshot mechanism (DEC-U54):** call `Part.Holds.Keep(part)` and use `ItemPage.Holds` to choose the notes
+  that the snapshot keeps.
+- **PG1.2:** a served page that uses mode 2 or 3 must keep the unlisted notes in the vault it serves.
