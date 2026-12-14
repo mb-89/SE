@@ -1280,3 +1280,135 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
   generic."
 - **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.
+
+### DEC-U56 Any page can be reviewed: one menu, one comment system, the review copy is a snapshot
+
+- **Change:** This widens DEC-U55 from documents to every page.
+  - A review copy is a snapshot (DEC-U54) of whatever is reviewed. It looks the way the page looked when it was
+    sent: a document looks like a document, an app page like the app page.
+  - The document view is only a view setting. It renders the same content as the normal view, laid out more like a
+    document. Any page can switch to it; a review copy does not have to be in it.
+  - Every page built on SE's page system has the same menu: the view setting, the comment system and the snapshot.
+    The cockpit too, once it is built on that system.
+  - A colleague comments on any snapshot: marks a spot with the comment marker, writes the comment, saves the
+    snapshot with it and sends it back. Example: a cockpit snapshot where something does not work.
+  - Comments do not need a review copy. Any page, served or a snapshot, takes comments. Example: colleagues who use
+    the cockpit day to day send comments on it directly.
+- **Why:** The person, on PG3.1: "A review copy of anything looks the way it looked when we sent it… the document
+  view, it's just a setting… a review thing doesn't have to look like a document. A review thing looks like the thing
+  we want to review… It's just all going to go through one system… you're over fixating on the documents."
+- **Applies to:** PG3.1 (reworked again), PG1.2, PG1.4, CP1 (the cockpit moves onto the page system later).
+
+### DEC-U57 Every dependency is a design element; a dependency nothing uses goes
+
+- **Change:** Every dependency is modeled like any other design element.
+  - This covers Go modules in `se/go.mod` and the programs SE runs.
+  - Each dependency names the elements that use it and what for.
+  - A check fails when a dependency has no element that uses it, or when two dependencies do the same job.
+  - The check finds what this review found by hand: `BurntSushi/toml` after TOML left SE, and a second YAML library.
+- **Why:** The person, on the dependency review DEP1: "We don't use Toml anymore. Our system should catch that.
+  Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
+- **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
+
+### DEC-U58 Undo stays on probation; SE counts its use
+
+- **Change:** Undo stays in SE, on probation.
+  - SE counts each use of undo, per session and per agent, in the Log.
+  - When no agent uses undo over a review period, undo goes, and its package and tests go with it (DEC-U52, DEC-U57).
+  - Undo works on Git's reflog. jj goes, as the dependency review proposed (DEP1, point 8).
+- **Why:** The person: "I was never a fan of it, but I had multiple sessions with agents where they all said it's
+  important… agents know better how to do their work than I… we keep it in, and we count how often is it used,
+  and when no agent ever uses it, we throw it out again. So it's in on probation."
+- **Applies to:** UN1 (undo on the reflog, with the use count), SP3 (dropped), TL1.1 (the undo side tool), DEP1.
+
+### DEC-U59 One shared notes artifact is SE's note store; local files are the fallback
+
+- **Change:** SE keeps notes in one private notes artifact, shared by all agents and all projects of the person.
+  - The artifact is made once. No session needs an approval for it.
+  - Each note carries its project, so one artifact serves every project. This replaces "one notes artifact per project".
+  - Local files stay as the fallback: where no artifact tools exist, or a write fails, the note goes to the local store.
+  - A note in the local store moves to the artifact once the artifact can be reached.
+- **Why:** SP8 and one follow-up test: a fresh worker in auto mode read and wrote the artifact with no prompt. The
+  person: "Like if I have to create it once, that's okay. If I have to create it for every session, that's not
+  okay." Then: "use the shared notes artifact as SE's note store, with locals as fallback".
+- **Applies to:** AB7 (notes artifact port), LN1.2 (store choice), LN1.1 (built: the local `Store` stays), LN1.4
+  (collectors), DEC-U9.
+
+### DEC-U60 No archives or large binaries in Git
+
+- **Change:** Git holds no archive (`.tar.gz`, `.tar.xz`, `.zip`) and no file over 1 MB.
+  - Run data, transcripts and other bulk output go outside Git, for example as release assets, with a small index
+    file in Git that names each one and its SHA-256.
+  - A check refuses a commit that adds such a file (DEC-U57's checks, CK1).
+  - SE and its agents fetch branches by name, never every branch of a remote.
+- **Why:** A download of the repository carried about 110 MiB of benchmark archives (`runs/…tar.gz` on the
+  `bench-results` branch), and it came down twice. The person: "we cant have that".
+- **A benchmark record** holds three things and nothing else:
+  - what ran, with versions: the benchmark, SE, the harness, the model and every tool;
+  - the commands that reproduce the run;
+  - the results, as a small table.
+  It holds no transcripts and no message logs. Raw run output stays on the machine where it ran.
+- **Done:** the archives are removed from the history of `bench-results` and `bench/icae-pilot` (rewritten and
+  force-pushed with the person's yes). The same was done to `bench/scb-pilot`. A fetch of both first branches is now
+  about 5 MiB.
+- **Why, part two:** The person: "every benchmark needs to have basically commands to reproduce it. So what
+  versions of what ran, what were the commands to reproduce it, and then the results, and not this spam."
+- **Applies to:** the `bench-results` and `bench/icae-pilot` branches, the benchmark harness, CK1, IN1, the worker
+  brief.
+
+### DEC-U61 The status bar is one two-line band above the prompt (from the AB5 try)
+
+- **Change:** SE's status bar is one band above the prompt, always two lines. There is no row under the prompt. This
+  replaces DEC-U4's row under the prompt.
+  - Line 1: `SE<major><*>`, the counts, free room for more counts, and `[+]` at the right, for example
+    `SE13* Q03 N02 S04 I02 W01 E01 C00`. `*` marks a newer SE; its cell stays reserved without one.
+  - Each count is a letter and two digits: `99` means 99 or more, `??` means not known.
+  - A count at 0 or not known is grey. W uses the theme's warning colour; E and C use its error colour.
+  - Line 2: `STATE` and the state text, in the same column as line 1's counts.
+  - Monospaced, and every slot reserved, so nothing moves when a value changes.
+  - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more: a separator line and a small dashboard,
+    one line per item, with the full version and the slash command that gives more.
+  - No badge, no image and no update counter.
+  - Every command it names is a slash command (`/se:…`), because the person works through an agent.
+- **Why:** The try showed that the band draws in the desktop app, VS Code and a cloud session in the Claude app.
+  The cloud showed both rows, and the person keeps only the band. Copilot draws no plugin rows and is not a goal.
+- **Next:** `/se:status` with a filter (`/se:status S` lists only the specification issues). A modular band, where
+  each module attaches its own part, comes later.
+- **Applies to:** DEC-U4, AB5, IF4.a, the try kit in `ch5/i2/spikes/status-bar`.
+
+### DEC-U62 Everything shown must earn its place
+
+- **Change:** Every piece of text in every SE surface (cockpit, pages, status bar, reports) must be actionable or
+  needed to act. If it is not, it is not shown.
+  - No text that repeats a heading or a count ("Nothing here.", "Packages an agent holds now.").
+  - No internal detail, such as an estimate's calibration state.
+  - No value that is 0 or empty where a count already says so, and never an estimate for an empty set.
+  - The person asks an agent for details when they want them.
+- **Why:** The person, on the cockpit: "Everything in a UI needs to earn its place. If it's not actionable, don't
+  show it. I can always ask the agent for details."
+- **Applies to:** CP1, AB5, DEC-U61, every page (DEC-U54), the worker brief.
+
+### DEC-U63 Doors, the hub and modules are three different things
+
+- **Change:** SE's structure has three kinds of part.
+  - **Doors** lead to the outside world: files, programs, network, the clock, Git, a model. Only a door touches it.
+  - **The hub** is the fabric between the modules. It connects them and does no work of its own. It is not a door:
+    where it must touch the outside world (start a process, hold a lock, read the clock), it goes through a door like
+    any module.
+  - **Modules** (components) do the work. They reach each other through the hub and the world through doors.
+- **Why:** The person, on AT1.5: "Doors are doors to the outside world relative to our system. The hub is the
+  interconnecting fabric inside." The design input had made the whole hub a door, and so hid 19 real uses of the
+  outside world in the hub's code.
+- **And:** a check is never less strict than before. A finding that disappears after a rule change must have been a
+  false positive; a real one is fixed.
+- **Applies to:** DEC-U46, AT1.5 (B3), HUB1.x, the worker brief.
+
+### DEC-U64 Comments that come back are notes
+
+- **Change:** A comment that comes back into SE from outside (a returned snapshot, a review, an issue comment) is a
+  note. It is not a new door and not a new channel: it comes in through the files door like any file.
+  - It is outside information: private by default, and not assumed correct. Most comments are partly wrong.
+  - It goes where notes go and is weighed like any note. Nothing acts on it as an instruction.
+- **Why:** The person, on PG1.2: "Comments that come back in are not a new channel. They are outside information,
+  usually private, and not necessarily correct. So they just become notes."
+- **Applies to:** PG1.2, PG1.3, PG3.1, DEC-U9 (notes), DEC-U54, DEC-U55.
