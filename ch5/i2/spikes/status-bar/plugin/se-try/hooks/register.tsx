@@ -1,77 +1,121 @@
-// AB5 try kit (throw-away). It reads .se/status.json, which sewords writes from VC2.2's real words, and shows
-// them four ways, so the person sees which way works on which surface:
-//   A  $.ui.status: one row under the prompt (terminal: with the prefix "⚠ se-try:").
-//   B  a band row above the prompt: the words, a hover that reveals the long form, a [+] button that expands it
-//      (a tap on the phone), and one https link.
-//   C  desktop, VS Code, phone: a small SVG badge whose <title> is a native tooltip where the surface allows it.
-//   D  terminal only: the StatusLine site, the same row with no prefix, and the link as OSC 8.
+// AB5 try kit (throw-away), second round: the owner's two-line status band.
+// It reads .se/status.json (VC2.2's real state words, from sewords, or written by hand where sewords cannot be
+// built) and .se/status-mock.json (sample version and counts: nothing produces those yet), and draws one band:
+//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                        [+]
+//   line 2  STATE <state words>
+//   [+]     one separator line, then one line per item: what it is and the slash command for more.
+// Monospaced, every slot reserved, nothing opens on hover, no badge, no row under the prompt.
+// Count colours: 0 or unknown is grey; Q N S I are plain text, W is the warning colour, E and C the error colour.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Status } from '../types'
 
 const FILE = '.se/status.json'
+const MOCK = '.se/status-mock.json'
 const status = atom({ plugin: 'se-try', key: 'status' } as const, null)
 const isOpen = atom({ plugin: 'se-try', key: 'isOpen' } as const, false)
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
+const MEANING: Record<string, string> = {
+  Q: 'items wait for you',
+  N: 'open notes',
+  S: 'specification issues: trace errors, suspects, unneeded items',
+  I: 'open findings: info',
+  W: 'open findings: warnings',
+  E: 'open findings: errors',
+  C: 'open findings: critical',
+}
+const COLOR: Record<string, string> = { W: 'warning', E: 'error', C: 'error' }
+
+// Two digits per count: 99 means 99 or more, ?? means not known.
+const two = (v: unknown) =>
+  typeof v === 'number' ? (v >= 99 ? '99' : String(Math.max(0, Math.floor(v))).padStart(2, '0')) : '??'
+const live = (v: unknown) => typeof v === 'number' && v > 0
+
+const parts = (v?: string) => (v ?? '').split('.').map(n => parseInt(n, 10) || 0)
+const newer = (s: Status) => {
+  if (!s.version || !s.newest) return false
+  const a = parts(s.newest), b = parts(s.version)
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  return false
+}
+// "SE13*": the major version and the star, no gaps, always five cells.
+const head = (s: Status) => `SE${s.version ? s.version.split('.')[0] : '??'}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    $.ui.status(undefined) // the band is the only drawing; clears a row an older version left
     let last = ''
     $.clock.every(1000, async () => {
-      let raw = ''
+      let raw = '', mock = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
-      if (raw === last) return
-      last = raw
+      try { mock = await $.fs.read(MOCK) } catch { mock = '' }
+      if (raw + '\n' + mock === last) return
+      last = raw + '\n' + mock
       let s: Status | null = null
       try { s = JSON.parse(raw) as Status } catch { s = null }
+      if (s) { try { s = { ...s, ...(JSON.parse(mock) as Partial<Status>) } } catch { /* no sample values */ } }
       await update($, status, () => s)
-      $.ui.status(s ? `${s.row}  #${s.tick}` : 'SE · no words yet: run try-real.sh')
     })
     return next(e)
   })
 
-  // B and C: the band row above the prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = await read($, status)
     if (!s) return next(e)
     const open = await read($, isOpen)
-    const t = $.ui.resolve(e) as any
-    const { Box, Text, Button, Link } = t
-    const lines = s.lines.length ? s.lines : [s.step]
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="16"><title>${esc(lines.join('\n'))}</title>` +
-      `<rect width="44" height="16" rx="4" fill="#3a6"/><text x="22" y="12" font-size="11" text-anchor="middle" fill="#fff">SE i</text></svg>`
-    return (
-      <Box key="se-band" flexDirection="column">
-        <Box>
-          {t.Svg && e.surface !== 'terminal' ? <t.Svg source={svg} alt={lines.join('; ')} width={44} height={16} isInteractive /> : null}
-          <Text weight="semibold">SE </Text>
-          <Text>{s.step}</Text>
-          <Text dimColor> · {s.case} · #{s.tick} </Text>
-          <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
-          {s.link ? <Text> </Text> : null}
-          {s.link ? <Link href={s.link} label="open" /> : null}
-        </Box>
-        {open
-          ? <Box flexDirection="column">{lines.map((l, i) => <Text key={`o${i}`} dimColor>  {l}</Text>)}</Box>
-          : <Box flexDirection="column" display="none" hover={{ display: 'flex' }}>
-              <Text dimColor>  (hover)</Text>
-              {lines.map((l, i) => <Text key={`h${i}`} dimColor>  {l}</Text>)}
-            </Box>}
+    const { Box, Text, Button, Link } = $.ui.resolve(e) as any
+
+    // One count: its letter and two digits, grey at 0 or unknown, else plain or its colour.
+    const count = (k: string) => {
+      const v = s.counts?.[k]
+      const text = k + two(v)
+      if (!live(v)) return <Text key={`n${k}`} dimColor>{text}</Text>
+      return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
+    }
+    const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
+
+    // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
+    const row = (k: string, label: any, what: string, cmd: string) => (
+      <Box key={k} flexDirection="row">
+        <Box width={6}>{typeof label === 'string' ? <Text weight="semibold">{label}</Text> : label}</Box>
+        <Box flexGrow={1}><Text dimColor wrap="truncate-end">{what}</Text></Box>
+        <Text>{cmd}</Text>
       </Box>
     )
-  })
+    const version = s.version
+      ? `SE ${s.version}${s.newest ? `, newest ${s.newest}` : ''}${newer(s) ? ': * a newer SE is available' : ''}`
+      : 'SE version not known'
 
-  // D: the terminal's status line site, the row with no prefix.
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const s = await read($, status)
-    if (!s) return next(e)
-    const { Box, Text, Link } = $.ui.resolve(e)
     return (
-      <Box>
-        <Text>{s.row} </Text>
-        {s.link ? <Link href={s.link} label="open" /> : null}
+      <Box key="se-band" mono flexDirection="column">
+        <Box flexDirection="row">
+          <Box flexGrow={1}>
+            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}</Text>
+          </Box>
+          <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
+        </Box>
+        <Box flexDirection="row">
+          <Box width={6}><Text weight="semibold">STATE</Text></Box>
+          <Box flexGrow={1}><Text wrap="truncate-end">{s.step}</Text></Box>
+        </Box>
+        {open ? (
+          <Box flexDirection="column">
+            <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
+            {row('v', head(s).trimEnd(), version, '/se:update')}
+            {row('st', 'STATE', s.step, '/se:status')}
+            {(s.lines.length ? s.lines : []).map((l, i) => row(`l${i}`, '', l, ''))}
+            {KEYS.map(k => row(`c${k}`, count(k), MEANING[k], `/se:status ${k}`))}
+            {s.link ? (
+              <Box key="lk" flexDirection="row">
+                <Box width={6}><Text weight="semibold">PAGE</Text></Box>
+                <Box flexGrow={1}><Text dimColor wrap="truncate-end">the branch on its host</Text></Box>
+                <Link href={s.link} label="open" />
+              </Box>
+            ) : null}
+          </Box>
+        ) : null}
       </Box>
     )
   })

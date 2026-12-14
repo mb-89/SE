@@ -3,6 +3,7 @@
 // because se/internal/vc can only be imported from inside the se module.
 //
 //	sewords -dir <checkout> -out <file>            the real words: vc.Resume on the checkout, again every -every
+//	                                               (it fetches the checked-out branch on the first read only)
 //	sewords -dir <checkout> -out <file> -cases     the seven cases of "Status bar words", one after the other
 //	sewords -dir <checkout> -once                  print the file once and stop
 package main
@@ -36,7 +37,7 @@ func main() {
 	out := flag.String("out", "", "the file to write; default <dir>/.se/status.json")
 	cases := flag.Bool("cases", false, "cycle through the seven sample cases")
 	once := flag.Bool("once", false, "print once to stdout and stop")
-	every := flag.Duration("every", 15*time.Second, "how often to read the checkout again (each read fetches once)")
+	every := flag.Duration("every", 15*time.Second, "how often to read the checkout again (only the first read fetches)")
 	flag.Parse()
 	if *out == "" {
 		*out = filepath.Join(*dir, ".se", "status.json")
@@ -48,7 +49,7 @@ func main() {
 			name, r := sample(tick)
 			s = status(r, name, link)
 		} else {
-			r, err := vc.Resume(&git.Real{Dir: *dir})
+			r, err := vc.Resume(&git.Real{Dir: *dir}, tick == 1) // fetch once, at start (DEC-U60); then no network
 			if err != nil {
 				s = Status{Row: "SE · " + err.Error(), Step: err.Error(), Case: "error"}
 			} else {
