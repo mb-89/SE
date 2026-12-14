@@ -352,3 +352,27 @@ func TestVaultTakesLayoutAndFiles(t *testing.T) {
 		}
 	}
 }
+
+// T15 (PG1.4 V9): an unlisted note is a file of the vault and not a line of the manifest; its slug is checked.
+func TestUnlistedNotesAreNotInTheContents(t *testing.T) {
+	p := page()
+	p.Views[1].Unlisted = []Note{{Slug: "row-a", Title: "Row A", Fields: map[string]any{"state": "open"}, Body: "A row."}}
+	v := vault(t, p)
+	note, ok := v["row-a.md"]
+	if !ok {
+		t.Fatalf("the vault lacks row-a.md: %q", keys(v))
+	}
+	if fm, _ := readNote(t, note); fm["state"] != "open" {
+		t.Errorf("row-a front matter %v; want state open", fm)
+	}
+	if strings.Contains(v["manifest.md"], "row-a") {
+		t.Errorf("the manifest lists the unlisted note:\n%s", v["manifest.md"])
+	}
+	for _, bad := range []Note{{Slug: "Row", Title: "x"}, {Slug: "queue", Title: "Twice"}, {Slug: "manifest", Title: "x"}} {
+		p := page()
+		p.Views[0].Unlisted = []Note{bad}
+		if _, err := Vault(p); err == nil || !strings.Contains(err.Error(), "remedy:") {
+			t.Errorf("unlisted %q: got %v; want a refusal with a remedy", bad.Slug, err)
+		}
+	}
+}

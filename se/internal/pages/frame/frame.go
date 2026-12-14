@@ -34,6 +34,9 @@ type Note struct {
 type View struct {
 	Note
 	Items []Note
+	// Unlisted are notes of the vault that the contents do not list (PG1.4 V9): obs-html opens a table row of such a
+	// note in place, and a link to one in a floating window.
+	Unlisted []Note
 }
 
 // Page is what SE gives the frame.
@@ -172,6 +175,19 @@ func Vault(p Page) (map[string]string, error) {
 			if err := add(it, "  "); err != nil {
 				return nil, err
 			}
+		}
+	}
+	// Unlisted notes after the listed ones, so a refusal names the listed note first.
+	for _, v := range p.Views {
+		for _, n := range v.Unlisted {
+			if err := checkNote(n, seen); err != nil {
+				return nil, err
+			}
+			f, err := noteFile(n)
+			if err != nil {
+				return nil, err
+			}
+			files[n.Slug+".md"] = f
 		}
 	}
 	layout := p.Layout
