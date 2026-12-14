@@ -13,6 +13,7 @@ import (
 	"se/internal/io/watch"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/cost"
 )
 
 // changedFixture is the fixture of the example "a hand edit of F12".
@@ -380,33 +381,34 @@ func TestStateComputesOnce(t *testing.T) {
 	}
 }
 
-// W7 (Q21.d, timed): at 50,000 items the work of one burst takes at most half of the time the window leaves.
+// W7 (Q21.d): at 50,000 items the work of one burst costs at most half of the time the window leaves, counted in
+// instructions (internal/testkit/cost). The wall time is in overhaul_test.go.
 func TestBurstAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")
 	}
 	const n = 50000
 	budget := (time.Second - Window) / 2
+	w := newWorld(t)
+	x := fromEntries(fiftyThousand(n))
+	r := watchOn(t, w, x)
+	edit := item("R4242", "Requirement", "The needle word is quokka.")
+	r.edit("docs/R4242.md", edit)
+	r.waitArmed()
+	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); r.nextBurst() })
+	r.clock.Advance(Window)
+	b := r.nextBurst()
+	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {
+		t.Errorf("burst %+v; want the edit in the answers", b)
+	}
+}
+
+// fiftyThousand gives n entries R0 to R<n-1>, each with one link to the next and some prose.
+func fiftyThousand(n int) []Entry {
 	es := make([]Entry, 0, n)
 	for i := range n {
 		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
 			fmt.Sprintf("Traces to [[R%d]]. %s", (i+1)%n, strings.Repeat("Prose of a real item. ", 10))))))
 	}
-	w := newWorld(t)
-	x := fromEntries(es)
-	r := watchOn(t, w, x)
-	edit := item("R4242", "Requirement", "The needle word is quokka.")
-	r.edit("docs/R4242.md", edit)
-	r.waitArmed()
-	t0 := time.Now()
-	r.clock.Advance(Window)
-	b := r.nextBurst()
-	took := time.Since(t0)
-	t.Logf("one burst at %d items: %v (budget %v, the window of %v not counted)", n, took, budget, Window)
-	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {
-		t.Errorf("burst %+v; want the edit in the answers", b)
-	}
-	if took > budget && !raceOn {
-		t.Errorf("one burst took %v; want at most %v", took, budget)
-	}
+	return es
 }
