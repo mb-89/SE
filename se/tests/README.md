@@ -6,6 +6,10 @@ in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of r
 `RC.json`); a few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
 (`go test ./tests/`) runs them. No case needs a person.
 
+The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
+loader and the report. It reads no clock. The worlds that set a case up and run it (`memory_test.go`,
+`real_test.go`) stay in this folder.
+
 ## Three tiers
 
 - **Work tests**: every ready case that needs no model and no wall clock. `go test ./tests/` runs them; they run
@@ -25,7 +29,7 @@ counted, never passed.
 |---|---|
 | `go test ./tests/` | In memory (default): SE's main function (`internal/app.Run`) with the fakes of the I/O modules (`internal/io/*`). No spawned binary, no disk, no git. |
 | `SE_MODE=real go test ./tests/` | Real: builds `se` and runs the real-mode cases only, each in a new temp folder with real git and the spawned binary: the agent runs (a real model) and the measurements of the real system (`real_only`). Every other case runs in memory only, with the fakes, also in the release suite; real mode skips and counts them (CR-13 #836). The I/O suites (`SE_REAL=1 go test ./internal/io/...`) check each fake against its real module once (C9). |
-| `SE_RED=1` | Red mode (7.4): every case must fail, and only with "not implemented" (exit 3, or `ErrNotImplemented`). |
+| `SE_RED=1` | Red mode (7.4, DEC-U36): every case must fail, and only for a red reason. "not implemented": exit 3 with `se: not implemented`, `ErrNotImplemented`, or a refusal "not built yet". "no responder": the hub's refusal "no responder answers <request>". A pass is an early pass; any other failure is red for the wrong reason. The release and overhaul tiers are not red-run. |
 | `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit`, `_not_contains` and `_empty` keys: a guardrail that does not fire in a foreign project) skips (b), and so does a `suite` case (its checks are in the suite case; only its result can be wrong). |
 | `SE_SUITE=1` | Runs only the release tier: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
 | `SE_OVERHAUL=1` | Runs only the overhaul tier: the timed tests (`"suite": true`), measurements of the real system (`real_only`, so with `SE_MODE=real`). They cost wall time (CR-13 #837). |
@@ -76,6 +80,7 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"se_project": {}}` | `repo`, then `se.toml` with no keys, as `se new` writes it (a project SE knows) |
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
 | `{"commit": "message"}` | `git add -A` but the machine-local paths of C41, then `git commit` |
+| `{"sandbox": {}}` | The case folder is a clone of the SB1 sandbox at its seed (`tests/sandbox`): the seed files on `main`, `origin` at the sandbox, the sandbox's `main` at the reset commit. In memory on the git fake; in real mode a bare repository in a temp folder |
 | `{"env": {"K": "V"}}` | Sets variables for the run. Only variables a contract names. |
 | `{"chat": "id"}` | Starts the chat as the harness does: sends the session start event (`session_id` = the id) to `se hook SessionStart`. The agent's runs of the case are in this chat (`by: agent`, below). |
 | `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets chat settings, as `/se-config set` leaves them |

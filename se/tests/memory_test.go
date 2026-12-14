@@ -20,6 +20,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/runme"
+	"se/tests/sandbox"
 )
 
 // The in-memory world: SE's main function called directly with the fakes. No spawned binary, no disk, no git.
@@ -27,6 +28,8 @@ const (
 	memRoot    = "/fake/repo" // the repository: the cwd a hook event names
 	memInstall = "/fake/se"   // the installed SE (C01): {install}
 	memHome    = "/fake/home" // the scratch home: {home}
+	// sandboxURL is the sandbox of the sandbox step in memory (SB1); no real repository has it
+	sandboxURL = "https://github.com/se-test/sandbox"
 )
 
 // memory is one case's world of fakes.
@@ -57,6 +60,17 @@ func newMemory(t *testing.T) *memory {
 	return m
 }
 
+// seeder is the case folder as a setup step writes it: by the case's author, not by an element of SE, so the owner
+// table of the files fake does not apply (as for the file step; SB1 S11).
+type seeder struct{ *files.Fake }
+
+func (s seeder) Write(p string, data []byte, _ string) error { return s.Seed(p, data) }
+
+func (s seeder) Remove(p, _ string) error {
+	s.Delete(p)
+	return nil
+}
+
 // setOS puts the OS door's fake in place: its package operations take fake time.
 func (m *memory) setOS(f *osdoor.Fake) {
 	f.Clock = m.clock
@@ -66,7 +80,7 @@ func (m *memory) setOS(f *osdoor.Fake) {
 // io hands the fakes to SE, with the case's environment and the variables of a call (the door's rewrite).
 func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	env := map[string]string{}
-	for k, v := range c.extra {
+	for k, v := range c.Extra {
 		env[k] = v
 	}
 	for k, v := range vars {
@@ -104,10 +118,19 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			_, err = m.git.CommitEmpty(fmt.Sprint(v), nil)
 		}
 		return err
+	case "sandbox":
+		// a clone of the SB1 sandbox at its seed, on main (AT1.1 A5): the reset of SB1 on the git fake
+		m.git.Init("main")
+		m.git.InitBare(sandboxURL)
+		if err := m.git.AddRemote("origin", sandboxURL); err != nil {
+			return err
+		}
+		_, err := sandbox.Reset(sandbox.Options{URL: sandboxURL, Git: m.git, Tree: seeder{m.files}})
+		return err
 	case "env":
 		e, _ := v.(map[string]any)
 		for k, x := range e {
-			c.extra[k] = fmt.Sprint(x)
+			c.Extra[k] = fmt.Sprint(x)
 		}
 	case "chat":
 		id, set := chatStep(v)
@@ -115,10 +138,10 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		if err != nil {
 			return err
 		}
-		if r := m.se(c, nil, stdin, args); r.exit != 0 && !r.notImplemented() {
-			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
+		if r := m.se(c, nil, stdin, args); r.Exit != 0 && !r.NotImplemented() {
+			return fmt.Errorf("session start: exit %d %s", r.Exit, r.Stderr)
 		}
-		c.chat = id
+		c.Chat = id
 		if len(set) > 0 {
 			p, text, line := chatFiles(id, set, m.clock.Now())
 			if err := m.files.Seed(p, []byte(text)); err != nil {
@@ -274,19 +297,19 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		var stepFails []string
 		for i, s := range r.Steps {
 			start := time.Now()
-			if last = m.run(t, c, s); last.notImplemented() {
+			if last = m.run(t, c, s); last.NotImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
-			last.elapsed = time.Since(start) // want "within" times the last step: the steps before prepare it
+			last.Elapsed = time.Since(start) // want "within" times the last step: the steps before prepare it
 			if i < len(r.Steps)-1 {
 				if f := stepExit(i, s, last); f != "" {
 					stepFails = append(stepFails, f)
 				}
 			}
 		}
-		last.stepFails = stepFails
+		last.StepFails = stepFails
 		return last
-	case r.Cmd != "" && r.by() == "agent":
+	case r.Cmd != "" && r.ByWhom() == "agent":
 		return agentCmd(c, r.Cmd, func(d Run) result { return m.run(t, c, d) }, func(cmd string, vars map[string]string) result {
 			return m.cmd(t, c, cmd, r.Stdin, vars)
 		})
@@ -302,14 +325,14 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return runSuite(r.Suite, r.Test, false)
 	case r.Call != "":
 		var vars map[string]string
-		if r.by() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
+		if r.ByWhom() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
 			agentCmd(c, "se state", func(d Run) result { return m.run(t, c, d) }, func(_ string, v map[string]string) result {
 				vars = v
 				return result{}
 			})
 		}
 		v, err := app.Call(m.io(c, vars), r.Call, r.Args)
-		return result{value: v, err: err}
+		return result{Value: v, Err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
 	case r.Shell != "":
@@ -335,7 +358,7 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 	if prog == "RUNME" {
 		var o, e bytes.Buffer
 		code := runme.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
-		return result{exit: code, stdout: o.String(), stderr: e.String()}
+		return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 	}
 	return m.se(c, vars, stdin, args)
 }
@@ -343,7 +366,7 @@ func (m *memory) cmd(t *testing.T, c *Case, line, stdin string, vars map[string]
 func (m *memory) se(c *Case, vars map[string]string, stdin string, args []string) result {
 	var o, e bytes.Buffer
 	code := app.Run(args, strings.NewReader(stdin), &o, &e, m.io(c, vars))
-	return result{exit: code, stdout: o.String(), stderr: e.String()}
+	return result{Exit: code, Stdout: o.String(), Stderr: e.String()}
 }
 
 // state reads the fakes: the work tree of the files fake (paths in the repository only, no .git), the refs of
@@ -352,47 +375,47 @@ func (m *memory) state() *state {
 	st := newState()
 	for p, b := range m.files.Snapshot() {
 		if h, ok := strings.CutPrefix(p, memHome+"/"); ok {
-			st.home[h] = string(b)
+			st.Home[h] = string(b)
 		} else if h, ok := strings.CutPrefix(p, memInstall+"/"); ok {
-			st.inst[h] = string(b)
+			st.Inst[h] = string(b)
 		} else if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
-			st.files[p] = string(b)
+			st.Files[p] = string(b)
 		}
 	}
 	for dir, branch := range m.git.Made { // a repository New made holds .git/HEAD, which the fake does not keep
-		st.files[dir+"/.git/HEAD"] = "ref: refs/heads/" + branch + "\n"
+		st.Files[dir+"/.git/HEAD"] = "ref: refs/heads/" + branch + "\n"
 	}
 	read := func(id string) (ref, bool) {
 		l, err := m.git.Log(id)
 		if err != nil || len(l) == 0 {
 			return ref{}, false
 		}
-		r := ref{id: l[0].ID, msg: l[0].Message, ids: map[string]bool{}, tree: map[string]string{}}
+		r := ref{ID: l[0].ID, Msg: l[0].Message, IDs: map[string]bool{}, Tree: map[string]string{}}
 		fs, _ := m.git.Files(l[0].ID)
 		for _, p := range fs {
 			b, _ := m.git.Show(l[0].ID, p)
-			r.tree[p] = string(b)
+			r.Tree[p] = string(b)
 		}
 		var b strings.Builder
 		for _, c := range l {
 			b.WriteString(c.Message + "\n\n")
-			r.ids[c.ID] = true
+			r.IDs[c.ID] = true
 		}
-		r.log = b.String()
+		r.Log = b.String()
 		return r, true
 	}
 	for n, id := range m.git.Refs() {
 		if r, ok := read(id); ok {
-			st.refs[n] = r
+			st.Refs[n] = r
 		}
 	}
 	if r, ok := read("HEAD"); ok {
-		st.refs["HEAD"] = r
+		st.Refs["HEAD"] = r
 	}
 	if b, err := m.git.Branch(); err == nil {
-		st.head = b
-	} else if _, ok := st.refs["HEAD"]; ok {
-		st.head = "HEAD"
+		st.Head = b
+	} else if _, ok := st.Refs["HEAD"]; ok {
+		st.Head = "HEAD"
 	}
 	remotes, _ := m.git.Remotes()
 	for _, rm := range remotes {
@@ -400,12 +423,12 @@ func (m *memory) state() *state {
 		if bare := m.git.Bare(rm.URL); bare != nil {
 			for branch, id := range bare.Refs {
 				if r, ok := read(id); ok {
-					st.remote[n+"/"+branch] = r
+					st.Remote[n+"/"+branch] = r
 				}
 			}
 			for tag, id := range bare.Tags {
 				if r, ok := read(id); ok {
-					st.rtags[n+"/"+tag] = r
+					st.RTags[n+"/"+tag] = r
 				}
 			}
 		}
@@ -416,7 +439,7 @@ func (m *memory) state() *state {
 // TestMemoryWorld checks the in-memory world itself: the setup steps build what the disk would hold.
 func TestMemoryWorld(t *testing.T) {
 	m := newMemory(t)
-	c := &Case{extra: map[string]string{}}
+	c := &Case{Extra: map[string]string{}}
 	steps := []struct {
 		k string
 		v any
@@ -436,7 +459,7 @@ func TestMemoryWorld(t *testing.T) {
 		}
 	}
 	st := m.state()
-	if _, ok := st.files["notes/a.md"]; ok {
+	if _, ok := st.Files["notes/a.md"]; ok {
 		t.Error("checkout of main kept a file of work")
 	}
 	if b, _ := m.git.Branch(); b != "main" {
@@ -445,14 +468,14 @@ func TestMemoryWorld(t *testing.T) {
 	if err := m.git.Push("origin", "main"); err == nil || !strings.Contains(err.Error(), "pre-receive hook declined") {
 		t.Errorf("push: %v", err)
 	}
-	if s, ok := st.files[".se/sessions/c1.toml"]; !ok || s != "rule.tst-002.level = \"warning\"\n" {
+	if s, ok := st.Files[".se/sessions/c1.toml"]; !ok || s != "rule.tst-002.level = \"warning\"\n" {
 		t.Errorf("chat file %q", s)
 	}
-	if s := st.files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
+	if s := st.Files[".se/op.log"]; !strings.Contains(s, "/se-config set rule.tst-002.level warning") || !strings.Contains(s, "sha256=") {
 		t.Errorf("op log %q", s)
 	}
-	if c.chat != "c1" || len(c.extra) != 0 {
-		t.Errorf("chat %q, env %v", c.chat, c.extra)
+	if c.Chat != "c1" || len(c.Extra) != 0 {
+		t.Errorf("chat %q, env %v", c.Chat, c.Extra)
 	}
 	if err := m.setup(c, "sh", "for i in 1 2; do echo x; done"); !errors.Is(err, errRealOnly) {
 		t.Errorf("unmapped sh: %v", err)
@@ -464,14 +487,14 @@ func TestMemoryWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = m.state()
-	if s := st.files[".fake/claude.log"]; s != "-p hi\tin\n" {
+	if s := st.Files[".fake/claude.log"]; s != "-p hi\tin\n" {
 		t.Errorf("fake log %q", s)
 	}
-	if !strings.Contains(st.refs["HEAD"].log, "se project") || st.head != "main" {
-		t.Errorf("git log %q, head %q", st.refs["HEAD"].log, st.head)
+	if !strings.Contains(st.Refs["HEAD"].Log, "se project") || st.Head != "main" {
+		t.Errorf("git log %q, head %q", st.Refs["HEAD"].Log, st.Head)
 	}
-	if !strings.Contains(st.refs["refs/heads/work"].msg, "work change") {
-		t.Errorf("refs %v", st.refs)
+	if !strings.Contains(st.Refs["refs/heads/work"].Msg, "work change") {
+		t.Errorf("refs %v", st.Refs)
 	}
 }
 
@@ -529,5 +552,39 @@ func TestTierRuns(t *testing.T) {
 		if got := tierRuns(c.tier, c.suite, c.overhaul); got != c.want {
 			t.Errorf("%+v: %v", c, got)
 		}
+	}
+}
+
+// T11 (AT1.1 A5): the sandbox step gives a clone of the SB1 sandbox at its seed: the seed files on main, origin at
+// the sandbox, and the sandbox's main at the reset commit.
+func TestSandboxStep(t *testing.T) {
+	m := newMemory(t)
+	c := &Case{Extra: map[string]string{}}
+	if err := m.setup(c, "sandbox", map[string]any{}); err != nil {
+		t.Fatalf("sandbox: %v", err)
+	}
+	checkSandbox(t, m.state())
+	if u, _ := m.git.RemoteURL("origin"); u != sandboxURL {
+		t.Errorf("origin %q; want %q", u, sandboxURL)
+	}
+}
+
+// checkSandbox checks a state after the sandbox step against the seed of SB1.
+func checkSandbox(t *testing.T, st *state) {
+	t.Helper()
+	seed := sandbox.Seed()
+	for p, b := range seed {
+		if got, ok := st.Files[p]; !ok || got != string(b) {
+			t.Errorf("%s: %q, %v; want the seed's text", p, got, ok)
+		}
+	}
+	if len(st.Files) != len(seed) {
+		t.Errorf("the work tree holds %d files; want the %d of the seed", len(st.Files), len(seed))
+	}
+	if st.Head != "main" {
+		t.Errorf("head %q; want main", st.Head)
+	}
+	if r, ok := st.Remote["origin/main"]; !ok || !strings.Contains(r.Log, sandbox.Message) {
+		t.Errorf("the sandbox's main: %+v, %v; want the reset commit", r, ok)
 	}
 }

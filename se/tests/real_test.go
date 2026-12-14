@@ -27,6 +27,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/tests/sandbox"
 )
 
 var bin string // folder with se and the harness stand-in
@@ -137,10 +138,22 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if err = w.git(add...); err == nil {
 			err = w.git("commit", "-q", "--allow-empty", "-m", fmt.Sprint(v))
 		}
+	case "sandbox":
+		// a clone of the SB1 sandbox at its seed, on main (AT1.1 A5): a bare sandbox beside the case folder, reset by
+		// the code path of SB1's command
+		bare := filepath.Join(w.harness, "sandbox.git")
+		if err = exec.Command("git", "init", "-q", "--bare", "-b", "main", bare).Run(); err == nil {
+			if err = w.git("init", "-q", "-b", "main"); err == nil {
+				err = w.git("remote", "add", "origin", bare)
+			}
+		}
+		if err == nil {
+			_, err = sandbox.Reset(sandbox.Real(w.dir, bare, identity...))
+		}
 	case "env":
 		m, _ := v.(map[string]any)
 		for k, x := range m {
-			c.extra[k] = fmt.Sprint(x)
+			c.Extra[k] = fmt.Sprint(x)
 		}
 	case "chat":
 		id, set := chatStep(v)
@@ -148,10 +161,10 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 		if e != nil {
 			return e
 		}
-		if r := w.se(c, nil, stdin, args); r.exit != 0 && !r.notImplemented() {
-			return fmt.Errorf("session start: exit %d %s", r.exit, r.stderr)
+		if r := w.se(c, nil, stdin, args); r.Exit != 0 && !r.NotImplemented() {
+			return fmt.Errorf("session start: exit %d %s", r.Exit, r.Stderr)
 		}
-		c.chat = id
+		c.Chat = id
 		if len(set) > 0 {
 			p, text, line := chatFiles(id, set, clock.Real{}.Now())
 			if err = w.write(p, text); err == nil {
@@ -222,7 +235,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 // home is the scratch home of the case, a folder outside the repository; every run of the case has it as HOME.
 func (w *realWorld) home(c *Case) string {
 	h := filepath.Join(w.harness, "home")
-	c.extra["HOME"] = h
+	c.Extra["HOME"] = h
 	return h
 }
 
@@ -241,7 +254,7 @@ func (w *realWorld) env(c *Case, vars map[string]string) []string {
 	e = append(e, identity...)
 	path := []string{filepath.Join(w.dir, ".fakebin"), bin, filepath.Join(bin, "tools"), w.harnessBin()}
 	e = append(e, "PATH="+strings.Join(path, string(os.PathListSeparator)))
-	for k, v := range c.extra {
+	for k, v := range c.Extra {
 		e = append(e, k+"="+v)
 	}
 	for k, v := range vars {
@@ -256,12 +269,12 @@ func (w *realWorld) se(c *Case, vars map[string]string, stdin string, args []str
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
 	err := cmd.Run()
-	r := result{stdout: o.String(), stderr: e.String()}
+	r := result{Stdout: o.String(), Stderr: e.String()}
 	var x *exec.ExitError
 	if errors.As(err, &x) {
-		r.exit = x.ExitCode()
+		r.Exit = x.ExitCode()
 	} else if err != nil {
-		r.exit, r.err = -1, err
+		r.Exit, r.Err = -1, err
 	}
 	return r
 }
@@ -273,12 +286,12 @@ func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(stdin)
 	err := cmd.Run()
-	r := result{stdout: o.String(), stderr: e.String()}
+	r := result{Stdout: o.String(), Stderr: e.String()}
 	var x *exec.ExitError
 	if errors.As(err, &x) {
-		r.exit = x.ExitCode()
+		r.Exit = x.ExitCode()
 	} else if err != nil {
-		r.exit, r.err = -1, err
+		r.Exit, r.Err = -1, err
 	}
 	return r
 }
@@ -286,7 +299,7 @@ func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
 func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 	env := map[string]string{}
-	for k, v := range c.extra {
+	for k, v := range c.Extra {
 		env[k] = v
 	}
 	for k, v := range vars {
@@ -307,18 +320,18 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 	switch {
 	case len(r.Steps) > 0:
-		if r.hasAgent() {
+		if r.HasAgent() {
 			w.withHarness(t, c)
 		}
 		var last result
 		var stepFails []string
 		for i, s := range r.Steps {
 			start := time.Now()
-			if last = w.run(t, c, s); last.notImplemented() {
+			if last = w.run(t, c, s); last.NotImplemented() {
 				return last // the later steps need what this one did not build: red for the right reason
 			}
-			if last.elapsed == 0 { // want "within" times the last step (an agent step: to its answer)
-				last.elapsed = time.Since(start)
+			if last.Elapsed == 0 { // want "within" times the last step (an agent step: to its answer)
+				last.Elapsed = time.Since(start)
 			}
 			if i < len(r.Steps)-1 {
 				if f := stepExit(i, s, last); f != "" {
@@ -326,9 +339,9 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 				}
 			}
 		}
-		last.stepFails = stepFails
+		last.StepFails = stepFails
 		return last
-	case r.Cmd != "" && r.by() == "agent":
+	case r.Cmd != "" && r.ByWhom() == "agent":
 		return agentCmd(c, r.Cmd, func(d Run) result { return w.run(t, c, d) }, func(cmd string, vars map[string]string) result {
 			return w.cmd(t, c, cmd, r.Stdin, vars)
 		})
@@ -344,14 +357,14 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		return runSuite(r.Suite, r.Test, true)
 	case r.Call != "":
 		var vars map[string]string
-		if r.by() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
+		if r.ByWhom() == "agent" { // an element's call inside an agent's se call: the variables the door gives that call
 			agentCmd(c, "se state", func(d Run) result { return w.run(t, c, d) }, func(_ string, v map[string]string) result {
 				vars = v
 				return result{}
 			})
 		}
 		v, err := app.Call(w.io(c, vars), r.Call, r.Args)
-		return result{value: v, err: err}
+		return result{Value: v, Err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)
 	case r.Shell != "":
@@ -369,12 +382,12 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 		var o, e bytes.Buffer
 		cmd.Stdout, cmd.Stderr, cmd.Stdin = &o, &e, bytes.NewBufferString(r.Stdin)
 		err := cmd.Run()
-		res := result{stdout: o.String(), stderr: e.String()}
+		res := result{Stdout: o.String(), Stderr: e.String()}
 		var x *exec.ExitError
 		if errors.As(err, &x) {
-			res.exit = x.ExitCode()
+			res.Exit = x.ExitCode()
 		} else if err != nil {
-			res.exit, res.err = -1, err
+			res.Exit, res.Err = -1, err
 		}
 		return res
 	case r.File != nil:
@@ -465,7 +478,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 		string(os.PathListSeparator))
 	env := append([]string{"PATH=" + path}, identity...)
 	env = append(env, agentVars()...)
-	for k, v := range c.extra {
+	for k, v := range c.Extra {
 		env = append(env, k+"="+v)
 	}
 	out, stderr, code, answered, err := claude(w.dir, env, args, "", agentTimeout)
@@ -476,7 +489,7 @@ func (w *realWorld) agent(t *testing.T, c *Case, r Run) result {
 	if d := os.Getenv("SE_TRANSCRIPTS"); d != "" { // keep the transcript to read it after the run
 		_ = os.WriteFile(filepath.Join(d, c.ID+".jsonl"), []byte(out), 0o644)
 	}
-	return result{exit: code, stdout: finalText(out), stderr: stderr, transcript: out, elapsed: answered}
+	return result{Exit: code, Stdout: finalText(out), Stderr: stderr, Transcript: out, Elapsed: answered}
 }
 
 // treeOf reads the files of a commit, path to text: git ls-tree -r for the paths and their blobs, then one git
@@ -539,7 +552,7 @@ func (w *realWorld) state() *state {
 			return nil
 		}
 		if b, err := os.ReadFile(p); err == nil {
-			st.files[rel] = string(b)
+			st.Files[rel] = string(b)
 		}
 		return nil
 	})
@@ -555,8 +568,8 @@ func (w *realWorld) state() *state {
 			return nil
 		})
 	}
-	walk(home, st.home)
-	walk(filepath.Join(home, ".se"), st.inst)
+	walk(home, st.Home)
+	walk(filepath.Join(home, ".se"), st.Inst)
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = w.dir
@@ -569,7 +582,7 @@ func (w *realWorld) state() *state {
 			args = append([]string{"--git-dir=" + gitDir}, args...)
 		}
 		out, _ := git(args...)
-		r := ref{id: id, ids: map[string]bool{}, tree: treeOf(w.dir, gitDir, id)}
+		r := ref{ID: id, IDs: map[string]bool{}, Tree: treeOf(w.dir, gitDir, id)}
 		var b strings.Builder
 		for i, part := range strings.Split(out, "\x1e") {
 			h, msg, ok := strings.Cut(strings.TrimLeft(part, "\n"), "\x00")
@@ -578,12 +591,12 @@ func (w *realWorld) state() *state {
 			}
 			msg = strings.TrimSpace(msg)
 			if i == 0 {
-				r.msg = msg
+				r.Msg = msg
 			}
-			r.ids[h] = true
+			r.IDs[h] = true
 			b.WriteString(msg + "\n\n")
 		}
-		r.log = b.String()
+		r.Log = b.String()
 		return r
 	}
 	refs := func(gitDir string, pattern ...string) map[string]string {
@@ -601,15 +614,15 @@ func (w *realWorld) state() *state {
 		return m
 	}
 	for n, id := range refs("") {
-		st.refs[n] = read("", id)
+		st.Refs[n] = read("", id)
 	}
 	if id, ok := git("rev-parse", "-q", "--verify", "HEAD^{commit}"); ok {
-		st.refs["HEAD"] = read("", strings.TrimSpace(id))
+		st.Refs["HEAD"] = read("", strings.TrimSpace(id))
 	}
 	if b, ok := git("symbolic-ref", "-q", "--short", "HEAD"); ok {
-		st.head = strings.TrimSpace(b)
-	} else if _, ok := st.refs["HEAD"]; ok {
-		st.head = "HEAD"
+		st.Head = strings.TrimSpace(b)
+	} else if _, ok := st.Refs["HEAD"]; ok {
+		st.Head = "HEAD"
 	}
 	names, _ := git("remote")
 	for _, n := range strings.Fields(names) {
@@ -622,11 +635,23 @@ func (w *realWorld) state() *state {
 			continue
 		}
 		for name, id := range refs(url, "refs/heads") {
-			st.remote[n+"/"+strings.TrimPrefix(name, "refs/heads/")] = read(url, id)
+			st.Remote[n+"/"+strings.TrimPrefix(name, "refs/heads/")] = read(url, id)
 		}
 		for name, id := range refs(url, "refs/tags") {
-			st.rtags[n+"/"+strings.TrimPrefix(name, "refs/tags/")] = read(url, id)
+			st.RTags[n+"/"+strings.TrimPrefix(name, "refs/tags/")] = read(url, id)
 		}
 	}
 	return st
+}
+
+// T11 (AT1.1 A5), real: the sandbox step with real git gives the same clone as in memory. Door suite: SE_REAL=1.
+func TestRealSandboxStep(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: SE_REAL=1")
+	}
+	w := newReal(t)
+	if err := w.setup(&Case{Extra: map[string]string{}}, "sandbox", map[string]any{}); err != nil {
+		t.Fatalf("sandbox: %v", err)
+	}
+	checkSandbox(t, w.state())
 }
