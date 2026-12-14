@@ -342,6 +342,8 @@ From `se/`:
   answers is never asked again: follow the record and cite its id. Settled and not to be asked again: the proof of
   a person (DEC-U22) and the private pattern scrub (DEC-10c). An open point is only what no record answers and is
   hard to undo.
+- **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
+  checks again, then report. A test must not depend on which fixtures or files other packages add.
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
