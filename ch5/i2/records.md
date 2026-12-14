@@ -1098,7 +1098,9 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
   packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
-  few seconds; an unchanged poll costs no rate. The agents and the cockpit never talk to each other: GitHub is the
+  10 s by default, each repository on its own turn, so GitHub sees little load; an unchanged poll costs no rate.
+  Each item lives in the repository it is about (SE items in SE, obs items in obs); the cockpit reads a list of
+  repositories and shows one queue. The sandbox repository holds tests only. The agents and the cockpit never talk to each other: GitHub is the
   only shared state. A first use needs a GitHub token; the page itself explains how to make one.
 - **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
   each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
