@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/nats-io/nats-server/v2/server"
@@ -42,15 +43,18 @@ type hub struct {
 	use         map[string]map[string]string // workspace -> module -> version
 	pm          map[string]map[string]string // workspace -> key -> value (the process model's values)
 	procs       map[string]*exec.Cmd         // account name -> process
+	claimFor    map[string]string            // account -> resource its module process claims at start
 	extra       []string                     // module accounts that exist before a workspace uses them
 	conns       []*nats.Conn
+	claims      map[string]map[string]int // resource -> claimer (account/client id) -> count
+	dropped     chan string               // claimers whose claims the hub dropped
 }
 
 func acct(mod, ver string) string { return "M_" + mod + "_" + ver }
 
 func (h *hub) config() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "listen: 127.0.0.1:%d\naccounts {\n", h.port)
+	fmt.Fprintf(&b, "listen: 127.0.0.1:%d\nsystem_account: SYS\naccounts {\n  SYS { users [{user: sys, password: tok-sys}] }\n", h.port)
 	users := map[string][]string{} // module account -> workspaces
 	for _, ws := range h.ws {
 		fmt.Fprintf(&b, "  %s {\n    users [{user: %s, password: tok-%s}]\n    exports [{service: \"pm.%s.>\"}]\n    imports [\n", ws, ws, ws, ws)
@@ -110,14 +114,22 @@ func (h *hub) servePM(ws string) {
 	nc, err := nats.Connect(h.url(), nats.UserInfo(ws, "tok-"+ws))
 	must(err)
 	h.conns = append(h.conns, nc)
-	nc.Subscribe("pm."+ws+".*", func(m *nats.Msg) {
+	nc.Subscribe("pm."+ws+".>", func(m *nats.Msg) {
 		var req struct{ Key, Val string }
 		json.Unmarshal(m.Data, &req)
-		h.mu.Lock()
-		if strings.HasSuffix(m.Subject, ".put") {
-			h.pm[ws][req.Key] = req.Val
+		key := req.Key
+		// pm.<ws>.state.<module>.<op>: the module's state sidecar, in the hub's memory per workspace and module.
+		if t := strings.Split(m.Subject, "."); len(t) == 5 && t[2] == "state" {
+			key = "state/" + t[3] + "/" + req.Key
 		}
-		v, ok := h.pm[ws][req.Key]
+		h.mu.Lock()
+		switch {
+		case strings.HasSuffix(m.Subject, ".put"):
+			h.pm[ws][key] = req.Val
+		case strings.HasSuffix(m.Subject, ".del"):
+			delete(h.pm[ws], key)
+		}
+		v, ok := h.pm[ws][key]
 		h.mu.Unlock()
 		out, _ := json.Marshal(map[string]any{"ws": ws, "key": req.Key, "val": v, "provided": ok})
 		m.Respond(out)
@@ -125,12 +137,95 @@ func (h *hub) servePM(ws string) {
 	nc.Flush()
 }
 
+// serveClaims lets the processes of one account claim and release resources.
+// The claimer is the account and the client id of its connection.
+func (h *hub) serveClaims(account string) {
+	nc, err := nats.Connect(h.url(), nats.UserInfo(account, "tok-"+account))
+	must(err)
+	h.conns = append(h.conns, nc)
+	nc.Subscribe("hub.*", func(m *nats.Msg) {
+		var req struct {
+			Res string
+			CID uint64
+		}
+		json.Unmarshal(m.Data, &req)
+		who := fmt.Sprintf("%s/%d", account, req.CID)
+		h.mu.Lock()
+		c := h.claims[req.Res]
+		switch m.Subject {
+		case "hub.claim":
+			if c == nil {
+				c = map[string]int{}
+				h.claims[req.Res] = c
+			}
+			c[who]++
+		case "hub.release":
+			if c[who] > 0 {
+				c[who]--
+				if c[who] == 0 {
+					delete(c, who)
+				}
+			}
+		}
+		n := 0
+		for _, k := range h.claims[req.Res] {
+			n += k
+		}
+		h.mu.Unlock()
+		m.Respond([]byte(strconv.Itoa(n)))
+	})
+	nc.Flush()
+}
+
+// watchClaimers drops every claim of a connection that closes (system account events).
+func (h *hub) watchClaimers() {
+	nc, err := nats.Connect(h.url(), nats.UserInfo("sys", "tok-sys"))
+	must(err)
+	h.conns = append(h.conns, nc)
+	nc.Subscribe("$SYS.ACCOUNT.*.DISCONNECT", func(m *nats.Msg) {
+		var ev struct {
+			Client struct {
+				ID  uint64 `json:"id"`
+				Acc string `json:"acc"`
+			} `json:"client"`
+		}
+		json.Unmarshal(m.Data, &ev)
+		who := fmt.Sprintf("%s/%d", ev.Client.Acc, ev.Client.ID)
+		h.mu.Lock()
+		hit := false
+		for _, c := range h.claims {
+			if c[who] > 0 {
+				delete(c, who)
+				hit = true
+			}
+		}
+		h.mu.Unlock()
+		if hit {
+			select {
+			case h.dropped <- who:
+			default:
+			}
+		}
+	})
+	nc.Flush()
+}
+
+func (h *hub) count(res string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, k := range h.claims[res] {
+		n += k
+	}
+	return n
+}
+
 // spawn starts a module version (or an index process with role "index"
 // in a workspace account) and waits until it answers.
 func (h *hub) spawn(account, mod, ver string, idleMS int) (*exec.Cmd, time.Duration) {
 	t := time.Now()
 	cmd := exec.Command(h.modBin)
-	cmd.Env = append(os.Environ(), "SE_URL="+h.url(), "SE_USER="+account, "SE_PASS=tok-"+account, "SE_MODULE="+mod, "SE_VERSION="+ver,
+	cmd.Env = append(os.Environ(), "SE_CLAIM="+h.claimFor[account], "SE_URL="+h.url(), "SE_USER="+account, "SE_PASS=tok-"+account, "SE_MODULE="+mod, "SE_VERSION="+ver,
 		"SE_IDLE_MS="+strconv.Itoa(idleMS))
 	cmd.Stderr = os.Stderr
 	must(cmd.Start())
@@ -159,10 +254,13 @@ func main() {
 	part3(dir, abs)
 	part4(dir, abs)
 	part5(dir, abs)
+	part6(dir, abs)
+	part7(dir, abs)
 }
 
 func newHub(dir, abs string, ws []string, use map[string]map[string]string) *hub {
-	h := &hub{dir: dir, modBin: filepath.Join(abs, "mod2"), ws: ws, use: use, pm: map[string]map[string]string{}, procs: map[string]*exec.Cmd{}}
+	h := &hub{dir: dir, modBin: filepath.Join(abs, "mod2"), ws: ws, use: use, pm: map[string]map[string]string{}, procs: map[string]*exec.Cmd{},
+		claims: map[string]map[string]int{}, dropped: make(chan string, 16), claimFor: map[string]string{}}
 	for _, w := range ws {
 		h.pm[w] = map[string]string{}
 	}
@@ -179,6 +277,7 @@ func newHub(dir, abs string, ws []string, use map[string]map[string]string) *hub
 	for _, w := range ws {
 		h.servePM(w)
 	}
+	h.watchClaimers()
 	return h
 }
 
@@ -301,9 +400,10 @@ func part3(dir, abs string) {
 	} {
 		for _, idle := range []bool{false, true} {
 			use := map[string]map[string]string{}
+			mods := append(append([]string{}, elements...), "index") // one index per machine, a module like the others
 			for _, ws := range k.ws {
 				use[ws] = map[string]string{}
-				for _, m := range elements {
+				for _, m := range mods {
 					use[ws][m] = "1"
 				}
 				for _, m := range k.own[ws] {
@@ -317,16 +417,15 @@ func part3(dir, abs string) {
 			}
 			started := map[string]bool{}
 			for _, ws := range k.ws {
-				for _, m := range elements {
+				for _, m := range mods {
 					a := acct(m, use[ws][m])
 					if !started[a] {
 						h.spawn(a, m, use[ws][m], idleMS)
 						started[a] = true
 					}
 				}
-				h.spawn(ws, "index", "1", 0) // the index: state, one per workspace
 			}
-			hot := []string{"process", "checks", "items", "log"} // asked during a session
+			hot := []string{"process", "checks", "items", "index"} // asked during a session
 			if idle {
 				var cs []*nats.Conn
 				for _, ws := range k.ws {
@@ -354,9 +453,9 @@ func part3(dir, abs string) {
 			}
 			label := "no idle stop"
 			if idle {
-				label = "idle stop after 300 ms, 4 modules in use"
+				label = "idle stop after 300 ms, 4 modules in use (process, checks, items, index)"
 			}
-			fmt.Printf("%s, %s: %d module and index processes plus the hub; their RSS %.1f MB; hub (this bench) RSS %.1f MB\n",
+			fmt.Printf("%s, %s: %d module processes (the index one of them) plus the hub; their RSS %.1f MB; hub (this bench) RSS %.1f MB\n",
 				k.name, label, n, mb(sum), mb(rss(os.Getpid())))
 			h.stop()
 		}
@@ -505,4 +604,173 @@ func part5(dir, abs string) {
 	}
 	report("hub shutdown to module process gone", d)
 	fmt.Printf("module processes still alive after 2 s: %d of 10\n", left)
+}
+
+// Part 6: the state sidecar. A module keeps private state in the hub's memory per
+// workspace and module; it survives a swap; the no-state check tells the two apart.
+func part6(dir, abs string) {
+	fmt.Println("\n## Part 6: state sidecar per workspace and module")
+	use := map[string]map[string]string{"ws1": {"log": "1"}, "ws2": {"log": "1"}}
+	h := newHub(dir, abs, []string{"ws1", "ws2"}, use)
+	defer h.stop()
+	cmd, _ := h.spawn(acct("log", "1"), "log", "1", 0)
+	c1, c2 := client(h, "ws1"), client(h, "ws2")
+	ask(c1, "se.log.sput", map[string]string{"key": "seen", "val": "ws1-state"})
+	fmt.Println("ws1 sget via v1:", show(ask(c1, "se.log.sget", map[string]string{"key": "seen"})["pm"]))
+	fmt.Println("ws2 sget via v1 (its own sidecar):", show(ask(c2, "se.log.sget", map[string]string{"key": "seen"})["pm"]))
+	// Swap ws1 to v2 as in part 4; the sidecar stays in the hub.
+	h.extra = []string{acct("log", "1"), acct("log", "2")}
+	h.reload()
+	h.spawn(acct("log", "2"), "log", "2", 0)
+	h.use["ws1"]["log"] = "2"
+	h.reload()
+	r := ask(c1, "se.log.sget", map[string]string{"key": "seen"})
+	fmt.Println("ws1 sget via v2 after the swap:", r["v"], show(r["pm"]))
+	// The round trip of one sidecar get and put, from the module's account (what the module pays).
+	mc, err := nats.Connect(h.url(), nats.UserInfo(acct("log", "2"), "tok-"+acct("log", "2")))
+	if _, err := mc0(h).Request("pm.ws1.state.log.get", []byte(`{"Key":"seen"}`), 200*time.Millisecond); err != nil {
+		fmt.Println("v1 asks ws1's sidecar after ws1 moved to v2:", err)
+	}
+	must(err)
+	for _, op := range []string{"get", "put"} {
+		var d []time.Duration
+		b, _ := json.Marshal(map[string]string{"key": "seen", "val": "x"})
+		for i := 0; i < 10000; i++ {
+			t := time.Now()
+			_, err := mc.Request("pm.ws1.state.log."+op, b, time.Second)
+			must(err)
+			d = append(d, time.Since(t))
+		}
+		report("sidecar "+op+", module to hub and back", d)
+	}
+	mc.Close()
+	// The no-state check: ask twice without a restart, and twice with a restart between; same second answer?
+	check := func(op string) bool {
+		reset := func() { ask(c2, "se.log.sdel", map[string]string{"key": "n"}) }
+		reset()
+		ask(c2, "se.log."+op, nil)
+		a := show(ask(c2, "se.log."+op, nil)["n"])
+		reset()
+		h.procs[acct("log", "1")+"/log"].Process.Kill()
+		h.spawn(acct("log", "1"), "log", "1", 0)
+		ask(c2, "se.log."+op, nil)
+		h.procs[acct("log", "1")+"/log"].Process.Kill()
+		h.spawn(acct("log", "1"), "log", "1", 0)
+		b := show(ask(c2, "se.log."+op, nil)["n"])
+		fmt.Printf("no-state check, op %s: without restart %s, with a restart between %s: %v\n", op, a, b, map[bool]string{true: "passes", false: "fails"}[a == b])
+		return a == b
+	}
+	_ = cmd
+	check("count")  // a counter in the module's own memory
+	check("scount") // the same counter in the sidecar
+	c1.Close()
+	c2.Close()
+}
+
+// Part 7: claims die with their claimer; a swap keeps the count above zero.
+func part7(dir, abs string) {
+	fmt.Println("\n## Part 7: claims")
+	var kill, term []time.Duration
+	for rep := 0; rep < 10; rep++ {
+		use := map[string]map[string]string{"ws1": {"vc": "1"}}
+		h := newHub(dir, abs, []string{"ws1"}, use)
+		a := acct("vc", "1")
+		h.serveClaims(a)
+		h.claimFor[a] = "git-reader:/repo"
+		for _, sig := range []os.Signal{os.Kill, syscall.SIGTERM} {
+			cmd, _ := h.spawn(a, "vc", "1", 0)
+			for h.count("git-reader:/repo") != 1 {
+				time.Sleep(100 * time.Microsecond)
+			}
+			t := time.Now()
+			cmd.Process.Signal(sig)
+			for h.count("git-reader:/repo") != 0 {
+				time.Sleep(50 * time.Microsecond)
+			}
+			if sig == os.Kill {
+				kill = append(kill, time.Since(t))
+			} else {
+				term = append(term, time.Since(t))
+			}
+		}
+		h.stop()
+	}
+	report("claim dropped after SIGKILL of its process (hub sees the closed connection)", kill)
+	report("claim dropped after SIGTERM (drain and exit)", term)
+
+	// A workspace (an SE instance) claims a folder and goes away.
+	use := map[string]map[string]string{"ws1": {"vc": "1"}}
+	h := newHub(dir, abs, []string{"ws1"}, use)
+	h.serveClaims("ws1")
+	c := client(h, "ws1")
+	cid, _ := c.GetClientID()
+	b, _ := json.Marshal(map[string]any{"Res": "folder:/repo", "CID": cid})
+	c.Request("hub.claim", b, time.Second)
+	c2 := client(h, "ws1")
+	cid2, _ := c2.GetClientID()
+	b2, _ := json.Marshal(map[string]any{"Res": "folder:/repo", "CID": cid2})
+	c2.Request("hub.claim", b2, time.Second)
+	fmt.Println("two SE instances claim folder:/repo: count", h.count("folder:/repo"))
+	c.Close()
+	time.Sleep(20 * time.Millisecond)
+	fmt.Println("the first instance closes: count", h.count("folder:/repo"))
+	c2.Request("hub.release", b2, time.Second)
+	fmt.Println("the second releases: count", h.count("folder:/repo"))
+	c2.Close()
+	h.stop()
+
+	// A swap: v2 claims before v1 drains; the count never reaches zero.
+	var mins []int
+	for rep := 0; rep < 10; rep++ {
+		use := map[string]map[string]string{"ws1": {"vc": "1"}}
+		h := newHub(dir, abs, []string{"ws1"}, use)
+		a1, a2 := acct("vc", "1"), acct("vc", "2")
+		h.extra = []string{a1, a2}
+		h.reload()
+		h.serveClaims(a1)
+		h.serveClaims(a2)
+		h.claimFor[a1], h.claimFor[a2] = "git-reader:/repo", "git-reader:/repo"
+		old, _ := h.spawn(a1, "vc", "1", 0)
+		for h.count("git-reader:/repo") != 1 {
+			time.Sleep(100 * time.Microsecond)
+		}
+		min := 99
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			for {
+				select {
+				case <-stop:
+					close(done)
+					return
+				default:
+				}
+				if n := h.count("git-reader:/repo"); n < min {
+					min = n
+				}
+				time.Sleep(20 * time.Microsecond)
+			}
+		}()
+		h.spawn(a2, "vc", "2", 0) // claims at start
+		for h.count("git-reader:/repo") != 2 {
+			time.Sleep(100 * time.Microsecond)
+		}
+		h.use["ws1"]["vc"] = "2"
+		h.reload()
+		old.Process.Signal(syscall.SIGTERM)
+		for h.count("git-reader:/repo") != 1 {
+			time.Sleep(100 * time.Microsecond)
+		}
+		close(stop)
+		<-done
+		mins = append(mins, min)
+		h.stop()
+	}
+	fmt.Printf("swap with claims: lowest count seen during each of 10 swaps: %v\n", mins)
+}
+
+func mc0(h *hub) *nats.Conn {
+	nc, err := nats.Connect(h.url(), nats.UserInfo(acct("log", "1"), "tok-"+acct("log", "1")))
+	must(err)
+	return nc
 }

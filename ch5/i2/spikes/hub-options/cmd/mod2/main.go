@@ -28,6 +28,7 @@ func main() {
 	if err != nil {
 		os.Exit(3)
 	}
+	counter := 0
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
 	nc.QueueSubscribe("se."+mod+".*", mod, func(m *nats.Msg) {
@@ -51,6 +52,26 @@ func main() {
 			} else {
 				out["pm"] = json.RawMessage(r.Data)
 			}
+		case "sput", "sget", "sdel":
+			// The module's private state lives in its sidecar in the hub, per workspace.
+			r, err := nc.Request("pm."+ws+".state."+mod+"."+op[1:], m.Data, 2*time.Second)
+			if err != nil {
+				out["refused"] = err.Error()
+			} else {
+				out["pm"] = json.RawMessage(r.Data)
+			}
+		case "count":
+			counter++ // state in the module's own memory: the no-state check must catch it
+			out["n"] = counter
+		case "scount":
+			r, _ := nc.Request("pm."+ws+".state."+mod+".get", []byte(`{"Key":"n"}`), 2*time.Second)
+			var v struct{ Val string }
+			json.Unmarshal(r.Data, &v)
+			n, _ := strconv.Atoi(v.Val)
+			n++
+			b, _ := json.Marshal(map[string]string{"Key": "n", "Val": strconv.Itoa(n)})
+			nc.Request("pm."+ws+".state."+mod+".put", b, 2*time.Second)
+			out["n"] = n
 		case "cross":
 			// A module bug on purpose: read the workspace that the body names.
 			var b struct{ WS, Key string }
@@ -67,6 +88,11 @@ func main() {
 		m.Respond(b)
 	})
 	nc.Flush()
+	if res := os.Getenv("SE_CLAIM"); res != "" {
+		cid, _ := nc.GetClientID()
+		b, _ := json.Marshal(map[string]any{"Res": res, "CID": cid})
+		nc.Request("hub.claim", b, 2*time.Second)
+	}
 	if idle, _ := strconv.Atoi(os.Getenv("SE_IDLE_MS")); idle > 0 {
 		go func() {
 			for range time.Tick(time.Duration(idle) * time.Millisecond / 10) {

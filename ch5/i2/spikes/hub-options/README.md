@@ -111,3 +111,22 @@ hello program, 1.6 MB).
 - The elements are empty: no index, no state. The memory is the floor of a Go process with a NATS client.
 - Static accounts; SE's hub registers workspaces at run time (SP1).
 - Windows start, swap and a locked binary are not measured.
+
+## bench2 parts 6 and 7, and index-share (added later)
+
+- **Part 6, state sidecar:** a module's private state lives in the hub's memory per workspace and module
+  (`pm.<workspace>.state.<module>.*`). A get or put from the module costs 107 to 117 µs p50, 184 to 229 µs p99. The
+  state survives a swap; the old version can no longer reach it. The no-state check fails a counter kept in module
+  memory (2 against 1) and passes the same counter in the sidecar.
+- **Part 7, claims:** the hub keeps a count per resource and claimer and drops a claimer's claims on the server's
+  disconnect event (system account). After SIGKILL the claim goes in 0.6 to 1.6 ms p50; after SIGTERM (drain) in
+  21.4 to 21.5 ms. In 30 swaps where v2 claims before v1 drains, the lowest count was 1. The claimer's client id
+  comes from the claim message here; the real hub must take it from the server.
+- **Part 3 recount:** the index is one module per machine. 1 workspace: 12 processes, 96.5 to 96.8 MB; 3 workspaces
+  on the same versions: 12, 96.5 to 97.0 MB; with ws3 editable (2 own versions): 14, 112.8 to 113.2 MB. With idle
+  stop: 4, 4 and 6 processes.
+- **index-share** (`index-share/`, its own module, reuses `../index-proc`): run `go build -o ../bin/index-share .`
+  then `../bin/index-share -dir <scratch>`. Three work trees of one 50,000 item repository: one shared index takes
+  386 MB against 902 MB for three; the 2nd and 3rd tree take 0.35 to 0.45 s after the read, against 1.00 to 1.14 s.
+  A common text query is 27 to 30 ms against 34 to 35 ms; a rare one 28 to 30 ms against 18 to 20 ms. Removing a
+  tree takes 2.1 to 2.5 ms, the last one 21 to 22 ms. It also runs the folder rule. Output: `results/index-share-run*.txt`.
