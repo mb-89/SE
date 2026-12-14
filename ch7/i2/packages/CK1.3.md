@@ -9,6 +9,9 @@ estimate_min: 300
 ---
 # CK1.3 Monitors in the daemon
 
+Outcome: a breach of a Checks rule, made by anyone and in any file, shows in the one list of open findings without an
+agent turn, and every Checks rule takes part in that list.
+
 Bottom line: the Checks rules run as monitors on each change of an item and on each new commit, and publish one
 open set `findings/checks`. Every rule of the old check path moves into the monitors' one rule list. The old path
 (the check after a tool call, and the old rule runner) is removed.
@@ -29,7 +32,8 @@ For the person:
 
 ## Changes at bless
 
-The person blessed with changes: "we dont grandfather in. once the system works, port over and remove the old".
+The person blessed with changes: "we dont grandfather in. once the system works, port over and remove the old"
+(recorded as DEC-U52).
 
 - B1. The design input left out "porting the 17 old checks". Now the monitors take every rule that the old check
   path ran: `des-004`, `se-002`, `doc-001`, `doc-003`, `tpl-001`, `mod-001`, `tst-002`, `tst-003`, `trc-001`. Each
@@ -39,7 +43,8 @@ The person blessed with changes: "we dont grandfather in. once the system works,
   and `rule.<id>.level` of the nine rules (now `finding.<rule>` of CK1.1 K5).
 - B3. `se check` and the release check call the monitors' rule list over the working tree (one code path, M8).
   They keep using `.se/findings.json` as their store: that file is also written by the rules that are not checks
-  (`se-003`, `se-006`, `tst-001` and others). CK1 D2 removes it with the verdict (CK1.2).
+  (`se-003`, `se-006`, `tst-001` and others). CK1 D2 removes it with the verdict (CK1.2). Under DEC-U52 this is a
+  finding for CK1.2, not an exception.
 - B4. The 17 old rules are not all checks. The eight that are raised outside the check path (`se-001`, `se-003`,
   `se-005`, `se-006`, `se-007`, `se-008`, `se-009`, `tst-001`) are not monitors; they stay with their raisers.
 
@@ -137,6 +142,9 @@ Run on a stub: `Run` gave no output, `Rules()` was empty, `Level` gave the repor
 - O-12: `the monitor: []`.
 
 ## Output
+
+Outcome reached in the module, not yet in a running SE: `checks.Run` gives the open set on each change with every
+Checks rule in it, but no host asks it until HUB1.4.
 
 Bottom line: done. The monitors run the one rule list of Checks over each changed item and over the committed tree at
 each new head, and give the open set `findings/checks`. The old check path is removed. `gofmt`, `go vet` and
