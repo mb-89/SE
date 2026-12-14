@@ -12,3 +12,8 @@ var Schema embed.FS
 //
 //go:embed installed/*.cue
 var Installed embed.FS
+
+// Chapters holds the chapters of SE's process (PS1.3, PS1.4): chapters/kickoff.cue and a folder per group of chapters.
+//
+//go:embed chapters
+var Chapters embed.FS
