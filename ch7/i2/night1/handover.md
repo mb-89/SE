@@ -17,11 +17,12 @@ is open.
 
 ## Check these first
 
-1. **One push waits for you.** The session's own check refused it. Approve the push in that session, or drop
-   the work; a container is lost if it stays idle.
-   - Done: obs core, O3 and O4, commit `e627054`, pushed after you allowed it.
-   - Open: the style's O7 values, commit `f272fef`, in "Night obs-html: O5 progress, O6 tree, O7 style tokens".
-     The style then needs a release before pages use its values.
+1. **Two pushes wait for you.** Each session's own check refused them. Approve each one when it is shown to you.
+   - The style's O7 values, commit `f272fef`, in the session "Night obs-html: O5 progress, O6 tree, O7 style
+     tokens". The style then needs a release before pages use its values.
+   - The obs push rule, in this session: a cloud session pushes its own `claude/*` branch with plain `git push`,
+     and the public check runs before the merge into `main`. The rule now in obs names a tool a cloud session
+     cannot run, so obs pushes stop at each session's check.
 2. **Who hosts the long-lived responders and values.** Six packages raised it (HUB1.2, HUB1.3, LOG1.1, IT1.1,
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the
