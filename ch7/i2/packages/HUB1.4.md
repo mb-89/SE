@@ -109,14 +109,11 @@ The element suites on the fake hub stay as they are: they start their element th
 
 ## Open
 
-1. **The 200 ms grace (A5).** Provisional. It decides which starts answer the first call. Question: is 200 ms right,
-   or must every first call answer in under 50 ms?
-2. **The agent's retry.** A "starting" refusal names N. Nothing in SE retries for the agent; the agent asks again.
-   Question: should the MCP tools (RG1) retry once after N, so the person does not see the refusal?
-3. **"After the guard chain" (DEC-U41).** PS3 (guard verdicts) is not built, so `guard/check` is not hosted. When
-   PS3.1 is built, the guard joins with one manifest line and one start function. DEC-7d says the pre-tool hook
-   fails closed without the hub; the "starting" refusal must count as "no verdict" there.
-4. **No card in `ch6/i2/packages.yaml`.** This file takes DEC-U41 as the card. `where`, `in` and `test` above are a
-   proposal. The integrator adds the card; I do not change chapter 6 files.
-5. **Records to change.** DEC-U41 says "one detached host process per workspace" and "the same activation inside
-   the se call with the hub off". The person's send-back replaces both. The record needs a new text.
+Decided by the integrator after the rework (not the person's points):
+
+1. **The 200 ms grace (A5)** stays.
+2. **The agent's retry.** The MCP tools (RG1) retry once after N. Not built here.
+3. **The guard (DEC-U41 "after the guard chain").** `guard/check` is not hosted until PS3.1 is built. The guard
+   hook treats "starting" as no verdict and blocks (DEC-7d).
+4. **The HUB1.4 card and the new text of DEC-U41** are on `claude/happy-tesla-va0d5i`. I merge it into my base
+   before the build.
