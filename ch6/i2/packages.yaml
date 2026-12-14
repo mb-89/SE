@@ -600,7 +600,7 @@ groups:
     packages:
       PG3.1: {title: Review copy, kind: feature, serves: [F59.a, IF5.a], in: [PG1.1], do: "Export a document as one offline HTML review copy.", out: review copy, where: [se/internal/pages/review/export.go], test: "the copy opens with the network off", names: [pages/snapshot]}
       PG3.2: {title: Comments in the file, kind: feature, serves: [F59.b, DEC-2d], in: [PG3.1], do: "Let a colleague comment in the file with only a browser.", out: in-file comments, where: [se/internal/pages/review/comments/], test: "comments survive a save in a common browser"}
-      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies.", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
+      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies; comments.Checker.Read gives the whole island, so split it by author before Intake.Take (PG3.2 finding).", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
 
   PG4:
     title: Reserved acts on a page
