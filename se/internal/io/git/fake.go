@@ -50,19 +50,21 @@ type Fake struct {
 	Tree  *files.Fake
 	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
-	Global   map[string]string
-	identity *[2]string
-	repo     bool
-	head     string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
-	refs     map[string]string
-	commits  map[string]*commit
-	remotes  map[string]string   // name -> url
-	bares    map[string]*Bare    // url -> bare repository
-	config   map[string]string   // git config: init.defaultBranch, branch.<name>.remote
-	heads    map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
-	tags     map[string]string   // tag name -> the commit it names
-	stashes  []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	n        int
+	Global    map[string]string
+	identity  *[2]string
+	repo      bool
+	head      string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
+	refs      map[string]string
+	commits   map[string]*commit
+	remotes   map[string]string   // name -> url
+	bares     map[string]*Bare    // url -> bare repository
+	config    map[string]string   // git config: init.defaultBranch, branch.<name>.remote
+	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
+	tags      map[string]string   // tag name -> the commit it names
+	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
+	n         int
+	worktrees map[string]*worktree // folder -> working tree (AddWorktree)
+	occupied  map[string]bool      // folders that are there (Occupy)
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
 	Made map[string]string
@@ -734,7 +736,7 @@ func (f *Fake) BranchDelete(name string) error {
 		return ErrNoRepo
 	case name == "HEAD" || f.isRemoteRef(name) || !ok:
 		return fmt.Errorf("error: branch '%s' not found", name)
-	case name == f.head:
+	case name == f.head || f.inWorktree(name):
 		return fmt.Errorf("error: cannot delete branch '%s' checked out", name)
 	}
 	delete(f.refs, name)
