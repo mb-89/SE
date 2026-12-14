@@ -1138,7 +1138,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** This replaces DEC-U44 and the "compiled in" part of DEC-U41. The NATS hub stays: one per machine, one
   account per workspace. Each element is a module: one process per module version per machine, shared by every
-  workspace on that version, started on the first request and stopped when idle. An OS lock per module version
+  workspace on that version, started when SE starts (see below). An OS lock per module version
   makes a second copy impossible; the hub takes the same lock for itself. Modules keep no state: values live in the
   workspace's process model, and a module's private state lives in a sidecar per workspace and module in the hub's
   memory. The hub hands a module its declared inputs and writes its declared outputs, so a module holds no handle to
@@ -1154,13 +1154,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   its state set, one per workspace. The hub binds the right state set to each request; the module only works over
   it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
   A second module process is never started because two users hold different data.
-- **Everything through the hub, enforced:** a module talks only to the hub. This is enforced by mechanism where
-  possible: a build check refuses module code that imports files, network, programs or system calls, and on systems
-  that offer it the module process runs in an OS sandbox with no file or network access. The person: "if we can
-  prevent it mechanically, we should".
-- **Declared modules start with the workspace:** a module a workspace declares as a dependency starts when the
-  workspace starts. The workspace claims it, so it does not stop when idle; only undeclared modules start on first
-  request and stop when idle.
+- **Everything through the hub, checked:** a module talks only to the hub. A linter refuses module code that uses
+  files, network, programs or system calls directly. It guards against unknown misuse, not against malice; no OS
+  sandbox. A module can be disabled or uninstalled.
+- **Modules are installed, and installed modules run:** a module is its own program, installed with the installer
+  script from the person's remotes; the installer lists every module the remotes offer. Declared dependencies are
+  always installed. Every installed module starts when SE starts; there is no start on first request and no idle
+  stop. To stop using a module, uninstall it. Each module has its own version, so a change to one module swaps only
+  that module. Rejected: every module built into the one `se` program (a rebuild would swap all modules).
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
   requests is caught by the test, not by the mechanism.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
