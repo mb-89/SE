@@ -29,8 +29,6 @@ For the person:
   `os.Stat`; that check moved into the process door.
 - Your choice: the hub's NATS transport (a loopback port and the NATS client) counts as the fabric, not as the
   network. The check sees no break there, as before. Say so if the bus itself must go through a door.
-- Risk: the hub's start claim changed form. It holds the claimer's time by the clock instead of the file time.
-  An old claim file left by a running older SE counts as stale.
 
 ## Changes at bless
 
