@@ -30,16 +30,17 @@ input before you build, its output before it is merged. Between the two reviews,
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
    Keep it short.
-   Then stop at the first review: push, send the report "design input ready" (bottom line first), and end your
-   turn. The person blesses it in the cockpit, or sends it back with a note; the integrator passes either on to you.
+   Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
+   send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
+   cockpit, or sends it back with a note; the integrator passes either on to you.
 2. **Red first (7.2).** Write the tests first. Run them and see each fail for the right reason. Copy the failure
    line of each into the design input file, under "Red".
 3. **Build (7.2).** Make the tests green. Code goes where the card's `where` says. Go only. `gofmt`, `go vet` and
    `go test ./...` in `se/` pass, the old tests included.
 4. **Output (7.3).** Add "Output" to the same file: what you built, where, how it differs from the design input,
    and findings for later packages.
-   This is the second review: the person accepts the output in the cockpit or sends it back. Only an accepted
-   output is merged.
+   This is the second review: the person accepts the output in the cockpit or sends it back; with nothing for the
+   person, the integrator accepts it. Only an accepted output is merged.
 5. **Before you report.** Other packages merge while you work. Run `git fetch origin claude/happy-tesla-va0d5i-night
    && git merge FETCH_HEAD`, then `gofmt`, `go vet` and `go test ./...` in `se/` again (with `SE_REAL=1` where you
    touched a door). A test of yours must not depend on which fixtures or files other packages add.
