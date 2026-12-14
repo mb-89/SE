@@ -1098,7 +1098,9 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
   packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
-  few seconds; an unchanged poll costs no rate. The agents and the cockpit never talk to each other: GitHub is the
+  10 s by default, each repository on its own turn, so GitHub sees little load; an unchanged poll costs no rate.
+  Each item lives in the repository it is about (SE items in SE, obs items in obs); the cockpit reads a list of
+  repositories and shows one queue. The sandbox repository holds tests only. The agents and the cockpit never talk to each other: GitHub is the
   only shared state. A first use needs a GitHub token; the page itself explains how to make one.
 - **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
   each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
@@ -1138,7 +1140,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 
 - **Change:** This replaces DEC-U44 and the "compiled in" part of DEC-U41. The NATS hub stays: one per machine, one
   account per workspace. Each element is a module: one process per module version per machine, shared by every
-  workspace on that version, started on the first request and stopped when idle. An OS lock per module version
+  workspace on that version, started when SE starts (see below). An OS lock per module version
   makes a second copy impossible; the hub takes the same lock for itself. Modules keep no state: values live in the
   workspace's process model, and a module's private state lives in a sidecar per workspace and module in the hub's
   memory. The hub hands a module its declared inputs and writes its declared outputs, so a module holds no handle to
@@ -1150,6 +1152,77 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   hub. Restart time after a crash does not matter; a second copy must never start.
 - **Why:** The hub Pugh matrix (`ch5/i2/hub-pugh.md`, spikes in `ch5/i2/spikes/`). B passes every gate and wins every
   weight draw; no outside system fits as a whole. The person blessed B once the outside survey found none better.
+- **Pure code over a state set:** module code is pure. Everything a module keeps lives in a separate data structure,
+  its state set, one per workspace. The hub binds the right state set to each request; the module only works over
+  it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
+  A second module process is never started because two users hold different data.
+- **Everything through the hub, checked:** a module talks only to the hub. A linter refuses module code that uses
+  files, network, programs or system calls directly. It guards against unknown misuse, not against malice; no OS
+  sandbox. A module can be disabled or uninstalled.
+- **Modules are installed, and installed modules run:** a module is its own program, installed with the installer
+  script from the person's remotes; the installer lists every module the remotes offer. Declared dependencies are
+  always installed. Every installed module starts when SE starts; there is no start on first request and no idle
+  stop. To stop using a module, uninstall it. Each module has its own version, so a change to one module swaps only
+  that module. Rejected: every module built into the one `se` program (a rebuild would swap all modules).
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
   requests is caught by the test, not by the mechanism.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
+
+### DEC-U47 One install path for every component, bus or not
+
+- **Change:** Every component is installed, discovered, updated and uninstalled the same way, through the installer
+  script and the person's remotes: hub modules and side tools alike. Side tools such as the cockpit page and the call
+  listener do not attach to the bus, but the installer lists them, installs them and removes them like modules. A
+  component's manifest says whether it attaches to the hub; only hub modules start with SE.
+- **Why:** The person: the cockpit and the call listener "are also components, even though they don't attach to the
+  bus. You would install them the same way. So they also need to be discovered."
+- **Applies to:** DEC-U46, DEC-U43 (the cockpit), IN1 (installer), RG1 (registry), MF1 (manifests), the side tools
+  (Installation, Undo, Benchmark, Help, Call listener).
+
+### DEC-U48 At most 4 workers build at once; bless with text is bless with changes
+
+- **Change:** At most 4 work packages are in `se:build` at once. A blessed design input waits in the buffer
+  (`se:input-blessed`) until a worker is free. When a worker hands in its output, the dispatcher starts the next
+  blessed package in plan order. Running workers are never stopped to meet the limit. The limit is one setting;
+  its default is 4.
+- **Bless:** The cockpit has one bless button. A bless with text in the changes box is a bless with those changes;
+  a bless with an empty box is a plain bless. The answer comment keeps `act` "bless-with-changes" for a bless with
+  text, so agents read it as before.
+- **Why:** The person: one worker per bless left the buffer empty and the work spread too wide. "We do need an
+  upper limit for worked on, and I would say that's 4 agents at the moment." A separate button for changes is not
+  needed: "if I put changes into the changes box, it's blessed with those changes."
+- **Applies to:** the dispatcher (WQ), the integrator's start rule today, CP1 (the cockpit), DEC-U27 (the buffer).
+
+### DEC-U49 Answers to the person's cockpit actions go back into the cockpit
+
+- **Change:** When the person sends an item back, or asks a question in a bless note, the agent answers on the
+  issue: an ordinary comment that starts "Reply to your note:", and an updated body where the design changes. A
+  sent-back item then goes back to `se:wait-input`. The cockpit shows such replies at the top of the item. A plain
+  confirmation ("done as you said") is not written anywhere: the person assumes it.
+- **Why:** The person: "I can't work in the cockpit and at the same time read the chat. So any answer from you to
+  an action I did in the cockpit, you need to send back to the cockpit."
+- **Applies to:** CP1 (the cockpit), the worker brief, the integrator, WQ (the dispatcher).
+
+### DEC-U50 Every package carries the agent's own estimate; SE calibrates it out of sight
+
+- **Change:** Every design input has `estimate_min` in its front matter: the agent's own guess of the minutes the
+  build takes. SE measures the real time of each build (from `se:build` to `se:wait-output`) and keeps a calibration
+  factor, the median of real over estimate. The factor is never shown to agents, so their guesses stay their own.
+  The cockpit shows two calibrated durations: how long the buffer is and how long the items in work still need,
+  spread over the worker limit. It sets no target: the person decides how long a buffer they want.
+- **Why:** The person wants to fill the buffer for a known time before going away: "if I want to go for an hour,
+  I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
+- **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
+  time estimates" line of `ch6/i2/packages.yaml` (DEC-U26) for design inputs.
+
+### DEC-U51 A version list at the top of every package
+
+- **Change:** Every package issue starts with a short version list: version, date, event and one short sentence
+  of what changed. The first row is "Initial version". A rework after a send-back adds "Changed after send-back"
+  with its one sentence; a built output adds "Design implemented". The person's own actions (bless, accept, send
+  back) come from the answer comments, and the cockpit shows them in the same list. The list is open at the top of
+  an item; there is no diff view.
+- **Why:** The person: "every time a change was made, it was written down why the change was made… just one short
+  sentence, not more." An earlier cockpit had such a list; its diff view did not work well, so none is built here.
+- **Applies to:** CP1, the integrator (it writes the rows), the worker brief (a worker's report gives the one
+  sentence), DEC-U49.
