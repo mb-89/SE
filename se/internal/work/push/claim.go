@@ -68,13 +68,17 @@ func Claim(vc sio.VersionControl, req ClaimRequest) (Held, error) {
 		return Held{}, fmt.Errorf("claim %s: the worker id must be one line, not empty", req.Package)
 	}
 	branch := Branch(req.Package)
-	if err := vc.Fetch(req.Remote); err != nil {
-		return Held{}, err
+	// Fetch the package branch alone (DEC-U60). A remote without it holds no claim.
+	fetched := vc.Fetch(req.Remote, branch)
+	if fetched != nil && !errors.Is(fetched, sio.ErrNotFound) {
+		return Held{}, fetched
 	}
 	tracked := req.Remote + "/" + branch
-	if log, err := vc.Log("refs/remotes/" + tracked); err == nil && len(log) > 0 {
-		if by, id := holder(log, req.Package); by == req.Worker {
-			return again(vc, req, branch, log[0].ID, id)
+	if fetched == nil {
+		if log, err := vc.Log("refs/remotes/" + tracked); err == nil && len(log) > 0 {
+			if by, id := holder(log, req.Package); by == req.Worker {
+				return again(vc, req, branch, log[0].ID, id)
+			}
 		}
 	}
 	locals, err := vc.Branches()
@@ -114,7 +118,7 @@ func Claim(vc sio.VersionControl, req ClaimRequest) (Held, error) {
 		return Held{}, err
 	}
 	t := &Taken{Package: req.Package, Branch: branch, Commit: moved.Now}
-	if moved.Now != "" && vc.Fetch(req.Remote) == nil {
+	if moved.Now != "" && vc.Fetch(req.Remote, branch) == nil {
 		if log, err := vc.Log(moved.Now); err == nil {
 			t.By, _ = holder(log, req.Package)
 		}

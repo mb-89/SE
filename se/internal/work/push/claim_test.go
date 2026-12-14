@@ -180,7 +180,7 @@ type noGit struct {
 	t *testing.T
 }
 
-func (n noGit) Fetch(string) error { n.t.Fatal("a bad id reached git"); return nil }
+func (n noGit) Fetch(string, string) error { n.t.Fatal("a bad id reached git"); return nil }
 
 // T7 a bad id is refused before any Git call.
 func TestClaimBadPackage(t *testing.T) {
