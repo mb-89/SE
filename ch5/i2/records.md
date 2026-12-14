@@ -1343,5 +1343,14 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   - SE and its agents fetch branches by name, never every branch of a remote.
 - **Why:** A download of the repository carried about 110 MiB of benchmark archives (`runs/…tar.gz` on the
   `bench-results` branch), and it came down twice. The person: "we cant have that".
-- **Applies to:** the `bench-results` and `bench/icae-pilot` branches (archives to move out), CK1, IN1, the worker
+- **A benchmark record** holds three things and nothing else:
+  - what ran, with versions: the benchmark, SE, the harness, the model and every tool;
+  - the commands that reproduce the run;
+  - the results, as a small table.
+  It holds no transcripts and no message logs. Raw run output stays on the machine where it ran.
+- **Done:** the archives are removed from the history of `bench-results` and `bench/icae-pilot` (rewritten and
+  force-pushed with the person's yes). A fetch of both branches is now about 5 MiB.
+- **Why, part two:** The person: "every benchmark needs to have basically commands to reproduce it. So what
+  versions of what ran, what were the commands to reproduce it, and then the results, and not this spam."
+- **Applies to:** the `bench-results` and `bench/icae-pilot` branches, the benchmark harness, CK1, IN1, the worker
   brief.
