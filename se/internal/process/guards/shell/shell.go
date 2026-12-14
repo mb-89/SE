@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -299,4 +300,43 @@ func refuse(rule, cause string) *msg.Verdict {
 	expectation, remedy, reason := texts(rule)
 	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
 		Guard: Guard + "." + rule}
+}
+
+// FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version
+// (fields.components.pwsh). The default and a record without pwsh leave it unknown. guard/check of PS3.1 calls it.
+func FromInstall(v sio.Value) (Rules, error) {
+	var r Rules
+	for _, m := range v.Messages {
+		it, ok := m.(*msg.Item)
+		if !ok {
+			return r, &msg.Refusal{Cause: "install/record holds a " + msg.NameOf(m) + ", not an item",
+				Expectation: "install/record holds items (contracts.json)", Remedy: "fix the writer of install/record"}
+		}
+		if cs, ok := it.Fields["components"].(map[string]any); ok {
+			if p, ok := cs["pwsh"]; ok {
+				r.Pwsh = strings.TrimSpace(strings.TrimPrefix(toText(p), "v"))
+			}
+		}
+	}
+	return r, nil
+}
+
+// toText gives a YAML or JSON scalar as text.
+func toText(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	}
+	return ""
+}
+
+// ReadInstallRaw reads one message of install/record from its bytes. A newer major version is refused with Q5.
+func ReadInstallRaw(data []byte) (Rules, error) {
+	m, err := msg.Decode(data)
+	if err != nil {
+		return Rules{}, err
+	}
+	return FromInstall(sio.Value{Name: "install/record", Messages: []msg.Message{m}, Provided: true})
 }

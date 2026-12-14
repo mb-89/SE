@@ -70,3 +70,69 @@ Element (`se/internal/guard/verdict_test.go`):
 - V8 `TestActWithProofAllowed`: an act with a proof passes here.
 
 `TestCommands` in `se/internal/process/guards/shell/` for the new exported entry.
+
+## Red
+
+The tests ran on stubs that compile: `Check` allowed all, `Match` and `Load` found nothing, `Commands` gave nothing.
+Each failure line:
+
+- C1 `contract_test.go:83: the verdict: &{... Allow:true ... Guard: Override:}; want refused by git.force-push, expectation and remedy naming se push`
+- C3 `contract_test.go:109: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
+- C5, C6 `contract_test.go:135: the verdict allows a force push: &{... Allow:true ...}`
+- C7 `contract_test.go:164: guard.git.force-push in the default: <nil>; want on`
+- C9 `contract_test.go:191: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
+- V1 `verdict_test.go:59: git [push --force origin main]: &{... Allow:true ...}; want refused by git.force-push with the texts of its manifest and the override`
+- V2 `verdict_test.go:70: the verdict: &{... Allow:true ...}; want refused by git.force-push`
+- V3 `verdict_test.go:81: the verdict: &{... Allow:true ...}; want refused by shell.nested`
+- V4 `verdict_test.go:93: the verdict: &{... Allow:true ... Reason: ...}; want allowed by the switched-off git.force-push`
+- V5 `verdict_test.go:138: Match("git push --no-verify", "git push --no-verify") = false; want true`
+- V6 `verdict_test.go:152: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
+- `TestCommands` `commands_test.go:24: Commands("cd x && git push -f origin main"): [] <nil>; want [["cd" "x"] ["git" "push" "-f" "origin" "main"]]`
+
+Five tests were green on the stub. They test a refusal that the hub or the stub gives already, or an allow:
+
+- C2: the hub's check of assume refuses the actor `robot` before the element sees the ask (R11).
+- C4: the hub refuses `v: 2` before the element.
+- C8: the stub reader takes any settings message.
+- V7, V8: the stub allows all and logs nothing.
+
+## Output
+
+What I built:
+
+- `se/internal/guard/verdict.go`: the element. `New(port, session)` loads the lists against the built-in
+  manifests. `Serve` answers `guard/check`. `Check` gives the verdict. `Match` is the ported matcher.
+- `se/process/guards/git.yaml` and `guards.go`: the block list of R5 (eight entries), embedded in the binary.
+- `se/internal/registry/manifests/process.yaml`: the texts of `git.force-push` (R6), and the new guards
+  `git.no-verify` and `git.hooks-path`. The fixtures `item/manifests-built-into-se.yaml` and
+  `settings/all-defaults-from-manifests.yaml` were written again with `-update`.
+- `se/internal/process/guards/shell/lex.go`: `Commands(line, pwsh)` (R7).
+- `se/internal/process/guards/shell/shell.go`: `FromInstall` and `ReadInstallRaw` are back, with their three
+  reader tests. Cleanup1 removed them while no production code called them. `guard/check` calls them now.
+
+How it differs from the design input:
+
+- The verdict's `guard` is the manifest's name. SH1.1 gives `guard.shell.<rule>`; the element removes `guard.`.
+  The contract example wants `git.force-push`, and the setting key is `guard.<name>`.
+- A long option with `=value` matches the option (`--force-with-lease=main:abc`). Blocklist/1 did not do this.
+- One more entry: `git config set core.hooksPath *`, the new syntax of `git config`.
+- A shell refusal by a guard that is off goes on to the block list. Then a force push in the line still refuses.
+- When a later guard refuses, the earlier let-throughs are not logged. Only the refusal is logged.
+- A log line that `log/append` refuses does not change the verdict. `log/append` marks the gap.
+- C2 meets the error case in kind, not in words. The hub's text is "the action message breaks its type: field
+  actor is robot". The element never sees the ask.
+- `registry/manifests` is not read through the hub. The element loads the built-in manifests in Go. A component's
+  guards need the hub reader later.
+
+Findings for later packages:
+
+- SH1.1: `Rules.Check` stops at its first refusal. With that rule off, the other shell rules of the line are not
+  checked. PS3.2 should ask SH1.1 for every refusal of the line.
+- SH1.1: `strip` keeps the value of an option of `sudo` (`sudo -u me git push -f` gives `me git push -f`). Then
+  the block list does not find the push. The old guard found it.
+- The variables `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_PARAMETERS` set `core.hooksPath` too. Blocklist/1 read them;
+  this element does not, because `Commands` strips the assignments. A later package should give them to `Match`.
+- The fixture `verdict/a-force-push-refused.yaml` names `guard.force-push`. The contract example names
+  `git.force-push`. A finding for MSG1, not changed here.
+- The error case "an unknown actor" has texts that the hub cannot give. The hub refuses first, with its own texts.
+  Either the case changes, or the hub gives these texts for an unknown actor.
