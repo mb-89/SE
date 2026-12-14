@@ -21,7 +21,7 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	for p, s := range fs {
 		_ = tree.Seed(p, []byte(s))
 	}
@@ -152,7 +152,7 @@ func TestGuardAddsChat(t *testing.T) {
 	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
 		t.Fatalf("copilot: %+v", a)
 	}
-	x.Files.(*files.Fake).Delete("se.toml")
+	x.Files.(*files.Fake).Delete("se.yaml")
 	ev.Dialect = "claude"
 	if a := Guard(x, ev); a.Input != "" {
 		t.Fatalf("foreign: %+v", a)

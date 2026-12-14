@@ -479,8 +479,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {

@@ -137,7 +137,7 @@
     "photos"
    ],
    "files": {
-    "photos/se.toml": "settings/1",
+    "photos/se.yaml": "",
     "photos/.gitignore": ".se/"
    },
    "unchanged": [

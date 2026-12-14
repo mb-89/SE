@@ -31,7 +31,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 			t.Fatal(err)
 		}
 	}
-	seed("se.toml", "format = \"settings/1\"\n")
+	seed("se.yaml", "{}\n")
 	seed("a.md", "a\n")
 	seed("b.md", "b\n")
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -60,8 +60,8 @@ func TestPushDevProse(t *testing.T) {
 	}
 	_ = g.Checkout("work")
 	seed := func(p, s string) { _ = tree.Seed(p, []byte(s)) }
-	seed("se.toml", "format = \"settings/1\"\nrule.doc-003.level = \"error\"\n")
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.doc-003.level=error"}}, []string{"se.toml"}); err != nil {
+	seed("se.yaml", "rule.doc-003.level: \"error\"\n")
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.doc-003.level=error"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	seed("notes/a.md", "We leverage note two.\n")
@@ -175,7 +175,7 @@ func TestFindingsOfThePush(t *testing.T) {
 // tests of the selection; it is no fixed text.
 func TestPushLineCounts(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.des-004.level: \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)

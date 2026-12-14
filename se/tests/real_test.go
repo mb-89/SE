@@ -120,8 +120,8 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = w.git("commit", "-q", "--allow-empty", "-m", "start")
 		}
 		if err == nil && step == "se_project" {
-			if err = w.write("se.toml", "format = \"settings/1\"\n"); err == nil {
-				if err = w.git("add", "se.toml"); err == nil {
+			if err = w.write("se.yaml", "{}\n"); err == nil {
+				if err = w.git("add", "se.yaml"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}
 			}

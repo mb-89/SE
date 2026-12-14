@@ -20,7 +20,7 @@ type Owners map[string]string
 // the module; a new table each call, so no caller changes another's.
 func Default() Owners {
 	return Owners{
-		"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
+		"process/": "E2 Session and state", "se.yaml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
 		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state", ".gitignore": "E2 Session and state",
 		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.toml": "E3 Guidance",
 		".se/load-ledger":   "E3 Guidance",

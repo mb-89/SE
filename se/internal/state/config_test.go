@@ -18,13 +18,13 @@ import (
 // schema is the key schema of the tests.
 var schema = Schema{"rule.doc-003.on": true, "rule.tst-002.level": "error", "learn.retro_every": 20}
 
-// project is an SE project whose se.toml at HEAD sets rule.doc-003.on, on the branch.
+// project is an SE project whose se.yaml at HEAD sets rule.doc-003.on, on the branch.
 func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	if err := tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -38,22 +38,22 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
 	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
-// C04 use 6, C37 use 6 (CR-5 D1): a project set on an se.toml changed by hand keeps the hand edit (it applies at
-// the next read) and commits se.toml alone.
+// C04 use 6, C37 use 6 (CR-5 D1): a project set on an se.yaml changed by hand keeps the hand edit (it applies at
+// the next read) and commits se.yaml alone.
 func TestSetProjectAfterHandEdit(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\nlearn.x = 3\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.doc-003.on: false\nlearn.x: 3\n"))
 	_ = tree.Seed("notes/wip.md", []byte("wip\n"))
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
 	if a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Fatalf("got %+v", a)
 	}
-	b, _ := tree.Read("se.toml")
-	if s := string(b); !strings.Contains(s, "rule.doc-003.on = false") || !strings.Contains(s, "rule.tst-002.level") || !strings.Contains(s, "learn.x") {
-		t.Fatalf("se.toml is %q", s)
+	b, _ := tree.Read("se.yaml")
+	if s := string(b); !strings.Contains(s, "rule.doc-003.on: false") || !strings.Contains(s, "rule.tst-002.level") || !strings.Contains(s, "learn.x") {
+		t.Fatalf("se.yaml is %q", s)
 	}
 	l, _ := g.Log("HEAD")
-	if !slices.Equal(l[0].Files, []string{"se.toml"}) {
+	if !slices.Equal(l[0].Files, []string{"se.yaml"}) {
 		t.Fatalf("committed %v", l[0].Files)
 	}
 	if ch, _ := g.Changed("HEAD"); !slices.Equal(ch, []string{"notes/wip.md"}) {
@@ -68,8 +68,8 @@ func TestSetProjectOnDefaultBranch(t *testing.T) {
 	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
 		t.Fatalf("got %+v", a)
 	}
-	if b, _ := tree.Read("se.toml"); strings.Contains(string(b), "tst-002") {
-		t.Fatalf("se.toml changed: %q", b)
+	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "tst-002") {
+		t.Fatalf("se.yaml changed: %q", b)
 	}
 }
 
@@ -82,7 +82,7 @@ func TestSetInForeignProject(t *testing.T) {
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "foreign project") {
 		t.Fatalf("got %+v", a)
 	}
-	for _, p := range []string{".se/sessions/c1.toml", ".se/op.log"} {
+	for _, p := range []string{".se/sessions/c1.yaml", ".se/op.log"} {
 		if _, err := tree.Read(p); err == nil {
 			t.Errorf("wrote %s", p)
 		}
@@ -109,7 +109,7 @@ func TestConfigCaller(t *testing.T) {
 // the state, with exit 0 (finding 20: never a hook error).
 func TestStartSaysModeAndState(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
 	if Identity != "SE 7.2.0, a systematic engineering agent. Docs: "+Docs {
 		t.Fatalf("identity %q", Identity)
@@ -123,7 +123,7 @@ func TestStartSaysModeAndState(t *testing.T) {
 // and nothing is written in the repository. The pilots: it names SE, its documentation and the next step, se new.
 func TestStartInAForeignProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	tree.Delete("se.toml")
+	tree.Delete("se.yaml")
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
 	want := Identity + "\nmode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
 	if a.Kind != cli.Done || a.Result != want || len(a.Warnings) > 0 {
@@ -183,14 +183,12 @@ func TestStartLogsTheHarnessVersion(t *testing.T) {
 	}
 }
 
-// Finding 10 of the wave 2 review (C04: TOML 1.0): a set changes the one line of its key and keeps the comments,
-// the blank lines and the tables of the layer; inline tables and arrays over several lines are read as TOML reads
-// them.
+// Finding 10 of the wave 2 review, on YAML since ST1.5 (DEC-U13): a set changes the value of its key where it is,
+// nested or dotted, and keeps the comments and the nesting of the layer; a new key goes at the end, dotted.
 func TestSetKeepsTheLayout(t *testing.T) {
 	x, tree, g := project(t, "work")
-	toml := "format = \"settings/1\"\n# why: the team agreed\nlearn.retro_every = 10 # every ten\n\n" +
-		"[rule.tst-002]\n# warnings only for now\nlevel = \"warning\"\n"
-	_ = tree.Seed("se.toml", []byte(toml))
+	in := "# why: the team agreed\nlearn.retro_every: 10 # every ten\nrule:\n  tst-002:\n    # warnings only for now\n    level: warning\n"
+	_ = tree.Seed("se.yaml", []byte(in))
 	if _, err := g.CommitAll("hand\n\nSE-Setting: learn.retro_every=10", false); err != nil {
 		t.Fatal(err)
 	}
@@ -203,12 +201,12 @@ func TestSetKeepsTheLayout(t *testing.T) {
 	set("learn.retro_every", "12")
 	set("rule.tst-002.level", "error")
 	set("rule.doc-003.on", "true")
-	want := "format = \"settings/1\"\n# why: the team agreed\nlearn.retro_every = 12 # every ten\nrule.doc-003.on = true\n\n" +
-		"[rule.tst-002]\n# warnings only for now\nlevel = \"error\"\n"
-	if b, _ := tree.Read("se.toml"); string(b) != want {
-		t.Fatalf("se.toml:\n%s", b)
+	want := "# why: the team agreed\nlearn.retro_every: 12 # every ten\nrule:\n  tst-002:\n    # warnings only for now\n    level: error\n" +
+		"  doc-003.on: true\n"
+	if b, _ := tree.Read("se.yaml"); string(b) != want {
+		t.Fatalf("se.yaml:\n%s", b)
 	}
-	keys, err := settings([]byte("rule = { tst-002 = { level = \"info\" }, doc-003.on = false }\nlist = [\n  \"a\",\n  \"b = c\",\n]\n"))
+	keys, err := settingKeys([]byte("rule: {tst-002: {level: info}, doc-003.on: false}\nlist:\n  - a\n  - b = c\n"))
 	if err != nil || keys["rule.tst-002.level"] != "info" || keys["rule.doc-003.on"] != "false" || keys["list"] != `["a", "b = c"]` || len(keys) != 3 {
 		t.Fatalf("keys: %v %v", keys, err)
 	}
@@ -231,7 +229,7 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 	if a := typed("reset rule.doc-003.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged" {
 		t.Fatalf("reset: %+v", a)
 	}
-	if b, _ := tree.Read(".se/sessions/c1.toml"); string(b) != "format = \"settings/1\"\nrule.tst-002.level = \"warning\"\n" {
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "rule.tst-002.level: warning\n" {
 		t.Fatalf("chat layer %q", b)
 	}
 	in := Read(x, schema, "c1")
@@ -242,11 +240,11 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 		t.Fatalf("the other key: %+v", v)
 	}
 	for _, f := range in.Found() {
-		if f.Path == ".se/sessions/c1.toml" && f.Severity != "" {
+		if f.Path == ".se/sessions/c1.yaml" && f.Severity != "" {
 			t.Fatalf("a finding after reset: %+v", f)
 		}
 	}
-	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "\tprompt\t/se-config reset rule.doc-003.on\tok\t.se/sessions/c1.toml sha256=") {
+	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "\tprompt\t/se-config reset rule.doc-003.on\tok\t.se/sessions/c1.yaml sha256=") {
 		t.Fatalf("op log %q", b)
 	}
 	if a := typed("reset rule.doc-003.on"); a.Kind != cli.Done || a.Result != "rule.doc-003.on is not set for this chat; nothing changed" {
@@ -265,12 +263,11 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 	}
 }
 
-// Finding 5 of the wave 5 review (C04: TOML 1.0): se.toml is read by a TOML 1.0 library: quoted keys, literal
-// strings and tables count. A set on such a file keeps it TOML with the value set. A file that is no TOML has no
-// keys: show names the cause, and set refuses with it.
-func TestSettingsAreTOML(t *testing.T) {
+// Finding 5 of the wave 5 review, on YAML since ST1.5: se.yaml is read by ST1.1's reader: quoted keys, the long
+// form and nested maps count. A file that is no YAML map has no keys: show names the cause, and set refuses with it.
+func TestSettingsAreYAML(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed("se.toml", []byte("\"format\" = 'settings/1'\n[\"learn\"]\n\"retro_every\" = 10\n[rule.'tst-002']\nlevel = '''warning'''\n"))
+	_ = tree.Seed("se.yaml", []byte("\"learn\":\n  'retro_every': 10\nrule:\n  tst-002:\n    level: {value: warning, why: old book}\n"))
 	if _, err := g.CommitAll("hand\n\nSE-Setting: learn.retro_every=10", false); err != nil {
 		t.Fatal(err)
 	}
@@ -282,25 +279,29 @@ func TestSettingsAreTOML(t *testing.T) {
 	}
 	get("learn.retro_every", Value{10, "project"})
 	get("rule.tst-002.level", Value{"warning", "project"})
-	if a := Config(x, schema, []string{"set", "learn.retro_every", "12", "--project", "--reason", "r"}); a.Kind != cli.Done {
-		t.Fatalf("set: %+v", a)
+	for _, kv := range [][2]string{{"learn.retro_every", "12"}, {"rule.tst-002.level", "info"}} {
+		if a := Config(x, schema, []string{"set", kv[0], kv[1], "--project", "--reason", "r"}); a.Kind != cli.Done {
+			t.Fatalf("set: %+v", a)
+		}
 	}
 	get("learn.retro_every", Value{12, "project"})
-	get("rule.tst-002.level", Value{"warning", "project"})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nlearn.retro_every = \n"))
+	get("rule.tst-002.level", Value{"info", "project"})
+	if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "why: old book") {
+		t.Fatalf("the long form lost its reason: %s", b)
+	}
+	_ = tree.Seed("se.yaml", []byte("learn.retro_every: [\n"))
 	if _, err := g.CommitAll("broken", false); err != nil {
 		t.Fatal(err)
 	}
-	if a := Config(x, schema, []string{"show"}); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "se.toml is no TOML 1.0") {
+	if a := Config(x, schema, []string{"show"}); len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "se.yaml is no settings YAML") {
 		t.Fatalf("show: %+v", a)
 	}
 	if a := Config(x, schema, []string{"set", "learn.retro_every", "12", "--project", "--reason", "r"}); a.Kind != cli.Refusal ||
-		!strings.Contains(a.Note.Cause, "se.toml is no TOML 1.0") || a.Note.Remedy != "fix se.toml, or undo the change" {
+		!strings.Contains(a.Note.Cause, "se.yaml is no settings YAML") || a.Note.Remedy != "fix se.yaml, or undo the change" {
 		t.Fatalf("set: %+v", a)
 	}
 }
 
-// Findings 48 and 53 of the prose review: a refusal names the word that is wrong; the warning of a session start
 // with no env file says it once, with one remedy.
 func TestConfigNamesTheWrongWord(t *testing.T) {
 	x, _, _ := project(t, "work")
@@ -346,7 +347,7 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 	if a := config(x, schema, "c1", "prompt", "/se-config set", []string{"set", "rule.tst-002.level", "info"}); a.Kind != cli.Done {
 		t.Fatalf("set: %+v", a)
 	}
-	if b, _ := tree.Read(".se/sessions/c1.toml"); !strings.Contains(string(b), "learn.retro_every = 9") {
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); !strings.Contains(string(b), "learn.retro_every: 9") {
 		t.Fatalf("chat file: %s", b)
 	}
 }

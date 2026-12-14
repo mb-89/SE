@@ -14,7 +14,7 @@ import (
 // paths it wrote (CR-8 H2; none since Vale went, CR-13 #829).
 type Starter func(f sio.Files) ([]string, error)
 
-// New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.toml, a .gitignore
+// New is `se new <name>` (F4): a new SE project in the folder <name>: a repository with se.yaml, a .gitignore
 // that lists the machine-local files of C41's table, the files of the starters, and a first commit with the
 // `SE-Version:` trailer. With no name, in a repository (an SE project or a foreign one), it writes only what is
 // missing of an SE project there and commits nothing (CR-8 H2): the default branch takes no commit but the first
@@ -73,7 +73,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
 }
 
-// missing writes what the project in f lacks: se.toml, the .gitignore with the machine-local files of C41 (a
+// missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
 // .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
 func missing(f sio.Files, starters []Starter) ([]string, error) {
 	var paths []string

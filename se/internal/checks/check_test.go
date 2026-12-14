@@ -18,7 +18,7 @@ func TestCheckForms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("a/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
@@ -36,8 +36,8 @@ func TestCheckForms(t *testing.T) {
 		"b/contracts.json:1: des-004 error (C2 has no users); remedy: name the elements that use C2 in its users, or remove C2" {
 		t.Fatalf("since the checkpoint: %+v", a)
 	}
-	_ = tree.Seed(".se/sessions/c1.toml", []byte("rule.des-004.on = false\n")) // a release reads no chat layer (Q9)
-	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 3 files: 2 findings") {
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.des-004.on: false\n")) // a release reads no chat layer (Q9)
+	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 2 files: 2 findings") {
 		t.Fatalf("all: %+v", a)
 	}
 	for args, cause := range map[string]string{"/etc/hostname": "/etc/hostname is outside the repository",
@@ -46,7 +46,7 @@ func TestCheckForms(t *testing.T) {
 			t.Errorf("%s: %+v", args, a)
 		}
 	}
-	tree.Delete(".se/sessions/c1.toml") // the chat layer applies outside a release
+	tree.Delete(".se/sessions/c1.yaml") // the chat layer applies outside a release
 	if a := Check(x, []string{"/r/b/contracts.json"}); a.Kind != cli.Done || !strings.Contains(a.Result, "C2 has no users") {
 		t.Fatalf("an absolute path in the repository: %+v", a)
 	}
@@ -58,7 +58,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestCheckRelativePaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6"}
 	for _, p := range []string{"contracts.json", "./contracts.json", "../ch6/contracts.json", "/r/ch6/contracts.json"} {

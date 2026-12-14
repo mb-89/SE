@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -17,8 +17,11 @@ import (
 // entry is an entry of a shell block list (C29 notes, blocklist/1): match (the command, or the path in the files
 // list), do (refuse, warn, or the setting step.<id>.manual that decides), cause and remedy; module names its list.
 type entry struct {
-	Match, Do, Cause, Remedy string
-	module                   string
+	Match  string `yaml:"match"`
+	Do     string `yaml:"do"`
+	Cause  string `yaml:"cause"`
+	Remedy string `yaml:"remedy"`
+	module string
 }
 
 // hit is an entry a command matched that does not refuse by itself: words are the command. An entry with {dev} or
@@ -33,7 +36,7 @@ type hit struct {
 	moved  bool
 }
 
-// shellModules are the I/O modules with a shell block list in the installation, checks/<module>.toml (C36 files,
+// shellModules are the I/O modules with a shell block list in the installation, checks/<module>.yaml (C36 files,
 // C37 git, C38 programs, C39 harness).
 func shellModules() []string { return []string{"files", "git", "programs", "harness"} }
 
@@ -52,14 +55,14 @@ const (
 // se-008 (C29 error 2).
 func lists(x sio.IO) (paths, commands []entry, found []api.Finding) {
 	for _, m := range shellModules() {
-		p := "checks/" + m + ".toml"
+		p := "checks/" + m + ".yaml"
 		var l struct {
-			Format string
-			Entry  []entry
+			Format string  `yaml:"format"`
+			Entry  []entry `yaml:"entry"`
 		}
 		b, err := install.File(x, p)
 		if err == nil {
-			_, err = toml.Decode(string(b), &l)
+			err = yaml.Unmarshal(b, &l)
 		}
 		if err == nil && l.Format != listFormat {
 			err = fmt.Errorf("format %q, not %s", l.Format, listFormat)
@@ -83,7 +86,7 @@ func lists(x sio.IO) (paths, commands []entry, found []api.Finding) {
 }
 
 // match says whether the simple command args, with the variables vars in force, is the command m names (the form
-// is in checks/git.toml): the program, then the first word as the first argument that is no option (git's
+// is in checks/git.yaml): the program, then the first word as the first argument that is no option (git's
 // subcommand after git's own options), then each later word in order anywhere after it. `-c <key>` after git is a
 // setting git gets for the command. branch is the {dev} or {release} of m; whether the command writes that branch
 // is for the door to find. rest are the arguments after the last word of m: {args} in a cause or a remedy.

@@ -152,23 +152,23 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("a commit takes a new file in a new folder, next to local paths (C41: .se/releases/ is committed)", func(t *testing.T) {
 		r := make(t)
 		r.write(".se/op.log", "x\n")
-		r.write(".se/releases/0.1.0.toml", "format = \"release/1\"\n")
-		if _, err := r.g.Commit("release", nil, []string{".se/releases/0.1.0.toml"}); err != nil {
+		r.write(".se/releases/0.1.0.yaml", "format: release/1\n")
+		if _, err := r.g.Commit("release", nil, []string{".se/releases/0.1.0.yaml"}); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")
-		if strings.Join(l[0].Files, " ") != ".se/releases/0.1.0.toml" {
+		if strings.Join(l[0].Files, " ") != ".se/releases/0.1.0.yaml" {
 			t.Fatalf("committed %v", l[0].Files)
 		}
 	})
 	t.Run("show a file as committed", func(t *testing.T) {
 		r := make(t)
-		r.write("se.toml", "a = 1\n")
-		if _, err := r.g.Commit("se.toml", nil, []string{"se.toml"}); err != nil {
+		r.write("se.yaml", "a = 1\n")
+		if _, err := r.g.Commit("se.yaml", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}
-		r.write("se.toml", "a = 2\n")
-		if b, err := r.g.Show("HEAD", "se.toml"); err != nil || string(b) != "a = 1\n" {
+		r.write("se.yaml", "a = 2\n")
+		if b, err := r.g.Show("HEAD", "se.yaml"); err != nil || string(b) != "a = 1\n" {
 			t.Fatalf("%q %v", b, err)
 		}
 		if _, err := r.g.Show("HEAD", "nope.toml"); !errors.Is(err, sio.ErrNotFound) {
@@ -309,7 +309,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.toml", ".se/findings.json"} {
+		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json"} {
 			r.write(p, "x\n")
 		}
 		u, err := r.g.Untracked()
@@ -718,12 +718,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r.write(dir+"/se.toml", "format = \"settings/1\"\n")
-			if _, err := g.Commit("se new "+dir, nil, []string{"se.toml"}); err != nil {
+			r.write(dir+"/se.yaml", "{}\n")
+			if _, err := g.Commit("se new "+dir, nil, []string{"se.yaml"}); err != nil {
 				t.Fatal(err)
 			}
 			l, err := g.Log("HEAD")
-			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.toml" {
+			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.yaml" {
 				t.Fatalf("%s: %+v %v %s", dir, l, err, b)
 			}
 		}
