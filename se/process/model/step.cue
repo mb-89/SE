@@ -22,7 +22,21 @@ package model
 	renamed_from: [...string]
 	// The template of the step's outputs: templates/<template>.md (C15).
 	template: string | *""
+	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
+	model?: #StepModel
 }
+
+// #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
+#StepModel: close({
+	suppliers: [string, ...string]
+	inputs: [string, ...string]
+	process: [string, ...string]
+	outputs: [string, ...string]
+	customers: [string, ...string]
+	enablers: [string, ...string]
+	why: [string, ...string]
+	skip?: [string, ...string]
+})
 
 // #Step is a step with no parameters: a use sets its fields itself.
 #Step: #StepDef & {
@@ -32,3 +46,8 @@ package model
 
 // The uses, keyed by the use's id.
 uses: [string]: #StepDef
+
+// Each input names a use, or is a path (it holds a "/"). An unknown input is an undefined field of _useIDs, reported at
+// its use (PS1.3 C9).
+_useIDs: close({for id, _ in uses {(id): true}})
+uses: [ID=string]: _inputs: {for i in uses[ID].inputs if !(i =~ "/") {(i): _useIDs[i]}}
