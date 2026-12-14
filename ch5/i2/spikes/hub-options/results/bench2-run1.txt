@@ -1,0 +1,42 @@
+## Part 1: one shared module process for two workspaces
+module process start to first answer: 4.89ms
+ws1 asks echo: {"acc":"ws1","v":"1"}
+ws2 asks echo: {"acc":"ws2","v":"1"}
+ws3 (does not import log) asks echo: {"error":"nats: no responders available for request"}
+ws1 get k: {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws1-value","ws":"ws1"},"v":"1"}
+ws2 get k: {"acc":"ws2","pm":{"key":"k","provided":true,"val":"ws2-value","ws":"ws2"},"v":"1"}
+ws1 with a forged Nats-Request-Info header naming ws2, get k: {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws1-value","ws":"ws1"},"v":"1"}
+ws1 asks the process model of ws2 directly: {"error":"nats: no responders available for request"}
+ws1 asks the module to read ws2 (a module bug on purpose): {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws2-value","ws":"ws2"},"v":"1"}
+ws1 asks the module to read ws3 (not assigned to this version): {"acc":"ws1","refused":"nats: no responders available for request","v":"1"}
+shared module through the import, echo 2 KB: n 10000, p50 175µs, p99 370µs, max 1.83ms
+module process in the workspace account, echo 2 KB: n 10000, p50 146µs, p99 260µs, max 3.788ms
+shared module through the import, read one value from the process model: n 10000, p50 407µs, p99 868µs, max 2.821ms
+module process in the workspace account, read one value from the process model: n 10000, p50 257µs, p99 422µs, max 2.01ms
+
+## Part 2: no state in the module
+after the kill, ws1 get a: {"error":"nats: no responders available for request"}
+before the restart: [{"key":"a","provided":true,"val":"1","ws":"ws1"} {"key":"a","provided":true,"val":"2","ws":"ws2"}]
+after the restart:  [{"key":"a","provided":true,"val":"1","ws":"ws1"} {"key":"a","provided":true,"val":"2","ws":"ws2"}]
+same answers: true
+
+## Part 3: processes and memory
+1 workspace, no idle stop: 12 module and index processes plus the hub; their RSS 95.1 MB; hub (this bench) RSS 21.8 MB
+1 workspace, idle stop after 300 ms, 4 modules in use: 5 module and index processes plus the hub; their RSS 41.0 MB; hub (this bench) RSS 22.3 MB
+3 workspaces, same versions, no idle stop: 14 module and index processes plus the hub; their RSS 111.3 MB; hub (this bench) RSS 23.0 MB
+3 workspaces, same versions, idle stop after 300 ms, 4 modules in use: 7 module and index processes plus the hub; their RSS 57.8 MB; hub (this bench) RSS 23.9 MB
+3 workspaces, ws3 editable with its own versions of 2 modules, no idle stop: 16 module and index processes plus the hub; their RSS 127.5 MB; hub (this bench) RSS 24.8 MB
+3 workspaces, ws3 editable with its own versions of 2 modules, idle stop after 300 ms, 4 modules in use: 9 module and index processes plus the hub; their RSS 74.3 MB; hub (this bench) RSS 25.5 MB
+
+## Part 4: swap per version
+ws1 moves to v2: start v2 plus reload, to done: n 10, p50 6.39ms, p99 7.848ms, max 8.419ms
+  of which the reload that adds the account of v2: n 10, p50 1.03ms, p99 2.009ms, max 2.392ms
+  of which the reload that moves ws1's import to v2: n 10, p50 822µs, p99 924µs, max 937µs
+ws1: swap start to first answer of v2: n 10, p50 7.071ms, p99 8.584ms, max 9.147ms
+ws1 failed requests per swap: [0 0 0 0 0 0 0 0 0 0]
+ws2 failed requests per swap: [0 0 0 0 0 0 0 0 0 0]
+ws2 answers not from v1: [0 0 0 0 0 0 0 0 0 0]
+
+## Part 5: the module ends with the hub
+hub shutdown to module process gone: n 10, p50 537µs, p99 660µs, max 692µs
+module processes still alive after 2 s: 0 of 10

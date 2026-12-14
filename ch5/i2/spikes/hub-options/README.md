@@ -1,5 +1,50 @@
 # Hub options: numbers for option B of the hub Pugh matrix
 
+Two benches. `bench2` measures option B as the person reshaped it: one process per module version per machine,
+shared by the workspaces. `bench` measures the first form, one process per element and workspace (option I of the
+matrix now).
+
+## bench2: one process per module version, shared by workspaces
+
+Bottom line: a shared module sees the asking workspace from the server, keeps no state, and swaps per workspace with
+no failed request. One workspace with 11 modules and an index runs 12 processes in 95 MB (5 in 41 MB with idle stop).
+
+How it works (`cmd/bench2`, `cmd/mod2`):
+
+- The hub (inside the bench process) writes a NATS config: one account per workspace, one account per module
+  version. A module account exports `se.<module>.>`. Each workspace imports the version it uses with `share: true`,
+  so the server adds `Nats-Request-Info` with the asking account.
+- Each workspace exports its process model `pm.<workspace>.>` only to the module accounts of its versions. The hub
+  answers it from memory.
+- A module keeps no state. It reads and writes values only on `pm.<asker>.*`, where the asker comes from the header.
+- The index is a stand-in process in the workspace's own account, one per workspace.
+- A swap per version: reload the config with the new version's account, start the new process, reload with the
+  workspace's import moved. Other workspaces stay on the old version.
+- A module process exits when its NATS connection closes.
+
+| Measure (three runs) | Result |
+|---|---|
+| Who asked | The module sees `acc` = the asking workspace; a forged header is overwritten by the server |
+| ws1 asks ws2's process model directly | No responders |
+| Module bug that reads a workspace sharing its version | Works (on purpose: the separation rests on module code there) |
+| The same bug on a workspace of another version | No responders |
+| 2 KB echo, shared module / module in the workspace account | p50 175 to 247 / 141 to 198 µs; p99 342 to 458 / 247 to 394 µs |
+| Read one value from the process model, shared / in the workspace account | p50 384 to 425 / 246 to 269 µs; p99 765 to 868 / 376 to 466 µs |
+| Module killed between two asks, then restarted | Same answers (no state in the module) |
+| 1 workspace, 11 modules plus index | 12 processes, 95.1 to 95.4 MB; hub 22 MB |
+| With idle stop (300 ms), 4 modules in use | 5 processes, 40.7 to 41.0 MB |
+| 3 workspaces, same versions | 14 processes, 111.3 MB |
+| With idle stop | 7 processes, 57.4 to 57.8 MB |
+| 3 workspaces, one editable with its own versions of 2 modules | 16 processes, 127.3 to 127.5 MB |
+| With idle stop, 2 of the 4 modules in use have own versions | 9 processes, 73.8 to 74.4 MB |
+| Swap: ws1 moves to v2, ws2 stays on v1 | 6.4 to 7.2 ms p50; first v2 answer 7.1 to 7.8 ms; 0 failed requests in both; ws2 got only v1 |
+| Of which the two config reloads | about 1.0 and 0.8 ms p50 |
+| Hub shutdown to module process gone | 0.47 to 0.54 ms p50; 0 of 30 left over |
+
+Raw output: `results/bench2-run1.txt` to `bench2-run3.txt`. The hub RSS is the bench process, an upper bound.
+
+## bench: one process per element and workspace
+
 Bottom line: an element as its own process per workspace on the NATS hub starts in about 4 to 5 ms. It swaps with
 no failed request when the new process joins before the old one drains. Each empty element process takes about
 8 MB. 3 workspaces with 5 SE instances each give 15 element processes for 5 elements, not 75.

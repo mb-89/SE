@@ -5,13 +5,17 @@ obs: {bless: pending}
 
 # How SE's elements run and talk (the hub)
 
-Bottom line: the matrix suggests option B. Keep the NATS hub with one account per workspace. Run each element as its
-own process, once per workspace, shared by every SE instance of that workspace. A restart is the swap.
+Bottom line: the matrix suggests option B, as the person reshaped it. Keep the NATS hub with one account per
+workspace. Run one process per module version per machine, shared by every workspace that uses that version.
 
-B, G and H pass every hard gate, and B has the highest total of the three. B also has the highest total when the
-gates are lifted. It holds
-under the sensitivity check, with one exception. If crash isolation and hot swap get weight 1 each, the datum A wins
-on totals. But A fails three hard gates. This note does not decide. The person and the integrator decide.
+A module keeps no state; the process model of each workspace holds the values. The index is state, so it runs once
+per workspace. A swap starts the new version, moves the workspaces, and drains the old one.
+
+B, I (the same with one process per workspace), G and H pass every hard gate. B has the highest total, but only by
+1 over I. The choice depends on the weights: B wins 82.8 % of the seeded draws within ±1.
+
+If workspace separation weighs 3, I ties B. With crash containment and swap quality at weight 1, the datum A leads
+on totals, but A fails three hard gates. This note does not decide. The person and the integrator decide.
 
 ## Current situation
 
@@ -63,20 +67,20 @@ title: How SE's elements run and talk (the hub)
 context: SE runs one hub per machine for many workspaces and SE instances; the person wants hot swap and crash isolation per element
 concern: which process model and transport the hub and its elements use
 criteria:
-  - {key: g-swap, label: "Gate: hot swap of each element (1 = yes)", weight: 0, better: higher}
-  - {key: g-crash, label: "Gate: a fault stops one element only (1 = yes)", weight: 0, better: higher}
-  - {key: g-versions, label: "Gate: element versions per workspace (1 = yes)", weight: 0, better: higher}
+  - {key: g-swap, label: "Gate: hot swap of each element (1 = yes)", weight: 0, better: higher, floor: 1}
+  - {key: g-crash, label: "Gate: a fault stops one element only (1 = yes)", weight: 0, better: higher, floor: 1}
+  - {key: g-versions, label: "Gate: element versions per workspace (1 = yes)", weight: 0, better: higher, floor: 1}
   - {key: crash, label: "Crash containment", weight: 3, better: higher, kind: judged}
   - {key: swap, label: "Swap quality", weight: 2, better: higher, kind: judged}
   - {key: separation, label: "Workspace separation", weight: 2, better: higher, kind: judged}
-  - {key: procs, label: "Processes per machine (3 workspaces, 5 instances, 5 elements)", weight: 2, better: lower, floor: 15}
+  - {key: procs, label: "Processes per machine (3 workspaces, 11 elements, an index each)", weight: 2, better: lower, floor: 15}
   - {key: index, label: "Index text query at 50,000 items, p50 (ms)", weight: 2, better: lower, tolerance: 0.2}
   - {key: doors, label: "Only doors touch the outside", weight: 2, better: higher, kind: judged}
   - {key: code, label: "Fit with built code, undo cost", weight: 2, better: higher, kind: judged}
   - {key: simplicity, label: "Simplicity", weight: 2, better: higher, kind: judged}
   - {key: cue, label: "CUE check of one item, p50 (ms)", weight: 1, better: lower, floor: 1}
-  - {key: memory, label: "Memory, 3 workspaces x 5 elements, one checks with CUE (MB)", weight: 1, better: lower, floor: 100}
-  - {key: latency, label: "Short ask from outside, p99 (µs)", weight: 1, better: lower, floor: 1000}
+  - {key: memory, label: "Memory, 3 workspaces, 11 elements, one checks with CUE (MB)", weight: 1, better: lower, floor: 100}
+  - {key: latency, label: "Short ask that reads one value, p99 (µs)", weight: 1, better: lower, floor: 1000}
   - {key: size, label: "se binary plus modules, stripped (MB)", weight: 1, better: lower, tolerance: 0.2}
   - {key: profiling, label: "Profiling per element", weight: 1, better: higher, kind: judged}
   - {key: languages, label: "Elements in other languages", weight: 1, better: higher, kind: judged}
@@ -110,28 +114,28 @@ candidates:
     losses: "No hot swap: a change of any element needs a hub restart, which stops every workspace. A fatal Go error in any element stops the hub. One element version per machine, against DEC-U11. An index build with 4 workers stalls other calls by up to 16 ms (spike C)."
     success: "HUB1.4 (second design input) starts the elements in the hub, and the person accepts a hub restart per change."
   - key: B
-    label: "NATS hub, one process per element and workspace"
-    short: "Process per workspace"
-    what: "The NATS hub with accounts stays; the hub starts each element as its own process on first use, once per workspace, and every SE instance of that workspace shares it; a new process joins before the old one drains, so a restart is the swap."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, cue: 0.19, memory: 178, latency: 420, size: 27.2}
+    label: "NATS hub, one process per module version, shared by workspaces"
+    short: "Process per version"
+    what: "The NATS hub with one account per workspace stays; each module version runs as one process per machine in an account of its own, and every workspace that uses that version imports its service; the module keeps no state and reads and writes values only through the asking workspace's process model; the index is state, so it runs once per workspace; a swap starts the new version, moves the workspaces that use it, and drains the old one."
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 15, index: 60.6, cue: 0.19, memory: 171, latency: 868, size: 27.2}
     marks:
-      crash: {mark: 2, because: "An OS process isolates every fault, also a fatal Go error, a stack overflow and out of memory. Measured: a crashed element restarts at the next ask in 5.1 to 6.6 ms (p50), and the other element answers (hub-options bench, part 5). The hub holds only NATS and the supervisor."}
-      swap: {mark: 2, because: "Measured overlap swap: new version answers 5.1 to 6.2 ms after the swap request, 0 failed requests, longest gap 1.7 to 2.1 ms (p50) while a caller asks every 1 ms. Any element swaps, the index too; the index process restarts from its saved index in 1.3 s at 50,000 items (spike C)."}
-      separation: {mark: 1, because: "Same NATS accounts as A (SP1 prediction 3). In addition each element process holds the data of one workspace only, so a fault or a memory bug cannot cross to another workspace."}
-      doors: {mark: 0, because: "As A: a process can import os, so the rule holds by the AT1.5 import check, not by construction. A compiled-in element can do the same."}
-      code: {mark: -1, because: "Keeps daemon.go, real.go, book.go and every element package. Adds a supervisor in the hub (start, swap, reap, crash limit) and one entry point `se serve <element>`. Undo is cheap: the element code stays a Go package behind ports and can go back into the hub."}
-      simplicity: {mark: -1, because: "A process lifecycle to own: start claim, swap, restart limit, exit when the hub goes. Old SE failed here with orphans (an orphaned hook process hung 18 minutes, retro #2326)."}
-      profiling: {mark: 2, because: "Each element has its own pprof and its own CPU and memory in the OS (spike B door table)."}
-      languages: {mark: 1, because: "A Python element is the same as any element: a NATS client in its own process. DEC-U41's exception becomes the rule."}
-      windows: {mark: -1, because: "Not measured on Windows. Old SE had about 110 hidden Windows failures and 'Windows refused to replace the shared binary' (retro #2326, #2413). A swap must start the new build from a new path."}
-    wins: "Passes every gate. Real crash isolation and hot swap with plain Go, no wasm toolchain. The index process does not stall the hub during a build (0.1 ms against 16 ms, spike C). Keeps the accounts and the code built."
-    losses: "16 processes for 3 workspaces and 5 elements (37 with 12 elements). About 8 MB per empty element process. A hard kill loses the request in flight until the caller's timeout; only the overlap swap loses none."
-    success: "On Windows 11 and Linux, 3 workspaces with 5 SE instances each run 1 hub plus one process per element and workspace; an element swaps with no failed request; a killed element restarts at the next ask."
+      crash: {mark: 2, because: "An OS process isolates every fault, also a fatal Go error and out of memory. A crashed module restarts at the next ask in about 5 ms, and its values are still in the process model (bench part 2: same answers after a kill). A crash stops that module for every workspace on that version, not for others."}
+      swap: {mark: 2, because: "Measured per version: ws1 moves to v2 in 6.4 to 7.2 ms (p50; two account reloads of about 1 ms each), 0 failed requests in ws1 and ws2, and ws2 stays on v1 (bench2 part 4). No state moves, so a swap loses nothing but a request in flight."}
+      separation: {mark: 0, because: "Accounts as A. The module sees the asker from the Nats-Request-Info header that the server sets; a forged header is overwritten, and a workspace cannot reach another's process model (bench2 part 1). But a module bug can read a workspace that shares its version (measured on purpose). In A a bug in shared hub memory can cross too."}
+      doors: {mark: 0, because: "As A: a process can import os, so the rule holds by the AT1.5 import check, not by construction."}
+      code: {mark: -1, because: "Keeps daemon.go, real.go, book.go and the element packages. Adds a supervisor, an account per module version with a config reload, and the process model service per workspace. Elements that hold state today must move it into the process model (not counted). Undo is cheap: an element stays a Go package behind ports."}
+      simplicity: {mark: -1, because: "A process lifecycle (start, swap, idle stop, exit with the hub) and an account per module version. Fewer processes than one per workspace; the module process ends when its NATS connection closes, so it does not outlive the hub."}
+      profiling: {mark: 2, because: "Each module version has its own pprof and its own CPU and memory in the OS. Per workspace, the module must label its own time by the asking account."}
+      languages: {mark: 1, because: "A Python module is a NATS client in its own account. DEC-U41's exception becomes the rule."}
+      windows: {mark: -1, because: "Not measured on Windows. Old SE had about 110 hidden Windows failures and 'Windows refused to replace the shared binary' (retro #2326, #2413). A swap starts the new version from its own path, so no running binary is replaced."}
+    wins: "Passes every gate. Crash isolation and hot swap with plain Go, no wasm toolchain. With 1 workspace: 12 processes and 95 MB for 11 modules and the index; 5 processes and 41 MB with idle stop. A second workspace on the same versions adds only its index process."
+    losses: "A short ask that reads one value takes 384 to 425 µs p50 and 765 to 868 µs p99, against 246 to 269 and 376 to 466 µs inside the workspace account: the process model is one more hop across accounts. A module bug can cross between workspaces that share its version."
+    success: "On Windows 11 and Linux, one workspace runs 1 hub, at most 11 module processes and 1 index process; a second workspace on the same versions adds 1 process; a module swaps per workspace with no failed request; a module restarted between two asks gives the same answers."
   - key: C
     label: "Wasm modules in the hub, NATS door (DEC-U44)"
     short: "Wasm, NATS door"
     what: "DEC-U44 as written: each element is a wazero module, one instance per workspace, in the hub process; NATS is the door for everything outside."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 517, latency: 950, size: 50.2}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 772, latency: 950, size: 50.2}
     marks:
       crash: {mark: 1, because: "A module trap returns an error and the host stays up (wasm spike). The host is still one process: a host bug stops all workspaces, and the host GC stalled other calls by 0.5 to 260 ms during a wasm build (spike C)."}
       swap: {mark: 1, because: "5.8 ms per swap (wasm spike), but the instance state goes: the index builds again, 30 s at 50,000 items (spike C). A new build of the CUE module compiles for about 9 s before it answers (spike D)."}
@@ -149,7 +153,7 @@ candidates:
     label: "Wasm modules, socket and HTTP door, no NATS"
     short: "Wasm, no NATS"
     what: "As C, but NATS goes: a unix socket door for processes and an HTTP door for pages (spike B option B); the token book maps a token to a workspace."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 513, latency: 850, size: 42}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 1, index: 183, cue: 4.1, memory: 768, latency: 850, size: 42}
     marks:
       crash: {mark: 1, because: "As C."}
       swap: {mark: 1, because: "As C."}
@@ -167,7 +171,7 @@ candidates:
     label: "Go bridgehead plus wasm core per module"
     short: "Bridgehead"
     what: "Each module has a native Go part compiled into the hub (I/O, goroutines, the index) and a wasm core with the rules; only the core swaps."
-    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 56.6, cue: 0.19, memory: 313, latency: 950, size: 30.8}
+    values: {g-swap: 0, g-crash: 0, g-versions: 0, procs: 1, index: 56.6, cue: 0.19, memory: 641, latency: 950, size: 30.8}
     marks:
       crash: {mark: 0, because: "The core is isolated, but a fatal Go error in a bridgehead stops the hub (measured: concurrent map writes, spike A). The risky code, I/O and the index, sits in the bridgehead."}
       swap: {mark: 1, because: "Core swap 6 to 16 ms, the index stays (spikes A, C). A bridgehead change needs a new hub."}
@@ -203,7 +207,7 @@ candidates:
     label: "Child processes over RPC, no broker (plugin-library style)"
     short: "Plugin children"
     what: "The hub starts each element as its own child process per workspace and talks RPC to it over a pipe or socket, as a widely used Go plugin library does; the hub routes and separates workspaces in its own code."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 16, index: 60.6, cue: 0.19, memory: 193, latency: 450, size: 19}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 34, index: 60.6, cue: 0.19, memory: 344, latency: 600, size: 19}
     marks:
       crash: {mark: 2, because: "As B: an OS process per element and workspace."}
       swap: {mark: 2, because: "The hub can start the new child before it stops the old one. Expected, not measured."}
@@ -221,7 +225,7 @@ candidates:
     label: "Wasm modules plus the index as a process"
     short: "Wasm plus index process"
     what: "DEC-U44 for the small elements, with the index in its own process per workspace over NATS (spike C option 3)."
-    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 4, index: 60.6, cue: 4.1, memory: 490, latency: 950, size: 50.2}
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 4, index: 60.6, cue: 4.1, memory: 744, latency: 950, size: 50.2}
     marks:
       crash: {mark: 1, because: "Wasm traps and the index process are isolated; the host is one process for the other elements (as C)."}
       swap: {mark: 1, because: "Wasm swap 5.8 ms; the index process keeps its index and restarts from it in 1.3 s at 50,000 items. A new build of the CUE module compiles for about 9 s (spike D)."}
@@ -235,6 +239,24 @@ candidates:
     wins: "Passes every gate with 4 processes; doors by construction for most elements."
     losses: "Two element kinds and the full wasm toolchain; 12 times slower JSON in the small elements."
     success: "The small elements stay small enough that wasm speed and memory do not matter."
+  - key: I
+    label: "NATS hub, one process per element and workspace (B before the reshape)"
+    short: "Process per workspace"
+    what: "The NATS hub with accounts stays; the hub starts each element as its own process on first use, once per workspace, and every SE instance of that workspace shares it; a new process joins before the old one drains, so a restart is the swap."
+    values: {g-swap: 1, g-crash: 1, g-versions: 1, procs: 34, index: 60.6, cue: 0.19, memory: 315, latency: 466, size: 27.2}
+    marks:
+      crash: {mark: 2, because: "An OS process isolates every fault, also a fatal Go error, a stack overflow and out of memory. Measured: a crashed element restarts at the next ask in 5.1 to 6.6 ms (p50), and the other element answers (hub-options bench, part 5). The hub holds only NATS and the supervisor."}
+      swap: {mark: 2, because: "Measured overlap swap: new version answers 5.1 to 6.2 ms after the swap request, 0 failed requests, longest gap 1.7 to 2.1 ms (p50) while a caller asks every 1 ms. Any element swaps, the index too; the index process restarts from its saved index in 1.3 s at 50,000 items (spike C)."}
+      separation: {mark: 1, because: "Same NATS accounts as A (SP1 prediction 3). In addition each element process holds the data of one workspace only, so a fault or a memory bug cannot cross to another workspace."}
+      doors: {mark: 0, because: "As A: a process can import os, so the rule holds by the AT1.5 import check, not by construction. A compiled-in element can do the same."}
+      code: {mark: -1, because: "Keeps daemon.go, real.go, book.go and every element package. Adds a supervisor in the hub (start, swap, reap, crash limit) and one entry point `se serve <element>`. Undo is cheap: the element code stays a Go package behind ports and can go back into the hub."}
+      simplicity: {mark: -1, because: "A process lifecycle to own: start claim, swap, restart limit, exit when the hub goes. Old SE failed here with orphans (an orphaned hook process hung 18 minutes, retro #2326)."}
+      profiling: {mark: 2, because: "Each element has its own pprof and its own CPU and memory in the OS (spike B door table)."}
+      languages: {mark: 1, because: "A Python element is the same as any element: a NATS client in its own process. DEC-U41's exception becomes the rule."}
+      windows: {mark: -1, because: "Not measured on Windows. Old SE had about 110 hidden Windows failures and 'Windows refused to replace the shared binary' (retro #2326, #2413). A swap must start the new build from a new path."}
+    wins: "Passes every gate. Real crash isolation and hot swap with plain Go, no wasm toolchain. The index process does not stall the hub during a build (0.1 ms against 16 ms, spike C). Keeps the accounts and the code built."
+    losses: "34 processes for 3 workspaces and 11 elements (measured with 5 elements: 15 element processes). About 8 MB per empty element process. A hard kill loses the request in flight until the caller's timeout; only the overlap swap loses none."
+    success: "On Windows 11 and Linux, 3 workspaces with 5 SE instances each run 1 hub plus one process per element and workspace; an element swaps with no failed request; a killed element restarts at the next ask."
 checklist:
   - {item: "Class or case", answer: "Decides the process model of every element, not of one element; the index placement follows from it (tab The index).", pass: true}
   - {item: "Is the problem real", answer: "Hot swap failed with Go (plugin package, no Windows); spikes A to C measured the costs of the wasm line; old SE's process count is recorded (issue #2355).", pass: true}
@@ -277,6 +299,8 @@ Each requirement with its source. "Gate" means a hard gate in the matrix.
 | R20 | Undo cost | Old SE's checklist | in the checklist |
 | R21 | Every refusal names cause and remedy | Q5 | no: every option can |
 | R22 | Every log line on one clock | Q14 | no: every option can |
+| R23 | A module keeps no state: the process model of each workspace holds the values, so a module restarted between two asks gives the same answers. Disposable caches keyed by workspace are allowed | The person ("modules have no state; the state lives in the process model") | no: a check for B, passed in bench2 part 2 |
+| R24 | Every page reads on a phone about 412 px wide | DEC-U45 | no: a check of this page, see the last tab |
 
 ## What each option breaks in se/
 
@@ -284,8 +308,9 @@ Today `se/` has the NATS hub (`internal/hub/`, 2,058 lines). Only `daemon.go` an
 elements are packages: Log 572 lines, Items 1,504, Help 301, version control 445, the clock in `internal/io/`.
 
 - **A:** nothing. HUB1.4's second design input adds the activation in the hub.
-- **B:** nothing removed. Adds a supervisor in the hub and an entry point `se serve <element>`. The element process
-  can be the same `se` binary, so no binary is added. Element packages stay as they are.
+- **B:** nothing removed. Adds a supervisor in the hub, an entry point `se serve <element>`, an account per module
+  version with a config reload, and the process model service per workspace. The module process can be the same `se`
+  binary, so no binary is added. Elements that hold state must move it into the process model; not counted here.
 - **C:** adds wazero and a guest library. Every element moves behind it. Items' `watch.go` loses its goroutine and
   timer. Version control needs git through a door. Long jobs need slices.
 - **D:** all of C, and the NATS files plus `book.go` are replaced by a socket door.
@@ -293,6 +318,7 @@ elements are packages: Log 572 lines, Items 1,504, Help 301, version control 445
 - **F:** B for Items and version control; A for the others.
 - **G:** replaces the NATS hub with RPC and own routing; the elements stay as in B.
 - **H:** C for Log, Help and the clock; B for Items.
+- **I:** as B, without the accounts per version and the move of state.
 
 ## Measurements
 
@@ -327,6 +353,35 @@ door and an HTTP door for pages.
 The memory row adds the CUE element per workspace: 12 MB heap native, 80 MB per wasm instance (36 MB linear
 memory and 44 MB host heap, spike D). The memory row has no index in it. The index takes 300 MB native and 824 MB in wasm at 50,000 items (spike C).
 
+### Option B as reshaped (bench2)
+
+`spikes/hub-options/cmd/bench2`, three runs, the range is given. The hub is inside the bench process. Modules are
+empty and keep no state; the index process is a stand-in with no index.
+
+| Measure | Result |
+|---|---|
+| The module sees who asked | Yes: the server sets `Nats-Request-Info` with the asking account (service import with `share: true`) |
+| A client forges `Nats-Request-Info` naming another workspace | The server overwrites it; the module sees the real account |
+| ws1 asks ws2's process model directly | No responders: ws2 exports its process model only to the module accounts |
+| A workspace that does not import the module asks it | No responders |
+| A module bug reads a workspace that shares its version (on purpose) | It works: the module account imports the process models of all its workspaces |
+| The same bug reads a workspace on another version | No responders |
+| 2 KB echo: shared module / module in the workspace account | 175 to 247 / 141 to 198 µs p50; 342 to 458 / 247 to 394 µs p99 |
+| Read one value from the process model: shared / in the workspace account | 384 to 425 / 246 to 269 µs p50; 765 to 868 / 376 to 466 µs p99 |
+| A module killed and restarted between two asks (R23) | Same answers in all runs; between kill and restart, "no responders" at once |
+| 1 workspace, 11 modules plus the index | 12 processes, 95.1 to 95.4 MB, hub 22 MB |
+| The same, idle stop, 4 modules in use | 5 processes, 40.7 to 41.0 MB |
+| 3 workspaces on the same versions | 14 processes, 111.3 MB, hub 23 MB |
+| The same, idle stop, 4 modules in use | 7 processes, 57.4 to 57.8 MB |
+| 3 workspaces, ws3 editable with its own versions of 2 modules | 16 processes, 127.3 to 127.5 MB, hub 25 MB |
+| The same, idle stop, 4 modules in use (2 of them with ws3's own versions) | 9 processes, 73.8 to 74.4 MB |
+| Swap per version: ws1 moves to v2, ws2 stays on v1 | 6.4 to 7.2 ms p50 to done; first v2 answer 7.1 to 7.8 ms; 0 failed requests in ws1 and ws2; ws2 got only v1 |
+| Of which: reload that adds v2's account / that moves ws1's import | 0.92 to 1.03 / 0.73 to 0.82 ms p50 |
+| Hub shutdown to module process gone | 0.47 to 0.54 ms p50; 0 of 30 processes left as orphans |
+
+For comparison, I (one process per element and workspace) gives 1 + 3 × 11 = 34 processes for 3 workspaces. The
+first table measures it with 5 elements.
+
 ## The index
 
 The person asked to keep two things apart. The process model is the names that elements register and the functions
@@ -334,7 +389,8 @@ they share. The index is the warm model over the files. They separate in part. T
 the index can live:
 
 - With A, the index is native in the hub (spike C option 1). A fault stops the hub; a build stalls calls by 16 ms.
-- With B, F, G and H, the index is an element process like any other (spike C option 3). It answers queries in
+- With B, the index is the one module with state: one process per workspace, in the workspace's own account. The
+  Items module (no state) asks it by query. With F, G, H and I, the index is an element process like any other (spike C option 3). It answers queries in
   about 80 µs more than native, restarts in 1.3 s from its saved index, and does not stall the hub.
 - With C and D, the index is a wasm module (spike C option 2). It fails R6 at 50,000 items. C with the index moved
   out is H.
@@ -360,30 +416,57 @@ The person remembered "about 12 processes per SE instance". The records agree.
 - quackitect ran one index process, one IO process and one process per placed module. That is about 21 processes per
   project tree, counted from its code (`spec/wiring.yaml`, `src/quack/placements.go`), not measured.
 
-The difference to option B: old SE started its processes per session and per checkout. B starts them once per
-workspace, and all SE instances of the workspace share them. Measured: 3 workspaces with 5 instances each give 15
-element processes for 5 elements, not 75.
+The difference to option B: old SE started its processes per session and per checkout. B starts one process per
+module version on the machine. All SE instances and all workspaces on that version share it.
+
+Only the index runs once per workspace. Measured with 11 modules: 1 workspace gives 12 processes besides the hub, and 3 workspaces on
+the same versions give 14. Old SE gave about 12 per session.
 
 ## Sensitivity
 
-Totals with the gates lifted (weight times mark): B +5, A 0, G −1, F −5, C −6, D −10, E −11, H −11. With the gates,
-only B, G and H fit. B leads G by 6 and H by 16. B wins all of the page's seeded weight draws within ±1.
+Totals with the gates lifted (weight times mark): B +2, I +1, A 0, G −5, F −5, C −6, D −10, E −11, H −11. With the
+gates, B, I, G and H fit. The choice depends on the weights: B wins 82.8 % of the seeded draws within ±1, and I wins
+the others.
 
-- B leads A by 5. B's gains are crash containment (+6), swap quality (+4), separation (+2) and profiling (+2).
-- If the weights of crash containment and swap quality both fall to 1, B's total is −1 and A leads. This is the
-  person's choice: is hot swap worth processes? A still fails three gates.
-- G ties B only if the size weight goes from 1 to 7. H ties B only if the doors weight goes from 2 to 18. The page
+- B against I: B gains on processes (15 against 34) and memory (171 against 315 MB) for 3 workspaces. I gains on
+  separation (each process holds one workspace) and is faster for a value read (466 against 868 µs p99). With 1
+  workspace, the usual case, both run the same 12 processes.
+- I ties B if workspace separation weighs 3 instead of 2. The page calls this a reasonable change.
+- G ties B only if the size weight goes from 1 to 8. H ties B only if the doors weight goes from 2 to 15. The page
   calls both changes not reasonable.
-- One-step marks: if B's simplicity or Windows mark falls by one, B still leads A and G.
-- The CUE numbers of spike D lower C, D and H further: a CUE check takes about 25 times native in wasm, and
-  the CUE module needs a forced GC.
+- If crash containment and swap quality both fall to weight 1, B's total is −4 and A leads. A still fails three
+  gates.
+- The CUE numbers of spike D lower C, D and H: a CUE check takes about 25 times native in wasm, and the CUE module
+  needs a forced GC.
 
 ## Weak points of B
 
-1. **Windows is not measured.** Process start, the overlap swap and a locked binary on Windows are open. Old SE had
-   Windows trouble with exactly these (retro #2326, #2413).
-2. **A crash loses the request in flight until its timeout.** NATS core gives no error when a responder process
-   dies. The caller waits its full wait (5 s in `Bus.Call`). A swap must always overlap, never kill first.
-3. **More processes and memory.** 16 processes and 142 MB for 3 workspaces with 5 empty elements, against 1 and 22
-   MB for A. An element process must end when its hub ends, or it becomes an orphan as in old SE. That exit is not
-   built or measured.
+1. **Windows is not measured.** Process start, the swap and a locked binary on Windows are open. Old SE had Windows
+   trouble with exactly these (retro #2326, #2413).
+2. **Separation inside a shared module rests on its code.** The server names the asker and refuses forged headers.
+   But a module serves every workspace on its version and can reach their process models, so a module bug can cross.
+   I does not have this point.
+3. **Every value read is one more hop.** A short ask that reads one value takes 765 to 868 µs p99, against 376 to
+   466 µs with the module in the workspace account. It is far inside the 50 ms budget, but a module that reads many
+   values per ask pays it each time. A crash still loses the request in flight until the caller's timeout.
+
+The process and memory point is smaller now: 12 processes and 95 MB for 1 workspace, 5 and 41 MB with idle stop.
+A module process ends 0.5 ms after its hub ends, so it does not become an orphan.
+
+## Phone width (DEC-U45)
+
+Checked with Playwright on the built page, device Pixel 7 (412 px wide). The page reads, with limits.
+
+- No part of the page is wider than 412 px, and the page does not scroll sideways. Checked on the first page and on
+  the Matrix view.
+- The text column is 278 px wide, with 67 px of margin on each side. Long option texts become long columns.
+- The Matrix view shows each criterion as a card. With 9 options, each card wraps: A to G on the first line, H and I
+  on a second line with their own heads.
+- The 13 tabs under Details wrap into 7 rows.
+- A script error occurs only at phone width: "Cannot read properties of null (reading 'replaceChildren')" in the
+  function `place`. The desktop page has no error. The figure's options menu on the phone shows only "Reset". The
+  effect of the error is not known.
+- Not checked: the tables inside the tabs (Requirements, Measurements). Playwright did not open those tabs at phone
+  width.
+- Fixed in this note: the gate rows showed "?" where an option fails (0 against the datum's 0). With a floor of 1
+  they now show 0 for a fail and + for a pass. The gate rows have weight 0, so they add nothing to the totals.
