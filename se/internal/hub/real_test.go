@@ -17,7 +17,8 @@ const starterEnv = "SE_HUB_TEST_STARTER"
 
 func TestRealHubOutlivesItsStarter(t *testing.T) {
 	if os.Getenv(starterEnv) == "1" { // the starter: start the hub, print the token, end
-		r := Real{Dir: os.Getenv(DirEnv), Exe: os.Args[0], Env: append(os.Environ(), starterEnv+"=0", daemonEnv+"=1")}
+		r := Real{Dir: os.Getenv(DirEnv), Exe: os.Args[0], Env: append(os.Environ(), starterEnv+"=0", daemonEnv+"=1"),
+			Doors: realDoors()}
 		conn, token, err := Start(r, clock.Real{}, "ws-one")
 		if err != nil {
 			t.Fatal(err)
@@ -79,6 +80,8 @@ func TestRealIdleStop(t *testing.T) {
 func TestRealClaimIsExclusive(t *testing.T) {
 	x := realMachine(t)
 	r := x.m.(Real)
+	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
+	r.Clock = c
 	ok, err := r.Claim()
 	if !ok || err != nil {
 		t.Fatalf("first claim: %v, %v", ok, err)
@@ -86,10 +89,7 @@ func TestRealClaimIsExclusive(t *testing.T) {
 	if ok, err := r.Claim(); ok || err != nil {
 		t.Errorf("second claim: %v, %v; want held", ok, err)
 	}
-	old := time.Now().Add(-6 * time.Second)
-	if err := os.Chtimes(filepath.Join(r.Dir, "hub.starting"), old, old); err != nil {
-		t.Fatal(err)
-	}
+	c.Advance(6 * time.Second)
 	if ok, err := r.Claim(); !ok || err != nil {
 		t.Errorf("a stale claim: %v, %v; want taken", ok, err)
 	}

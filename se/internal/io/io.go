@@ -48,7 +48,8 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
-	// Remove removes the file; a missing file is no error. The same owners as Write.
+	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
+	// owners as Write.
 	Remove(path, by string) error
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
@@ -193,6 +194,19 @@ type Tag struct{ Name, ID string }
 type Result struct {
 	Exit           int
 	Stdout, Stderr string
+}
+
+// Process is this program as a process (C38, DEC-U63): its path and id, and the start of a program that outlives
+// it. The hub starts its daemon through it.
+type Process interface {
+	// Exe gives the path of this program.
+	Exe() (string, error)
+	// Pid gives the id of this process.
+	Pid() int
+	// Detached starts the program exe with args and env as its whole environment, with no standard streams, in a
+	// session of its own (on Windows through a starter that ends at once), so the end of its caller leaves it
+	// standing. It does not wait. A missing exe is an error.
+	Detached(exe string, args, env []string) error
 }
 
 // Programs (C38): one adapter per program behind it.

@@ -10,9 +10,9 @@ import (
 	"se/internal/checks/boundary"
 	"se/internal/checks/designinput"
 	"se/internal/checks/designoutput"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // idForm is the id rule K2: <rule>@<path>, then :<line> or #<part>; or <rule> alone.

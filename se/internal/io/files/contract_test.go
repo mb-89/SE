@@ -319,6 +319,26 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Errorf("Within through a link to the temp folder: false")
 		}
 	})
+	t.Run("remove: an empty folder goes; a folder with a file stays (PG1.1 vault, AT1.5)", func(t *testing.T) {
+		f, r := make(t)
+		dir := r.Temp + "/vault"
+		if err := f.Write(dir+"/a/b.md", []byte("x"), "pages"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Remove(dir+"/a", "pages"); err == nil {
+			t.Fatal("a folder with a file in it was removed")
+		}
+		for _, p := range []string{dir + "/a/b.md", dir + "/a", dir} {
+			if err := f.Remove(p, "pages"); err != nil {
+				t.Fatalf("remove %s: %v", p, err)
+			}
+		}
+		if _, err := f.List(r.Temp); !errors.Is(err, sio.ErrNotFound) {
+			if names, _ := f.List(r.Temp); len(names) != 0 {
+				t.Fatalf("left in the temp folder: %v", names)
+			}
+		}
+	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
 		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {
@@ -349,6 +369,34 @@ func TestReal(t *testing.T) {
 			t.Skip("no symbolic links here: " + err.Error())
 		}
 	})
+}
+
+// A private module makes folders that only the user opens and files that only the user reads (the hub's runtime
+// folder, AT1.5).
+func TestRealPrivateModes(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	if !ModesHold {
+		t.Skip("file modes do not guard files on this system")
+	}
+	dir := filepath.Join(t.TempDir(), "run")
+	f := Private(dir, map[string]string{"a.json": "hub", "b": "hub"})
+	if err := f.Write("a.json", []byte("{}"), "hub"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Head("b", "one", "hub"); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]os.FileMode{"": 0o700, "a.json": 0o600, "b": 0o600} {
+		st, err := os.Stat(filepath.Join(dir, name))
+		if err != nil || st.Mode().Perm() != want {
+			t.Errorf("%q: %v, %v; want mode %o", name, st.Mode().Perm(), err, want)
+		}
+	}
+	if err := f.Write("c", []byte("x"), "hub"); err == nil {
+		t.Error("a file nobody owns was written")
+	}
 }
 
 // The fake has folders too: a write where a folder is fails, as on the disk.

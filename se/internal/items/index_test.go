@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -24,6 +23,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
 	"se/internal/vc"
 )
 

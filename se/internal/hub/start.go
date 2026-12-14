@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -191,8 +190,9 @@ func noHub(st Standing, err error) *msg.Refusal {
 }
 
 // Dir is the runtime folder of the hub: SE_HUB_DIR, else $XDG_RUNTIME_DIR/se, else %LOCALAPPDATA%\se on
-// Windows, else the user cache folder's se/run, else the temporary folder's se/run.
-func Dir(env map[string]string, goos string, cache func() (string, error)) string {
+// Windows, else the user cache folder's se/run, else the temporary folder temp's se/run. A main gives cache and
+// temp (os.UserCacheDir, os.TempDir).
+func Dir(env map[string]string, goos string, cache func() (string, error), temp string) string {
 	if d := env[DirEnv]; d != "" {
 		return d
 	}
@@ -205,5 +205,5 @@ func Dir(env map[string]string, goos string, cache func() (string, error)) strin
 	if d, err := cache(); err == nil && d != "" {
 		return filepath.Join(d, "se", "run")
 	}
-	return filepath.Join(os.TempDir(), "se", "run")
+	return filepath.Join(temp, "se", "run")
 }

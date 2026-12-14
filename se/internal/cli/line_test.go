@@ -12,10 +12,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.

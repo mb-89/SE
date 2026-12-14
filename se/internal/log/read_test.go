@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/io/logfile"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 const readAsk = "request/the-overrides-since-the-last-retro.yaml"

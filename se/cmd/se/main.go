@@ -37,7 +37,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic()))
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -85,7 +85,7 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			return hub.OpenSE(nil, clock.Real{}, env, top, hub.Embedded(), hub.Options{Static: static})
 		}
-		m, err := hub.ForSE(env, runtime.GOOS)
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
 		if err != nil {
 			return nil, err
 		}
@@ -100,9 +100,19 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done); err != nil {
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors()); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		return 1
 	}
 	return 0
+}
+
+// hubDir is the hub's runtime folder on this machine.
+func hubDir(env map[string]string) string {
+	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// hubDoors are the real doors of the hub (DEC-U63).
+func hubDoors() hub.Doors {
+	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}
 }

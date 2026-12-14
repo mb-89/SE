@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // valeOut is what the taught vale writes for the example: one alert, exit 1 as the real vale gives with alerts.

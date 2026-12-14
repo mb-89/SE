@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 )
 
@@ -127,6 +128,10 @@ func TestBadSlugIsRefused(t *testing.T) {
 	}
 }
 
+// tempFiles is the real files door with the system's temp folder, where the tests put the style, the vault and
+// the page.
+func tempFiles() sio.Files { return files.Real{Rules: files.Rules{Temp: os.TempDir()}} }
+
 func styleDir(t *testing.T, files ...string) string {
 	t.Helper()
 	d := t.TempDir()
@@ -140,11 +145,11 @@ func styleDir(t *testing.T, files ...string) string {
 
 // T5: a folder without style.css or assets.json is refused; the refusal names the folder and the branch (F4).
 func TestStyleFolderIsChecked(t *testing.T) {
-	if err := CheckStyle(styleDir(t, "style.css", "assets.json")); err != nil {
+	if err := CheckStyle(tempFiles(), styleDir(t, "style.css", "assets.json")); err != nil {
 		t.Fatalf("a style folder is refused: %v", err)
 	}
 	for _, d := range []string{styleDir(t, "style.css"), styleDir(t, "assets.json"), filepath.Join(t.TempDir(), "none")} {
-		err := CheckStyle(d)
+		err := CheckStyle(tempFiles(), d)
 		if err == nil || !strings.Contains(err.Error(), d) || !strings.Contains(err.Error(), "claude/se-ui-provisional") {
 			t.Errorf("%s: got %v; want a refusal naming the folder and the branch", d, err)
 		}
@@ -168,6 +173,7 @@ func newRig(t *testing.T) *rig {
 	r := &rig{fake: programs.NewFake(), html: goodPage}
 	r.f = Frame{
 		Programs: func(env []string) Runner { r.env = env; return r.fake },
+		Files:    tempFiles(),
 		Clock:    clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		Style:    styleDir(t, "style.css", "assets.json"),
 		Temp:     t.TempDir(),

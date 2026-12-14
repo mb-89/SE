@@ -13,6 +13,8 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/testkit/cost"
 )
@@ -84,7 +86,8 @@ func newRealRig(t *testing.T) *realRig {
 		}
 	}
 	env := append(os.Environ(), hub.DirEnv+"="+run)
-	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env}
+	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
+		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hub.Embedded(), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)

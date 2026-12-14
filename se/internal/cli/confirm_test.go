@@ -8,8 +8,8 @@ import (
 
 	"se/internal/cli"
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.6: a reserved act from the shell runs only after a person's y at a prompt on a terminal.
