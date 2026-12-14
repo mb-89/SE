@@ -50,10 +50,8 @@ that name. Way D of the first kit is dead.
 
 ## Open, for this session
 
-1. Detail commands with a filter: `/se:status` for everything, `/se:status <letter>` for one kind (for example
-   `/se:status S`, only the specification issues). Neither exists. `se status` (the shell command, in
-   `se/internal/cli/line.go`) prints all seven counts in one line and takes no filter. The dashboard names both as
-   placeholders.
+1. Done in AB5.2 (`ch7/i2/packages/AB5.2.md`): `/se:status [filter]` and `se status [filter]`. The filter is
+   DEC-U5's language; one letter is short for `kind: <letter>`. The items behind a count wait for a contract change.
 2. Which command explains each count, if not `/se:status <letter>`.
 3. A modular status bar: a module attaches its own part (a count, a line) to the band, and an order decides where.
    The owner wants this later: today it runs, later it becomes modular.

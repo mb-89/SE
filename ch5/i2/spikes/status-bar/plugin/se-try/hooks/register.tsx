@@ -17,6 +17,8 @@ const status = atom({ plugin: 'se-try', key: 'status' } as const, null)
 const isOpen = atom({ plugin: 'se-try', key: 'isOpen' } as const, false)
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
+// The same words as `se status <letter>` (kinds() in se/internal/cli/line.go, AB5.2). `/se:status <letter>` lists
+// what is behind one count; `/se:status` gives all seven. Both are real commands (plugin/se/skills/status).
 const MEANING: Record<string, string> = {
   Q: 'items wait for you',
   N: 'open notes',

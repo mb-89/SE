@@ -18,10 +18,16 @@ commands:
     request: push/package
     replaces: [git push by the agent]
   - name: status
-    purpose: print the status summary
-    help: Prints the status summary that the status bar shows - the items that wait for you, the open notes, the specification issues, the open findings by severity, and what is in work.
+    purpose: print the status summary, or the counts and items a filter selects
+    help: "Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S."
     places:
-      shell: prints the status summary as one line
+      shell: prints the status summary as one line; with a filter, one line per count and item
+      session: shows the status summary, or the counts and items the filter selects
+    inputs:
+      - name: filter
+        type: text
+        help: "the counts to list - for example S, kind: S, or W or E"
+        positional: true
 parameters:
   - key: plan.deadline
     type: text
@@ -30,5 +36,5 @@ parameters:
 help:
   - topic: status bar
     kind: term
-    text: The status bar under the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+    text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
     see: [status]
