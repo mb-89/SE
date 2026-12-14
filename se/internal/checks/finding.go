@@ -1,6 +1,6 @@
 // finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
-// (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the level of a rule
-// from settings/effective, the shape of the 17 old rules, and the writer of findings/checks.
+// (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
+// of the 17 old rules, and the writer of findings/checks.
 package checks
 
 import (
@@ -122,26 +122,6 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 		out = append(out, s)
 	}
 	return out, nil
-}
-
-// Level gives the severity of a finding of rule in force: the value finding.<rule> of settings/effective, or
-// reported when no setting names the rule. false: the rule is off. The setting's warn is the severity warning.
-func Level(settings sio.Value, rule, reported string) (string, bool) {
-	for _, m := range settings.Messages {
-		s, ok := m.(*msg.Settings)
-		if !ok || s.Key != "finding."+rule {
-			continue
-		}
-		switch v := fmt.Sprint(s.Value); v {
-		case "off":
-			return "", false
-		case "warn":
-			return "warning", true
-		case "info", "warning", "error", "critical":
-			return v, true
-		}
-	}
-	return reported, true
 }
 
 // Publish writes fs as the value findings/checks. A finding out of the shape, or two with one id, are refused with

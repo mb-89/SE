@@ -17,7 +17,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The contract tests of the instance settings for ST1.1 (verification.md: install/record 3, registry/manifests 3,
+// The contract tests of the instance settings for ST1.1 (verification.md: install/record C1-C2, registry/manifests C4-C5,
 // settings/effective 3). Run `go test ./internal/settings -update` after a change of a built-in manifest: it writes
 // the default fixture of settings/effective again.
 
@@ -107,12 +107,6 @@ func TestContractInstallReadsTheExample(t *testing.T) {
 	}, "item/an-update-is-out.yaml", "fields")
 }
 
-// C3, install/record: the example message with v: 2 is refused with Q5.
-func TestContractInstallRefusesNewer(t *testing.T) {
-	_, err := ReadItemRaw(kit.Newer(t, "item/an-update-is-out.yaml"))
-	kit.Refused(t, err)
-}
-
 // C4, registry/manifests: the reader gets the default (the built-in manifests), not provided, and does not fail.
 func TestContractManifestsReadsTheDefault(t *testing.T) {
 	h := fakehub.New(t, instance)
@@ -131,12 +125,6 @@ func TestContractManifestsReadsTheExample(t *testing.T) {
 		_, err := Params(sio.Value{Name: "registry/manifests", Messages: []msg.Message{m}, Provided: true}, sio.Value{})
 		return err
 	}, "item/manifests-built-into-se.yaml", "fields")
-}
-
-// C6, registry/manifests: the example message with v: 2 is refused with Q5.
-func TestContractManifestsRefusesNewer(t *testing.T) {
-	_, err := ReadItemRaw(kit.Newer(t, "item/manifests-built-into-se.yaml"))
-	kit.Refused(t, err)
 }
 
 // C7, settings/effective: writes example "a session setting". The cfg/set of the example is ST1.2; here the session

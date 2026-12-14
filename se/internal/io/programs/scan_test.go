@@ -26,6 +26,8 @@ var doors = map[string]string{
 	"internal/hub/detach_windows.go": "the hub's detached start on Windows (HUB1.1 open 2)",
 	"internal/io/osdoor/real.go": "the OS door owns the package manager and the system name (C44); open: move " +
 		"its starts to PR1",
+	"internal/testkit/cost/cost.go": "the test kit counts instructions: it runs the test binary, or a program, " +
+		"under Valgrind (DEC-U38); only tests use it",
 }
 
 // starts gives why a Go file starts a process, or "": it imports os/exec, or it calls os.StartProcess,

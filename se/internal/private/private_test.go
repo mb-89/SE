@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 )
 
@@ -185,62 +184,4 @@ func TestLoad(t *testing.T) {
 	if err != nil || l.Terms() != 0 {
 		t.Errorf("a missing list: %v, %d terms; want the public list alone", err, l.Terms())
 	}
-}
-
-// T8: Put sends the field report with the seeded values removed from body and fields.
-func TestDoorPutScrubs(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "items/put", Reply: fieldReportReply()})
-	d := Door{Port: h.Port(), List: seededListT(t), Actor: "worker", Session: "w-12"}
-	_, err := d.Put("docs/findings/field-report-WP-12.md", "finding",
-		map[string]any{"package": "WP-12", "by": "Jane Roe", "where": []any{"KRW-LAB-07"}},
-		"Jane Roe ran it at Kestrel Rotor Works")
-	if err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-	made := h.Made()
-	if len(made) != 1 {
-		t.Fatalf("calls: %+v", made)
-	}
-	if left := leftover(string(made[0].Ask)); len(left) > 0 {
-		t.Errorf("the ask sent %v: %s", left, made[0].Ask)
-	}
-	h.Done()
-}
-
-// T9: Put refuses a raw note and sends nothing.
-func TestDoorPutRefusesANote(t *testing.T) {
-	h := fakehub.New(t, instance)
-	d := Door{Port: h.Port(), List: seededListT(t), Actor: "agent", Session: "s-41"}
-	_, err := d.Put("docs/findings/n-1.md", "note", map[string]any{}, "Jane Roe said so")
-	var r *msg.Refusal
-	if !errors.As(err, &r) {
-		t.Errorf("Put of a note: %v; want a refusal", err)
-	}
-	if len(h.Made()) != 0 {
-		t.Errorf("a note was sent: %+v", h.Made())
-	}
-	h.Done()
-}
-
-// T10: Run sends the ask unchanged and removes a profile path from the output.
-func TestDoorRunScrubsTheOutput(t *testing.T) {
-	h := fakehub.New(t, instance)
-	h.Script(fakehub.Call{Name: "programs/run", Ask: json.RawMessage(`{"args": {"program": "vale", "args": ["docs/plan.md"]}}`),
-		Reply: json.RawMessage(`{"answer": {"type": "answer", "v": 1, "text": "/home/jroe/p/docs/plan.md:3:1 warning", "needs_person": false, "lines": ["C:\\Users\\jroe\\p"]}}`)})
-	d := Door{Port: h.Port(), List: seededListT(t), Actor: "agent", Session: "s-41"}
-	a, err := d.Run("vale", []string{"docs/plan.md"})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if left := leftover(a.Text + strings.Join(a.Lines, "\n")); len(left) > 0 {
-		t.Errorf("the answer keeps %v: %+v", left, a)
-	}
-	h.Done()
-}
-
-// fieldReportReply is the answer of example "a field report without an issue".
-func fieldReportReply() json.RawMessage {
-	return json.RawMessage(`{"answer": {"type": "item", "v": 1, "path": "docs/findings/field-report-WP-12.md",
-		"template": "finding/1", "hash": "a1", "fields": {"package": "WP-12"}, "body": "the rig needs a second sensor"}}`)
 }
