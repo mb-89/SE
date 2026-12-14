@@ -10,11 +10,11 @@ document type: Field report
 - [[obs-run|obs, obs-html and the style]]
 - [[direction|UI direction for SE's pages]]
 
-> [!bluf]
-> A success. 43 SE packages were built and merged in one night with no person; all were green, with no round of
-> fixes. About 75 % (32 of 43) need no follow-up; 11 carry test defects, which a cleanup session removes now. The
-> main lesson: build the guardrails before the work they guard. Three things wait for the person (Handover).
-
 The person asked for an autonomous night run: boilerplate packages built with no person in the loop, a reduced
 process run on obs and obs-html, then a retro, a field report and a handover. Everything in it is provisional.
 The person checks it and accepts or drops each branch as a whole.
+
+> [!bluf]
+> Not yet good enough. All 43 SE packages work and were merged with no person, but only 75 % (32 of 43) need no
+> follow-up; the target is over 90 %. The 11 others carry test defects that guards would have caught, and those
+> guards were not built first. A cleanup session removes the defects now; the next night builds its guards first.

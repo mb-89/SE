@@ -4,7 +4,7 @@ title: Handover
 # Handover
 
 > [!bluf]
-> Three things wait for you: allow one push (the obs push rule), decide who hosts the
+> Two things wait for you: decide who hosts the
 > long-lived responders, and settle IT1.5 and IT1.2. Everything else is decided or in hand: a cleanup session removes
 > the night's test defects, and a script prunes 62 of the 89 branches of mb-89/SE when you run it.
 
@@ -17,11 +17,9 @@ is open.
 
 ## Check these first
 
-1. **One push waits for you.** The obs push rule, in the integrator's session.
-   - The change: a cloud session pushes its own `claude/*` branch with plain `git push`, and the public check runs
-     before the merge into `main`.
-   - Why: the rule now in obs names a tool a cloud session cannot run, so obs pushes stop at each session's check.
-   - Done: the style's O7 values are pushed (`f272fef`); the style needs a release before pages use them.
+1. **Pushes: none wait.** The obs push rule is on the provisional branches of obs (`95cb7c9`) and obs-html
+   (`dd2f58d`): a cloud session pushes its own `claude/*` branch with plain `git push`, and the public check runs
+   before the merge into `main`. The style's O7 values are pushed (`f272fef`); the style needs a release.
 2. **Who hosts the long-lived responders and values.** Six packages raised it (HUB1.2, HUB1.3, LOG1.1, IT1.1,
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the

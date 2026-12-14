@@ -4,9 +4,9 @@ title: Retro
 # Retro
 
 > [!bluf]
-> The night was a success, and its main lesson is to build the guardrails before the work they guard. 32 of 43
-> packages need no follow-up. 11 carry test defects that the planned guards (the can-fail runner AT1.1, a time
-> guard) would have caught, but those guards were not in the night's cut. Five changes follow.
+> The night fell short of its target: 75 % of the packages need no follow-up, and we want over 90 %. The main
+> lesson is to build the guardrails before the work they guard. By our reading, the time guard, the can-fail
+> runner (AT1.1) and step 5 would have caught all 11 defects before the merge. Five changes follow.
 
 ## What went badly, and what we change
 
