@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SE cockpit</title>
+<!--
+  SE cockpit (package CP1). One file, no install, no data of its own.
+  It reads the work packages from GitHub issues and writes the person's answers back.
+  The issue protocol is in ch7/i2/packages/CP1.md, "Issue protocol".
+-->
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --panel: #f6f8fa;
+  --accent: #0969da; --ok: #1a7f37; --warn: #9a6700; --bad: #d1242f; --wait: #8250df;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --panel: #151b23;
+    --accent: #4493f8; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --wait: #ab7df8;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+header h1 { font-size: 17px; margin: 0; }
+header .where { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header .spacer { flex: 1; }
+#status { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+#status[data-state="live"] { background: var(--ok); }
+#status[data-state="paused"], #status[data-state="offline"] { background: var(--warn); }
+#status[data-state="error"] { background: var(--bad); }
+#menu { position: relative; }
+#menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+#menu > summary::-webkit-details-marker { display: none; }
+#menu .menu-body { position: absolute; right: 0; top: 110%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+#menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); padding: 6px 8px; border-radius: 4px; font: inherit; cursor: pointer; }
+#menu button:hover { background: var(--panel); }
+#menu .info { color: var(--muted); font-size: 13px; padding: 6px 8px; border-top: 1px solid var(--line); margin-top: 4px; }
+main { max-width: 980px; margin: 0 auto; padding: 12px 16px 40px; }
+#banner:not(:empty) { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; background: var(--panel); }
+details.queue { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; }
+details.queue > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 16px; }
+details.queue .count { display: inline-block; min-width: 1.8em; text-align: center; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+details.queue[data-queue="waiting"] .count { color: var(--wait); border-color: var(--wait); }
+details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
+.items { border-top: 1px solid var(--line); }
+.items:empty::after { content: "Nothing here."; display: block; padding: 10px 14px; color: var(--muted); }
+details.item { border-bottom: 1px solid var(--line); }
+details.item:last-child { border-bottom: 0; }
+details.item > summary { cursor: pointer; padding: 8px 14px; display: flex; gap: 10px; align-items: baseline; }
+details.item > summary { list-style: none; }
+details.item > summary::-webkit-details-marker { display: none; }
+details.item > summary::before { content: '\25B8'; color: var(--muted); }
+details.item[open] > summary::before { content: '\25BE'; }
+details.item .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+details.item .title { flex: 1; }
+details.item .tag { font-size: 12px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.panel { padding: 4px 14px 14px 40px; }
+.summary { border-left: 3px solid var(--wait); padding: 2px 12px; background: var(--panel); border-radius: 4px; }
+.summary h1, .summary h2, .summary h3, .summary h4 { font-size: 15px; }
+.summary .none { color: var(--bad); }
+.panel a.full { display: inline-block; margin: 8px 0; color: var(--accent); }
+.answer-text { width: 100%; min-height: 70px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.buttons button, dialog button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.buttons button[data-act="bless"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+.buttons button[data-act="send-back"] { border-color: var(--bad); color: var(--bad); }
+.buttons button:disabled { opacity: .5; cursor: not-allowed; }
+.msg:not(:empty) { margin-top: 8px; color: var(--bad); }
+.msg.ok { color: var(--ok); }
+.meta { color: var(--muted); }
+#footer { color: var(--muted); font-size: 14px; margin-top: 18px; }
+#problems { margin: 6px 0 0; padding-left: 20px; color: var(--bad); }
+dialog { max-width: 680px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); padding: 18px 22px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin-top: 0; font-size: 19px; }
+dialog ol li { margin: 4px 0; }
+dialog label { display: block; margin: 10px 0 2px; font-weight: 600; }
+dialog input, dialog select { width: 100%; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+dialog .err:not(:empty) { color: var(--bad); margin: 8px 0; }
+code { font-size: 90%; background: var(--panel); padding: 0 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="status" data-state="idle" data-polls="0" title="Connection"></span>
+  <h1>SE cockpit</h1>
+  <span class="where" id="where"></span>
+  <span class="spacer"></span>
+  <details id="menu">
+    <summary>Menu</summary>
+    <div class="menu-body">
+      <button type="button" data-action="help">Help: set up the token</button>
+      <button type="button" data-action="settings">Settings</button>
+      <button type="button" data-action="refresh">Read everything again</button>
+      <button type="button" data-action="forget">Forget token</button>
+      <div class="info" id="info"></div>
+    </div>
+  </details>
+</header>
+<main>
+  <div id="banner" role="status"></div>
+  <div id="queues"></div>
+  <div id="footer" data-done="0" data-blocked="0"><span id="footer-text"></span><ul id="problems"></ul></div>
+</main>
+
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Set up the GitHub token</h2>
+  <p class="err" id="help-err"></p>
+  <p>The cockpit talks only to GitHub. It needs a token that lets it read and write the issues of one repository.
+     You make the token once. It takes about two minutes.</p>
+  <ol>
+    <li>On GitHub, open <b>Settings</b>, then <b>Developer settings</b>, then <b>Personal access tokens</b>, then
+        <b>Fine-grained tokens</b>. Or open
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
+    <li>Click <b>Generate new token</b>. Give it a name, for example <code>SE cockpit</code>.</li>
+    <li>Set an <b>Expiration</b>. 30 or 90 days is good. A short time limits the harm if the token leaks.</li>
+    <li><b>Resource owner:</b> the owner of the project repository.</li>
+    <li><b>Repository access:</b> choose <b>Only select repositories</b>, then choose the project repository. Choose no other.</li>
+    <li><b>Permissions</b>, under <b>Repository permissions</b>: set <b>Issues</b> to <b>Read and write</b>.
+        <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. Give no other permission.</li>
+    <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
+    <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
+  </ol>
+  <p><b>Where the token is kept.</b> In this browser's local storage, on this computer only, under the key
+     <code>se-cockpit.token</code>. It is never in this file. The page sends it only to <code>api.github.com</code>.
+     Note: other HTML files that you open from disk in this browser can read the same storage.
+     Open only files you trust in this browser, or use a token with a short expiration.</p>
+  <p><b>How to remove it.</b> In the menu, click <b>Forget token</b>; that removes it from this browser.
+     To make it useless everywhere, <b>Revoke</b> it on GitHub:
+     <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens</a>,
+     open the token, click <b>Revoke</b>.</p>
+  <p><b>Only you answer.</b> The page writes your answers with your token. It refuses to write when the token
+     belongs to another GitHub user than the person in the settings.</p>
+  <form id="help-form" method="dialog">
+    <label for="f-repo">Repository (owner/name)</label>
+    <input id="f-repo" autocomplete="off" spellcheck="false" placeholder="owner/name">
+    <label for="f-token">Token</label>
+    <input id="f-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+    <div class="row">
+      <button type="button" data-action="close">Close</button>
+      <button type="button" id="f-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Settings</h2>
+  <p class="meta">Kept in this browser's local storage. The token is set in the help.</p>
+  <label for="s-repo">Repository (owner/name)</label>
+  <input id="s-repo" autocomplete="off" spellcheck="false">
+  <label for="s-person">The person's GitHub login (only this login may answer)</label>
+  <input id="s-person" autocomplete="off" spellcheck="false">
+  <label for="s-iter">Iteration</label>
+  <select id="s-iter"></select>
+  <label for="s-interval">Poll every (seconds, at least 2)</label>
+  <input id="s-interval" type="number" min="2" step="1">
+  <div class="row">
+    <button type="button" data-action="close">Close</button>
+    <button type="button" id="s-save">Save</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+(function () {
+  // ---------- Settings and storage ----------
+  const KEY = { token: 'se-cockpit.token', repo: 'se-cockpit.repo', person: 'se-cockpit.person', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store(k, v) { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+
+  const DEFAULT_API = 'https://api.github.com';
+  const PACKAGE = 'se:package';
+  const STATES = ['se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted'];
+  const ANSWERED = { 'se:input-blessed': ['input', ['bless', 'bless-with-changes']], 'se:sent-back': [null, ['send-back']], 'se:accepted': ['output', ['bless', 'bless-with-changes']] };
+  const AFTER = { input: { 'bless': 'se:input-blessed', 'bless-with-changes': 'se:input-blessed', 'send-back': 'se:sent-back' },
+                  output: { 'bless': 'se:accepted', 'bless-with-changes': 'se:accepted', 'send-back': 'se:sent-back' } };
+
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let api = DEFAULT_API;
+  let apiRefused = false;
+  let pollFloorMs = 2000;
+  if (hash.has('api')) {
+    let ok = false;
+    try { const u = new URL(hash.get('api')); ok = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') && u.pathname === '/'; } catch (e) { ok = false; }
+    if (ok) { api = hash.get('api').replace(/\/$/, ''); pollFloorMs = 100; } else { apiRefused = true; }
+  }
+  function pollMs() {
+    if (pollFloorMs < 2000 && hash.has('poll')) return Math.max(pollFloorMs, Number(hash.get('poll')) || 5000);
+    const s = Number(load(KEY.interval)) || 5;
+    return Math.max(2, s) * 1000;
+  }
+
+  // ---------- Elements ----------
+  const $ = (s, r) => (r || document).querySelector(s);
+  const el = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    for (const c of kids) if (c != null) e.append(c);
+    return e;
+  };
+  const statusEl = $('#status');
+  const banner = $('#banner');
+  const QUEUES = [
+    { id: 'waiting', name: 'Waiting for you', lead: 'Design inputs to bless and outputs to accept, in plan order.' },
+    { id: 'working', name: 'Being worked on', lead: 'Packages an agent holds now.' },
+    { id: 'buffer', name: 'Buffer', lead: '' },
+  ];
+  // Three collapsible queues.
+  const qEls = {};
+  for (const q of QUEUES) {
+    const d = el('details', { class: 'queue', 'data-queue': q.id });
+    d.open = true;
+    d.append(el('summary', {}, q.name, el('span', { class: 'count', text: '0' })), el('p', { class: 'lead', text: q.lead }), el('div', { class: 'items' }));
+    $('#queues').append(d);
+    qEls[q.id] = d;
+  }
+
+  // ---------- State ----------
+  const issues = new Map();        // number -> issue JSON from the list
+  const itemEls = new Map();       // number -> <details>
+  const opened = new Map();        // number -> {etag, issue} of the copy the person reads
+  const proof = new Map();         // number -> {ok, why, etag, updated}
+  const ownProblem = new Map();    // number -> text (own write not proven)
+  const pendingLabels = [];        // label changes to retry
+  let me = null;                   // token user
+  let headEtag = null;
+  let lastSeen = null;
+  let polls = 0;
+  let timer = null;
+  let pausedUntil = 0;
+  let running = false;
+  let rate = { used: null, limit: null };
+
+  class HttpError extends Error { constructor(status, msg, headers) { super(msg); this.status = status; this.headers = headers; } }
+
+  // One GitHub call. ETags are kept by the caller; the browser cache is bypassed.
+  async function gh(path, o = {}) {
+    if (apiRefused) throw new HttpError(0, 'API address refused');
+    const token = load(KEY.token);
+    const headers = { 'Accept': o.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + token };
+    if (o.etag) headers['If-None-Match'] = o.etag;
+    if (o.body !== undefined) headers['Content-Type'] = 'application/json';
+    let r;
+    try {
+      r = await fetch(api + path, { method: o.method || 'GET', headers, body: o.body !== undefined ? JSON.stringify(o.body) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    } catch (e) { throw new HttpError(-1, 'network: ' + e.message); }
+    const used = r.headers.get('X-RateLimit-Used');
+    if (used != null) rate = { used: Number(used), limit: Number(r.headers.get('X-RateLimit-Limit')), reset: Number(r.headers.get('X-RateLimit-Reset')) };
+    if (r.status === 304) return { status: 304, etag: r.headers.get('ETag') || o.etag };
+    if (!r.ok) {
+      let msg = r.statusText;
+      try { msg = (await r.json()).message || msg; } catch (e) { /* no body */ }
+      throw new HttpError(r.status, msg, r.headers);
+    }
+    const data = r.status === 204 ? null : await r.json();
+    return { status: r.status, etag: r.headers.get('ETag'), data, link: r.headers.get('Link') };
+  }
+  function nextLink(link) { const m = /<([^>]+)>;\s*rel="next"/.exec(link || ''); if (!m) return null; const u = new URL(m[1]); return u.pathname + u.search; }
+  async function ghAll(path, accept) {
+    const out = [];
+    let p = path;
+    while (p) { const r = await gh(p, { accept }); out.push(...r.data); p = nextLink(r.link); }
+    return out;
+  }
+  function repoPath() { return '/repos/' + load(KEY.repo).split('/').map(encodeURIComponent).join('/'); }
+
+  // ---------- Classification ----------
+  const labelsOf = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
+  function stateOf(i) { const s = labelsOf(i).filter((l) => STATES.includes(l)); return s; }
+  function iterations() {
+    const set = new Set();
+    for (const i of issues.values()) for (const l of labelsOf(i)) { const m = /^se:iter-(\d+)$/.exec(l); if (m) set.add(Number(m[1])); }
+    return [...set].sort((a, b) => a - b);
+  }
+  function currentIter() {
+    const s = load(KEY.iter);
+    if (s === 'all') return null;
+    if (s && /^\d+$/.test(s)) return Number(s);
+    const its = iterations();
+    return its.length ? its[its.length - 1] : null;
+  }
+  function inIter(i, it) { return it == null || labelsOf(i).includes('se:iter-' + it); }
+  function classify(i) {
+    if (i.state === 'closed') return { q: 'done' };
+    const s = stateOf(i);
+    if (s.length > 1) return { q: 'problem', why: 'two state labels: ' + s.join(', ') };
+    const st = s[0] || null;
+    if (ownProblem.has(i.number)) return { q: 'problem', why: ownProblem.get(i.number), keep: st === 'se:wait-input' || st === 'se:wait-output' ? 'waiting' : null, st };
+    if (st === 'se:wait-input' || st === 'se:wait-output') return { q: 'waiting', st };
+    if (st === 'se:design' || st === 'se:build') return { q: 'working', st };
+    if (ANSWERED[st]) {
+      const p = proof.get(i.number);
+      if (!p || !p.ok) return { q: 'problem', why: 'answer not proven' + (p && p.why ? ' (' + p.why + ')' : '') };
+      return st === 'se:accepted' ? { q: 'done' } : { q: 'buffer', st };
+    }
+    const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
+    return blocked > 0 ? { q: 'blocked' } : { q: 'buffer', st: null };
+  }
+  const STATE_WORDS = { 'se:design': 'designing', 'se:wait-input': 'design input', 'se:input-blessed': 'input blessed', 'se:build': 'building', 'se:wait-output': 'output', 'se:sent-back': 'sent back', null: 'ready' };
+
+  // ---------- Proof of a person (D14) ----------
+  function parseAnswer(body) {
+    const m = /^<!-- se:answer (\{.*?\}) -->/.exec(body || '');
+    if (!m) return null;
+    try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
+  }
+  function judge(comment, st) {
+    const person = load(KEY.person);
+    if (!comment) return { ok: false, why: 'no answer' };
+    const a = parseAnswer(comment.body);
+    if (!a || a.bad || a.v !== 1) return { ok: false, why: 'unreadable answer' };
+    if (!comment.user || comment.user.login !== person) return { ok: false, why: 'written by ' + (comment.user ? comment.user.login : 'unknown') };
+    if (comment.performed_via_github_app != null) return { ok: false, why: 'written through an app' };
+    const rule = ANSWERED[st];
+    if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'answer does not match the state' };
+    return { ok: true };
+  }
+  async function checkProofs(force) {
+    for (const i of issues.values()) {
+      const s = stateOf(i);
+      if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i.number); continue; }
+      const old = proof.get(i.number);
+      if (old && old.updated === i.updated_at && !force) continue;
+      const base = repoPath() + '/issues/' + i.number + '/comments?per_page=100';
+      let r = await gh(base, { etag: old && old.etag });
+      let comments;
+      if (r.status === 304) { comments = old.comments; } else {
+        comments = r.data;
+        const m = /<([^>]+)>;\s*rel="last"/.exec(r.link || '');
+        if (m) { const u = new URL(m[1]); const r2 = await gh(u.pathname + u.search); comments = comments.concat(r2.data); }
+      }
+      const answers = comments.filter((c) => parseAnswer(c.body));
+      const j = judge(answers[answers.length - 1], s[0]);
+      proof.set(i.number, { ok: j.ok, why: j.why, etag: r.etag, updated: i.updated_at, comments });
+    }
+  }
+
+  // ---------- Reading and polling (D4) ----------
+  function merge(list) {
+    for (const i of list) {
+      if (i.pull_request) continue;
+      if (!lastSeen || i.updated_at > lastSeen) lastSeen = i.updated_at;
+      issues.set(i.number, i);
+    }
+  }
+  const HEAD = () => repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=desc&per_page=1';
+  async function fullRead() {
+    issues.clear(); proof.clear(); lastSeen = null; headEtag = null;
+    // All states: the closed packages give the done count. A start costs one point per 100 packages.
+    const all = await ghAll(repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&per_page=100', 'application/vnd.github.full+json');
+    merge(all);
+    const h = await gh(HEAD());
+    headEtag = h.etag;
+    if (h.data && h.data[0] && (!lastSeen || h.data[0].updated_at > lastSeen)) await sinceRead();
+    await checkProofs(true);
+  }
+  async function sinceRead() {
+    const changed = await ghAll(repoPath() + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=asc&per_page=100&since=' + encodeURIComponent(lastSeen || '1970-01-01T00:00:00Z'), 'application/vnd.github.full+json');
+    merge(changed);
+  }
+  async function poll() {
+    timer = null;
+    if (running) return schedule();
+    if (Date.now() < pausedUntil) return schedule(pausedUntil - Date.now());
+    running = true;
+    try {
+      await retryLabels();
+      const h = await gh(HEAD(), { etag: headEtag });
+      polls += 1;
+      statusEl.dataset.polls = String(polls);
+      statusEl.dataset.lastStatus = String(h.status);
+      if (h.status !== 304) {
+        headEtag = h.etag;
+        await sinceRead();
+        await checkProofs(false);
+        render();
+      }
+      setLive();
+    } catch (e) { handleError(e); }
+    finally { running = false; }
+    schedule();
+  }
+  function schedule(ms) { if (timer) clearTimeout(timer); if (!apiRefused) timer = setTimeout(poll, ms != null ? ms : pollMs()); }
+  function setLive() {
+    if (banner.dataset.kind === 'paused' || banner.dataset.kind === 'offline') setBanner('');
+    statusEl.dataset.state = 'live';
+    info();
+  }
+  function setBanner(text, kind) { banner.textContent = text; banner.dataset.kind = kind || ''; }
+  function handleError(e) {
+    if (e.status === 401) { statusEl.dataset.state = 'error'; stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.'); return; }
+    if (e.status === 403 || e.status === 429) {
+      const h = e.headers;
+      let wait = 60;
+      const ra = h && h.get('Retry-After');
+      if (ra) wait = Number(ra) || 60;
+      else if (h && h.get('X-RateLimit-Remaining') === '0') wait = Math.max(1, Number(h.get('X-RateLimit-Reset')) - Math.floor(Date.now() / 1000));
+      if (h && (ra || h.get('X-RateLimit-Remaining') === '0')) {
+        pausedUntil = Date.now() + wait * 1000;
+        statusEl.dataset.state = 'paused';
+        setBanner('GitHub asked the page to wait. Polling is paused for ' + wait + ' s (' + e.message + ').', 'paused');
+        return;
+      }
+      statusEl.dataset.state = 'error';
+      setBanner('GitHub refused the request (403): ' + e.message + '. Check the token\'s permissions in the help.', 'error');
+      return;
+    }
+    if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Repository not found, or the token cannot see it: ' + load(KEY.repo) + '.', 'error'); return; }
+    if (e.status === -1) { statusEl.dataset.state = 'offline'; setBanner('No connection to GitHub. The page tries again.', 'offline'); return; }
+    statusEl.dataset.state = 'error';
+    setBanner('GitHub answered ' + e.status + ': ' + e.message, 'error');
+  }
+  function stop() { if (timer) clearTimeout(timer); timer = null; }
+  function info() {
+    const parts = [];
+    if (me) parts.push('Token user: ' + me);
+    parts.push('Polls: ' + polls + ', every ' + pollMs() / 1000 + ' s');
+    if (rate.used != null) parts.push('Rate used: ' + rate.used + ' of ' + rate.limit);
+    $('#info').textContent = parts.join(' · ');
+  }
+
+  // ---------- Rendering ----------
+  function itemEl(i) {
+    let d = itemEls.get(i.number);
+    if (!d) {
+      d = el('details', { class: 'item', 'data-item': String(i.number) });
+      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'tag' })), el('div', { class: 'panel' }));
+      d.addEventListener('toggle', () => { if (d.open) openPanel(Number(d.dataset.item)); });
+      itemEls.set(i.number, d);
+    }
+    $('.num', d).textContent = '#' + i.number;
+    $('.title', d).textContent = i.title;
+    return d;
+  }
+  function render() {
+    const it = currentIter();
+    $('#where').textContent = (load(KEY.repo) || '') + (it != null ? ' · iteration ' + it : ' · all iterations');
+    const buckets = { waiting: [], working: [], buffer: [] };
+    let done = 0, blocked = 0;
+    const problems = [];
+    const nums = [...issues.keys()].sort((a, b) => a - b);
+    for (const n of nums) {
+      const i = issues.get(n);
+      if (!inIter(i, it)) continue;
+      const c = classify(i);
+      if (c.q === 'done') done += 1;
+      else if (c.q === 'blocked') blocked += 1;
+      else if (c.q === 'problem') { problems.push([n, c.why]); if (c.keep) buckets[c.keep].push([i, c]); }
+      else buckets[c.q].push([i, c]);
+    }
+    const shown = new Set();
+    for (const q of QUEUES) {
+      const box = $('.items', qEls[q.id]);
+      const list = buckets[q.id];
+      list.forEach(([i, c], idx) => {
+        const d = itemEl(i);
+        let tag = STATE_WORDS[c.st] || '';
+        if (q.id === 'working' && i.assignee) tag += ' · ' + i.assignee.login;
+        $('.tag', d).textContent = tag;
+        d.dataset.state = c.st || '';
+        if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
+        shown.add(i.number);
+        if (d.open && q.id !== 'waiting') fillInfo(i, d);
+      });
+      while (box.children.length > list.length) box.lastChild.remove();
+      $('.count', qEls[q.id]).textContent = String(list.length);
+    }
+    for (const [n, d] of itemEls) if (!shown.has(n)) { d.remove(); itemEls.delete(n); opened.delete(n); }
+    const nb = buckets.buffer.length;
+    $('.lead', qEls.buffer).textContent = nb === 0 ? 'The agents have no work they can do without you.'
+      : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.';
+    const foot = $('#footer');
+    foot.dataset.done = String(done);
+    foot.dataset.blocked = String(blocked);
+    $('#footer-text').textContent = 'Done: ' + done + ' · Blocked: ' + blocked + (problems.length ? ' · Problems: ' + problems.length : '');
+    const pl = $('#problems');
+    pl.textContent = '';
+    for (const [n, why] of problems) {
+      const iss = issues.get(n);
+      const li = el('li', { 'data-problem-item': String(n) }, el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + n }), ' ' + iss.title + ': ' + why);
+      pl.append(li);
+    }
+    document.body.dataset.ready = '1';
+    info();
+  }
+  function fillInfo(i, d) {
+    const p = $('.panel', d);
+    p.textContent = '';
+    p.append(el('p', { class: 'meta', text: 'State: ' + (STATE_WORDS[stateOf(i)[0] || null] || 'ready') + (i.assignee ? ' · held by ' + i.assignee.login : '') + ' · last change ' + new Date(i.updated_at).toLocaleString() }),
+      el('a', { class: 'full', href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the issue on GitHub' }));
+    p.dataset.loaded = '1';
+  }
+
+  // ---------- Sanitizer (D5) ----------
+  const KEEP = new Set(['P', 'BR', 'HR', 'UL', 'OL', 'LI', 'STRONG', 'B', 'EM', 'I', 'CODE', 'PRE', 'BLOCKQUOTE', 'A', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD', 'DEL', 'S', 'SUP', 'SUB', 'DIV', 'SPAN', 'KBD', 'DL', 'DT', 'DD']);
+  const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'TEMPLATE', 'LINK', 'META', 'BASE', 'NOSCRIPT', 'VIDEO', 'AUDIO', 'SOURCE', 'IMG', 'PICTURE', 'CANVAS', 'FRAME', 'FRAMESET']);
+  function clean(node) {
+    const frag = document.createDocumentFragment();
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) { frag.append(document.createTextNode(c.nodeValue)); continue; }
+      if (c.nodeType !== 1) continue;
+      const t = c.tagName.toUpperCase();
+      if (DROP.has(t)) { if (t === 'IMG' && c.getAttribute('alt')) frag.append(document.createTextNode('[' + c.getAttribute('alt') + ']')); continue; }
+      if (!KEEP.has(t)) { frag.append(clean(c)); continue; }
+      const e = document.createElement(t.toLowerCase());
+      if (t === 'A') {
+        const href = c.getAttribute('href') || '';
+        if (/^https:\/\//i.test(href)) { e.setAttribute('href', href); e.setAttribute('target', '_blank'); e.setAttribute('rel', 'noopener noreferrer'); }
+      }
+      e.append(clean(c));
+      frag.append(e);
+    }
+    return frag;
+  }
+
+  // ---------- Summary extraction (D6) ----------
+  function headingOf(n) {
+    if (n.nodeType !== 1) return null;
+    let h = /^H[1-6]$/.test(n.tagName) ? n : null;
+    if (!h && n.classList.contains('markdown-heading')) h = n.querySelector('h1,h2,h3,h4,h5,h6');
+    return h ? { level: Number(h.tagName[1]), text: h.textContent.trim().replace(/:$/, '').toLowerCase() } : null;
+  }
+  function extractSummary(bodyHtml, tab) {
+    const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
+    const nodes = [...doc.getElementById('r').childNodes].filter((n) => n.nodeType === 1);
+    let outputAt = -1, outputLevel = 0;
+    for (let k = 0; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.text === 'output') { outputAt = k; outputLevel = h.level; break; } }
+    let from = tab === 'output' ? outputAt + 1 : 0;
+    let to = tab === 'output' ? nodes.length : (outputAt < 0 ? nodes.length : outputAt);
+    if (tab === 'output' && outputAt < 0) return null;
+    if (tab === 'output') {
+      for (let k = from; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.level <= outputLevel) { to = k; break; } }
+    }
+    for (let k = from; k < to; k++) {
+      const h = headingOf(nodes[k]);
+      if (h && h.text === 'for the person') {
+        const box = doc.createElement('div');
+        for (let j = k + 1; j < to; j++) { const h2 = headingOf(nodes[j]); if (h2 && h2.level <= h.level) break; box.append(nodes[j].cloneNode(true)); }
+        return box;
+      }
+      if (!h && nodes[k].tagName === 'P' && /^for the person:/i.test(nodes[k].textContent.trim())) {
+        const box = doc.createElement('div');
+        const p = nodes[k].cloneNode(true);
+        box.append(p);
+        if (nodes[k + 1] && /^(UL|OL)$/.test(nodes[k + 1].tagName)) box.append(nodes[k + 1].cloneNode(true));
+        return box;
+      }
+    }
+    return null;
+  }
+
+  // ---------- The waiting item ----------
+  function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
+  function writeBlock() {
+    const person = load(KEY.person);
+    if (!me) return 'The token user is not known yet.';
+    if (!person) return 'No person is set in the settings.';
+    if (me !== person) return 'This token belongs to ' + me + ', not to the person ' + person + '. Answers are blocked.';
+    return null;
+  }
+  async function openPanel(n) {
+    const d = itemEls.get(n);
+    const i = issues.get(n);
+    if (!d || !i) return;
+    if (!d.parentElement || d.parentElement.parentElement !== qEls.waiting) { fillInfo(i, d); return; }
+    const p = $('.panel', d);
+    if (p.dataset.loaded === '1' && opened.has(n)) return;
+    p.textContent = 'Loading…';
+    try {
+      const r = await gh(repoPath() + '/issues/' + n, { accept: 'application/vnd.github.full+json' });
+      opened.set(n, { etag: r.etag, issue: r.data });
+      drawPanel(n);
+    } catch (e) { p.textContent = 'Could not read the issue: ' + e.message; handleError(e); }
+  }
+  function drawPanel(n, note) {
+    const d = itemEls.get(n);
+    const o = opened.get(n);
+    if (!d || !o) return;
+    const p = $('.panel', d);
+    const keepText = $('.answer-text', p) ? $('.answer-text', p).value : '';
+    const tab = tabOf(o.issue);
+    const word = tab === 'output' ? 'Accept' : 'Bless';
+    p.textContent = '';
+    const sum = el('div', { class: 'summary' });
+    const box = extractSummary(o.issue.body_html, tab);
+    if (box) sum.append(clean(box));
+    else sum.append(el('p', { class: 'none', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
+    const ta = el('textarea', { class: 'answer-text', placeholder: 'Your changes, or why you send it back. Not needed for a plain ' + word + '.' });
+    ta.value = keepText;
+    const msg = el('div', { class: 'msg' });
+    const buttons = el('div', { class: 'buttons' });
+    const acts = box ? [['bless', word], ['bless-with-changes', word + ' with changes'], ['send-back', 'Send back']] : [['send-back', 'Send back']];
+    const block = writeBlock();
+    for (const [act, label] of acts) {
+      const b = el('button', { type: 'button', 'data-act': act, text: label });
+      if (block) b.disabled = true;
+      b.addEventListener('click', () => answer(n, act, ta, msg, buttons));
+      buttons.append(b);
+    }
+    p.append(el('p', { class: 'meta', text: (tab === 'output' ? 'Output' : 'Design input') + ' · what you ' + (tab === 'output' ? 'accept' : 'bless') + ':' }), sum,
+      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'output' : 'design input') + ' on GitHub' }),
+      ta, buttons, msg);
+    if (block) msg.textContent = block;
+    if (note) msg.textContent = note;
+    p.dataset.loaded = '1';
+  }
+  async function sha256Hex(s) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s || ''));
+    return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  const HUMAN = { input: { 'bless': 'Blessed', 'bless-with-changes': 'Blessed with changes', 'send-back': 'Sent back' },
+                  output: { 'bless': 'Accepted', 'bless-with-changes': 'Accepted with changes', 'send-back': 'Sent back' } };
+  async function answer(n, act, ta, msg, buttons) {
+    msg.className = 'msg';
+    const block = writeBlock();
+    if (block) { msg.textContent = block; return; }
+    const text = ta.value.trim();
+    if (act !== 'bless' && !text) { msg.textContent = 'Type your text first: it is required for this answer.'; ta.focus(); return; }
+    const o = opened.get(n);
+    if (!o) return;
+    const tab = tabOf(o.issue);
+    const waitLabel = tab === 'output' ? 'se:wait-output' : 'se:wait-input';
+    for (const b of buttons.children) b.disabled = true;
+    msg.textContent = 'Checking that the issue did not change…';
+    try {
+      // D8: read again with the ETag; write only on 304.
+      const r = await gh(repoPath() + '/issues/' + n, { etag: o.etag, accept: 'application/vnd.github.full+json' });
+      if (r.status !== 304) {
+        opened.set(n, { etag: r.etag, issue: r.data });
+        drawPanel(n, 'The issue changed after you opened it. Nothing was written. Read the new version below, then answer again.');
+        return;
+      }
+      const hash = await sha256Hex(o.issue.body);
+      const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
+      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
+      const c = await gh(repoPath() + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
+      // D14: check what GitHub stored.
+      const j = judge(c.data, AFTER[tab][act]);
+      if (!j.ok) {
+        ownProblem.set(n, 'answer not proven (' + j.why + ')');
+        msg.textContent = 'Your answer was stored, but GitHub marks it as not proven (' + j.why + '). The state was not changed.';
+        render();
+        return;
+      }
+      pendingLabels.push({ n, remove: waitLabel, add: AFTER[tab][act] });
+      await retryLabels();
+      msg.className = 'msg ok';
+      msg.textContent = HUMAN[tab][act] + '.';
+      // The next poll sees the change; poll now.
+      schedule(0);
+    } catch (e) {
+      msg.textContent = 'Not written: ' + e.message;
+      handleError(e);
+      for (const b of buttons.children) b.disabled = !!writeBlock();
+    }
+  }
+  // D9: the comment is the record; labels follow and are retried.
+  async function retryLabels() {
+    while (pendingLabels.length) {
+      const x = pendingLabels[0];
+      try { await gh(repoPath() + '/issues/' + x.n + '/labels/' + encodeURIComponent(x.remove), { method: 'DELETE' }); }
+      catch (e) { if (e.status !== 404) throw e; }
+      await gh(repoPath() + '/issues/' + x.n + '/labels', { method: 'POST', body: { labels: [x.add] } });
+      pendingLabels.shift();
+    }
+  }
+
+  // ---------- Dialogs and menu ----------
+  const help = $('#help');
+  const settings = $('#settings');
+  function showHelp(err) {
+    $('#help-err').textContent = err || '';
+    $('#f-repo').value = load(KEY.repo) || '';
+    $('#f-token').value = '';
+    if (!help.open) help.showModal();
+  }
+  for (const dlg of [help, settings]) dlg.querySelector('[data-action="close"]').addEventListener('click', () => dlg.close());
+  $('#f-save').addEventListener('click', async () => {
+    const repo = $('#f-repo').value.trim();
+    const tok = $('#f-token').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('#help-err').textContent = 'Give the repository as owner/name.'; return; }
+    if (!tok && !load(KEY.token)) { $('#help-err').textContent = 'Paste the token.'; return; }
+    if (repo !== load(KEY.repo)) store(KEY.iter, null);
+    store(KEY.repo, repo);
+    if (tok) store(KEY.token, tok);
+    help.close();
+    await start();
+  });
+  function showSettings() {
+    $('#s-repo').value = load(KEY.repo) || '';
+    $('#s-person').value = load(KEY.person) || '';
+    $('#s-interval').value = String(Number(load(KEY.interval)) || 5);
+    const sel = $('#s-iter');
+    sel.textContent = '';
+    sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
+    for (const n of iterations()) sel.append(el('option', { value: String(n), text: 'Iteration ' + n }));
+    sel.value = load(KEY.iter) || '';
+    settings.showModal();
+  }
+  $('#s-save').addEventListener('click', async () => {
+    const repo = $('#s-repo').value.trim();
+    const changed = repo !== load(KEY.repo);
+    if (repo && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return;
+    store(KEY.repo, repo);
+    store(KEY.person, $('#s-person').value.trim());
+    store(KEY.iter, $('#s-iter').value);
+    store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || 5)));
+    settings.close();
+    if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
+  });
+  $('#menu').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-action]');
+    if (!b) return;
+    $('#menu').open = false;
+    const a = b.dataset.action;
+    if (a === 'help') showHelp();
+    else if (a === 'settings') showSettings();
+    else if (a === 'refresh') start();
+    else if (a === 'forget') {
+      store(KEY.token, null);
+      stop(); me = null;
+      for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
+      issues.clear(); itemEls.clear(); opened.clear(); proof.clear();
+      statusEl.dataset.state = 'idle';
+      showHelp('The token is removed from this browser. To make it useless everywhere, revoke it on GitHub.');
+    }
+  });
+  document.addEventListener('click', (ev) => { if ($('#menu').open && !ev.target.closest('#menu')) $('#menu').open = false; });
+
+  // ---------- Start ----------
+  async function start() {
+    stop();
+    if (apiRefused) {
+      statusEl.dataset.state = 'error';
+      setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');
+      return;
+    }
+    if (!load(KEY.token) || !load(KEY.repo)) { showHelp(); return; }
+    setBanner('');
+    try {
+      const u = await gh('/user');
+      me = u.data.login;
+      if (!load(KEY.person)) store(KEY.person, me);
+      const block = writeBlock();
+      if (block) setBanner(block, 'login');
+      await fullRead();
+      render();
+      setLive();
+    } catch (e) { handleError(e); if (e.status === 401) return; }
+    schedule();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

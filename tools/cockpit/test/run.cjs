@@ -1,0 +1,338 @@
+// Cockpit tests: Chromium headless, the page opened from file://, against the fake GitHub API.
+// Run: node tools/cockpit/test/run.cjs [name filter]
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { chromium } = require('playwright');
+const { createFake } = require('./fake-github.cjs');
+
+const PAGE = path.resolve(__dirname, '..', 'cockpit.html');
+const PAGE_URL = 'file://' + PAGE;
+const TOKEN = 'tok-person';
+const PERSON = 'pat-person';
+
+const INPUT_BODY = [
+  '---', 'id: CP9', '---', '# CP9 A package', '',
+  '## For the person', '', '1. **What you get:** one thing.', '2. **Risk:** none.', '',
+  '## Bottom line', '', 'Technical text that is not the summary.', '',
+].join('\n');
+const OUTPUT_BODY = INPUT_BODY + ['## Output', '', '### For the person', '', '- Built the thing.', '- It differs in one point.', '', '### Details', '', 'Long output text.', ''].join('\n');
+
+function sha256(s) { return crypto.createHash('sha256').update(s, 'utf8').digest('hex'); }
+function answer(tab, act, bodyText) {
+  return '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: sha256(bodyText) }) + ' -->\n**Answer**';
+}
+
+async function until(fn, ms = 5000, what = 'condition') {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try { last = await fn(); if (last) return last; } catch (e) { last = e; }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('timeout waiting for ' + what + (last instanceof Error ? ': ' + last.message : ''));
+}
+function assert(c, msg) { if (!c) throw new Error('assert: ' + msg); }
+function eq(a, b, msg) { if (a !== b) throw new Error('assert ' + msg + ': got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b)); }
+
+// Opens the page with stored settings (unless fresh), against the fake.
+async function open(browser, fake, o = {}) {
+  const ctx = await browser.newContext();
+  const preset = o.fresh ? null : Object.assign({ 'se-cockpit.token': TOKEN, 'se-cockpit.repo': fake.owner + '/' + fake.repo, 'se-cockpit.person': PERSON }, o.storage || {});
+  if (preset) {
+    await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, preset);
+  }
+  const page = await ctx.newPage();
+  const outside = [];
+  const errors = [];
+  page.on('request', (r) => { const u = r.url(); if (!u.startsWith('file:') && !u.startsWith(fake.url)) outside.push(u); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const hash = o.hash != null ? o.hash : '#api=' + fake.url + '&poll=' + (o.poll || 150);
+  await page.goto(PAGE_URL + hash);
+  return { ctx, page, outside, errors };
+}
+async function ready(page) { await page.waitForSelector('body[data-ready="1"]', { timeout: 5000 }); }
+async function count(page, q) { return Number(await page.textContent('[data-queue="' + q + '"] .count')); }
+async function items(page, q) { return page.$$eval('[data-queue="' + q + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item))); }
+async function polls(page) { return Number(await page.getAttribute('#status', 'data-polls')); }
+async function openItem(page, n) {
+  await page.click('[data-item="' + n + '"] > summary');
+  await page.waitForSelector('[data-item="' + n + '"] .panel[data-loaded="1"]', { timeout: 5000 });
+}
+
+function seedStates(fake) {
+  fake.add({ number: 1, title: 'Ready one' });
+  fake.add({ number: 2, title: 'Blocked one', blocked_by: 1 });
+  fake.add({ number: 3, title: 'Designing', labels: ['se:package', 'se:iter-2', 'se:design'], assignee: 'worker-a' });
+  fake.add({ number: 4, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 5, title: 'Blessed input', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+  fake.add({ number: 6, title: 'Building', labels: ['se:package', 'se:iter-2', 'se:build'] });
+  fake.add({ number: 7, title: 'Output waits', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: OUTPUT_BODY });
+  fake.add({ number: 8, title: 'Sent back', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY) }] });
+  fake.add({ number: 9, title: 'Accepted', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUTPUT_BODY, comments: [{ body: answer('output', 'bless', OUTPUT_BODY) }] });
+  fake.add({ number: 10, title: 'Merged', state: 'closed', labels: ['se:package', 'se:iter-2'] });
+  fake.add({ number: 11, title: 'Old iteration', labels: ['se:package', 'se:iter-1'] });
+  fake.add({ number: 12, title: 'Not a package', labels: ['se:iter-2'] });
+}
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+test('T1 opens from disk, one file, no other host', async (b, fake) => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  assert(html.length < 100 * 1024, 'file under 100 KB, is ' + html.length);
+  assert(!/<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?\/\//i.test(html), 'no external resource in the file');
+  seedStates(fake);
+  const { page, outside, errors } = await open(b, fake);
+  await ready(page);
+  eq(outside.length, 0, 'requests to other hosts ' + outside.join(' '));
+  eq(errors.length, 0, 'page errors ' + errors.join(' '));
+});
+
+test('T2 first use shows the token help; menu reopens it; forget token', async (b, fake) => {
+  const { page } = await open(b, fake, { fresh: true });
+  await page.waitForSelector('#help[open]', { timeout: 5000 });
+  const text = await page.textContent('#help');
+  for (const w of ['Fine-grained', 'Only select repositories', 'Issues', 'Read and write', 'Metadata', 'local storage', 'Forget token', 'Revoke'])
+    assert(text.includes(w), 'help names ' + w);
+  await page.fill('#f-repo', fake.owner + '/' + fake.repo);
+  await page.fill('#f-token', TOKEN);
+  await page.click('#f-save');
+  await ready(page);
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.token')), TOKEN, 'token stored');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.person')), PERSON, 'person filled from /user');
+  assert(!(await page.$('#help[open]')), 'help closed after save');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="help"]');
+  await page.waitForSelector('#help[open]');
+  await page.click('#help [data-action="close"]');
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="forget"]');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.token')), null, 'token removed');
+  await page.waitForSelector('#help[open]');
+});
+
+test('T3 three queues with counts; done, blocked and others not shown', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  eq(JSON.stringify(await items(page, 'waiting')), '[4,7]', 'waiting items');
+  eq(JSON.stringify(await items(page, 'working')), '[3,6]', 'working items');
+  eq(JSON.stringify(await items(page, 'buffer')), '[1,5,8]', 'buffer items');
+  eq(await count(page, 'waiting'), 2, 'waiting count');
+  eq(await count(page, 'working'), 2, 'working count');
+  eq(await count(page, 'buffer'), 3, 'buffer count');
+  eq(await page.getAttribute('#footer', 'data-done'), '2', 'done count (accepted and closed)');
+  eq(await page.getAttribute('#footer', 'data-blocked'), '1', 'blocked count');
+  await page.click('[data-queue="buffer"] > summary');
+  eq(await page.$eval('[data-queue="buffer"]', (d) => d.open), false, 'buffer collapses');
+  const w = await page.textContent('[data-item="3"]');
+  assert(w.includes('worker-a'), 'working item names its assignee');
+});
+
+test('T4 a waiting item shows exactly its summary, the link and three buttons', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 13, title: 'No summary', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: '# Nothing\n\nText.' });
+  const { page } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 4);
+  const s4 = await page.textContent('[data-item="4"] .summary');
+  assert(s4.includes('one thing') && s4.includes('Risk'), 'input summary shown');
+  assert(!s4.includes('Technical text'), 'nothing beyond the summary');
+  eq(await page.getAttribute('[data-item="4"] a.full', 'href'), 'https://github.com/acme/proj/issues/4', 'link to the issue');
+  eq((await page.$$('[data-item="4"] button[data-act]')).length, 3, 'three buttons');
+  assert((await page.textContent('[data-item="4"] button[data-act="bless"]')).includes('Bless'), 'input says Bless');
+  await openItem(page, 7);
+  const s7 = await page.textContent('[data-item="7"] .summary');
+  assert(s7.includes('Built the thing') && !s7.includes('one thing') && !s7.includes('Long output'), 'output summary only');
+  assert((await page.textContent('[data-item="7"] button[data-act="bless"]')).includes('Accept'), 'output says Accept');
+  await openItem(page, 13);
+  assert((await page.textContent('[data-item="13"] .summary')).includes('No summary'), 'no summary said');
+  eq(JSON.stringify(await page.$$eval('[data-item="13"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["send-back"]', 'only send back');
+});
+
+test('T5 bless writes one comment with hash, then the labels; text required', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 4);
+  await page.click('[data-item="4"] button[data-act="send-back"]');
+  assert((await page.textContent('[data-item="4"] .msg')).includes('text'), 'send back without text refused');
+  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
+  eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty text');
+  await page.fill('[data-item="4"] .answer-text', 'Rename the button.');
+  await page.click('[data-item="4"] button[data-act="bless-with-changes"]');
+  await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'label set');
+  const cs = fake.issues.get(4).comments;
+  eq(cs.length, 1, 'one comment');
+  const first = cs[0].body.split('\n')[0];
+  const mm = /^<!-- se:answer (\{.*\}) -->$/.exec(first);
+  assert(mm, 'machine line: ' + first);
+  const j = JSON.parse(mm[1]);
+  eq(j.v, 1, 'v'); eq(j.tab, 'input', 'tab'); eq(j.act, 'bless-with-changes', 'act');
+  eq(j.body_sha256, sha256(INPUT_BODY), 'hash of the body read');
+  assert(cs[0].body.includes('Rename the button.'), 'text in comment');
+  assert(!fake.issues.get(4).labels.includes('se:wait-input'), 'wait label removed');
+  const writes = fake.log.filter((r) => r.method !== 'GET').map((r) => r.method + ' ' + r.path.replace(/.*\/issues\/4/, ''));
+  eq(writes[0], 'POST /comments', 'comment first');
+  await until(async () => (await items(page, 'buffer')).includes(4), 5000, 'item moves to buffer');
+  // Output accept.
+  await openItem(page, 7);
+  await page.click('[data-item="7"] button[data-act="bless"]');
+  await until(() => fake.issues.get(7).labels.includes('se:accepted'), 5000, 'accepted');
+  const j7 = JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]);
+  eq(j7.tab, 'output', 'output tab'); eq(j7.act, 'bless', 'plain bless');
+  await until(async () => !(await page.$('[data-item="7"]')), 5000, 'accepted item gone');
+});
+
+test('T6 a stale read writes nothing and shows the new version', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 4);
+  fake.change(4, (i) => { i.body = i.body.replace('one thing', 'another thing'); });
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(async () => (await page.textContent('[data-item="4"] .msg')).includes('changed'), 5000, 'stale message');
+  eq(fake.issues.get(4).comments.length, 0, 'no comment');
+  assert(fake.issues.get(4).labels.includes('se:wait-input'), 'label unchanged');
+  assert((await page.textContent('[data-item="4"] .summary')).includes('another thing'), 'new version shown');
+});
+
+test('T7 unchanged polls cost no rate and bypass the browser cache', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 100 });
+  await ready(page);
+  await until(async () => (await polls(page)) >= 2, 5000, 'first polls');
+  const rate0 = fake.rateUsed;
+  const n0 = fake.log.length;
+  await until(async () => fake.log.slice(n0).filter((r) => r.query.per_page === '1').length >= 20, 10000, '20 polls');
+  const heads = fake.log.slice(n0).filter((r) => r.query.per_page === '1');
+  assert(heads.every((r) => r.inm), 'each poll sends If-None-Match');
+  assert(heads.every((r) => r.status === 304), 'each poll answered 304');
+  eq(fake.rateUsed, rate0, 'rate unchanged');
+  eq(heads[0].query.labels, 'se:package', 'head probe filters on the package label');
+  eq(heads[0].query.sort, 'updated', 'head probe sorted by update');
+});
+
+test('T8 a change shows within one poll; a close removes the item', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  fake.change(1, (i) => { i.labels.push('se:design'); });
+  await until(async () => (await items(page, 'working')).includes(1), 3000, 'item 1 now worked on');
+  const p0 = await polls(page);
+  fake.change(6, (i) => { i.state = 'closed'; });
+  await until(async () => !(await page.$('[data-item="6"]')), 3000, 'closed item gone');
+  assert((await polls(page)) - p0 <= 2, 'seen within one poll');
+  eq(await page.getAttribute('#footer', 'data-done'), '3', 'done count grows');
+});
+
+test('T9 the sanitizer removes scripts, handlers and javascript links', async (b, fake) => {
+  fake.add({ number: 20, title: 'Nasty', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: 'x',
+    body_html: '<h2>For the person</h2><p>Safe <strong>text</strong> <a href="javascript:window.__pwned=1">bad</a> <a href="https://example.com/x">good</a></p>' +
+      '<script>window.__pwned=2</script><img src="x" onerror="window.__pwned=3"><ul><li onclick="window.__pwned=4">item</li></ul><iframe src="https://example.com"></iframe>' });
+  const { page, outside } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 20);
+  const html = await page.innerHTML('[data-item="20"] .summary');
+  assert(html.includes('<strong>text</strong>') && html.includes('item'), 'safe parts kept');
+  for (const bad of ['script', 'onerror', 'onclick', 'javascript:', 'iframe', '<img']) assert(!html.toLowerCase().includes(bad), 'removed ' + bad);
+  assert(html.includes('href="https://example.com/x"'), 'https link kept');
+  await page.click('[data-item="20"] .summary a:not([href])').catch(() => {});
+  eq(await page.evaluate(() => window.__pwned || 0), 0, 'nothing ran');
+  eq(outside.length, 0, 'no request to other hosts');
+});
+
+test('T10 401 opens help; 403 Retry-After pauses; another login blocks writes', async (b, fake) => {
+  seedStates(fake);
+  {
+    const { page, ctx } = await open(b, fake, { storage: { 'se-cockpit.token': 'wrong' } });
+    await page.waitForSelector('#help[open]');
+    assert((await page.textContent('#help')).includes('refused'), 'help says token refused');
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await open(b, fake, { poll: 100 });
+    await ready(page);
+    fake.failNext = { status: 403, headers: { 'Retry-After': '2' }, body: { message: 'secondary rate limit' } };
+    await until(async () => (await page.textContent('#banner')).includes('paused'), 3000, 'pause banner');
+    const n0 = fake.log.length;
+    await new Promise((r) => setTimeout(r, 1000));
+    eq(fake.log.length, n0, 'no request while paused');
+    await until(async () => fake.log.length > n0, 4000, 'polls again after the wait');
+    await ctx.close();
+  }
+  {
+    fake.tokens['tok-agent'] = 'agent-bot';
+    const { page } = await open(b, fake, { storage: { 'se-cockpit.token': 'tok-agent' } });
+    await ready(page);
+    assert((await page.textContent('#banner')).includes('agent-bot'), 'banner names the token user');
+    await openItem(page, 4);
+    await page.click('[data-item="4"] button[data-act="bless"]', { force: true });
+    await new Promise((r) => setTimeout(r, 300));
+    eq(fake.issues.get(4).comments.length, 0, 'no write with another login');
+    assert(await page.$eval('[data-item="4"] button[data-act="bless"]', (x) => x.disabled), 'buttons disabled');
+  }
+});
+
+test('T11 the API base stays local; the token goes nowhere else', async (b, fake) => {
+  seedStates(fake);
+  const { page, outside } = await open(b, fake, { hash: '#api=https://example.com&poll=150' });
+  await page.waitForSelector('#banner');
+  await until(async () => (await page.textContent('#banner')).includes('refused'), 3000, 'api refused');
+  eq(outside.length, 0, 'no request to any other host: ' + outside.join(' '));
+  for (const r of fake.log) eq(r.auth, 'Bearer ' + TOKEN, 'token only to the fake');
+});
+
+test('T13 proof of a person: only the answer without an app mark by the person counts', async (b, fake) => {
+  fake.add({ number: 30, title: 'Proven', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+  fake.add({ number: 31, title: 'App mark', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
+  fake.add({ number: 32, title: 'Other login', labels: ['se:package', 'se:iter-2', 'se:sent-back'], body: INPUT_BODY, comments: [{ body: answer('input', 'send-back', INPUT_BODY), user: { login: 'agent-bot' } }] });
+  fake.add({ number: 33, title: 'Forged after', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUTPUT_BODY, comments: [{ body: answer('output', 'bless', OUTPUT_BODY) }, { body: answer('output', 'bless', OUTPUT_BODY), performed_via_github_app: { slug: 'claude' } }] });
+  fake.add({ number: 34, title: 'No answer', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY });
+  const { page } = await open(b, fake);
+  await ready(page);
+  eq(JSON.stringify(await items(page, 'buffer')), '[30]', 'only the proven item in the buffer');
+  for (const n of [31, 32, 33, 34]) {
+    const t = await page.textContent('#problems [data-problem-item="' + n + '"]');
+    assert(t.includes('answer not proven'), '#' + n + ' listed: ' + t);
+  }
+  assert(!(await page.$('#problems [data-problem-item="30"]')), '#30 not a problem');
+  eq(await page.getAttribute('#footer', 'data-done'), '0', 'unproven accept is not done');
+});
+
+test('T14 own write checked: a stored comment with an app mark is not proven', async (b, fake) => {
+  seedStates(fake);
+  fake.appMarkOnWrite = { slug: 'claude' };
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 4);
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(async () => (await page.textContent('[data-item="4"] .msg')).includes('not proven'), 5000, 'own write not proven');
+  assert(fake.issues.get(4).labels.includes('se:wait-input'), 'labels not moved');
+  assert(await page.$('#problems [data-problem-item="4"]'), 'listed as a problem');
+});
+
+(async () => {
+  const filter = process.argv[2] || '';
+  const browser = await chromium.launch();
+  let fail = 0;
+  for (const t of tests.filter((x) => x.name.includes(filter))) {
+    const fake = createFake({ owner: 'acme', repo: 'proj' });
+    await fake.start();
+    const ctxs0 = new Set(browser.contexts());
+    try {
+      await t.fn(browser, fake);
+      console.log('PASS ' + t.name);
+    } catch (e) {
+      fail += 1;
+      console.log('FAIL ' + t.name + '\n     ' + String(e.message || e).split('\n')[0]);
+    }
+    for (const c of browser.contexts()) if (!ctxs0.has(c)) await c.close();
+    await fake.stop();
+  }
+  await browser.close();
+  console.log(fail ? fail + ' failed' : 'all passed');
+  process.exit(fail ? 1 : 0);
+})();

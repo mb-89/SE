@@ -1,0 +1,235 @@
+// A fake of the GitHub REST API: only the calls the cockpit makes.
+// It keeps ETags, counts the rate as GitHub does (a 304 costs nothing), and
+// answers CORS like api.github.com. It holds no real data and writes nowhere.
+'use strict';
+const http = require('http');
+const crypto = require('crypto');
+
+const BASE_TIME = Date.parse('2026-01-01T00:00:00Z');
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// A tiny Markdown renderer, enough for the tests. Headings get GitHub's wrapper.
+function renderMarkdown(md) {
+  const out = [];
+  let para = [];
+  let list = null;
+  const inline = (t) => escapeHtml(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const flush = () => {
+    if (para.length) out.push('<p dir="auto">' + inline(para.join(' ')) + '</p>');
+    para = [];
+    if (list) out.push('<' + list.tag + ' dir="auto">' + list.items.map((i) => '<li>' + inline(i) + '</li>').join('') + '</' + list.tag + '>');
+    list = null;
+  };
+  for (const line of (md || '').split('\n')) {
+    let m;
+    if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
+      flush();
+      const n = m[1].length;
+      const slug = m[2].toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      out.push('<div class="markdown-heading" dir="auto"><h' + n + ' tabindex="-1" class="heading-element" dir="auto">' +
+        inline(m[2]) + '</h' + n + '><a id="user-content-' + slug + '" class="anchor" aria-label="Permalink" href="#' + slug +
+        '"><svg class="octicon" viewBox="0 0 16 16" width="16" height="16"></svg></a></div>');
+    } else if ((m = /^\s*(?:[-*]|(\d+)\.)\s+(.*)$/.exec(line))) {
+      if (para.length) { out.push('<p dir="auto">' + inline(para.join(' ')) + '</p>'); para = []; }
+      const tag = m[1] ? 'ol' : 'ul';
+      if (!list || list.tag !== tag) { if (list) flush(); list = { tag, items: [] }; }
+      list.items.push(m[2]);
+    } else if (line.trim() === '') {
+      flush();
+    } else {
+      if (list) flush();
+      para.push(line.trim());
+    }
+  }
+  flush();
+  return out.join('\n');
+}
+
+function createFake(opts = {}) {
+  const owner = opts.owner || 'acme';
+  const repo = opts.repo || 'proj';
+  const tokens = opts.tokens || { 'tok-person': 'pat-person' };
+  const fake = {
+    owner, repo, tokens,
+    tick: 0,
+    rateUsed: 0,
+    issues: new Map(),
+    log: [],             // every request: {method, path, query, inm, status, auth}
+    failNext: null,      // {status, headers, body} for the next non-OPTIONS request
+    appMarkOnWrite: null, // e.g. {slug: 'claude'}: comments written get this mark
+    nextCommentId: 1,
+  };
+  fake.now = () => new Date(BASE_TIME + fake.tick * 1000).toISOString();
+  fake.touch = (iss) => { fake.tick += 1; iss.updated_at = fake.now(); };
+  fake.add = (spec) => {
+    fake.tick += 1;
+    const iss = Object.assign({
+      title: 'Package ' + spec.number, state: 'open', labels: ['se:package', 'se:iter-2'], body: '',
+      body_html: null, assignee: null, blocked_by: 0, comments: [], updated_at: fake.now(),
+    }, spec);
+    iss.comments = (iss.comments || []).map((c) => fake.mkComment(c));
+    fake.issues.set(iss.number, iss);
+    return iss;
+  };
+  fake.mkComment = (c) => {
+    fake.tick += 1;
+    return Object.assign({ id: fake.nextCommentId++, user: { login: 'pat-person' }, body: '', performed_via_github_app: null, created_at: fake.now() }, c);
+  };
+  fake.change = (n, fn) => { const iss = fake.issues.get(n); fn(iss); fake.touch(iss); };
+  fake.requests = (pred) => fake.log.filter(pred);
+
+  function issueJson(iss, html) {
+    const o = {
+      id: iss.number * 1000, number: iss.number, title: iss.title, state: iss.state,
+      labels: iss.labels.map((name, i) => ({ id: i + 1, name })),
+      body: iss.body,
+      html_url: 'https://github.com/' + owner + '/' + repo + '/issues/' + iss.number,
+      updated_at: iss.updated_at, user: { login: 'se-bot' },
+      assignee: iss.assignee ? { login: iss.assignee } : null,
+      assignees: iss.assignee ? [{ login: iss.assignee }] : [],
+      comments: iss.comments.length,
+      issue_dependencies_summary: { blocked_by: iss.blocked_by, total_blocked_by: iss.blocked_by, blocking: 0, total_blocking: 0 },
+    };
+    if (html) o.body_html = iss.body_html != null ? iss.body_html : renderMarkdown(iss.body);
+    return o;
+  }
+
+  const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'ETag, Link, Location, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-Poll-Interval, X-GitHub-Media-Type',
+  };
+
+  function send(res, rec, status, body, extra = {}) {
+    rec.status = status;
+    const h = Object.assign({}, CORS, {
+      'X-RateLimit-Limit': '5000', 'X-RateLimit-Used': String(fake.rateUsed),
+      'X-RateLimit-Remaining': String(5000 - fake.rateUsed), 'X-RateLimit-Reset': '1999999999',
+    }, extra);
+    if (body === undefined) { res.writeHead(status, h); res.end(); return; }
+    h['Content-Type'] = 'application/json; charset=utf-8';
+    res.writeHead(status, h);
+    res.end(JSON.stringify(body));
+  }
+
+  // A GET answer with an ETag; a match gives 304 and costs nothing.
+  function sendGet(req, res, rec, body, extra = {}) {
+    const text = JSON.stringify(body);
+    const tag = crypto.createHash('sha1').update(text).digest('hex');
+    const inm = (req.headers['if-none-match'] || '').replace(/^W\//, '');
+    if (inm && inm === '"' + tag + '"') return send(res, rec, 304, undefined, { ETag: '"' + tag + '"', 'Cache-Control': 'private, max-age=60, s-maxage=60' });
+    fake.rateUsed += 1;
+    return send(res, rec, 200, body, Object.assign({ ETag: 'W/"' + tag + '"', 'Cache-Control': 'private, max-age=60, s-maxage=60' }, extra));
+  }
+
+  function readBody(req) {
+    return new Promise((resolve) => {
+      let d = '';
+      req.on('data', (c) => { d += c; });
+      req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { resolve(null); } });
+    });
+  }
+
+  async function handle(req, res) {
+    const u = new URL(req.url, 'http://x');
+    const rec = { method: req.method, path: u.pathname, query: Object.fromEntries(u.searchParams), inm: req.headers['if-none-match'] || null, auth: req.headers.authorization || null, cache: req.headers['cache-control'] || null };
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, Object.assign({}, CORS, {
+        'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-Modified-Since, If-None-Match, If-Unmodified-Since, Accept-Encoding, X-GitHub-OTP, X-Requested-With, User-Agent, X-GitHub-Api-Version',
+        'Access-Control-Max-Age': '86400',
+      }));
+      return res.end();
+    }
+    fake.log.push(rec);
+    if (fake.failNext) {
+      const f = fake.failNext; fake.failNext = null;
+      return send(res, rec, f.status, f.body || { message: 'fail' }, f.headers || {});
+    }
+    const tok = (rec.auth || '').replace(/^(Bearer|token)\s+/i, '');
+    const login = tokens[tok];
+    if (!login) return send(res, rec, 401, { message: 'Bad credentials' });
+    const accept = req.headers.accept || '';
+    const html = /full\+json|html\+json/.test(accept);
+
+    if (req.method === 'GET' && u.pathname === '/user') return sendGet(req, res, rec, { login });
+
+    const m = /^\/repos\/([^/]+)\/([^/]+)\/issues(?:\/(\d+)(?:\/(comments|labels)(?:\/([^/]+))?)?)?$/.exec(u.pathname);
+    if (!m || m[1] !== owner || m[2] !== repo) return send(res, rec, 404, { message: 'Not Found' });
+    const n = m[3] ? Number(m[3]) : null;
+    const iss = n != null ? fake.issues.get(n) : null;
+    if (n != null && !iss) return send(res, rec, 404, { message: 'Not Found' });
+
+    if (n == null && req.method === 'GET') {
+      const q = u.searchParams;
+      const want = (q.get('labels') || '').split(',').filter(Boolean);
+      const state = q.get('state') || 'open';
+      const since = q.get('since');
+      const sort = q.get('sort') || 'created';
+      const dir = q.get('direction') || 'desc';
+      const per = Math.min(Number(q.get('per_page') || 30), 100);
+      const page = Number(q.get('page') || 1);
+      let list = [...fake.issues.values()].filter((i) =>
+        want.every((l) => i.labels.includes(l)) && (state === 'all' || i.state === state) && (!since || i.updated_at >= since));
+      const key = sort === 'updated' ? (i) => i.updated_at + String(i.number).padStart(8, '0') : (i) => String(i.number).padStart(8, '0');
+      list.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+      if (dir === 'desc') list.reverse();
+      const last = Math.max(1, Math.ceil(list.length / per));
+      const slice = list.slice((page - 1) * per, page * per).map((i) => issueJson(i, html));
+      const extra = {};
+      if (page < last) {
+        const mk = (p) => { const c = new URL(u.toString()); c.searchParams.set('page', String(p)); return '<http://127.0.0.1' + c.pathname + c.search + '>'; };
+        extra.Link = mk(page + 1) + '; rel="next", ' + mk(last) + '; rel="last"';
+      }
+      return sendGet(req, res, rec, slice, extra);
+    }
+    if (m[4] == null && req.method === 'GET') return sendGet(req, res, rec, issueJson(iss, html));
+    if (m[4] === 'comments' && req.method === 'GET') {
+      const per = Math.min(Number(u.searchParams.get('per_page') || 30), 100);
+      const page = Number(u.searchParams.get('page') || 1);
+      const all = iss.comments;
+      const last = Math.max(1, Math.ceil(all.length / per));
+      const extra = {};
+      if (page < last) extra.Link = '<http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + (page + 1) + '>; rel="next", <http://127.0.0.1' + u.pathname + '?per_page=' + per + '&page=' + last + '>; rel="last"';
+      return sendGet(req, res, rec, all.slice((page - 1) * per, page * per), extra);
+    }
+    if (m[4] === 'comments' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (!b || typeof b.body !== 'string') return send(res, rec, 422, { message: 'Validation Failed' });
+      fake.rateUsed += 1;
+      const c = fake.mkComment({ user: { login }, body: b.body, performed_via_github_app: fake.appMarkOnWrite });
+      iss.comments.push(c);
+      fake.touch(iss);
+      return send(res, rec, 201, c);
+    }
+    if (m[4] === 'labels' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (!b || !Array.isArray(b.labels)) return send(res, rec, 422, { message: 'Validation Failed' });
+      fake.rateUsed += 1;
+      for (const l of b.labels) if (!iss.labels.includes(l)) iss.labels.push(l);
+      fake.touch(iss);
+      return send(res, rec, 200, iss.labels.map((name) => ({ name })));
+    }
+    if (m[4] === 'labels' && req.method === 'DELETE' && m[5]) {
+      const name = decodeURIComponent(m[5]);
+      fake.rateUsed += 1;
+      if (!iss.labels.includes(name)) return send(res, rec, 404, { message: 'Label does not exist' });
+      iss.labels = iss.labels.filter((l) => l !== name);
+      fake.touch(iss);
+      return send(res, rec, 200, iss.labels.map((x) => ({ name: x })));
+    }
+    return send(res, rec, 404, { message: 'Not Found' });
+  }
+
+  fake.server = http.createServer((req, res) => { handle(req, res).catch((e) => { res.writeHead(500); res.end(String(e)); }); });
+  fake.start = () => new Promise((resolve) => fake.server.listen(0, '127.0.0.1', () => {
+    fake.url = 'http://127.0.0.1:' + fake.server.address().port;
+    resolve(fake);
+  }));
+  fake.stop = () => new Promise((resolve) => { fake.server.closeAllConnections && fake.server.closeAllConnections(); fake.server.close(() => resolve()); });
+  return fake;
+}
+
+module.exports = { createFake, renderMarkdown };
