@@ -11,11 +11,11 @@ is open.
 
 ## Check these first
 
-1. **Two pushes wait for you.** Each session's own check refused it. Approve the push in that session, or drop
+1. **One push waits for you.** The session's own check refused it. Approve the push in that session, or drop
    the work; a container is lost if it stays idle.
-   - obs core, O3 and O4, commit `e627054`, in "Night obs: O3 field edits and O4 choices in the core".
-   - The style's O7 values, commit `f272fef`, in "Night obs-html: O5 progress, O6 tree, O7 style tokens". The
-     style then needs a release before pages use its values.
+   - Done: obs core, O3 and O4, commit `e627054`, pushed after you allowed it.
+   - Open: the style's O7 values, commit `f272fef`, in "Night obs-html: O5 progress, O6 tree, O7 style tokens".
+     The style then needs a release before pages use its values.
 2. **Who hosts the long-lived responders and values.** Six packages raised it (HUB1.2, HUB1.3, LOG1.1, IT1.1,
    IT1.3, CL1). A value lives in its writer's process, and nothing starts Log, Items, the clock or help. HUB1.3
    proposes one `app.Serve(bus)` that starts every responder: each `se` call runs it with the hub off, the
@@ -36,7 +36,7 @@ is open.
 |---|---|---|
 | mb-89/SE | `claude/happy-tesla-va0d5i-night` | 28 planned and 15 extra packages merged, all suites green, with the hub off too |
 | mb-89/SE | `claude/happy-tesla-va0d5i-night-<package>` | each worker's own branch, already merged into the night branch |
-| mb-89/obs | `claude/se-ui-provisional` | not pushed (see 1) |
+| mb-89/obs | `claude/se-ui-provisional` | O3 and O4 pushed |
 | mb-89/obs-html | `claude/se-ui-provisional` | O1, O2, O5, O6 and the O7 names pushed; O3 and O4 not built (they need the core) |
 | mb-89/obs-html-style-generic | `claude/se-ui-provisional` | not pushed (see 1) |
 

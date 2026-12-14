@@ -12,7 +12,7 @@ is in [[packages|The packages of the night]]; this page gives the totals and the
 |---|---|---|
 | SE packages from the plan | 28 cards | 28 merged, all green at the first report, no round of fixes |
 | More SE packages | up to 15, if the first batch shows we overestimated the need for a person | 15 merged in 8 sessions, all green at the first report, no round of fixes |
-| obs core (O3, O4) | spec, tests, code; pushed to `claude/se-ui-provisional` | built and green; the push was refused by the session's own check and waits for the person |
+| obs core (O3, O4) | spec, tests, code; pushed to `claude/se-ui-provisional` | built and green; the session's own check refused the push until the person allowed it |
 | obs-html (O1, O2) | as above | pushed |
 | obs-html (O3 to O6), style (O7) | as above | O5, O6 and the O7 names pushed; the style values built but not pushed; O3 and O4 wait for the core push |
 | Retro, field report, handover | an obs vault, the handover published as a private artifact | this vault |
