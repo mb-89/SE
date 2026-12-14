@@ -15,7 +15,8 @@ working; the note is kept privately with its session, and SE counts it as open.
 For the person:
 
 - "/se:note <text>" records the note and answers "noted" at once; the work goes on in the same turn.
-- The note goes to the private local store only (LOG1.3's notes store, outside the repository). No artifact.
+- The note goes to the private local store now (LOG1.3's notes store, outside the repository). The private notes
+  artifact follows once the SP8 spike reports; the store sits behind one interface for it.
 - SE counts the open notes, but the count and the log never hold the note's text.
 - The same note sent twice in a session is kept once.
 - Left out: which step the note was taken in (the session is recorded, the step comes later); the field report and
@@ -23,10 +24,11 @@ For the person:
 
 ## Changes at bless
 
-The person blessed the design input as it was, with the proposal at its top: "the person does not want artifact
-database writes; drop SP8; notes go to the private local store only".
+The person blessed the design input as it was. Notes go to the private local store now; the artifact store follows
+once the SP8 spike reports.
 
-- N2: Learn calls only `notes/local`. It never calls `notes/artifact`. Before, it called the artifact first.
+- N2: Learn keeps the note through one store interface. Today its one store calls `notes/local`. The artifact
+  store (`notes/artifact`) is added behind the same interface after SP8. Before, Learn called the artifact first.
 - N3: Learn always makes the id (the hash id). Before, the artifact's answer gave it.
 - N7: the log line is `<id> kept locally`.
 - Tests: A-2 is now `TestKeptLocallyOnly`, A-3 is `TestLocalStoreRefuses`. C1 and C2 script `notes/local` in place
@@ -56,7 +58,7 @@ The commands `/se:note` and `se note` that send the ask are AB6 and the command 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | N1 | Package `se/internal/learn/notes`, `Add(ask)`, served as the instance `learn` on the port `add`. | The card's `where`. | |
-| N2 | Store: call `notes/local` with `op: keep`, the id, the session and the text. A refusal is passed on with Q5. | Bless: the private local store only. | The artifact first, then local (the first design input): the person does not want artifact writes. |
+| N2 | Store: one interface `Store` (`Keep`, `Where`). Its one store today, `Local`, calls `notes/local` with `op: keep`, the id, the session and the text. A refusal is passed on with Q5. | Bless: the local store now, the artifact store after SP8, without a change to Learn. | The artifact first, then local (the first design input): it waits for SP8. Calls in `Add` itself: the artifact store would need a rewrite. |
 | N3 | The id: `n-` and the first 12 hex digits of SHA-256 of the session, a newline and the text. | LOG1.3's finding: keep the same id on a retry. The same text twice in one session is one note. | A counter: a retry after a crash makes a second note. |
 | N4 | The source is the ask's `session`. An ask with no session is refused with Q5 (remedy: send it from a session). The note's `step` stays empty here. | The ask's args are only `text` (contract). The session value has a package, not a step, and it does not outlive the hook (AB1.2 finding). | Read `session/events` for the step: a port with no contract row here, and its value is not reliable yet. |
 | N5 | `notes/open` is a set keyed by id: `{id, session}`, never the text (its invariant). Learn holds the set and writes it after each add. It starts from the saved value it is given (DEC-U41: elements save their values at an idle stop). | The contract's `writes`. DEC-U41 answers LOG1.3's open point 1 for the ids Learn needs. | List the local store at start: the contract has no `list` op. |
@@ -69,7 +71,7 @@ The commands `/se:note` and `se note` that send the ask are AB6 and the command 
 - Answers `notes/add` (`request` → `answer`) as the instance `learn`.
 - Calls `notes/local` (`note` → `note`) and `log/append`.
 - Writes `notes/open` (`note`, a set by `id`).
-- Not called: `notes/artifact` (wired as `learn.store-best`); no port is built for it (bless).
+- Not called yet: `notes/artifact` (wired as `learn.store-best`). Its store comes after SP8; the wire stays.
 - Types: `msg.Request`, `msg.Answer`, `msg.Note`, `msg.Log`, `msg.Refusal`.
 
 ## Tests
@@ -93,6 +95,8 @@ Element (`se/internal/learn/notes/add_test.go`):
 - A-5 `TestNoSessionOrBlankTextRefused`.
 - A-6 `TestLogLineHasNoText`.
 - A-7 `TestOpenSetStartsFromSavedValue`: two adds after a start with one saved note give three entries.
+- A-8 `TestStoreBehindOneInterface`: another store gets the note; `notes/local` is not called; the log line names
+  the store.
 
 ## Red
 
@@ -108,6 +112,9 @@ After the first build, two tests were still red. A-3: `notes/open: map[]`, becau
 on the first add. Now `Serve` writes it at start. C6: `the element's log message lacks the fields step, tokens`;
 a fixture of the note's log line was recorded (`log/a-note-kept-locally.yaml`).
 
+A-8 came with the store interface, after the integrator's note that SP8 is blessed too. Its red was a build failure
+(`undefined: NewWith`), not a test failure.
+
 ## Output
 
 Outcome: the person or an agent types "/se:note <text>" in the middle of a step, gets "noted" at once and goes on
@@ -118,11 +125,12 @@ reachable by a person: nothing starts the Learn and Log elements in the hub (HUB
 
 **Built.**
 
-- `se/internal/learn/notes/add.go`: `New(port, saved)`, `Serve()` (writes the saved `notes/open`, then answers
+- `se/internal/learn/notes/add.go`: `Store` (`Keep`, `Where`), `Local` (on `notes/local`), `New(port, saved)` (with
+  `Local`), `NewWith(port, store, saved)`, `Serve()` (writes the saved `notes/open`, then answers
   `notes/add`), `Add(ask)`, `ID(session, text)`.
 - Fixtures: `request/a-note-on-the-climate-chamber.yaml`, `request/a-note-on-the-examples.yaml` (the asks),
   `answer/noted.yaml`, `log/a-note-kept-locally.yaml`.
-- Tests: `se/internal/learn/notes/contract_test.go` (C1 to C7), `add_test.go` (A-1 to A-7).
+- Tests: `se/internal/learn/notes/contract_test.go` (C1 to C7), `add_test.go` (A-1 to A-8).
 
 `gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass. `SE_HUB_OFF=1 go test -race` passes for the
 package. No door was touched.
@@ -138,8 +146,8 @@ package. No door was touched.
 
 - **HUB1.4.** `New` takes the saved `notes/open`. The hub's start of the Learn element passes the value it saved at
   the idle stop (DEC-U41).
-- **LN1.2.** With the bless, the store choice is fixed: local only. LN1.2 ("artifact where offered, else local")
-  must change its card or be dropped. The wire `learn.store-best: notes/artifact` is now unused.
+- **LN1.2.** No conflict. LN1.2 ("artifact where offered, else local") stays and waits for SP8. It adds the artifact
+  store behind `Store` and picks the store per harness (`NewWith`).
 - **LN1.4 (collectors).** A note on another machine cannot be collected: only local notes exist now (LOG1.3's
   finding).
 - **AB6 and the command line.** They send `notes/add` with `args.text` and the session. An ask with no session is
@@ -147,7 +155,6 @@ package. No door was touched.
 
 ## Open
 
-1. **The contract examples of `notes/add` script `notes/artifact`.** With the bless, Learn never calls it. C1 and
-  C2 run the examples' asks with `notes/local` scripted in its place. The examples also write `n-1` and `n-2`;
-  Learn gives hash ids. Question for the person: change the two examples in `contracts.cue` to `notes/local` with
-  the hash ids, and drop `notes/artifact` and its wire? The same holds for the example of `notes/open`.
+1. **The contract examples of `notes/add` and `notes/open` script `notes/artifact`.** They wait for SP8 and stay
+  unchanged. Until then, C1 and C2 run the examples' asks with `notes/local` scripted in its place, and Learn gives
+  hash ids, not `n-1` and `n-2`. When the artifact store is built, the examples run as they are written.

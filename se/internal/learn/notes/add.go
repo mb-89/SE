@@ -1,5 +1,6 @@
-// Package notes is the Learn element's note capture (LN1.1). It answers notes/add: it keeps the note in the private
-// local store of the Log (notes/local), adds it to notes/open without its text, and answers "noted" at once.
+// Package notes is the Learn element's note capture (LN1.1). It answers notes/add: it keeps the note in a private
+// note store (today the local store of the Log, notes/local), adds it to notes/open without its text, and answers
+// "noted" at once.
 package notes
 
 import (
@@ -22,17 +23,46 @@ const (
 	LogName   = "log/append"
 )
 
-// Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
-type Learn struct {
-	port sio.HubPort
-	mu   sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
-	open map[string]*msg.Note
+// Store is a private note store. Keep keeps the note (id, session, text) and gives the kept note without its text.
+// Where names the store in the log line ("locally"). Today there is one store, Local; the artifact store
+// (notes/artifact) is added behind this interface once the SP8 spike reports.
+type Store interface {
+	Keep(note *msg.Note) (*msg.Note, error)
+	Where() string
 }
 
-// New gives the note capture on port, the port of the instance learn. saved is the value of notes/open that the
-// element saved at its last idle stop (DEC-U41, N5); members that are not notes are skipped.
+// Local is the store on notes/local, the Log element's local notes store (LOG1.3).
+type Local struct{ Port sio.HubPort }
+
+// Keep calls notes/local with op keep.
+func (s Local) Keep(n *msg.Note) (*msg.Note, error) {
+	a, err := s.Port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Text: n.Text})
+	if err != nil {
+		return nil, err
+	}
+	return kept(answerOf(a))
+}
+
+// Where gives "locally".
+func (Local) Where() string { return "locally" }
+
+// Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
+type Learn struct {
+	port  sio.HubPort
+	store Store
+	mu    sync.Mutex // one add at a time, so two adds cannot lose each other's entry in notes/open
+	open  map[string]*msg.Note
+}
+
+// New gives the note capture on port, the port of the instance learn, with the local store. saved is the value of
+// notes/open that the element saved at its last idle stop (DEC-U41, N5); members that are not notes are skipped.
 func New(port sio.HubPort, saved []msg.Message) *Learn {
-	l := &Learn{port: port, open: map[string]*msg.Note{}}
+	return NewWith(port, Local{Port: port}, saved)
+}
+
+// NewWith gives the note capture on port with the store store.
+func NewWith(port sio.HubPort, store Store, saved []msg.Message) *Learn {
+	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
 			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path,
@@ -86,11 +116,7 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	a, err := l.port.Call(LocalName, &msg.Note{Op: "keep", ID: note.ID, Session: note.Session, Text: text})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := kept(answerOf(a)); err != nil {
+	if _, err := l.store.Keep(&msg.Note{ID: note.ID, Session: note.Session, Text: text}); err != nil {
 		return nil, err
 	}
 	_, had := l.open[note.ID]
@@ -102,7 +128,7 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
-	_, _ = l.port.Call(LogName, &msg.Log{Session: note.Session, Kind: "note", Text: note.ID + " kept locally"})
+	_, _ = l.port.Call(LogName, &msg.Log{Session: note.Session, Kind: "note", Text: note.ID + " kept " + l.store.Where()})
 	return []msg.Message{&msg.Answer{Text: "noted " + note.ID}}, nil
 }
 
@@ -128,7 +154,7 @@ func answerOf(a []msg.Message) msg.Message {
 	return a[0]
 }
 
-// kept reads the answer of a notes/local keep: a note with an id.
+// kept reads the answer of a keep: a note with an id.
 func kept(m msg.Message) (*msg.Note, error) {
 	n, ok := m.(*msg.Note)
 	if !ok || n.ID == "" {

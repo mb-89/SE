@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -155,4 +156,39 @@ func TestOpenSetStartsFromSavedValue(t *testing.T) {
 		}
 	}
 	h.Done()
+}
+
+// fakeStore is a store that is not notes/local: it keeps the notes in memory.
+type fakeStore struct{ kept []*msg.Note }
+
+func (f *fakeStore) Keep(n *msg.Note) (*msg.Note, error) {
+	f.kept = append(f.kept, n)
+	return &msg.Note{ID: n.ID, Session: n.Session}, nil
+}
+func (f *fakeStore) Where() string { return "in the test store" }
+
+// A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
+// names the store.
+func TestStoreBehindOneInterface(t *testing.T) {
+	h := fakehub.New(t, instance)
+	f := &fakeStore{}
+	stop, err := NewWith(h.Port(), f, nil).Serve()
+	if err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	t.Cleanup(stop)
+	ask := askOf(t, climateAsk)
+	if _, err := h.Ask(AddName, ask); err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+	if len(f.kept) != 1 || f.kept[0].Text != textOf(ask) || f.kept[0].Session != "s-41" {
+		t.Errorf("the store kept %+v; want the note with its text and session", f.kept)
+	}
+	id := ID("s-41", textOf(ask))
+	if l := logLine(t, h); l.Text != id+" kept in the test store" {
+		t.Errorf("the log line %q", l.Text)
+	}
+	if o := open(t, h); len(o) != 1 || o[id] == nil {
+		t.Errorf("notes/open: %+v", o)
+	}
 }
