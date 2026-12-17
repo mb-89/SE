@@ -16,9 +16,9 @@ import (
 // doors are the files outside this package that may start a process (PR1 P2), each with its reason. A new start
 // elsewhere fails TestNoProcessOutsidePrograms; a door that no longer starts one fails it too, so the list shrinks.
 var doors = map[string]string{
-	"internal/io/git/real.go": "the VC door owns git (contracts.cue programs/run: only programs no other I/O " +
+	"internal/io/vcs/real.go": "the version control door owns git (contracts.cue programs/run: only programs no other I/O " +
 		"module owns)",
-	"internal/io/git/kept.go": "the kept git cat-file process of VC1.1 needs a long-lived pipe, which request and " +
+	"internal/io/vcs/kept.go": "the kept git cat-file process of VC1.1 needs a long-lived pipe, which request and " +
 		"answer cannot carry",
 	"internal/hub/real.go": "the hub starts its own daemon before any bus exists, so it cannot ask programs/run " +
 		"(HUB1.1 open 2, CR-12 M1, C44)",

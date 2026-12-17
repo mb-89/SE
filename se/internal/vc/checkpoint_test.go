@@ -7,15 +7,15 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 )
 
 // repo is a fake repository with one commit on main and the work branch wp-3 checked out.
-func repo(t *testing.T) (*git.Fake, *files.Fake) {
+func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	f := git.NewFake(tree)
+	f := vcs.NewFake(tree)
 	f.Init("main")
 	if _, err := f.CommitAll("start", true); err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func step32() Checkpoint {
 		Version: "0.9.0", Handover: Handover{Done: "1.1, 1.2, 2.1, 2.2, 3.1, 3.2", Next: "3.3 qualities"}}
 }
 
-func changed(t *testing.T, f *git.Fake) []string {
+func changed(t *testing.T, f *vcs.Fake) []string {
 	t.Helper()
 	ch, err := f.Changed("HEAD")
 	if err != nil {
@@ -165,7 +165,7 @@ func TestDefaultBranchIsRefused(t *testing.T) {
 	}
 
 	tree = files.NewFake(files.Rules{Owners: files.Default()})
-	f = git.NewFake(tree)
+	f = vcs.NewFake(tree)
 	f.Init("main")
 	seed(t, tree, "docs/requirements/F1.md", "F1\n")
 	if _, err := Commit(f, step32(), owners); err != nil {

@@ -7,16 +7,16 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
 
-// world is the fake git of a contract example (its `outside: git`): a repository on main with one commit.
-func world(t *testing.T) (*git.Fake, *files.Fake) {
+// world is the fake git of a contract example (its `outside: vcs`): a repository on main with one commit.
+func world(t *testing.T) (*vcs.Fake, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	f := git.NewFake(tree)
+	f := vcs.NewFake(tree)
 	f.Init("main")
 	if err := tree.Seed("README.md", []byte("rig\n")); err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func ask(t *testing.T, kind string, args map[string]any, actor, session string) 
 	return b
 }
 
-// V1: vc/read, example "the remotes" (outside: git: remotes: origin: https://example.org/rig.git).
+// V1: vc/read, example "the remotes" (outside: vcs: remotes: origin: https://example.org/rig.git).
 func TestReadTheRemotes(t *testing.T) {
 	f, _ := world(t)
 	f.InitBare("https://example.org/rig.git")
@@ -82,7 +82,7 @@ func TestNewerIsRefused(t *testing.T) {
 	}
 }
 
-// V3: vc/write, example "merge WP-12 onto main" (outside: git: branches: main, wp-12).
+// V3: vc/write, example "merge WP-12 onto main" (outside: vcs: branches: main, wp-12).
 func TestWriteMergeWP12OntoMain(t *testing.T) {
 	f, tree := world(t)
 	if err := f.CheckoutNew("wp-12"); err != nil {
@@ -123,7 +123,7 @@ func holds(l []sio.Commit, id string) bool {
 	return false
 }
 
-// V4: vc/write, error case "the remote moved" (outside: git: remote_main is another commit than expect).
+// V4: vc/write, error case "the remote moved" (outside: vcs: remote_main is another commit than expect).
 func TestWriteRefusesTheRemoteMoved(t *testing.T) {
 	f, tree := world(t)
 	bare := f.InitBare("/remotes/origin.git")

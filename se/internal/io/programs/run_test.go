@@ -135,14 +135,14 @@ func TestContractLogTakesTheAnswer(t *testing.T) {
 // T5: an ask outside assume is refused with Q5 and runs nothing.
 func TestRunRefusesOutsideAssume(t *testing.T) {
 	for name, args := range map[string]map[string]any{
-		"a shell":            {"program": "sh", "args": []any{"-c", "true"}},
-		"cmd":                {"program": "cmd", "args": []any{"/c", "ver"}},
-		"git, the VC door's": {"program": "git", "args": []any{"status"}},
-		"an extra key":       {"program": "vale", "args": []any{"docs/plan.md"}, "shell": true},
-		"args not strings":   {"program": "vale", "args": []any{1}},
-		"args not a list":    {"program": "vale", "args": "docs/plan.md"},
-		"no program":         {"args": []any{"docs/plan.md"}},
-		"a NUL byte":         {"program": "vale", "args": []any{"a\x00b"}},
+		"a shell":                         {"program": "sh", "args": []any{"-c", "true"}},
+		"cmd":                             {"program": "cmd", "args": []any{"/c", "ver"}},
+		"git, the version control door's": {"program": "git", "args": []any{"status"}},
+		"an extra key":                    {"program": "vale", "args": []any{"docs/plan.md"}, "shell": true},
+		"args not strings":                {"program": "vale", "args": []any{1}},
+		"args not a list":                 {"program": "vale", "args": "docs/plan.md"},
+		"no program":                      {"args": []any{"docs/plan.md"}},
+		"a NUL byte":                      {"program": "vale", "args": []any{"a\x00b"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, door := served(t)

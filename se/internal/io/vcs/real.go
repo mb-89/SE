@@ -1,6 +1,7 @@
-// Package git is the git I/O module (C37). Real drives the git program; it is the only code in SE that runs git.
+// Package vcs is the version control door (C37, DEC-U67); Git is the product behind it. Real drives the git
+// program; it is the only code in SE that runs git.
 // Fake keeps commits, refs, trailers and bare remotes in memory, over a files fake as its working tree.
-package git
+package vcs
 
 import (
 	"bytes"

@@ -10,7 +10,7 @@ import (
 
 	"se/internal/hub/fakehub"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 )
@@ -23,15 +23,15 @@ const (
 // world is a clone of the sandbox in memory, with a second remote "real" that is a real project.
 type world struct {
 	t        *testing.T
-	git      *git.Fake
+	git      *vcs.Fake
 	tree     *files.Fake
-	sb, real *git.Bare
+	sb, real *vcs.Bare
 }
 
 func newWorld(t *testing.T, origin string) *world {
 	t.Helper()
 	tree := files.NewFake(files.Rules{})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	w := &world{t: t, git: g, tree: tree, sb: g.InitBare(sandboxURL), real: g.InitBare(realURL)}
 	w.real.Refs["main"] = "1111111111111111111111111111111111111111" // the real project's work
@@ -45,7 +45,7 @@ func newWorld(t *testing.T, origin string) *world {
 }
 
 func (w *world) options() Options {
-	return Options{URL: sandboxURL, Git: w.git, Tree: w.tree}
+	return Options{URL: sandboxURL, VCS: w.git, Tree: w.tree}
 }
 
 func (w *world) reset() Result {
@@ -205,7 +205,7 @@ func TestResetRefusesAWrongOrigin(t *testing.T) {
 	if !maps.Equal(w.real.Refs, before) || !maps.EqualFunc(w.tree.Snapshot(), tree, bytes.Equal) {
 		t.Errorf("the real project or the clone changed; want both unchanged")
 	}
-	if _, err := Reset(Options{Git: w.git, Tree: w.tree}); err == nil {
+	if _, err := Reset(Options{VCS: w.git, Tree: w.tree}); err == nil {
 		t.Errorf("Reset with no URL: no error; want a refusal")
 	}
 }

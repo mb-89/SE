@@ -13,20 +13,20 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testsel"
 )
 
 // releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
 // programs fake knows no program.
-func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake) {
+func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -37,12 +37,12 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	}
 	_ = g.Checkout("main")
 	p := programs.NewFake()
-	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return sio.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		OS: osdoor.NewFake("linux"), Env: map[string]string{}}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
-func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
+func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 	t.Helper()
 	text, paths := msg+"\n", []string{p}
 	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no trc-001
@@ -254,7 +254,7 @@ func TestReleaseConflict(t *testing.T) {
 	}
 }
 
-func mustLog(t *testing.T, g *git.Fake, ref string) string {
+func mustLog(t *testing.T, g *vcs.Fake, ref string) string {
 	t.Helper()
 	l, err := g.Log(ref)
 	if err != nil {

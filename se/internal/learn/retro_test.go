@@ -10,16 +10,16 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 )
 
 // E9 behaviour 6: a retro is due when the pushes to dev reach the next multiple of learn.retro_every after the
 // retros.
 func TestRetroDue(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	for i, msg := range []string{"start", "push a\n\nSE-Push-Dev: 1", "push b\n\nSE-Push-Dev: 2"} {
 		_ = tree.Seed("notes/"+string(rune('a'+i))+".md", []byte("x\n"))
@@ -27,7 +27,7 @@ func TestRetroDue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	x := sio.IO{Files: tree, Git: g}
+	x := sio.IO{Files: tree, VCS: g}
 	for every, want := range map[int]bool{2: true, 1: true, 3: false, 0: false} {
 		if due, err := RetroDue(x, every); due != want || err != nil {
 			t.Errorf("every %d: %v %v", every, due, err)
@@ -43,7 +43,7 @@ func TestRetroDue(t *testing.T) {
 // last retro, not the caller's chat; with none since then it is refused with the harness's answer.
 func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	g.Clock = clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
 	_ = tree.Seed(retrosDir+"/0001-retro.md", []byte("x\n"))
@@ -51,7 +51,7 @@ func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Programs: programs.NewFake(), Clock: g.Clock}
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Programs: programs.NewFake(), Clock: g.Clock}
 	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 0 chats") ||
 		!strings.Contains(a.Warnings[0].Cause, "no session log") { // UC9 f1: the retro names the missing log and works from the rest
@@ -89,11 +89,11 @@ func TestRetroCopilotExport(t *testing.T) {
 // export SE does not read yet.
 func TestRetroNamesCopilotLeftOut(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
 	a := Retro(x, []string{"claude", "copilot"}, 20, nil, cli.Term{})
 	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry")
@@ -114,10 +114,10 @@ func TestRetroNamesCopilotLeftOut(t *testing.T) {
 // "unknown"; the retro reads the versions from the transcripts.
 func TestRetroReadsTheHarnessVersions(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}}
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z","version":"2.1.3"}`}
 	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z","version":"2.1.4"}`}
 	h.Chats["c3"] = []string{`{"type":"user","timestamp":"2026-12-08T12:00:00Z"}`}
@@ -130,11 +130,11 @@ func TestRetroReadsTheHarnessVersions(t *testing.T) {
 // se push release) makes the next retro an overhaul, whatever its number.
 func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
 		Programs: programs.NewFake()}
 	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); strings.Contains(a.Result, "overhaul") {
 		t.Fatalf("retro 1: %+v", a)
@@ -151,7 +151,7 @@ func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 // branch checked out. It asks for each other branch (CR-13 #833): yes deletes it, no or no answer keeps it.
 func TestRetroRemovesLeftoverBranches(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	commit := func(p, text string) {
 		_ = tree.Seed(p, []byte(text))
@@ -169,7 +169,7 @@ func TestRetroRemovesLeftoverBranches(t *testing.T) {
 	_ = g.CheckoutNew("here")   // no work of its own, but checked out
 	h := harness.NewFake(nil)
 	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
 		Programs: programs.NewFake()}
 	var out strings.Builder
 	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{Out: &out}) // no answer (an agent's call): kept

@@ -10,9 +10,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 )
 
 // goList is what `go list -deps -test -json` gives for a module m in /r with the packages a (an internal test),
@@ -41,7 +41,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 			t.Fatal(err)
 		}
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c, Harness: harness.NewFake(nil)}, tree, p, c
+	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil)}, tree, p, c
 }
 
 // C19 use 1: a change in c affects b's test (b's test binary builds from c), not a's; the run keeps one result per
@@ -74,7 +74,7 @@ not an event
 		"2 not run: not touched by the change" {
 		t.Fatalf("got %+v", a)
 	}
-	l, _ := x.Git.Log("HEAD")
+	l, _ := x.VCS.Log("HEAD")
 	tree2, _ := treeOf(x, []string{"c/c.go"})
 	if !strings.HasPrefix(tree2, l[0].ID+"-") {
 		t.Fatalf("tree %q", tree2)
@@ -198,7 +198,7 @@ func TestGoModuleInASubfolder(t *testing.T) {
 		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
 		_ = tree.Seed(p, []byte(s))
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestGoModuleInASubfolder(t *testing.T) {
 {"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}
 `})
 	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
-	x := sio.IO{Files: tree, Git: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	r, err := goTests(x, selection{changed: []string{"se/go.mod"}})
 	if err != nil || r.total != 1 || len(r.tests) != 1 || r.tests[0].ID != "se/a/a_test.go::TestA" || r.tests[0].Result != "pass" {
 		t.Fatalf("%+v %v", r, err)

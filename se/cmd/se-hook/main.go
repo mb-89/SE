@@ -16,9 +16,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
+	"se/internal/io/vcs"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	top := git.Top(dir)
+	top := vcs.Top(dir)
 	h := seHub(env, top)
 	code, out, errs := hookclient.RunWith(in, env, h, disk(env, top), stateNotes(top))
 	h.Close()

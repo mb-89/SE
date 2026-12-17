@@ -17,18 +17,18 @@ import (
 	"se/internal/msg"
 )
 
-// GitPort is the folder of the Git port (VC1.1), from the module's top. Only code in it runs git (DEC28).
-const GitPort = "internal/io/git/"
+// VCSPort is the folder of the version control port (VC1.1), from the module's top. Only code in it runs git (DEC28).
+const VCSPort = "internal/io/vcs/"
 
 // GitRule is the rule of the findings of the Git boundary check.
 const GitRule = "boundary.git"
 
-// GitDoors are the files outside the Git port that may run git, each with its reason (VC1.3 G3). A door that runs
-// no git any more gives a finding, so the list only shrinks.
+// GitDoors are the files outside the version control port that may run git, each with its reason (VC1.3 G3). A
+// door that runs no git any more gives a finding, so the list only shrinks.
 func GitDoors() map[string]string {
 	return map[string]string{
 		"internal/io/osdoor/real.go": "the OS door probes the installed Git version with git --version for the " +
-			"install element (C44, CR-13 #828); open: move the probe into the Git port",
+			"install element (C44, CR-13 #828); open: move the probe into the version control port",
 	}
 }
 
@@ -50,9 +50,10 @@ type call struct {
 	why  string
 }
 
-// Git gives an error finding for each Git call in the module's Go files outside the Git port and the doors, and for
-// each door that runs no git any more. fsys is the module's top folder; doors maps a file to its reason. Test files
-// and the folders testdata, vendor and hidden folders are not read. A file that does not parse is an error.
+// Git gives an error finding for each Git call in the module's Go files outside the version control port and the
+// doors, and for each door that runs no git any more. fsys is the module's top folder; doors maps a file to its
+// reason. Test files and the folders testdata, vendor and hidden folders are not read. A file that does not parse is
+// an error.
 func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 	var out []msg.Finding
 	runs := map[string]bool{}
@@ -82,7 +83,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 		if len(calls) > 0 {
 			runs[p] = true
 		}
-		if strings.HasPrefix(p, GitPort) || doors[p] != "" {
+		if strings.HasPrefix(p, VCSPort) || doors[p] != "" {
 			return nil
 		}
 		for _, c := range calls {
@@ -121,7 +122,7 @@ func finding(p string, c call) msg.Finding {
 		Path:        p,
 		Line:        c.line,
 		Cause:       p + " runs git directly: " + c.why,
-		Expectation: "only the Git port se/" + GitPort + " runs git (DEC28, VC1.3)",
+		Expectation: "only the version control port se/" + VCSPort + " runs git (DEC28, VC1.3)",
 		Remedy: "call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in " +
 			"GitDoors() (se/internal/checks/boundary/git.go)",
 		Link: "se help " + GitRule,

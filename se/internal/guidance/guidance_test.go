@@ -7,13 +7,13 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // repo is a Git repository in memory over the tree: SE's mode needs one (C13).
-func repo(tree *files.Fake) *git.Fake {
-	g := git.NewFake(tree)
+func repo(tree *files.Fake) *vcs.Fake {
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	return g
 }
@@ -26,7 +26,7 @@ func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))
 	}
-	return sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
+	return sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree
 }
 
 // C08: ids count up from the highest; the same words again (case, blanks, stop) are kept once; other keys stay.
@@ -148,7 +148,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 // of the open step's context (C15), and writes no ledger.
 func TestExplainFromTheOpenStep(t *testing.T) {
 	x, tree := seProject(t, nil)
-	if _, err := x.Git.(*git.Fake).CommitAll("start", true); err != nil {
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("start", true); err != nil {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("ch6/contracts.json", []byte("{}\n"))

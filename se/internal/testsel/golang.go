@@ -45,7 +45,7 @@ func inModule(dir string, args []string) []string {
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
 func goModules(x sio.IO, s selection) []string {
-	files, _ := x.Git.Files("HEAD")
+	files, _ := x.VCS.Files("HEAD")
 	var dirs []string
 	for _, p := range slices.Concat(files, s.changed) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
@@ -433,7 +433,7 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 
 // testdata gives per package the files of its testdata folder: committed at HEAD, or changed.
 func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string {
-	committed, _ := x.Git.Files("HEAD")
+	committed, _ := x.VCS.Files("HEAD")
 	out := map[string][]string{}
 	for _, f := range slices.Concat(committed, s.changed) {
 		for ip, dir := range dirs {

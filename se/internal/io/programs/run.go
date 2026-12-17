@@ -17,7 +17,7 @@ const Name = "programs/run"
 const logName = "log/append"
 
 // RunList gives the programs of programs/run (contracts.cue, assume): no shell, and no program another I/O module
-// owns (git is the VC door's).
+// owns (git is the version control door's).
 func RunList() []string { return []string{"go", "vale", "git-cliff", "jj"} }
 
 // Runner is the Programs element: it answers programs/run with a run of the door and logs each run (PR1 P1).
@@ -97,7 +97,7 @@ func within(a map[string]any) (string, []string, error) {
 	}
 	program, _ := a["program"].(string)
 	if !slices.Contains(RunList(), program) {
-		return "", nil, refusal(fmt.Sprintf("the program %q is not one programs/run runs; git is the VC door's, "+
+		return "", nil, refusal(fmt.Sprintf("the program %q is not one programs/run runs; git is the version control door's, "+
 			"and no shell runs", a["program"]), "ask for go, vale, git-cliff or jj, or ask the module that owns "+
 			"the program")
 	}

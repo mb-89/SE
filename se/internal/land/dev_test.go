@@ -8,9 +8,9 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/state"
 )
 
@@ -21,10 +21,10 @@ func schema() state.Schema { return state.NewSchema(checks.Settings(), Settings(
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
-func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
+func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
 		if err := tree.Seed(p, []byte(s)); err != nil {
@@ -44,7 +44,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
 // Finding 2 of the wave 3 review (F26, F32): the push to dev reads the prose findings on the changed prose files at

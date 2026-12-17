@@ -8,11 +8,11 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.
-type identityUnknown struct{ *git.Fake }
+type identityUnknown struct{ *vcs.Fake }
 
 const identityText = "Author identity unknown\n\n*** Please tell me who you are.\n\nRun\n\n" +
 	"  git config --global user.email \"you@example.com\"\n  git config --global user.name \"Your Name\"\n\n" +
@@ -24,7 +24,7 @@ func (g identityUnknown) New(dir string) (sio.VersionControl, error) {
 	if err != nil {
 		return nil, err
 	}
-	return identityUnknown{n.(*git.Fake)}, nil
+	return identityUnknown{n.(*vcs.Fake)}, nil
 }
 
 func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
@@ -35,7 +35,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 // closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Default()})
-	x := sio.IO{Files: fs, Git: identityUnknown{git.NewFake(fs)}}
+	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)

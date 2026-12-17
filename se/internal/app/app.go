@@ -85,7 +85,7 @@ func foreign(x sio.IO) string {
 	if state.Mode(x) == "SE" {
 		return ""
 	}
-	return state.NewRemedy(x.Git)
+	return state.NewRemedy(x.VCS)
 }
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.

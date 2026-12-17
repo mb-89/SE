@@ -15,7 +15,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/state"
 )
 
@@ -58,13 +58,13 @@ func Check(x sio.IO, args []string) cli.Answer {
 	var err error
 	switch {
 	case changed:
-		paths, err = sinceCheckpoint(x.Git)
+		paths, err = sinceCheckpoint(x.VCS)
 	case all:
-		paths, err = Tree(x.Git)
+		paths, err = Tree(x.VCS)
 		paths = append(paths, Gone(x, paths)...)
 	}
 	if err != nil {
-		return cli.Fail("cannot list the files to check ("+git.Line(err)+")", "se check <path>")
+		return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	if release {

@@ -19,7 +19,7 @@ import (
 	"strings"
 )
 
-var folder = map[string]string{"C36": "internal/io/files", "C37": "internal/io/git", "C38": "internal/io/programs", "C39": "internal/io/harness", "C40": "internal/io/clock", "C44": "internal/io/osdoor"}
+var folder = map[string]string{"C36": "internal/io/files", "C37": "internal/io/vcs", "C38": "internal/io/programs", "C39": "internal/io/harness", "C40": "internal/io/clock", "C44": "internal/io/osdoor"}
 
 // Exempt: the composition roots build the real modules (cmd/se, and cmd/runme, the setup program); the test runner
 // (tests/) drives the real world in real mode.

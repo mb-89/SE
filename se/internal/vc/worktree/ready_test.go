@@ -21,7 +21,7 @@ func (w *world) ready(t *testing.T) CheckOptions {
 		t.Fatalf("Setup: %v", err)
 	}
 	w.runs, w.envs = nil, map[string][]string{}
-	return CheckOptions{Git: w.g, Identity: w.g, Dir: r.Dir, Branch: r.Branch, Env: r.Env, Programs: w.programs}
+	return CheckOptions{VCS: w.g, Identity: w.g, Dir: r.Dir, Branch: r.Branch, Env: r.Env, Programs: w.programs}
 }
 
 // rules gives the rule and severity of each finding, in order.

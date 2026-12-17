@@ -11,9 +11,9 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/git"
 	"se/internal/io/logfile"
 	"se/internal/io/osdoor"
+	"se/internal/io/vcs"
 	selog "se/internal/log"
 	"se/tools/benchmark/replay"
 )
@@ -39,7 +39,7 @@ func store() (selog.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	top := git.Top(dir)
+	top := vcs.Top(dir)
 	logs, err := logfile.StateDir(osdoor.Real{}, hub.Workspace(top))
 	if err != nil {
 		return nil, err
