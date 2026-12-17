@@ -1643,3 +1643,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, at UN1's bless: "ok drop it: A. also: we dont need to log undos." The tool would only wrap
   two Git commands. With no tool, nothing is on probation, so a count has no use.
 - **Applies to:** UN1 and the agent guidance of version control.
+
+### DEC-U84 The hook is a bridgehead; the daemon holds every rule
+
+- **Change:** The hook that the harness calls is a bridgehead. It holds no rule and no contract.
+  - It sends each event as it comes to the daemon, and does what the answer says.
+  - When the daemon does not answer, the hook does nothing and the call passes.
+  - The daemon answers "pass" by default. Only an event type that a filter catches goes to an element.
+  - The daemon builds and checks the typed messages, with CUE compiled once at its start.
+- **Why:** The person, at MSG1.4's cost report: "the code in the hooks is really just a bridgehead. And the content
+  of the bridgehead is always on the other side of the bridge." An earlier version had this as "level zero": one
+  forwarder for every event, and no rule in it. A hook that compiles the contracts at each call costs about 125 ms.
+- **Applies to:** AB1.2 (the hook client), MSG1.4 and every harness adapter. A spike checks HTTP hooks as the bridgehead.
