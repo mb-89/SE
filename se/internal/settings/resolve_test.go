@@ -255,3 +255,12 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 		}
 	}
 }
+
+// ST1.6: the components list of se.yaml is no parameter of this package; the resolver skips it.
+func TestComponentsKeyIsSkipped(t *testing.T) {
+	project, probs := ParseProject([]byte("components:\n  obs: {version: \"^4.0\"}\n"))
+	_, more := Resolve(nil, project, nil)
+	if probs = append(probs, more...); len(probs) != 0 {
+		t.Fatalf("components gives %d problems: %+v", len(probs), probs[0])
+	}
+}
