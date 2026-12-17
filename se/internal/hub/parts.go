@@ -27,6 +27,10 @@ type Host struct {
 	Touch func()
 	// Refuse keeps an error the daemon runs on with, such as a taken port (DEC-U81), in RefusalsFile.
 	Refuse func(*msg.Refusal)
+	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).
+	// A part that answers a name in every workspace, such as the sentinel, starts its responder so. The stop that
+	// start gives runs when the daemon ends.
+	Each func(start func(top string, h sio.Hub) (stop func()))
 }
 
 // PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
@@ -47,6 +51,7 @@ type partHost struct {
 	mu       sync.Mutex
 	buses    map[string]*Bus
 	refusals []*msg.Refusal
+	starts   starts
 }
 
 // workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
@@ -85,6 +90,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 		return nil, false
 	}
 	p.buses[ws] = b
+	p.starts.opened(top, keptBus{b}) // under p.mu: no ask reaches the bus before its starters ran
 	return keptBus{b}, true
 }
 
@@ -97,8 +103,9 @@ func (p *partHost) refuse(r *msg.Refusal) {
 	_ = p.write(RefusalsFile, b)
 }
 
-// close closes the buses of the parts.
+// close stops the starts and closes the buses of the parts.
 func (p *partHost) close() {
+	p.starts.stop()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {
@@ -111,3 +118,51 @@ type keptBus struct{ b *Bus }
 
 func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
 func (keptBus) Close()                                      {}
+
+// starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
+// opens, before the bus is given out, and its stop runs when the daemon ends.
+type starts struct {
+	mu    sync.Mutex
+	fns   []func(top string, h sio.Hub) func()
+	opens []opened
+	stops []func()
+}
+
+// opened is a workspace bus the daemon opened: its top folder and its hub.
+type opened struct {
+	top string
+	h   sio.Hub
+}
+
+// each adds start and runs it for every workspace that is open already.
+func (s *starts) each(start func(top string, h sio.Hub) func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fns = append(s.fns, start)
+	for _, o := range s.opens {
+		s.stops = append(s.stops, start(o.top, o.h))
+	}
+}
+
+// opened runs every starter for the new workspace bus h of top.
+func (s *starts) opened(top string, h sio.Hub) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.opens = append(s.opens, opened{top, h})
+	for _, fn := range s.fns {
+		s.stops = append(s.stops, fn(top, h))
+	}
+}
+
+// stop runs the stop of every start, the last first.
+func (s *starts) stop() {
+	s.mu.Lock()
+	stops := s.stops
+	s.stops = nil
+	s.mu.Unlock()
+	for i := len(stops) - 1; i >= 0; i-- {
+		if stops[i] != nil {
+			stops[i]()
+		}
+	}
+}

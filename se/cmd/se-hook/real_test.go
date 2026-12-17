@@ -40,7 +40,7 @@ func TestRealCallCost(t *testing.T) {
 		t.Errorf("git status by HTTP: %s; want {}", got)
 	}
 	if got := r.http(r.pre("git push --force origin main")); !strings.Contains(got, `"permissionDecision":"deny"`) ||
-		!strings.Contains(got, "push a branch") {
+		!strings.Contains(got, "git.force-push") || !strings.Contains(got, "se push") {
 		t.Errorf("a force push by HTTP: %s; want a deny with the remedy", got)
 	}
 	start := []byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"startup"}`)
@@ -118,8 +118,8 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // realRig is the built se and se-hook with a real daemon in a runtime folder of the test (SE_HUB_DIR): its door
-// takes a random port and writes hook.json there. The test process holds a guard/check responder that refuses a
-// force push, and a watcher of session/events.
+// takes a random port and writes hook.json there. The daemon starts the sentinel as the responder of guard/check
+// (PS3.7); the test process holds a watcher of session/events.
 type realRig struct {
 	t         *testing.T
 	bin, proj string
@@ -166,19 +166,6 @@ func newRealRig(t *testing.T) *realRig {
 			}
 		}
 	})
-	p, err := b.Port("process")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Answer(bridgehead.GuardName, func(ask msg.Message) ([]msg.Message, error) {
-		a := ask.(*msg.Action)
-		if strings.Contains(strings.Join(a.Args, " "), "--force") {
-			return []msg.Message{&msg.Verdict{Cause: "a force push", Expectation: "no force push", Remedy: "push a branch", Reason: "history"}}, nil
-		}
-		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no guard objects"}}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
 	got := make(chan string, 4)
 	learn, err := b.Port("learn")
 	if err != nil {

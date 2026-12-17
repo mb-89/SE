@@ -83,7 +83,7 @@
   source: default
   type: settings
   v: 1
-  value: warn
+  value: block
 - by: se
   key: guard.no-example
   source: default

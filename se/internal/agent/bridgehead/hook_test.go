@@ -252,3 +252,18 @@ func allowingBus(t *testing.T) sio.Hub {
 	}
 	return h
 }
+
+// T6 (PS3.7, the person): with the sentinel down the bridgehead does nothing. No responder of guard/check, and a
+// refusal of the ask, both let the call pass with no output.
+func TestSentinelDownPasses(t *testing.T) {
+	h, _ := static(t, Wait)
+	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
+		t.Errorf("no responder: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
+	f := fakehub.New(t, Instance)
+	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
+	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), f.Hub(), barWorld()); code != 0 || out != "" || errs != "" {
+		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
+	f.Done()
+}
