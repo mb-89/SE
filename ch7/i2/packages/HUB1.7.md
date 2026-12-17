@@ -9,78 +9,81 @@ do: "Make claims and the one-copy lock KV keys made with Create; drop a connecti
 out: server-side claims
 where: [se/internal/hub/]
 test: "a killed claimer frees its claim; a second module copy is refused; a client follows a restarted hub; two worktrees never take one decision number (VC2.4, through vc.Claims)"
-estimate_min: 110
+estimate_min: 90
 ---
 # HUB1.7 Claims and liveness from the server
 
-Outcome: two worktrees or two agents on one machine can never take the same decision number or run a second copy
-of one module, and a claim frees itself the moment its holder dies, with no lease and no clean-up by hand.
+| Version | Event | What changed |
+|---|---|---|
+| 1 | Initial version | |
+| 2 | Changed after send-back | A claim is a usage counter only (DEC-U85): many holders, no exclusive claim, no lock. Record numbers and the module's one-copy lock are no claims any more. |
+
+Outcome: any module or workspace can say "I use this resource", and SE knows at every moment how many live users a
+resource has; a user that dies stops counting at once, with no lease and no clean-up by hand.
 
 ## For the person
 
-1. A claim is a key in one machine-wide bucket in the hub, made with "create only if absent". The daemon holds it
-   and deletes it when the server reports that the holder's connection is gone (crash, kill, exit).
-2. Claims are per machine, not per workspace: two worktrees of one project are two workspaces, and they must still
-   see each other's claim of `record:<project>:<id>`. So the daemon answers claim requests; a client never touches
-   the bucket. Rejected: a claims bucket per workspace, which would let two worktrees take one number.
-3. The one-copy lock of a module is a claim like any other, on `module:<name>:<version>`. HUB1.4 uses it.
-4. A long-lived client (a module, the language server) now follows a restarted hub to its new port by itself. Hooks
-   and short `se` calls keep "no reconnect": they fail fast and the next call starts or joins the hub.
-5. **Deviation from the card:** the card says "delete the claim file". The only claim file is `hub.starting`, the
-   claim to start the hub. It stays: no server runs before it, so no key can replace it (DEP1 keeps it on purpose).
-   No other claim file exists to delete.
+1. **Answer to your note:** done as you said (DEC-U85). The hub is a usage counter only. A claim never refuses: any
+   number of holders can claim one resource, and the count is the number of live holders. A resource is free at
+   zero. There is no "granted: false" and no lock.
+2. Record numbers stop being claims: `vc.Claims` leaves the records, and VC2.5 (unique IDs) replaces it. The
+   module's one-copy lock is no claim either: it stays an OS lock (DEC-U46). A general lock waits for a real need.
+3. Kept from version 1: one machine-wide bucket in the hub, so two worktrees (two workspaces) see the same count;
+   the daemon holds the rule; a holder's claims die with its connection, from the server's own disconnect event.
+4. A long-lived client (a module, the language server) follows a restarted hub to its new port by itself. Hooks
+   and short `se` calls keep "no reconnect".
+5. **Deviation from the card:** the card's tests "a second module copy is refused" and "two worktrees never take
+   one decision number" no longer belong here (DEC-U85). The file `hub.starting`, the claim to start the hub,
+   stays: no server runs before it.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| C1 | One bucket `claims` in the hub's admin account, memory storage, history 1. Key = the resource with `:` as `.` (`record.se.D-0042`). Entry = `{account, client, by, at}`. | Machine-wide (For the person 2). Memory: a hub stop frees every claim, as every holder dies with it (DEC-U73). | A bucket per workspace: two worktrees miss each other. File storage: a stale claim after a reboot. |
-| C2 | The daemon answers `hub.claim` and `hub.release` in the admin account and exports both as services; every workspace account imports them. The daemon reads the asker's account and client id from the server's `Nats-Request-Info` header. | DEC-U84: the daemon holds the rule. The header is written by the server; a client cannot forge another holder. | Clients put keys directly: they would need the admin account and could claim for another connection. |
-| C3 | `hub.claim` does `Create`. A key that exists gives `{granted: false, holder: <by>}`; a key held by the same connection gives `granted: true` again. | The card. A claim is idempotent for its holder. | `Put` with a revision check: two round trips. |
-| C4 | The daemon subscribes to `$SYS.ACCOUNT.*.DISCONNECT` through a system account it configures. On each event it deletes every key whose `account` and `client` match. | The card: liveness from the server. No lease, no heartbeat. | A TTL per key with a heartbeat: a live but busy holder loses its claim; a dead one holds it until the TTL. |
-| C5 | `Bucket` gets `Create(key, data) (revision, error)`, with `ErrExists`. Real: `jetstream.KeyValue.Create`. Fake and static: in memory. | HUB1.5 finding. The daemon uses it; HUB1.6 can use it for its answer lock. | A second interface: one bucket shape for every use. |
-| C6 | `Bus.Claims()` gives a `vc.Claims` (`Claim(resource) (bool, error)`, `Release(resource)`). Fake: the fake hub keeps claims per machine and drops a connection's claims at its `Close` or `Kill`. Static (hub off): a claims map in the process. | `vc.Claims` already exists (VC2.4); this is its first real implementation. | A new interface for claims: `vc` would change. |
-| C7 | Long-lived clients dial with `nats.SetCustomDialer`: each dial reads `hub.json` again and goes to the port it names. Reconnect on, with the fake clock's wait in tests. `Join` and `Start` keep `NoReconnect` unless the caller asks with `Options.Follow`. | DEP1 NATS table, client reconnect. A hook must fail within its budget (DEC-U84: when the daemon does not answer, the call passes). | Reconnect for every client: a hook would wait for a hub that is gone. |
-| C8 | After a reconnect the client claims nothing again. A claim held before the hub stop is gone; the holder sees `Claim` answer for itself the next time it asks. | The hub stop freed every claim (C1); claiming again behind the caller's back hides a lost claim. | Re-claim on reconnect: two holders can each think they hold it across the gap. |
+| C1 | One bucket `claims` in the hub's admin account, memory storage, history 1. One key per holder of a resource: `<resource>.<account>.<client>`, resource with `:` as `.`. Entry `{by, at}`. The count is the number of keys under `<resource>.>`. | A holder is a key, so a claim is idempotent and the count needs no read-modify-write. Memory: a hub stop ends every holder (DEC-U73). | One key per resource with a number in it: two claims at once need compare-and-set, and a dead holder's share is unknown. |
+| C2 | The daemon answers `hub.claim`, `hub.release` and `hub.count` in the admin account and exports them; every workspace account imports them. The holder is the asker's account and client id from `Nats-Request-Info`, which the server writes. | DEC-U84: the daemon holds the rule. A client cannot claim for another connection. | Clients put keys directly: they would need the admin account. |
+| C3 | `hub.claim` always succeeds and answers the count after it; a second claim by the same holder changes nothing. `hub.release` deletes the holder's key and answers the count. | DEC-U85: a usage counter never refuses. | An exclusive claim (version 1). |
+| C4 | The daemon subscribes to `$SYS.ACCOUNT.*.DISCONNECT` through a system account it configures. On each event it deletes every key of that account and client. | Liveness from the server (card). No lease, no heartbeat. | A TTL per key: a busy holder loses it; a dead one keeps it until the TTL. |
+| C5 | `hub.watch` is no request: a client that needs to see "free" watches `$KV.claims.<resource>.>` through an exported stream, and counts. HUB1.4's drain of an old module version uses it. | Hot swap drains a version at zero (DEC-U46). | Poll `hub.count`. |
+| C6 | `Bucket` gets no `Create`: the claim needs none now. | DEC-U85 removed the exclusive claim; the card's "add Create" served it. | Add it for later: a method no caller uses. |
+| C7 | `Bus.Claims()` gives `Claims{Claim(resource) (int, error), Release(resource) (int, error), Count(resource) (int, error)}`. Fake: per machine, a connection's claims go at its `Close` or `Kill`. Static (hub off): a map in the process. | One API over three transports (HUB1.3 S2). | |
+| C8 | `vc.Claims` and its use in `vc/records.go` are not touched here: VC2.5 replaces them. | DEC-U85; VC2.5's card. | Delete them here: the records would lose their numbers before VC2.5 gives IDs. |
+| C9 | Long-lived clients dial with `nats.SetCustomDialer`, which reads `hub.json` on each dial; reconnect on. `Join` and `Start` keep `NoReconnect` unless the caller sets `Options.Follow`. | DEP1, client reconnect. A hook must fail within its budget (DEC-U84). | Reconnect for every client. |
+| C10 | After a reconnect the client claims again what it held, because a usage count has no second holder to collide with. | A user that still runs still uses the resource. Version 1 rejected this only for exclusive claims. | Leave it to the caller: every caller would repeat it. |
 
 ## Interfaces
 
-- **Module or agent code → claims (new).** Who: `vc` records (VC2.4), HUB1.4's module start. Through: `Bus.Claims()`,
-  the interface `vc.Claims`.
-  - `Claim(resource)`: answer = true (granted) or false (another holder), or a `*msg.Refusal` (hub lost).
-  - `Release(resource)`: no answer; a release of a claim not held is ignored.
-- **Bus → daemon (new).** Who: the bus. Through: NATS request in the workspace account, imported from the admin
-  account.
-  - `hub.claim`: request `{"resource": "record:se:D-0042", "by": "<instance>"}`; answer `{"granted": true}` or
-    `{"granted": false, "holder": "<by>"}`.
-  - `hub.release`: request `{"resource": …}`; answer `{}`.
-- **Server → daemon (new).** Who: the NATS server. Through: `$SYS.ACCOUNT.<account>.DISCONNECT`, the server's
-  event `{client: {acc, id}}`.
-- **Client → hub (changed).** Who: a long-lived client. Through: the custom dialer, which reads `hub.json` (`url`)
-  on each dial.
-- **The person.** No new command, flag or file. The file `hub.starting` stays (For the person 5).
+- **Module or workspace code → claims (new).** Who: HUB1.4 (a workspace on a module version), later any module.
+  Through: `Bus.Claims()`.
+  - `Claim(resource) → count`, `Release(resource) → count`, `Count(resource) → count`; a `*msg.Refusal` only when
+    the hub is lost.
+- **Bus → daemon (new).** Through: NATS requests in the workspace account, imported from the admin account.
+  - `hub.claim` and `hub.release`: request `{"resource": "module:log:1.2.0", "by": "<instance>"}`; answer
+    `{"count": 3}`.
+  - `hub.count`: request `{"resource": …}`; answer `{"count": 0}`.
+- **Server → daemon (new).** `$SYS.ACCOUNT.<account>.DISCONNECT`, event `{client: {acc, id}}`.
+- **Client → hub (changed).** The custom dialer reads `hub.json` (`url`) on each dial.
+- **The person.** No new command, flag or file.
 
 ## Tests
 
-On the fake machine and the static router always, on the real machine with `SE_REAL=1`. Fake clock.
+On the fake machine and the static router always; on the real machine with `SE_REAL=1`. Fake clock.
 
-- C-T1 `a killed claimer frees its claim` (card): A claims `record:se:D-1`; B is refused; A's connection is killed;
-  B claims it.
-- C-T2 `a second module copy is refused` (card): two clients claim `module:log:1.2.0`; the second gets false.
-- C-T3 `a client follows a restarted hub` (card): a client with `Follow`; the hub stops and starts on a new port;
-  the client's next `Read` passes without a new `Join`. Real machine only, with `SE_REAL=1`; on the fake machine a
-  port change and a re-dial.
-- C-T4 `two worktrees never take one decision number` (card, VC2.4): two buses of two workspaces, one project; two
-  `vc` record writes at once get two numbers.
-- C-T5 `a claim is idempotent for its holder`; C-T6 `a release frees it`; C-T7 `a hub stop frees every claim`.
-- C-T8 `a client cannot claim for another`: a forged `by` does not change the holder the daemon records.
-- C-T9 `Create refuses an existing key` on all three buckets.
+- C-T1 `a killed claimer frees its claim` (card): A and B claim one resource; the count is 2; A's connection is
+  killed; the count is 1; B releases; the count is 0.
+- C-T2 `a claim never refuses`: three holders claim one resource; each gets the count after it.
+- C-T3 `a claim is idempotent for its holder`: two claims by one holder count once.
+- C-T4 `two workspaces count together`: holders in `ws-one` and `ws-two` count on one resource.
+- C-T5 `a client follows a restarted hub` (card): a client with `Follow`; the hub restarts on a new port; the
+  client's next `Read` passes, and its claims are counted again (C10). Real machine with `SE_REAL=1`.
+- C-T6 `a hub stop frees every claim`.
+- C-T7 `a client cannot claim for another`: a forged `by` does not change the holder key.
+- C-T8 `a watcher sees a resource go free`.
+- Dropped by DEC-U85: "a second module copy is refused" (an OS lock, HUB1.4) and "two worktrees never take one
+  decision number" (VC2.5).
 
 ## Open
 
-1. **The claim file (For the person 5).** I keep `hub.starting`. If the person meant to replace it with HUB1.4's
-   OS lock, that belongs to HUB1.4.
-2. **HUB1.6's race.** If HUB1.6 merges first, this package adds the answer claim `answer:<workspace>:<name>` to
-   `Answer`. If it merges later, HUB1.6 adds it.
-3. **`ch7/i2/packages/DEP1.md` does not exist.** I used `ch5/i2/dependency-use.md`, NATS rows "KV compare-and-set",
-   "System events" and "Client reconnect".
+1. **The card text** still names the lock, `Create` and the record numbers. Finding for the integrator: update the
+   card to DEC-U85.
+2. **`ch7/i2/packages/DEP1.md` does not exist.** I used `ch5/i2/dependency-use.md`.
