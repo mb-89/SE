@@ -1,5 +1,7 @@
 // 6.3 Contracts between elements, as CUE assume-guarantee contracts (contract-language-research.md, DEC-U34).
-// This package replaces names.yaml and types.yaml. contracts63.py runs `cue export` and writes contracts.json.
+// This package replaces names.yaml and types.yaml. SE embeds a copy (se/internal/msg/contracts.cue): it generates
+// SE's Go types from it (`go generate ./internal/msg`, cue exp gengotypes, steered by the @go attributes) and checks
+// every message it receives with it (MSG1.4). No JSON copy is kept; a tool that needs JSON runs `cue export`.
 // The source is in definitions (#types, #requests, #values); the regular fields at the end are the concrete
 // view that the export writes. `does` and `holds` are text for people; no test reads them.
 //
@@ -8,24 +10,24 @@
 // A request with `reserved: true` is a reserved act (F64) for each ask that meets `act`.
 // `commands` lists the story commands (`se <command>`, `/se:<command>`) that reach the name; `actions` lists the
 // page actions of the stories that do. contracts63.py checks both against stories/.
-package contracts
+package msg
 
 // ---------------------------------------------------------------------------------------------------------------
 // The 15 message types (MSG1). Every message carries `type`, `v`, `at` and `source`. A reader refuses a newer
 // major version with cause, expectation and remedy (MSG1 D2).
 
-#Stamp: {type: string, v: 1, at?: string, source?: string}
+#Stamp: {type: string, v: 1 @go(,type=int), at?: string, source?: string}
 
-#Text: string & !=""
+#Text: string & !="" @go(-)
 
 #Session: {
 	#Stamp
 	type:     "session"
 	event:    "start" | "resume" | "compaction" | "end"
-	session:  #Text
+	session:  #Text @go(,type=string)
 	role:     "main" | "worker"
-	package?: #Text
-	harness:  #Text
+	package?: #Text @go(,type=string)
+	harness:  #Text @go(,type=string)
 }
 
 #Action: {
@@ -33,10 +35,10 @@ package contracts
 	type:  "action"
 	actor: "person" | "agent" | "worker"
 	via:   "hook" | "acp" | "shell" | "page" | "typed"
-	tool:  #Text
+	tool:  #Text @go(,type=string)
 	args: [...string]
 	paths: [...string]
-	act?:   #Text
+	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
 }
 
@@ -48,53 +50,52 @@ package contracts
 	expectation: string
 	remedy:      string
 	reason:      string
-	guard?:      #Text
-	override?:   #Text
-	// Q5: a verdict that refuses carries cause, expectation and remedy.
-	{allow: true} | {allow: false, cause: #Text, expectation: #Text, remedy: #Text}
+	guard?:      #Text @go(,type=string)
+	override?:   #Text @go(,type=string)
 }
 
 #Request: {
 	#Stamp
 	type: "request"
-	kind: #Text
+	kind: #Text @go(,type=string)
 	args: {...}
 	actor:    "person" | "agent" | "worker"
 	proof?:   "page button" | "shell prompt" | "typed command"
-	session?: #Text
+	session?: #Text @go(,type=string)
 }
 
 #Answer: {
 	#Stamp
 	type:         "answer"
 	text:         string
-	needs_person: bool
-	link?:        #Text
-	choices?: [...#Text]
-	lines?: [...#Text] // a list: one line per entry
+	needs_person: bool @go(NeedsPerson)
+	link?:        #Text @go(,type=string)
+	choices?: [...#Text] @go(,type=[]string)
+	lines?: [...#Text] @go(,type=[]string) // a list: one line per entry
 }
 
 #Finding: {
 	#Stamp
 	type:        "finding"
-	id:          #Text
-	rule:        #Text
+	id:          #Text @go(ID,type=string)
+	rule:        #Text @go(,type=string)
 	severity:    "info" | "warning" | "error" | "critical"
-	path?:       #Text
-	line?:       int & >0
-	step?:       #Text
-	cause:       #Text
-	expectation: #Text
-	remedy:      #Text
-	link:        #Text
+	path?:       #Text @go(,type=string)
+	line?:       int & >0 @go(,type=int)
+	step?:       #Text @go(,type=string)
+	cause:       #Text @go(,type=string)
+	expectation: #Text @go(,type=string)
+	remedy:      #Text @go(,type=string)
+	link:        #Text @go(,type=string)
 }
 
 #Item: {
 	#Stamp
 	type:     "item"
-	path:     #Text
-	template: #Text
-	hash:     #Text
+	path:     #Text @go(,type=string)
+	// The template version, or "" for a file that names no template: every Markdown file is an item (IT3.2).
+	template: string
+	hash:     #Text @go(,type=string)
 	fields: {...}
 	body: string
 }
@@ -109,123 +110,130 @@ package contracts
 #Settings: {
 	#Stamp
 	type:   "settings"
-	key:    #Text
+	key:    #Text @go(,type=string)
 	value:  _
 	source: "default" | "project" | "session"
-	by:     #Text
-	why?:   #Text
+	by:     #Text @go(,type=string)
+	why?:   #Text @go(,type=string)
 	was?:   _ // the value before this change
 }
 
 #Step: {
 	#Stamp
 	type:  "step"
-	id:    #Text
+	id:    #Text @go(ID,type=string)
 	kind:  "step" | "gate"
 	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1.
+	// its gate state here until PS5.1. The rule per kind is in #types.
 	state?: "not ready" | "open" | "passed" | "failed"
-	if kind == "step" {state?: _|_}
-	if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
-	inputs?: [...#Text] // the ids of the steps it reads from
-	owns?: [...#Text] // its owned paths: files, or folders that end in /
-	def_hash?: #Text // the hash of its expanded definition (PS1.1): out of date follows it (F43)
+	inputs?: [...#Text] @go(,type=[]string) // the ids of the steps it reads from
+	owns?: [...#Text] @go(,type=[]string) // its owned paths: files, or folders that end in /
+	def_hash?: #Text @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
 	guidance: [...string]
 	tools: [...string]
 	parameters: {...}
-	templates: {[string]: #Text}
-	open_points?: int & >=0
-	changes?: [...#Text] // the change requests placed in this step
-	fixes?: [...#Text] // a gate passed with fixes: the fixes to make after the gate, with no second review
+	templates: {[string]: #Text} @go(,type=map[string]string)
+	open_points?: int & >=0 @go(OpenPoints,type=*int)
+	changes?: [...#Text] @go(,type=[]string) // the change requests placed in this step
+	fixes?: [...#Text] @go(,type=[]string) // a gate passed with fixes: the fixes to make after the gate, with no second review
 }
 
 #Trace: {
 	#Stamp
 	type: "trace"
-	links: {[string]: [...#Text]}
-	orphans: [...#Text]
-	suspects: {[string]: [...#Text]}
-	clipped: [...#Text]
+	links: {[string]: [...#Text]} @go(,type=map[string][]string)
+	orphans: [...#Text] @go(,type=[]string)
+	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
+	clipped: [...#Text] @go(,type=[]string)
 }
 
 #Result: {
 	#Stamp
 	type:     "result"
-	test:     #Text
-	inputs:   #Text
+	test:     #Text @go(,type=string)
+	inputs:   #Text @go(,type=string)
 	pass:     bool
-	duration: number & >=0
-	green_points?: [...#Text]
+	duration: number & >=0 @go(,type=float64)
+	green_points?: [...#Text] @go(GreenPoints,type=[]string)
 }
 
 #Package: {
 	#Stamp
 	type:  "package"
-	id:    #Text
+	id:    #Text @go(ID,type=string)
 	state: "planned" | "ready" | "input waiting" | "input blessed" | "taken" | "output waiting" | "sent back" | "merged" | "backlogged"
-	taker?:       #Text
-	issue:        #Text
-	branch?:      #Text
-	output_hash?: #Text
-	since?:       #Text // when it entered its state: its age
-	stream?:      #Text
-	reviewer?:    #Text
-	sync_points?: [...#Text]
-	green_points?: [...#Text]
+	taker?:       #Text @go(,type=string)
+	issue:        #Text @go(,type=string)
+	branch?:      #Text @go(,type=string)
+	output_hash?: #Text @go(OutputHash,type=string)
+	since?:       #Text @go(,type=string) // when it entered its state: its age
+	stream?:      #Text @go(,type=string)
+	reviewer?:    #Text @go(,type=string)
+	sync_points?: [...#Text] @go(SyncPoints,type=[]string)
+	green_points?: [...#Text] @go(GreenPoints,type=[]string)
 }
 
 #Log: {
 	#Stamp
 	type:    "log"
-	session: #Text
+	session: #Text @go(,type=string)
 	kind:    "operation" | "finding" | "override" | "note"
-	text:    #Text
-	step?:   #Text
-	tokens?: int & >=0
+	text:    #Text @go(,type=string)
+	step?:   #Text @go(,type=string)
+	tokens?: int & >=0 @go(,type=*int)
 }
 
 #Note: {
 	#Stamp
 	type:         "note"
-	id:           #Text
-	session:      #Text
-	step?:        #Text
-	path?:        #Text
+	id:           #Text @go(ID,type=string)
+	session:      #Text @go(,type=string)
+	step?:        #Text @go(,type=string)
+	path?:        #Text @go(,type=string)
 	text?:        string
-	disposition?: #Text // a name of the Learn element's dispositions table (LN1.4)
+	disposition?: #Text @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
 	op?:          "keep" | "return" | "delete" // an ask to a note store
 }
 
+// The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
+// type of a plain definition only (MSG1.4 C3).
 #types: {
 	session:  #Session
 	action:   #Action
-	verdict:  #Verdict
+	// Q5: a verdict that refuses carries cause, expectation and remedy.
+	verdict: #Verdict & ({allow: true} | {allow: false, cause: #Text, expectation: #Text, remedy: #Text})
 	request:  #Request
 	answer:   #Answer
 	finding:  #Finding
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	step:     #Step
+	// A step carries no state; a gate carries its state (WQ1.1).
+	step: #Step & {
+		kind: _
+		if kind == "step" {state?: _|_}
+		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+	}
 	trace:    #Trace
 	result:   #Result
 	package:  #Package
 	log:      #Log
 	note:     #Note
-}
+} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // The hub reply (open point 1): every request can refuse. The refusal sits on the reply, outside each type (Q5).
 
 #Refusal: {
-	cause:       #Text
-	expectation: #Text
-	remedy:      #Text
-	link?:       #Text
+	id?:         #Text @go(ID,type=string) // DEC-U81: a fixed text that a search of the code finds
+	cause:       #Text @go(,type=string)
+	expectation: #Text @go(,type=string)
+	remedy:      #Text @go(,type=string)
+	link?:       #Text @go(,type=string)
 	detail?: {...}
 }
 
-#Reply: {answer: _} | {refused: #Refusal}
+#Reply: {answer: _} | {refused: #Refusal} @go(-)
 
 // A recorded fixture file beside the schemas (MSG1 D4). Its content is test data, not a rule.
 #Fixture: {fixture: =~"^[a-z]+/[a-z0-9.-]+\\.yaml$"}
@@ -1499,7 +1507,7 @@ package contracts
 	assume:    args: close({op: "log" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 	examples: "the remotes": {
-		outside: git: {remotes: {origin: "https://example.org/rig.git"}}
+		outside: vcs: {remotes: {origin: "https://example.org/rig.git"}}
 		ask: {args: op: "remotes", actor: "agent", session: "s-41"}
 	}
 }
@@ -1519,11 +1527,11 @@ package contracts
 	})
 	guarantee: #Answer
 	examples: "merge WP-12 onto main": {
-		outside: git: {branches: ["main", "wp-12"]}
+		outside: vcs: {branches: ["main", "wp-12"]}
 		ask: {args: {op: "merge", branch: "wp-12", into: "main"}, actor: "agent", session: "w-12"}
 	}
 	errors: "the remote moved": {
-		outside: git: {remote_main: "7b3e90"}
+		outside: vcs: {remote_main: "7b3e90"}
 		ask: {args: {op: "push", branch: "main", expect: "3a9f01"}, actor: "agent", session: "w-12"}
 		outside_assume: false
 		reply: refused: {cause: "the remote moved", expectation: "main is at 3a9f01 on origin", remedy: "fetch, merge, retest", detail: {remote: "origin", branch: "main", now: "7b3e90"}}
@@ -1544,21 +1552,21 @@ package contracts
 	})
 	guarantee: #Item
 	examples: "the field report on the package issue": {
-		outside: "git-host": {issue: 12}
+		outside: forge: {issue: 12}
 		ask: {args: {op: "write", number: 12, body: "field report of WP-12"}, actor: "worker", session: "w-12"}
 	}
 	examples: "the worker sets its state label": {
-		outside: "git-host": {issue: 12, labels: ["se:package", "se:building"]}
+		outside: forge: {issue: 12, labels: ["se:package", "se:building"]}
 		ask: {args: {op: "label", number: 12, add: ["se:wait-output"], remove: ["se:building"]}, actor: "worker", session: "w-12"}
 		answer: {path: "issues/12", fields: labels: ["se:package", "se:wait-output"]}
 	}
 	examples: "the dispatcher comments": {
-		outside: "git-host": {issue: 12}
+		outside: forge: {issue: 12}
 		ask: {args: {op: "comment", number: 12, body: "started in session w-12"}, actor: "agent", session: "s-41"}
 		answer: {path: "issues/12"}
 	}
 	errors: "the body changed since it was read": {
-		outside: "git-host": {issue: 12, body: "the person's edit"}
+		outside: forge: {issue: 12, body: "the person's edit"}
 		ask: {args: {op: "write", number: 12, body: "field report of WP-12", hash: "a1"}, actor: "worker", session: "w-12"}
 		outside_assume: false
 		reply: refused: {cause: "acme/app#12 changed since it was read", expectation: "a write replaces the body that was last read", remedy: "read the issue again, merge, write", detail: {number: 12}}
@@ -1573,7 +1581,7 @@ package contracts
 	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
 	guarantee: #Answer
 	examples: "a dry run": {
-		outside: "git-host": {issues: "in step with the plan"}
+		outside: forge: {issues: "in step with the plan"}
 		ask: {args: {}, actor: "agent", session: "s-41"}
 		answer: {text: =~"^Dry run, nothing written", needs_person: false}
 	}
@@ -1737,3 +1745,23 @@ values: {for n, v in #values {(n): {
 		if v.many == "list" {fields: [for r in e.then for f, _ in r {f}]}
 	}}}
 }}}
+
+// The definitions above are no message types: cue exp gengotypes makes no Go type of them (MSG1.4).
+#Fixture: _ @go(-)
+#Unknown: _ @go(-)
+#Empty: _ @go(-)
+#From: _ @go(-)
+#RequestContract: _ @go(-)
+#ValueContract: _ @go(-)
+#requests: _ @go(-)
+#values: _ @go(-)
+#valueChecks: _ @go(-)
+#Sessions: _ @go(-)
+#Items: _ @go(-)
+#SettingsSet: _ @go(-)
+#Steps: _ @go(-)
+#Results: _ @go(-)
+#Packages: _ @go(-)
+#Notes: _ @go(-)
+#Q5Finding: _ @go(-)
+#Findings: _ @go(-)

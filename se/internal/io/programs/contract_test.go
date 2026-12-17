@@ -11,8 +11,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 	"se/internal/testsel"
 )
 
@@ -149,7 +149,7 @@ func TestAdapters(t *testing.T) {
 	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
 		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
 	}
-	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "npm", "obs-document", "obs-html", "pytest", "uv"}
+	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "node", "npm", "obs-document", "obs-html", "pytest", "uv"}
 	got := slices.Clone(l)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -252,7 +252,7 @@ func TestRealGoAdapter(t *testing.T) {
 		}
 	}
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Default(), Temp: t.TempDir()}, Clock: clock.Real{}},
-		Git: &git.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+		VCS: &vcs.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
 	// CK3.1: --all runs the touched tests only; a change to a touches its tests.
 	_ = os.WriteFile(dir+"/a/a.go", []byte("package a\n\nfunc A() int { return 2 }\n"), 0o644)
 	a := testsel.Test(x, []string{"--all"}, nil)

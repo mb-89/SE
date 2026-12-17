@@ -17,6 +17,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/templates"
 )
 
 // The rules of the index findings. Each has the severity error.
@@ -26,10 +27,19 @@ const (
 	RuleUnreadable    = "items.unreadable"
 )
 
-// The parts of findings/items: the findings of puts (IT1.3) and those of the index (IT1.5).
+// The rules of the template check (PS2.2). Each has the severity error.
 const (
-	partPut   = "put"
-	partIndex = "index"
+	RuleFieldValue      = "items.field-value"
+	RuleFieldUnknown    = "items.field-unknown"
+	RuleFieldMissing    = "items.field-missing"
+	RuleTemplateUnknown = "items.template-unknown"
+)
+
+// The parts of findings/items: the links and front matter of the index (IT1.5), and the template check of each item
+// (PS2.2).
+const (
+	partIndex    = "index"
+	partTemplate = "template"
 )
 
 // stateFindings is the key of the index findings in Index.State.
@@ -44,6 +54,27 @@ type Reporter struct {
 	parts map[string][]msg.Finding
 	last  string // the union of the last write, as JSON; "" before the first write
 	n     int    // the writes so far
+
+	tmu     sync.Mutex             // the template check: one at a time
+	set     *templates.Set         // the templates; nil: no template check
+	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
+	checked int                    // the items checked so far, for the tests
+}
+
+// checkedItem is the template check of one item: its key (the file's hash and the template's version) and its
+// findings.
+type checkedItem struct {
+	key string
+	fs  []msg.Finding
+}
+
+// Templates gives the reporter the template set of the workspace, loaded by the module from the template files the
+// hub pushes (PS2.1 Cache). With a set, each report checks every item that names a template; with nil, none. An item
+// is checked again only when its file or its template's version changed.
+func (r *Reporter) Templates(set *templates.Set) {
+	r.tmu.Lock()
+	r.set = set
+	r.tmu.Unlock()
 }
 
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
@@ -96,10 +127,75 @@ func (r *Reporter) writes() int {
 // Index reports the findings of the index x. They are computed once per change of the index (Index.State).
 func (r *Reporter) Index(x *Index) error {
 	fs := x.State(stateFindings, func() any { return IndexFindings(x) }).([]msg.Finding)
-	return r.Set(partIndex, fs)
+	if err := r.Set(partIndex, fs); err != nil {
+		return err
+	}
+	return r.Set(partTemplate, r.templateFindings(x))
 }
 
-// Report makes the server write its put findings through r, together with the findings of the index.
+// templateFindings checks each item of x that names a template against it (PS2.2): one finding per bad field, or
+// one for a template the set does not have. A file without `template:` or with unreadable front matter is not
+// checked.
+func (r *Reporter) templateFindings(x *Index) []msg.Finding {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	if r.set == nil {
+		r.cache = nil
+		return nil
+	}
+	if r.cache == nil {
+		r.cache = map[string]checkedItem{}
+	}
+	var out []msg.Finding
+	seen := map[string]bool{}
+	for _, e := range x.All() {
+		if e.Template == "" || e.Problem != "" {
+			continue
+		}
+		seen[e.Path] = true
+		name := templates.NameOf(e.Template)
+		t := r.set.Get(name)
+		key := e.Hash + "|"
+		if t != nil {
+			key += t.Version
+		}
+		c, ok := r.cache[e.Path]
+		if !ok || c.key != key {
+			r.checked++
+			c = checkedItem{key: key, fs: checkItem(e, name, t)}
+			r.cache[e.Path] = c
+		}
+		out = append(out, c.fs...)
+	}
+	for p := range r.cache {
+		if !seen[p] {
+			delete(r.cache, p)
+		}
+	}
+	return out
+}
+
+// checkItem gives the template findings of one entry; t is nil for a template the set does not have.
+func checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
+	if t == nil {
+		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
+			"the template "+name+" of "+e.Path+" is not in the project's templates",
+			"every item names a template that the project has",
+			"fix template: in "+e.Path+", or add the template "+name)
+		f.Line = e.Lines["template"]
+		return []msg.Finding{f}
+	}
+	line := func(field string) int {
+		top, _, _ := strings.Cut(field, ".")
+		if top == "body" {
+			return e.BodyLine
+		}
+		return e.Lines[top]
+	}
+	return templates.Findings("items", e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line)
+}
+
+// Report makes the server write the findings of the index through r after each put.
 func (s *Server) Report(r *Reporter) {
 	s.mu.Lock()
 	s.rep = r
@@ -170,4 +266,11 @@ func linkName(target string) string {
 		name = name[:i]
 	}
 	return strings.Trim(strings.TrimSpace(name), "/")
+}
+
+// checks gives the number of items the template check has checked so far.
+func (r *Reporter) checks() int {
+	r.tmu.Lock()
+	defer r.tmu.Unlock()
+	return r.checked
 }

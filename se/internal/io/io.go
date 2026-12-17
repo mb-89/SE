@@ -1,5 +1,5 @@
 // Package io holds the contracts of SE's I/O modules (E10, C36 to C40, C44): the only code that reaches the outside
-// world (C8). Each contract is a Go interface. Each module is one package below this one (files, git, programs,
+// world (C8). Each contract is a Go interface. Each module is one package below this one (files, vcs, programs,
 // harness, clock, osdoor) with the real module and its fake side by side, and one contract suite run against both
 // (C9).
 package io
@@ -48,7 +48,8 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
-	// Remove removes the file; a missing file is no error. The same owners as Write.
+	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
+	// owners as Write.
 	Remove(path, by string) error
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
@@ -145,6 +146,11 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
+	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
+	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
+	// 2.38 or later (git merge-tree --write-tree).
+	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -218,6 +224,24 @@ type Tag struct{ Name, ID string }
 type Result struct {
 	Exit           int
 	Stdout, Stderr string
+}
+
+// Proc is a started module program of the hub (HUB1.4 S17).
+type Proc interface {
+	Kill()
+}
+
+// Process is this program as a process (C38, DEC-U63): its path and id, and the start of a program that outlives
+// it. The hub starts its daemon through it.
+type Process interface {
+	// Exe gives the path of this program.
+	Exe() (string, error)
+	// Pid gives the id of this process.
+	Pid() int
+	// Detached starts the program exe with args and env as its whole environment, with no standard streams, in a
+	// session of its own (on Windows through a starter that ends at once), so the end of its caller leaves it
+	// standing. It does not wait. A missing exe is an error.
+	Detached(exe string, args, env []string) error
 }
 
 // Programs (C38): one adapter per program behind it.
@@ -388,7 +412,7 @@ type Releases interface {
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
 type IO struct {
 	Files    Files
-	Git      VersionControl
+	VCS      VersionControl
 	Identity Identity // the identity Git commits with; nil where the caller hands none
 	Programs Programs
 	Harness  Harness
@@ -445,7 +469,7 @@ type Hub interface {
 	Close()
 }
 
-// HubPort is one element instance's port on the hub. It works by standard name (contracts.json); the wiring decides
+// HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.
 type HubPort interface {
 	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
@@ -467,11 +491,11 @@ type Value struct {
 	Name string
 	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
 	Messages []msg.Message
-	// Provided is false while no writer answers: Messages then hold the default of contracts.json.
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
 	Provided bool
 	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
 	Unknown bool
-	// Fixture names the recorded fixture of a default (contracts.json `default.fixture`). Messages hold it when the
+	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
 }

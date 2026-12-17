@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // tape is the files port of a test: the rules of the real one (files.Fake) and the writes in their order.
@@ -48,7 +48,7 @@ func feed(t *testing.T, h *fakehub.Hub) (Feed, error) {
 }
 
 func state(values map[string]any) *msg.State {
-	return &msg.State{Stamp: msg.Stamp{Type: "state", V: 1}, Kind: "status", Values: values}
+	return &msg.State{Type: "state", V: 1, Kind: "status", Values: values}
 }
 
 // T1 (contract work/state, "Reads example 'se status'"): the example gives the counts, the step words and SE's
@@ -120,7 +120,7 @@ func TestOutOfDateSteps(t *testing.T) {
 
 // T7: the version and whether a newer SE is out come from install/record; "?" counts stay out of the feed.
 func TestInstallRecord(t *testing.T) {
-	rec := &msg.Item{Stamp: msg.Stamp{Type: "item", V: 1}, Path: "install/record", Template: "install-record/1",
+	rec := &msg.Item{Type: "item", V: 1, Path: "install/record", Template: "install-record/1",
 		Fields: map[string]any{"version": "7.3.1", "update": true, "components": map[string]any{}}}
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": 2, "N": "?"})}, Provided: true},
 		sio.Value{Name: "install/record", Messages: []msg.Message{rec}, Provided: true})

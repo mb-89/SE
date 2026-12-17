@@ -47,7 +47,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		from += "; not green: " + strings.Join(waiting, ", ")
 	}
 	first := ""
-	if cause, fix, ok := state.OnDefault(x.Git); ok { // the checkpoint would be refused there (C02 error 4)
+	if cause, fix, ok := state.OnDefault(x.VCS); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
 	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)

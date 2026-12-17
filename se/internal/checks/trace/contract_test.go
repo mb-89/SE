@@ -3,9 +3,9 @@ package trace
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of trace/current for its writer, the instance checks (verification.md, CK2.1: 4).
@@ -57,7 +57,7 @@ func TestContractDefault(t *testing.T) {
 // C4: every written message meets the invariant.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
 	for _, f := range []string{"item/f12-with-two-suspects.yaml", "item/project-with-cr-4-at-chapter-3.yaml"} {
-		if err := written(t, f).Check(); err != nil {
+		if err := kit.Check(t, written(t, f)); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
 	}

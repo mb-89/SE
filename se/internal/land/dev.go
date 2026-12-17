@@ -11,7 +11,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -38,33 +38,33 @@ func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
-	work, err := x.Git.Branch()
+	work, err := x.VCS.Branch()
 	if err != nil {
-		return cli.Refuse(git.Line(err), "check out the work branch, then se push dev")
+		return cli.Refuse(vcs.Line(err), "check out the work branch, then se push dev")
 	}
-	main, remote, err := x.Git.DefaultBranch()
+	main, remote, err := x.VCS.DefaultBranch()
 	switch {
 	case err != nil:
-		return cli.Refuse(git.Line(err), "name it with git config init.defaultBranch <branch>, then se push dev")
+		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push dev")
 	case work == main:
 		return cli.Refuse("on "+main+": no work branch to push", "se push dev on the work branch")
 	}
-	untracked, dirty, err := local(x.Git)
+	untracked, dirty, err := local(x.VCS)
 	if err != nil {
-		return cli.Fail("cannot list the local changes ("+git.Line(err)+")", "se push dev again")
+		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se push dev again")
 	}
 	if len(dirty) == 0 {
 		return pushDev(x, schema, work, main, remote, untracked)
 	}
 	// the committed state is checked and pushed; the uncommitted changes are put aside meanwhile (C18 use 4)
-	put, err := x.Git.Stash()
+	put, err := x.VCS.Stash()
 	if err != nil {
-		return cli.Fail("cannot put the uncommitted changes aside ("+git.Line(err)+")", "commit or stash them, then se push dev")
+		return cli.Fail("cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push dev")
 	}
 	a := pushDev(x, schema, work, main, remote, untracked)
 	if put {
-		if err := x.Git.Unstash(); err != nil {
-			return cli.Fail("cannot give back the uncommitted changes ("+git.Line(err)+")", "git stash pop --index")
+		if err := x.VCS.Unstash(); err != nil {
+			return cli.Fail("cannot give back the uncommitted changes ("+vcs.Line(err)+")", "git stash pop --index")
 		}
 	}
 	if a.Kind == cli.Done {
@@ -79,13 +79,13 @@ func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 
 // pushDev pushes the committed work branch to the dev branch, with a working tree that holds no tracked change.
 func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked []string) cli.Answer {
-	onMain, err := x.Git.Log(main)
+	onMain, err := x.VCS.Log(main)
 	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+git.Line(err)+")", "se push dev again")
+		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	head, err := x.Git.Log("HEAD")
+	head, err := x.VCS.Log("HEAD")
 	if err != nil {
-		return cli.Fail("cannot read "+work+" ("+git.Line(err)+")", "se push dev again")
+		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push dev again")
 	}
 	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
 		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push dev")
@@ -101,30 +101,30 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
-	if err := x.Git.Checkout(onMain[0].ID); err != nil {
-		return cli.Refuse("cannot check out "+main+" ("+git.Line(err)+")",
+	if err := x.VCS.Checkout(onMain[0].ID); err != nil {
+		return cli.Refuse("cannot check out "+main+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+main+" also holds out of the way, then se push dev")
 	}
 	a, id := gate(x, work, main, onMain[0].ID, trailers, untracked)
 	if a.Kind != cli.Done {
-		if err := x.Git.Checkout(work); err != nil {
-			return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
+		if err := x.VCS.Checkout(work); err != nil {
+			return cli.Fail("cannot check out "+work+" again ("+vcs.Line(err)+")", "git checkout "+work)
 		}
 		return a
 	}
-	if err := x.Git.FastForward(main, id); err != nil {
-		_ = x.Git.Checkout(work)
-		return cli.Fail("cannot move "+main+" ("+git.Line(err)+")", "se push dev again")
+	if err := x.VCS.FastForward(main, id); err != nil {
+		_ = x.VCS.Checkout(work)
+		return cli.Fail("cannot move "+main+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	if err := x.Git.Checkout(work); err != nil {
-		return cli.Fail("cannot check out "+work+" again ("+git.Line(err)+")", "git checkout "+work)
+	if err := x.VCS.Checkout(work); err != nil {
+		return cli.Fail("cannot check out "+work+" again ("+vcs.Line(err)+")", "git checkout "+work)
 	}
 	if remote == "" {
 		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main)) +
 			"; no remote, so nothing is pushed"
-	} else if err := x.Git.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
+	} else if err := x.VCS.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
 		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
-		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, git.Line(err)),
+		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, vcs.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
 	}
 	return a
@@ -134,17 +134,17 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	id, conflicts, err := x.Git.Merge(work, "push "+work+" to dev", trailers)
+	id, conflicts, err := x.VCS.Merge(work, "push "+work+" to dev", trailers)
 	switch {
 	case err != nil:
-		return cli.Fail("cannot merge "+work+" ("+git.Line(err)+")", "se push dev again"), ""
+		return cli.Fail("cannot merge "+work+" ("+vcs.Line(err)+")", "se push dev again"), ""
 	case len(conflicts) > 0:
 		return cli.Refuse("merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
 			"merge "+main+" into "+work+", solve the conflicts, commit, then se push dev"), ""
 	}
-	changed, err := x.Git.Changed(base)
+	changed, err := x.VCS.Changed(base)
 	if err != nil {
-		return cli.Fail("cannot list the changed files ("+git.Line(err)+")", "se push dev again"), ""
+		return cli.Fail("cannot list the changed files ("+vcs.Line(err)+")", "se push dev again"), ""
 	}
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)

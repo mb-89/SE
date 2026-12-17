@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -239,7 +240,7 @@ func scriptIssues(w *world, repo string, ids map[string][]string) map[string]iss
 			state, labels := "open", []string{"se:package", iter}
 			switch extra {
 			case "closed":
-				state, labels = "closed", append(labels, "se:accepted")
+				state, labels = "closed", append(labels, "se:output-blessed")
 			case "", "twice":
 			default:
 				labels = append(labels, extra)
@@ -372,6 +373,28 @@ func TestBodyUpdateRule(t *testing.T) {
 			}
 			if c.writes == 1 && issues.TextOf(w.host.Now(origin, i.Number).Body) != "# AA1.1 Read the cut\n\nOutcome: changed.\n" {
 				t.Errorf("text not updated:\n%s", w.host.Now(origin, i.Number).Body)
+			}
+		})
+	}
+}
+
+// CP1.7: a blessed output has one state with two names; the old name se:accepted is read as se:output-blessed.
+func TestOutputBlessedTwoNames(t *testing.T) {
+	for _, c := range [][]string{{"se:output-blessed"}, {"se:accepted"}, {"se:accepted", "se:output-blessed"}} {
+		t.Run(strings.Join(c, "+"), func(t *testing.T) {
+			w := newWorld(t)
+			w.run(true)
+			i := w.issue(origin, "AA1.1")
+			w.host.Edit(origin, i.Number, func(x *issues.Issue) { x.Labels = append(x.Labels, c...) })
+			w.set("ch7/i9/packages/AA1.1.md", "# AA1.1 Read the cut\n\nOutcome: changed.\n")
+			n := w.writes()
+			r := w.run(true)
+			if got := w.writes() - n; got != 0 {
+				t.Fatalf("%d writes, want 0: %v", got, w.host.Writes()[n:])
+			}
+			want := "the plan changed its text after se:output-blessed; SE did not write it"
+			if !slices.ContainsFunc(r.Notes, func(x issues.Note) bool { return x.Issue == i.Ref() && x.Why == want }) {
+				t.Errorf("want the note %q, got %+v", want, r.Notes)
 			}
 		})
 	}
@@ -527,10 +550,13 @@ func TestLabelsEnsured(t *testing.T) {
 	for _, l := range ls {
 		names[l.Name] = l
 	}
-	for _, want := range []string{"se:package", iter, "se:dropped", "se:design", "se:wait-input", "se:accepted"} {
+	for _, want := range []string{"se:package", iter, "se:dropped", "se:design", "se:wait-input", "se:output-blessed"} {
 		if names[want].Name == "" || names[want].Color == "" {
 			t.Errorf("label %s: %+v", want, names[want])
 		}
+	}
+	if _, ok := names["se:accepted"]; ok {
+		t.Errorf("the old name se:accepted was made (CP1.7)")
 	}
 	if names["se:package"].Color != "000000" || r.Made != len(ls)-1 {
 		t.Errorf("se:package %+v, made %d of %d", names["se:package"], r.Made, len(ls))
@@ -631,9 +657,8 @@ func TestRepositoryFromRemote(t *testing.T) {
 	}
 }
 
-// T16: plan publish has no shell command: no manifest declares it for the shell or the session. The tool entry
-// waits for the request plan/publish in the contracts (finding F1): the MCP tests (RG1.3 M2, M8) refuse a tool
-// whose request the wiring does not have.
+// T16: plan publish has no shell command: the Work queue manifest declares it as an agent tool only, with the
+// request plan/publish. se mcp answers it (se/internal/app/work.go).
 func TestToolInManifest(t *testing.T) {
 	fsys, root := registry.Builtin()
 	ms, err := registry.Load(fsys, root)
@@ -660,7 +685,7 @@ func TestPublishAnswers(t *testing.T) {
 		t.Fatalf("dry: %v, %d writes, %+v", err, w.writes(), a)
 	}
 	a, err = issues.Publish(w.deps(), map[string]any{"cut": cut, "write": true}, nil)
-	if err != nil || !strings.Contains(a.Text, "8 created") || a.Check() != nil {
+	if err != nil || !strings.Contains(a.Text, "8 created") || kit.Check(t, a) != nil {
 		t.Fatalf("write: %v, %+v", err, a)
 	}
 	_, err = issues.Publish(w.deps(), map[string]any{"cut": "ch6/i9/none.yaml"}, nil)

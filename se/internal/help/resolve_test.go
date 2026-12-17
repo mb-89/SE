@@ -7,15 +7,15 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/templates"
+	"se/internal/testkit/fakehub"
 )
 
 // setting is one effective setting as ST1.1 writes it.
 func setting(key string, value any, source, by, why string) *msg.Settings {
-	return &msg.Settings{Stamp: msg.Stamp{Type: "settings", V: msg.Version("settings")}, Key: key, Value: value,
-		Origin: source, By: by, Why: why}
+	return &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: key, Value: value,
+		Source: source, By: by, Why: why}
 }
 
 // effective is a small value of settings/effective: one key from each source.
@@ -123,7 +123,7 @@ func TestSameAnswersAfterRestart(t *testing.T) {
 	if !reflect.DeepEqual(first, again) {
 		t.Errorf("after a restart: %+v; before: %+v", again, first)
 	}
-	if other.Text != "guard.git.force-push: on, source: default" {
+	if other.Text != "guard.git.force-push: block, source: default" {
 		t.Errorf("the other workspace: %q; want its own default", other.Text)
 	}
 }

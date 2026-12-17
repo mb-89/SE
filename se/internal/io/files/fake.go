@@ -231,13 +231,26 @@ func (f *Fake) Mkdir(p string) error {
 }
 
 // Delete removes a file.
-// Remove removes the file, as Write checks the owner.
+// Remove removes the file or the empty folder, as Write checks the owner.
 func (f *Fake) Remove(p, by string) error {
-	q, err := f.canWrite(p, by)
-	if err != nil {
+	if _, err := f.canWrite(p, by); err != nil {
 		return err
 	}
-	f.Delete(q)
+	k, _ := f.at(p)
+	if _, file := f.m[k]; !file && f.isDir(k) {
+		for d := range f.dirs {
+			if strings.HasPrefix(d, k+"/") {
+				return &sio.Refused{Msg: p + " is a folder with files in it"}
+			}
+		}
+		for q := range f.m {
+			if strings.HasPrefix(q, k+"/") {
+				return &sio.Refused{Msg: p + " is a folder with files in it"}
+			}
+		}
+		delete(f.dirs, k)
+	}
+	f.Delete(p)
 	return nil
 }
 

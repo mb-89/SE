@@ -290,3 +290,26 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 	}
 	return i
 }
+
+// Commands gives the words of each simple command of a shell line, with the quotes removed and the prefixes
+// stripped (assignments, env, sudo, timeout and the others of strip): the words of what runs. pwsh reads the line
+// as PowerShell. A line the lexer cannot read gives an error. The block list of guard/check (PS3.1) uses it.
+func Commands(line string, pwsh bool) ([][]string, error) {
+	l, err := lex(line, pwsh)
+	if err != nil {
+		return nil, err
+	}
+	var out [][]string
+	for _, c := range l.commands {
+		c = strip(c)
+		if len(c) == 0 {
+			continue
+		}
+		ws := make([]string, len(c))
+		for i, w := range c {
+			ws[i] = w.text
+		}
+		out = append(out, ws)
+	}
+	return out, nil
+}

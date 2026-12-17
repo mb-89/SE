@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"
@@ -16,9 +17,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/learn"
 	"se/internal/state"
 )
@@ -32,13 +33,13 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 			t.Fatal(err)
 		}
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", true); err != nil {
 		t.Fatal(err)
 	}
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: c, Env: map[string]string{}, Hub: fakeHub(t, c)}, tree
 }
 
@@ -57,7 +58,7 @@ func findingsOf(x sio.IO) string {
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }
@@ -183,7 +184,7 @@ func TestOpLogGapAfterRepair(t *testing.T) {
 // A commit that changes se.yaml by hand: the value is used, with no finding (CR-11 K8 removed se-004).
 func TestHandCommittedSettings(t *testing.T) {
 	x, tree := world(t, true)
-	g := x.Git.(*git.Fake)
+	g := x.VCS.(*vcs.Fake)
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 10\n"))
 	if _, err := g.CommitAll("hand tweak", false); err != nil {
 		t.Fatal(err)
@@ -219,7 +220,7 @@ func TestOwnRules(t *testing.T) {
 		t.Fatalf("findings: %s", f)
 	}
 	// the person's settings: se-001 off, se-003 at error
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	for _, kv := range [][2]string{{"rule.se-001.on", "false"}, {"rule.se-003.level", "error"}} {
@@ -241,7 +242,7 @@ func TestOwnRules(t *testing.T) {
 // keep and close no finding; the command reports what they found.
 func TestReadsKeepNoFindings(t *testing.T) {
 	x, tree := world(t, true)
-	g := x.Git.(*git.Fake)
+	g := x.VCS.(*vcs.Fake)
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +279,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 // Finding 22 of the wave 2 review (E4, C06): each command logs one line; se config set logs its line with the hash.
 func TestOneLogLinePerCommand(t *testing.T) {
 	x, tree := world(t, true)
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, errs := run(x, "", "config", "set", "learn.retro_every", "12", "--project", "--reason", "r"); code != 0 {
@@ -316,7 +317,7 @@ func TestFailureKeepsAFinding(t *testing.T) {
 // not appended to. A process in CUE has no format line (ST1.9): a fault in it is a refusal (exit 2), not SE's failure.
 func TestNewerFormatsRefused(t *testing.T) {
 	x, tree := world(t, true)
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: kickoff: #Step & {colour: \"red\"}\n"))
@@ -357,7 +358,7 @@ func TestBenchByTheClock(t *testing.T) {
 // is in no op-log line.
 func TestStepTarget(t *testing.T) {
 	x, tree := world(t, true)
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	want := func(step, word string) {
@@ -401,7 +402,7 @@ func TestStepTarget(t *testing.T) {
 	want("6.2", "up to date")
 	model, _ := state.Model(x.Files)
 	paths, hash, err := state.Inputs(x.Files, model, model[3])
-	if l, _ := x.Git.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
+	if l, _ := x.VCS.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
 		t.Fatalf("trailers %v; inputs %v %s %v", l[0].Trailers, paths, hash, err)
 	}
 	_ = tree.Seed("ch6/chapter6.md", []byte("# 6"))
@@ -417,7 +418,7 @@ func TestStepTarget(t *testing.T) {
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	x := sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
 		t.Fatalf("se new demo: %d %q %q", code, out, errs)
@@ -435,7 +436,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 			ignore += strings.Join(files.Local(), "\n") + "\n"
 		}
 		_ = tree.Seed(".gitignore", []byte(ignore))
-		head, _ := x.Git.Log("HEAD")
+		head, _ := x.VCS.Log("HEAD")
 		code, out, errs := runOld(x, "", "new")
 		want := "nothing is missing"
 		if !se {
@@ -447,7 +448,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		if g := read(tree, ".gitignore"); !strings.HasPrefix(g, ignore) || !strings.Contains(g, "\n.se/op.log\n") {
 			t.Fatalf("SE %v: .gitignore %q", se, g)
 		}
-		if l, _ := x.Git.Log("HEAD"); len(l) != len(head) {
+		if l, _ := x.VCS.Log("HEAD"); len(l) != len(head) {
 			t.Fatalf("SE %v: se new committed", se)
 		}
 		if code, out, _ := runOld(x, "", "new"); code != 0 || !strings.Contains(out, "nothing is missing") {
@@ -504,7 +505,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("{}\n"))
 			}
-			return sio.IO{Files: tree, Git: git.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+			return sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
 		}
 	}
@@ -654,5 +655,18 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 	}
 	if len(p.Interactives) != 1 || !strings.HasPrefix(p.Interactives[0], "claude --agent se:se The project: ") {
 		t.Fatalf("interactive runs: %q", p.Interactives)
+	}
+}
+
+// LN2.1 M-T5: the agent's end writes no .se/step.log. The step measures come from the log (learn/retro).
+func TestNoStepLogWritten(t *testing.T) {
+	x, tree := world(t, true)
+	h := x.Harness.(*harness.Fake)
+	h.Chats["c1"] = []string{`{"type":"assistant","timestamp":"2026-12-08T10:01:00Z","message":{"role":"assistant",` +
+		`"usage":{"input_tokens":12,"output_tokens":3},"content":[{"type":"tool_use","name":"Bash",` +
+		`"input":{"command":"go vet ./..."}}]}}`}
+	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"})
+	if _, err := tree.Read(".se/step.log"); err == nil {
+		t.Errorf("the agent's end wrote .se/step.log")
 	}
 }

@@ -148,7 +148,7 @@ func TestVerdictMeetsTheType(t *testing.T) {
 	if v == nil {
 		t.Fatal("no verdict")
 	}
-	if err := v.Check(); err != nil {
+	if err := kit.Check(t, v); err != nil {
 		t.Fatalf("Check: %v", err)
 	}
 	kit.Sends(t, v, "verdict/a-force-push-refused.yaml")

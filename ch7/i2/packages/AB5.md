@@ -288,3 +288,12 @@ generator had no band, and the hook client took the feed's port but did not use 
   this section and the report.
 - **Lost:** 8 minutes: an interactive `git checkout -p` that hung and had to be stopped; a package-level variable
   that SE's global state test refused; a merge conflict in the files table.
+
+## Port to night
+
+- Merged night (5c16dd3) into this branch. One conflict: `se/internal/io/files/files.go`. Night dropped
+  `.se/step.log` (LN2.1); this package adds `.se/status.json`. The table now holds night's list plus
+  `.se/status.json`.
+- Night moved `fakehub` to `se/internal/testkit/fakehub` (IO1.1). The tests of `statusbar` and `hookclient` follow.
+- Night's `msg` types carry `Type` and `V` themselves; there is no `msg.Stamp` any more. The statusbar tests follow.
+- No design choice was needed.

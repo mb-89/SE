@@ -123,7 +123,7 @@ func (w *world) doors() Doors {
 			return b, nil
 		},
 		Write: func(p string, b []byte) error { w.files[p] = b; return nil },
-		Git:   w.git, Clock: w.clock}
+		VCS:   w.git, Clock: w.clock}
 }
 
 // fakeBuild stands for frame.Build: the vault's files, sorted, in one HTML file.

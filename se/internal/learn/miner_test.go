@@ -12,8 +12,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // E9: a tool call is its verb: the tool, and for a shell call the command and its first argument, paths masked,
@@ -76,10 +76,10 @@ func TestMine(t *testing.T) {
 // from the rest, and ends with "Anything else?".
 func TestRetroReport(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))}
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))}
 	var calls []string
 	for range 3 {
 		calls = append(calls, toolCall("Bash", "go vet ./..."), toolCall("Bash", "git status"), toolCall("Read", ""))
@@ -103,7 +103,7 @@ func TestRetroReport(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	asked := out.String()
-	if !strings.HasPrefix(asked, "retro 1: most time: no step logged; ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
+	if !strings.HasPrefix(asked, "retro 1: most time: no step measured; ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
 		!strings.Contains(asked, "proposal: go vet ./... -> git status -> Read (3 times). Accept? [y/N]") ||
 		strings.Count(asked, "[y/N]") != 2 {
 		t.Fatalf("asked %q", asked)

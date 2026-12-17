@@ -8,10 +8,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // instance is the instance of wiring.yaml that this package is.
@@ -118,7 +118,7 @@ func TestContractRefusesNewer(t *testing.T) {
 // The shell reaches pages/snapshot: `se snapshot cockpit` goes through the hub and prints the path.
 func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
 	c := clock.NewFake(now)
-	b, err := hub.Open(hub.NewFake(c), c, "test", hub.Embedded(), hub.Options{Wait: time.Second})
+	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
 	must(t, err)
 	t.Cleanup(b.Close)
 	w := newWorld(t)

@@ -8,15 +8,15 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
 // committed, with or without a .gitignore.
 func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
 		if err := tree.Seed(p, []byte(s)); err != nil {
@@ -30,7 +30,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
@@ -56,17 +56,17 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		setup func(g *git.Fake) error
+		setup func(g *vcs.Fake) error
 		cause string
 	}{
-		{"one branch, trunk", func(*git.Fake) error { return nil }, "no default branch"},
-		{"detached HEAD", func(g *git.Fake) error {
+		{"one branch, trunk", func(*vcs.Fake) error { return nil }, "no default branch"},
+		{"detached HEAD", func(g *vcs.Fake) error {
 			l, _ := g.Log("HEAD")
 			return g.Checkout(l[0].ID)
 		}, "no branch"},
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
-		g := git.NewFake(tree)
+		g := vcs.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
 		if _, err := g.CommitAll("start", false); err != nil {
@@ -76,7 +76,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
 			t.Errorf("%s: %+v", c.name, a)
 		}
@@ -90,7 +90,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 // changed; the project settings file does not, and a file no one owns is still refused.
 func TestCheckpointTakesElementFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -99,7 +99,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
 	_ = tree.Seed("se.yaml", []byte("rule.des-004.on: false\n"))
@@ -121,7 +121,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 // AGENTS.md, .se/corrections.yaml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
 func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -130,7 +130,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go", ".gitignore", "process/notes.txt"} {
 		_ = tree.Seed(p, []byte("x\n"))
@@ -152,7 +152,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 // treats it as any file of the person outside the step's owned paths.
 func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -161,7 +161,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go"} {
 		_ = tree.Seed(p, []byte("x\n"))

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func (w *world) ready(t *testing.T) CheckOptions {
 		t.Fatalf("Setup: %v", err)
 	}
 	w.runs, w.envs = nil, map[string][]string{}
-	return CheckOptions{Git: w.g, Identity: w.g, Dir: r.Dir, Branch: r.Branch, Env: r.Env, Programs: w.programs}
+	return CheckOptions{VCS: w.g, Identity: w.g, Dir: r.Dir, Branch: r.Branch, Env: r.Env, Programs: w.programs}
 }
 
 // rules gives the rule and severity of each finding, in order.
@@ -203,8 +204,9 @@ func TestFindingsMeetTheType(t *testing.T) {
 		t.Fatalf("findings %q; want 5", rules(fs))
 	}
 	ids := map[string]bool{}
+	check := kit.Checker(t) // the rules of #Finding are CUE's: the bus checks each finding (MSG1.4)
 	for _, f := range fs {
-		if err := f.Check(); err != nil {
+		if err := check(&f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		if f.Type != "finding" || f.V != msg.Version("finding") || f.Link == "" {

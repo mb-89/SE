@@ -3,6 +3,7 @@ package boundary
 import (
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -79,7 +80,7 @@ func TestPlantedGitCallIsAnError(t *testing.T) {
 		t.Errorf("id %q", f.ID)
 	}
 	f.Type, f.V = "finding", 1
-	if err := f.Check(); err != nil {
+	if err := kit.Check(t, &f); err != nil {
 		t.Errorf("the finding breaks its type: %v", err)
 	}
 	for _, s := range []string{f.Cause, f.Expectation, f.Remedy} {
@@ -87,7 +88,7 @@ func TestPlantedGitCallIsAnError(t *testing.T) {
 			t.Errorf("the finding lacks cause, expectation or remedy (Q5): %+v", f)
 		}
 	}
-	if !strings.Contains(f.Expectation, GitPort) {
+	if !strings.Contains(f.Expectation, VCSPort) {
 		t.Errorf("the expectation does not name the port: %q", f.Expectation)
 	}
 }
@@ -119,7 +120,7 @@ func TestEachSign(t *testing.T) {
 func TestNoFalseAlarm(t *testing.T) {
 	for name, src := range map[string]string{
 		"a comment":      "package a\n// exec.Command(\"git\")\nimport \"os/exec\"\nvar _ = exec.Command\n",
-		"a longer text":  "package a\nimport \"os/exec\"\nvar s = \"git is the VC door's\"\nvar _ = exec.Command\n",
+		"a longer text":  "package a\nimport \"os/exec\"\nvar s = \"git is the version control door's\"\nvar _ = exec.Command\n",
 		"no start":       "package a\nvar m = map[string]string{\"git\": \"Git.Git\"}\nfunc f(a []string) bool { return a[0] == \"git\" }\n",
 		"git-cliff":      "package a\nimport \"os/exec\"\nfunc f() { exec.Command(\"git-cliff\") }\n",
 		"another prog":   "package a\nimport \"os/exec\"\nfunc f() { exec.Command(\"go\", \"version\") }\n",
@@ -138,7 +139,7 @@ func TestNoFalseAlarm(t *testing.T) {
 
 // B5: the port runs git.
 func TestInsideThePortIsAllowed(t *testing.T) {
-	if fs := run(t, map[string]string{GitPort + "real.go": planted, GitPort + "sub/x.go": planted}); len(fs) != 0 {
+	if fs := run(t, map[string]string{VCSPort + "real.go": planted, VCSPort + "sub/x.go": planted}); len(fs) != 0 {
 		t.Errorf("findings in the port: %+v", fs)
 	}
 }

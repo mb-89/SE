@@ -40,7 +40,7 @@ form; the work item page's own work package designs the form.
 
 
 1. **Bottom line**: what was built, and whether the output needs a decision of the person.
-2. **Deviations you accept**: each departure from the frozen design input, numbered (DV1, DV2, ...), with its reason
+2. **Deviations you bless**: each departure from the frozen design input, numbered (DV1, DV2, ...), with its reason
    and priority.
 3. **Checks handed to later packages**: open points for later work packages (O1, O2, ...), each naming the package
    (F57.e).
@@ -48,7 +48,7 @@ form; the work item page's own work package designs the form.
 5. **Evidence**: per test of the design input, the check run and its result.
 6. **Learnings**: what went wrong, the proposed fix, the owner and place, and the state (done or proposed) (LN1).
 7. **Planned versus actual files**: the files the card owns against the files changed.
-8. **What Accept means**: what merges, and what the later packages then rely on.
+8. **What Bless means**: what merges, and what the later packages then rely on.
 
 ## Packages without design input yet
 

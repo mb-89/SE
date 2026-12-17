@@ -136,7 +136,7 @@ type notBuiltErr struct{ *msg.Refusal }
 func (e notBuiltErr) Unwrap() []error { return []error{e.Refusal, sio.ErrNotImplemented} }
 
 func notBuilt(name string) error {
-	return notBuiltErr{&msg.Refusal{Cause: "not built yet: this copy of SE has no side tool " + name,
+	return notBuiltErr{&msg.Refusal{ID: NotBuilt, Cause: "not built yet: this copy of SE has no side tool " + name,
 		Expectation: "the tool's source with its go.mod in tools/" + name + "/ of SE's copy",
 		Remedy:      "update SE once the package that builds the tool is merged; se -h lists the commands"}}
 }
@@ -146,13 +146,13 @@ func noGo(name string, err error, res sio.Result) error {
 	if err != nil {
 		why = err.Error()
 	}
-	return &msg.Refusal{Cause: "Go is needed to build the side tool " + name + ", and it cannot run: " + first(why, 1),
+	return &msg.Refusal{ID: NoGo, Cause: "Go is needed to build the side tool " + name + ", and it cannot run: " + first(why, 1),
 		Expectation: "Go on the PATH builds the tool on its first call",
 		Remedy:      "run se/RUNME setup install, then call the tool again"}
 }
 
 func buildFailed(name string, res sio.Result) error {
-	return &msg.Refusal{Cause: "the build of the side tool " + name + " failed: " + first(res.Stderr+res.Stdout, 5),
+	return &msg.Refusal{ID: BuildFailed, Cause: "the build of the side tool " + name + " failed: " + first(res.Stderr+res.Stdout, 5),
 		Expectation: "tools/" + name + "/ builds with go build",
 		Remedy:      "repair the tool's source; the next call builds it again"}
 }

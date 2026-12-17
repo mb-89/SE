@@ -29,7 +29,7 @@ func Default() Owners {
 		"se.lock":      "ST1 Settings",
 		".se/results/": "E7 Test selection", ".se/io-suites.yaml": "E7 Test selection",
 		"cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
-		".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
+		".se/op.log": "E9 Learning", ".se/bench/": "E9 Learning",
 		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
 		".se/status.json": "Agent binding",
 	}
@@ -38,7 +38,7 @@ func Default() Owners {
 // Local gives the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether
 // a .gitignore lists them or not. A path that ends in "/" is a folder.
 func Local() []string {
-	return []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/results/",
+	return []string{".se/sessions/", ".se/op.log", ".se/results/",
 		".se/load-ledger", ".se/bench/", ".se/status.json", "se.local.yaml"}
 }
 

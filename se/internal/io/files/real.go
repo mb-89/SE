@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,26 @@ type Real struct {
 	Root string
 	Rules
 	Clock sio.Clock
+	// Private makes folders with mode 0700 and files with mode 0600: only the user reads them (the hub's runtime
+	// folder, which holds tokens). Else folders get 0755 and files 0644.
+	Private bool
+}
+
+// ModesHold says whether file modes guard the files of a private module on this system. On Windows Go's modes do
+// not map to its access lists; there the hub's folder under %LOCALAPPDATA% is the user's own.
+const ModesHold = runtime.GOOS != "windows"
+
+// Private is the module of the folder dir that only the user reads, where owners names the element of each file.
+func Private(dir string, owners map[string]string) sio.Files {
+	return Real{Root: dir, Rules: Rules{Owners: owners}, Private: true}
+}
+
+// modes gives the modes of the module's folders and files.
+func (r Real) modes() (dir, file os.FileMode) {
+	if r.Private {
+		return 0o700, 0o600
+	}
+	return 0o755, 0o644
 }
 
 // rules are the rules with the repository's absolute path, comparing real paths.
@@ -118,7 +139,7 @@ func (r Real) Write(p string, data []byte, by string) error {
 	if err != nil {
 		return err
 	}
-	return replace(full, data)
+	return r.replace(full, data)
 }
 
 // Remove removes the file; a missing file is no error.
@@ -133,8 +154,9 @@ func (r Real) Remove(p, by string) error {
 	return nil
 }
 
-func replace(full string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+func (r Real) replace(full string, data []byte) error {
+	dmode, fmode := r.modes()
+	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
@@ -144,7 +166,7 @@ func replace(full string, data []byte) error {
 	_, err = f.Write(data)
 	err = errors.Join(err, f.Close())
 	if err == nil {
-		err = os.Chmod(f.Name(), 0o644)
+		err = os.Chmod(f.Name(), fmode)
 	}
 	if err == nil {
 		err = os.Rename(f.Name(), full)
@@ -177,7 +199,7 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 	if err != nil || data == nil {
 		return err
 	}
-	return replace(full, data)
+	return r.replace(full, data)
 }
 
 // The lock of a file: a lock file in the system temp folder, named by the hash of the file's path, so the
@@ -282,12 +304,14 @@ func (r Real) Append(p, line, by string) error {
 		err = oneLine(p, line)
 	}
 	if err == nil {
-		err = os.MkdirAll(filepath.Dir(full), 0o755)
+		dmode, _ := r.modes()
+		err = os.MkdirAll(filepath.Dir(full), dmode)
 	}
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644)
+	_, fmode := r.modes()
+	f, err := os.OpenFile(full, os.O_WRONLY|os.O_APPEND|os.O_CREATE, fmode)
 	if err != nil {
 		return err
 	}
@@ -306,7 +330,7 @@ func (r Real) Head(p, first, by string) (string, error) {
 		return "", err
 	}
 	if _, err := os.Stat(full); errors.Is(err, os.ErrNotExist) {
-		if err := create(full, first+"\n"); err != nil {
+		if err := r.create(full, first+"\n"); err != nil {
 			return "", err
 		}
 	}
@@ -323,8 +347,9 @@ func (r Real) Head(p, first, by string) (string, error) {
 }
 
 // create makes the file full with data, unless it is there already.
-func create(full, data string) error {
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+func (r Real) create(full, data string) error {
+	dmode, fmode := r.modes()
+	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
 		return err
 	}
 	t, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
@@ -336,7 +361,7 @@ func create(full, data string) error {
 	if err = errors.Join(err, t.Close()); err != nil {
 		return err
 	}
-	if err := os.Chmod(t.Name(), 0o644); err != nil {
+	if err := os.Chmod(t.Name(), fmode); err != nil {
 		return err
 	}
 	if err := os.Link(t.Name(), full); err != nil && !errors.Is(err, os.ErrExist) {
@@ -364,3 +389,7 @@ func (r Real) List(dir string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
+
+// Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such
+// as the benchmark's recording folder).
+func Folder(dir string) fs.FS { return os.DirFS(dir) }

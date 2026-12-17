@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	. "se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // minuteSuite is the contract suite of clock/minute (verification.md, CL1: 3 tests). It runs on the fake clock
@@ -184,13 +184,13 @@ func TestCheck(t *testing.T) {
 		t.Fatalf("a right message fails: %v", err)
 	}
 	for name, m := range map[string]msg.Message{
-		"another kind":     &msg.State{Stamp: good.Stamp, Kind: "status", Values: map[string]any{"minute": "2026-12-14T09:12Z"}},
-		"no minute":        &msg.State{Stamp: good.Stamp, Kind: "clock", Values: map[string]any{}},
-		"seconds":          &msg.State{Stamp: good.Stamp, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12:41Z"}},
-		"another zone":     &msg.State{Stamp: good.Stamp, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12+01:00"}},
-		"not text":         &msg.State{Stamp: good.Stamp, Kind: "clock", Values: map[string]any{"minute": 1}},
+		"another kind":     &msg.State{Type: good.Type, V: good.V, Kind: "status", Values: map[string]any{"minute": "2026-12-14T09:12Z"}},
+		"no minute":        &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{}},
+		"seconds":          &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12:41Z"}},
+		"another zone":     &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12+01:00"}},
+		"not text":         &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": 1}},
 		"another type":     &msg.Answer{},
-		"a broken message": &msg.State{Stamp: good.Stamp, Kind: "clock"},
+		"a broken message": &msg.State{Type: good.Type, V: good.V, Kind: "clock"},
 	} {
 		if err := Check(m); err == nil {
 			t.Errorf("%s: Check passed", name)

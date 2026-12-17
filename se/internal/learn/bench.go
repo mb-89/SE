@@ -150,7 +150,7 @@ func seconds(x sio.IO, f func()) float64 {
 // BenchCommit is the checkpoint use of the bench: one commit of one changed file with the trailers of a
 // checkpoint (C02), in a scratch repository in .se/bench/ (made on the first run).
 func BenchCommit(x sio.IO) error {
-	g, err := x.Git.New(benchRepo)
+	g, err := x.VCS.New(benchRepo)
 	if err != nil {
 		return err
 	}

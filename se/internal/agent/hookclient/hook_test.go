@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
 )
 
 // events gives the recorded session of testdata/session.jsonl, one event per line.
@@ -58,8 +58,8 @@ func pre(tool string, in map[string]any) []byte {
 // static gives a hub on a static router of its own (HUB1.3) with the wait w; no responder lives on it.
 func static(t *testing.T, w time.Duration) (sio.Hub, *hub.Bus) {
 	t.Helper()
-	b, err := hub.OpenStatic(hub.NewStatic(), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
-		hub.Embedded(), hub.Options{Wait: w})
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
+		fakehub.Contracts(t), hub.Options{Wait: w})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,12 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	var seen []string
 	for _, ev := range events(t) {
 		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
-		if code != 0 || out != "" || errs != "" {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and no output", kind(ev), code, out, errs)
+		want := ""
+		if strings.Contains(string(ev), `"compact"`) { // the restated state after a compaction (AB4.3)
+			want = "[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements"
+		}
+		if code != 0 || out != want || errs != "" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", kind(ev), code, out, errs, want)
 		}
 		if k := kind(ev); k == "SessionStart" || k == "PreCompact" || k == "SessionEnd" {
 			v := h.Read("session/events")
@@ -110,6 +114,26 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h.Hub(), barWorld())
 	if code != 2 || out != "" || !strings.Contains(errs, v.Cause) || !strings.Contains(errs, v.Remedy) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
+	}
+	h.Done()
+}
+
+// T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the
+// context of the tool event.
+func TestAWarningReachesTheAgent(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	v := &msg.Verdict{Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push",
+		Reason: "sentinel rule git.no-verify warns and lets the action through: --no-verify skips the pre-push checks"}
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --no-verify"}), withBar(nil), h.Hub(), barWorld())
+	var a struct {
+		Spec struct {
+			Context string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &a); code != 0 || errs != "" || err != nil || a.Spec.Context != v.Reason {
+		t.Errorf("a warning: exit %d, stdout %q, stderr %q; want exit 0 and the reason as context", code, out, errs)
 	}
 	h.Done()
 }
@@ -223,7 +247,7 @@ func TestTheSessionMessage(t *testing.T) {
 		if s.Event != c.event || s.Role != c.role || s.Package != c.pkg || s.Session != "s-1" || s.Harness != "claude" {
 			t.Errorf("%s: %+v; want event %s, role %s, package %q", c.raw, s, c.event, c.role, c.pkg)
 		}
-		if err := s.Check(); err != nil {
+		if err := kit.Check(t, s); err != nil {
 			t.Errorf("%s: the message breaks its type: %v", c.raw, err)
 		}
 	}
@@ -263,7 +287,7 @@ func TestTheAction(t *testing.T) {
 			a.Actor != "agent" || a.Via != "hook" {
 			t.Errorf("%s: %+v; want tool %s, args %q, paths %q", c.tool, a, c.want, c.args, c.paths)
 		}
-		if err := a.Check(); err != nil {
+		if err := kit.Check(t, a); err != nil {
 			t.Errorf("%s: the action breaks its type: %v", c.tool, err)
 		}
 	}

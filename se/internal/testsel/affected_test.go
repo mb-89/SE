@@ -2,23 +2,21 @@ package testsel
 
 import (
 	"encoding/json"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"gopkg.in/yaml.v3"
-
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/registry"
 )
 
 // The element tests of CK3.1 (ch7/i2/packages/CK3.1.md, "Tests").
@@ -83,26 +81,30 @@ func TestDirectTestCommandRefused(t *testing.T) {
 			t.Errorf("%s: %+v", line, a)
 		}
 	}
-	b, err := os.ReadFile("../../process/guards/programs.yaml")
+	fsys, root := registry.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
+	ms, err := registry.Load(fsys, root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var l struct {
-		Format, Module string
-		Entries        []struct{ Guard, Match, Cause, Expectation, Remedy string }
-	}
-	if err := yaml.Unmarshal(b, &l); err != nil || l.Format != "blocklist/2" || l.Module != "programs" {
-		t.Fatalf("%+v %v", l, err)
-	}
-	var matches []string
-	for _, e := range l.Entries {
-		if e.Guard != "tests.direct" || e.Remedy != "se test" || e.Cause == "" || e.Expectation == "" {
-			t.Errorf("entry %+v", e)
+	var patterns []string
+	for _, m := range ms {
+		for _, r := range m.Sentinel {
+			if r.Name != "tests.direct" {
+				continue
+			}
+			if m.Element != "checks" || r.Remedy != "se test" || r.Expectation == "" || r.Level != "block" {
+				t.Errorf("rule %+v of %s", r, m.Element)
+			}
+			for _, p := range r.Match {
+				if p.Cause == "" {
+					t.Errorf("pattern %+v has no cause", p)
+				}
+				patterns = append(patterns, p.Pattern)
+			}
 		}
-		matches = append(matches, e.Match)
 	}
-	if !slices.Equal(matches, []string{"go test", "pytest", "npx jest"}) {
-		t.Errorf("matches %q", matches)
+	if !slices.Equal(patterns, []string{"go test", "pytest", "npx jest"}) {
+		t.Errorf("patterns %q", patterns)
 	}
 }
 
@@ -243,7 +245,7 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 	} {
 		_ = tree.Seed(p, []byte(s))
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
@@ -254,7 +256,7 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 {"ImportPath": "m/c.test", "Dir": "/tmp/go-build", "Deps": ["m/c [m/c.test]", "testing"]}
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
 `})
-	x := sio.IO{Files: tree, Git: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Harness: harness.NewFake(nil)}
 	return x, tree, p
 }

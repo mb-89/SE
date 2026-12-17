@@ -9,14 +9,6 @@ import (
 	"strings"
 )
 
-// Message is one of the 15 message types.
-type Message interface {
-	// Stamped gives the message's stamp.
-	Stamped() *Stamp
-	// Check gives a refusal when the message breaks a rule of its CUE type, else nil.
-	Check() error
-}
-
 // Contracts is the file that defines the types. Refusals name it.
 const Contracts = "ch6/i2/contracts/contracts.cue"
 
@@ -74,7 +66,7 @@ func New(name string) (Message, bool) {
 	if m == nil {
 		return nil, false
 	}
-	*m.Stamped() = Stamp{Type: name, V: Version(name)}
+	SetStamp(m, Stamp{Type: name, V: Version(name)})
 	return m, true
 }
 
@@ -124,24 +116,23 @@ func Fields(m Message) map[string]bool {
 	return out
 }
 
-// Encode stamps m with its type and version, writes its nil required lists and maps as empty ones, checks it and
-// writes it as JSON. It changes m in place.
+// Encode stamps m with its type and version, writes its nil required lists and maps as empty ones and writes it as
+// JSON. It changes m in place. The rules of the type are checked by the receiver, with CUE (msg/contract).
 func Encode(m Message) ([]byte, error) {
 	name := NameOf(m)
 	if name == "" {
 		return nil, fmt.Errorf("msg: %T is not a message type", m)
 	}
-	s := m.Stamped()
+	s := StampOf(m)
 	s.Type, s.V = name, Version(name)
+	SetStamp(m, s)
 	fillRequired(reflect.ValueOf(m).Elem())
-	if err := m.Check(); err != nil {
-		return nil, err
-	}
 	return json.Marshal(m)
 }
 
 // Decode reads a message of any type. It refuses, with a *Refusal, JSON that is not a message of this build: an
-// unknown type, another version, a field the type lacks, or a break of a rule of the type.
+// unknown type, another version, or a field the type lacks. A break of a rule of the type is CUE's to find
+// (msg/contract): the bus of each process checks what it receives.
 func Decode(data []byte) (Message, error) {
 	name, err := head(data)
 	if err != nil {
@@ -230,7 +221,7 @@ func orNone(b json.RawMessage) string {
 	return string(b)
 }
 
-// body decodes data into m strictly and checks it.
+// body decodes data into m strictly.
 func body(data []byte, name string, m Message) error {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
@@ -247,7 +238,7 @@ func body(data []byte, name string, m Message) error {
 			Link: Contracts,
 		}
 	}
-	return m.Check()
+	return nil
 }
 
 // fillRequired sets each nil slice or map of v that is not optional (no omitempty) to an empty one, so that it
@@ -275,6 +266,9 @@ func fillRequired(v reflect.Value) {
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
 	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
+	if r.ID != "" {
+		s = "refused: " + r.ID + ": " + strings.TrimPrefix(s, "refused: ")
+	}
 	if r.Link != "" {
 		s += " See " + r.Link + "."
 	}

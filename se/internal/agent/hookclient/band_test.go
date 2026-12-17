@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
-	"se/internal/hub/fakehub"
 	"se/internal/io/files"
+	"se/internal/testkit/fakehub"
 )
 
 // B1 (AB5): in an SE project, the client writes the band's feed at a session start and refreshes it at each

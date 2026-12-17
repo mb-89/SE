@@ -37,7 +37,6 @@
         purpose: list and compare the benchmark runs
         request: benchmark/history
     element: benchmark
-    guards: []
     help:
       - kind: command
         text: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
@@ -55,6 +54,7 @@
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
     parameters: []
+    sentinel: []
   hash: c7625c5f96f8
   path: se/internal/registry/manifests/benchmark.yaml
   template: manifest/1
@@ -72,14 +72,6 @@
         purpose: start a release - run every check at full strictness, then ask to release
         request: release/start
     element: checks
-    guards:
-      - default: "on"
-        expectation: each requirement has an example before a push
-        help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
-        name: no-example
-        refuses:
-          - push
-        remedy: add the example, or switch the guard off with se cfg set guard.no-example off --project --why
     help:
       - kind: command
         text: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
@@ -90,9 +82,39 @@
       - kind: parameter
         text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         topic: finding.links.missing
+      - kind: parameter
+        text: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        topic: release.branch
+      - kind: parameter
+        text: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        topic: finding.prose.sentence
+      - kind: parameter
+        text: the level of the finding that a paragraph has more than 6 sentences
+        topic: finding.prose.paragraph
+      - kind: parameter
+        text: the level of the finding that prose uses a word of SE's word list in place of the common word
+        topic: finding.prose.words
+      - kind: parameter
+        text: the level of the finding that prose marks a guess, such as probably or TBD
+        topic: finding.prose.guess
+      - kind: parameter
+        text: the level of the finding that prose points to later text, such as see below
+        topic: finding.prose.foreshadow
+      - kind: parameter
+        text: the level of the finding that one sentence joins four or more items
+        topic: finding.prose.enumeration
+      - kind: parameter
+        text: the level of the finding that two items hold the same sentence of 12 or more words
+        topic: finding.prose.once
+      - kind: parameter
+        text: the level of the finding that Vale, the prose checker, does not run
+        topic: finding.prose.vale
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
+      - kind: guard
+        text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
+        topic: guard.tests.direct
       - kind: term
         see:
           - cfg get
@@ -111,8 +133,53 @@
       - kind: rule
         see:
           - release
-        text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+        text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
+        topic: boundary.import
+      - kind: rule
+        see:
+          - release
+        text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
+      - kind: rule
+        see:
+          - release
+        text: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100). Split the sentence.
+        topic: prose.sentence
+      - kind: rule
+        see:
+          - release
+        text: A paragraph has at most 6 sentences, so that a reader sees its point. Split the paragraph, or put its facts in a list.
+        topic: prose.paragraph
+      - kind: rule
+        see:
+          - release
+        text: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
+        topic: prose.words
+      - kind: rule
+        see:
+          - release
+        text: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Say what is known, or name the open point.
+        topic: prose.guess
+      - kind: rule
+        see:
+          - release
+        text: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text. Give the fact here, or link to it.
+        topic: prose.foreshadow
+      - kind: rule
+        see:
+          - release
+        text: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+        topic: prose.enumeration
+      - kind: rule
+        see:
+          - release
+        text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
+        topic: prose.once
+      - kind: rule
+        see:
+          - release
+        text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
+        topic: prose.vale
     parameters:
       - default: error
         help: the level of the finding that a requirement has no example (an input and the output you expect)
@@ -134,7 +201,110 @@
           - warn
           - error
           - critical
-  hash: 4d6a4288eb37
+      - default: release
+        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        key: release.branch
+        type: text
+      - default: warn
+        help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        key: finding.prose.sentence
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that a paragraph has more than 6 sentences
+        key: finding.prose.paragraph
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose uses a word of SE's word list in place of the common word
+        key: finding.prose.words
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose marks a guess, such as probably or TBD
+        key: finding.prose.guess
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose points to later text, such as see below
+        key: finding.prose.foreshadow
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that one sentence joins four or more items
+        key: finding.prose.enumeration
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that two items hold the same sentence of 12 or more words
+        key: finding.prose.once
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: critical
+        help: the level of the finding that Vale, the prose checker, does not run
+        key: finding.prose.vale
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+    sentinel:
+      - expectation: each requirement has an example before a push
+        help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
+        level: block
+        match: []
+        name: no-example
+        remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
+      - expectation: tests run through se test, which runs only the tests the change touches
+        help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
+        level: block
+        match:
+          - cause: go test by hand, a test run outside SE's test tool
+            pattern: go test
+          - cause: pytest by hand, a test run outside SE's test tool
+            pattern: pytest
+          - cause: npx jest by hand, a test run outside SE's test tool
+            pattern: npx jest
+        name: tests.direct
+        remedy: se test
+  hash: 6118ac1f44ca
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item
@@ -157,12 +327,12 @@
         purpose: answer a question about SE from the help entries
         request: help/ask
     element: help
-    guards: []
     help:
       - kind: command
         text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         topic: help
     parameters: []
+    sentinel: []
   hash: 1bca67155f3f
   path: se/internal/registry/manifests/help.yaml
   template: manifest/1
@@ -194,7 +364,6 @@
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
     element: learn
-    guards: []
     help:
       - kind: command
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
@@ -221,6 +390,7 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
+    sentinel: []
   hash: 88af9a655b78
   path: se/internal/registry/manifests/learn.yaml
   template: manifest/1
@@ -255,7 +425,6 @@
         purpose: make a static snapshot of a page, to keep or send
         request: pages/snapshot
     element: pages
-    guards: []
     help:
       - kind: command
         text: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
@@ -269,6 +438,7 @@
         text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
         topic: cockpit
     parameters: []
+    sentinel: []
   hash: bf3ce58f511b
   path: se/internal/registry/manifests/pages.yaml
   template: manifest/1
@@ -291,84 +461,6 @@
         purpose: make a new SE project
         request: project/new
     element: process
-    guards:
-      - default: "on"
-        expectation: a push adds to the branch and keeps the work of others
-        help: A force push is refused so that no worker loses another's work.
-        name: git.force-push
-        refuses:
-          - git push --force
-          - git push -f
-        remedy: pull, merge, and push without --force
-      - default: "on"
-        expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
-        help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
-        name: shell.nested
-        refuses:
-          - bash -c
-          - sh -c
-          - pwsh -Command
-          - pwsh -c
-          - pwsh -EncodedCommand
-          - cmd /c
-          - cmd /k
-        remedy: run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: no code through a quoted argument (DEC-U28 rule 1)
-        help: The shell changes the quotes of code in an argument.
-        name: shell.inline-code
-        refuses:
-          - python -c
-          - node -e
-          - perl -e
-          - ruby -e
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)
-        help: PowerShell expands $ and the backtick inside double quotes and changes the text.
-        name: shell.ps-expanding
-        refuses:
-          - a $ or a backtick inside double quotes in PowerShell
-        remedy: use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: no expanding here-string in PowerShell (DEC-U28 rule 5)
-        help: An expanding here-string changes every $ and backtick of the text.
-        name: shell.here-string
-        refuses:
-          - an expanding here-string (@") in PowerShell
-        remedy: use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)
-        help: The shell changes line breaks, code spans and quotes of long text.
-        name: shell.long-text
-        refuses:
-          - a quoted argument with a line break
-          - a backtick inside double quotes in bash
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: the syntax of the shell the call runs in (DEC-U28 rule 6)
-        help: The other shell's syntax does something else here.
-        name: shell.wrong-shell
-        refuses:
-          - PowerShell syntax in bash
-          - bash syntax in PowerShell
-        remedy: use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)
-        help: The old shells pass arguments to programs as one string and break quotes and empty arguments.
-        name: shell.old-shell
-        refuses:
-          - a call in Windows PowerShell 5.1
-          - a call in cmd.exe
-          - a call in pwsh before 7.3
-        remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-      - default: "on"
-        expectation: a command line the guard can read (DEC-U28 rule 5)
-        help: The guard cannot see what the line runs.
-        name: shell.unparsed
-        refuses:
-          - a command line the guard cannot read
-        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     help:
       - kind: command
         text: Makes a Git repository with se.yaml and the first items of the process.
@@ -376,6 +468,12 @@
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
+      - kind: guard
+        text: A push that skips its checks can bring an error to the shared branch. It goes through with a warning, so that a push stays possible when it must.
+        topic: guard.git.no-verify
+      - kind: guard
+        text: Another hooks folder skips the tracked hooks and the pre-push checks.
+        topic: guard.git.hooks-path
       - kind: guard
         text: The outer shell changes the quotes and the $ variables of a script run inside another shell.
         topic: guard.shell.nested
@@ -419,7 +517,90 @@
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
     parameters: []
-  hash: 92b0faa571e5
+    sentinel:
+      - expectation: an agent pushes through se push, which merges and checks first
+        help: A force push is refused so that no worker loses another's work.
+        level: block
+        match:
+          - cause: git push --force overwrites the branch on the remote
+            pattern: git push --force
+          - cause: git push -f overwrites the branch on the remote
+            pattern: git push -f
+          - cause: git push --force-with-lease overwrites the branch on the remote
+            pattern: git push --force-with-lease
+          - cause: a refspec with + forces the push and overwrites the branch on the remote
+            pattern: git push +*
+        name: git.force-push
+        remedy: call se push
+      - expectation: every push runs the pre-push checks
+        help: A push that skips its checks can bring an error to the shared branch. It goes through with a warning, so that a push stays possible when it must.
+        level: warn
+        match:
+          - cause: --no-verify skips the pre-push checks
+            pattern: git push --no-verify
+        name: git.no-verify
+        remedy: call se push, which runs the checks
+      - expectation: git runs the tracked hooks of the project
+        help: Another hooks folder skips the tracked hooks and the pre-push checks.
+        level: block
+        match:
+          - cause: core.hooksPath set for one command skips the hooks and the pre-push checks
+            pattern: git -c core.hooksPath
+          - cause: git config core.hooksPath moves the hooks and skips the pre-push checks
+            pattern: git config core.hooksPath *
+          - cause: git config set core.hooksPath moves the hooks and skips the pre-push checks
+            pattern: git config set core.hooksPath *
+        name: git.hooks-path
+        remedy: leave core.hooksPath as the setup sets it, and call se push
+      - expectation: one shell, never a shell inside another shell (DEC-U28 rule 2)
+        help: The outer shell changes the quotes and the $ variables of a script run inside another shell.
+        level: block
+        match: []
+        name: shell.nested
+        remedy: run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: no code through a quoted argument (DEC-U28 rule 1)
+        help: The shell changes the quotes of code in an argument.
+        level: block
+        match: []
+        name: shell.inline-code
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)
+        help: PowerShell expands $ and the backtick inside double quotes and changes the text.
+        level: block
+        match: []
+        name: shell.ps-expanding
+        remedy: use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: no expanding here-string in PowerShell (DEC-U28 rule 5)
+        help: An expanding here-string changes every $ and backtick of the text.
+        level: block
+        match: []
+        name: shell.here-string
+        remedy: use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)
+        help: The shell changes line breaks, code spans and quotes of long text.
+        level: block
+        match: []
+        name: shell.long-text
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: the syntax of the shell the call runs in (DEC-U28 rule 6)
+        help: The other shell's syntax does something else here.
+        level: block
+        match: []
+        name: shell.wrong-shell
+        remedy: use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)
+        help: The old shells pass arguments to programs as one string and break quotes and empty arguments.
+        level: block
+        match: []
+        name: shell.old-shell
+        remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: a command line the guard can read (DEC-U28 rule 5)
+        help: The guard cannot see what the line runs.
+        level: block
+        match: []
+        name: shell.unparsed
+        remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+  hash: 5e197dd64547
   path: se/internal/registry/manifests/process.yaml
   template: manifest/1
   type: item
@@ -479,7 +660,6 @@
           - scope: project
           - key: guard.*
     element: settings
-    guards: []
     help:
       - kind: command
         text: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
@@ -508,6 +688,7 @@
         values:
           - "on"
           - "off"
+    sentinel: []
   hash: fb2061e26e8a
   path: se/internal/registry/manifests/settings.yaml
   template: manifest/1
@@ -527,7 +708,6 @@
           shell: restores the audio settings
         purpose: stop following the call
     element: shell
-    guards: []
     help:
       - kind: command
         text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
@@ -541,6 +721,7 @@
         text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
         topic: side tool
     parameters: []
+    sentinel: []
   hash: 9060f3e18ea9
   path: se/internal/registry/manifests/shell.yaml
   template: manifest/1
@@ -595,7 +776,6 @@
           shell: prints the status summary as one line; with a filter, one line per count and item
         purpose: print the status summary, or the counts and items a filter selects
     element: work
-    guards: []
     help:
       - kind: command
         text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
@@ -629,6 +809,7 @@
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
+    sentinel: []
   hash: 11cd49f643e3
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1

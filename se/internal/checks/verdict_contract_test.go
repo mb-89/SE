@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of checks/verdict for its responder, the instance checks (verification.md, CK1.2: 3).
@@ -112,6 +112,6 @@ func TestBadAskRefused(t *testing.T) {
 		_, err := h.Ask(VerdictName, ask)
 		kit.Refused(t, err)
 	}
-	_, err := NewVerdicts().Ask(h.Port(), &msg.Answer{Stamp: msg.Stamp{Type: "answer", V: 1}, Text: "x"})
+	_, err := NewVerdicts().Ask(h.Port(), &msg.Answer{Type: "answer", V: 1, Text: "x"})
 	kit.Refused(t, err)
 }

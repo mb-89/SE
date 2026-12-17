@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/io/logfile"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 const readAsk = "request/the-overrides-since-the-last-retro.yaml"
@@ -157,7 +157,7 @@ func TestGapLineIsAFinding(t *testing.T) {
 		e.At != "2026-12-14T09:00:03.000Z" {
 		t.Errorf("the gap line: %+v", e)
 	}
-	if err := e.Check(); err != nil {
+	if err := kit.Check(t, e); err != nil {
 		t.Errorf("the gap line is no log message: %v", err)
 	}
 }

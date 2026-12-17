@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/private"
+	"se/internal/testkit/fakehub"
 )
 
 // files is the project files the collector reads in the tests: path to text.

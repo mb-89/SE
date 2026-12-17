@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -59,6 +60,11 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		if err := write(h, s); err != nil {
 			f := failed(ev, "session/events not written: "+err.Error())
 			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
+		} else if lines, err := restate(ev, env, h); err != nil {
+			f := failed(ev, "state not restated: "+err.Error())
+			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
+		} else if len(lines) > 0 {
+			a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -74,6 +80,9 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return ad.Answer(failed(ev, "no guard verdict: "+err.Error()))
 	}
 	if v.Allow {
+		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+		}
 		return 0, "", ""
 	}
 	reason := v.Cause
@@ -138,6 +147,23 @@ func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	return a
 }
 
+// restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other
+// event or source.
+func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	if ev.Kind != "session-start" || (m.Source != "compact" && m.Source != "resume") {
+		return nil, nil
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil, err
+	}
+	return doors.Restate(p, m.Source, env["SE_PACKAGE"])
+}
+
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
 	p, err := h.Port(Instance)
@@ -198,7 +224,7 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	if env["SE_ROLE"] == "worker" {
 		role = "worker"
 	}
-	return &msg.Session{Stamp: msg.Stamp{Type: "session", V: 1}, Event: event, Session: ev.Chat, Role: role,
+	return &msg.Session{Type: "session", V: 1, Event: event, Session: ev.Chat, Role: role,
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
 
@@ -217,7 +243,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		Notebook string `json:"notebook_path"`
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
-	a := &msg.Action{Stamp: msg.Stamp{Type: "action", V: 1}, Actor: "agent", Via: "hook", Tool: ev.Name,
+	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
 		Args: []string{}, Paths: []string{}}
 	if sh, ok := shells()[ev.Name]; ok {
 		a.Tool, a.Args = sh, []string{in.Command}

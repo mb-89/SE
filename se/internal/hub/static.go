@@ -29,6 +29,7 @@ var errClosed = errors.New("the connection to the static router is closed")
 type Static struct {
 	mu      sync.Mutex
 	subs    map[string][]*staticSub // subject -> subscriptions, in the order they came
+	clock   sio.Clock               // a request's wait for its answer (S4)
 	buckets memBuckets              // the value buckets of the process (HUB1.5)
 	claims  *tally                  // the claims of the process (HUB1.7)
 }
@@ -38,9 +39,12 @@ type staticSub struct {
 	fn   func([]byte) []byte
 }
 
-// NewStatic gives a router with no subscriptions. se's main makes one per process and gives it to every bus in
-// Options.Static (S3); a test makes one per case.
-func NewStatic() *Static { return &Static{subs: map[string][]*staticSub{}, claims: newTally()} }
+// NewStatic gives a router with no subscriptions, whose requests wait for their answers by the clock c (the hub is
+// no door, DEC-U63). se's main makes one per process and gives it to every bus in Options.Static (S3); a test
+// makes one per case.
+func NewStatic(c sio.Clock) *Static {
+	return &Static{subs: map[string][]*staticSub{}, clock: c, claims: newTally()}
+}
 
 // Conn gives a new connection to the router.
 func (s *Static) Conn() Conn { return &staticConn{r: s} }
@@ -144,7 +148,7 @@ func (c *staticConn) Request(subject string, data []byte, timeout time.Duration)
 			return nil, ErrNoResponders
 		}
 		return r, nil
-	case <-time.After(timeout):
+	case <-c.r.clock.After(timeout):
 		return nil, fmt.Errorf("no answer on %s within %v", subject, timeout)
 	}
 }

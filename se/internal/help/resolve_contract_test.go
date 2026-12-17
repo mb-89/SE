@@ -3,10 +3,10 @@ package help
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // sessionSetting is the fixture of example "a session setting" of settings/effective.
@@ -42,7 +42,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if a := whereFrom(t, h, "guard.git.force-push"); a.Text != "guard.git.force-push: on, source: default" {
+	if a := whereFrom(t, h, "guard.git.force-push"); a.Text != "guard.git.force-push: block, source: default" {
 		t.Errorf("on the default: %q", a.Text)
 	}
 	h.Done()

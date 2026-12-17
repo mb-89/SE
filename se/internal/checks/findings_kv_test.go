@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func kvHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }
@@ -31,7 +32,7 @@ func kvIO(t *testing.T, h sio.Hub) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	return sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
+	return sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }
 
 func opLog(cause string) Finding {

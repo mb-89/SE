@@ -8,8 +8,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 	"se/internal/vc"
 )
 
@@ -26,7 +26,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE does not commit here", "commit with git")
 	}
-	if cause, fix, ok := onDefault(x.Git); ok {
+	if cause, fix, ok := onDefault(x.VCS); ok {
 		return cli.Refuse(cause, fix+", then se "+args[1])
 	}
 	model, err := Model(x.Files)
@@ -42,7 +42,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		return cli.Refuse("no step "+args[1]+" in the process model", "use "+strings.Join(cli.Closest(args[1], ids), " or "))
 	}
 	step := model[i]
-	changed, err := x.Git.Changed("HEAD")
+	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se "+args[1]+" in a Git repository with a commit")
 	}
@@ -63,7 +63,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	id, err := x.Git.Commit("step "+step.ID, trailers(step.ID, hash), changed)
+	id, err := x.VCS.Commit("step "+step.ID, trailers(step.ID, hash), changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -91,12 +91,12 @@ func onDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	}
 	cur, err := g.Branch()
 	if err != nil {
-		return "no branch is checked out (" + git.Line(err) + ")", work, true
+		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
 	}
 	def, _, err := g.DefaultBranch()
 	switch {
 	case err != nil:
-		return git.Line(err), "name it with git config init.defaultBranch <branch>", true
+		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
 	case cur == def:
 		return def + " is the default branch; only se push dev writes it", work, true
 	}
@@ -138,7 +138,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE does not commit here", "commit with git")
 	}
-	if cause, fix, ok := onDefault(x.Git); ok {
+	if cause, fix, ok := onDefault(x.VCS); ok {
 		return cli.Refuse(cause, fix+", then se step done "+id+" --reason <why>")
 	}
 	model, err := Model(x.Files)
@@ -153,7 +153,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		}
 		return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids), " or "))
 	}
-	if log, err := x.Git.Log("HEAD"); err != nil || !holds(x.Git, log, model[i]) {
+	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, model[i]) {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se "+id)
 	}
@@ -161,7 +161,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.Git.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

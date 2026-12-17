@@ -108,8 +108,18 @@ for s, ps in served.items():
     elif s not in known_units:
         errors.append(f'{s}: unknown requirement or facet, served by {ps}')
 
+def cue_export(d):
+    """The concrete view of the contracts: `cue export` of contracts.cue. No JSON copy is kept (MSG1.4)."""
+    import shutil, subprocess
+    c = shutil.which('cue') or os.path.expanduser('~/go/bin/cue')
+    r = subprocess.run([c, 'export', '.', '--out', 'json'], cwd=d, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit('error: cue export of ' + d + ' failed:\n' + r.stderr)
+    return json.loads(r.stdout)
+
+
 # standard names: each written or answered by exactly one package
-names_y = json.load(open(os.path.join(R, 'ch6', 'i2', 'contracts', 'contracts.json')))
+names_y = cue_export(os.path.join(R, 'ch6', 'i2', 'contracts'))
 std_names = list(names_y['values']) + list(names_y['requests'])
 owner = defaultdict(list)
 for p in P.values():

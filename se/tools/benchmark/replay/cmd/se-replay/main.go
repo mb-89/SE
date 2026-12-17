@@ -11,9 +11,10 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/git"
+	"se/internal/io/files"
 	"se/internal/io/logfile"
 	"se/internal/io/osdoor"
+	"se/internal/io/vcs"
 	selog "se/internal/log"
 	"se/tools/benchmark/replay"
 )
@@ -30,7 +31,7 @@ func main() {
 	} else {
 		fmt.Fprintln(os.Stderr, "warning: the replay's log line stays in memory: "+err.Error())
 	}
-	os.Exit(replay.Command(os.DirFS(os.Args[1]), o, os.Stdout, os.Stderr))
+	os.Exit(replay.Command(files.Folder(os.Args[1]), o, os.Stdout, os.Stderr))
 }
 
 // store gives the log store of the project around the working folder (LOG1 D1).
@@ -39,7 +40,7 @@ func store() (selog.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	top := git.Top(dir)
+	top := vcs.Top(dir)
 	logs, err := logfile.StateDir(osdoor.Real{}, hub.Workspace(top))
 	if err != nil {
 		return nil, err

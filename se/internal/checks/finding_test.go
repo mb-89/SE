@@ -9,10 +9,10 @@ import (
 
 	"se/internal/checks/boundary"
 	"se/internal/checks/designinput"
-	"se/internal/checks/designoutput"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/templates"
+	"se/internal/testkit/fakehub"
 )
 
 // idForm is the id rule K2: <rule>@<path>, then :<line> or #<part>; or <rule> alone.
@@ -37,8 +37,11 @@ func everyFinding(t *testing.T) map[string][]msg.Finding {
 		t.Fatalf("boundary.Git: %v", err)
 	}
 	out["VC1.3 boundary"] = b
-	out["DI1.1 design input"] = designinput.CheckFile("prelim/design-input/X1.md", []byte("---\nid: X1\n---\n# X1\n"))
-	out["DI1.2 design output"] = designoutput.CheckFile("docs/packages/X1-output.md", []byte("# X1\n\n"+designoutput.Heading+"\n"))
+	set, found := templates.Load(templates.Default())
+	if len(found) > 0 {
+		t.Fatalf("the default templates give findings: %v", found)
+	}
+	out["DI1.1 design input"] = designinput.CheckFile(set, "prelim/design-input/X1.md", []byte("---\nid: X1\n---\n# X1\n"))
 	rules := mapsKeys(levels())
 	slices.Sort(rules)
 	for _, rule := range rules {
@@ -68,10 +71,11 @@ func mapsKeys(m map[string]string) []string {
 
 // T1 (card): each existing check emits the one shape.
 func TestEveryCheckEmitsTheShape(t *testing.T) {
+	check := kit.Checker(t)
 	for name, fs := range everyFinding(t) {
 		for i := range fs {
 			f := fs[i]
-			if err := f.Check(); err != nil {
+			if err := check(&f); err != nil {
 				t.Errorf("%s: %v", name, err)
 			}
 			for part, v := range map[string]string{"cause": f.Cause, "expectation": f.Expectation, "remedy": f.Remedy} {
@@ -95,7 +99,7 @@ func fixtureOf(f msg.Finding) string {
 	if f.Line > 0 {
 		return "finding/a-link-that-names-no-item.yaml"
 	}
-	return "finding/a-design-input-without-a-story.yaml"
+	return "finding/a-design-input-without-for-the-person.yaml"
 }
 
 // T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
@@ -134,8 +138,8 @@ func TestIDRule(t *testing.T) {
 		}
 	}
 	f := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
-	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || f.Check() != nil {
-		t.Errorf("New: %+v %v", f, f.Check())
+	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || kit.Check(t, &f) != nil {
+		t.Errorf("New: %+v %v", f, kit.Check(t, &f))
 	}
 }
 
