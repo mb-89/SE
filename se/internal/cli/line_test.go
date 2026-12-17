@@ -397,7 +397,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	h = fakehub.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml")
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
-	if code != 0 || errs != "" || out != "brake-test-rig, iteration 2, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
+	if code != 0 || errs != "" || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
 		t.Errorf("se status: %d %q %q", code, out, errs)
 	}
 	code, out, errs = run(cli.Line{Tools: reg}, "status")
@@ -445,7 +445,7 @@ func TestStatusFilter(t *testing.T) {
 		}
 	}
 	code, out, errs := run(l, "status")
-	if code != 0 || out != "brake-test-rig, iteration 2, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
+	if code != 0 || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
 		t.Errorf("se status without a filter keeps its line: %d %q %q", code, out, errs)
 	}
 	code, out, errs = run(l, "status", "(kind: S")

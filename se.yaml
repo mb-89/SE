@@ -2,4 +2,3 @@
 # Settings go here; `se config` lists the keys. A key not set takes its default.
 project:
   name: SE
-  iteration: 2

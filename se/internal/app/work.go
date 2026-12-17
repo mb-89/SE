@@ -171,7 +171,7 @@ func writeSteps(x sio.IO) error {
 }
 
 // writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will
-// (ST1.1): the Work module reads the project's name and iteration there (WQ1.6). A foreign project, with no se.yaml,
+// (ST1.1): the Work module reads the project's name there (WQ1.6). A foreign project, with no se.yaml,
 // takes the defaults. A value se.yaml cannot set is left out, as Resolve gives it.
 func writeSettings(x sio.IO) error {
 	fsys, root := registry.Builtin()

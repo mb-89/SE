@@ -793,9 +793,6 @@
         text: the project's name, as the status bar and se status show it; empty shows no name
         topic: project.name
       - kind: parameter
-        text: the iteration the project is in, as se status shows it; 0 shows none
-        topic: project.iteration
-      - kind: parameter
         text: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         topic: plan.repos
       - kind: parameter
@@ -811,10 +808,6 @@
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
         type: text
-      - default: 0
-        help: the iteration the project is in, as se status shows it; 0 shows none
-        key: project.iteration
-        type: int
       - default: []
         help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         key: plan.repos
@@ -824,7 +817,7 @@
         key: plan.deadline
         type: text
     sentinel: []
-  hash: c75b128c3180
+  hash: db9eaba90ff8
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item

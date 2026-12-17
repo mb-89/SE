@@ -35,19 +35,19 @@ func TestNextTool(t *testing.T) {
 	}
 }
 
-// WQ1.6, live host: se next runs the Work module, which reads the project's name and iteration from se.yaml
-// through settings/effective; se status then names the project.
+// WQ1.6, WQ1.8, live host: se next runs the Work module, which reads the project's name from se.yaml through
+// settings/effective; se status then names the project, and no iteration (WQ1.8).
 func TestStatusNamesTheProject(t *testing.T) {
 	x, tree := world(t, true)
-	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n  iteration: 2\n"), "E2 Session and state"); err != nil {
+	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n"), "E2 Session and state"); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errs := run(x, "", "next"); code != 0 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
 	code, out, errs := run(x, "", "status")
-	if code != 0 || !strings.HasPrefix(out, "brake-test-rig, iteration 2") {
-		t.Errorf("se status: %d %q %q; want the line to start with brake-test-rig, iteration 2", code, out, errs)
+	if code != 0 || !strings.HasPrefix(out, "brake-test-rig: ") {
+		t.Errorf("se status: %d %q %q; want the line to start with brake-test-rig: ", code, out, errs)
 	}
 }
 
@@ -81,12 +81,14 @@ func workState(t *testing.T, x sio.IO) map[string]any {
 // manifests, so a project setting such as project.name (WQ1.6) is no "no setting" line at the start.
 func TestSchemaKnowsTheManifestParameters(t *testing.T) {
 	s := schema()
-	for _, k := range []string{"project.name", "project.iteration", "plan.repos"} {
+	for _, k := range []string{"project.name", "plan.repos"} {
 		if _, ok := s[k]; !ok {
 			t.Errorf("the settings schema has no %s; want every parameter of the built-in manifests", k)
 		}
 	}
-	if s["project.iteration"] != 0 {
-		t.Errorf("project.iteration default %v (%T); want the int 0 of the manifest", s["project.iteration"], s["project.iteration"])
+	for k := range s {
+		if strings.Contains(k, "iteration") {
+			t.Errorf("the settings schema has %s; want no iteration (WQ1.8: SE names versions)", k)
+		}
 	}
 }

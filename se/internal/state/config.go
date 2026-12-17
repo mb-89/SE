@@ -334,7 +334,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
 	items := slices.DeleteFunc(changedSettings(x, schema.entries([]layer{project})), func(i string) bool {
-		return strings.HasPrefix(i, "project.") // the project's name and iteration: the band and se status show them (AB5.5)
+		return strings.HasPrefix(i, "project.") // the project's name: the band and se status show it (AB5.5)
 	})
 	if len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))

@@ -201,3 +201,13 @@ func TestRefreshWritesTheBeat(t *testing.T) {
 		t.Errorf("beat %d; want %d", f.Beat, beatAt.UnixMilli())
 	}
 }
+
+// WQ1.8: the band names no iteration. A work/state that still carries one, and no step, gives no state text.
+func TestNoIteration(t *testing.T) {
+	st := &msg.State{Type: "state", V: msg.Version("state"), Kind: "status",
+		Values: map[string]any{"Q": "?", "N": "?", "S": "?", "I": "?", "W": "?", "E": "?", "C": "?", "iteration": 2}}
+	f, err := Render(sio.Value{Name: StateName, Messages: []msg.Message{st}, Provided: true}, sio.Value{Name: RecordName})
+	if err != nil || strings.Contains(f.Step, "iteration") {
+		t.Errorf("feed step %q, %v; want no iteration", f.Step, err)
+	}
+}
