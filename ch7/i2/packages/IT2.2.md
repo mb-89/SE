@@ -84,3 +84,66 @@ Findings for the integrator, not blocking:
 
 - `items/changed` "holds each item that changed on disk". G2 also sends items whose shown values changed. The
   `holds` text of `contracts.cue` should say so (a small contract change, DEC-U75).
+
+## Red
+
+Each test failed first for the right reason, against a stub with the final API (`Marked` gave `Shown`; the watcher
+did not fill `Burst.Shown`):
+
+- C-1 `TestChangeReachesBothUses`: `items/changed holds [docs/F12.md], want F12, then A and B`;
+  `Burst.Shown [], want A and B`. The parts "no file written, no other field, no finding" passed, as they must.
+- C-2 `TestGuessShowsTildeAtEachUse`: `docs/A.md: the use shows "300 bar", want ~300 bar`.
+- C-3 `TestOtherEditOfTheDefinerSendsNoUser`: passed on the stub, as it must. It is a guard against sending too
+  much.
+- C-4 `TestGuessToggleReachesTheUses`: `Burst.Shown [], want A and B`; `B shows "300 bar", want ~300 bar`.
+- C-5 `TestDerivedChainReachesTheUse`: `Burst.Shown [], want A`; `items/changed holds [docs/F12.md], want F12 and A`.
+- C-6 `TestMarked`: `Marked of a guess: "300 bar", want ~300 bar`; the Markdown and the fields without `~`.
+
+## Design output
+
+Outcome reached: when a person changes a named value, every use shows the new value, and an open page of a using
+item gets the item again on `items/changed`. A guess shows `~300 bar` at every use. No item goes out of date.
+
+### For the person
+
+- A guess shows as `~300 bar` at every use, in the link text and in `se.values`, `se.shown` and `se.derived`.
+- A changed value reaches every use. Items whose shown values changed are sent again on `items/changed`, so an open
+  page updates. This also happens for a guess turned on or off, and for a derived value whose input changed.
+- A change makes no item out of date and gives no finding. The ripple waits in the backlog.
+
+### What was built, and where
+
+- `se/internal/items/values/change.go`: `GuessMark` (`~`), `Value.Marked` (the shown value with the mark) and `View`
+  (what a list of uses shows, to compare).
+- `se/internal/items/values/name.go`: `Use.Markdown` and `Use.Fields` (`shown`) use `Marked`.
+- `se/internal/items/derive.go`: `se.derived[].shown` uses `Marked`.
+- `se/internal/items/values.go`: `Index.views`, the view of each item with a value link.
+- `se/internal/items/watch.go`: a burst that changes the index compares the views before and after. It sends each
+  item whose view changed, and whose file did not, again on `items/changed` with its derived fields.
+  `Burst.Shown` lists them.
+- Tests: `se/internal/items/values/change_test.go` (C-6) and `se/internal/items/change_test.go` (C-1 to C-5).
+
+### How it differs from the design input
+
+- Nothing beyond the design input as changed at the bless. `Value.Shown` stays without the mark, so IT2.3's kept
+  results compare as before.
+
+### Findings for later packages
+
+- `items/changed` "holds each item that changed on disk". It now also holds items whose shown values changed. The
+  `holds` text in `contracts.cue` should say so (a small contract change, DEC-U75).
+- The change ripple (backlog): the view compare in the watcher (`Index.views`) already finds every item whose shown
+  values changed. A later ripple can start there.
+- Each burst that changes the index builds the views of the items with a value link twice. The budget tests at
+  fifty thousand items still pass; a project with very many value links may want the views kept between bursts.
+
+### Open
+
+Nothing for the person.
+
+### Time
+
+- **Work:** 45 minutes: the first design input, its change at the bless, the tests and the build.
+- **Overhead:** 35 minutes: reading the brief, the card, the records, IT2.1, the contracts and the code; merging the
+  base; reports.
+- **Lost:** 15 minutes: the out-of-date design of the first proposal, dropped at the bless.
