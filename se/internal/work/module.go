@@ -186,7 +186,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []msg.Message{&msg.Answer{Stamp: msg.Stamp{Type: "answer", V: msg.Version("answer")}, Text: a.Text()}}, nil
+	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
 }
 
 // answer gives the answer from the step definitions and the states.

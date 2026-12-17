@@ -7,7 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/work/state"
 )
 
@@ -15,14 +15,14 @@ import (
 type rig struct {
 	t     *testing.T
 	tree  *files.Fake
-	g     *git.Fake
+	g     *vcs.Fake
 	steps []state.Step
 }
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("README.md", []byte("# rig\n"))
 	if _, err := g.CommitAll("start", false); err != nil {

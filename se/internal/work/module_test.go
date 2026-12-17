@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 	"reflect"
+	"se/internal/msg/kit"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,11 @@ type bus struct {
 func newBus(t *testing.T, r *rig) *bus {
 	t.Helper()
 	c := newClock()
-	b, err := hub.Open(hub.NewFake(c), c, "test", hub.Embedded(), hub.Options{Wait: time.Second})
+	contracts, err := hub.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := hub.Open(hub.NewFake(c), c, "test", contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +75,7 @@ func (x *bus) resolved() {
 	x.t.Helper()
 	var ms []msg.Message
 	for _, s := range x.steps {
-		ms = append(ms, &msg.Step{Stamp: msg.Stamp{Type: "step", V: msg.Version("step")}, ID: s.ID, Kind: "step",
+		ms = append(ms, &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
 			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
 			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash})
 	}
@@ -82,7 +87,7 @@ func (x *bus) resolved() {
 // changed writes items/changed with the item at p, as the items watcher does.
 func (x *bus) changed(p string) {
 	x.t.Helper()
-	it := &msg.Item{Stamp: msg.Stamp{Type: "item", V: msg.Version("item")}, Path: p, Template: "doc", Hash: "0a1b2c3d4e5f",
+	it := &msg.Item{Type: "item", V: msg.Version("item"), Path: p, Template: "doc", Hash: "0a1b2c3d4e5f",
 		Fields: map[string]any{}}
 	if err := x.port("items").Write("items/changed", it); err != nil {
 		x.t.Fatal(err)
@@ -116,7 +121,7 @@ func (x *bus) ask() string {
 	if len(ms) != 1 || !ok {
 		x.t.Fatalf("next/get gave %v", ms)
 	}
-	if err := a.Check(); err != nil {
+	if err := kit.Check(x.t, a); err != nil {
 		x.t.Errorf("the answer: %v", err)
 	}
 	return a.Text
@@ -227,7 +232,7 @@ func TestTheWriterFollowsACommit(t *testing.T) {
 		t.Fatalf("steps before the commit: %v", got)
 	}
 	r.checkpoint("3.3", "# 3.3\n")
-	minute := &msg.State{Stamp: msg.Stamp{Type: "state", V: msg.Version("state")}, Kind: "clock",
+	minute := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
 		Values: map[string]any{"minute": "2026-12-14T09:13Z"}}
 	if err := x.port("clock").Write("clock/minute", minute); err != nil {
 		t.Fatal(err)

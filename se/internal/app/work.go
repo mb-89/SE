@@ -90,7 +90,7 @@ func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err err
 // the elements run in the hub, it also hosts what the module reads: vc/read over the Git door, and steps/resolved
 // from the project's process model. It gives the requests it answers and the stop. With no hub, it answers none.
 func serveNext(x sio.IO) (answered []string, stop func(), err error) {
-	if x.Hub == nil || x.Files == nil || x.Git == nil {
+	if x.Hub == nil || x.Files == nil || x.VCS == nil {
 		return nil, func() {}, nil
 	}
 	var stops []func()
@@ -109,7 +109,7 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 		if err != nil {
 			return nil, err
 		}
-		m, err := vc.Serve(x.Git, data)
+		m, err := vc.Serve(x.VCS, data)
 		if err != nil {
 			return nil, err
 		}
@@ -147,7 +147,7 @@ func writeSteps(x sio.IO) error {
 	}
 	ms := []msg.Message{}
 	for _, s := range model {
-		m := &msg.Step{Stamp: msg.Stamp{Type: "step", V: msg.Version("step")}, ID: s.ID, Kind: "step",
+		m := &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
 			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
 			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash}
 		if s.Gate {

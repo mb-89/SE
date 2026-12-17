@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of next/get for its responder, the instance work (contracts.md). Each example gives only
@@ -16,7 +16,7 @@ import (
 
 // ask gives the request of an example: no args.
 func nextAsk(actor, session string) *msg.Request {
-	return &msg.Request{Stamp: msg.Stamp{Type: "request", V: msg.Version("request")}, Kind: "next/get",
+	return &msg.Request{Type: "request", V: msg.Version("request"), Kind: "next/get",
 		Args: map[string]any{}, Actor: actor, Proof: "typed command", Session: session}
 }
 
@@ -34,7 +34,7 @@ func contract(t *testing.T, h *fakehub.Hub, caller string, ask *msg.Request) str
 		t.Fatalf("next/get: %v, %v", got, err)
 	}
 	a, ok := got[0].(*msg.Answer)
-	if !ok || a.Check() != nil || strings.TrimSpace(a.Text) == "" {
+	if !ok || kit.Check(t, a) != nil || strings.TrimSpace(a.Text) == "" {
 		t.Fatalf("next/get gave %#v", got[0])
 	}
 	h.Done()
@@ -70,7 +70,7 @@ func TestContractNextWithCR4(t *testing.T) {
 	h.Given("steps/resolved", "step/cr-4-at-chapter-3.yaml")
 	h.Given("trace/current", "trace/cr-4-suspects.yaml")
 	contract(t, h, "agent", nextAsk("person", "s-41"))
-	st := &msg.State{Stamp: msg.Stamp{Type: "state", V: msg.Version("state")}, Kind: "status", Values: map[string]any{
+	st := &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: map[string]any{
 		"Q": 0, "N": 0, "S": 2, "I": 0, "W": 0, "E": 0, "C": 0, "out_of_date": []string{"3.1"},
 		"steps": map[string]string{"3.1": "out of date", "3.2": "unknown", "3.3": "unknown"}}}
 	if err := h.Port().Write("work/state", st); err != nil {
