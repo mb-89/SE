@@ -31,8 +31,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -141,8 +141,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -251,8 +251,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -375,8 +375,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -486,8 +486,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -593,8 +593,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s3\"\nname = \"Requirements\"\ninputs = [\"s2\"]\nowns = [\"ch3/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"G3\"\nname = \"Gate 3\"\ninputs = [\"s3\"]\nowns = [\"g/\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"G3\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s7\"\nname = \"Tests\"\ninputs = [\"s6\"]\nowns = [\"ch7/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -698,8 +698,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"s2\"\nname = \"Stories\"\ninputs = []\nowns = [\"ch2/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"s6\"\nname = \"Interfaces\"\ninputs = [\"s2\"]\nowns = [\"ch6/\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"s2\"], owns: [\"ch6/\"]}\n}\n"
     }
    },
    {
