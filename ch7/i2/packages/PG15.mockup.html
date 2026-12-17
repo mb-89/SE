@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation pages</title>
+<meta name="description" content="A hand-drawn, clickable mockup of PG15: the documentation document made from Help entries, the templates, the README and the learning path. Made-up data.">
+<style>
+
+/* A sketch for one reviewer, same family as the PG3.2 sketch. One phone-sized page, a stepper above it, notes beside it. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14161a;--mute:#5b6170;--rule:#dfe2e8;--panel:#f6f7f9;--paper:#ffffff;--desk:#e9ebef;--warn:#9a6200;--warnbg:#fff4dc;--note:#0a5cff;--notebg:#e8f0ff;--ok:#00804a;--okbg:#e3f6ec;--bad:#b3261e;--badbg:#fde8e6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--warn:#ffc14d;--warnbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--warn:#ffc14d;--warnbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.steps button{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.steps button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 0 16px;font-size:14px;color:var(--mute)}
+.opts label{display:flex;gap:6px;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:start}
+@media (max-width:760px){.stage{grid-template-columns:1fr}}
+.frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--desk);margin-inline:auto;width:100%;max-width:720px}
+.frame.phone{max-width:412px}
+.chrome{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.chrome .url{flex:1;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{background:var(--paper);min-height:460px;padding:14px 16px 16px}
+.bluf{border-left:3px solid var(--note);background:var(--notebg);border-radius:6px;padding:8px 10px;margin:0 0 12px;font-size:14px}
+.page h2{font-size:20px;margin:0 0 8px}
+.page h3{font-size:16px;margin:14px 0 6px;border-top:1px solid var(--rule);padding-top:10px}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--rule);margin:-14px -16px 12px;padding:0 8px;background:var(--panel)}
+.tabs button{font:inherit;font-size:14px;border:0;background:none;color:var(--mute);padding:8px 10px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--note);border-bottom-color:var(--note);font-weight:600}
+.marker{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:13px;margin:0 0 12px}
+.entry{margin:0 0 14px;padding:8px 10px;border-radius:8px}
+.entry.hit{background:var(--notebg);outline:2px solid var(--note)}
+.entry h4{margin:0 0 4px;font-size:16px}
+.entry .kind{font-size:12px;color:var(--mute);font-weight:400;margin-left:6px}
+.entry p{margin:0 0 4px;font-size:14px}
+.entry .how{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.page a{color:var(--note)}
+.miss{background:var(--warnbg);border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px}
+.se{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+aside h3{font-size:15px;margin:0 0 6px}
+aside p,aside li{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Documentation pages</h1>
+  <p class="lead">One documentation document, served by SE, made from Help's entries, the templates, the README and the learning path. Click through the states. Data is made up.</p>
+  <ul class="steps" role="toolbar" aria-label="States">
+    <li><button data-step="start" aria-pressed="true">1 Start</button></li>
+    <li><button data-step="commands" aria-pressed="false">2 Commands</button></li>
+    <li><button data-step="settings" aria-pressed="false">3 Settings</button></li>
+    <li><button data-step="glossary" aria-pressed="false">4 Glossary</button></li>
+    <li><button data-step="templates" aria-pressed="false">5 Templates</button></li>
+    <li><button data-step="link" aria-pressed="false">6 From a refusal</button></li>
+    <li><button data-step="miss" aria-pressed="false">7 No help entry</button></li>
+    <li><button data-step="snap" aria-pressed="false">8 Snapshot offline</button></li>
+  </ul>
+  <div class="opts">
+    <label><input type="checkbox" id="phone" checked> Phone width (412 px)</label>
+    <label><input type="checkbox" id="path" checked> Learning path written (DOC1.2)</label>
+  </div>
+  <div class="stage">
+    <div class="frame phone" id="frame">
+      <div class="chrome"><span class="url" id="url">http://127.0.0.1:7341/docs</span></div>
+      <div class="page" id="page"></div>
+    </div>
+    <aside id="aside"></aside>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const steps = [...document.querySelectorAll("[data-step]")];
+  let step = "start";
+  const views = ["Start", "Commands", "Settings", "Glossary", "Templates"];
+  const viewOf = {start: "Start", commands: "Commands", settings: "Settings", glossary: "Glossary", templates: "Templates", link: "Glossary", miss: "Glossary", snap: "Start"};
+  const e = (topic, kind, text, how, see, hit) => `<div class="entry${hit ? " hit" : ""}" id="${topic}"><h4>${topic}<span class="kind">${kind}</span></h4><p>${text}</p>${how ? `<p class="how">${how}</p>` : ""}${see ? `<p style="font-size:13px">See: ${see.map((s) => `<a href="#${s}">${s}</a>`).join(", ")}</p>` : ""}</div>`;
+  const chapters = {
+    Start: () => `<h2>Start</h2>
+<p><b>SE</b> runs a project as a process of steps and gates. Install it with one line:</p>
+<div class="se">curl -fsSL https://example.org/se/install | sh</div>
+<p style="font-size:14px;color:var(--mute)">From the README.</p>` +
+      ($("path").checked ? `<h3>Learning path</h3><ol style="font-size:14px;padding-left:20px"><li>Start a session in your project: <code>se start</code>.</li><li>Ask what comes next: <code>/se:next</code>.</li><li>Bless your first design input in the cockpit.</li></ol><p style="font-size:14px;color:var(--mute)">From the learning path (DOC1.2).</p>` : "") +
+      `<p style="font-size:14px">The design of SE is in the <a href="#">concept book</a>.</p>`,
+    Commands: () => `<h2>Commands</h2>` +
+      e("next", "command", "Shows the next step of the plan and who holds it.", "se next · /se:next · the agent's tool se_next", ["status"]) +
+      e("status", "command", "Shows the counts of the queue and what is behind one count.", "se status [filter] · /se:status", ["next"]) +
+      e("help", "command", "Searches the help of every command, setting, guard, term and topic.", "se help &lt;words&gt; · /se:help", null),
+    Settings: () => `<h2>Settings</h2>` +
+      e("workers.cap", "parameter", "The most workers that run at one time.", "se cfg get workers.cap", null) +
+      e("guard.git.force-push", "guard", "Refuses a push that rewrites the remote's history.", "se cfg get guard.git.force-push", ["boundary.git"]),
+    Glossary: (hit) => `<h2>Glossary</h2>` +
+      e("DSM", "term", "A design structure matrix: a square table of the elements and what each needs from the others.", null, null) +
+      e("how a step works", "topic", "A step takes its inputs, does one thing, and hands its outputs to the next step or a gate.", null, ["gate review"]) +
+      e("boundary.git", "rule", "Only the version control door may run Git. Move the call into the door, or ask the door.", "se help boundary.git", ["guard.git.force-push"], hit),
+    Templates: () => `<h2>Templates</h2><h3>Requirement</h3><p style="font-size:14px">An item that states what SE must do. Builds on Item.</p>` +
+      e("requirement.verification", "field · choice · required", "How the requirement is verified.", "test, inspection, demonstration or analysis", null) +
+      e("requirement.rationale", "field · text", "Why the requirement exists.", null, null) +
+      e("requirement.status", "field · choice", "Requirements are never in draft once they have a verification.", "review or done", null),
+  };
+  const notes = {
+    start: ["Start", "The README first, then the learning path, then a link to the concept book. Untick “Learning path written” to see Start before DOC1.2.", "D-2, D-3"],
+    commands: ["Commands", "Each command's entry is Help's own text, with how to reach it in the shell, the session and the agent (EX1.1 H4).", "D-1, D-4"],
+    settings: ["Settings", "Parameters and guards, each with the command that shows its value.", "D-4"],
+    glossary: ["Glossary", "Terms, topics and rules. Each heading is the target of “se help &lt;topic&gt;”.", "D-1"],
+    templates: ["Templates", "One heading per template and per field, so “se help requirement.verification” opens here.", "D-5"],
+    link: ["From a refusal", "A refusal ends with “se help boundary.git”. The served page opens at that entry and marks it.", "D-1, D-6"],
+    miss: ["No help entry", "A link to a rule with no entry opens this state, with Help's nearest entries. Most rules are like this today (Open).", "D-6"],
+    snap: ["Snapshot offline", "A snapshot holds the whole document (DEC-U54). It opens from the disk with every chapter.", "D-9, D-R1"],
+  };
+  const render = () => {
+    steps.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.step === step)));
+    $("frame").classList.toggle("phone", $("phone").checked);
+    const v = viewOf[step];
+    $("url").textContent = step === "snap" ? "file:///home/ana/Downloads/se-docs.html"
+      : step === "link" ? "http://127.0.0.1:7341/docs/boundary-git"
+      : step === "miss" ? "http://127.0.0.1:7341/docs/vc-gate-not-pushed-moved"
+      : "http://127.0.0.1:7341/docs" + (v === "Start" ? "" : "#" + v.toLowerCase());
+    let body = `<div class="tabs" role="tablist">${views.map((x) => `<button role="tab" aria-selected="${x === v}" data-view="${x}">${x}</button>`).join("")}</div>`;
+    if (step === "snap") body += `<p class="marker">Static snapshot of Documentation, made 14 Dec, 09:00</p>`;
+    if (step === "link") body += `<div class="se" style="margin-bottom:12px">Refused: “git push” runs Git outside the version control door.
+Remedy: ask the door. See: se help boundary.git</div>`;
+    if (step === "miss") body += `<div class="miss"><b>No help entry for “vc/gate-not-pushed/moved”.</b><br>Nearest entries: <a href="#">gate review</a>, <a href="#">guard.git.force-push</a>.</div>`;
+    body += chapters[v](step === "link");
+    $("page").innerHTML = body;
+    $("page").querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
+      step = Object.keys(viewOf).find((k) => viewOf[k] === b.dataset.view); render();
+    });
+    const [t, text, tests] = notes[step];
+    $("aside").innerHTML = `<h3>${t}</h3><p>${text}</p><h3>Sources</h3><ul style="padding-left:18px;margin:0"><li>Start: README, learning path</li><li>Commands, Settings, Glossary: Help's entries (EX1.1)</li><li>Templates: the template set (PG1.4)</li></ul><h3 style="margin-top:12px">Tests</h3><p>${tests}</p>`;
+  };
+  steps.forEach((b) => b.addEventListener("click", () => { step = b.dataset.step; render(); }));
+  $("phone").addEventListener("change", render);
+  $("path").addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>
