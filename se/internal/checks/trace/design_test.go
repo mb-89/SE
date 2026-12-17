@@ -25,7 +25,7 @@ func TestSameMarksAsTracePySeeded(t *testing.T) {
 }
 
 func item(path string, fields map[string]any, body string) *msg.Item {
-	return &msg.Item{Stamp: msg.Stamp{Type: "item", V: 1}, Path: path, Template: "x/1", Hash: "h", Fields: fields, Body: body}
+	return &msg.Item{Type: "item", V: 1, Path: path, Template: "x/1", Hash: "h", Fields: fields, Body: body}
 }
 
 // T-2: an id written inline as a wiki link in the body is a link.
@@ -103,7 +103,7 @@ func TestLinkIntoClippedBranchIsError(t *testing.T) {
 	if f == nil || f.Severity != "error" || f.Path != "t/t9.md" || !strings.Contains(f.Cause, "D4") {
 		t.Fatalf("findings: %+v; want an error trace.clipped on t/t9.md naming D4", r.Findings)
 	}
-	if err := f.Check(); err != nil {
+	if err := kit.Check(t, f); err != nil {
 		t.Errorf("the finding is not in the one shape: %v", err)
 	}
 }

@@ -182,7 +182,7 @@ func start(t *testing.T) (*fakehub.Hub, *programs.Fake) {
 }
 
 func startAsk() *msg.Request {
-	return &msg.Request{Stamp: msg.Stamp{Type: "request", V: 1}, Kind: StartName, Args: map[string]any{},
+	return &msg.Request{Type: "request", V: 1, Kind: StartName, Args: map[string]any{},
 		Actor: "person", Proof: "typed command"}
 }
 
@@ -198,7 +198,7 @@ func TestSecondStartRefused(t *testing.T) {
 		t.Fatalf("detached %v; want %v once", d, RunCommand)
 	}
 	for _, phase := range []string{"merged", "suite running"} {
-		h.GivenMessages(StatusName, &msg.State{Stamp: msg.Stamp{Type: "state", V: 1}, Kind: "release",
+		h.GivenMessages(StatusName, &msg.State{Type: "state", V: 1, Kind: "release",
 			Values: map[string]any{"phase": phase}})
 		_, err := h.Ask(StartName, startAsk())
 		r := kit.Refused(t, err)
@@ -209,7 +209,7 @@ func TestSecondStartRefused(t *testing.T) {
 	if d := p.Detached; len(d) != 1 {
 		t.Errorf("detached %d times; want once", len(d))
 	}
-	if _, err := h.Ask(StartName, &msg.Request{Stamp: msg.Stamp{Type: "request", V: 1}, Kind: StartName,
+	if _, err := h.Ask(StartName, &msg.Request{Type: "request", V: 1, Kind: StartName,
 		Args: map[string]any{"now": true}, Actor: "person", Proof: "typed command"}); err == nil {
 		t.Errorf("an arg outside assume passed")
 	}
@@ -217,7 +217,7 @@ func TestSecondStartRefused(t *testing.T) {
 
 // settingsOf gives the settings/effective value with release.branch from origin.
 func settingsOf(value, origin string) *msg.Settings {
-	return &msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1}, Key: BranchKey, Value: value, Origin: origin, By: "person"}
+	return &msg.Settings{Type: "settings", V: 1, Key: BranchKey, Value: value, Source: origin, By: "person"}
 }
 
 // M-6: a chat value of release.branch is ignored; the project value is used (Q9).

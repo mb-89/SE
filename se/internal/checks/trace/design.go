@@ -85,7 +85,7 @@ func Derive(nodes []Node) Result {
 		return out
 	}
 
-	tr := msg.Trace{Stamp: msg.Stamp{Type: "trace", V: msg.Version("trace")}, Links: map[string][]string{},
+	tr := msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{},
 		Orphans: []string{}, Suspects: map[string][]string{}, Clipped: []string{}}
 	// A backlogged node clips itself and each node whose links all go into the clipped branch. A node that also
 	// links elsewhere stays: its link in is an error; a link out of the branch is ignored.

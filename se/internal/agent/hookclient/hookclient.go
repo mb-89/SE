@@ -208,7 +208,7 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	if env["SE_ROLE"] == "worker" {
 		role = "worker"
 	}
-	return &msg.Session{Stamp: msg.Stamp{Type: "session", V: 1}, Event: event, Session: ev.Chat, Role: role,
+	return &msg.Session{Type: "session", V: 1, Event: event, Session: ev.Chat, Role: role,
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
 
@@ -227,7 +227,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		Notebook string `json:"notebook_path"`
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
-	a := &msg.Action{Stamp: msg.Stamp{Type: "action", V: 1}, Actor: "agent", Via: "hook", Tool: ev.Name,
+	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
 		Args: []string{}, Paths: []string{}}
 	if sh, ok := shells()[ev.Name]; ok {
 		a.Tool, a.Args = sh, []string{in.Command}

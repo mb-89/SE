@@ -290,7 +290,7 @@ func (m *Manifest) check(p *problems) {
 			p.text(f+".places."+place, does)
 		}
 		if c.Request != "" {
-			p.pattern(f+".request", c.Request, requestPattern, "a standard name of contracts.json, like cfg/set")
+			p.pattern(f+".request", c.Request, requestPattern, "a standard name of contracts.cue, like cfg/set")
 		}
 		_, inSession := c.Places[PlaceSession]
 		switch { // AB6 T1: commands that need the agent go through the agent; others don't
@@ -472,7 +472,7 @@ func Items(ms []*Manifest) []*msg.Item {
 		var fields map[string]any
 		_ = json.Unmarshal(b, &fields)
 		out = append(out, &msg.Item{
-			Stamp:    msg.Stamp{Type: "item", V: msg.Version("item")},
+			Type: "item", V: msg.Version("item"),
 			Path:     m.path,
 			Template: Template,
 			Hash:     m.hash,

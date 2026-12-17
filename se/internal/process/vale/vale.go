@@ -126,7 +126,7 @@ func finding(rule, severity, p string, line int, part, cause, expectation, remed
 	default:
 		id += "@" + p
 	}
-	return msg.Finding{Stamp: msg.Stamp{Type: "finding", V: msg.Version("finding")}, ID: id, Rule: rule,
+	return msg.Finding{Type: "finding", V: msg.Version("finding"), ID: id, Rule: rule,
 		Severity: severity, Path: p, Line: line, Cause: cause, Expectation: expectation, Remedy: remedy,
 		Link: "se help " + rule}
 }
@@ -321,7 +321,7 @@ func (c Check) vale(md []string, levels Levels) ([]msg.Finding, error) {
 	for _, p := range md {
 		args = append(args, dir+"/files/"+p)
 	}
-	ask := &msg.Request{Stamp: msg.Stamp{Type: "request", V: msg.Version("request")}, Kind: runName,
+	ask := &msg.Request{Type: "request", V: msg.Version("request"), Kind: runName,
 		Args: map[string]any{"program": "vale", "args": args}, Actor: "agent", Session: c.Session}
 	ans, err := c.Port.Call(runName, ask)
 	if err != nil {

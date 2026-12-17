@@ -153,7 +153,7 @@ func TestALocalNoteMovesLater(t *testing.T) {
 		artReturn(id, "s-41", textOf(ask), ""), localDelete(id, "s-41"))
 	answerText(t, h, ask)
 	s.Move("s-41") // the session without artifact tools: no call
-	h.GivenMessages(SessionsName, &msg.Session{Stamp: msg.Stamp{Type: "session", V: 1}, Event: "start",
+	h.GivenMessages(SessionsName, &msg.Session{Type: "session", V: 1, Event: "start",
 		Session: "s-42", Role: "main", Harness: "claude"})
 	if got := <-moved; got != "s-42" {
 		t.Fatalf("moved in %q; want s-42", got)
@@ -184,8 +184,8 @@ func TestReSendAfterRestart(t *testing.T) {
 // S-6: a project with notes.store local never calls notes/artifact, and says so.
 func TestOptOut(t *testing.T) {
 	h, s, _ := sharedOn(t)
-	h.GivenMessages("settings/effective", &msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1}, Key: StoreSetting,
-		Value: "local", Origin: "project", By: "person"})
+	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: 1, Key: StoreSetting,
+		Value: "local", Source: "project", By: "person"})
 	ask := askOf(t, climateAsk)
 	id := ID("s-41", textOf(ask))
 	h.Script(keepCall(t, "s-41", textOf(ask)))

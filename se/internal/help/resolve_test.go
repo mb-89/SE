@@ -14,8 +14,8 @@ import (
 
 // setting is one effective setting as ST1.1 writes it.
 func setting(key string, value any, source, by, why string) *msg.Settings {
-	return &msg.Settings{Stamp: msg.Stamp{Type: "settings", V: msg.Version("settings")}, Key: key, Value: value,
-		Origin: source, By: by, Why: why}
+	return &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: key, Value: value,
+		Source: source, By: by, Why: why}
 }
 
 // effective is a small value of settings/effective: one key from each source.

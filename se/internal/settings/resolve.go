@@ -123,7 +123,7 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 	it, ok := m.(*msg.Item)
 	if !ok {
 		return nil, &msg.Refusal{Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
-			Expectation: name + " holds items (contracts.json)",
+			Expectation: name + " holds items (contracts.cue)",
 			Remedy:      "fix the writer of " + name}
 	}
 	return it, nil
@@ -234,7 +234,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	var out []*msg.Settings
 	for _, k := range keys {
 		p := byKey[k]
-		s := &msg.Settings{Key: k, Value: p.Default, Origin: FromDefault, By: "se"}
+		s := &msg.Settings{Key: k, Value: p.Default, Source: FromDefault, By: "se"}
 		if e, ok := project[k]; ok {
 			if v, r := p.take(e.Value, e.Why, ProjectFile); r != nil {
 				probs = append(probs, r)
@@ -243,7 +243,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 				if by == "" {
 					by = "person" // DEC-7a: only a person writes the project's settings
 				}
-				s = &msg.Settings{Key: k, Value: v, Origin: FromProject, By: by, Why: e.Why}
+				s = &msg.Settings{Key: k, Value: v, Source: FromProject, By: by, Why: e.Why}
 			}
 		}
 		if o, ok := sess[k]; ok {
@@ -254,7 +254,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 				if by == "" {
 					by = "person"
 				}
-				s = &msg.Settings{Key: k, Value: v, Origin: FromSession, By: by, Why: o.Why}
+				s = &msg.Settings{Key: k, Value: v, Source: FromSession, By: by, Why: o.Why}
 			}
 		}
 		out = append(out, s)

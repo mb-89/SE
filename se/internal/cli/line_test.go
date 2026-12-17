@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/hub"
 	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -234,7 +233,7 @@ func TestParserIsGenerated(t *testing.T) {
 	}
 }
 
-// example is one example of contracts.json whose line is a shell line.
+// example is one example of contracts.cue whose line is a shell line.
 type example struct {
 	request, name, line string
 	words               []string
@@ -253,11 +252,11 @@ func shellExamples(t *testing.T) []example {
 			}
 		}
 	}
-	c := hub.Embedded()
-	if err := json.Unmarshal(c.Names, &doc); err != nil {
+	c := fakehub.Contracts(t)
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	names, err := msg.ParseNames(c.Names)
+	names, err := c.Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}
