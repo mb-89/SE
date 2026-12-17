@@ -73,7 +73,7 @@ All web links were checked on 2026-12-12. "Own use" means shipped in old SE or Q
 | Go test cache alone for the contract shortcut | F29.c: probe P1 shows a helper change reruns its users' tests |
 | GitHub code scanning or CI as the check runner | C13 (no CI) |
 | Agent-written inline suppressions (`nolint`, `<!-- vale off -->`) | F51, F64 (overriding a guard is a reserved act) unless a guard refuses them |
-| Hosted trace tools (Polarion, DOORS, Jama) | IF3 and IF6 (the repository is the one home; work stays readable without SE) |
+| Hosted trace tools (DOORS, Jama and similar) | IF3 and IF6 (the repository is the one home; work stays readable without SE) |
 | Trim the F32 review agent; the gate reviewer reads the prose | F32 (one review agent at the end of the implementation step) |
 | Trim flaky detection to "rerun until it passes" | F26.c |
 
