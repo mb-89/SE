@@ -42,7 +42,7 @@ After this package, one function gives a row's minutes, and the header sums the 
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| Q1 | `rowMin(i)` = `round5(estimate_min × factor)`. Every row of every queue shows `fmtMin(rowMin(i))`. | One rule (the card). The rounding is done once, on the row. | Raw minutes on the rows and rounding only the header: the sum of what the person sees would differ by up to 2 min per row. |
+| Q1 | `rowMin(i)` = `round5(estimate_min × factor)`. Every row of every queue shows `fmtMin(rowMin(i))`. | One rule (the card). The rounding is done once, on the row. | Raw minutes on the rows and rounding only the header. The sum of what the person sees would differ by up to 2 min per row. |
 | Q2 | A queue's header = `fmtMin(Σ rowMin)` over the rows it shows, all its parts included. An empty queue shows no time. | The card's test. | The sum of unrounded values. |
 | Q3 | "Being worked on" counts design and build rows alike. | The person's report: 15 items, a time that matched none. | Builds only. |
 | Q4 | Remove `simulate()`, `buildStart`, `needsStart()`, `startTask()` and the read of each build's label events for it. | DEC-U52: the old path goes with its code. Fewer API calls per poll. | Keep the code unused. |
@@ -69,7 +69,7 @@ In `tools/cockpit/test/run.cjs`, on the fake GitHub API, no network:
 - T69 `design rows count`: "Being worked on" with one item in design (20 min) and one in build (40 min) shows 1 h.
 - T70 `waiting rows show their time`: two waiting rows of 45 and 155 minutes show 45 min and 2 h 35 min; the header
   3 h 20 min.
-- T71 `the sum uses the rounded rows`: rows of 32 and 33 minutes show 30 min and 35 min; the header shows 1 h 5 min.
+- T71 `the sum uses the rounded rows`: rows of 32 and 33 minutes show 30 min and 35 min. The header shows 1 h 5 min.
 - Changed: T32 (header of "Being worked on" and "Buffer" now sums), T45 (the same), the worker tests near line 1108
   (removed with the schedule). T46 stays: no estimate is never zero minutes.
 
