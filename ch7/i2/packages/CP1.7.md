@@ -5,8 +5,8 @@ estimate_min: 75
 ---
 # CP1.7 One word for yes, Bless
 
-Outcome: the person says yes with one word, Bless, to a design input and to a design output alike. From now on, no page, help
-text, new label or helper of SE says "accept" for that yes.
+Outcome: the person says yes with one word, Bless, to a design input and to a design output alike. From now on, no
+page, help text, new label or helper of SE says "accept" for that yes.
 
 ## For the person
 
@@ -147,3 +147,63 @@ Runs: `cd tools/cockpit && node test/run.cjs` prints "all passed"; `gofmt`, `go 
   → no issue: other act, and chapter 6 contracts do not change here.
 - The card's test named DEC-U76; old records stay, so DEC-U88 carries the words. → no issue: the person's change
   at bless.
+
+## Red
+
+- T4: `assert: output says Bless`. T5: `timeout waiting for output blessed`. T24: `timeout waiting for output bless
+  written`. T28: `assert output: Bless, Send back, Park and Comment: got "[\"Accept\",...]"`. T29: `assert: output
+  heading`. T54: `assert: says design output`. T22: `assert: names se:output-blessed`.
+- T64: `assert no other "accept" in cockpit.html: got "[\"52: | ... the design output is accepted;\", ...]"`.
+- T65: `assert #2 is done: not shown: got {"_type":"ElementHandle",...}, want null` (the new name was no state).
+- T66: `assert: DEC-U88 is in the records`.
+- Go `TestOutputBlessedTwoNames`: `1 writes, want 0: [update acme/app#1 body]` (new name) and `want the note "...after
+  se:output-blessed...", got "...after se:accepted..."` (old name). `TestLabelsEnsured`: `label se:output-blessed:
+  {Name: ...}` and `the old name se:accepted was made`. `designoutput_test.go`: `the design output has no section
+  "Deviations you accept"`.
+- Python `test_cards.py`: `'se:output-blessed' not found in ['se:package', 'se:iter-2', 'se:accepted']`.
+- T17, T57 and T62 asserted the old words too. I missed them in the red run; they failed on the build as expected.
+
+## Design output
+
+### For the person
+
+- **Bless:** the cockpit says Bless and Blessed on both tabs, in its help and in the comments it writes. A blessed
+  design output gets `se:output-blessed`.
+- **Outcome reached:** yes. No page text, new comment, `check.cjs` line or new label says "accept". The only
+  "accept" left in `cockpit.html` is the HTTP header name and the two old names that the readers know.
+- **Old things stay:** issues with `se:accepted` and old integrator comments show and check the same as the new
+  ones. No label was renamed, and no old record was edited. DEC-U88 is the new record.
+- **Differs from the input:** no, after the change at bless.
+
+### What was built
+
+- `tools/cockpit/cockpit.html` 1.7: `SEChecks.canon` maps `se:accepted` to `se:output-blessed` and removes a double.
+  The page labels and `check.cjs` go through it. The integrator record reads both starts. All words say Bless. The
+  `gh()` option `accept` is now `media`. `CACHE_VERSION` is `cp1-17`.
+- `tools/cockpit/check.cjs`, `README.md`: the usage and the steps say the new label and Bless.
+- `tools/cockpit/test/run.cjs`: T64, T65 and T66 are new; T4, T5, T17, T22, T24, T28, T29, T54, T57 and T62 use the
+  new words.
+- `se/internal/issues/write.go`: `state()` reads the old name as `se:output-blessed`; `labelSet()` makes
+  `se:output-blessed` ("Design output blessed (SE)"). New test `TestOutputBlessedTwoNames`.
+- `se/internal/checks/designoutput`: the sections "Deviations you bless" and "What Bless means"; also
+  `prelim/README.md`.
+- `tools/cards.py`: a done package gets `se:output-blessed`; `STATES` has both names.
+- `ch5/i2/records.md`: DEC-U88. `HANDOVER.md` and the brief: "blesses".
+
+### Findings
+
+- `board-export/work.md` still says "accepts the output". → mb-89/SE#2729 (CP1.8).
+- `retro/accept` (chapter 6 contracts) is the yes to a retro proposal, not to a design stage. → no issue: other act,
+  and chapter 6 contracts do not change here.
+- `ch7/i2/packages/DI1.2.md` names the old section names. It is an old package file. → no issue: old files stay
+  (change at bless).
+- `python3 ch6/i2/verify65.py` does not run here: it needs `cue` in `/root/go/bin`. I did not change chapter 6. → no
+  issue: a tool of this container, not of SE.
+- In GitHub, `se:accepted` keeps its description "Output accepted (SE)". → no issue: the person chose not to change
+  old things; no new issue gets it.
+
+### Time
+
+- **Work:** 40 minutes.
+- **Overhead:** 25 minutes (reading in, the design input, the change at bless, reports).
+- **Lost:** 5 minutes (three old tests missed in the red run; a line break in DEC-U88).

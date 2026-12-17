@@ -12,7 +12,7 @@ Design input and output: [`ch7/i2/packages/CP1.md`](../../ch7/i2/packages/CP1.md
 
 1. Open `cockpit.html` in a browser.
 2. On first use, the help shows. Make a fine-grained token as it says, paste it with the repository, and save.
-3. Open an item under "Waiting for you", read its summary, and click Bless (or Accept), Bless with changes, or
+3. Open an item under "Waiting for you", read its summary, and click Bless, Bless with changes, or
    Send back.
 
 The menu at the top right holds the help, the settings, "Read everything again" and "Forget token".

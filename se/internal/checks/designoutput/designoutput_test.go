@@ -38,7 +38,7 @@ const output = `
 
 Built as planned; no decision needed.
 
-## Deviations you accept
+## Deviations you bless
 
 None.
 
@@ -64,7 +64,7 @@ Branch b, commit c.
 |---|---|
 | a.go | a.go |
 
-## What Accept means
+## What Bless means
 
 a.go merges.
 `
@@ -99,7 +99,7 @@ func TestPlantedMissingEvidence(t *testing.T) {
 
 // T3, the card: a planted missing deviation section gives one finding.
 func TestPlantedMissingDeviations(t *testing.T) {
-	only(t, CheckFile(samplePath, []byte(input+drop(output, "Deviations you accept"))), "Deviations you accept")
+	only(t, CheckFile(samplePath, []byte(input+drop(output, "Deviations you bless"))), "Deviations you bless")
 }
 
 // T4: the input half's "Bottom line" does not fill the output's.

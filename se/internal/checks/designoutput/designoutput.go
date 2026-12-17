@@ -21,8 +21,8 @@ const Heading = "# Design output"
 
 // Sections are the sections of a design output, in the order of the shape.
 func Sections() []string {
-	return []string{"Bottom line", "Deviations you accept", "Checks handed to later packages", "Result",
-		"Evidence", "Learnings", "Planned versus actual files", "What Accept means"}
+	return []string{"Bottom line", "Deviations you bless", "Checks handed to later packages", "Result",
+		"Evidence", "Learnings", "Planned versus actual files", "What Bless means"}
 }
 
 // Check gives the findings of one item. An item with no output half gives none. An item of the hub has no front

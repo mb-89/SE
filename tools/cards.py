@@ -4,7 +4,7 @@
 `## For the person`.
 
 What it does, per package of ch6/i2/packages.yaml, in plan order:
-- no issue yet: create it (closed and se:accepted when the package is done: its file has `## Design output`, DEC-U80);
+- no issue yet: create it (closed and se:output-blessed when the package is done: its file has `## Design output`, DEC-U80);
 - an open issue with no state label (a plan card no worker took): write its body again when the card changed or
   the body is not in shape; the versions list keeps its rows and gets one more;
 - an open issue with a state label (a worker's body): never written; listed when its body has no estimate_min;
@@ -34,7 +34,9 @@ import verify65  # noqa: E402  (one reader of the plan, with its refusals)
 
 SE, SB = 'mb-89/SE', 'mb-89/se-sandbox'
 REF = 'origin/claude/happy-tesla-va0d5i-night'
-STATES = ('se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted')
+# se:accepted is the old name of se:output-blessed on older issues: the same state, for good (CP1.7, DEC-U88).
+STATES = ('se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back',
+          'se:output-blessed', 'se:accepted')
 VERSIONS_HEAD = ['## Versions', '', '| Version | Date | Event | What changed |', '|---|---|---|---|']
 
 
@@ -137,7 +139,7 @@ def changes(pk, order, done, have, date):
     for pid in order:
         p, d = pk[pid], pid in done
         if pid not in have:
-            labels = ['se:package', 'se:iter-2'] + (['se:accepted'] if d else [])
+            labels = ['se:package', 'se:iter-2'] + (['se:output-blessed'] if d else [])
             acts.append({'act': 'create', 'id': pid, 'repo': SE, 'title': f'{pid} {p["title"]}', 'labels': labels,
                          'close': d, 'body': card_body(pid, p, d, date)})
             continue
@@ -189,7 +191,7 @@ def git_show(ref, path):
 
 
 def is_done(text):
-    """A package is done when its file on the integration branch has its design output (DEC-U80): only an accepted
+    """A package is done when its file on the integration branch has its design output (DEC-U80): only a blessed
     output merges. The old heading `## Output` is not read (DEC-U66)."""
     return re.search(r'^## Design output\s*$', text or '', re.M) is not None
 

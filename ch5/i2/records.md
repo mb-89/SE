@@ -1694,3 +1694,18 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   pairs. use: index, process model. private state of modules can be called private state."
 - **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
   are renamed.
+
+### DEC-U88 One word for yes: Bless
+
+- **Change:** The person blesses a design input and a design output alike. SE's pages, helpers and rule texts say
+  "Bless" and "blessed" for that yes, from now on.
+  - A blessed design output gets the label `se:output-blessed`. Older issues keep `se:accepted`; it is the same
+    state, for good. SE never writes the old name.
+  - The integrator blesses an output that went to plan (DEC-U76). Its comment starts
+    "Blessed by the integrator (DEC-U76): ". An older comment with the old start counts the same.
+  - Old records, comments and closed issues stay as they are. This record gives the words for DEC-U76 and DEC-U51.
+- **Why:** The person, at CP1.7: "we don't need to call something accepted and the other thing blessed. Just call
+  them all blessed." At the bless: "It's sufficient if it doesn't have to rewrite old stuff... just from now on, use
+  bless."
+- **Applies to:** the cockpit, `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
+  brief, `HANDOVER.md`, the integrator.
