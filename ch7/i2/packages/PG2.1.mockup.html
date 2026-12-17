@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets per field type</title>
+<meta name="description" content="A hand-drawn, clickable mockup of PG2.1: one widget per template field type, edited in an obs-html page and read back by SE. Made-up data.">
+<style>
+/* A sketch for one reviewer, same family as the PG3.2 sketch. One phone-sized page, a stepper above it, notes beside it. */
+:root{color-scheme:light;--bg:#ffffff;--ink:#14161a;--mute:#5b6170;--rule:#dfe2e8;--panel:#f6f7f9;--paper:#ffffff;--desk:#e9ebef;--warn:#9a6200;--warnbg:#fff4dc;--note:#0a5cff;--notebg:#e8f0ff;--ok:#00804a;--okbg:#e3f6ec;--bad:#b3261e;--badbg:#fde8e6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--warn:#ffc14d;--warnbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--warn:#ffc14d;--warnbg:#33270c;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--bad:#ff8a80;--badbg:#3a1714}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.steps button{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.steps button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 0 16px;font-size:14px;color:var(--mute)}
+.opts label{display:flex;gap:6px;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:20px;align-items:start}
+@media (max-width:760px){.stage{grid-template-columns:1fr}}
+.frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--desk);margin-inline:auto;width:100%;max-width:720px}
+.frame.phone{max-width:412px}
+.chrome{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.chrome .url{flex:1;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{background:var(--paper);min-height:460px;padding:14px 16px 16px}
+.bluf{border-left:3px solid var(--note);background:var(--notebg);border-radius:6px;padding:8px 10px;margin:0 0 12px;font-size:14px}
+.page h2{font-size:20px;margin:0 0 8px}
+.page h3{font-size:16px;margin:14px 0 6px;border-top:1px solid var(--rule);padding-top:10px}
+.w{margin:0 0 12px}
+.w label{display:block;font-weight:600;font-size:14px}
+.w .req{color:var(--bad);font-weight:400;font-size:12px;margin-left:6px}
+.w input,.w select{font:inherit;font-size:15px;width:100%;border:1px solid var(--rule);border-radius:6px;padding:6px 8px;background:var(--paper);color:var(--ink);margin:3px 0 2px}
+.w.err input{border-color:var(--bad)}
+.w .help{font-size:13px;color:var(--mute);margin:0}
+.w .hint{font-size:12px;color:var(--mute);margin:0;font-style:italic}
+.w .sent{font-size:12px;color:var(--ok);margin:2px 0 0}
+.w .msg{font-size:12px;background:var(--badbg);color:var(--bad);border-radius:6px;padding:4px 8px;margin:4px 0 0}
+.ro{font-size:14px;color:var(--mute)}
+.btn{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn.primary{background:var(--note);border-color:var(--note);color:#fff}
+.say{font-size:13px;border-radius:6px;padding:6px 8px;margin:8px 0 0}
+.say.ok{background:var(--okbg);color:var(--ok)}
+.se{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.se.bad{color:var(--bad)}
+aside h3{font-size:15px;margin:0 0 6px}
+aside p,aside li{font-size:14px;color:var(--mute)}
+aside ul{padding-left:18px;margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Widgets per field type</h1>
+  <p class="lead">One widget per field type of a template. The controls are obs-html's property editors; SE writes their fences and reads each edit back. Click through the states. Data is made up.</p>
+  <ul class="steps" role="toolbar" aria-label="States">
+    <li><button data-step="new" aria-pressed="true">1 New item</button></li>
+    <li><button data-step="filled" aria-pressed="false">2 Filled</button></li>
+    <li><button data-step="wrong" aria-pressed="false">3 Wrong text</button></li>
+    <li><button data-step="sent" aria-pressed="false">4 Sent</button></li>
+    <li><button data-step="read" aria-pressed="false">5 What SE reads</button></li>
+    <li><button data-step="nowidget" aria-pressed="false">6 No widget</button></li>
+  </ul>
+  <div class="opts">
+    <label><input type="checkbox" id="phone" checked> Phone width (412 px)</label>
+    <label>Item
+      <select id="item">
+        <option value="req">Requirement F71 (flat)</option>
+        <option value="step">Step S12 (with a SIPOC group)</option>
+      </select>
+    </label>
+  </div>
+  <div class="stage">
+    <div class="frame phone" id="frame">
+      <div class="chrome"><span class="url" id="url">http://127.0.0.1:7341/items/f71</span></div>
+      <div class="page" id="page"></div>
+    </div>
+    <aside id="aside"></aside>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const steps = [...document.querySelectorAll("[data-step]")];
+  let step = "new";
+  // Made-up templates and items. kind: text, choice, whole, number, yesno, list, group.
+  const items = {
+    req: {
+      id: "F71", slug: "f71", title: "Export the plan as a calendar file",
+      bluf: "SE writes the plan's due dates as one calendar file a person can import.",
+      fields: [
+        {name: "id", kind: "text", help: "The ID of the item, for example F43 or SP2.", req: true, hint: "must match ^(F|Q|C|IF)[0-9]+", v0: "F71", v1: "F71"},
+        {name: "title", kind: "text", help: "A short title in sentence case.", req: true, hint: "must not be empty", v0: "", v1: "Export the plan as a calendar file"},
+        {name: "status", kind: "choice", options: ["review", "done"], help: "Where the item is in its life.", v0: "review", v1: "review"},
+        {name: "verification", kind: "choice", options: ["test", "inspection", "demonstration", "analysis"], help: "How the requirement is verified.", req: true, v0: "", v1: "demonstration"},
+        {name: "priority", kind: "whole", help: "The order in the backlog; 1 comes first.", hint: "a whole number, at least 1", v0: "", v1: "3", bad: "three"},
+        {name: "weight", kind: "number", help: "The share of the release this item carries.", hint: "a number from 0 to 1", v0: "", v1: "0.25"},
+        {name: "blocking", kind: "yesno", options: ["yes", "no"], help: "Whether the release waits for it.", v0: "no", v1: "yes"},
+        {name: "tags", kind: "list", help: "Free tags that pick guidance.", hint: "separate entries with a comma", v0: "", v1: "plan, export"},
+      ],
+      read: `id            text    "F71"
+title         text    "Export the plan as a calendar file"
+status        choice  "review"
+verification  choice  "demonstration"
+priority      whole   3
+weight        number  0.25
+blocking      yesno   true
+tags          list    ["plan", "export"]`,
+    },
+    step: {
+      id: "S12", slug: "s12", title: "Bless the design input",
+      bluf: "The person reads the design input and blesses it or sends it back.",
+      fields: [
+        {name: "id", kind: "text", help: "The ID of the item, for example F43 or SP2.", req: true, hint: "must match ^S[0-9]+", v0: "S12", v1: "S12"},
+        {name: "title", kind: "text", help: "A short title in sentence case.", req: true, hint: "must not be empty", v0: "", v1: "Bless the design input"},
+        {name: "role", kind: "choice", options: ["designer", "builder", "reviewer"], help: "The owner role of the step.", req: true, v0: "", v1: "reviewer"},
+        {name: "sipoc", kind: "group", help: "The SIPOC of the step.", req: true, sub: [
+          {name: "suppliers", kind: "list", help: "Who supplies the inputs.", req: true, hint: "separate entries with a comma; at least one", v0: "", v1: "worker agent"},
+          {name: "inputs", kind: "list", help: "What the step takes.", hint: "separate entries with a comma", v0: "", v1: "design input, mockup"},
+          {name: "process", kind: "text", help: "One line on what the step does.", req: true, hint: "must not be empty", v0: "", v1: "Read and bless, or send back", bad: ""},
+          {name: "outputs", kind: "list", help: "What the step makes.", req: true, hint: "separate entries with a comma; at least one", v0: "", v1: "blessed design input"},
+          {name: "customers", kind: "list", help: "Who takes the outputs.", hint: "separate entries with a comma", v0: "", v1: "worker agent"},
+        ]},
+        {name: "attempts", kind: "whole", help: "How many times the step ran.", hint: "a whole number, at least 0", v0: "0", v1: "2", bad: "2.5"},
+      ],
+      read: `id               text    "S12"
+title            text    "Bless the design input"
+role             choice  "reviewer"
+sipoc.suppliers  list    ["worker agent"]
+sipoc.inputs     list    ["design input", "mockup"]
+sipoc.process    text    "Read and bless, or send back"
+sipoc.outputs    list    ["blessed design input"]
+sipoc.customers  list    ["worker agent"]
+attempts         whole   2`,
+    },
+  };
+  const errs = {
+    whole: (f) => f.bad.includes(".")
+      ? ["widgets/not-whole", `“${f.bad}” in ${f.name} is not a whole number.`, "Write a whole number, such as 2."]
+      : ["widgets/not-a-number", `“${f.bad}” in ${f.name} is not a number.`, "Write digits, such as 3."],
+  };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const val = (f) => step === "new" ? f.v0 : (step === "wrong" && f.bad !== undefined && f.kind === "whole" ? f.bad : f.v1);
+  const widget = (f, path) => {
+    const name = path ? path + "." + f.name : f.name;
+    if (f.kind === "group") {
+      return `<h3>${f.name}${f.req ? '<span class="req" style="color:var(--bad);font-weight:400;font-size:12px;margin-left:6px">required</span>' : ""}</h3><p class="help" style="font-size:13px;color:var(--mute);margin:0 0 8px">${f.help}</p>` +
+        f.sub.map((s) => widget(s, f.name)).join("");
+    }
+    const v = val(f);
+    const bad = step === "wrong" && f.bad !== undefined && f.kind === "whole";
+    const control = f.options
+      ? `<select aria-label="${name}">${f.v0 === "" && step === "new" ? "<option></option>" : ""}${f.options.map((o) => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`
+      : `<input aria-label="${name}" value="${esc(v)}" placeholder="${f.kind === "list" ? "a, b" : ""}">`;
+    let after = "";
+    if (bad) { const [id, d, r] = errs.whole(f); after = `<p class="msg"><b>${id}</b>: ${d} ${r}</p>`; }
+    if (step === "sent" && f.v1 !== f.v0) after = `<p class="sent">Sent: ${esc(f.v1)}. The page keeps the stored value until SE applies it.</p>`;
+    return `<div class="w${bad ? " err" : ""}"><label>${name}${f.req ? '<span class="req">required</span>' : ""}</label>${control}<p class="help">${f.help}</p>${f.hint ? `<p class="hint">${f.hint}</p>` : ""}${after}</div>`;
+  };
+  const notes = {
+    new: ["New item", "A new item shows each field with its default. A choice with no default starts empty. Help, “required” and the hint come from the template (W2, W8).", "W-2, W-3, W-8, W-9"],
+    filled: ["Filled", "The person fills each field. Numbers, lists and yes or no are text fields or selects; obs-html has no typed inputs (O4).", "W-1, W-5, W-6"],
+    wrong: ["Wrong text", "A text that is not the field's type gets an error with its ID, description and remedy (W6). Range and pattern checks are PG2.2's, not the widget's.", "W-4"],
+    sent: ["Sent", "obs-html's Send carries each changed field as {note, field, value} (O3). obs never writes the vault; SE applies the edit after PG2.2 checks it.", "W-R1"],
+    read: ["What SE reads", "Widget.Read turns each sent text into the template's type. PG2.2 then checks the values against the template.", "W-1, W-5"],
+    nowidget: ["No widget", "A template with a field type that has no widget is refused when the page is built. A new type needs a new widget (DEC-2c).", "W-7"],
+  };
+  const render = () => {
+    steps.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.step === step)));
+    $("frame").classList.toggle("phone", $("phone").checked);
+    const it = items[$("item").value];
+    $("url").textContent = "http://127.0.0.1:7341/items/" + it.slug;
+    let body = `<div class="bluf">${it.bluf}</div><h2>${it.id} ${it.title}</h2>`;
+    if (step === "nowidget") {
+      body += `<div class="se bad">Refused, page not built.
+ID: widgets/no-widget
+The field “window” of template Release has the type
+“object with a pattern of keys”. No widget takes it.
+Remedy: give the field one of the seven types, or add
+a widget for this type (DEC-2c).</div>`;
+    } else if (step === "read") {
+      body += `<p style="font-size:14px;color:var(--mute);margin:0 0 6px">Edits from the answers, read back by type:</p><div class="se">${esc(it.read)}</div>`;
+    } else {
+      body += it.fields.map((f) => widget(f)).join("");
+      body += `<p class="ro">Other fields: <i>owner</i> = Ana Lima (not in the template, read-only)</p>`;
+      body += `<div><button class="btn primary" type="button" id="send">Send</button> <button class="btn" type="button">Save copy</button></div>`;
+      if (step === "sent") body += `<p class="say ok">Sent the changed fields to SE.</p>`;
+    }
+    $("page").innerHTML = body;
+    const s = $("send");
+    if (s) s.onclick = () => { step = "sent"; render(); };
+    const [t, text, tests] = notes[step];
+    $("aside").innerHTML = `<h3>${t}</h3><p>${text}</p><h3>Widgets</h3><ul><li>text: a text field</li><li>choice, yes or no: a select</li><li>whole number, number: a text field, read as a number</li><li>list of texts: one text field, split on commas</li><li>group: a heading, one widget per sub-field</li></ul><h3 style="margin-top:12px">Tests</h3><p>${tests}</p>`;
+  };
+  steps.forEach((b) => b.addEventListener("click", () => { step = b.dataset.step; render(); }));
+  $("phone").addEventListener("change", render);
+  $("item").addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>
