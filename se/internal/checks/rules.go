@@ -107,29 +107,9 @@ func ids(s string) []string {
 	return out
 }
 
-// known gives the ids of the tree's items and the names of its modules: what a trace can name.
-func known(x sio.IO) map[string]bool {
-	out := map[string]bool{}
-	tree, _ := Tree(x.VCS)
-	for _, p := range tree {
-		if path.Ext(p) == ".md" {
-			if b, err := x.Files.Read(p); err == nil {
-				if it, ok := itemOf(b); ok {
-					out[it.id] = true
-				}
-			}
-		}
-	}
-	ms, _ := Modules(x.Files)
-	for _, m := range ms {
-		out[m.Name] = true
-	}
-	return out
-}
-
 // untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // code file in a module's folder traces to its module.
-func untraced(x sio.IO, p string, b []byte) []Finding {
+func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	name, to := p, []string(nil)
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
@@ -150,7 +130,7 @@ func untraced(x sio.IO, p string, b []byte) []Finding {
 			to = append(to, ids(l)...)
 		}
 	}
-	ks := known(x)
+	ks := t.known()
 	if slices.ContainsFunc(to, func(id string) bool { return ks[id] }) {
 		return nil
 	}
@@ -246,27 +226,14 @@ func staleSuite(x sio.IO, p string, _ []byte) []Finding {
 
 // untested is tst-002 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
-func untested(x sio.IO, _ string, b []byte) []Finding {
+func untested(_ sio.IO, t *treeIndex, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
 	}
 	if json.Unmarshal(b, &doc) != nil {
 		return nil
 	}
-	served := map[string]bool{}
-	tree, _ := Tree(x.VCS)
-	for _, p := range tree {
-		if !isCode(p) {
-			continue
-		}
-		if c, err := x.Files.Read(p); err == nil {
-			for _, l := range comments(c, "serves") {
-				for _, id := range ids(l) {
-					served[id] = true
-				}
-			}
-		}
-	}
+	served := t.serves()
 	var out []Finding
 	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
 		c := doc.Contracts[id]
