@@ -33,7 +33,7 @@ def cue_bin():
     for c in (shutil.which('cue'), os.path.expanduser('~/go/bin/cue')):
         if c and os.path.exists(c):
             return c
-    sys.exit('error: the cue binary (v0.13.2) is not found; go install cuelang.org/go/cmd/cue@v0.13.2')
+    sys.exit('error: the cue binary (v0.18.1) is not found; go install cuelang.org/go/cmd/cue@v0.18.1')
 
 
 CUE = cue_bin()

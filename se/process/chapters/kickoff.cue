@@ -3,7 +3,7 @@ package model
 
 #Kickoff: #StepDef & {
 	#params: close({chapter: int & >=1})
-	with: #params
-	name: "Kickoff"
-	owns: ["ch\(with.chapter)/kickoff/"]
+	with:    #params
+	name:    "Kickoff"
+	owns:    ["ch\(with.chapter)/kickoff/"]
 }
