@@ -67,6 +67,37 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%q %q %v", name, email, err)
 		}
 	})
+	t.Run("worktree: the hooks path Git uses there, from any scope (WE1.2 D-3)", func(t *testing.T) {
+		r := make(t)
+		dir := r.spare()
+		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
+			t.Fatalf("AddWorktree: %v", err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != "" {
+			t.Fatalf("none set: %q %v; want \"\"", h, err)
+		}
+		other := filepath.Join(r.spare(), ".githooks")
+		r.config("core.hooksPath", other)
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != other {
+			t.Fatalf("the repository's: %q %v; want %q", h, err, other)
+		}
+		own := filepath.Join(dir, ".githooks")
+		if err := r.g.WorktreeHooks(dir, own); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != own {
+			t.Fatalf("the tree's own: %q %v; want %q", h, err, own)
+		}
+		if err := r.g.WorktreeHooks(dir, ""); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != os.DevNull {
+			t.Fatalf("no hooks: %q %v; want %q", h, err, os.DevNull)
+		}
+		if h, err := r.g.WorktreeHooksPath(r.spare()); err == nil {
+			t.Fatalf("a folder with no working tree: %q, no error", h)
+		}
+	})
 	t.Run("worktree: add, hooks for that tree only, remove (WE1.1 D-1)", func(t *testing.T) {
 		r := make(t)
 		base, err := r.g.Log("HEAD")

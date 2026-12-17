@@ -116,3 +116,28 @@ func (f *Fake) inWorktree(branch string) bool {
 	}
 	return false
 }
+
+// WorktreeHooksPath: see sio.VersionControl. Git run in the tree's folder reads every scope in order; --default
+// gives "" for none instead of exit 1.
+func (r *Real) WorktreeHooksPath(dir string) (string, error) {
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("fatal: '%s' is not a working tree", dir)
+	}
+	out, err := (&Real{Dir: dir, Env: r.Env}).git("", "config", "--get", "--default", "", "core.hooksPath")
+	return strings.TrimSpace(out), err
+}
+
+// WorktreeHooksPath: see sio.VersionControl. The fake's repository settings (SetConfig) stand for every scope
+// below the tree's own.
+func (f *Fake) WorktreeHooksPath(dir string) (string, error) {
+	w, ok := f.worktrees[clean(dir)]
+	switch {
+	case !ok:
+		return "", fmt.Errorf("fatal: '%s' is not a working tree", dir)
+	case w.set && w.hooks == "":
+		return os.DevNull, nil
+	case w.set:
+		return w.hooks, nil
+	}
+	return f.config["core.hooksPath"], nil
+}
