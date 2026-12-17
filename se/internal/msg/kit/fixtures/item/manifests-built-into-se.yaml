@@ -1,65 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/registry -update; do not edit it by hand.
-- body: ""
-  fields:
-    commands:
-      - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
-        name: benchmark
-        needs_agent: true
-        places:
-          session: the agent recommends a run or not; a yes runs it
-        purpose: ask the agent whether to run the benchmark
-        request: benchmark/run
-      - help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
-        inputs:
-          - help: run at once, without the question
-            name: no-ask
-            type: bool
-        name: benchmark run
-        places:
-          shell: asks y/N, then runs the benchmark in its own sessions
-          tool: runs the benchmark for the agent
-        purpose: run the benchmark on the person's yes
-        request: benchmark/run
-      - help: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
-        inputs:
-          - help: a filter in the filter language, for example status - released
-            name: filter
-            positional: true
-            type: text
-          - help: show only the newest runs, this many
-            name: head
-            type: int
-        name: benchmark history
-        places:
-          shell: prints one row per run
-          tool: gives the agent the runs
-        purpose: list and compare the benchmark runs
-        request: benchmark/history
-    element: benchmark
-    help:
-      - kind: command
-        text: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
-        topic: benchmark
-      - kind: command
-        text: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
-        topic: benchmark run
-      - kind: command
-        text: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
-        topic: benchmark history
-      - kind: term
-        see:
-          - benchmark run
-          - benchmark history
-        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
-        topic: benchmark
-    parameters: []
-    sentinel: []
-  hash: c7625c5f96f8
-  path: se/internal/registry/manifests/benchmark.yaml
-  template: manifest/1
-  type: item
-  v: 1
+# go test ./internal/resolve -update; do not edit it by hand.
 - body: ""
   fields:
     commands:
@@ -304,8 +244,41 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
-  hash: 6118ac1f44ca
-  path: se/internal/registry/manifests/checks.yaml
+  hash: 5ae8b5cdab02
+  path: se/internal/checks/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
+        name: tool call-listener start
+        places:
+          shell: sets up the recording device for the call
+        purpose: let the agent follow a video call
+      - help: Sets every audio default and level back to what it was before the call.
+        name: tool call-listener stop
+        places:
+          shell: restores the audio settings
+        purpose: stop following the call
+    element: shell
+    help:
+      - kind: command
+        text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
+        topic: tool call-listener start
+      - kind: command
+        text: Sets every audio default and level back to what it was before the call.
+        topic: tool call-listener stop
+      - kind: term
+        see:
+          - tool call-listener start
+        text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
+        topic: side tool
+    parameters: []
+    sentinel: []
+  hash: 9060f3e18ea9
+  path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -333,8 +306,8 @@
         topic: help
     parameters: []
     sentinel: []
-  hash: 1bca67155f3f
-  path: se/internal/registry/manifests/help.yaml
+  hash: 545e1534de5a
+  path: se/internal/help/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -391,8 +364,8 @@
         key: private.list
         type: text
     sentinel: []
-  hash: 88af9a655b78
-  path: se/internal/registry/manifests/learn.yaml
+  hash: cca1168c1b5e
+  path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -439,8 +412,8 @@
         topic: cockpit
     parameters: []
     sentinel: []
-  hash: bf3ce58f511b
-  path: se/internal/registry/manifests/pages.yaml
+  hash: 6252b1c31048
+  path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -600,8 +573,8 @@
         match: []
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-  hash: a5ab138459ab
-  path: se/internal/registry/manifests/process.yaml
+  hash: 2352449da778
+  path: se/internal/process/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -689,41 +662,8 @@
           - "on"
           - "off"
     sentinel: []
-  hash: fb2061e26e8a
-  path: se/internal/registry/manifests/settings.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
-    commands:
-      - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
-        name: tool call-listener start
-        places:
-          shell: sets up the recording device for the call
-        purpose: let the agent follow a video call
-      - help: Sets every audio default and level back to what it was before the call.
-        name: tool call-listener stop
-        places:
-          shell: restores the audio settings
-        purpose: stop following the call
-    element: shell
-    help:
-      - kind: command
-        text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
-        topic: tool call-listener start
-      - kind: command
-        text: Sets every audio default and level back to what it was before the call.
-        topic: tool call-listener stop
-      - kind: term
-        see:
-          - tool call-listener start
-        text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
-        topic: side tool
-    parameters: []
-    sentinel: []
-  hash: 9060f3e18ea9
-  path: se/internal/registry/manifests/shell.yaml
+  hash: c69d43dce2e7
+  path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -817,8 +757,68 @@
         key: plan.deadline
         type: text
     sentinel: []
-  hash: db9eaba90ff8
-  path: se/internal/registry/manifests/work.yaml
+  hash: 0d914ebc8817
+  path: se/internal/work/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
+      - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
+        name: benchmark
+        needs_agent: true
+        places:
+          session: the agent recommends a run or not; a yes runs it
+        purpose: ask the agent whether to run the benchmark
+        request: benchmark/run
+      - help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
+        inputs:
+          - help: run at once, without the question
+            name: no-ask
+            type: bool
+        name: benchmark run
+        places:
+          shell: asks y/N, then runs the benchmark in its own sessions
+          tool: runs the benchmark for the agent
+        purpose: run the benchmark on the person's yes
+        request: benchmark/run
+      - help: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
+        inputs:
+          - help: a filter in the filter language, for example status - released
+            name: filter
+            positional: true
+            type: text
+          - help: show only the newest runs, this many
+            name: head
+            type: int
+        name: benchmark history
+        places:
+          shell: prints one row per run
+          tool: gives the agent the runs
+        purpose: list and compare the benchmark runs
+        request: benchmark/history
+    element: benchmark
+    help:
+      - kind: command
+        text: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
+        topic: benchmark
+      - kind: command
+        text: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.
+        topic: benchmark run
+      - kind: command
+        text: One row per run, newest first - SE version, released or not, model, exact cost. It takes the filter language.
+        topic: benchmark history
+      - kind: term
+        see:
+          - benchmark run
+          - benchmark history
+        text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
+        topic: benchmark
+    parameters: []
+    sentinel: []
+  hash: c7625c5f96f8
+  path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item
   v: 1

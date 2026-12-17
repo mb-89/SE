@@ -1,16 +1,15 @@
-// Package registry reads the element manifests (DEC-U21) and publishes them as the value registry/manifests.
+// Package resolve reads the element manifests (DEC-U21) and publishes them as the value registry/manifests.
 //
 // Each element declares one manifest, a YAML file with template manifest/1 (MF1.1). It holds the element's commands
 // with their places, its parameters, its sentinel rules and its help entries. A manifest is read strictly: an unknown field,
 // a duplicate key, a second document or a broken rule is refused with cause, expectation and remedy (Q5).
 //
-// The manifests built into SE are in manifests/<element>.yaml. testdata/example.yaml shows every field.
-package registry
+// Each element's manifest built into SE is <element folder>/module.yaml (MOD1.3). testdata/example.yaml shows every field.
+package resolve
 
 import (
 	"bytes"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -25,6 +24,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"se"
 	"se/internal/msg"
 )
 
@@ -135,20 +135,23 @@ func (m *Manifest) Path() string { return m.path }
 // Hash gives the first 12 hex digits of the SHA-256 of the manifest's file.
 func (m *Manifest) Hash() string { return m.hash }
 
-// builtin holds the manifests built into SE.
-//
-//go:embed manifests/*.yaml
-var builtin embed.FS
+// Builtin gives the manifests built into SE and the module root they are below (MOD1.3).
+func Builtin() (fs.FS, string) { return se.Modules(), "se" }
 
-// Builtin gives the manifests built into SE and their folder in the repository.
-func Builtin() (fs.FS, string) {
-	sub, _ := fs.Sub(builtin, "manifests") // the folder is embedded, so Sub cannot fail
-	return sub, "se/internal/registry/manifests"
+// Files gives the manifest files in fsys, sorted: each *.yaml at the top and each module.yaml of an element folder.
+func Files(fsys fs.FS) []string {
+	var names []string
+	for _, p := range []string{"*.yaml", "*/*/module.yaml"} {
+		m, _ := fs.Glob(fsys, p) // the patterns are valid, so Glob cannot fail
+		names = append(names, m...)
+	}
+	slices.Sort(names)
+	return names
 }
 
 const (
-	expectation = "a manifest of template " + Template + " as se/internal/registry/manifest.go describes it"
-	example     = "se/internal/registry/testdata/example.yaml"
+	expectation = "a manifest of template " + Template + " as se/internal/resolve/manifest.go describes it"
+	example     = "se/internal/resolve/testdata/example.yaml"
 )
 
 var (
@@ -375,13 +378,10 @@ func (m *Manifest) check(p *problems) {
 // parameter key or a sentinel rule is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
 func Load(fsys fs.FS, root string) ([]*Manifest, error) {
-	names, err := fs.Glob(fsys, "*.yaml")
-	if err != nil {
-		return nil, err
-	}
+	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
-	for _, n := range names { // Glob gives them sorted
+	for _, n := range names { // Files gives them sorted
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {

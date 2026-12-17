@@ -1,9 +1,8 @@
-package registry_test
+package resolve_test
 
 import (
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -15,7 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 const contractsDir = "../../../ch6/i2/contracts/"
@@ -59,27 +58,27 @@ func refusal(t *testing.T, name string, err error, want ...string) {
 
 // M1, the card's test: every element's manifest loads.
 func TestEveryManifestLoads(t *testing.T) {
-	fsys, root := registry.Builtin()
+	fsys, root := resolve.Builtin()
 	if fsys == nil {
 		t.Fatal("Builtin gives no manifests")
 	}
-	ms, err := registry.Load(fsys, root)
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatalf("the built-in manifests do not load: %v", err)
 	}
 	if len(ms) == 0 {
 		t.Fatal("no built-in manifest")
 	}
-	names, _ := fs.Glob(fsys, "*.yaml")
+	names := resolve.Files(fsys)
 	if len(ms) != len(names) {
 		t.Errorf("%d manifests loaded from %d files", len(ms), len(names))
 	}
 	for _, m := range ms {
-		if !strings.HasPrefix(m.Path(), root+"/") || m.Template != registry.Template {
+		if !strings.HasPrefix(m.Path(), root+"/") || m.Template != resolve.Template {
 			t.Errorf("%s: path or template wrong: %q", m.Path(), m.Template)
 		}
 	}
-	m, err := registry.Parse("testdata/example.yaml", example(t))
+	m, err := resolve.Parse("testdata/example.yaml", example(t))
 	if err != nil {
 		t.Fatalf("the example does not load: %v", err)
 	}
@@ -110,7 +109,7 @@ func TestUnknownFieldIsRefused(t *testing.T) {
 		data := strings.Replace(base, c[0], c[1], 1)
 		field := strings.Fields(strings.TrimPrefix(c[1], c[0]))[0]
 		field = strings.TrimSuffix(field, ":")
-		_, err := registry.Parse("x.yaml", []byte(data))
+		_, err := resolve.Parse("x.yaml", []byte(data))
 		refusal(t, name, err, "x.yaml", field)
 	}
 }
@@ -152,10 +151,10 @@ func TestBrokenRuleIsRefused(t *testing.T) {
 			}
 			data = strings.Replace(minimal, c.old, c.new, 1)
 		}
-		_, err := registry.Parse("x.yaml", []byte(data))
+		_, err := resolve.Parse("x.yaml", []byte(data))
 		refusal(t, c.name, err, c.want)
 	}
-	if _, err := registry.Parse("x.yaml", []byte(minimal)); err != nil {
+	if _, err := resolve.Parse("x.yaml", []byte(minimal)); err != nil {
 		t.Errorf("the minimal manifest does not load: %v", err)
 	}
 }
@@ -183,7 +182,7 @@ func TestClashIsRefused(t *testing.T) {
 		for n, d := range c.files {
 			fsys[n] = &fstest.MapFile{Data: []byte(d)}
 		}
-		_, err := registry.Load(fsys, "root")
+		_, err := resolve.Load(fsys, "root")
 		refusal(t, c.name, err, c.want)
 	}
 	fsys := fstest.MapFS{
@@ -191,7 +190,7 @@ func TestClashIsRefused(t *testing.T) {
 		"b.yaml":    {Data: []byte(other("other", "commands:\n  - {name: other go, purpose: p, places: {tool: t}}\n"))},
 		"README.md": {Data: []byte("not a manifest")},
 	}
-	ms, err := registry.Load(fsys, "root")
+	ms, err := resolve.Load(fsys, "root")
 	if err != nil || len(ms) != 2 {
 		t.Errorf("a see across manifests: %d manifests, %v", len(ms), err)
 	}
@@ -202,16 +201,16 @@ func TestClashIsRefused(t *testing.T) {
 func TestItemCarriesTheManifest(t *testing.T) {
 	data := example(t)
 	fsys := fstest.MapFS{"sample.yaml": {Data: data}}
-	ms, err := registry.Load(fsys, "se/internal/registry/testdata")
+	ms, err := resolve.Load(fsys, "se/internal/resolve/testdata")
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := registry.Items(ms)
+	items := resolve.Items(ms)
 	if len(items) != 1 {
 		t.Fatalf("%d items, want 1", len(items))
 	}
 	it := items[0]
-	if it.Path != "se/internal/registry/testdata/sample.yaml" || it.Template != registry.Template || len(it.Hash) != 12 {
+	if it.Path != "se/internal/resolve/testdata/sample.yaml" || it.Template != resolve.Template || len(it.Hash) != 12 {
 		t.Errorf("path %q, template %q, hash %q", it.Path, it.Template, it.Hash)
 	}
 	if err := kit.Check(t, it); err != nil {
@@ -252,8 +251,8 @@ func TestItemCarriesTheManifest(t *testing.T) {
 		t.Errorf("a command's entry does not take its help text: %s", b)
 	}
 	edited := fstest.MapFS{"sample.yaml": {Data: append(data, '\n', '#')}}
-	ms2, _ := registry.Load(edited, "x")
-	if registry.Items(ms2)[0].Hash == it.Hash {
+	ms2, _ := resolve.Load(edited, "x")
+	if resolve.Items(ms2)[0].Hash == it.Hash {
 		t.Error("an edit keeps the hash")
 	}
 }
@@ -278,8 +277,8 @@ func TestManifestsMatchContracts(t *testing.T) {
 	if err := json.Unmarshal(cb, &contracts); err != nil {
 		t.Fatal(err)
 	}
-	fsys, root := registry.Builtin()
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,10 +304,10 @@ func TestReservedIsReadStrictly(t *testing.T) {
 		{"no such input", "    reserved:\n      - nothing: x\n", "nothing"},
 		{"empty", "    reserved:\n      - {}\n", "reserved"},
 	} {
-		_, err := registry.Parse("x.yaml", []byte(minimal+c.add))
+		_, err := resolve.Parse("x.yaml", []byte(minimal+c.add))
 		refusal(t, c.name, err, c.want)
 	}
-	m, err := registry.Parse("testdata/example.yaml", example(t))
+	m, err := resolve.Parse("testdata/example.yaml", example(t))
 	if err != nil {
 		t.Fatal(err)
 	}

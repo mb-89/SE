@@ -13,7 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // Agent gives the name of SE's agent in the harness h: Claude Code names an agent of a plugin <plugin>:<agent>.
@@ -50,7 +50,7 @@ func agents() map[string][]byte {
 
 // generated gives SE's plugin for Claude Code, generated from the registry (DEC-3a), with the door of hook.json.
 func generated(x sio.IO, version string) (map[string][]byte, error) {
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		return nil, err
 	}

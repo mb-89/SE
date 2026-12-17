@@ -23,7 +23,7 @@ func mcpWith(x sio.IO, args []string, t cli.Term, host planHost) cli.Answer {
 	}
 	line, err := commandLine(x)
 	if err != nil {
-		return cli.Fail(err.Error(), "repair the manifest the cause names (se/internal/registry/manifests)")
+		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}
 	answered, stop, err := serveWork(x, host)
 	if err != nil {

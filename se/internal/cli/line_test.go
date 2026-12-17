@@ -13,15 +13,15 @@ import (
 	"se/internal/cli"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.
 
-func tools(t *testing.T) *registry.Registry {
+func tools(t *testing.T) *resolve.Registry {
 	t.Helper()
-	r, err := registry.Default()
+	r, err := resolve.Default()
 	if err != nil {
 		t.Fatalf("the built-in registry does not build: %v", err)
 	}
@@ -143,14 +143,14 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 		}
 		for _, tool := range reg.Tools() {
 			listed := regexp.MustCompile(`(?m)^  ` + regexp.QuoteMeta(tool.Name) + `  +` + regexp.QuoteMeta(tool.Purpose) + `$`).MatchString(list)
-			if listed != tool.In(registry.PlaceShell) {
-				t.Errorf("se %s: %s listed %v, declares shell %v\n%s", h, tool.Name, listed, tool.In(registry.PlaceShell), list)
+			if listed != tool.In(resolve.PlaceShell) {
+				t.Errorf("se %s: %s listed %v, declares shell %v\n%s", h, tool.Name, listed, tool.In(resolve.PlaceShell), list)
 			}
 		}
 	}
 	refused := 0
 	for _, tool := range reg.Tools() {
-		if tool.In(registry.PlaceShell) {
+		if tool.In(resolve.PlaceShell) {
 			continue
 		}
 		refused++
@@ -160,10 +160,10 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 				!strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
 				t.Errorf("se %s: %d %q %q; want a refusal with Q5", strings.Join(w, " "), code, out, errs)
 			}
-			if tool.In(registry.PlaceSession) && !strings.Contains(errs, "/se:"+tool.Name) {
+			if tool.In(resolve.PlaceSession) && !strings.Contains(errs, "/se:"+tool.Name) {
 				t.Errorf("se %s: the refusal does not name /se:%s: %q", tool.Name, tool.Name, errs)
 			}
-			if tool.In(registry.PlaceTool) && !strings.Contains(errs, tool.AgentName()) {
+			if tool.In(resolve.PlaceTool) && !strings.Contains(errs, tool.AgentName()) {
 				t.Errorf("se %s: the refusal does not name the tool %s: %q", tool.Name, tool.AgentName(), errs)
 			}
 		}
@@ -465,7 +465,7 @@ func TestStatusFilter(t *testing.T) {
 // L6.2 (AB5.2): the status command is a slash command too, and its help names the filter and the short form.
 func TestStatusIsASlashCommand(t *testing.T) {
 	st, ok := tools(t).Get("status")
-	if !ok || !st.In(registry.PlaceSession) || !st.In(registry.PlaceShell) {
+	if !ok || !st.In(resolve.PlaceSession) || !st.In(resolve.PlaceShell) {
 		t.Fatalf("status declares the session and the shell: %v", st.Places)
 	}
 	help := cli.Help(st)

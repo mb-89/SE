@@ -12,7 +12,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/templates"
 )
 
@@ -39,16 +39,16 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 	var out []Entry
 	for _, it := range items {
 		b, err := json.Marshal(it.Fields)
-		var m registry.Manifest
+		var m resolve.Manifest
 		if err == nil {
 			err = json.Unmarshal(b, &m)
 		}
 		if err != nil {
 			return nil, &msg.Refusal{Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
-				Expectation: "an item of registry/manifests with the fields of " + registry.Template,
+				Expectation: "an item of registry/manifests with the fields of " + resolve.Template,
 				Remedy:      "check the writer of registry/manifests"}
 		}
-		cmds := map[string]registry.Command{}
+		cmds := map[string]resolve.Command{}
 		for _, c := range m.Commands {
 			cmds[c.Name] = c
 		}
@@ -77,7 +77,7 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	}
 	if len(items) == 0 && !v.Provided {
 		var err error
-		if items, err = registry.Value(registry.Builtin()); err != nil {
+		if items, err = resolve.Value(resolve.Builtin()); err != nil {
 			return nil, err
 		}
 	}
@@ -214,14 +214,14 @@ func way(e Entry) string {
 	switch e.Kind {
 	case "command":
 		var at []string
-		if _, ok := e.Places[registry.PlaceShell]; ok {
+		if _, ok := e.Places[resolve.PlaceShell]; ok {
 			at = append(at, "se "+e.Topic+" in the shell")
 		}
-		if _, ok := e.Places[registry.PlaceSession]; ok {
+		if _, ok := e.Places[resolve.PlaceSession]; ok {
 			at = append(at, "/se:"+e.Topic+" in a session")
 		}
-		if _, ok := e.Places[registry.PlaceTool]; ok {
-			at = append(at, "the agent's tool "+registry.Tool{Command: registry.Command{Name: e.Topic}}.AgentName())
+		if _, ok := e.Places[resolve.PlaceTool]; ok {
+			at = append(at, "the agent's tool "+resolve.Tool{Command: resolve.Command{Name: e.Topic}}.AgentName())
 		}
 		if len(at) > 0 {
 			s = append(s, "Call it: "+strings.Join(at, ", ")+". Help does not run it.")

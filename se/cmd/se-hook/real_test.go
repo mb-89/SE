@@ -23,7 +23,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/fakehub"
 )
@@ -70,7 +70,7 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 	if err != nil {
 		t.Skip("no claude program on the PATH: R-1 not run")
 	}
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package registry_test
+package resolve_test
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The tests of MF1.2: each command and parameter of the stories is in one manifest. The stories are read as
@@ -118,13 +118,13 @@ func split(line string) []string {
 // declared maps each command name to the manifests that declare it, with the command.
 type declared map[string][]struct {
 	element string
-	cmd     registry.Command
+	cmd     resolve.Command
 }
 
-func builtinManifests(t *testing.T) ([]*registry.Manifest, declared) {
+func builtinManifests(t *testing.T) ([]*resolve.Manifest, declared) {
 	t.Helper()
-	fsys, root := registry.Builtin()
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatalf("the built-in manifests do not load: %v", err)
 	}
@@ -133,7 +133,7 @@ func builtinManifests(t *testing.T) ([]*registry.Manifest, declared) {
 		for _, c := range m.Commands {
 			d[c.Name] = append(d[c.Name], struct {
 				element string
-				cmd     registry.Command
+				cmd     resolve.Command
 			}{m.Element, c})
 		}
 	}
@@ -178,7 +178,7 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 				continue
 			}
 			// A flag is an input, or a value of an input with values (RG1.2 L4: --project sets scope).
-			if !slices.ContainsFunc(c.Inputs, func(in registry.Input) bool {
+			if !slices.ContainsFunc(c.Inputs, func(in resolve.Input) bool {
 				return in.Name == flag && !in.Positional || slices.Contains(in.Values, flag)
 			}) {
 				t.Errorf("%s: the command %q has no flag --%s", l, name, flag)

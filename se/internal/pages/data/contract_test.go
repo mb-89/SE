@@ -10,7 +10,7 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -127,7 +127,7 @@ func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
 	stop, err := (&Module{List: w.list, Workspace: "ws", Open: w.open(), Snap: w.doors()}).Serve(p)
 	must(t, err)
 	t.Cleanup(stop)
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	must(t, err)
 	line := cli.Line{Tools: reg, Hub: b, Clock: c, Answered: func(r string) bool { return r == SnapshotName }}
 	var out, errw bytes.Buffer

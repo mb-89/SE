@@ -1,4 +1,4 @@
-package registry
+package resolve
 
 import (
 	_ "embed"
@@ -29,7 +29,7 @@ type OldTool struct {
 //go:embed old-tools.yaml
 var oldTools string
 
-const oldToolsPath = "se/internal/registry/old-tools.yaml"
+const oldToolsPath = "se/internal/resolve/old-tools.yaml"
 
 // ParseOldTools reads a list of old tools strictly: an unknown field, a wrong template, an unknown source or fate, a
 // ported tool without the tools it became and a tool without a reason are refused.
@@ -40,7 +40,7 @@ func ParseOldTools(data []byte) ([]OldTool, error) {
 	}
 	refuse := func(cause string) error {
 		return &msg.Refusal{Cause: oldToolsPath + ": " + cause,
-			Expectation: "a list of template " + OldToolsTemplate + " as se/internal/registry/oldtools.go describes it",
+			Expectation: "a list of template " + OldToolsTemplate + " as se/internal/resolve/oldtools.go describes it",
 			Remedy:      "correct the entry the cause names"}
 	}
 	dec := yaml.NewDecoder(strings.NewReader(string(data)))

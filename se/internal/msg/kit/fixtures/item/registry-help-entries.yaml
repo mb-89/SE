@@ -2,7 +2,7 @@
 # Written by EX1.1 by hand; it does not follow the built-in manifests, so their edits do not change the tests.
 - type: item
   v: 1
-  path: se/internal/registry/manifests/process.yaml
+  path: se/internal/process/module.yaml
   template: manifest/1
   hash: 0e1a11000001
   body: ""
@@ -31,7 +31,7 @@
       - {topic: DSM, kind: term, text: "DSM, the design structure matrix, shows the elements of a design and which element depends on which."}
 - type: item
   v: 1
-  path: se/internal/registry/manifests/work.yaml
+  path: se/internal/work/module.yaml
   template: manifest/1
   hash: 0e1a11000002
   body: ""

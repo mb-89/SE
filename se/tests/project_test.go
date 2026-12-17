@@ -10,7 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/settings"
 )
 
@@ -25,8 +25,8 @@ func TestThisRepositoryIsAnSEProject(t *testing.T) {
 		t.Fatalf("%s at the top of the repository: %v; want the project file, so SE is in SE mode here", settings.ProjectFile, err)
 	}
 	keys, probs := settings.ReadProject(os.DirFS(root))
-	fsys, top := registry.Builtin()
-	items, err := registry.Value(fsys, top)
+	fsys, top := resolve.Builtin()
+	items, err := resolve.Value(fsys, top)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
 // Package typed runs a typed /se: command before the model (AB6, SP7). Commands that need the agent go through the
 // agent; others don't. A command needs the agent, its judgement or its context, when its manifest says
-// needs-agent: true (registry.Command.NeedsAgent). Every other session command runs here: its request goes on the
+// needs-agent: true (resolve.Command.NeedsAgent). Every other session command runs here: its request goes on the
 // hub as the person, with the proof "typed command", and its answer blocks the prompt, so no model turn runs.
 package typed
 
@@ -12,7 +12,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // instance is the hook client's instance in wiring.yaml.
@@ -33,7 +33,7 @@ type Notes interface {
 
 // Hook answers the hook events of typed commands. Notes nil: the agent is not told.
 type Hook struct {
-	Tools *registry.Registry
+	Tools *resolve.Registry
 	Hub   sio.Hub
 	Notes Notes
 }
@@ -54,7 +54,7 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	t, _ := h.Tools.Get(found)
 	rest := words[len(strings.Fields(found)):]
 	switch {
-	case !t.In(registry.PlaceSession):
+	case !t.In(resolve.PlaceSession):
 		return block(ev, cli.RefusedLine(&msg.Refusal{Cause: "/se:" + t.Name + " is no session command",
 			Expectation: "a command runs only in the places its manifest declares",
 			Remedy:      "run se " + t.Name + " in the shell, or ask the agent"})), true
@@ -86,7 +86,7 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 // the agent.
 func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 	var names []string
-	for _, t := range h.Tools.In(registry.PlaceSession) {
+	for _, t := range h.Tools.In(resolve.PlaceSession) {
 		if len(words) > 0 && strings.HasPrefix(t.Name, words[0]+" ") {
 			names = append(names, "/se:"+t.Name)
 		}
@@ -99,7 +99,7 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 }
 
 // call sends the tool's request as the person and gives the answer as the shell shows it.
-func (h Hook) call(t registry.Tool, args map[string]any, session string) (string, error) {
+func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string, error) {
 	if h.Hub == nil {
 		return "", &msg.Refusal{Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
 			Remedy: "run se once in the project to start the hub, then type the command again"}

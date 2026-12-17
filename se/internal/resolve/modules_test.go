@@ -1,0 +1,69 @@
+package resolve_test
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/resolve"
+)
+
+// T1 (MOD1.3, card): the commands from the moved files equal the golden list, taken from the old shared folder
+// before the move: element, name, purpose and places.
+func TestHelpListsTheSameCommands(t *testing.T) {
+	r, err := resolve.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, tl := range r.Tools() {
+		var ps []string
+		for k, v := range tl.Places {
+			ps = append(ps, k+"="+v)
+		}
+		slices.Sort(ps)
+		lines = append(lines, fmt.Sprintf("%s|%s|%s|%s", tl.Element, tl.Name, tl.Purpose, strings.Join(ps, ";")))
+	}
+	slices.Sort(lines)
+	want, err := os.ReadFile("testdata/commands.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(lines, "\n") + "\n"; got != string(want) {
+		t.Errorf("the commands differ from the golden list:\n got %s\nwant %s", got, want)
+	}
+}
+
+// T2 (MOD1.3, card): no shared folder of manifests is left.
+func TestNoSharedManifestFolder(t *testing.T) {
+	for _, d := range []string{"../registry", "manifests"} {
+		if _, err := os.Stat(d); err == nil {
+			t.Errorf("%s still exists", d)
+		}
+	}
+}
+
+// T3 (MOD1.3): the built-in declarations are one module.yaml per element, each in its element's folder.
+func TestEveryModuleFileLoads(t *testing.T) {
+	fsys, root := resolve.Builtin()
+	var files []string
+	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, p)
+		}
+		return nil
+	})
+	want := []string{"internal/checks/module.yaml", "internal/cli/module.yaml", "internal/help/module.yaml",
+		"internal/learn/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml",
+		"internal/settings/module.yaml", "internal/work/module.yaml", "tools/benchmark/module.yaml"}
+	if !slices.Equal(files, want) || root != "se" {
+		t.Errorf("files %v in %q; want %v in se", files, root, want)
+	}
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil || len(ms) != len(want) {
+		t.Errorf("%d manifests, %v; want %d", len(ms), err, len(want))
+	}
+}
