@@ -54,13 +54,21 @@ shows SE's version. The counts and the project name still need a writer of `work
 
 ### For the person
 
-- **Outcome not reached.** The band shows SE's version here now, but the seven counts still show `??`. `se status`
-  does not name the project. Both wait for a writer of `work/state` that runs live (WQ1.2) and fills the project
-  name (WQ1.6). The gap is outside this card; I stopped at the file and report it.
+- **Outcome not reached.** The band shows SE's version and, in a session, the step words (WQ1.2). The seven counts
+  still show `??`, and `se status` does not name the project. The counts wait for writers of their sources; the
+  name waits for WQ1.6. The gap is outside this card; I stopped at the file and report it.
 - Built as designed: `se.yaml` with no key, and `se.local.yaml` in `.gitignore`.
 - Live check, after `RUNME setup install` in this container: a SessionStart through the installed `se-hook` wrote
   `.se/status.json` = `{"v":1,"version":"7.2.0","counts":{}}`. Before `se.yaml`, the route wrote no feed here.
 - `se status` prints `Q ? N ? S ? I ? W ? E ? C ?` and "no element writes work/state yet".
+
+### After the merge of night with WQ1.2
+
+- WQ1.2's Work module runs inside `se mcp`, so a real session now writes `work/state`. Live, with `se mcp` running:
+  the feed is `{"v":1,"version":"7.2.0","counts":{},"step":"out of date: kickoff, 6.1, 6.2, 6.3, notes"}`. The band's
+  second line shows real words here; without `se.yaml` it would show `??`.
+- The seven counts are still `?`: no element writes `work/packages`, `notes/open`, `trace/current` or the findings
+  values yet. `se status` still names no project. The Outcome stays not reached for these two parts.
 
 ### What was built
 
@@ -79,7 +87,10 @@ shows SE's version. The counts and the project name still need a writer of `work
 3. `se new` with no name is refused by the command line ("se new needs <name>"), though `state.New` supports it
    (CR-8 H2). With a name it says "not built yet". An agent cannot make an existing repository an SE project with
    SE itself today. PS6 builds `project/new`; its case "no name, in a repository" must keep CR-8 H2. → mb-89/SE#2520
-4. The band's feed is written only through the hook route, and the route works only after `RUNME setup install` wrote
+4. The counts need writers of their sources: the findings of the background checks (I, W, E, C), the open notes
+   (N), the trace (S) and the packages (Q). → mb-89/SE#2530 for the findings; → new card: Writers for the band's
+   counts Q, N and S
+5. The band's feed is written only through the hook route, and the route works only after `RUNME setup install` wrote
    `hook.json`. That is by design (AB1.5). → no issue: MS1.4 covers the install path.
 
 ### Decided without a person
