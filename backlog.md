@@ -70,7 +70,7 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## SE's agent: end each turn with the one thing (the person)
 - In an interactive session, the SE agent always ends by saying whether it needs something from the person. If it does, it names exactly one thing: the decision with the most impact. A requirement for the agent file and a judged case.
 
-## The landing page's two missing pieces (the person)
+## The start page's two missing pieces (the person)
 - The full documentation hosted as pages: the latest release and the latest development version.
 
 ## Benchmark (the person)
