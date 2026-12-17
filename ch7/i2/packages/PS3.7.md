@@ -151,7 +151,7 @@ reason:
   `se cfg set guard.git.no-verify warn` does not yet let the push through: the old guard still refuses it.
 - Added beyond the design input: the sentinel now also catches `nice -n 5 git ...`, `G=git; $G push ...` and
   `GIT_CONFIG_*` variables. The old guard caught them; I ported them before I removed its entries (DEC-U52).
-- Risk: AB1.5 is merged into this branch but not blessed. Merge AB1.5 first, then this.
+- AB1.5 and AB5 are on night now; this branch has night merged in, with no conflict.
 
 ### What I built
 
@@ -195,10 +195,8 @@ AB1.5's `TestRealCallCost` now asks the daemon's own sentinel, not a responder o
   shown until the next session. The person's decision relies on the bar. → mb-89/SE#2556
 - AB1.5: `pre.sh` still runs on every `PreToolUse` (about 125 ms), so AB1.5's outcome of about 1 ms per call is not
   reached on tool calls until `pre.sh` goes. → mb-89/SE#2670
-- AB1.5: its branch adds the 42 MB binary `se/se` to Git. This branch takes it out. → mb-89/SE#2670
-- AB1.5: its bridgehead dropped PS3.1's warn context; the merge here keeps it. → mb-89/SE#2670
-- AB1.5: `door.go` imports `se/internal/io/git`, which night renamed to `io/vcs`; the branch does not build on
-  night. Fixed in the merge here. → mb-89/SE#2670
+- AB1.5's branch had the 42 MB binary `se/se`, dropped PS3.1's warn context and imported the old `io/git`. All
+  three are fixed on night since AB1.5 merged there. → no issue: fixed on night
 - The story cases F29.v, F29.vb (RF.json) and Q5.vb (RQ.json) test `--no-verify` and `go test` through the old
   `se hook PreToolUse` and the setting `step.test.manual`. While they stand, the old entries stay, and
   `guard.git.no-verify` and `guard.tests.direct` cannot be lowered in a real session. The card that removes `pre.sh`
