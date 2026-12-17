@@ -1,0 +1,21 @@
+{
+  "title": "How the team travels to the test site",
+  "criteria": [
+    {"key": "cost", "label": "Cost", "weight": 3},
+    {"key": "speed", "label": "Speed", "weight": 2},
+    {"key": "comfort", "label": "Comfort", "weight": 1}
+  ],
+  "candidates": [
+    {"key": "car", "label": "Car", "short": "Today", "what": "Two cars from the pool, as today.",
+     "marks": {"cost": {"mark": 0}, "speed": {"mark": 0}, "comfort": {"mark": 0}}},
+    {"key": "train", "label": "Train", "short": "Rail pass", "what": "A rail pass for each person and a taxi from the station.",
+     "marks": {"cost": {"mark": 1, "because": "the passes cost less than fuel and parking"},
+               "speed": {"mark": -1, "because": "the taxi adds 20 minutes"},
+               "comfort": {"mark": 1, "because": "people can work on the way"}}},
+    {"key": "bike", "label": "Bike", "short": "Cargo bikes", "what": "Two cargo bikes for the tools.",
+     "marks": {"cost": {"mark": 2, "because": "no fuel"},
+               "speed": {"mark": -2, "because": "an hour longer each way"},
+               "comfort": {"mark": -1, "because": "rain"}}}
+  ],
+  "datum": "car"
+}

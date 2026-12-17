@@ -116,8 +116,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	defer ph.close()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
 		if reply := register(m.Data); reply != nil {
+			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
+			// the responders of the parts (SET1.1).
+			opens(m.Data, reply, ph.workspace)
 			_ = m.Respond(reply)
-			opens(m.Data, reply, ph.workspace) // a client's workspace opens with no hook (HUB1.9 F4)
 		}
 	}); err != nil {
 		return err

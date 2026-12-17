@@ -26,7 +26,7 @@ func TestContractInstallReadsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FromInstall on the default: %v", err)
 	}
-	if got := r.Check(call("pwsh", "git status")); got == nil || !got.Allow {
+	if got := check(r, call("pwsh", "git status")); got == nil || !got.Allow {
 		t.Errorf("with the default record a plain call is refused: %+v", got)
 	}
 	h.Done()

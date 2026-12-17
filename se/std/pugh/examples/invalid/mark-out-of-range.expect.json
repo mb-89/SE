@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/candidates/1/marks/cost/mark",
+    "rule": "doc.value",
+    "observed": "3",
+    "allowed": "-2, -1, 0, 1, 2"
+  }
+]

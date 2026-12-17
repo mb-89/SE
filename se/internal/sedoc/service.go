@@ -1,0 +1,484 @@
+package sedoc
+
+// The four requests of SE documents (SET1.1, D13): doc/create, doc/patch, doc/get and doc/render. Each write goes
+// through the gate; a refused write changes nothing. Errors reach the caller as one hub refusal (Q5): the cause and
+// the remedy name each wrong field with the allowed values, and detail.errors holds the list.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/msg"
+)
+
+// The names of the requests.
+const (
+	CreateName = "doc/create"
+	PatchName  = "doc/patch"
+	GetName    = "doc/get"
+	RenderName = "doc/render"
+)
+
+// Owner is the writer the files door records for a document's files.
+const Owner = "SE documents"
+
+// Owners gives the owner table of the service's files door: the default owners, and every other path of the
+// project to SE documents. A document may not be written into another element's folder.
+func Owners(def files.Owners) files.Owners {
+	out := files.Owners{files.Root: Owner}
+	for k, v := range def {
+		out[k] = v
+	}
+	return out
+}
+
+// Service answers the requests for the project whose files it reaches.
+type Service struct {
+	Files sio.Files
+	Clock sio.Clock
+	Std   fs.FS // the data module se-std
+
+	mu        sync.Mutex
+	templates map[string]*Template
+}
+
+// Serve makes the service the responder of the four requests on p, and gives the stop.
+func (s *Service) Serve(p sio.HubPort) (func(), error) {
+	var stops []func()
+	stop := func() {
+		for i := len(stops) - 1; i >= 0; i-- {
+			stops[i]()
+		}
+	}
+	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
+		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render} {
+		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+			r, ok := ask.(*msg.Request)
+			if !ok {
+				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message",
+					Remedy: "send a request"}
+			}
+			a, err := fn(r)
+			if err != nil {
+				return nil, err
+			}
+			return []msg.Message{a}, nil
+		})
+		if err != nil {
+			stop()
+			return nil, err
+		}
+		stops = append(stops, st)
+	}
+	return stop, nil
+}
+
+// template gives the template named by ref: pugh, se-std/pugh or se-std/pugh@1.0.0.
+func (s *Service) template(ref string) (*Template, error) {
+	name := TemplateName(ref)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.templates == nil {
+		s.templates = map[string]*Template{}
+	}
+	if t, ok := s.templates[name]; ok {
+		return t, check(t, ref)
+	}
+	t, err := Load(s.Std, name)
+	if err != nil {
+		return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
+			"a template of "+Module+", such as pugh", "name the template pugh")
+	}
+	s.templates[name] = t
+	return t, check(t, ref)
+}
+
+// check refuses a reference to another version of t.
+func check(t *Template, ref string) error {
+	if _, v, ok := strings.Cut(ref, "@"); ok && v != t.Version {
+		return refuse("doc.template", "the document needs "+ref+"; SE has "+t.Ref(),
+			"a document names a version of its template that SE has", "update SE, or create the document again")
+	}
+	return nil
+}
+
+// args reads the request's arguments into out.
+func args(r *msg.Request, out any) error {
+	b, _ := json.Marshal(r.Args)
+	if err := json.Unmarshal(b, out); err != nil {
+		return refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
+			"the arguments of "+r.Kind+" as the contract names them", "se doc -h shows them")
+	}
+	return nil
+}
+
+// home checks the path of a home: a Markdown file of the project.
+func (s *Service) home(p string) (string, error) {
+	if !strings.HasSuffix(p, ".md") {
+		return "", refuse("doc.path", "the home "+p+" is no Markdown file", "a document's home ends with .md",
+			"give a path such as docs/decisions/transport.md")
+	}
+	rel, err := s.Files.Rel(p)
+	if err != nil {
+		return "", refuse("doc.path", err.Error(), "a document lives in the project", "give a path in the project")
+	}
+	return rel, nil
+}
+
+// Create writes a new document through the gate: doc/create {template, path, state, instance}.
+func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
+	var a struct {
+		Template string `json:"template"`
+		Path     string `json:"path"`
+		State    string `json:"state"`
+		Instance any    `json:"instance"`
+	}
+	if err := args(r, &a); err != nil {
+		return nil, err
+	}
+	if a.State == "" {
+		a.State = Draft
+	}
+	if s, ok := a.Instance.(string); ok { // the shell gives the instance as JSON text
+		v, err := decode([]byte(s))
+		if err != nil {
+			return nil, refuse("doc.args", "the instance is no JSON: "+err.Error(), "the instance as one JSON object",
+				"give the instance as JSON, for example from a file with -")
+		}
+		a.Instance = v
+	}
+	t, err := s.template(a.Template)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.home(a.Path)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Files.Read(p); err == nil {
+		return nil, refuse("doc.exists", p+" exists", "doc/create makes a new document",
+			"change it with doc/patch, or give another path")
+	}
+	inst := normal(a.Instance)
+	if errs := t.Check(inst, a.State); len(errs) > 0 {
+		return nil, refused(p, t, errs, nil)
+	}
+	d := Doc{Template: t.Ref(), ID: idOf(p), State: a.State, Instance: inst}
+	h, err := s.write(t, p, d, "", r.Actor, "create")
+	if err != nil {
+		return nil, err
+	}
+	return answer(fmt.Sprintf("created %s: %s, id %s, state %s, hash %s", p, d.Template, d.ID, d.State, h), d, h), nil
+}
+
+// Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
+// checks the base; state moves the document to draft or complete.
+func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
+	var a struct {
+		Path  string `json:"path"`
+		Patch any    `json:"patch"`
+		State string `json:"state"`
+	}
+	if err := args(r, &a); err != nil {
+		return nil, err
+	}
+	if txt, ok := a.Patch.(string); ok {
+		v, err := decode([]byte(txt))
+		if err != nil {
+			return nil, refuse("doc.args", "the patch is no JSON: "+err.Error(), "a JSON Patch (RFC 6902): a list of operations",
+				"give the patch as JSON")
+		}
+		a.Patch = v
+	}
+	var ops []Op
+	b, _ := json.Marshal(a.Patch)
+	if err := json.Unmarshal(b, &ops); err != nil || len(ops) == 0 {
+		return nil, refuse("doc.args", "the patch is no list of operations", "a JSON Patch (RFC 6902)",
+			`give [{"op": "replace", "path": "/title", "value": "..."}]`)
+	}
+	p, err := s.home(a.Path)
+	if err != nil {
+		return nil, err
+	}
+	d, t, err := s.read(p, r.Actor)
+	if err != nil {
+		return nil, err
+	}
+	base := Hash(d.Instance)
+	inst, err := Apply(d.Instance, ops, base)
+	if err != nil {
+		return nil, refuse("doc.patch", "the patch of "+p+" is refused: "+err.Error()+"; nothing changed",
+			"a patch applies all or nothing", "fix the operation and send the whole patch again")
+	}
+	state := d.State
+	if a.State != "" {
+		state = a.State
+	}
+	if errs := t.Check(inst, state); len(errs) > 0 {
+		return nil, refused(p, t, errs, nil)
+	}
+	d.Instance, d.State = inst, state
+	h, err := s.write(t, p, d, base, r.Actor, "patch")
+	if err != nil {
+		return nil, err
+	}
+	return answer(fmt.Sprintf("patched %s: state %s, hash %s", p, d.State, h), d, h), nil
+}
+
+// Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the
+// gate: a right edit is kept as a snapshot, a wrong one is refused with the last good snapshot.
+func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
+	var a struct {
+		Path string `json:"path"`
+		From string `json:"from"`
+	}
+	if err := args(r, &a); err != nil {
+		return nil, err
+	}
+	if a.From != "" {
+		if ad := s.adapterOf(a.From); ad != nil && ad.Direction == "push" {
+			return nil, refuse("doc.pull.pushonly", a.From+" is written by the adapter "+ad.Name+", which only pushes",
+				"a pull reads a file of an adapter that pulls, such as an HTML page", "edit the home file")
+		}
+		b, err := s.Files.Read(a.From)
+		if err != nil {
+			return nil, refuse("doc.path", "no page "+a.From+": "+err.Error(), "a page that doc/render wrote",
+				"render the document first")
+		}
+		d, err := Pull(b)
+		if err != nil {
+			return nil, refuse("doc.page", a.From+": "+err.Error(), "a page that doc/render wrote", "render it again")
+		}
+		return answer("read "+a.From, d, Hash(d.Instance)), nil
+	}
+	p, err := s.home(a.Path)
+	if err != nil {
+		return nil, err
+	}
+	d, _, err := s.read(p, r.Actor)
+	if err != nil {
+		return nil, err
+	}
+	return answer("read "+p, d, Hash(d.Instance)), nil
+}
+
+// Render writes the standalone page: doc/render {path, out}. The answer lists the content the page does not show.
+func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
+	var a struct {
+		Path    string `json:"path"`
+		Out     string `json:"out"`
+		Adapter string `json:"adapter"`
+	}
+	if err := args(r, &a); err != nil {
+		return nil, err
+	}
+	p, err := s.home(a.Path)
+	if err != nil {
+		return nil, err
+	}
+	d, t, err := s.read(p, r.Actor)
+	if err != nil {
+		return nil, err
+	}
+	if a.Adapter == "" {
+		a.Adapter = "html"
+	}
+	as, err := Adapters(s.Std)
+	if err != nil {
+		return nil, err
+	}
+	ad := as[a.Adapter]
+	if ad == nil {
+		return nil, refuse("doc.adapter", "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
+	}
+	out := a.Out
+	if out == "" {
+		out = strings.TrimSuffix(p, ".md") + extension(ad.Output)
+	}
+	if out == p {
+		return nil, refuse("doc.path", "the page "+out+" is the home", "a render writes another file than the home",
+			"give out")
+	}
+	page, cov, err := t.RenderWith(d, ad)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Files.Write(out, page, Owner); err != nil {
+		return nil, refuse("doc.write", "the page "+out+" cannot be written: "+err.Error(), "SE writes the page",
+			"give another path with out")
+	}
+	text := "rendered " + p + " to " + out
+	lines := make([]string, 0, len(cov))
+	for _, c := range cov {
+		lines = append(lines, c.String())
+	}
+	if len(lines) > 0 {
+		text += "; " + strings.Join(lines, "; ")
+	}
+	return &msg.Answer{Text: text, Lines: lines, Link: out}, nil
+}
+
+// extension gives the file extension of an output; a Markdown render is not the home, so it gets its own.
+func extension(output string) string {
+	return map[string]string{"html": ".html", "markdown": ".render.md"}[output]
+}
+
+// adapterOf gives the adapter whose output a file of that name is: by its extension.
+func (s *Service) adapterOf(p string) *Adapter {
+	as, err := Adapters(s.Std)
+	if err != nil {
+		return nil
+	}
+	for _, a := range as {
+		if strings.HasSuffix(p, extension(a.Output)) || (a.Output == "markdown" && strings.HasSuffix(p, ".md")) {
+			return a
+		}
+	}
+	return nil
+}
+
+// read reads the home at p through the gate. An edit that a person made and that passes is kept as a snapshot.
+func (s *Service) read(p, actor string) (Doc, *Template, error) {
+	b, err := s.Files.Read(p)
+	if err != nil {
+		return Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
+			"create it with doc/create")
+	}
+	last, _ := s.last(p)
+	d, err := ReadHome(b)
+	if err != nil {
+		return Doc{}, nil, refusedHome(p, err.Error(), last)
+	}
+	t, err := s.template(d.Template)
+	if err != nil {
+		return Doc{}, nil, err
+	}
+	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
+		return Doc{}, nil, refused(p, t, errs, last)
+	}
+	if h := Hash(d.Instance); last == nil || last.Hash != h || last.State != d.State {
+		parent := ""
+		if last != nil {
+			parent = last.Hash
+		}
+		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
+			return Doc{}, nil, err
+		}
+	}
+	return d, t, nil
+}
+
+func orPerson(actor string) string {
+	if actor == "" {
+		return "person"
+	}
+	return actor
+}
+
+// write writes the home of d and its snapshot, and gives the hash.
+func (s *Service) write(t *Template, p string, d Doc, parent, actor, cause string) (string, error) {
+	b, err := t.Home(d)
+	if err != nil {
+		return "", err
+	}
+	if err := s.Files.Write(p, b, Owner); err != nil {
+		return "", refuse("doc.write", p+" cannot be written: "+err.Error(), "SE writes the document's home",
+			"give a path that SE may write")
+	}
+	h := Hash(d.Instance)
+	return h, s.snapshot(p, d, h, parent, actor, cause)
+}
+
+// snapshot appends one line to the history of the home at p.
+func (s *Service) snapshot(p string, d Doc, h, parent, actor, cause string) error {
+	at := ""
+	if s.Clock != nil {
+		at = s.Clock.Now().UTC().Format(time.RFC3339)
+	}
+	line, err := json.Marshal(Snapshot{Hash: h, Parent: parent, Template: d.Template, ID: d.ID, State: d.State,
+		Actor: actor, Cause: cause, At: at, Instance: d.Instance})
+	if err != nil {
+		return err
+	}
+	if err := s.Files.Append(HistoryPath(p), string(line), Owner); err != nil {
+		return refuse("doc.write", "the history of "+p+" cannot be written: "+err.Error(),
+			"SE keeps a snapshot of each write", "check the folder of "+p)
+	}
+	return nil
+}
+
+// last gives the last snapshot of the home at p, or nil.
+func (s *Service) last(p string) (*Snapshot, error) {
+	b, err := s.Files.Read(HistoryPath(p))
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		var sn Snapshot
+		if json.Unmarshal([]byte(lines[i]), &sn) == nil && sn.Hash != "" {
+			return &sn, nil
+		}
+	}
+	return nil, errors.New("no snapshot")
+}
+
+// idOf gives a document's ID: the name of its home without .md.
+func idOf(p string) string { return strings.TrimSuffix(path.Base(p), ".md") }
+
+func answer(text string, d Doc, h string) *msg.Answer {
+	b, _ := json.Marshal(struct {
+		Doc
+		Hash string `json:"hash"`
+	}{d, h})
+	return &msg.Answer{Text: text, Lines: []string{string(b)}}
+}
+
+func refuse(id, cause, expectation, remedy string) *msg.Refusal {
+	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+}
+
+// refused gives the refusal of a write or a read with the errors errs: each names its place, the observed value,
+// the allowed values and its remedy. last is the last good snapshot of a broken home.
+func refused(p string, t *Template, errs []Error, last *Snapshot) *msg.Refusal {
+	var cause, remedy []string
+	for _, e := range errs {
+		switch e.Rule {
+		case RuleUnknown:
+			cause = append(cause, e.Path+" is no field of "+t.Ref()+" (allowed there: "+e.Allowed+")")
+		case RuleMissing:
+			cause = append(cause, e.Path+" is missing (allowed: "+e.Allowed+")")
+		default:
+			cause = append(cause, e.Path+" is "+e.Observed+"; allowed: "+e.Allowed)
+		}
+		remedy = append(remedy, e.Remedy)
+	}
+	detail := map[string]any{"errors": errs}
+	if last != nil {
+		detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
+		remedy = append(remedy, "or restore the last good snapshot "+last.Hash+" from "+HistoryPath(p))
+	}
+	return &msg.Refusal{ID: "doc.refused",
+		Cause:       fmt.Sprintf("%s: %d wrong field(s): %s", p, len(errs), strings.Join(cause, "; ")),
+		Expectation: "every field of a document has a value its template " + t.Ref() + " allows",
+		Remedy:      strings.Join(remedy, "; "), Detail: detail}
+}
+
+// refusedHome refuses a home that cannot be read, with the last good snapshot.
+func refusedHome(p, cause string, last *Snapshot) *msg.Refusal {
+	r := refuse("doc.refused", p+": "+cause, "a home with the front matter se: and one block ```se:<template>```",
+		"repair "+p)
+	if last != nil {
+		r.Detail = map[string]any{"last_good": map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}}
+		r.Remedy += ", or restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
+	}
+	return r
+}

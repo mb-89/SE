@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/candidates/0/marks/speed/mark",
+    "rule": "doc.value",
+    "observed": "1",
+    "allowed": "0"
+  }
+]

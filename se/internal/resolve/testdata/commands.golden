@@ -8,6 +8,10 @@ learn|retro|run the retro, and the overhaul first when one is due|session=runs t
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
 pages|snapshot|make a static snapshot of a page, to keep or send|session=writes the snapshot and gives its path in the chat;shell=writes the snapshot and prints its path;tool=writes the snapshot for the agent
 process|new|make a new SE project|shell=makes the project in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
+sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
+sedoc|doc get|read an SE document with its hash|shell=prints the document as JSON with its hash;tool=gives the agent the document and its hash
+sedoc|doc patch|change an SE document by a JSON Patch, all or nothing|shell=applies the patch and prints the new hash, or the wrong fields;tool=applies the patch; a wrong value is refused with the allowed values
+sedoc|doc render|write the standalone HTML page of an SE document|shell=writes the page and prints its path;tool=writes the page and gives its path
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=changes a chat setting for the agent; a project setting or a guard is refused
 shell|tool call-listener start|let the agent follow a video call|shell=sets up the recording device for the call

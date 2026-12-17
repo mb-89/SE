@@ -36,6 +36,26 @@
     "Answers": "",
     "Default": {}
   },
+  "doc/create": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "doc/get": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "doc/patch": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "doc/render": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "findings/*": {
     "Kind": "value",
     "Type": "finding",

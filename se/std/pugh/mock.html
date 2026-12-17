@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The stand-in mock of se-std/pugh (SET1.1, P3): the matrix of OBS's Pugh figure (obs-html, pugh-figure.js:
+     table.pugh-matrix, the totals row and the suggestion line), drawn by hand for examples/valid/transport.json.
+     The person approves or changes it before it is the golden test for good. The golden test compares the
+     table's header, each row's cells and the suggestion line (D14). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How the team travels to the test site</title>
+<style>
+body { font-family: system-ui, sans-serif; color: #1f2328; background: #ffffff; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+table.pugh-matrix { border-collapse: collapse; }
+table.pugh-matrix th, table.pugh-matrix td { border: 1px solid #d1d9e0; padding: 0.25rem 0.5rem; text-align: center; }
+table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align: left; }
+.pugh-better { color: #1a7f37; } .pugh-worse { color: #cf222e; }
+.pugh-suggestion { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>How the team travels to the test site</h1>
+<div class="pugh-scroll" role="region" aria-label="Decision matrix">
+<table class="pugh-matrix">
+<thead>
+<tr><th>Criterion</th><th>Weight</th><th>Car · Today</th><th>Train · Rail pass</th><th>Bike · Cargo bikes</th></tr>
+</thead>
+<tbody>
+<tr><td>Cost</td><td>3</td><td>0</td><td class="pugh-better" title="the passes cost less than fuel and parking">+1</td><td class="pugh-better" title="no fuel">+2</td></tr>
+<tr><td>Speed</td><td>2</td><td>0</td><td class="pugh-worse" title="the taxi adds 20 minutes">-1</td><td class="pugh-worse" title="an hour longer each way">-2</td></tr>
+<tr><td>Comfort</td><td>1</td><td>0</td><td class="pugh-better" title="people can work on the way">+1</td><td class="pugh-worse" title="rain">-1</td></tr>
+<tr class="pugh-total"><td>Total</td><td></td><td>0</td><td>+2</td><td>+1</td></tr>
+</tbody>
+</table>
+</div>
+<p class="pugh-suggestion">Suggestion: Train (+2 against the datum Car)</p>
+</body>
+</html>

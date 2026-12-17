@@ -64,7 +64,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		"internal/io/logfile/module.yaml", "internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",
 		"internal/io/releases/module.yaml", "internal/io/statedir/module.yaml", "internal/io/vcs/module.yaml",
 		"internal/io/watch/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
-		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml",
+		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml", "internal/sedoc/module.yaml",
 		"internal/settings/module.yaml", "internal/vc/module.yaml", "internal/work/module.yaml",
 		"tools/benchmark/module.yaml"}
 	if !slices.Equal(files, want) || root != "se" {

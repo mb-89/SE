@@ -63,3 +63,53 @@ rule is logged as an override.
 ## Open
 
 - None.
+
+## Red
+
+On the old `shell.Rules.Check` and the old sentinel: T1 fails (one finding line, for `shell.nested` only), and T2 fails
+(with `shell.nested` off, the line passes). T3 and T4 pass already: PS3.7 built them, as the design input says.
+
+## Design output
+
+### For the person
+
+1. A shell line with two risky forms now gives two finding lines in the log; the verdict names the first.
+2. A rule that is off or at warn no longer hides the next rule of the same line. Live on the daemon, with
+   `guard.shell.nested` off in `se.yaml`, `bash -c "ls" ; python -c "print(1)"` is refused by `shell.inline-code`.
+3. No point needed you.
+
+### What was built
+
+- `se/internal/process/guards/shell/shell.go`:
+  - `Rules.CheckAll` gives every refusal of the line, one per rule, in the order of the line.
+  - `command` checks one simple command against every rule.
+  - `Shell(tool)` says whether a call is a shell.
+  - `Check` is gone (DEC-U52).
+- `se/internal/guard/verdict.go`: `verdicts` takes every shell refusal. `Check` sorts the verdicts by level, logs
+  each block as a finding line, the offs as overrides and the warns, then answers the first block, else the first
+  warn, else the first off.
+- Tests: T1 to T4 in `se/internal/guard/allrules_test.go`. The SH1.1 tests call `CheckAll` through a helper `check`
+  that gives what `Check` gave.
+
+### Differences from the design input
+
+- A line that a block refuses now also logs its overrides and warnings. Before, the first block returned before
+  them. G2 asks for one level step for every rule, so each verdict of the line is logged.
+- Within one simple command, the rules `long-text` and `ps-expanding` give one verdict for the first argument that
+  breaks them, as before.
+
+### Findings
+
+- A guard level in `se.yaml` in the short form (`nested: "off"`) is dropped with no message: a guard needs the
+  long form with `why`, and `writeSettings` drops `Resolve`'s refusals. → new card: se.yaml guard setting without
+  why is dropped silently
+- `se cfg set` answers "not built yet" in the shell, so the live check used `se.yaml`. → no issue: the settings
+  element's own package builds it
+
+### Decided without a person
+
+- The order of the log lines: findings, then overrides, then warnings.
+
+### Time
+
+estimate_min: 45 (my guess at design time). I did not measure the time.

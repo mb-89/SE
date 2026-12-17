@@ -5,11 +5,13 @@ import (
 	"slices"
 	"time"
 
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/forge"
 	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/sedoc"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/vc"
@@ -207,4 +209,13 @@ func writeSettings(x sio.IO) error {
 // answeredBy gives the Answered function of the command line for the requests given.
 func answeredBy(requests []string) func(string) bool {
 	return func(r string) bool { return slices.Contains(requests, r) }
+}
+
+// documentRequests gives the requests of SE documents that the daemon's part sedoc answers in each workspace
+// (SET1.1): none with no hub, or with the hub off, where no daemon runs.
+func documentRequests(x sio.IO) []string {
+	if x.Hub == nil || hub.Off(x.Env) {
+		return nil
+	}
+	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName}
 }

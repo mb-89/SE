@@ -58,7 +58,7 @@ func failures() []failure {
 // T1 (card): each failure case is refused with its rule.
 func TestFailureCasesAreRefused(t *testing.T) {
 	for _, f := range failures() {
-		v := Rules{}.Check(call(f.tool, f.line))
+		v := check(Rules{}, call(f.tool, f.line))
 		switch {
 		case v == nil:
 			t.Errorf("%s (%s): %q gives no verdict", f.from, f.tool, f.line)
@@ -111,7 +111,7 @@ func fileRuns() [][2]string {
 // T2 (card): plain commands pass.
 func TestPlainCommandsPass(t *testing.T) {
 	for _, c := range plain() {
-		if v := (Rules{}).Check(call(c[0], c[1])); v == nil || !v.Allow {
+		if v := check(Rules{}, call(c[0], c[1])); v == nil || !v.Allow {
 			t.Errorf("%s: %q is refused: %+v", c[0], c[1], v)
 		}
 	}
@@ -120,7 +120,7 @@ func TestPlainCommandsPass(t *testing.T) {
 // T3 (card): file runs pass.
 func TestFileRunsPass(t *testing.T) {
 	for _, c := range fileRuns() {
-		if v := (Rules{}).Check(call(c[0], c[1])); v == nil || !v.Allow {
+		if v := check(Rules{}, call(c[0], c[1])); v == nil || !v.Allow {
 			t.Errorf("%s: %q is refused: %+v", c[0], c[1], v)
 		}
 	}
@@ -129,7 +129,7 @@ func TestFileRunsPass(t *testing.T) {
 // T4: every refusal has Q5 cause, expectation and remedy, and the remedy names the file route.
 func TestRemedyNamesTheFileRoute(t *testing.T) {
 	for _, f := range failures() {
-		v := Rules{}.Check(call(f.tool, f.line))
+		v := check(Rules{}, call(f.tool, f.line))
 		if v == nil || v.Allow {
 			continue // T1 reports it
 		}
@@ -144,7 +144,7 @@ func TestRemedyNamesTheFileRoute(t *testing.T) {
 
 // T5: a refusal meets the verdict type and the recorded verdict of guard/check.
 func TestVerdictMeetsTheType(t *testing.T) {
-	v := Rules{}.Check(call("bash", `bash -c "ls"`))
+	v := check(Rules{}, call("bash", `bash -c "ls"`))
 	if v == nil {
 		t.Fatal("no verdict")
 	}
@@ -161,7 +161,7 @@ func TestQuotedShellWordsPass(t *testing.T) {
 		{"pwsh", `Select-String -Pattern 'pwsh -c' -Path x.md`},
 		{"bash", `echo 'python -c "x"'`},
 	} {
-		if v := (Rules{}).Check(call(c[0], c[1])); v == nil || !v.Allow {
+		if v := check(Rules{}, call(c[0], c[1])); v == nil || !v.Allow {
 			t.Errorf("%s: %q is refused: %+v", c[0], c[1], v)
 		}
 	}
@@ -169,15 +169,15 @@ func TestQuotedShellWordsPass(t *testing.T) {
 
 // T7: an installed pwsh before 7.3 refuses every PowerShell call; 7.4 and an unknown version do not.
 func TestOldPowerShell(t *testing.T) {
-	if v := (Rules{Pwsh: "7.2.19"}).Check(call("pwsh", "git status")); v == nil || v.Allow || v.Guard != "guard.shell.old-shell" {
+	if v := check(Rules{Pwsh: "7.2.19"}, call("pwsh", "git status")); v == nil || v.Allow || v.Guard != "guard.shell.old-shell" {
 		t.Errorf("pwsh 7.2: %+v; want a refusal of guard.shell.old-shell", v)
 	}
 	for _, ver := range []string{"7.4.6", "7.3.0", "", "unknown"} {
-		if v := (Rules{Pwsh: ver}).Check(call("pwsh", "git status")); v == nil || !v.Allow {
+		if v := check(Rules{Pwsh: ver}, call("pwsh", "git status")); v == nil || !v.Allow {
 			t.Errorf("pwsh %q: %+v; want allowed", ver, v)
 		}
 	}
-	if v := (Rules{Pwsh: "7.2.19"}).Check(call("bash", "git status")); v == nil || !v.Allow {
+	if v := check(Rules{Pwsh: "7.2.19"}, call("bash", "git status")); v == nil || !v.Allow {
 		t.Errorf("bash with an old pwsh installed: %+v; want allowed", v)
 	}
 }
@@ -185,7 +185,7 @@ func TestOldPowerShell(t *testing.T) {
 // T8: an action of a tool that is no shell is not for these rules.
 func TestNotAShell(t *testing.T) {
 	a := &msg.Action{Actor: "agent", Via: "hook", Tool: "git", Args: []string{"push", "--force"}, Paths: []string{}}
-	if v := (Rules{}).Check(a); v != nil {
+	if v := check(Rules{}, a); v != nil {
 		t.Errorf("git: %+v; want no verdict", v)
 	}
 }
@@ -193,7 +193,7 @@ func TestNotAShell(t *testing.T) {
 // T9: a line the rules cannot read is refused, with the file route.
 func TestUnparsableLine(t *testing.T) {
 	for _, c := range [][2]string{{"bash", `echo "open`}, {"pwsh", `Write-Output 'open`}} {
-		v := Rules{}.Check(call(c[0], c[1]))
+		v := check(Rules{}, call(c[0], c[1]))
 		if v == nil || v.Allow || v.Guard != "guard.shell.unparsed" || !strings.Contains(v.Remedy, "scratch folder") {
 			t.Errorf("%s %q: %+v; want a refusal of guard.shell.unparsed with the file route", c[0], c[1], v)
 		}
@@ -203,10 +203,22 @@ func TestUnparsableLine(t *testing.T) {
 // The same line differs by shell (the harness's shell, claude-code #53068).
 func TestTheShellDecides(t *testing.T) {
 	line := `echo "$HOME"`
-	if v := (Rules{}).Check(call("bash", line)); v == nil || !v.Allow {
+	if v := check(Rules{}, call("bash", line)); v == nil || !v.Allow {
 		t.Errorf("bash: %+v; want allowed", v)
 	}
-	if v := (Rules{}).Check(call("pwsh", line)); v == nil || v.Allow {
+	if v := check(Rules{}, call("pwsh", line)); v == nil || v.Allow {
 		t.Errorf("pwsh: %+v; want refused", v)
 	}
+}
+
+// check gives the first refusal of CheckAll, an allowing verdict for a shell line with none, and nil for no shell:
+// what the old Check gave (SH1.1's tests).
+func check(r Rules, a *msg.Action) *msg.Verdict {
+	if !Shell(a.Tool) {
+		return nil
+	}
+	if vs := r.CheckAll(a); len(vs) > 0 {
+		return vs[0]
+	}
+	return &msg.Verdict{Allow: true, Reason: "no risky shell form (DEC-U28)", Guard: Guard}
 }

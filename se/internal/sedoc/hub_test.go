@@ -1,0 +1,61 @@
+package sedoc
+
+import (
+	"strings"
+	"testing"
+
+	"se/internal/msg"
+	"se/internal/testkit/fakehub"
+)
+
+// T10 (SET1.1): the four requests through the hub, as the agent sends them: create, a refused patch with the
+// allowed values, a right patch, get and render.
+func TestRequestsOnTheHub(t *testing.T) {
+	h := fakehub.New(t, ModuleName)
+	s, fs := service(t)
+	stop, err := s.Serve(h.Port())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	ask := func(name string, a map[string]any) (*msg.Answer, error) {
+		ms, err := h.AskAs("agent", name, &msg.Request{Kind: name, Args: a, Actor: "agent", Session: "s-41"})
+		if err != nil {
+			return nil, err
+		}
+		if len(ms) != 1 {
+			t.Fatalf("%s: %d messages", name, len(ms))
+		}
+		return ms[0].(*msg.Answer), nil
+	}
+	a, err := ask(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": "complete", "instance": transport(t)})
+	if err != nil || !strings.HasPrefix(a.Text, "created docs/transport.md") {
+		t.Fatalf("create: %+v %v", a, err)
+	}
+	_, err = ask(PatchName, map[string]any{"path": "docs/transport.md",
+		"patch": []any{map[string]any{"op": "replace", "path": "/candidates/1/marks/cost/mark", "value": 3}}})
+	r, ok := err.(*msg.Refusal)
+	if !ok || !strings.Contains(r.Cause, "/candidates/1/marks/cost/mark is 3; allowed: -2, -1, 0, 1, 2") {
+		t.Fatalf("patch to 3: %v; want a refusal with the allowed values", err)
+	}
+	if _, err := ask(PatchName, map[string]any{"path": "docs/transport.md",
+		"patch": []any{map[string]any{"op": "replace", "path": "/candidates/1/marks/cost/mark", "value": 2}}}); err != nil {
+		t.Fatalf("patch to 2: %v", err)
+	}
+	g, err := ask(GetName, map[string]any{"path": "docs/transport.md"})
+	if err != nil || !strings.Contains(g.Lines[0], `"cost":{"because":"the passes cost less than fuel and parking","mark":2}`) {
+		t.Fatalf("get: %+v %v", g, err)
+	}
+	rd, err := ask(RenderName, map[string]any{"path": "docs/transport.md"})
+	if err != nil || rd.Link != "docs/transport.html" {
+		t.Fatalf("render: %+v %v", rd, err)
+	}
+	page, err := fs.Read("docs/transport.html")
+	if err != nil || !strings.Contains(string(page), `id="se-instance"`) {
+		t.Fatalf("the page: %v", err)
+	}
+	back, err := ask(GetName, map[string]any{"from": "docs/transport.html"})
+	if err != nil || back.Lines[0] != g.Lines[0] {
+		t.Errorf("get --from the page: %+v %v; want %s", back, err, g.Lines[0])
+	}
+}

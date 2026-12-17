@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/candidates/2/marks/colour",
+    "rule": "doc.unknown",
+    "observed": "{\"mark\":1}",
+    "allowed": "cost, speed, comfort"
+  }
+]

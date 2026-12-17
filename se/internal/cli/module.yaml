@@ -44,6 +44,10 @@ ports:
   history: {port: call request answer, name: benchmark/history}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
+  doc-create: {port: call request answer, name: doc/create}
+  doc-patch: {port: call request answer, name: doc/patch}
+  doc-get: {port: call request answer, name: doc/get}
+  doc-render: {port: call request answer, name: doc/render}
   guard: {port: call action verdict, name: guard/check}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

@@ -108,7 +108,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	var warns, offs []*msg.Verdict
+	var blocks, warns, offs []*msg.Verdict
 	for _, v := range e.verdicts(a) {
 		name := v.Guard
 		level, s := e.level(name, sw)
@@ -122,9 +122,11 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 				name, v.Cause, v.Expectation, v.Remedy)
 			warns = append(warns, v)
 		default:
-			e.log("finding", name, "", a)
-			return []msg.Message{v}, nil
+			blocks = append(blocks, v)
 		}
+	}
+	for _, v := range blocks { // each refusal of the line has its log line (SH1.3 G3)
+		e.log("finding", v.Guard, "", a)
 	}
 	for _, v := range offs {
 		e.log("override", v.Guard, "", a)
@@ -133,6 +135,8 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		e.log("finding", v.Guard, " (warn)", a)
 	}
 	switch {
+	case len(blocks) > 0:
+		return []msg.Message{blocks[0]}, nil
 	case len(warns) > 0:
 		return []msg.Message{warns[0]}, nil
 	case len(offs) > 0:
@@ -157,13 +161,13 @@ func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.
 	return resolve.LevelBlock, s
 }
 
-// verdicts gives the refusals of the rules the action meets, in order: the shell rules first (they stop at their
-// first refusal), then each pattern that a simple command matches, one per rule.
+// verdicts gives the refusals of the rules the action meets, in order: every shell rule that refuses the line (SH1.3),
+// then each pattern that a simple command matches, one per rule.
 func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 	var out []*msg.Verdict
 	commands := [][]string{append([]string{a.Tool}, a.Args...)}
-	if v := e.shellRules().Check(a); v != nil { // a shell: its line is one or more simple commands
-		if !v.Allow {
+	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
+		for _, v := range e.shellRules().CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
 			out = append(out, v)

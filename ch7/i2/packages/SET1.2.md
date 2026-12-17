@@ -73,3 +73,64 @@ every node that did not get a native renderer, with the level used.
 ## Open
 
 - Ancestry moves into the module manifest when SET1.3 brings manifests. → mb-89/SE#2744
+
+## Red
+
+- T1 to T7 do not compile on SET1.1's code: there is no `Adapter`, `RenderWith`, `LoadManifest`, widget node or
+  coverage report.
+- On SET1.1's renderer, a layout node it does not know draws nothing, and the answer says nothing about it.
+
+## Design output
+
+### For the person
+
+1. A part that an adapter cannot draw now shows as a table of its fields. The answer of `doc render` and the
+   page's footer say "/gizmo (test/gizmo): drawn as a field table".
+2. Two adapters: `html` (push and pull) and `markdown` (push only; it writes the document as the home does). A pull of
+   a Markdown render is refused: "edit the home file".
+3. No point needed you.
+
+### What was built
+
+- `se/std/structure/adapter.cue`: `#Adapter` (A1). `structure.cue` adds the node `widget` (a template at a pointer).
+  `pugh/content.cue` names `ancestry: []` (A3).
+- `se/internal/sedoc/adapter.go`: the host.
+  - `LoadManifest` checks a manifest against `#Adapter` and names its path.
+  - `pick` ranks the entries (A2): exact 3, a pattern of the template 2, the parent 1.9 and the next 1.8, the
+    field table 0; `none` is skipped; a tie goes to the first entry.
+  - `RenderWith` walks the layout, `Rows` gives the field table (A4), and the report lists each node that was not
+    drawn by its own native renderer (A5).
+  - The Markdown adapter (A7).
+- `se/internal/sedoc/adapters/html.cue`, `markdown.cue`: the manifests, beside the adapters' code.
+- `html.go`: the HTML adapter draws `se-std/structure/*` natively, draws the field table, and writes the report in
+  the footer.
+- `doc/render` takes `adapter` (`html` or `markdown`) and answers the report in `lines`. `doc/get --from` refuses a
+  file of a push-only adapter with `doc.pull.pushonly` (A6). The contract in both copies, the manifest
+  input `adapter`, and the generated files follow.
+- Tests T1 to T7 in `se/internal/sedoc/adapter_test.go`, on a test data module with a template `memo`.
+
+### Differences from the design input
+
+- A2's "ancestor match 2 minus its distance" is 2 minus a tenth of the distance, and a pattern of the template
+  itself ranks 2. With whole steps, a grandparent would tie the field table.
+- The layout vocabulary's nodes have the IDs `se-std/structure/<node>`, so the HTML manifest covers them with one
+  pattern.
+- A Markdown render goes to `<home>.render.md`, never over the home.
+- The report is `answer.lines`, one text line per node, not a structured field: `answer` has no such field, and
+  the contract keeps `answer` (SET1.1's choice).
+- A widget's ancestry is read from `<ID without its module>/content.cue` of the data module.
+
+### Findings
+
+- No template of se-std has a widget yet, so the live Pugh page shows no fallback. T1 checks the fallback on a
+  test template. → no issue: SET1.4 and later templates bring widgets
+- Ancestry belongs in the module manifest. → mb-89/SE#2744 (SET1.3), as the design input says
+
+### Decided without a person
+
+- The rank formula above, and the IDs of the layout vocabulary.
+- The Markdown adapter only pushes; the home is the one file a person edits.
+
+### Time
+
+estimate_min: 150 (my guess at design time). I did not measure the time.

@@ -48,68 +48,87 @@ func program(w string) string {
 	return strings.TrimSuffix(w, ".exe")
 }
 
-// Check gives the verdict of the rules on a shell call, or nil when the action's tool is no shell.
-func (r Rules) Check(a *msg.Action) *msg.Verdict {
+// Shell says whether tool is a shell whose line the rules read (bash, sh, pwsh and the old shells).
+func Shell(tool string) bool { return dialect(tool) != "" }
+
+// CheckAll gives every refusal of the shell line of a, one per rule, in the order of the line (SH1.3): a rule
+// that is off or at warn then hides no other rule. The old shell and a line that cannot be read stop the check
+// alone, as nothing else can be read then. A call that is no shell, or a line with no risky form, gives none.
+func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	d := dialect(a.Tool)
 	switch {
 	case d == "":
 		return nil
 	case d == "old":
-		return refuse("old-shell", a.Tool+" is the shell of this call")
+		return []*msg.Verdict{refuse("old-shell", a.Tool+" is the shell of this call")}
 	case d == "ps" && old(r.Pwsh):
-		return refuse("old-shell", "the installed PowerShell is "+r.Pwsh)
+		return []*msg.Verdict{refuse("old-shell", "the installed PowerShell is "+r.Pwsh)}
 	}
 	l, err := lex(strings.Join(a.Args, " "), d == "ps")
 	if err != nil {
-		return refuse("unparsed", err.Error())
+		return []*msg.Verdict{refuse("unparsed", err.Error())}
 	}
-	if d == "ps" && l.heredoc {
-		return refuse("wrong-shell", "a bash here-document (<<) in PowerShell")
-	}
-	for _, c := range l.commands {
-		if v := r.command(strip(c), d == "ps"); v != nil {
-			return v
+	var out []*msg.Verdict
+	seen := map[string]bool{}
+	add := func(v *msg.Verdict) {
+		if v != nil && !seen[v.Guard] {
+			seen[v.Guard] = true
+			out = append(out, v)
 		}
 	}
-	return &msg.Verdict{Allow: true, Reason: "no risky shell form (DEC-U28)", Guard: Guard}
+	if d == "ps" && l.heredoc {
+		add(refuse("wrong-shell", "a bash here-document (<<) in PowerShell"))
+	}
+	for _, c := range l.commands {
+		for _, v := range r.command(strip(c), d == "ps") {
+			add(v)
+		}
+	}
+	return out
 }
 
-// command checks one simple command, its prefixes stripped, in the order of the rules.
-func (r Rules) command(c command, ps bool) *msg.Verdict {
+// command checks one simple command, its prefixes stripped, against every rule: one refusal per rule.
+func (r Rules) command(c command, ps bool) []*msg.Verdict {
 	if len(c) == 0 {
 		return nil
 	}
+	var out []*msg.Verdict
+	add := func(v *msg.Verdict) {
+		if v != nil {
+			out = append(out, v)
+		}
+	}
 	prog := program(c[0].text)
-	if v := nested(prog, c); v != nil {
-		return v
-	}
+	add(nested(prog, c))
 	if prog == "powershell" || prog == "cmd" {
-		return refuse("old-shell", prog+" is started as a program")
+		add(refuse("old-shell", prog+" is started as a program"))
 	}
-	if v := inline(prog, c); v != nil {
-		return v
-	}
+	add(inline(prog, c))
 	for _, w := range c {
 		if w.hereExp {
-			return refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog)
+			add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
+			break
 		}
 	}
-	if v := wrongShell(c, ps); v != nil {
-		return v
-	}
+	add(wrongShell(c, ps))
 	for _, w := range c {
+		var v *msg.Verdict
 		switch {
 		case w.newline:
-			return refuse("long-text", "a quoted argument of "+prog+" holds a line break")
+			v = refuse("long-text", "a quoted argument of "+prog+" holds a line break")
 		case !ps && w.dqTick:
-			return refuse("long-text", "a backtick inside double quotes in an argument of "+prog+
+			v = refuse("long-text", "a backtick inside double quotes in an argument of "+prog+
 				" (bash runs it as a command)")
 		case ps && (w.dqDollar || w.dqTick):
-			return refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+
+			v = refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+
 				" (PowerShell expands it)")
 		}
+		if v != nil {
+			add(v)
+			break
+		}
 	}
-	return nil
+	return out
 }
 
 // strip removes what runs the rest of the command: variable assignments, the call operator, and the programs env,

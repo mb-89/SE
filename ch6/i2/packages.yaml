@@ -866,3 +866,11 @@ groups:
       BD1.1: {title: Requirements as items, kind: content, serves: [F31.a], in: [IT1.3, PS2.2, PS2.7], estimate_min: 75, do: "Move the requirements table into requirement items.", out: requirement items, where: [requirements/], test: "every row of the export is one item; the trace reads them", trivial: true}
       BD1.2: {title: RAID as items, kind: content, serves: [F22.c], in: [IT1.3, PS2.2, PS2.8], estimate_min: 60, do: "Move the RAID log into RAID items.", out: RAID items, where: [raid/], test: "every entry is one item; raid.py's checks pass on them", trivial: true}
       BD1.3: {title: Board views covered, kind: tool, serves: [Q20], in: [BD1.1, BD1.2, PG5], estimate_min: 45, do: "Check that every board view has a page, then hand the board over.", out: board coverage list, where: [ch7/board-retirement.md], test: "each board view maps to a page or a file; the person retires the board"}
+
+  SET1:
+    title: SE templates
+    element: Documents
+    phase: feature
+    review: person
+    packages:
+      SET1.1: {title: "SE templates: the smallest end-to-end loop", kind: feature, serves: [R1, R4, R6, R8, R11, DEC-U88], in: [MSG1.7], estimate_min: 400, do: "Create, patch, read and render a Pugh matrix through SE's write gate.", out: sedoc and se-std/pugh, where: [se/internal/sedoc/, se/std/], test: "a wrong mark is refused with the allowed values; home to HTML to home is exact", names: [doc/create, doc/patch, doc/get, doc/render]}

@@ -2,4 +2,4 @@
 template: manifest/1
 element: files
 door:
-  leads: [project-files, se-yaml]
+  leads: [project-files, se-yaml, se-documents] # se-documents: the SE documents (SET1.1)

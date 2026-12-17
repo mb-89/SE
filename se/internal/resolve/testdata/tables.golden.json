@@ -8,7 +8,8 @@
     ],
     "files": [
       "project-files",
-      "se-yaml"
+      "se-yaml",
+      "se-documents"
     ],
     "forge": [
       "forge"
