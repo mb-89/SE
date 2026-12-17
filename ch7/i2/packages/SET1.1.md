@@ -109,4 +109,4 @@ In memory, unless named:
 - PS2's work-item templates (`se/internal/templates`) and SE templates are two template systems. Step 5 (issue and
   package cards) should move the work-item templates into SE templates and remove the old path (DEC-U52).
   → new card: Work-item templates as SE templates
-- `se/cmd/se/` gets one more daemon part. → MOD1.12 (from MOD1-cards.md)
+- `se/cmd/se/` gets one more daemon part. → mb-89/SE#2760 (MOD1.12)

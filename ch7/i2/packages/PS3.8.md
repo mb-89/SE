@@ -99,4 +99,4 @@ and the replaced tools are PS3.4's; this package waits for it.
 - P2: `cwd` in `action`, a contract change. → mb-89/SE#2730
 - The push and replaced-tool rules (G7, G8) are PS3.4's; this package's removal step waits for it. → mb-89/SE#2511
 - MOD1.6 later moves the sentinel rules of the process manifest that belong to the files door into that module. →
-  MOD1.6 (from MOD1-cards.md)
+  mb-89/SE#2754 (MOD1.6)

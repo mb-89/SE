@@ -88,4 +88,4 @@ CUE refuses any contradiction at load.
 - P1: the name `se-std`. → mb-89/SE#2744
 - P2: trust recorded in `se.yaml` under the module's entry. → mb-89/SE#2744
 - The trust command is a reserved act; PS3.5 owns reserved acts. → mb-89/SE#2512
-- Depends on MOD1.2 and MOD1.13 (from MOD1-cards.md). → mb-89/SE#2678
+- Depends on MOD1.2 and MOD1.13. → mb-89/SE#2750, mb-89/SE#2761

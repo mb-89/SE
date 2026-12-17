@@ -74,4 +74,4 @@ hook gets through. The work module counts it in the C count of `work/state`, as 
 - P1: `findings/hub`, a contract change. → mb-89/SE#2728
 - F4 also changes PS3.7's sentinel and AB5.4's band start: they now start for registered workspaces too, which is
   what PS3.7's design input said. → no issue: done here
-- MOD1.4's family `findings/*` replaces the reader lists of F6. → MOD1.4 (from MOD1-cards.md)
+- MOD1.4's family `findings/*` replaces the reader lists of F6. → mb-89/SE#2752 (MOD1.4)

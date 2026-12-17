@@ -92,6 +92,6 @@ On the fake machine and the static router always, on the real machine with `SE_R
 
 - MOD1.9 moves the command line into a module program. Until then, `se` processes answer requests as workspace
   clients, and M10 would refuse them. This package therefore waits for MOD1.2 and MOD1.9, or switches M10 on per
-  workspace once no client answers there. → new card: MOD1.9 Command line as a module (from MOD1-cards.md)
+  workspace once no client answers there. → mb-89/SE#2757 (MOD1.9)
 - The first build's code (6b5fc77) keeps M1 to M3 and M5 to M8; M4's lookup and M9's gather are removed in the
   rework build. → mb-89/SE#2651
