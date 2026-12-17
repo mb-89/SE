@@ -123,8 +123,19 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done); err != nil {
+	record := env[hub.RecordEnv]
+	if record == "" { // the install record of the installed SE (C01, DEC-U47)
+		home := env["HOME"]
+		if home == "" {
+			home = env["USERPROFILE"]
+		}
+		record = filepath.Join(home, ".se", hub.RecordFile)
+	}
+	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
+		if hub.HubRuns(err) {
+			return hub.ExitHubRuns
+		}
 		return 1
 	}
 	return 0
