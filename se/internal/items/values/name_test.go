@@ -26,7 +26,7 @@ func front(t *testing.T, text string) map[string]any {
 
 // V-3: a number, a text, a text with a unit, a date and a map with guess.
 func TestValueForms(t *testing.T) {
-	vs, faults := Parse(front(t, `values:
+	vs, faults := New().Parse(front(t, `values:
   count: 3
   ratio: "0.5"
   material: steel
@@ -63,14 +63,14 @@ func TestValueForms(t *testing.T) {
 			t.Errorf("%s: shown %q, want %q", c.name, s, c.shown)
 		}
 	}
-	if vs, faults := Parse(front(t, "id: F1\n")); len(vs) != 0 || len(faults) != 0 {
+	if vs, faults := New().Parse(front(t, "id: F1\n")); len(vs) != 0 || len(faults) != 0 {
 		t.Errorf("no values key: %+v %+v", vs, faults)
 	}
 }
 
 // V-5, the parse: each bad definition is a fault with its name; the good values still count.
 func TestBadDefinitionKeepsOthers(t *testing.T) {
-	vs, faults := Parse(front(t, `values:
+	vs, faults := New().Parse(front(t, `values:
   Max Pressure: 3
   odd-key: {value: 1, colour: red}
   no-number: {value: high, unit: bar}
@@ -93,7 +93,7 @@ func TestBadDefinitionKeepsOthers(t *testing.T) {
 			t.Errorf("no fault for %s; faults %+v", n, faults)
 		}
 	}
-	if _, faults := Parse(front(t, "values: 300 bar\n")); len(faults) != 1 {
+	if _, faults := New().Parse(front(t, "values: 300 bar\n")); len(faults) != 1 {
 		t.Errorf("values as a text: faults %+v; want one", faults)
 	}
 }
@@ -121,5 +121,41 @@ func TestShownUseIsTheNumberAsLink(t *testing.T) {
 		Value: Value{Name: "v", Kind: "text", Value: "on"}}
 	if got := Show("[[My Item#v]]", []Use{spaced}); got != "[on](<docs/My Item.md#v> \"My Item#v\")" {
 		t.Errorf("a path with a space: %s", got)
+	}
+}
+
+// D-8: the shape of a value is the CUE definition #Value. A derivation is a form of it; each fault names its cause.
+func TestShapeIsCUE(t *testing.T) {
+	vs, faults := New().Parse(front(t, `values:
+  design-load: {derive: "[[#max-load]] * [[#safety-factor]]", unit: kg}
+  plain: {derive: "[[#a]] + 1"}
+  odd-key: {value: 1, colour: red}
+  odd-derive: {derive: "[[#a]]", guess: true}
+  empty-derive: {derive: ""}
+  no-number: {value: high, unit: bar}
+`))
+	d, ok := vs["design-load"]
+	if !ok || d.Kind != Derived || d.Derive != "[[#max-load]] * [[#safety-factor]]" || d.Unit != "kg" {
+		t.Errorf("design-load %+v", d)
+	}
+	if p := vs["plain"]; p.Kind != Derived || p.Unit != "" {
+		t.Errorf("plain %+v", p)
+	}
+	got := map[string]Fault{}
+	for _, f := range faults {
+		got[f.Name] = f
+	}
+	for n, cause := range map[string]string{"odd-key": "colour", "odd-derive": "guess", "empty-derive": "derive",
+		"no-number": "value"} {
+		f, ok := got[n]
+		if !ok || !strings.Contains(f.Cause, cause) || f.Remedy == "" {
+			t.Errorf("%s: fault %+v; want a cause with %q", n, f, cause)
+		}
+	}
+	if len(vs) != 2 {
+		t.Errorf("values %v; want design-load and plain", vs)
+	}
+	if !strings.Contains(Shape(), "#Value") {
+		t.Error("the shape is not the CUE definition #Value")
 	}
 }

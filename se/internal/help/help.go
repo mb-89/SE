@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/templates"
 )
 
 // The standard names of the instance help (wiring.yaml).
@@ -83,15 +84,20 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	return Entries(items)
 }
 
-// Serve answers help/ask on the port of the instance help until stop.
+// Serve answers help/ask on the port of the instance help until stop. It takes the template set from the one
+// template loader once (Templates); the set is a cache of the loader's files, not a workspace's state (DEC-U46).
 func Serve(p sio.HubPort) (stop func(), err error) {
-	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, ask) })
+	ts, err := Templates()
+	if err != nil {
+		return nil, err
+	}
+	return p.Answer(Name, func(ask msg.Message) ([]msg.Message, error) { return Ask(p, ts, ask) })
 }
 
 // Ask answers one ask of help/ask. It reads registry/manifests and settings/effective from p on each ask and keeps
-// neither (DEC-U46). A question about the value or the source of a key gets the resolve answer (EX1.2). It writes
-// nothing.
-func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
+// neither (DEC-U46). A setting key or a field of a template of ts gets the resolve answer (EX1.2, EX1.3); each
+// template of ts has a help entry. It writes nothing.
+func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
 		return nil, outside(fmt.Sprintf("the ask is a %s", msg.NameOf(ask)))
@@ -115,6 +121,7 @@ func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	es = append(es, TemplateEntries(ts)...)
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err
@@ -123,7 +130,7 @@ func Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a, ok := Resolve(ss, es, question); ok {
+	if a, ok := Resolve(ss, es, ts, question); ok {
 		return []msg.Message{a}, nil
 	}
 	return []msg.Message{Answer(es, question)}, nil

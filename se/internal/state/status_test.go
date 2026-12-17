@@ -31,11 +31,11 @@ func TestStatusLines(t *testing.T) {
 // checkpoint, or its output changed after it. A repeatable step never blocks the order and is never proposed.
 func TestStatusStates(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed(modelPath, []byte("format = \"process/1\"\n"+
-		"[[step]]\nid = \"a\"\nname = \"A\"\ninputs = []\nowns = [\"a.md\"]\n"+
-		"[[step]]\nid = \"n\"\nname = \"N\"\ninputs = []\nowns = [\"n.md\"]\nrepeatable = true\n"+
-		"[[step]]\nid = \"b\"\nname = \"B\"\ninputs = [\"a\", \"n\"]\nowns = [\"b.md\"]\n"+
-		"[[step]]\nid = \"c\"\nname = \"C\"\ninputs = [\"b\"]\nowns = [\"c.md\"]\n"))
+	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n"+
+		"\ta: #Step & {name: \"A\", owns: [\"a.md\"]}\n"+
+		"\tn: #Step & {name: \"N\", owns: [\"n.md\"], repeatable: true}\n"+
+		"\tb: #Step & {name: \"B\", inputs: [\"a\", \"n\"], owns: [\"b.md\"]}\n"+
+		"\tc: #Step & {name: \"C\", inputs: [\"b\"], owns: [\"c.md\"]}\n}\n"))
 	check := func(green, out, unknown, next string) {
 		t.Helper()
 		st, err := ReadStatus(x)

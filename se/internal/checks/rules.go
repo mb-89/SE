@@ -8,7 +8,6 @@ import (
 	"path"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"se/internal/api"
@@ -16,21 +15,22 @@ import (
 	"se/internal/state"
 )
 
-// Module is one module of `modules.toml` (C17, modules/1): its folder, whether it is an I/O module, its contract
+// Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
 // suite, and its block list (texts that only code in its folder may hold).
 type Module struct {
-	Name, Folder, Suite string
-	IO                  bool
-	Blocks              []string
+	Name   string   `yaml:"name"`
+	Folder string   `yaml:"folder"`
+	Suite  string   `yaml:"suite"`
+	IO     bool     `yaml:"io"`
+	Blocks []string `yaml:"blocks"`
 }
 
 const (
-	modulesPath   = "modules.toml"
+	modulesPath   = "modules.yaml"
 	modulesFormat = "modules/1"
 )
 
-// Modules reads `modules.toml`: a format line, then one [[module]] table per module, each `key = value` on one
-// line. No file: no modules.
+// Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file: no modules.
 func Modules(f sio.Files) ([]Module, error) {
 	b, err := f.Read(modulesPath)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -39,55 +39,14 @@ func Modules(f sio.Files) ([]Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []Module
-	format := ""
-	for i, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
-			continue
-		}
-		if l == "[[module]]" {
-			out = append(out, Module{})
-			continue
-		}
-		k, v, ok := strings.Cut(l, "=")
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		bad := api.Unreadable{Path: modulesPath, Format: modulesFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
-		if !ok || len(out) == 0 && k != "format" {
-			return nil, bad
-		}
-		if len(out) == 0 {
-			if format, err = strconv.Unquote(v); err != nil {
-				return nil, bad
-			}
-			if err := api.Format(modulesPath, format, modulesFormat); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		m := &out[len(out)-1]
-		switch k {
-		case "name":
-			m.Name, err = strconv.Unquote(v)
-		case "folder":
-			m.Folder, err = strconv.Unquote(v)
-		case "suite":
-			m.Suite, err = strconv.Unquote(v)
-		case "io":
-			m.IO, err = strconv.ParseBool(v)
-		case "blocks":
-			m.Blocks, err = state.StringArray(v)
-		default:
-			err = errors.New("unknown key")
-		}
-		if err != nil {
-			return nil, bad
-		}
+	var file struct {
+		Format string   `yaml:"format"`
+		Module []Module `yaml:"module"`
 	}
-	if format == "" {
-		return nil, api.Format(modulesPath, "", modulesFormat)
+	if err := api.YAML(modulesPath, modulesFormat, b, &file); err != nil {
+		return nil, err
 	}
-	return out, nil
+	return file.Module, nil
 }
 
 // ModuleOf gives the module whose folder holds p.

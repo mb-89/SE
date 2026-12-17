@@ -96,10 +96,17 @@ func (x *Index) usesOf(p string) []values.Use {
 		if !ok {
 			continue
 		}
-		vs, _ := values.Parse(e.Fields)
+		vs, _ := x.values().Parse(e.Fields)
 		v, ok := vs[name]
 		if !ok {
 			continue
+		}
+		if v.Kind == values.Derived {
+			r, err := x.valueAt(x.locked(), e.Path, name, nil)
+			if err != nil {
+				continue // values.flow or values.derive on the defining item
+			}
+			v = r
 		}
 		seen[l.Target] = true
 		out = append(out, values.Use{Link: l.Target, Item: e.Path, ID: e.ID, Name: name, Value: v})
@@ -107,23 +114,30 @@ func (x *Index) usesOf(p string) []values.Use {
 	return out
 }
 
-// derived gives the item message of e with its derived fields: se.values and se.shown, when it uses a value.
+// derived gives the item message of e with its derived fields: se.values and se.shown when it uses a value, and
+// se.derived when it has a derived value.
 func (x *Index) derived(e Entry) *msg.Item {
 	it := answer(e)
 	us := x.usesOf(e.Path)
-	if len(us) == 0 {
+	ds := x.derivedList(e)
+	if len(us) == 0 && len(ds) == 0 {
 		return it
 	}
-	fields := make(map[string]any, len(it.Fields)+2)
+	fields := make(map[string]any, len(it.Fields)+3)
 	for k, v := range it.Fields {
 		fields[k] = v
 	}
-	list := make([]any, 0, len(us))
-	for _, u := range us {
-		list = append(list, u.Fields())
+	if len(us) > 0 {
+		list := make([]any, 0, len(us))
+		for _, u := range us {
+			list = append(list, u.Fields())
+		}
+		fields[fieldValues] = list
+		fields[fieldShown] = values.Show(e.Body, us)
 	}
-	fields[fieldValues] = list
-	fields[fieldShown] = values.Show(e.Body, us)
+	if len(ds) > 0 {
+		fields[fieldDerived] = ds
+	}
 	it.Fields = fields
 	return it
 }
@@ -140,12 +154,13 @@ func lineOf(e *Entry, target string) int {
 // valueFindings adds the value findings of the item e at p to byID: its bad definitions, its value names that
 // equal a heading, and its value links to a name that its target does not have. The caller holds the read lock.
 func (x *Index) valueFindings(p string, e *Entry, byID map[string]msg.Finding) {
-	vs, faults := values.Parse(e.Fields)
+	vs, faults := x.values().Parse(e.Fields)
 	for _, f := range faults {
 		id := RuleValueBad + "@" + p + "#" + f.Name
 		byID[id] = finding(RuleValueBad, id, p, f.Cause, "every value of "+e.ID+" is a number, a text or a date "+
 			"with a name of lower-case letters, digits and -", f.Remedy)
 	}
+	x.deriveFindings(p, e, vs, byID)
 	if len(vs) > 0 {
 		hs := map[string]string{}
 		for _, h := range headings(e.Body) {
@@ -175,7 +190,7 @@ func (x *Index) valueFindings(p string, e *Entry, byID map[string]msg.Finding) {
 			continue
 		}
 		if n := valueName(part); n != "" {
-			tv, _ := values.Parse(target.Fields)
+			tv, _ := x.values().Parse(target.Fields)
 			if _, ok := tv[n]; ok {
 				continue
 			}

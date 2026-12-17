@@ -112,7 +112,7 @@ type goPkg struct {
 	tests []goTest
 }
 
-// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.toml)
+// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed).
 func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
@@ -387,7 +387,7 @@ func isTestName(n string) bool {
 
 // goInputs is the hash of the files built, which the test binary of the package in the folder dir builds from: the Go files of the module's packages it
 // builds from, the test files and testdata of the package under test, the files they embed, and go.mod and go.sum
-// of the module in the folder m. A package of another module of modules.toml whose suite passed counts as that
+// of the module in the folder m. A package of another module of modules.yaml whose suite passed counts as that
 // suite's file (F29, DEC-8g): contract says whether one did.
 func goInputs(x sio.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
 	sum string, contract bool, err error) {

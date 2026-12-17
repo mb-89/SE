@@ -16,10 +16,12 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/cuecontext"
 	cueerrors "cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
+	"cuelang.org/go/cue/token"
 
 	"se/internal/msg"
 	processfiles "se/process"
@@ -47,6 +49,19 @@ type Use struct {
 	DefHash     string         `json:"def_hash"` // the expanded definition: out of date follows it (F43)
 	ResHash     string         `json:"res_hash"` // the use's concrete values: whether they changed
 	Pos         Pos            `json:"pos"`
+	Model       *StepModel     `json:"model,omitempty"` // the step model of the board (PS1.3); nil for none
+}
+
+// StepModel is the board's step model of a step (PS1.3 C3): each row as its lines.
+type StepModel struct {
+	Suppliers []string `json:"suppliers"`
+	Inputs    []string `json:"inputs"`
+	Process   []string `json:"process"`
+	Outputs   []string `json:"outputs"`
+	Customers []string `json:"customers"`
+	Enablers  []string `json:"enablers"`
+	Why       []string `json:"why"`
+	Skip      []string `json:"skip,omitempty"`
 }
 
 // Model is a loaded process model. It does not change after Load, so a Cache shares it.
@@ -59,6 +74,10 @@ func (m *Model) Uses() []Use {
 		u.With = maps.Clone(u.With)
 		u.Tags, u.Owns, u.Inputs = slices.Clone(u.Tags), slices.Clone(u.Owns), slices.Clone(u.Inputs)
 		u.RenamedFrom = slices.Clone(u.RenamedFrom)
+		if u.Model != nil {
+			m := *u.Model
+			u.Model = &m
+		}
 		out[i] = u
 	}
 	return out
@@ -160,6 +179,7 @@ func load(files []file) (*Model, []msg.Finding) {
 	if len(out) > 0 {
 		return &Model{}, out
 	}
+	resolveAgain(merged)
 	root := cuecontext.New().BuildFile(merged)
 	if err := root.Err(); err != nil {
 		// A fault in a use shows at the root too; the uses below report it at their own place.
@@ -203,6 +223,19 @@ func load(files []file) (*Model, []msg.Finding) {
 		m.uses = append(m.uses, u)
 	}
 	return m, out
+}
+
+// resolveAgain binds the names of the merged file anew: the parser bound each name in its own file, so a reference
+// from one file to a field of another (the schema's check of `uses`, PS1.3) would point to a node the merged file
+// does not hold.
+func resolveAgain(f *ast.File) {
+	ast.Walk(f, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			id.Node, id.Scope = nil, nil
+		}
+		return true
+	}, nil)
+	astutil.Resolve(f, func(token.Pos, string, ...any) {})
 }
 
 // usesOf gives the uses a file writes under `uses:`, in the file's order.
@@ -278,6 +311,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 		Repeatable  bool            `json:"repeatable"`
 		RenamedFrom []string        `json:"renamed_from"`
 		Template    string          `json:"template"`
+		Model       *StepModel      `json:"model"`
 	}
 	if err := v.Decode(&r); err != nil {
 		return Use{}, err
@@ -292,7 +326,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 	}
 	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
 		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
-		Template: r.Template, ResHash: hash(b), Pos: s.pos}, nil
+		Template: r.Template, Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
 }
 
 func nonNil(s []string) []string {
@@ -340,6 +374,16 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 					"a use sets only the parameters its step declares",
 					fmt.Sprintf("remove %s, or set one of the parameters %s declares: %s", p[3], s.step,
 						strings.Join(params, ", "))))
+			}
+			continue
+		}
+		if len(p) == 4 && p[2] == "_inputs" { // the schema's input check (PS1.3 C9)
+			if in := strings.Trim(p[3], `"`); !seen["in:"+in] {
+				seen["in:"+in] = true
+				out = append(out, finding(ruleModel, s.pos.File, s.pos.Line,
+					fmt.Sprintf("%s takes %s, which is no step of the process", s.id, in),
+					"each input names a step of the process, or is a path with a /",
+					fmt.Sprintf("name a step in the inputs of %s, or add the step %s", s.id, in)))
 			}
 			continue
 		}

@@ -19,6 +19,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/pages/frame"
+	"se/internal/pages/review/comments"
 )
 
 // Page is what the review needs of a page: its name and the map from note slug to item ID (PG1.4).
@@ -41,10 +42,12 @@ type Store interface {
 // Notes adds a note: the request notes/add with its one argument, text (DEC-U64).
 type Notes interface{ Add(text string) error }
 
-// Intake takes comment models into the store and the notes.
+// Intake takes comment models into the store and the notes. Check is the comment format's check (PG3.2); Take
+// builds it at its first use when it is nil.
 type Intake struct {
 	Store Store
 	Notes Notes
+	Check *comments.Checker
 }
 
 // notePrefix starts every note of an outside comment: it is outside information and not assumed correct (DEC-U64).
@@ -56,7 +59,14 @@ func refuse(format string, a ...any) error { return &sio.Refused{Msg: fmt.Sprint
 // the author's stored set (R7). Each added or changed entry gives one note; the store is written only after every
 // note is added (R9). A model obs would refuse is refused, and nothing is written.
 func (in *Intake) Take(p Page, model []byte) (Result, error) {
-	m, err := parse(model)
+	if in.Check == nil {
+		c, err := comments.New()
+		if err != nil {
+			return Result{}, err
+		}
+		in.Check = c
+	}
+	m, err := parse(in.Check, model)
 	if err != nil {
 		return Result{}, err
 	}
@@ -82,7 +92,7 @@ func (in *Intake) Take(p Page, model []byte) (Result, error) {
 	for _, o := range stored {
 		union = append(union, o)
 	}
-	if err := checkUnion(union); err != nil {
+	if err := checkUnion(in.Check, union); err != nil {
 		return Result{}, err
 	}
 
@@ -152,7 +162,7 @@ func (in *Intake) read() (map[string]*overlay, error) {
 		if err != nil {
 			return nil, err
 		}
-		o, err := parseStored(b)
+		o, err := parseStored(in.Check, b)
 		if err != nil {
 			return nil, fmt.Errorf("the stored comments %s: %w", name, err)
 		}

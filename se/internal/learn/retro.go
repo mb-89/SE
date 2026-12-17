@@ -171,7 +171,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		lines = append(lines, "  "+s.Show(seen))
 	}
 	for _, p := range accepted {
-		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.toml with replaces)")
+		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.yaml with replaces)")
 	}
 	var a cli.Answer
 	if overhaul {
