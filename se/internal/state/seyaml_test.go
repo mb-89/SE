@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	st "se/internal/settings"
 )
 
@@ -72,7 +73,7 @@ func TestSetWritesSeYaml(t *testing.T) {
 
 // T5 (ST1.5): se new makes se.yaml and no se.toml.
 func TestNewWritesSeYaml(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Default()})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs)}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)

@@ -7,6 +7,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 const remoteURL = "/remotes/project.git"
@@ -28,7 +29,7 @@ func machine(t *testing.T) (*vcs.Fake, *files.Fake) {
 // other is a second machine: a clone of a's remote, on the work branch of the remote.
 func other(t *testing.T, a *vcs.Fake) (*vcs.Fake, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	b, err := a.Clone(remoteURL, tree)
 	if err != nil {
 		t.Fatal(err)

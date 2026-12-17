@@ -73,7 +73,7 @@ func TestProjectNameFollowsTheSettings(t *testing.T) {
 func TestForeignProjectDerivesNoStates(t *testing.T) {
 	r := newRig(t)
 	r.all()
-	if err := r.tree.Remove("se.yaml", "E2 Session and state"); err != nil {
+	if err := r.tree.Remove("se.yaml", "work"); err != nil {
 		t.Fatal(err)
 	}
 	x := newBus(t, r)
@@ -99,7 +99,7 @@ func TestForeignProjectDerivesNoStates(t *testing.T) {
 // WQ1.7: in a foreign project next/get names the project's folder and the remedy, not "not derived yet".
 func TestNextNamesAForeignProject(t *testing.T) {
 	r := newRig(t)
-	if err := r.tree.Remove("se.yaml", "E2 Session and state"); err != nil {
+	if err := r.tree.Remove("se.yaml", "work"); err != nil {
 		t.Fatal(err)
 	}
 	x := newBus(t, r)

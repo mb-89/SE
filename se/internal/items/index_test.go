@@ -22,6 +22,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 	"se/internal/testkit/cost"
 	"se/internal/testkit/fakehub"
 	"se/internal/vc"
@@ -44,13 +45,13 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	return newWorldWith(t, files.Default())
+	return newWorldWith(t, files.Owners(resolve.BuiltinTable().Owners))
 }
 
 // newWorldWith gives a world whose files fake has the owner table owners (IT1.2: the table of items/put).
 func newWorldWith(t *testing.T, owners files.Owners) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: owners, Repo: "/r"})
+	tree := files.NewFake(files.Rules{Owners: owners, Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))

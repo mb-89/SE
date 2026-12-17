@@ -7,7 +7,6 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/vc"
@@ -48,7 +47,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	for _, p := range changed {
 		if !step.owned(p) && !elementOnly(model, p) {
-			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(model, p)),
+			return cli.Refuse(fmt.Sprintf("%s is outside the owned paths of step %s; its owner is %s", p, step.ID, ownerOf(x.Files, model, p)),
 				"checkpoint it with its own step, or move it into "+strings.Join(step.Owns, ", "))
 		}
 	}
@@ -116,13 +115,13 @@ func elementOnly(model []Step, p string) bool {
 }
 
 // ownerOf names the step or the element that owns p.
-func ownerOf(model []Step, p string) string {
+func ownerOf(f sio.Files, model []Step, p string) string {
 	for _, s := range model {
 		if s.owned(p) {
 			return "step " + s.ID
 		}
 	}
-	if o := files.Default().Owner(p); o != "" {
+	if o := f.Owner(p); o != "" { // the module that owns it (MOD1.5)
 		return o
 	}
 	return "no step"

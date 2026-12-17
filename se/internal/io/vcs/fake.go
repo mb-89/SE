@@ -269,7 +269,7 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 	now := f.Tree.Snapshot()
 	tree := maps.Clone(f.treeOf(f.refs[f.head]))
 	in := func(p string) bool {
-		return !files.IsLocal(p) && slices.ContainsFunc(paths, func(n string) bool {
+		return !f.Tree.IsLocal(p) && slices.ContainsFunc(paths, func(n string) bool {
 			n = strings.TrimSuffix(path.Clean(n), "/")
 			return n == "." || p == n || strings.HasPrefix(p, n+"/")
 		})
@@ -348,7 +348,7 @@ func (f *Fake) Files(ref string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Sorted(maps.Keys(f.treeOf(id))), files.IsLocal), nil
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(f.treeOf(id))), f.Tree.IsLocal), nil
 }
 
 func (f *Fake) Tags() ([]sio.Tag, error) {
@@ -380,7 +380,7 @@ func (f *Fake) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(diff(f.treeOf(id), f.Tree.Snapshot()), files.IsLocal), nil
+	return slices.DeleteFunc(diff(f.treeOf(id), f.Tree.Snapshot()), f.Tree.IsLocal), nil
 }
 
 // Untracked: with no commit on HEAD, every file is untracked.
@@ -391,7 +391,7 @@ func (f *Fake) Untracked() ([]string, error) {
 	head := f.treeOf(f.refs[f.head])
 	var out []string
 	for p := range f.Tree.Snapshot() {
-		if _, ok := head[p]; !ok && !files.IsLocal(p) {
+		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) {
 			out = append(out, p)
 		}
 	}
@@ -533,7 +533,7 @@ func (f *Fake) Stash() (bool, error) {
 	now := f.Tree.Snapshot()
 	aside := map[string][]byte{}
 	for _, p := range diff(head, now) {
-		if _, tracked := head[p]; !tracked || files.IsLocal(p) {
+		if _, tracked := head[p]; !tracked || f.Tree.IsLocal(p) {
 			continue
 		}
 		aside[p] = now[p]

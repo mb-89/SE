@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // rig is one git module on a repository with one commit ("start") on main, and the ways a test changes the world.
@@ -1096,7 +1097,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
 		spares := 0
-		tree := files.NewFake(files.Rules{Owners: files.Default()})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 		f := NewFake(tree)
 		f.Clock = clock.NewFake(date)
 		f.Init("main")
@@ -1180,7 +1181,7 @@ func TestFake(t *testing.T) {
 			},
 			clone: func(remote string) sio.VersionControl {
 				url, _ := f.RemoteURL(remote)
-				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Default()}))
+				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -1364,7 +1365,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // C37 (CR-13 #846): a Git with no identity answers none; SetIdentity saves name and email in Git's global settings,
 // and Identity reads them back. The fake starts with the identity of the real suite (SE Test).
 func TestFakeIdentity(t *testing.T) {
-	f := NewFake(files.NewFake(files.Rules{Owners: files.Default()}))
+	f := NewFake(files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
 	f.NoIdentity()
 	var _ sio.Identity = f
 	if n, e, err := f.Identity(); n != "" || e != "" || err != nil {

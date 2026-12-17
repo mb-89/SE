@@ -16,6 +16,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -73,7 +74,8 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 // reads through it (AB1.3), and writes the status band's feed (AB5).
 func disk(env map[string]string, top string) sio.Files {
 	h := bridgehead.Home(env)
-	return files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: h + "/.se", Home: h},
+	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
 		Clock: clock.Real{}}
 }
 

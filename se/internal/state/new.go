@@ -7,7 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
@@ -89,7 +89,7 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
 	}
 	have := strings.Split(string(old), "\n")
 	var lack []string
-	for _, l := range files.Local() {
+	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
 		if !slices.Contains(have, l) {
 			lack = append(lack, l)
 		}

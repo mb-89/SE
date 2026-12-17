@@ -27,6 +27,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/tests/sandbox"
 )
 
@@ -132,7 +133,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 	case "commit":
 		// git add -A but the local paths of C41, as the .gitignore of se new leaves them out
 		add := []string{"add", "-A", "--", "."}
-		for _, l := range files.Local() {
+		for _, l := range resolve.BuiltinTable().Local {
 			add = append(add, ":(exclude)"+l)
 		}
 		if err = w.git(add...); err == nil {
@@ -306,7 +307,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 		env[k] = v
 	}
 	return sio.IO{
-		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}},
+		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: os.TempDir()}},
 		VCS:      &vcs.Real{Dir: w.dir, Env: identity},
 		Identity: vcs.RealIdentity{Env: identity},
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},

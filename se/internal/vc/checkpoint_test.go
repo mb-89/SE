@@ -9,12 +9,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 )
 
 // repo is a fake repository with one commit on main and the work branch wp-3 checked out.
 func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	f := vcs.NewFake(tree)
 	f.Init("main")
 	if _, err := f.CommitAll("start", true); err != nil {
@@ -164,7 +165,7 @@ func TestDefaultBranchIsRefused(t *testing.T) {
 		t.Errorf("the cause on a detached HEAD: %q; want no branch", r.Cause)
 	}
 
-	tree = files.NewFake(files.Rules{Owners: files.Default()})
+	tree = files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	f = vcs.NewFake(tree)
 	f.Init("main")
 	seed(t, tree, "docs/requirements/F1.md", "F1\n")

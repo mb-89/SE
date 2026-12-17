@@ -15,12 +15,13 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: "/h/.se", Home: "/h", Repo: "/w"})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -172,7 +173,7 @@ func TestExecutable(t *testing.T) {
 	x, _ := machine(t)
 	home := t.TempDir()
 	x.Home, x.Install = home, home+"/.se"
-	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default(), Install: x.Install, Home: home}}
+	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
 		for _, p := range []string{"bin/se", "bin/se-hook", "hooks/pre.sh"} {
 			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {

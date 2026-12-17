@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
@@ -51,7 +52,7 @@ type memory struct {
 }
 
 func newMemory(t *testing.T) *memory {
-	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
 	m := &memory{
 		files:   fs,
 		git:     vcs.NewFake(fs),

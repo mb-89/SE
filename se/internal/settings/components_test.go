@@ -11,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // world is a clone at /w/app with two remotes: origin on the owner a and alpha on the owner b. alpha sorts before
@@ -26,7 +27,7 @@ const root = "/w/app"
 
 func newWorld(t *testing.T, seYAML string) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: root, Home: "/w"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: root, Home: "/w"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for _, r := range [][2]string{{"origin", "/srv/a/app.git"}, {"alpha", "/srv/b/app.git"}} {
@@ -380,7 +381,7 @@ func TestEditablePathMissingRefused(t *testing.T) {
 // C-12: the tag lives only in se.local.yaml, which holds nothing else, is never committed, and names only
 // components of the tree.
 func TestEditableOnlyInLocalFile(t *testing.T) {
-	if !files.IsLocal(LocalFile) {
+	if !files.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
 		t.Errorf("%s is not a machine-local path: Git could take it", LocalFile)
 	}
 	for _, c := range []struct {

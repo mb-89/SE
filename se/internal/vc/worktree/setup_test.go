@@ -12,6 +12,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // world is a repository on the git fake with one commit on main, and a programs fake that keeps each run with
@@ -28,7 +29,7 @@ type world struct {
 
 func newWorld(t *testing.T, tracked map[string]string) *world {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	for p, s := range tracked {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)

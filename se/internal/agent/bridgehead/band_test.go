@@ -9,6 +9,7 @@ import (
 	"se/internal/agent/statusbar"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -17,7 +18,7 @@ import (
 func TestTheBandFeedFollowsTheSession(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // N 2
-	feed := files.NewFake(files.Rules{Owners: files.Default()})
+	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
 	ev := func(s string) []byte { return []byte(s) }
 	world := barWorld()
@@ -45,7 +46,7 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 // B2 (AB5): in a foreign project (no se.yaml), the client writes no feed: SE keeps no file there.
 func TestNoBandFeedInAForeignProject(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	feed := files.NewFake(files.Rules{Owners: files.Default()})
+	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
 	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), barWorld(), nil, w)
 	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, h.Hub(), barWorld(), nil, w)
@@ -60,7 +61,7 @@ var beatAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 // T4 (AB5.4): the feed written at a hook event carries the beat: the time of the daemon's clock.
 func TestBridgeheadFeedHasTheBeat(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	feed := files.NewFake(files.Rules{Owners: files.Default()})
+	feed := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	world := barWorld()
 	_ = world.Seed("se.yaml", []byte("name: proj\n"))
 	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil,

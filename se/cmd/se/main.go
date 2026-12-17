@@ -24,6 +24,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
 )
@@ -61,11 +62,12 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	}
 	install := home + "/.se"
 	copyDir := seCopy()
-	vc := &vcs.Real{Dir: top}
+	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	vc := &vcs.Real{Dir: top, Local: owned.Local}
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static)
 	return sio.IO{
-		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{},

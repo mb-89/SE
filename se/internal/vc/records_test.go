@@ -10,6 +10,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // claims is a fake of the hub's claims: held names the claims of other claimers; mine the claims this caller holds.
@@ -38,7 +39,7 @@ const by = "Process"
 // workspace is a fake project on the work branch wp-3, with the claims of the hub.
 func workspace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake, *claims) {
 	t.Helper()
-	o := files.Default()
+	o := files.Owners(resolve.BuiltinTable().Owners)
 	o["docs/decisions/"], o["docs/changes/"] = by, by
 	tree := files.NewFake(files.Rules{Owners: o})
 	f := vcs.NewFake(tree)

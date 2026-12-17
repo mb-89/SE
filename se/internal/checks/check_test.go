@@ -10,12 +10,13 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // C17: --changed checks the files changed since the last checkpoint (with none, since the first commit), --all
 // every file of the tree, --release with the project settings only; a path outside the repository is refused.
 func TestCheckForms(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -55,7 +56,7 @@ func TestCheckForms(t *testing.T) {
 // Finding 8 of the wave 3 review (C05: a checker closes its own finding when the cause is gone): `se check --all`
 // closes the findings of a file that is gone and was never committed; another reporter's finding stays.
 func TestCheckAllClosesGoneFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -83,7 +84,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 // Finding 5 of the wave 3 review (C17 use 1): a relative path is the working folder's, not the repository root's;
 // a path that is not there is a refusal with the closest names; a gone file with findings closes them.
 func TestCheckRelativePaths(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

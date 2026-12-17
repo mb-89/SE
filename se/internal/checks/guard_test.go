@@ -16,6 +16,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // TestRead checks how the guard reads shell lines: refused (rule), unguarded, the files it writes, or allowed.
@@ -269,7 +270,7 @@ func read(line string, env map[string]string) reading {
 // through a symbolic link to the repository (/v is a link to /w). Finding 22 of the wave 3 review (CR-7 G3): the
 // harness's own folders and the temp folder are open; a relative path is taken from the call's folder.
 func TestGuardWriteTarget(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Link("/v", "/w")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
@@ -314,7 +315,7 @@ func TestGuardWriteTarget(t *testing.T) {
 // Finding 2 of the wave 4 review (C29, CR-7 G3): `~`, `~user`, `$HOME`, `env -C`/`--chdir`, `sudo -D` and `git -C`
 // lead a write to its real folder before the inside/outside decision; what the guard allows unread is logged.
 func TestGuardFollowsFolders(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -378,7 +379,7 @@ func kind(a cli.Answer) string {
 // with se.yaml in no repository is foreign too (C13 error 1; finding 1 of the CR-9 review).
 func TestGuardForeign(t *testing.T) {
 	for _, place := range []struct{ repo, marker bool }{{true, false}, {false, false}, {false, true}} {
-		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 		g := vcs.NewFake(tree)
 		if place.repo {
 			g.Init("main")
@@ -421,7 +422,7 @@ func TestGuardForeign(t *testing.T) {
 // "unguarded: <tool>", never "not implemented"; in a foreign project it is allowed with no log.
 func TestGuardUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
-		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 		if se {
 			_ = tree.Seed("se.yaml", []byte("{}\n"))
 		}
@@ -464,7 +465,7 @@ func TestGuardUnread(t *testing.T) {
 // Finding 6 of the wave 3 review (C29 use 7): each refusal is logged with its rule; a line that only reads the
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -485,7 +486,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 // programs are read (no unguarded log); a link in the repository to outside it is refused; a subshell's cd ends
 // with it.
 func TestGuardWritingPrograms(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -525,7 +526,7 @@ func TestGuardWritingPrograms(t *testing.T) {
 // /home/p) and checks its answer; it gives the op log.
 func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	if se {
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
 	}
@@ -755,7 +756,7 @@ func TestGuardForeignNew(t *testing.T) {
 // the answer: "refuse", "warn" (a warning naming se push dev) or "allow"; and gives the answer.
 func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	toml := ""
 	if refuse {
 		toml = "step.push-dev.manual: refuse\n"
@@ -891,7 +892,7 @@ func TestGuardPushDev(t *testing.T) {
 
 // The default branch is the one se push dev finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardPushDevDefault(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("trunk")
@@ -916,7 +917,7 @@ func TestGuardPushDevDefault(t *testing.T) {
 
 // CR-10 L1, CR-9: in a foreign project the door does not fire on a push to dev either.
 func TestGuardPushDevForeign(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_, _ = g.CommitAll("first", true)
@@ -966,7 +967,7 @@ func TestGuardSeHook(t *testing.T) {
 // guardAnswer runs the guard on one shell line in an SE project at /w/proj and gives its answer.
 func guardAnswer(t *testing.T, line string) cli.Answer {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -990,7 +991,7 @@ func TestGuardProjectTool(t *testing.T) {
 		{"", "go build ./...", cli.Done, false},
 		{"step.vet-build.manual: refuse\n", "go vet ./...", cli.Refusal, false},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -1021,7 +1022,7 @@ func TestGuardPushRelease(t *testing.T) {
 		{"git push origin release", "release.branch: stable\n", "allow"},
 		{"git push origin release", "step.push-release.manual: allow\n", "warn"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
 		g := vcs.NewFake(tree)
 		g.Init("main")

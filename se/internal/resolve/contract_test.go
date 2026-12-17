@@ -67,10 +67,11 @@ func TestWritesExampleSeH(t *testing.T) {
 		// then: [string]: fields: commands: [_, ...]. MOD1.2: a module may declare only its ports.
 		cmds, _ := it.Fields["commands"].([]any)
 		ports, _ := it.Fields["ports"].(map[string]any)
+		door, _ := it.Fields["door"].(map[string]any) // MOD1.5: a door folder declares only its door
 		if len(cmds) > 0 {
 			with++
-		} else if len(ports) == 0 {
-			t.Errorf("%s declares no command and no port", it.Path)
+		} else if len(ports) == 0 && door == nil {
+			t.Errorf("%s declares no command, no port and no door", it.Path)
 		}
 	}
 	if with < 9 {

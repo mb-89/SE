@@ -210,38 +210,48 @@ func importFinding(p string, h hit) msg.Finding {
 	}
 }
 
-// DoorOutside maps each door folder of se/internal/io/ to the outside things of the modules it leads to (B5).
-func DoorOutside() map[string][]string {
-	return map[string][]string{
-		"browser":   {"browser"},
-		"clock":     {"clock"},                                              // the system clock
-		"files":     {"project-files", "se-yaml"},                           // the working tree and se.yaml
-		"vcs":       {"vcs"},                                                // Git, in SE's process or one Git process
-		"harness":   {"harness"},                                            // the agent harness: hooks and transcripts
-		"localdoor": {"harness", "local-door"},                              // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)
-		"logfile":   {"state-folder"},                                       // the session logs
-		"statedir":  {"state-folder"},                                       // the machine state of a workspace
-		"watch":     {"project-files"},                                      // changes of the working tree
-		"osdoor":    {"installation"},                                       // the system's packages and the installed tools
-		"releases":  {"forge"},                                              // SE's releases on the forge
-		"forge":     {"forge"},                                              // issues and pull requests on the forge
-		"programs":  {"go", "git-cliff", "obs", "terminal", "installation"}, // the listed programs, the terminal, se itself
+// DoorTable reads the door map of the module at fsys (MOD1.5): the door: of each door folder's module.yaml (the
+// outside things it leads to and its files that may run git), and the reason of each outside thing with no door.
+func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]string, err error) {
+	leads, noDoor, git = map[string][]string{}, map[string]string{}, map[string]string{}
+	for _, f := range resolve.Files(fsys) {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		var m struct {
+			Door    *resolve.Door              `yaml:"door"`
+			Outside map[string]resolve.Outside `yaml:"outside"`
+		}
+		if err := yaml.Unmarshal(b, &m); err != nil {
+			return nil, nil, nil, fmt.Errorf("%s: %w", f, err)
+		}
+		if m.Door != nil && strings.HasPrefix(f, DoorFolder) {
+			door := path.Base(path.Dir(f))
+			leads[door] = m.Door.Leads
+			for file, why := range m.Door.Git {
+				git[DoorFolder+door+"/"+file] = why
+			}
+		}
+		for thing, o := range m.Outside {
+			if o.NoDoor != "" {
+				noDoor[thing] = o.NoDoor
+			}
+		}
 	}
-}
-
-// NoDoor gives the outside things of the modules that no door leads to, each with its reason (B5).
-func NoDoor() map[string]string {
-	return map[string]string{
-		"editor": "the editor talks to SE's language server, which is not built",
-		"vale":   "SE runs no Vale yet; it needs an adapter in the programs door first",
-		"jj":     "Undo is a side tool outside SE's program (DEC-U32)",
-	}
+	return leads, noDoor, git, nil
 }
 
 // Doors gives an error finding for each break of the door map (B5) of the module at fsys: a door folder with no
 // row, a row with no folder, an outside thing that no module names, and an outside thing with no door
 // and no reason.
-func Doors(fsys fs.FS) ([]msg.Finding, error) { return doors(fsys, DoorOutside(), NoDoor()) }
+func Doors(fsys fs.FS) ([]msg.Finding, error) {
+	leads, noDoor, _, err := DoorTable(fsys)
+	if err != nil {
+		return nil, err
+	}
+	return doors(fsys, leads, noDoor)
+}
 
 func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]msg.Finding, error) {
 	// the outside things: those of every module's module.yaml (MOD1.2)
@@ -289,32 +299,32 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 			folders[e.Name()] = true
 			if _, ok := table[e.Name()]; !ok {
 				add(DoorFolder+e.Name(), "the door "+DoorFolder+e.Name()+" leads to no outside thing",
-					"add its row to DoorOutside() in "+here)
+					"add door: {leads: [...]} to its module.yaml")
 			}
 		}
 	}
 	reached := map[string]bool{}
 	for _, door := range slices.Sorted(maps.Keys(table)) {
 		if !folders[door] {
-			add(DoorFolder+door, "the row "+door+" of DoorOutside() names no door folder", "remove the row in "+here)
+			add(DoorFolder+door, "the door "+door+" of a module.yaml names no door folder", "move the module.yaml into its door folder")
 		}
 		for _, thing := range table[door] {
 			reached[thing] = true
 			if _, ok := ports.Outside[thing]; !ok {
 				add(DoorFolder+door, "the door "+door+" leads to "+thing+", which no module names",
-					"name the outside thing in the outside: of its module's module.yaml, or fix the row in "+here)
+					"name the outside thing in the outside: of its module's module.yaml, or fix the door's leads")
 			}
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(noDoor)) {
 		if _, ok := ports.Outside[thing]; !ok {
-			add(here, "NoDoor() names "+thing+", which no module names", "remove it in "+here)
+			add(here, "a nodoor: names "+thing+", which no module names", "remove the nodoor: or name the thing in outside:")
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(ports.Outside)) {
 		if _, ok := noDoor[thing]; !reached[thing] && !ok {
 			add(where[thing], "the outside thing "+thing+" has no door", "give it a door in se/"+DoorFolder+
-				" and a row in DoorOutside(), or its reason in NoDoor() of "+here)
+				" with door: in its module.yaml, or its reason in nodoor: of the outside thing")
 		}
 	}
 	return out, nil

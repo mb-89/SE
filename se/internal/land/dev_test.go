@@ -1,6 +1,7 @@
 package land
 
 import (
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
 func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {

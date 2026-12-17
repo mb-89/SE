@@ -1,11 +1,18 @@
 package files
 
-import "testing"
+import (
+	"testing"
 
-// CR-9 K4 (C36, Q3): the owner table holds the owned paths of the designs ("owns"), not the folders of SE's own
-// code ("code"): a person's file there has no SE owner.
+	"se/internal/resolve"
+)
+
+// owned gives the owners of the modules' owns: (MOD1.5), as se main hands them to the door.
+func owned() Owners { return Owners(resolve.BuiltinTable().Owners) }
+
+// CR-9 K4 (C36, Q3): the owner table holds the owned paths of the modules (owns:), not the folders of SE's own
+// code: a person's file there has no SE owner. MOD1.5: the owners are module names.
 func TestDefaultOwnsNoCodeFolders(t *testing.T) {
-	o := Default()
+	o := owned()
 	for _, p := range []string{"install/x.sh", "apm.yml", "apm.lock", "skills/a.md", "rules/a.md", "cli/main.go",
 		"justfile", "templates/a.md", "agents/a.md", "checks/a.go", "hooks/a.sh", "styles/a.yml", "testsel/a.go",
 		"land/a.go", "learn/a.go", ".vale.ini", ".vale/styles/SE/Words.yml", "lefthook.yml"} { // CR-13 #828, #829
@@ -14,10 +21,10 @@ func TestDefaultOwnsNoCodeFolders(t *testing.T) {
 		}
 	}
 	for p, want := range map[string]string{
-		"se.yaml": "E2 Session and state", ".gitignore": "E2 Session and state", "process/steps.cue": "E2 Session and state",
-		"AGENTS.md": "E3 Guidance", "registry/a.yaml": "E4 Registry and CLI", ".se/findings": "E6 Checks",
-		"modules.yaml": "E6 Checks", ".se/results/a.json": "E7 Test selection", "cliff.toml": "E8 Land and release",
-		".se/op.log": "E9 Learning", "docs/retros/r1.md": "E9 Learning",
+		"se.yaml": "work", ".gitignore": "work", "process/steps.cue": "work",
+		"AGENTS.md": "process", "registry/a.yaml": "shell", ".se/findings": "checks",
+		"modules.yaml": "checks", ".se/results/a.json": "checks", "cliff.toml": "checks",
+		".se/op.log": "learn", "docs/retros/r1.md": "learn",
 	} {
 		if got := o.Owner(p); got != want {
 			t.Errorf("%s: owner %q, want %q", p, got, want)

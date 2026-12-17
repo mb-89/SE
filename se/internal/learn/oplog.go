@@ -19,7 +19,7 @@ const (
 	opLogPath   = ".se/op.log"
 	opLogFormat = "op-log/1"
 	formatLine  = "# format: "
-	owner       = "E9 Learning"
+	owner       = "learn"
 )
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape.

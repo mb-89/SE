@@ -7,12 +7,13 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // F39: an I/O module is stale when its files differ from the hash of its last real pass; with no pass kept, or
 // the same hash, it is not.
 func TestIOStale(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))

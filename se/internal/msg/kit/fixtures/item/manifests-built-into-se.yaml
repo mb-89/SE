@@ -11,6 +11,9 @@
     outside:
       harness:
         what: 'the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools'
+    owns:
+      - local: true
+        path: .se/status.json
     parameters: []
     ports:
       accept:
@@ -141,7 +144,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 06bb8bc06d7b
+  hash: 7c12910ab195
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -280,7 +283,20 @@
     note: the language server is the one I/O module of Checks; the rest of Checks is pure
     outside:
       editor:
+        nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
+    owns:
+      - path: .se/findings
+      - format: io-suites/1
+        path: .se/io-suites.yaml
+      - format: release/1
+        path: .se/releases/
+      - format: results/1
+        local: true
+        path: .se/results/
+      - path: cliff.toml
+      - format: modules/1
+        path: modules.yaml
     parameters:
       - default: error
         help: the level of the finding that a requirement has no example (an input and the output you expect)
@@ -493,7 +509,7 @@
         name: tests.direct
         remedy: se test
     title: Checks
-  hash: 4a586114267f
+  hash: e5857937421f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -530,6 +546,9 @@
     outside:
       terminal:
         what: 'the terminal: arguments, output, exit code, the y/N prompt'
+    owns:
+      - format: component/1
+        path: registry/
     parameters: []
     ports:
       advice:
@@ -607,7 +626,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: cd1f135bc93d
+  hash: 114d6658015e
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -720,6 +739,24 @@
 - body: ""
   fields:
     commands: []
+    door:
+      leads:
+        - browser
+    element: browser
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 3fa156b30052
+  path: se/internal/io/browser/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - clock
     element: clock
     help: []
     io:
@@ -735,7 +772,7 @@
         port: out state
     sentinel: []
     title: Clock
-  hash: 5f72ce4bee3a
+  hash: 17338b6cb682
   path: se/internal/io/clock/module.yaml
   template: manifest/1
   type: item
@@ -743,6 +780,107 @@
 - body: ""
   fields:
     commands: []
+    door:
+      leads:
+        - project-files
+        - se-yaml
+    element: files
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 3df6d8f5ff2b
+  path: se/internal/io/files/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - forge
+    element: forge
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 9a43ecf32407
+  path: se/internal/io/forge/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - harness
+    element: harness
+    help: []
+    parameters: []
+    sentinel: []
+  hash: cd7193fcb136
+  path: se/internal/io/harness/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - harness
+        - local-door
+    element: localdoor
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 37a483751cea
+  path: se/internal/io/localdoor/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - state-folder
+    element: logfile
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 53a71f71310b
+  path: se/internal/io/logfile/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      git:
+        real.go: 'the OS door probes the installed Git version with git --version for the install element (C44, CR-13 #828); open: move the probe into the version control port'
+      leads:
+        - installation
+    element: osdoor
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 943f648de7d9
+  path: se/internal/io/osdoor/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - go
+        - git-cliff
+        - obs
+        - terminal
+        - installation
     element: programs
     help: []
     io:
@@ -756,8 +894,10 @@
       go:
         what: 'the Go tool: tests, builds'
       jj:
+        nodoor: Undo is a side tool outside SE's program (DEC-U32)
         what: jj, for Undo (a side tool outside the hub, DEC-U32)
       vale:
+        nodoor: SE runs no Vale yet; it needs an adapter in the programs door first
         what: Vale, the prose checker
     parameters: []
     ports:
@@ -771,8 +911,68 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: ebebfe591814
+  hash: cdc128e9f10e
   path: se/internal/io/programs/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - forge
+    element: releases
+    help: []
+    parameters: []
+    sentinel: []
+  hash: da9594a5b1a6
+  path: se/internal/io/releases/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - state-folder
+    element: statedir
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 8f93a6815b64
+  path: se/internal/io/statedir/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - vcs
+    element: vcs
+    help: []
+    parameters: []
+    sentinel: []
+  hash: 57fa56509bc6
+  path: se/internal/io/vcs/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    door:
+      leads:
+        - project-files
+    element: watch
+    help: []
+    parameters: []
+    sentinel: []
+  hash: ae899510035f
+  path: se/internal/io/watch/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -870,6 +1070,22 @@
           - retro
         text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
         topic: retro
+    owns:
+      - format: bench/1
+        local: true
+        path: .se/bench/
+      - format: op-log/1
+        local: true
+        path: .se/op.log
+      - format: raid/1
+        path: docs/raid.md
+      - format: retro/1
+        path: docs/retros/
+      - items: true
+        path: docs/findings/
+        remedy: write the field report under docs/findings/
+      - items: true
+        path: docs/retro/
     parameters:
       - default: ~/.se/private.local
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
@@ -942,7 +1158,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 43ac38f4e2c8
+  hash: 75cdec6d6fb2
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1243,6 +1459,18 @@
         topic: DSM
     io:
       - installation read-only
+    owns:
+      - format: corrections/1
+        path: .se/corrections.yaml
+      - format: ledger/1
+        local: true
+        path: .se/load-ledger
+      - path: AGENTS.md
+      - format: madr/4
+        path: docs/decisions/
+      - items: true
+        path: docs/
+        remedy: write under docs/, outside docs/findings/ and docs/retro/
     parameters: []
     ports:
       checks:
@@ -1397,7 +1625,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 7f0ee0b4acc5
+  hash: e164b5f11bc0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -1482,6 +1710,10 @@
     outside:
       se-yaml:
         what: se.yaml at the top of the project (DEC-U13)
+    owns:
+      - path: se.lock
+      - local: true
+        path: se.local.yaml
     parameters:
       - default: "on"
         help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -1521,7 +1753,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 5873586b47d0
+  hash: 4b1aafdc1a28
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -1643,6 +1875,16 @@
     outside:
       forge:
         what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'
+    owns:
+      - path: .gitignore
+      - local: true
+        path: .se/sessions/
+      - format: change/1
+        path: docs/changes/
+      - format: handover/1
+        path: docs/handover.md
+      - path: process/
+      - path: se.yaml
     parameters:
       - default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
@@ -1783,7 +2025,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: cfe9d398159b
+  hash: a1bd2b8a59d4
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
@@ -1842,6 +2084,10 @@
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
     note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
+    owns:
+      - items: true
+        path: tools/benchmark/history/
+        remedy: write the history under tools/benchmark/history/
     parameters: []
     ports:
       advice:
@@ -1882,7 +2128,7 @@
         port: call request session
     sentinel: []
     title: Benchmark
-  hash: e02a0a60283a
+  hash: d063133fa42f
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item
