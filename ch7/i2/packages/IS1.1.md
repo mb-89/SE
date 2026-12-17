@@ -171,40 +171,55 @@ Each element test was written first against stubs that compiled and did nothing.
 The door tests (R1) were written after the door, not before it. The T9 case "a started issue keeps its extra link"
 was added green, with the rule it tests.
 
-## Output
 
-Outcome: every package of a blessed plan shows in the cockpit, in plan order and with its blockers, and nobody makes
-an issue by hand. **Reached in the code, not yet run for real.** An agent cannot call the tool yet (finding F1, now a
-blocker): the contracts have no request `plan/publish`. The integrator runs the write through the door's real suite.
+After the send-back, the tests of the tool's connection were written first (`se/internal/app/work_test.go`). Each
+failed because `se mcp` had no answer for the request:
+
+- W1 `TestPlanPublishToolDryRun`, W2 `TestPlanPublishToolReadsPlanRepos`, W3 `TestPlanPublishToolWithoutToken`:
+  `se: not implemented: plan publish: not built yet: no element of this build answers plan/publish`.
+
+## Design output
 
 ### For the person
 
-1. **First run on `mb-89/SE`, dry, read only:** 0 issues to make, 143 bodies to write, 105 links to set, 1 label to
+**Done.** An agent can now call `plan publish` and keep the package issues in step with the plan. Nothing blocks
+it. One step is left, and it is not code: the first real write to `mb-89/SE`. The integrator owns it and starts it
+on your go.
+
+**Proposed title:** "Package issues from the plan". You decide; I did not change the card.
+
+1. **Answer to your note:** you were right, the old line was unclear. It now says "done" and names the one thing
+   left and its owner. The old blocker F1 is gone. MSG1.6 added `plan/publish` to the contracts. This rework
+   connects the agent tool to it.
+2. **How an agent runs it:** the tool `se_plan_publish` in a session. With no arguments it is a dry run: it counts
+   and writes nothing. With `write: true` it writes.
+3. **First run on `mb-89/SE`, dry, read only:** 0 issues to make, 143 bodies to write, 105 links to set, 1 label to
    make (`se:dropped`). No issue that waits for you or is blessed gets a new text.
-2. **The sandbox:** this session could not read the sandbox's issues (GitHub access refused). So its count is from
-   `mb-89/SE` alone, and the 35 sandbox packages counted as new there. With the sandbox listed, they match and none is made.
-3. **A link you or the integrator set by hand stays on a started issue.** BD1.1 and BD1.2 each have two links that
-   their cards do not have. SE leaves it and lists it. It removes extra links only on unstarted issues.
-4. **No agent tool yet.** A tool needs its request in the contracts, and workers may not change them (F1). Until
-   then the integrator runs it with the command under "How to run it now".
+4. **The sandbox:** set `plan.repos` in `se.yaml` to `[mb-89/SE, mb-89/se-sandbox]` before the first write. Then the
+   35 sandbox packages match and none is made again. Without it, the tool would make 35 new issues.
+5. **A link you or the integrator set by hand stays on a started issue.** SE lists it. It removes extra links only
+   on unstarted issues.
 
 ### What was built
 
 - `se/internal/issues/`: `host.go` (the port `Host`), `fake.go` (`issues.Fake`), `plan.go` (the cut, the package
-  texts, the body with marker and versions list), `write.go` (the run, D5 to D15), `tool.go` (`Publish` and the answer text).
+  texts, the body with marker and versions list), `write.go` (the run, D5 to D15), `tool.go` (`Publish`, the answer
+  text and the hub binding `Publisher`).
 - `se/internal/io/forge/plan.go`: the REST door. `net/http`, API version `2022-11-28`, `If-None-Match` on every
   list page, paging by `Link`, the body length read back, and the wait from `Retry-After` or the rate-limit reset.
-- Tests: T1 to T17 in `write_test.go`, with a cut of 8 packages in `testdata/`. R1 (four loopback tests) and R2 in
-  `plan_test.go`, and `TestPlanDryRunReal`, the read-only dry run against real repositories.
+- `se/internal/app/work.go` (new after the send-back): `se mcp` answers `plan/publish` on the machine's hub as the
+  instance `work`. It makes the forge door per ask and reads `plan.repos` from `se.yaml` at each ask.
+- Tests: T1 to T17 in `write_test.go`, P1 and P2 in `publish_test.go`, W1 to W3 in `se/internal/app/work_test.go`.
+  R1 and R2 in `plan_test.go`, and `TestPlanDryRunReal`, the read-only dry run against real repositories.
 
-### How to run it now
+### How to run it
 
-From `se/`, with `GH_TOKEN` set:
-
-- Dry run, read only: `SE_REAL=1 SE_PLAN_REPOS=mb-89/SE,mb-89/se-sandbox go test ./internal/io/forge -run TestPlanDryRunReal -v`.
-  Origin is the first repository of the list. A write in this test fails at once.
-- The real write has no runner. It needs the request `plan/publish` (F1) or one small runner the integrator chooses.
-- R2: `SE_REAL=1 SE_SANDBOX_REPO=mb-89/se-sandbox go test ./internal/io/forge -run TestRoundTripInSandbox`.
+- An agent: the tool `se_plan_publish`, with `GH_TOKEN` set for `se mcp`. First with no arguments (a dry run), then
+  `write: true`.
+- The read-only dry run from a shell, from `se/`: `SE_REAL=1 SE_PLAN_REPOS=mb-89/SE,mb-89/se-sandbox go test
+  ./internal/io/forge -run TestPlanDryRunReal -v`.
+- R2 in the sandbox: `SE_REAL=1 SE_SANDBOX_REPO=mb-89/se-sandbox go test ./internal/io/forge -run
+  TestRoundTripInSandbox`.
 
 ### Dry run on the real repositories
 
@@ -226,8 +241,10 @@ match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to on
 
 ### Differences from the design input
 
-- **D1, the tool:** not in the Work queue manifest. The MCP tests (RG1.3 M2, M8) refuse a tool whose request
-  the wiring does not have. T16 now checks that no shell or session command exists, and that any later entry is a tool only.
+- **D1, the tool:** in the Work queue manifest (MSG1.6). `se mcp` answers it until the Work queue module runs in
+  the hub (DEC-U46). T16 checks that it is a tool only, with no shell or session command.
+- **D2, `plan.repos`:** read from `se.yaml` at each ask, not through the settings element. The Work queue module
+  reads it through the settings when it takes over.
 - **D4, the door's folder:** `se/internal/io/forge/`, not `github/`, by DEC-U67. The design rows above use the new path.
 - **D5, the marker:** it is the first line of the body, before the versions list. A front matter at the top would push
   the versions list down, and DEC-U51 puts the list at the top.
@@ -237,16 +254,28 @@ match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to on
 - **D9:** the list after the creates is done, but a lag beyond 10 tries does not stop the run. The links use the
   ids from the create answers.
 - **Card body:** the one-off script's format with a heading "For the person" (CP1 D6), without the generated-by footer.
-- **Repository from the remote:** read through `Remotes()` of the version-control port; `plan.repos` is a field of
-  `Options` until the Work queue module reads the setting.
 
 ### Findings for later packages
 
-- **F1, blocker, for the contract owner:** add `plan/publish` to `contracts.cue` (asks `request`, answers `answer`;
-  the agent calls it, `work` answers it), and the copies in `se/internal/hub/contracts/`. Then add the manifest
-  entry: `plan publish`, `places: tool` only, inputs `write` (bool, default false), `iter`, `cut`, and the parameter `plan.repos`.
-- **F6, for the Work queue module (DEC-U46):** `issues.Publish(deps, args, repos)` is the handler; the module gives it
-  the files and Git ports, the clock door, `forge.New(env, clock.Now)` and the setting `plan.repos`.
+- **F6, for the Work queue module (DEC-U46):** it takes over `se/internal/app/work.go`. It serves `plan/publish`
+  with `issues.Publisher`, and reads `plan.repos` through the settings. Then that file goes.
 - **F7, for AT1.5:** the door imports `se/internal/issues` for its types. If doors must import only `se/internal/io`
   and `msg`, the types move into `se/internal/io`.
-- **F2 to F5** stay as above.
+- **F8, for the hub:** each `se mcp` answers `plan/publish`. With two sessions, two answer it, and the hub gives an
+  ask to one. Two runs at the same time are safe only through the markers (D5, D12).
+- **F2 to F5** stay as under "Open". F1 is closed: MSG1.6 added `plan/publish`.
+
+### Changes after send-back
+
+- The person's note: "is it done then? also the title is unclear. i feel like if its a blocker, i cant bless."
+- The first line of the output now says "Done", what is left, and who owns it. No blocker stays.
+- The agent tool is connected: `se mcp` answers `plan/publish` (`se/internal/app/work.go`), with tests W1 to W3.
+  They use a fake forge only; no write went to GitHub.
+- A new title is proposed: "Package issues from the plan".
+- The heading is now "Design output" (DEC-U80). "How to run it now" lost its runner gap.
+
+### Time
+
+- **Work:** 35 minutes: the connection, its three tests, and the new design output.
+- **Overhead:** 15 minutes: reading in, merging the base, the full checks, the report.
+- **Lost:** 0 minutes.
