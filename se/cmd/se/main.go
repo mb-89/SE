@@ -24,6 +24,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/internal/tools"
 )
 
@@ -105,6 +106,13 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		c, err := hub.Embedded()
 		if err != nil {
 			return nil, err
+		}
+		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
+		// any error stops the start (MOD1.2)
+		if b, err := (files.Real{Root: top}).Read(settings.ProjectFile); err == nil {
+			if c, err = c.ForProject(b); err != nil {
+				return nil, err
+			}
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			return hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})

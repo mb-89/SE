@@ -1,17 +1,16 @@
 package msg
 
-// The wiring loader (MSG1 D1). Each instance names its ports locally in ports.yaml; wiring.yaml binds each port to
-// standard names of contracts.json. The start refuses bad wiring: an unbound port, a type mismatch, two writers or
-// two responders on one name. The checks are those of ch6/i2/contracts63.py; the shape, every fault at once, is
+// The wiring (MSG1 D1, MOD1.2). Each module names its ports locally in its module.yaml, each with its standard
+// names of the catalog; the resolver (se/internal/resolve) builds the declarations. The start refuses bad wiring: a
+// port with no name, a type mismatch, two writers or two responders on one name, a needed name with none. The checks are those of ch6/i2/contracts63.py; the shape, every fault at once, is
 // quackitect's (src/q/wiring.go).
 
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // FaultKind is the kind of a fault of the wiring. A test checks the kind, not the words.
@@ -62,7 +61,7 @@ func (r *WiringRefused) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// Name is a standard name of contracts.json. A value carries Type; a request asks Type and answers Answers.
+// Name is a standard name of the catalog. A value carries Type; a request asks Type and answers Answers.
 type Name struct {
 	Kind    string
 	Type    string
@@ -105,7 +104,7 @@ type PortRef struct{ Instance, Port string }
 
 func (p PortRef) String() string { return p.Instance + "." + p.Port }
 
-// Port is a port of ports.yaml. Type is the type an out or in port carries, or the type a request asks; Answers is
+// Port is a port of a module (module.yaml). Type is the type an out or in port carries, or the type a request asks; Answers is
 // the type a request answers. Relies are the fields of the value a reader relies on.
 type Port struct {
 	Dir     Dir
@@ -123,8 +122,18 @@ type Wiring struct {
 	followers map[string][]PortRef
 }
 
-// Instances gives the loaded instances in the order of wiring.yaml.
+// Instances gives the loaded instances in the order of their declarations.
 func (w *Wiring) Instances() []string { return append([]string(nil), w.instances...) }
+
+// Ports gives every port of the loaded instances, sorted.
+func (w *Wiring) Ports() []PortRef {
+	out := make([]PortRef, 0, len(w.ports))
+	for p := range w.ports {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	return out
+}
 
 // Port gives a port of a loaded instance.
 func (w *Wiring) Port(p PortRef) (Port, bool) { x, ok := w.ports[p]; return x, ok }
@@ -135,7 +144,7 @@ func (w *Wiring) NamesOf(p PortRef) []string { return append([]string(nil), w.na
 // Lead gives the one writer of a value or the one responder of a request.
 func (w *Wiring) Lead(name string) (PortRef, bool) { p, ok := w.lead[name]; return p, ok }
 
-// Readers gives the readers of a value, in the order of wiring.yaml: those of the name, then those of its family,
+// Readers gives the readers of a value, in the order of the declarations: those of the name, then those of its family,
 // which read each member (MOD1 D13). For a request it gives its callers.
 func (w *Wiring) Readers(name string) []PortRef {
 	out := w.Followers(name)
@@ -157,109 +166,75 @@ func (w *Wiring) Members(family string) []string {
 	return out
 }
 
-// Followers gives the readers of a value or the callers of a request, in the order of wiring.yaml.
+// Followers gives the readers of a value or the callers of a request, in the order of the declarations.
 func (w *Wiring) Followers(name string) []PortRef {
 	return append([]PortRef(nil), w.followers[name]...)
 }
 
-// LoadWiring binds the ports of ports.yaml to the names by wiring.yaml. It loads only the instances that
-// wiring.yaml lists. On any fault it gives a *WiringRefused with every fault and no wiring.
-func LoadWiring(portsYAML, wiringYAML []byte, names Names) (*Wiring, error) {
+// Decl declares an instance: its ports, each with the standard names it binds (MOD1.2). The resolver builds the
+// declarations from the modules' module.yaml and se.yaml.
+type Decl struct {
+	Instance string
+	Ports    []PortDecl
+}
+
+// PortDecl declares one port: its local name, its spec ("out <type>", "in <type>", "answer <asks> <answers>",
+// "call <asks> <answers>"), the fields a reader relies on, its names and whether it may have no writer.
+type PortDecl struct {
+	Name     string
+	Spec     string
+	Relies   []string
+	Names    []string
+	Optional bool
+}
+
+// BuildWiring binds the declared ports to the names. On any fault it gives a *WiringRefused with every fault and
+// no wiring.
+func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	var faults []Fault
 	fault := func(k FaultKind, at, cause, want, remedy string) {
 		faults = append(faults, Fault{Kind: k, At: at, Refusal: Refusal{Cause: cause, Expectation: want, Remedy: remedy}})
 	}
-
-	var portsDoc map[string]struct {
-		Ports map[string]yaml.Node `yaml:"ports"`
-	}
-	if err := yaml.Unmarshal(portsYAML, &portsDoc); err != nil {
-		return nil, fmt.Errorf("ports.yaml: %w", err)
-	}
-	var wiringDoc struct {
-		Instances []string  `yaml:"instances"`
-		Wires     yaml.Node `yaml:"wires"`
-	}
-	if err := yaml.Unmarshal(wiringYAML, &wiringDoc); err != nil {
-		return nil, fmt.Errorf("wiring.yaml: %w", err)
-	}
-
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}
-
-	// ports of the loaded instances
+	optional := map[PortRef]bool{}
 	loaded := map[string]bool{}
-	for _, inst := range wiringDoc.Instances {
-		if loaded[inst] {
-			fault(NoSuch, inst, "the instance is listed twice", "each instance once in wiring.yaml", "remove the second entry")
+	for _, d := range decls {
+		if loaded[d.Instance] {
+			fault(NoSuch, d.Instance, "the instance is declared twice", "each module once", "remove the second module")
 			continue
 		}
-		loaded[inst] = true
-		w.instances = append(w.instances, inst)
-		d, ok := portsDoc[inst]
-		if !ok || inst == "outside" {
-			fault(NoSuch, inst, "the instance has no ports", "an instance of wiring.yaml is an instance of ports.yaml",
-				"add its ports to ports.yaml or remove it from the instances")
-			continue
-		}
-		for _, port := range sortedKeys(d.Ports) {
-			node := d.Ports[port]
-			ref := PortRef{inst, port}
-			p, cause := parsePort(&node)
+		loaded[d.Instance] = true
+		w.instances = append(w.instances, d.Instance)
+		for _, pd := range d.Ports {
+			ref := PortRef{d.Instance, pd.Name}
+			key := ref.String()
+			p, cause := ParsePort(pd.Spec, pd.Relies)
 			if cause != "" {
-				fault(BadPort, ref.String(), cause, "\"out <type>\", \"in <type>\", \"answer <asks> <answers>\" or \"call <asks> <answers>\", with types of msg",
-					"correct the port in ports.yaml")
+				fault(BadPort, key, cause, "\"out <type>\", \"in <type>\", \"answer <asks> <answers>\" or \"call <asks> <answers>\", with types of msg",
+					"correct the port in the module's module.yaml")
 				continue
 			}
 			w.ports[ref] = p
-		}
-	}
-
-	// wires, in the order of the file
-	bound := map[PortRef]bool{}
-	if wiringDoc.Wires.Kind != yaml.MappingNode && wiringDoc.Wires.Kind != 0 {
-		return nil, fmt.Errorf("wiring.yaml: wires is not a mapping")
-	}
-	seen := map[string]bool{}
-	for i := 0; i+1 < len(wiringDoc.Wires.Content); i += 2 {
-		key, val := wiringDoc.Wires.Content[i].Value, wiringDoc.Wires.Content[i+1]
-		if seen[key] {
-			return nil, fmt.Errorf("wiring.yaml line %d: the wire %s is bound twice", wiringDoc.Wires.Content[i].Line, key)
-		}
-		seen[key] = true
-		inst, port, _ := strings.Cut(key, ".")
-		ref := PortRef{inst, port}
-		p, ok := w.ports[ref]
-		if !ok {
-			cause := "no such port"
-			if !loaded[inst] {
-				cause = "the instance " + inst + " is not loaded"
-			}
-			fault(NoSuch, key, cause, "a wire binds a port of a loaded instance", "correct or remove the wire in wiring.yaml")
-			continue
-		}
-		bound[ref] = true
-		var targets []string
-		list := val.Kind == yaml.SequenceNode
-		if err := val.Decode(&targets); err != nil {
-			var one string
-			if err := val.Decode(&one); err != nil {
-				fault(NoSuch, key, "the wire names no name", "a name or a list of names", "correct the wire in wiring.yaml")
+			optional[ref] = pd.Optional
+			if len(pd.Names) == 0 {
+				fault(Unbound, key, "the port names no standard name", "every port names its standard name",
+					"give the port a name in its module.yaml")
 				continue
 			}
-			targets = []string{one}
-		}
-		if list && p.Dir == DirOut {
-			fault(Mismatch, key, "an out port is bound to a list", "an out port writes one name", "bind it to one name")
-		}
-		for _, n := range targets {
-			if checkWire(key, n, p, names, fault) {
+			if len(pd.Names) > 1 && p.Dir != DirIn {
+				fault(Mismatch, key, "a "+string(p.Dir)+" port names more than one name", "only a reader reads more than one name", "give it one name")
+			}
+			for _, n := range pd.Names {
+				if !checkWire(key, n, p, names, fault) {
+					continue
+				}
 				w.names[ref] = append(w.names[ref], n)
 				if p.Dir == DirOut || p.Dir == DirAnswer {
 					if prev, twice := w.lead[n]; twice {
 						what := map[Dir]string{DirOut: "writers", DirAnswer: "responders"}[p.Dir]
 						fault(NotOneLead, n, fmt.Sprintf("two %s: %s and %s", what, prev, ref),
-							"a value has one writer; a request has one responder", "bind only one of them to "+n)
+							"a value has one writer; a request has one responder", "remove one module from components, or move one port with connect:")
 						continue
 					}
 					w.lead[n] = ref
@@ -269,35 +244,30 @@ func LoadWiring(portsYAML, wiringYAML []byte, names Names) (*Wiring, error) {
 			}
 		}
 	}
-
-	// unbound ports
-	var unbound []PortRef
-	for ref := range w.ports {
-		if !bound[ref] {
-			unbound = append(unbound, ref)
-		}
-	}
-	sort.Slice(unbound, func(i, j int) bool { return unbound[i].String() < unbound[j].String() })
-	for _, ref := range unbound {
-		fault(Unbound, ref.String(), "the port is not bound", "every port of a loaded instance has a wire",
-			"bind it in wiring.yaml, or remove the port")
-	}
-
-	// a reader or a caller with no writer or responder
+	// a needed name with no writer or responder: a follower that is not optional
 	var lone []string
-	for n := range w.followers {
-		if _, ok := w.lead[n]; !ok && !IsFamily(n) { // a family's writers are its members: none is no fault
+	for n, fs := range w.followers {
+		if _, ok := w.lead[n]; ok || IsFamily(n) { // a family's writers are its members: none is no fault
+			continue
+		}
+		if slices.ContainsFunc(fs, func(r PortRef) bool { return !optional[r] }) {
 			lone = append(lone, n)
 		}
 	}
 	sort.Strings(lone)
 	for _, n := range lone {
-		what := map[string]string{KindValue: "writer", KindRequest: "responder"}[names[n].Kind]
-		fault(NotOneLead, n, fmt.Sprintf("no %s; %s need it", what, refs(w.followers[n])),
+		spec, _ := names.Of(n)
+		what := map[string]string{KindValue: "writer", KindRequest: "responder"}[spec.Kind]
+		var need []PortRef
+		for _, r := range w.followers[n] {
+			if !optional[r] {
+				need = append(need, r)
+			}
+		}
+		fault(NotOneLead, n, fmt.Sprintf("no %s; %s need it", what, refs(need)),
 			"a value has one writer; a request has one responder",
-			"load the instance that "+map[string]string{KindValue: "writes", KindRequest: "answers"}[names[n].Kind]+" "+n+", or unbind its readers")
+			"add the module that "+map[string]string{KindValue: "writes", KindRequest: "answers"}[spec.Kind]+" "+n+" to components, or make the ports optional")
 	}
-
 	if len(faults) > 0 {
 		return nil, &WiringRefused{Faults: faults}
 	}
@@ -314,7 +284,7 @@ func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string,
 		return false
 	}
 	if !ok {
-		fault(NoSuch, key, "no such name "+n, "a standard name of contracts.json", "correct the name in wiring.yaml")
+		fault(NoSuch, key, "no such name "+n, "a standard name of the catalog", "correct the port's name in its module.yaml, or its connect: in se.yaml")
 		return false
 	}
 	value := p.Dir == DirOut || p.Dir == DirIn
@@ -325,31 +295,17 @@ func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string,
 	}
 	if p.Type != spec.Type {
 		fault(Mismatch, key, fmt.Sprintf("the port carries %s; %s carries %s", p.Type, n, spec.Type),
-			"the port's type equals the name's type", "correct the port in ports.yaml or the wire in wiring.yaml")
+			"the port's type equals the name's type", "correct the port in its module.yaml, or its connect: in se.yaml")
 	}
 	if spec.Kind == KindRequest && p.Answers != spec.Answers {
 		fault(Mismatch, key, fmt.Sprintf("the port answers %s; %s answers %s", p.Answers, n, spec.Answers),
-			"the port's answer type equals the name's answer type", "correct the port in ports.yaml or the wire in wiring.yaml")
+			"the port's answer type equals the name's answer type", "correct the port in its module.yaml, or its connect: in se.yaml")
 	}
 	return true
 }
 
-// parsePort reads a port spec: a string, or a mapping {port: <spec>, relies: [fields]}. It gives a cause on a fault.
-func parsePort(node *yaml.Node) (Port, string) {
-	var spec string
-	var relies []string
-	if node.Kind == yaml.MappingNode {
-		var m struct {
-			Port   string   `yaml:"port"`
-			Relies []string `yaml:"relies"`
-		}
-		if err := node.Decode(&m); err != nil {
-			return Port{}, "the port is not a spec: " + err.Error()
-		}
-		spec, relies = m.Port, m.Relies
-	} else if err := node.Decode(&spec); err != nil {
-		return Port{}, "the port is not a spec: " + err.Error()
-	}
+// ParsePort reads a port spec and the fields a reader relies on. It gives a cause on a fault.
+func ParsePort(spec string, relies []string) (Port, string) {
 	f := strings.Fields(spec)
 	var p Port
 	switch {

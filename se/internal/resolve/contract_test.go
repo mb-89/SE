@@ -62,11 +62,19 @@ func invariant(t *testing.T, items []*msg.Item) {
 func TestWritesExampleSeH(t *testing.T) {
 	items := builtinValue(t)
 	invariant(t, items)
+	with := 0
 	for _, it := range items {
-		// then: [string]: fields: commands: [_, ...]
-		if cmds, _ := it.Fields["commands"].([]any); len(cmds) == 0 {
-			t.Errorf("%s declares no command; se -h needs one", it.Path)
+		// then: [string]: fields: commands: [_, ...]. MOD1.2: a module may declare only its ports.
+		cmds, _ := it.Fields["commands"].([]any)
+		ports, _ := it.Fields["ports"].(map[string]any)
+		if len(cmds) > 0 {
+			with++
+		} else if len(ports) == 0 {
+			t.Errorf("%s declares no command and no port", it.Path)
 		}
+	}
+	if with < 9 {
+		t.Errorf("%d modules declare commands; se -h needs those of the nine elements with commands", with)
 	}
 }
 

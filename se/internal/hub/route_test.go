@@ -3,7 +3,6 @@ package hub
 import (
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 )
 
 // openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, and closes it at the end.
@@ -455,17 +455,15 @@ func TestWorkspace(t *testing.T) {
 	}
 }
 
-// The embedded wiring files are the source (MOD1.4 P1); the chapter 6 copies are the record of chapter 6.
-func TestEmbeddedContractsEqual(t *testing.T) {
-	e := embedded(t)
-	for name, got := range map[string][]byte{"ports.yaml": e.Ports, "wiring.yaml": e.Wiring} {
-		want, err := os.ReadFile(filepath.Join("contracts", name))
-		if err != nil {
-			t.Fatal(err)
+// T10 of MOD1.2: the wiring files are gone; the plan of the modules is the wiring.
+func TestNoWiringFiles(t *testing.T) {
+	for _, f := range []string{"contracts/ports.yaml", "contracts/wiring.yaml"} {
+		if _, err := os.Stat(f); err == nil {
+			t.Errorf("internal/hub/%s still exists; want the ports in each module's module.yaml", f)
 		}
-		if len(got) == 0 || string(got) != string(want) {
-			t.Errorf("the embedded %s differs from internal/hub/contracts/%s", name, name)
-		}
+	}
+	if embedded(t).Wiring == nil {
+		t.Error("the embedded contracts have no wiring")
 	}
 }
 
@@ -473,28 +471,20 @@ func TestEmbeddedContractsEqual(t *testing.T) {
 // not bind the family itself.
 func TestOpenRefusesABadMember(t *testing.T) {
 	for _, bad := range []string{"findings/x y", "findings/*"} {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		c := embedded(t)
-		c.Wiring = []byte(strings.Replace(string(c.Wiring), "checks.findings: findings/checks", "checks.findings: "+bad, 1))
-		_, err := Open(f, f.clock, "ws-one", c, Options{})
-		var w *msg.WiringRefused
-		if !errors.As(err, &w) || !strings.Contains(err.Error(), "checks.findings") {
-			t.Errorf("a writer bound to %q: %v; want a *msg.WiringRefused that names checks.findings", bad, err)
+		_, err := embedded(t).ForProject([]byte("components:\n  se:\n    connect:\n      checks.findings: \"" + bad + "\"\n"))
+		var r *resolve.Refused
+		if !errors.As(err, &r) || !strings.Contains(err.Error(), "checks.findings") {
+			t.Errorf("a writer bound to %q: %v; want a *resolve.Refused that names checks.findings", bad, err)
 		}
 	}
 }
 
+// MOD1.2: a project whose wiring is refused gets no contracts, so no bus opens and no hub starts.
 func TestOpenRefusesBadWiring(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	c := embedded(t)
-	c.Wiring = []byte(strings.Replace(string(c.Wiring), "  process.guard: guard/check\n", "", 1))
-	_, err := Open(f, f.clock, "ws-one", c, Options{})
-	var w *msg.WiringRefused
-	if !errors.As(err, &w) {
-		t.Fatalf("Open with an unbound port: %v; want a *msg.WiringRefused", err)
-	}
-	if f.Spawns() != 0 {
-		t.Errorf("a refused wiring started %d hubs", f.Spawns())
+	_, err := embedded(t).ForProject([]byte("components:\n  se:\n    connect:\n      process.guard: guard/nothing\n"))
+	var r *resolve.Refused
+	if !errors.As(err, &r) || r.Errors[0].ID != resolve.IDNameUnknown {
+		t.Fatalf("a port moved to an unknown name: %v; want a *resolve.Refused with %s", err, resolve.IDNameUnknown)
 	}
 }
 
@@ -626,5 +616,58 @@ func TestReceiverRefusesABadMessage(t *testing.T) {
 	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "msg.rule.text") ||
 		!strings.Contains(string(raw), `\"tool\"`) {
 		t.Errorf("an ask with an empty tool: %s", raw)
+	}
+}
+
+// spyConn records the subjects a bus sends requests and messages to.
+type spyConn struct {
+	Conn
+	mu   sync.Mutex
+	sent []string
+}
+
+func (s *spyConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	s.mu.Lock()
+	s.sent = append(s.sent, subject)
+	s.mu.Unlock()
+	return s.Conn.Request(subject, data, timeout)
+}
+
+func (s *spyConn) Publish(subject string, data []byte) error {
+	s.mu.Lock()
+	s.sent = append(s.sent, subject)
+	s.mu.Unlock()
+	return s.Conn.Publish(subject, data)
+}
+
+// T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
+// name's own subject.
+func TestNoLookup(t *testing.T) {
+	c := embedded(t)
+	spy := &spyConn{Conn: NewStatic(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))).Conn()}
+	b, err := NewBus(spy, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+		return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if _, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	spy.mu.Lock()
+	defer spy.mu.Unlock()
+	want, _ := Subject("ws-one", "guard/check")
+	for _, s := range spy.sent {
+		if s != want {
+			t.Errorf("the bus sent to %s; want only %s", s, want)
+		}
+	}
+	if len(spy.sent) == 0 {
+		t.Error("the call sent nothing")
 	}
 }

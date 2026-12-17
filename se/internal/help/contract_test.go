@@ -11,7 +11,7 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
-// instance is the instance of wiring.yaml that this package is.
+// instance is the module of the wiring that this package is.
 const instance = "help"
 
 // given is the fixture that every example of help/ask gives as registry/manifests.

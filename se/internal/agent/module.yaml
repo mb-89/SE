@@ -1,0 +1,43 @@
+# The manifest of the element Agent binding (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: agent
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Agent binding"
+note: "the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element"
+io: ["harness"]
+proof: ["typed command"]
+outside:
+  harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools"}
+ports:
+  events: {port: out session, name: session/events}
+  settings: {port: in settings, name: settings/effective}
+  manifests: {port: in item, name: registry/manifests}
+  step: {port: in step, name: steps/resolved}
+  findings: {port: in finding, name: "findings/*"}
+  status: {port: in state, name: work/state}
+  release: {port: in state, name: release/status}
+  install: {port: in item, name: install/record}
+  notes: {port: in note, name: notes/open}
+  advice: {port: in answer, name: benchmark/advice}
+  start: {port: answer request session, name: session/start}
+  ask: {port: answer request answer, name: person/ask}
+  notes-artifact: {port: answer note note, name: notes/artifact}
+  guard: {port: call action verdict, name: guard/check}
+  next: {port: call request answer, name: next/get}
+  cfg-get: {port: call request settings, name: cfg/get}
+  cfg-set: {port: call request settings, name: cfg/set}
+  help: {port: call request answer, name: help/ask}
+  new: {port: call request answer, name: project/new}
+  note: {port: call request answer, name: notes/add}
+  notes-list: {port: call request note, name: notes/list}
+  retro: {port: call request answer, name: retro/run}
+  accept: {port: call request answer, name: retro/accept}
+  release-start: {port: call request answer, name: release/start}
+  benchmark: {port: call request answer, name: benchmark/run}
+  history: {port: call request answer, name: benchmark/history}
+  push: {port: call request verdict, name: push/package}
+  publish: {port: call request answer, name: plan/publish}
+  cockpit: {port: call request answer, name: pages/open}
+  snapshot: {port: call request answer, name: pages/snapshot}
+  log: {port: call log answer, name: log/append}

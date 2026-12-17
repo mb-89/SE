@@ -3,12 +3,14 @@ package contracts
 import (
 	"bytes"
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
 // repo is the repository, from se/tests/contracts.
@@ -43,6 +45,8 @@ func TestListEqualsContracts63(t *testing.T) {
 	}
 	want = without(want, func(inst, name string) bool { return readers[inst] && msg.Family(name) == "findings/*" })
 	got = without(got, func(inst, name string) bool { return name == "findings/*" })
+	// MOD1.2: the instances come in the order of the modules, not of wiring.yaml: compare them in one order
+	want, got = byInstance(want), byInstance(got)
 	wl, gl := strings.Split(want, "\n"), strings.Split(got, "\n")
 	bad := 0
 	for i := 0; i < len(wl) || i < len(gl); i++ {
@@ -69,6 +73,20 @@ func TestListEqualsContracts63(t *testing.T) {
 	if n < 500 {
 		t.Errorf("%d contract test cases; contracts.md counts 558", n)
 	}
+}
+
+// byInstance gives the list md with its instance blocks sorted by the instance's name.
+func byInstance(md string) string {
+	head, rest, _ := strings.Cut(md, "\n### ")
+	blocks := strings.Split("### "+rest, "\n### ")
+	for i := 1; i < len(blocks); i++ {
+		blocks[i] = "### " + blocks[i]
+	}
+	for i, b := range blocks {
+		blocks[i] = strings.TrimRight(b, "\n")
+	}
+	sort.Strings(blocks)
+	return head + "\n" + strings.Join(blocks, "\n") + "\n"
 }
 
 // without gives the list md without the cases of the names drop selects. An instance that loses cases loses the
@@ -158,27 +176,17 @@ const seedJSON = `{
  "requests": {}
 }`
 
-const seedWiring = `instances: [items, pages]
-wires:
-  items.out: item/changed
-  pages.in: item/changed
-`
-
-func seedPorts(relies string) string {
-	return `items:
-  element: Items
-  ports:
-    out: out finding
-pages:
-  element: Pages
-  ports:
-    in: {port: in finding, relies: [` + relies + `]}
-`
+// seedModules are the two modules of the seed: items writes item/changed; pages reads it and relies on fields.
+func seedModules(relies string) []contract.File {
+	return []contract.File{
+		{Name: "se/internal/items/module.yaml", Src: "template: manifest/1\nelement: items\ntitle: Items\nports:\n  out: {port: out finding, name: item/changed}\n"},
+		{Name: "se/internal/pages/module.yaml", Src: "template: manifest/1\nelement: pages\ntitle: Pages\nports:\n  in: {port: in finding, name: item/changed, relies: [" + relies + "]}\n"},
+	}
 }
 
 func seed(t *testing.T, relies string) Source {
 	t.Helper()
-	s, err := Parse([]byte(seedJSON), []byte(seedPorts(relies)), []byte(seedWiring))
+	s, err := Parse([]byte(seedJSON), seedModules(relies))
 	if err != nil {
 		t.Fatal(err)
 	}

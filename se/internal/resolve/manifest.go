@@ -47,9 +47,50 @@ type Manifest struct {
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
 	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
+	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
+	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
+	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
+	IO      []string           `yaml:"io,omitempty" json:"io,omitempty"`
+	Proof   []string           `yaml:"proof,omitempty" json:"proof,omitempty"`
+	Outside map[string]Outside `yaml:"outside,omitempty" json:"outside,omitempty"`
+	Ports   map[string]Port    `yaml:"ports,omitempty" json:"ports,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
+}
+
+// Outside is an outside thing the module touches (AT1.5): what it is, and the other modules that only read it.
+type Outside struct {
+	What    string   `yaml:"what" json:"what"`
+	Readers []string `yaml:"readers,omitempty" json:"readers,omitempty"`
+}
+
+// Port is one port of the module: its spec, its standard names (a reader may read more than one), the fields a
+// reader relies on, and whether it may have no writer or responder (MOD1 D5).
+type Port struct {
+	Port     string   `yaml:"port" json:"port"`
+	Name     Names    `yaml:"name" json:"name"`
+	Relies   []string `yaml:"relies,omitempty" json:"relies,omitempty"`
+	Optional bool     `yaml:"optional,omitempty" json:"optional,omitempty"`
+}
+
+// Names are a port's standard names: one name, or a list of them.
+type Names []string
+
+// UnmarshalYAML reads one name or a list.
+func (n *Names) UnmarshalYAML(v *yaml.Node) error {
+	if v.Kind == yaml.SequenceNode {
+		var l []string
+		err := v.Decode(&l)
+		*n = l
+		return err
+	}
+	var one string
+	if err := v.Decode(&one); err != nil {
+		return err
+	}
+	*n = Names{one}
+	return nil
 }
 
 // Command is one command: the words after `se`, its purpose (C5) and what it does in each place it declares.
@@ -141,7 +182,7 @@ func Builtin() (fs.FS, string) { return se.Modules(), "se" }
 // Files gives the manifest files in fsys, sorted: each *.yaml at the top and each module.yaml of an element folder.
 func Files(fsys fs.FS) []string {
 	var names []string
-	for _, p := range []string{"*.yaml", "*/*/module.yaml"} {
+	for _, p := range []string{"*.yaml", "*/*/module.yaml", "*/*/*/module.yaml"} {
 		m, _ := fs.Glob(fsys, p) // the patterns are valid, so Glob cannot fail
 		names = append(names, m...)
 	}
@@ -276,7 +317,18 @@ func (m *Manifest) check(p *problems) {
 	if m.Template != Template {
 		p.add("template", fmt.Sprintf("%q is not %s", m.Template, Template), "write template: "+Template)
 	}
-	p.pattern("element", m.Element, idPattern, "an instance ID of ports.yaml or a component's name (a-z, 0-9, -)")
+	p.pattern("element", m.Element, idPattern, "a module's name (a-z, 0-9, -)")
+	for _, name := range slices.Sorted(maps.Keys(m.Ports)) {
+		pt := m.Ports[name]
+		f := "ports." + name
+		p.pattern(f, name, idPattern, "a port's local name (a-z, 0-9, -)")
+		if _, cause := msg.ParsePort(pt.Port, pt.Relies); cause != "" {
+			p.add(f+".port", cause, `write "out <type>", "in <type>", "answer <asks> <answers>" or "call <asks> <answers>"`)
+		}
+		if len(pt.Name) == 0 {
+			p.add(f+".name", "is missing", "give the port its standard name of the catalog")
+		}
+	}
 	seen := map[string]bool{}
 	for i, c := range m.Commands {
 		f := fmt.Sprintf("commands[%d]", i)

@@ -1,0 +1,14 @@
+# The manifest of the element Version control (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: vc
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Version control"
+io: ["vcs", "forge"]
+outside:
+  vcs: {what: "version control, Git today: in SE's process where it can, else one Git process (Q21, DEC-U67)"}
+ports:
+  read: {port: answer request item, name: vc/read}
+  write: {port: answer request answer, name: vc/write}
+  issues: {port: answer request item, name: host/issues}
+  log: {port: call log answer, name: log/append}

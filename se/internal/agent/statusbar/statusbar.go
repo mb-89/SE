@@ -18,7 +18,7 @@ import (
 	"se/internal/msg"
 )
 
-// Instance is the element instance of the band in wiring.yaml.
+// Instance is the element instance of the band in the wiring.
 const Instance = "agent"
 
 // Owner is the element that writes the feed (files.Default).

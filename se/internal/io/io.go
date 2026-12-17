@@ -465,7 +465,7 @@ func WingetID(pkg string) string {
 }
 
 // Hub is the machine's hub door (HUB1 D4). It opens the port of an element instance, by the instance's name in
-// wiring.yaml.
+// the wiring.
 type Hub interface {
 	Port(instance string) (HubPort, error)
 	// Close ends the connection to the hub. The values this process writes are then no longer read.

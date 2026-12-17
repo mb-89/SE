@@ -1,7 +1,7 @@
 package hub
 
-// The message port of HUB1 D4 (HUB1.2), built on Conn. An element instance opens its port by its name in
-// wiring.yaml; through it, it writes and reads values and answers and calls requests by standard name. A value lives
+// The message port of HUB1 D4 (HUB1.2), built on Conn. An element instance opens its port by its module name
+// (MOD1.2); through it, it writes and reads values and answers and calls requests by standard name. A value lives
 // in the workspace's bucket in the hub (HUB1.5): Write puts, Read gets, Watch watches. The bus seeds the bucket with
 // the defaults of contracts.cue, which a reader gets, marked not provided, until a writer writes. The hub stamps
 // each message.
@@ -9,7 +9,6 @@ package hub
 import (
 	"bytes"
 	"crypto/sha256"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -25,14 +24,12 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/resolve"
 )
 
-// The wiring files. They are the source (MOD1.4); ch6/i2/contracts/ keeps the record of chapter 6. The names and
-// their defaults come from the compiled catalog contracts.cue (msg/contract), not from a file.
+// The wiring comes from the resolver's plan (MOD1.2): each module's module.yaml and the project's se.yaml. The names
+// and their defaults come from the compiled catalog contracts.cue (msg/contract), not from a file.
 //
-//go:embed contracts/ports.yaml contracts/wiring.yaml
-var contractFiles embed.FS
-
 // ErrNoResponders is the error of Conn.Request when no subscriber answers the subject.
 var ErrNoResponders = errors.New("nats: no responders available for request")
 
@@ -52,23 +49,49 @@ const (
 	stampTime = "2006-01-02T15:04:05.000Z07:00"
 )
 
-// Contracts are what the wiring is loaded from: the compiled contracts.cue, which gives the names and their
-// defaults and checks every message the bus receives, and the files ports.yaml and wiring.yaml.
+// Contracts are what a bus runs on: the compiled catalog, which gives the names and their defaults and checks every
+// message the bus receives, and the wiring of the resolver's plan (MOD1.2).
 type Contracts struct {
-	Checker       *contract.Checker
-	Ports, Wiring []byte
+	Checker *contract.Checker
+	Wiring  *msg.Wiring
+	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
 }
 
-// Embedded gives the contracts built into se. It compiles contracts.cue: every program of SE does, once, at start
-// (MSG1.4).
+// Embedded gives the contracts built into se: the catalog, and the plan of the built-in modules for a project with
+// no port changes. It compiles contracts.cue: every program of SE does, once, at start (MSG1.4).
 func Embedded() (Contracts, error) {
 	c, err := contract.New()
 	if err != nil {
 		return Contracts{}, err
 	}
-	read := func(n string) []byte { b, _ := contractFiles.ReadFile("contracts/" + n); return b }
-	return Contracts{Checker: c, Ports: read("ports.yaml"), Wiring: read("wiring.yaml")}, nil
+	return Contracts{Checker: c}.ForProject(nil)
 }
+
+// ForProject checks the built-in modules again for the project's se.yaml (components.se.connect) and gives the
+// contracts of its plan. On any error it gives a *resolve.Refused with every error, and no contracts (MOD1 D10).
+func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
+	names, err := c.Checker.Names()
+	if err != nil {
+		return Contracts{}, err
+	}
+	p, err := resolve.ReadProject(seYAML)
+	if err != nil {
+		return Contracts{}, err
+	}
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
+	if err != nil {
+		return Contracts{}, err
+	}
+	plan, errs := resolve.Check(p, names, ms)
+	if len(errs) > 0 {
+		return Contracts{}, &resolve.Refused{Errors: errs}
+	}
+	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info}, nil
+}
+
+// Plan gives the wiring of c.
+func (c Contracts) Plan() *msg.Wiring { return c.Wiring }
 
 // Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
 func Subject(workspace, name string) (string, error) {
@@ -186,9 +209,10 @@ func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, erro
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
-	if err != nil {
-		return nil, nil, nil, err
+	w := c.Wiring
+	if w == nil {
+		return nil, nil, nil, refusedID(IDNoContracts, "the bus has no wiring",
+			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	defaults := c.Checker.Defaults()
 	for _, f := range slices.Sorted(maps.Keys(defaults)) {
@@ -226,12 +250,12 @@ func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 // Close ends the bus's connection. The values it wrote stay in the hub (HUB1.5).
 func (b *Bus) Close() { b.conn.Close() }
 
-// Port gives the port of instance, an instance that wiring.yaml loads.
+// Port gives the port of instance, a module of the plan.
 func (b *Bus) Port(instance string) (sio.HubPort, error) {
 	if !slices.Contains(b.wiring.Instances(), instance) {
 		return nil, refused("no instance "+instance+" in the wiring",
-			"an element opens its port by its instance name in wiring.yaml: "+strings.Join(b.wiring.Instances(), ", "),
-			"use the instance name of the element, or add the instance to wiring.yaml")
+			"an element opens its port by its module name: "+strings.Join(b.wiring.Instances(), ", "),
+			"use the module name of the element, or add the module to the project")
 	}
 	return &port{b: b, instance: instance}, nil
 }
@@ -257,12 +281,12 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	if msg.IsFamily(name) {
 		if lead {
 			return n, "", refused(p.instance+" writes the family "+name, "a writer writes one member of a family",
-				"write the member of "+name+" that wiring.yaml binds to "+p.instance)
+				"write the member of "+name+" that its module.yaml binds to "+p.instance)
 		}
 		if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 			return n, "", refused(p.instance+" reads "+name+", but no port of "+p.instance+" is bound to it",
-				"an instance reads only the names its ports are bound to in wiring.yaml",
-				"bind a port of "+p.instance+" to "+name+" in wiring.yaml")
+				"an instance reads only the names its ports are bound to in its module.yaml",
+				"bind a port of "+p.instance+" to "+name+" in its module.yaml")
 		}
 		return n, "", nil // a family has no subject: its members have
 	}
@@ -275,8 +299,8 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		if l.Instance != p.instance {
 			what := map[string]string{msg.KindValue: "writes", msg.KindRequest: "answers"}[kind]
 			return n, "", refused(p.instance+" "+what+" "+name+", but the wiring names "+l.Instance,
-				"only "+l.Instance+" "+what+" "+name+" (wiring.yaml, one lead per name)",
-				"bind a port of "+p.instance+" to "+name+" in wiring.yaml in place of "+l.String())
+				"only "+l.Instance+" "+what+" "+name+" (one lead per name)",
+				"bind a port of "+p.instance+" to "+name+" in its module.yaml in place of "+l.String())
 		}
 		return n, subject, nil
 	}
@@ -286,8 +310,8 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
 		return n, "", refused(p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
-			"an instance "+what+" only the names its ports are bound to in wiring.yaml",
-			"bind a port of "+p.instance+" to "+name+" in wiring.yaml")
+			"an instance "+what+" only the names its ports are bound to in its module.yaml",
+			"bind a port of "+p.instance+" to "+name+" in its module.yaml")
 	}
 	return n, subject, nil
 }

@@ -20,7 +20,7 @@ import (
 	"se/internal/templates"
 )
 
-// SettingsName is the value of the effective settings that help reads (wiring.yaml, help.settings).
+// SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
 const SettingsName = settings.Name
 
 // label gives the one-word source label of a source of settings/effective.

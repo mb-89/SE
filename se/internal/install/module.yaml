@@ -1,0 +1,14 @@
+# The manifest of the element Installation (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: install
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Installation"
+note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
+io: ["installation"]
+outside:
+  installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process]}
+ports:
+  record: {port: out item, name: install/record}
+  findings: {port: out finding, name: findings/install}
+  vc-read: {port: call request item, name: vc/read}

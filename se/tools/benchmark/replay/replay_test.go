@@ -53,7 +53,7 @@ func recording(t *testing.T, log string) fstest.MapFS {
 // guard gives a guard/check responder that refuses each tool in refuse with the guard name g, and allows the rest.
 func guard(g string, refuse ...string) Responder {
 	return func(b *hub.Bus) (func(), error) {
-		p, err := b.Port("process") // the responder of guard/check in wiring.yaml
+		p, err := b.Port("process") // the responder of guard/check in the wiring
 		if err != nil {
 			return nil, err
 		}

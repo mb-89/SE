@@ -11,13 +11,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"gopkg.in/yaml.v3"
-
 	"se/internal/msg"
 	"se/internal/resolve"
 )
-
-const contractsDir = "../hub/contracts/" // the source of the wiring (MOD1.4 P1)
 
 // minimal is the smallest manifest that loads. The tests change it to break one rule at a time.
 const minimal = `template: manifest/1
@@ -257,16 +253,9 @@ func TestItemCarriesTheManifest(t *testing.T) {
 	}
 }
 
-// M6: each manifest names an element of ports.yaml and only requests of contracts.cue that list the command.
+// M6: each manifest names a module of the wiring and only requests of contracts.cue that list the command.
 func TestManifestsMatchContracts(t *testing.T) {
-	pb, err := os.ReadFile(contractsDir + "ports.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ports map[string]any
-	if err := yaml.Unmarshal(pb, &ports); err != nil {
-		t.Fatal(err)
-	}
+	instances := fakehub.Contracts(t).Wiring.Instances()
 	cb, err := fakehub.ContractsJSON(t), error(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -283,8 +272,8 @@ func TestManifestsMatchContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range ms {
-		if _, ok := ports[m.Element]; !ok || m.Element == "outside" {
-			t.Errorf("%s: element %q is no instance of ports.yaml", m.Path(), m.Element)
+		if !slices.Contains(instances, m.Element) {
+			t.Errorf("%s: element %q is no module of the wiring", m.Path(), m.Element)
 		}
 		for _, c := range m.Commands {
 			if c.Request == "" {

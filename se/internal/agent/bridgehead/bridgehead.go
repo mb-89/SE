@@ -24,7 +24,7 @@ import (
 	"se/internal/settings"
 )
 
-// Instance is the element instance of the client in wiring.yaml.
+// Instance is the element instance of the client in the wiring.
 const Instance = "agent"
 
 // Wait is how long a call waits for its answer (AB1 D2).

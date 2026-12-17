@@ -19,7 +19,7 @@ import (
 // owner is the element of the checks in the old element list (files.Default, settings).
 const owner = "E6 Checks"
 
-// Instance is the element instance of the checks in wiring.yaml: the one writer of findings/checks.
+// Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
 const Instance = "checks"
 
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings

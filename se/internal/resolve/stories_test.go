@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
-
 	"se/internal/resolve"
 )
 
@@ -256,17 +254,15 @@ func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	if err := json.Unmarshal(cb, &c); err != nil {
 		t.Fatal(err)
 	}
-	wb, err := os.ReadFile(contractsDir + "wiring.yaml")
-	if err != nil {
-		t.Fatal(err)
+	// the wires: each port of the plan with its one name (MOD1.2: the modules' ports, not wiring.yaml)
+	wires := map[string]any{}
+	w := fakehub.Contracts(t).Wiring
+	for _, p := range w.Ports() {
+		if ns := w.NamesOf(p); len(ns) == 1 {
+			wires[p.String()] = ns[0]
+		}
 	}
-	var w struct {
-		Wires map[string]any `yaml:"wires"`
-	}
-	if err := yaml.Unmarshal(wb, &w); err != nil {
-		t.Fatal(err)
-	}
-	return c.Requests, w.Wires
+	return c.Requests, wires
 }
 
 // S3: each command that contracts.cue lists for a request is declared, with that request.
