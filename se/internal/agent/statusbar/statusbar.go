@@ -91,8 +91,6 @@ func Render(state, record sio.Value) (Feed, error) {
 	}
 	if step, ok := s.Values["step"]; ok {
 		f.Step = fmt.Sprint(step)
-	} else if it, ok := s.Values["iteration"]; ok {
-		f.Step = fmt.Sprint("iteration ", it)
 	}
 	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
 		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")

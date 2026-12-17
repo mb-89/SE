@@ -59,10 +59,10 @@ func TestContractWritesSeStatus(t *testing.T) {
 	h.Given("work/packages", "package/three-waiting.yaml")
 	states := States{Open: []string{"3.2"}, OutOfDate: []string{"3.2"}, Green: []string{"3.1"},
 		Of: map[string]string{"3.1": Green, "3.2": OutOfDate}}
-	s := write(t, h, Writer{States: func() (States, error) { return states, nil }, Project: "brake-test-rig", Iteration: 2})
+	s := write(t, h, Writer{States: func() (States, error) { return states, nil }, Project: "brake-test-rig"})
 	got := values(t, s)
 	for k, want := range map[string]any{"Q": 3.0, "N": 2.0, "S": 4.0, "I": 2.0, "W": 1.0, "E": 0.0, "C": 0.0,
-		"project": "brake-test-rig", "iteration": 2.0, "step": "3.2"} {
+		"project": "brake-test-rig", "step": "3.2"} { // the example's iteration 2 is gone (WQ1.8): SE names no iteration
 		if got[k] != want {
 			t.Errorf("values.%s = %v, want %v", k, got[k], want)
 		}

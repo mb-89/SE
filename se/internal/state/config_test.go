@@ -387,12 +387,11 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 	}
 }
 
-// AB5.5: the project's name and iteration (WQ1.6) are no "project settings changed" line: the band and se status
-// show them. Another project setting still is.
+// AB5.5: the project's name (WQ1.6) is no "project settings changed" line: the band and se status show it.
 func TestStartLeavesOutTheProjectsName(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  iteration: 2\n"))
-	s := NewSchema(schema, map[string]any{"project.name": "", "project.iteration": 0})
+	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n"))
+	s := NewSchema(schema, map[string]any{"project.name": ""})
 	if a := Start(x, s, startEvent("startup")); a.Result != "" {
 		t.Errorf("got %q; want no text", a.Result)
 	}

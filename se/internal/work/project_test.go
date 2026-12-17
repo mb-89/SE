@@ -6,12 +6,10 @@ import (
 	"se/internal/msg"
 )
 
-// settings writes settings/effective with the project's name and iteration, as the settings element does.
-func (x *bus) settings(name string, iteration int) {
+// settings writes settings/effective with the project's name, as the settings element does.
+func (x *bus) settings(name string) {
 	x.t.Helper()
 	ms := []msg.Message{
-		&msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "project.iteration", Value: iteration,
-			Source: "project", By: "se"},
 		&msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "project.name", Value: name,
 			Source: "project", By: "se"},
 	}
@@ -30,18 +28,21 @@ func (x *bus) values() map[string]any {
 	return v.Messages[0].(*msg.State).Values
 }
 
-// WQ1.6 P1: in SE's own project, work/state names the project and its iteration from settings/effective, and
-// holds the step states.
+// WQ1.6 P1, WQ1.8: in SE's own project, work/state names the project from settings/effective, names no iteration,
+// and holds the step states.
 func TestWorkStateNamesTheProject(t *testing.T) {
 	r := newRig(t)
 	r.all()
 	x := newBus(t, r)
 	x.resolved()
-	x.settings("brake-test-rig", 2)
+	x.settings("brake-test-rig")
 	x.start()
 	v := x.values()
-	if v["project"] != "brake-test-rig" || v["iteration"] != float64(2) && v["iteration"] != 2 {
-		t.Errorf("work/state project %v, iteration %v; want brake-test-rig and 2 from settings/effective", v["project"], v["iteration"])
+	if v["project"] != "brake-test-rig" {
+		t.Errorf("work/state project %v; want brake-test-rig from settings/effective", v["project"])
+	}
+	if _, ok := v["iteration"]; ok {
+		t.Errorf("work/state iteration %v; want none (WQ1.8)", v["iteration"])
 	}
 	if _, ok := v["foreign"]; ok {
 		t.Errorf("work/state foreign %v in an SE project; want none", v["foreign"])
@@ -61,7 +62,7 @@ func TestProjectNameFollowsTheSettings(t *testing.T) {
 	if v := x.values(); v["project"] != nil {
 		t.Fatalf("project %v with no settings; want none", v["project"])
 	}
-	x.settings("se", 2)
+	x.settings("se")
 	if v := x.values(); v["project"] != "se" {
 		t.Errorf("project %v after settings/effective changed; want se", v["project"])
 	}
@@ -78,7 +79,7 @@ func TestForeignProjectDerivesNoStates(t *testing.T) {
 	x := newBus(t, r)
 	x.m.Folder = "their-repo"
 	x.resolved()
-	x.settings("ignored", 3)
+	x.settings("ignored")
 	calls := x.vcCalls
 	x.start()
 	v := x.values()

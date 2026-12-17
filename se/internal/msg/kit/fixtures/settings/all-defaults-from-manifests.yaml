@@ -163,12 +163,6 @@
   v: 1
   value: ~/.se/private.local
 - by: se
-  key: project.iteration
-  source: default
-  type: settings
-  v: 1
-  value: 0
-- by: se
   key: project.name
   source: default
   type: settings

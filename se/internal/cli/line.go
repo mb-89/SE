@@ -576,9 +576,9 @@ func summary(s *msg.State) string {
 	}
 	out := strings.Join(cs, " ")
 	var where []string
-	for _, k := range []string{"project", "iteration", "step"} {
+	for _, k := range []string{"project", "step"} { // no iteration: SE names versions (WQ1.8)
 		if x, ok := s.Values[k]; ok {
-			where = append(where, strings.TrimSpace(map[string]string{"project": "", "iteration": "iteration ", "step": "step "}[k]+fmt.Sprint(x)))
+			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
 	}
 	if len(where) > 0 {
