@@ -94,9 +94,9 @@ The table lists the packages that open a hub port. A package that opens none nee
 - `code:` in the `module.yaml` of the 17 modules with ports; Agent, Checks and Process list their extra folders.
 - `name.go` with `ModuleName` in each module's main package; two new main packages for it, `internal/pages` and
   `tools/benchmark`. (`Name` was taken: it names a standard value in several packages.)
-- 17 literals became `ModuleName`: the instance constants of bridgehead, statusbar, typed, mcp, findings, release,
+- 20 literals became `ModuleName`, all that T1 found: the instance constants of bridgehead, statusbar, typed, mcp, findings, release,
   testsel, cli, guard and the benchmark's run; the owner constants of statusbar, findings, testsel, learn and
-  settings; the ports of learn's retro and of testsel; the hub's own two.
+  settings; the ports of learn's retro and of testsel; the hub's own two; and the owner of the prose check.
 - Tests in `resolve`: T1 `TestNoModuleNamesAnother`, T2 `TestNameIsDeclared`, T3 `TestEachFolderOneModule`, and
   `TestScanFindsAPlantedName`.
 
