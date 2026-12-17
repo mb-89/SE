@@ -604,8 +604,7 @@ package msg
 	invariant: #State & {kind: "status", values: {
 		[ "Q" | "N" | "S" | "I" | "W" | "E" | "C"]: int & >=0 | "?"
 		Q: _, N: _, S: _, I: _, W: _, E: _, C: _
-		project?:   #Text
-		iteration?: int & >0
+		project?:   #Text // no iteration: SE names versions (WQ1.8)
 		step?:      #Text
 		foreign?:   #Text
 		out_of_date?: [...#Text]
@@ -621,7 +620,7 @@ package msg
 			"trace/current": #Fixture & {fixture: "trace/four-issues.yaml"}
 			"work/packages": #Fixture & {fixture: "package/three-waiting.yaml"}
 		}
-		then: values: {Q: 3, N: 2, S: 4, I: 2, W: 1, E: 0, C: 0, project: "brake-test-rig", iteration: 2, step: "3.2"}
+		then: values: {Q: 3, N: 2, S: 4, I: 2, W: 1, E: 0, C: 0, project: "brake-test-rig", step: "3.2"}
 	}
 }
 
@@ -1676,7 +1675,7 @@ choices: [
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
-	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.",
+	"Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",
 	"items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.",
