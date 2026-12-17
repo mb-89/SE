@@ -1694,3 +1694,31 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   pairs. use: index, process model. private state of modules can be called private state."
 - **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
   are renamed.
+
+### DEC-U88 SE's language server does what editors expect of a language server
+
+- **Change:** The language server is a module on the hub. It gives an editor what any language server gives.
+  - It checks the editor's unsaved text, as the editor sends it on each change. A save is not necessary.
+  - A change checks the changed file and each file that uses it. The index knows the links and the definitions.
+  - Every finding shows as a marked range in the editor, not only syntax errors. An example: a wrong use of a
+    definition from another file.
+  - It also offers completion, hover text, go to definition and the references of a name.
+  - The index stays the one place that sees changes on disk. The language server adds only the unsaved text.
+- **Why:** The person, at CK1.3: "I expect the system to show squiggly lines just like a normal LSP, not only for
+  syntax errors." And: "Whatever is expected of an LSP, that's what we want to provide."
+- **Applies to:** CK6.1, CK6.2 and the new cards CK6.3 and CK6.4. CK1.3 gives the rules that the module runs.
+
+### DEC-U89 A snapshot is an entry in the page menu, not a command
+
+- **Change:** Each open page has a snapshot entry in its menu. The registry has no `snapshot` command.
+- **Why:** The person: "whenever you have some HTML open in the menu, there's going to be a snapshot thing where you
+  can create a snapshot. That doesn't need to be a command."
+- **Applies to:** the Pages manifest and the new card PG3.4.
+
+### DEC-U90 One door module owns SE's local ports
+
+- **Change:** A door module on the hub owns the loopback ports of DEC-U86. The hook calls come in through it first.
+  - Other local callers can use the same door later, for example the language server of an editor.
+- **Why:** The person: "That would also be a module, like a module that listens on a port. We could expand that to do
+  more than just listening on one port." And: "we have one local, it's a door, right?"
+- **Applies to:** AB1.5 (the door with the hook calls) and CK6.1 (an editor can reach the language server through it).
