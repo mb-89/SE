@@ -5,108 +5,92 @@ group: TL1
 serves: [F62.b, F62.d]
 in: [TL1.1]
 where: [se/internal/tools/systems.go]
-estimate_min: 110
+estimate_min: 60
 ---
 # TL1.2 Standalone and declared systems
 
-Outcome: On a system a side tool does not support, `se tool` says at once which systems the tool runs on and why.
-It does not try a build that fails. And a test now proves that a side tool runs with no session and no agent.
+Outcome: When a side tool cannot run, the person sees at once an error with an ID, a description and a remedy. An
+unsupported operating system is one such error. A test proves that a side tool runs with no session and no agent.
 
 ## For the person
 
-- `se tool call-listener start` on Linux answers in one line: the call listener runs on Windows only, and why. It
-  builds nothing and needs no Go for this answer. Exit code 2, as for every refusal.
-- The systems of a tool are declared once, in the manifest that already holds the tool's commands (`shell.yaml`),
-  in a new list `tools`. A tool with no entry runs on every system SE supports (Windows, Linux). Today only the call
-  listener has an entry. Undo has none.
-- The rules for the declaration and the decision "runs here or not" are a CUE schema, not Go code (your rule). Go
-  only reads the answer. Rejected: a `tool.yaml` in each tool's folder (TL1.1 L1 removed it), and Go build tags
-  in the tool's source (Go would fail with a build error and cannot say why).
-- Not shown: no list of tools for `se tool` with no name (the preliminary D3). `se -h` lists the tool commands
-  already (DEC-U62).
-- Risk taken: a manifest with a broken `tools` entry is found when that tool is called and by a test of the
-  built-in manifests, not when the registry reads the manifest. The registry stays without CUE.
+- Answer to your note: smaller scope. No declared systems in `shell.yaml`, no new schema. A tool checks what it
+  needs first, before any work, and fails at once with a DEC-U81 error: ID, description, remedy.
+- Example, on Linux: `se tool call-listener start` prints one line and exits 2:
+  `call-listener: error call-listener-unsupported-system: the call listener runs on Windows only, and this system
+  is linux; it records the Windows audio devices. Remedy: run it on a Windows computer.`
+- Where the check runs: in the tool itself, as the first thing its `main` does. Its `main` package builds on every
+  system, so the check runs before anything that is Windows only. The launcher passes the line and the exit code
+  through unchanged. TL2.1 writes this check for the call listener.
+- The launcher's own errors get IDs too: `tool-not-built`, `tool-no-go`, `tool-build-failed`. A search of the code
+  for an ID finds the one place that gives it.
+- Rejected: systems declared in the manifest, and the launcher reading Go's "build constraints exclude all Go
+  files" (it cannot say why).
+- Risk taken: each tool writes its own error line, because a tool is its own Go module and cannot import SE's
+  code. The format is a rule in the tools package's documentation, not a shared library.
+
+## Changes after send-back
+
+- The person: "lets not overdo it. on failure, tools should throw understandable error messages ... every error has
+  an ID ..., a description, a remedy if possible. Unsupported os is just one of them, and it should pop up early."
+  Recorded as DEC-U81.
+- Removed: the `tools` list in the manifest, the CUE schema `systems.cue`, the OS door in the launcher, and the tests
+  S-2 to S-7 of the first version. Kept: the test that a tool runs with no session and no agent (F62.b).
+- New: IDs on the launcher's errors, the error line for tools, and an ID field on `msg.Refusal`.
 
 ## Interfaces
 
-- **Person or agent, in a shell:** `se tool <name> [words]`, unchanged from TL1.1. New answer when the system is
-  not declared for the tool: one line on stderr, exit 2:
-  `se: refused: call-listener runs on windows only, and this system is linux: <why>; expected: a windows system;
-  remedy: run se tool call-listener on a windows computer`. Nothing is built, cached or run, and Go is not called.
-  There is no request message and no answer message (`not_commands`).
-- **Manifest file (`manifest/1`), read by the registry:** a new optional list `tools`. Each entry has `name` (the
-  word after `tool` in that manifest's commands), `systems` (a list of `windows`, `linux`) and `why` (one line, the
-  reason for the limit). Draft for `se/internal/registry/manifests/shell.yaml`:
-
-  ```yaml
-  tools:
-    - name: call-listener
-      systems: [windows]
-      why: it records the Windows audio devices (WASAPI); other systems have no such devices for it
-  ```
-
-  The registry reads it strictly as YAML (unknown fields refused, as now) and publishes it in
-  `registry/manifests` under `fields.tools`. The value's contract leaves `fields` open, so `contracts.cue` does not
-  change.
-- **The app to the launcher:** `tools.Launcher` gets two new fields, set by the app: `OS sio.OS` (the OS door) and
-  `Manifests []*registry.Manifest` (the manifests built into `se`). `Launch(name, args, stdin, stdout, stderr) (exit
-  int, err error)` keeps its signature. The new refusal is a `*msg.Refusal` (cause, expectation, remedy).
-- **The launcher to the OS door:** `Name() (name, version, err)`, only the name is used. A fake OS door names any
-  system in tests.
-- **The launcher to CUE (in process):** `se/internal/tools/systems.cue`, embedded. Go fills `#Ask` with
-  `system` (from the OS door), `commands` (the tool names of the manifest's `tool …` commands) and `tools` (the
-  manifest's entries). CUE gives `runs: bool` and `declared: {systems, why}` for the asked tool, or the rule that
-  failed.
-- **Hub, NATS, MCP, session, agent:** none. The launcher opens no hub port and reads no session or harness data.
+- **Person or agent, in a shell:** `se tool <name> [words]`, unchanged from TL1.1. No request message and no answer
+  message (`not_commands`).
+- **A side tool's early error (its own stderr, exit 2):** one line
+  `<tool>: error <id>: <description>. Remedy: <remedy>.` The ID is lower-case words with hyphens, prefixed by the
+  tool's name, and is written once in the tool's code. "Remedy" is left out only where no remedy exists.
+- **The launcher's errors (`se`'s stderr, exit 2 or 3):** `*msg.Refusal` with a new field `ID` (Go only, JSON
+  `id`, left out when empty). The command line prints `se: refused: <id>: <cause>; expected: <expectation>; remedy:
+  <remedy>`. IDs: `tool-not-built` (exit 3), `tool-no-go`, `tool-build-failed`.
+- **The launcher to the Programs door:** unchanged from TL1.1 (`Run` for `go`, `Tool` for the program).
+- **Hub, NATS, MCP, session, agent:** none.
 
 ## What the package does
 
-It adds the systems check to TL1.1's launcher, before the source check and the build. The check asks the OS door
-for the system's name. It finds the tool's entry in the manifests. CUE decides whether the tool runs here. If not,
-the launcher refuses with the systems and the reason, and stops. It also proves F62.b: a test runs a tool with
-every session, agent and hub port failing on use, and a second test checks that the `tools` package imports no
-session, agent or hub code.
+It writes down the rule of DEC-U81 for side tools: check what you need first, and fail at once with one line that
+holds an ID, a description and a remedy. It gives the launcher's three errors their IDs, and `msg.Refusal` an `ID`
+field that the refusal line prints. It adds the test that a side tool runs with no session and no agent.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| S1 | The systems are declared in the manifest, in a list `tools` with `name`, `systems` and `why`, once per tool. | One fact once: the manifest already holds the tool's commands, purpose and help (TL1.1 L1, MF1.2 D2). One entry covers `start` and `stop`. The manifests are built into `se`, so no hub is needed to read them. | A field on each command: `start` and `stop` would repeat it. `tool.yaml` per tool folder: TL1.1 L1 removed it. Go build tags in the tool: Go fails with a build error, needs Go first, and cannot say why. |
-| S2 | No entry means "runs on every system SE supports". An entry must limit: it names fewer systems than SE supports, and `why` is required. | Undo and most tools need no line. An entry with every system says nothing (DEC-U62). | A required entry for every tool: a line of noise per tool. |
-| S3 | The rules and the decision are CUE, in `se/internal/tools/systems.cue`: the closed `#Tool`, the systems `windows` and `linux`, at least one system, no system twice, fewer than all, `why` not empty, the name of a tool command of the same manifest, no tool twice, and `runs` from `list.Contains`. `systems.go` only fills the ask and reads `runs`, `declared` or the error. | The person's rule: where CUE gives the logic, use CUE. CUE is already a dependency (DEC-6a, `se/internal/process`, `se/internal/templates`). | The same rules in Go: a second copy of logic that CUE has. |
-| S4 | The check runs first in `Launch`, before the source check, `go env` and the build. | On a wrong system the answer must not depend on Go or on the source. TL2.1 can test "on Linux it says Windows only" with no tool built. TL1.1's finding put the check before the build. | After the source check: before TL2.1 a call on Linux would say "not built yet" instead of the real reason. |
-| S5 | The system's name comes from the OS door (`Name`), not from `go env` or `runtime.GOOS`. | Only a door touches the outside world (DEC-U63). A fake OS door gives the "faked system" of F62.d. | `go env GOOS`: needs Go before the answer. `runtime.GOOS`: cannot be faked. |
-| S6 | A wrong system is a refusal: `*msg.Refusal`, exit 2, one line in Q5's form. The cause names the tool, its systems, this system and the why. | Q5: the person knows what to do next. The form of every other refusal of `se tool`. | A new exit code: nothing counts it. |
-| S7 | The registry reads `tools` as plain YAML and does not run the CUE rules. The launcher runs them for the called tool; a test runs them on every built-in manifest. | The registry has no CUE today; making it load CUE for one list is out of this package's scope. The built-in manifests are fixed at build time, and the test guards them. | The registry checks the rules at read: a dependency on `tools` or a second schema loader in the registry. |
-| S8 | F62.b is shown twice: an app test with failing session, agent and hub ports, and an import test of `se/internal/tools`. | The first shows the behaviour; the second keeps it true when a later change adds an import. | Only the behaviour test: a new import may slip in on a path the test does not take. |
-| S9 | This package adds the call listener's entry to `shell.yaml` (Windows only, with the why of the story). | The commands are already there; the declaration belongs to the same facts. TL2.1 then only adds the tool. | Leave it to TL2.1: TL2.1 moves code and should not change the manifest format. |
+| E1 | A side tool checks what it needs first, in its own `main`, and fails at once with one line and exit 2. | The tool knows what it needs and why (DEC-U81). It stays one fact in one place. | Systems declared in the manifest (the first version): the person found it too much. |
+| E2 | A tool's `main` package builds on every system SE supports; code for one system sits behind build tags below it. | Else Go fails with a build error before the check can run. | The launcher reading Go's "build constraints exclude all Go files": it cannot say why. |
+| E3 | The error line format is a rule in the doc of package `tools`, not shared code. | A tool is its own Go module (TL1.1 L1) and cannot import `se/internal`. Three lines of code per tool. | A shared module for tools: more to install for one line of output. |
+| E4 | `msg.Refusal` gets `ID string` (JSON `id`, omitted when empty); the refusal line prints it first. | DEC-U81 names the Q5 refusal shape. The launcher's refusals never cross the hub, so the closed `#Refusal` of `contracts.cue` does not see them. | Put the ID inside the cause text: a search would find it, but no code could read it. |
+| E5 | The launcher's IDs are `tool-not-built`, `tool-no-go`, `tool-build-failed`, each a constant written once. | A search of the code finds one place. | Codes as numbers: a search finds unrelated numbers. |
+| E6 | The launcher adds nothing to a tool's error line and keeps its exit code. | The tool's line is already complete; a second line is noise (DEC-U62). | Wrap it in a refusal of `se`. |
 
 ## Ports and message types
 
-- No hub name and no message type: `se tool` runs outside the hub (`not_commands`).
-- Uses the OS door (`Name`), and TL1.1's Programs and files doors, unchanged.
-- Changes the manifest format `manifest/1` by one optional list `tools` (MF1.1). `testdata/example.yaml` shows it.
-  The fixture `item/manifests-built-into-se.yaml` is written again with `-update`.
+- No hub name and no message type.
+- Changes `msg.Refusal` by one optional field `ID`. `#Refusal` in `contracts.cue` does not change in this package:
+  see Open.
 
 ## Tests
 
-In memory, with the fake OS, Programs and files doors. Each can fail:
+In memory, with the fake Programs and files doors. Each can fail:
 
-- S-1 `TestRunsWithNoSessionNoAgent` (card, F62.b), in `se/internal/app`: no session variables in the
-  environment, a harness, an agent and a hub port that fail the test on any use. `se tool undo` reaches its built
-  program with its arguments, and its exit code passes through.
-- S-2 `TestToolsImportNoSession` (F62.b): the transitive imports of `se/internal/tools` hold no package of the hub,
-  the agent, the harness door, MCP or the session state. Read with `go/build`, no network.
-- S-3 `TestFakedSystemNamesWhy` (card, F62.d): the fake OS door says `linux`; `call-listener` is declared
-  `windows`. The refusal names `windows only`, `linux` and the why. No call to Go, no build, no write to the cache.
-- S-4 `TestDeclaredSystemRuns`: the fake OS door says `windows`; the same tool builds and runs.
-- S-5 `TestUndeclaredToolRunsEverywhere`: `undo` has no entry and runs with the fake OS door on `windows` and on
-  `linux`.
-- S-6 `TestDeclarationRules` (the CUE schema): a table with one bad entry each: an unknown system `macos`, no system,
-  a system twice, every system, no `why`, a name with no `tool <name>` command, a tool twice, an unknown field. Each
-  gives a refusal that names the field. A good entry passes.
-- S-7 `TestBuiltInDeclarations`: the rules pass on every manifest built into `se`, and `call-listener` is declared
-  Windows only with a why.
-- S-8 `TestWrongSystemAtCommandLine`, in `se/internal/app`: `se tool call-listener start` with the fake OS door on
-  `linux` gives one refusal line and exit 2, with no help and no "not built yet".
-- TL1.1's T1 to T11 and MF1.1's and MF1.2's manifest tests keep passing; T11's budget holds.
+- E-1 `TestRunsWithNoSessionNoAgent` (card, F62.b), in `se/internal/app`: no session variables, and a harness, an
+  agent and a hub port that fail the test on any use. `se tool undo` reaches its built program with its arguments,
+  and its exit code passes through.
+- E-2 `TestFakedSystemNamesWhy` (card, F62.d): the fake tool answers like a tool on a system it does not support:
+  the error line and exit 2. `se` shows exactly that line, adds no line, and exits 2.
+- E-3 `TestLauncherErrorsHaveIDs`: no source, no Go and a failed build each give a refusal with its ID, a cause and
+  a remedy; the refusal line starts with the ID.
+- E-4 `TestIDsAreWrittenOnce`: each launcher ID appears exactly once as a literal in the package's code.
+- E-5 `TestRefusalWithID` (msg): the line and `Error()` print the ID first when set, and nothing new when empty.
+- TL1.1's T1 to T11 keep passing, with the IDs in their expected lines.
+
+## Open
+
+1. **`#Refusal` without `id`.** DEC-U81 applies to the `#Refusal` contract. This package does not change
+   `contracts.cue`. Proposal for the integrator: add `id?: #Text` to `#Refusal` (a small contract change, DEC-U75).
+   Until then a refusal sent over the hub carries no ID.
