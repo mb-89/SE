@@ -202,7 +202,7 @@ learn:
 
 work:
   element: Work queue
-  io: [forge]
+  io: [] # the forge is vc's: Work reads and writes issues through host/issues (MSG1.9)
   ports:
     packages: out package
     plan: out package
