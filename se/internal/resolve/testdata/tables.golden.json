@@ -1,0 +1,113 @@
+{
+  "doors": {
+    "browser": [
+      "browser"
+    ],
+    "clock": [
+      "clock"
+    ],
+    "files": [
+      "project-files",
+      "se-yaml"
+    ],
+    "forge": [
+      "forge"
+    ],
+    "harness": [
+      "harness"
+    ],
+    "localdoor": [
+      "harness",
+      "local-door"
+    ],
+    "logfile": [
+      "state-folder"
+    ],
+    "osdoor": [
+      "installation"
+    ],
+    "programs": [
+      "go",
+      "git-cliff",
+      "obs",
+      "terminal",
+      "installation"
+    ],
+    "releases": [
+      "forge"
+    ],
+    "statedir": [
+      "state-folder"
+    ],
+    "vcs": [
+      "vcs"
+    ],
+    "watch": [
+      "project-files"
+    ]
+  },
+  "formats": {
+    ".se/bench/": "bench/1",
+    ".se/corrections.yaml": "corrections/1",
+    ".se/io-suites.yaml": "io-suites/1",
+    ".se/load-ledger": "ledger/1",
+    ".se/op.log": "op-log/1",
+    ".se/releases/": "release/1",
+    ".se/results/": "results/1",
+    "docs/changes/": "change/1",
+    "docs/decisions/": "madr/4",
+    "docs/handover.md": "handover/1",
+    "docs/raid.md": "raid/1",
+    "docs/retros/": "retro/1",
+    "modules.yaml": "modules/1",
+    "registry/": "component/1"
+  },
+  "git": {
+    "internal/io/osdoor/real.go": "the OS door probes the installed Git version with git --version for the install element (C44, CR-13 #828); open: move the probe into the version control port"
+  },
+  "items": {
+    "docs/": "process",
+    "docs/findings/": "learn",
+    "docs/retro/": "learn",
+    "tools/benchmark/history/": "benchmark"
+  },
+  "local": [
+    ".se/sessions/",
+    ".se/op.log",
+    ".se/results/",
+    ".se/load-ledger",
+    ".se/bench/",
+    ".se/status.json",
+    "se.local.yaml"
+  ],
+  "nodoor": {
+    "editor": "the editor talks to SE's language server, which is not built",
+    "jj": "Undo is a side tool outside SE's program (DEC-U32)",
+    "vale": "SE runs no Vale yet; it needs an adapter in the programs door first"
+  },
+  "owners": {
+    ".gitignore": "E2 Session and state",
+    ".se/bench/": "E9 Learning",
+    ".se/corrections.yaml": "E3 Guidance",
+    ".se/findings": "E6 Checks",
+    ".se/io-suites.yaml": "E7 Test selection",
+    ".se/load-ledger": "E3 Guidance",
+    ".se/op.log": "E9 Learning",
+    ".se/releases/": "E8 Land and release",
+    ".se/results/": "E7 Test selection",
+    ".se/sessions/": "E2 Session and state",
+    ".se/status.json": "Agent binding",
+    "AGENTS.md": "E3 Guidance",
+    "cliff.toml": "E8 Land and release",
+    "docs/changes/": "E2 Session and state",
+    "docs/decisions/": "E3 Guidance",
+    "docs/handover.md": "E2 Session and state",
+    "docs/raid.md": "E9 Learning",
+    "docs/retros/": "E9 Learning",
+    "modules.yaml": "E6 Checks",
+    "process/": "E2 Session and state",
+    "registry/": "E4 Registry and CLI",
+    "se.lock": "ST1 Settings",
+    "se.yaml": "E2 Session and state"
+  }
+}

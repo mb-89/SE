@@ -20,7 +20,7 @@ import (
 
 const (
 	projectFile = settings.ProjectFile // se.yaml (DEC-U13)
-	owner       = "E2 Session and state"
+	owner       = "work"
 )
 
 // Value is a setting in force and its scope, the layer it comes from: "chat", "project" or "default" (C04).

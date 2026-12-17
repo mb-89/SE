@@ -85,4 +85,58 @@ the modules and hands them on. Three points need you: P1 to P3. Each has a recom
 
 ## Open
 
-- P1 to P3 above.
+- None. P1 to P3 were blessed as recommended.
+
+## Red
+
+- T1 with the `owns:` of Learn taken away: `owns_golden_test.go:54: owners got map[...]` without the paths of Learn.
+- T2 with the `module.yaml` of the door `watch` taken away: `owns_golden_test.go:74: doors map[...]` without
+  `watch`; the boundary check on this tree then says `the door internal/io/watch leads to no outside thing`.
+- The golden file `testdata/tables.golden.json` was written from the seven Go tables before they went.
+
+## Design output
+
+### For the person
+
+- Outcome reached. Each stored path keeps its owner, format and local flag, now from the `owns:` of its module's
+  `module.yaml` (T1 against the old tables). Each door keeps its outside things, from the `door:` of its folder's
+  `module.yaml` (T2).
+- On the live path, the real daemon's band wrote `.se/status.json` through the files door as the owner `agent`,
+  the new name. With a wrong owner the files door refuses the write.
+- Owners are module names now: `work`, `process`, `shell`, `checks`, `settings`, `learn`, `agent`, `install`.
+
+### What I built
+
+- `manifest/1`: `owns: [{path, format, local, items, remedy}]`, `door: {leads, git}`, and `nodoor` on an outside
+  thing. `resolve.Owns` merges them and refuses a path owned twice (`resolve.owns.two`); `resolve.BuiltinTable`
+  gives the table of the built-in modules.
+- The data: `owns:` in 8 modules, and a `module.yaml` with `door:` in each of the 13 door folders (11 new).
+- Gone: `files.Default`, `files.Local`, `checks/formats.json`, `items.Owners`, `boundary.DoorOutside` and
+  `boundary.NoDoor`. `boundary.GitDoors` and `files.IsLocal` now read the table they are given.
+- `files.Rules.Local` and a new `Owner` method of `sio.Files`; `vcs.Real.Local`; the fake version control door
+  reads the local paths of its tree's rules. `se` main, the door, the background runs and `runme` hand the table on.
+- Checks reads the formats once per run and the owner through `Files.Owner`; items/put checks callers by the
+  `items:` paths, with each module's `remedy`.
+- The owner labels of 9 packages and their tests became module names.
+- Tests: T1 `TestOwnsKeepsTodaysTable`, T2 `TestEachDoorKeepsItsThings`, T3 `TestPathOwnedTwice` (`resolve`).
+
+### How it differs from the design input
+
+- T4 is the existing contract test of items/put: its refusal keeps the contract's remedy text. So `owns:` got a
+  `remedy` per module, not a remedy made from the paths (O5).
+- State's `.gitignore` and checks' formats read the table themselves (`resolve.BuiltinTable`); only the doors get
+  it handed on. Reading the table costs about 4 ms, so checks reads it once per run.
+- The planned live check of `git status` became the band's write: `se new` is not built yet.
+
+### Findings
+
+- `se new` answers "not built yet": no element answers `project/new`. → new card: se new answers
+  "not built yet"
+- `testsel` and other package comments still name old element labels such as "E7 Test selection". → mb-89/SE#2756
+
+### Time
+
+- **Work:** 140 minutes: the golden file, the fields, the data script, the table, the doors, the files and
+  version control doors, checks, items, the labels, the tests and this file.
+- **Overhead:** 35 minutes: three full suite runs, the red runs, the live check, the report.
+- **Lost:** 15 minutes: the bulk rename also changed my label map; the first table cost 4 ms per path.

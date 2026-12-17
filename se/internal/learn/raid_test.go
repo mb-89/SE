@@ -15,10 +15,11 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 func project() (sio.IO, *files.Fake) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},

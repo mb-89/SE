@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // E9: a tool call is its verb: the tool, and for a shell call the command and its first argument, paths masked,
@@ -75,7 +76,7 @@ func TestMine(t *testing.T) {
 // counts the refusals of the op log since the last retro with a sample, names a transcript it cannot read and works
 // from the rest, and ends with "Anything else?".
 func TestRetroReport(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)

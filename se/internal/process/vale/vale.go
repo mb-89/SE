@@ -41,7 +41,7 @@ const (
 )
 
 // by is the element that writes the run's files (in the temp folder, which no element owns).
-const by = "E6 Checks"
+const by = "checks"
 
 // Port is what the check needs of the hub: it reads settings/effective and calls programs/run.
 type Port interface {

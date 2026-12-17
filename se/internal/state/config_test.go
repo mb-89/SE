@@ -13,6 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // schema is the key schema of the tests.
@@ -21,7 +22,7 @@ var schema = Schema{"rule.doc-003.on": true, "rule.tst-002.level": "error", "lea
 // project is an SE project whose se.yaml at HEAD sets rule.doc-003.on, on the branch.
 func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n")); err != nil {
@@ -75,7 +76,7 @@ func TestSetProjectOnDefaultBranch(t *testing.T) {
 
 // Finding 10 of the wave 1 review (C13): in a foreign project `se config set` refuses and writes nothing.
 func TestSetInForeignProject(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}}
 	a := config(x, schema, "c1", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning"})

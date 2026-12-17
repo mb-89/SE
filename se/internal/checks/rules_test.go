@@ -13,12 +13,13 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // ruleWorld is an SE project with the files, committed.
 func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

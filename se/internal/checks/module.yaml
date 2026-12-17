@@ -152,7 +152,7 @@ title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
 io: ["editor"]
 outside:
-  editor: {what: "the editor, through SE's language server (8b)"}
+  editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
 ports:
   findings: {port: out finding, name: findings/checks}
   trace: {port: out trace, name: trace/current}
@@ -171,3 +171,12 @@ ports:
   vc-write: {port: call request answer, name: vc/write}
   run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
+
+# The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
+owns:
+  - {path: ".se/findings"}
+  - {path: ".se/io-suites.yaml", format: io-suites/1}
+  - {path: ".se/releases/", format: release/1}
+  - {path: ".se/results/", format: results/1, local: true}
+  - {path: "cliff.toml"}
+  - {path: "modules.yaml", format: modules/1}

@@ -22,7 +22,7 @@ import (
 const Instance = "agent"
 
 // Owner is the element that writes the feed (files.Default).
-const Owner = "Agent binding"
+const Owner = "agent"
 
 // File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
 const File = ".se/status.json"

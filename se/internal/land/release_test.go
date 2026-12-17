@@ -17,6 +17,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -25,7 +26,7 @@ import (
 // programs fake knows no program.
 func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

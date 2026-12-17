@@ -41,3 +41,7 @@ ports:
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   log: {port: call log answer, name: log/append}
+
+# The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
+owns:
+  - {path: ".se/status.json", local: true}

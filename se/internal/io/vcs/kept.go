@@ -207,7 +207,7 @@ func (r *Real) Files(ref string) ([]string, error) {
 				}
 				continue
 			}
-			if p := prefix + name; !files.IsLocal(p) {
+			if p := prefix + name; !files.IsLocal(r.Local, p) {
 				out = append(out, p)
 			}
 		}

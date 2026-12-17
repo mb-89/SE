@@ -81,6 +81,9 @@ func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
 
 func (f *Fake) Rel(p string) (string, error) { return f.rel(p) }
 
+// Owner gives the module that owns p by the rules, or "".
+func (f *Fake) Owner(p string) string { return f.Owners.Owner(p) }
+
 func (f *Fake) Within(p string, dirs []string) bool { return f.within(p, dirs) }
 
 func (f *Fake) Read(p string) ([]byte, error) {

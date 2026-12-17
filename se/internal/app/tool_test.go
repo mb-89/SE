@@ -10,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/resolve"
 	side "se/internal/tools"
 )
 
@@ -44,7 +45,7 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 		})
 	}
 	h := &failingHub{}
-	nowhere := files.NewFake(files.Rules{Owners: files.Default()}) // the current folder: no repository, no project
+	nowhere := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}) // the current folder: no repository, no project
 	x := sio.IO{Files: nowhere, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}, Dir: "/tmp/elsewhere", Hub: h, Copy: "/opt/se", CopyFiles: src}
 	for i, c := range [][2]string{{"tool call-listener start --now", "call-listener got start|--now\n"},
@@ -95,7 +96,7 @@ func TestRunsWithNoSessionNoAgent(t *testing.T) {
 		return sio.Result{Exit: 5, Stdout: "call-listener got " + strings.Join(args, "|") + "\n"}
 	})
 	h := &failingHub{}
-	x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Default()}), Programs: p, Harness: panicHarness{},
+	x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{},
 		Dir: "/tmp/elsewhere", Hub: h, Copy: "/opt/se", CopyFiles: src}
 	code, out, errs := run(x, "", "tool", "call-listener", "start", "a b")

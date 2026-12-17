@@ -6,6 +6,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // T5 (ST1.9 D5): the hash of an I/O module's last real pass is in .se/io-suites.yaml; another hash is stale, the
@@ -14,7 +15,7 @@ func TestIOStaleYAML(t *testing.T) {
 	if ioSuitesPath != ".se/io-suites.yaml" {
 		t.Fatalf("path %s", ioSuitesPath)
 	}
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))

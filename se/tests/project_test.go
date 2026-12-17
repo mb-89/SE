@@ -8,7 +8,6 @@ import (
 
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -55,7 +54,7 @@ func TestMachineLocalFilesAreIgnored(t *testing.T) {
 		t.Fatalf(".gitignore: %v", err)
 	}
 	lines := strings.Split(string(b), "\n")
-	for _, l := range files.Local() {
+	for _, l := range resolve.BuiltinTable().Local {
 		if !ignored(lines, l) {
 			t.Errorf("%s is not in .gitignore; want each machine-local file of C41 ignored", l)
 		}

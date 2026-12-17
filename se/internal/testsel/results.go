@@ -14,7 +14,7 @@ import (
 const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
-	owner         = "E7 Test selection"
+	owner         = "checks"
 )
 
 // Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip" or "pending" (not

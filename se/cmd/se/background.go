@@ -11,6 +11,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/testsel"
 )
@@ -60,7 +61,7 @@ func workspaceIO(env map[string]string, top string) (sio.IO, bool) {
 	if _, err := fs.Read(settings.ProjectFile); err != nil {
 		return sio.IO{}, false
 	}
-	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top}, Clock: clock.Real{}, Programs: programs.Real{Dir: top},
+	return sio.IO{Files: fs, VCS: &vcs.Real{Dir: top, Local: resolve.BuiltinTable().Local}, Clock: clock.Real{}, Programs: programs.Real{Dir: top},
 		Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
 }
 

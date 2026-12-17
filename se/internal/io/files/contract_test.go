@@ -23,7 +23,7 @@ import (
 func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t *testing.T, f sio.Files, link, target string)) {
 	t.Run("write then read", func(t *testing.T) {
 		f, _ := make(t)
-		if err := f.Write("modules.yaml", []byte(`[]`), "E6 Checks"); err != nil {
+		if err := f.Write("modules.yaml", []byte(`[]`), "checks"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("modules.yaml"); err != nil || string(b) != "[]" {
@@ -39,7 +39,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
-			if err := f.Write(p, nil, "E2 Session and state"); err != nil {
+			if err := f.Write(p, nil, "work"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -53,7 +53,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("append: one line per append, never a rewrite (C36 use 4)", func(t *testing.T) {
 		f, _ := make(t)
 		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse push dev\tok"} {
-			if err := f.Append(".se/op.log", l, "E9 Learning"); err != nil {
+			if err := f.Append(".se/op.log", l, "learn"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -62,19 +62,19 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("%q %v", b, err)
 		}
 		// An append keeps what is there, even what another writer put there since.
-		if err := f.Write(".se/op.log", []byte("first\n"), "E9 Learning"); err != nil {
+		if err := f.Write(".se/op.log", []byte("first\n"), "learn"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.Append(".se/op.log", "second", "E9 Learning"); err != nil {
+		if err := f.Append(".se/op.log", "second", "learn"); err != nil {
 			t.Fatal(err)
 		}
 		if b, _ := f.Read(".se/op.log"); string(b) != "first\nsecond\n" {
 			t.Fatalf("%q", b)
 		}
-		if err := f.Append(".se/op.log", "x", "E2 Session and state"); err == nil || err.Error() != ".se/op.log is owned by E9 Learning" {
+		if err := f.Append(".se/op.log", "x", "work"); err == nil || err.Error() != ".se/op.log is owned by learn" {
 			t.Fatalf("append by another element: %v", err)
 		}
-		if err := f.Append(".se/op.log", "two\nlines", "E9 Learning"); err == nil {
+		if err := f.Append(".se/op.log", "two\nlines", "learn"); err == nil {
 			t.Fatal("an append of two lines passed")
 		}
 		if b, _ := f.Read(".se/op.log"); string(b) != "first\nsecond\n" {
@@ -83,8 +83,8 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("write to a path another element owns is refused with the owner", func(t *testing.T) {
 		f, _ := make(t)
-		err := f.Write("modules.yaml", []byte(`x`), "E2 Session and state")
-		if err == nil || err.Error() != "modules.yaml is owned by E6 Checks" {
+		err := f.Write("modules.yaml", []byte(`x`), "work")
+		if err == nil || err.Error() != "modules.yaml is owned by checks" {
 			t.Fatalf("got %v", err)
 		}
 		if _, err := f.Read("modules.yaml"); !errors.Is(err, sio.ErrNotFound) {
@@ -93,7 +93,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("write to a path no element owns is refused", func(t *testing.T) {
 		f, _ := make(t)
-		err := f.Write("main.go", nil, "E6 Checks")
+		err := f.Write("main.go", nil, "checks")
 		if err == nil || err.Error() != "main.go is owned by no element" {
 			t.Fatalf("got %v", err)
 		}
@@ -114,7 +114,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("installation is read-only but for the installer", func(t *testing.T) {
 		f, r := make(t)
 		p := r.Install + "/skills/a.md"
-		if err := f.Write(p, []byte("a"), "E3 Guidance"); err == nil {
+		if err := f.Write(p, []byte("a"), "process"); err == nil {
 			t.Fatal("write by E3 into the installation was not refused")
 		}
 		if err := f.Write(p, []byte("a"), Installer); err != nil {
@@ -127,7 +127,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("the home folder: only the installer writes the harness files there (C23)", func(t *testing.T) {
 		f, r := make(t)
 		p := r.Home + "/.claude/settings.json"
-		if err := f.Write(p, []byte("{}"), "E2 Session and state"); err == nil {
+		if err := f.Write(p, []byte("{}"), "work"); err == nil {
 			t.Fatal("write by E2 into the home folder was not refused")
 		}
 		if err := f.Write(p, []byte("{}"), Installer); err != nil {
@@ -143,7 +143,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err := f.Write(p, []byte("x"), Installer); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.Remove(p, "E2 Session and state"); err == nil {
+		if err := f.Remove(p, "work"); err == nil {
 			t.Fatal("remove by E2 in the installation was not refused")
 		}
 		if err := f.Remove(p, Installer); err != nil {
@@ -162,7 +162,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := in.Write("se.yaml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := in.Write("se.yaml", []byte("s"), "work"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("demo/se.yaml"); err != nil || string(b) != "s" {
@@ -171,7 +171,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if l, err := in.List("."); err != nil || len(l) != 1 || l[0] != "se.yaml" {
 			t.Fatalf("%v %v", l, err)
 		}
-		if err := in.Write("main.go", nil, "E6 Checks"); err == nil {
+		if err := in.Write("main.go", nil, "checks"); err == nil {
 			t.Fatal("a write no element owns passed")
 		}
 		for _, dir := range []string{"..", ".", "/etc"} {
@@ -182,13 +182,13 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "work"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
 			t.Fatalf("%q %v", b, err)
 		}
-		if err := f.Write(r.Repo+"/main.go", nil, "E6 Checks"); err == nil || err.Error() != "main.go is owned by no element" {
+		if err := f.Write(r.Repo+"/main.go", nil, "checks"); err == nil || err.Error() != "main.go is owned by no element" {
 			t.Fatalf("owner check: %v", err)
 		}
 		for p, want := range map[string]string{r.Repo + "/docs/a.md": "docs/a.md", "a/../se.yaml": "se.yaml", r.Repo: "."} {
@@ -204,7 +204,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write("se.yaml", []byte("s"), "E2 Session and state"); err != nil {
+		if err := f.Write("se.yaml", []byte("s"), "work"); err != nil {
 			t.Fatal(err)
 		}
 		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
@@ -215,7 +215,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 				t.Errorf("Rel(%q) = %q %v", p, got, err)
 			}
 		}
-		if err := f.Write(via+"/docs/decisions/0001-a.md", []byte("d"), "E3 Guidance"); err != nil {
+		if err := f.Write(via+"/docs/decisions/0001-a.md", []byte("d"), "process"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("docs/decisions/0001-a.md"); err != nil || string(b) != "d" {
@@ -236,11 +236,11 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				first, err := f.Head(".se/op.log", "# format: op-log/1", "E9 Learning")
+				first, err := f.Head(".se/op.log", "# format: op-log/1", "learn")
 				if err == nil && first != "# format: op-log/1" {
 					err = fmt.Errorf("first line %q", first)
 				}
-				errs[i] = errors.Join(err, f.Append(".se/op.log", fmt.Sprint(i), "E9 Learning"))
+				errs[i] = errors.Join(err, f.Append(".se/op.log", fmt.Sprint(i), "learn"))
 			}()
 		}
 		wg.Wait()
@@ -251,10 +251,10 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if ls := strings.Split(string(b), "\n"); len(ls) != n+2 || ls[0] != "# format: op-log/1" || strings.Count(string(b), "# format") != 1 {
 			t.Fatalf("%q", b)
 		}
-		if first, err := f.Head(".se/op.log", "other", "E9 Learning"); err != nil || first != "# format: op-log/1" {
+		if first, err := f.Head(".se/op.log", "other", "learn"); err != nil || first != "# format: op-log/1" {
 			t.Fatalf("an existing file: %q %v", first, err)
 		}
-		if _, err := f.Head(".se/op.log", "x", "E2 Session and state"); err == nil {
+		if _, err := f.Head(".se/op.log", "x", "work"); err == nil {
 			t.Fatal("head by another element passed")
 		}
 	})
@@ -267,7 +267,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs[i] = f.Update("modules.yaml", "E6 Checks", func(old []byte) ([]byte, error) {
+				errs[i] = f.Update("modules.yaml", "checks", func(old []byte) ([]byte, error) {
 					return fmt.Appendf(old, "%d\n", i), nil
 				})
 			}()
@@ -279,15 +279,15 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if b, _ := f.Read("modules.yaml"); strings.Count(string(b), "\n") != n {
 			t.Fatalf("%d of %d changes kept: %q", strings.Count(string(b), "\n"), n, b)
 		}
-		if err := f.Update("modules.yaml", "E2 Session and state", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
-			err.Error() != "modules.yaml is owned by E6 Checks" {
+		if err := f.Update("modules.yaml", "work", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
+			err.Error() != "modules.yaml is owned by checks" {
 			t.Fatalf("update by another element: %v", err)
 		}
 		stop := errors.New("stop")
-		if err := f.Update("modules.yaml", "E6 Checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
+		if err := f.Update("modules.yaml", "checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
 			t.Fatalf("a failed change: %v", err)
 		}
-		if err := f.Update("modules.yaml", "E6 Checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
+		if err := f.Update("modules.yaml", "checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
 			t.Fatal(err)
 		}
 		if b, _ := f.Read("modules.yaml"); strings.Count(string(b), "\n") != n {
@@ -295,7 +295,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// Finding 14 of the wave 4 review (C43: a refusal changes nothing): an update that writes nothing makes no
 		// folder.
-		if err := f.Update("docs/raid.md", "E9 Learning", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
+		if err := f.Update("docs/raid.md", "learn", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
 			t.Fatalf("a refused change: %v", err)
 		}
 		if l, err := f.List("docs"); !errors.Is(err, sio.ErrNotFound) {
@@ -341,7 +341,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Temp+"/x", []byte("t"), "E7 Test selection"); err != nil {
+		if err := f.Write(r.Temp+"/x", []byte("t"), "checks"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -349,7 +349,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
-		r := Rules{Owners: Default(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
+		r := Rules{Owners: owned(), Install: "/opt/se", Temp: "/tmp/se", Repo: "/w/repo", Home: "/home/p"}
 		return NewFake(r), r
 	}, func(t *testing.T, f sio.Files, link, target string) { f.(*Fake).Link(link, target) })
 }
@@ -361,7 +361,7 @@ func TestReal(t *testing.T) {
 	suite(t, func(t *testing.T) (sio.Files, Rules) {
 		d := t.TempDir()
 		root := filepath.Join(d, "repo")
-		r := Rules{Owners: Default(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
+		r := Rules{Owners: owned(), Install: filepath.ToSlash(filepath.Join(d, "install")), Temp: filepath.ToSlash(filepath.Join(d, "tmp")),
 			Repo: filepath.ToSlash(root), Home: filepath.ToSlash(filepath.Join(d, "home"))}
 		return Real{Root: root, Rules: r}, r
 	}, func(t *testing.T, _ sio.Files, link, target string) {
@@ -401,9 +401,9 @@ func TestRealPrivateModes(t *testing.T) {
 
 // The fake has folders too: a write where a folder is fails, as on the disk.
 func TestFakeFolder(t *testing.T) {
-	f := NewFake(Rules{Owners: Default()})
+	f := NewFake(Rules{Owners: owned()})
 	_ = f.Mkdir(".se/op.log")
-	if err := f.Write(".se/op.log", []byte("x"), "E9 Learning"); err == nil {
+	if err := f.Write(".se/op.log", []byte("x"), "learn"); err == nil {
 		t.Fatal("write onto a folder passed")
 	}
 }
@@ -414,15 +414,15 @@ func TestRealWriteIsWhole(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	f := Real{Root: t.TempDir(), Rules: Rules{Owners: Default()}}
+	f := Real{Root: t.TempDir(), Rules: Rules{Owners: owned()}}
 	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
-	if err := f.Write("modules.yaml", a, "E6 Checks"); err != nil {
+	if err := f.Write("modules.yaml", a, "checks"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
 	go func() {
 		for i := range 200 {
-			if err := f.Write("modules.yaml", [][]byte{a, b}[i%2], "E6 Checks"); err != nil {
+			if err := f.Write("modules.yaml", [][]byte{a, b}[i%2], "checks"); err != nil {
 				done <- err
 				return
 			}
@@ -450,7 +450,7 @@ func TestRealLockByTheClock(t *testing.T) {
 	}
 	root := t.TempDir()
 	full := filepath.Join(root, "f")
-	a := Real{Root: root, Rules: Rules{Owners: Default()}}
+	a := Real{Root: root, Rules: Rules{Owners: owned()}}
 	unlockA, err := a.lock(full)
 	if err != nil {
 		t.Fatal(err)
@@ -463,7 +463,7 @@ func TestRealLockByTheClock(t *testing.T) {
 	}
 	// a clock an hour before the lock was taken: never stale, so the wait ends after 30 s of the clock
 	c := clock.NewFake(st.ModTime().Add(-time.Hour))
-	b := Real{Root: root, Rules: Rules{Owners: Default()}, Clock: c}
+	b := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: c}
 	if _, err := b.lock(full); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
 		t.Fatalf("a held lock: %v", err)
 	}

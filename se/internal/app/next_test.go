@@ -39,7 +39,7 @@ func TestNextTool(t *testing.T) {
 // settings/effective; se status then names the project, and no iteration (WQ1.8).
 func TestStatusNamesTheProject(t *testing.T) {
 	x, tree := world(t, true)
-	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n"), "E2 Session and state"); err != nil {
+	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n"), "work"); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errs := run(x, "", "next"); code != 0 {

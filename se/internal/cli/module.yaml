@@ -45,3 +45,7 @@ ports:
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   guard: {port: call action verdict, name: guard/check}
+
+# The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
+owns:
+  - {path: "registry/", format: component/1}

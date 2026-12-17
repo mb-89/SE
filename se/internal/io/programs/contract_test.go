@@ -13,6 +13,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/internal/testsel"
 )
 
@@ -251,7 +252,7 @@ func TestRealGoAdapter(t *testing.T) {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Default(), Temp: t.TempDir()}, Clock: clock.Real{}},
+	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
 		VCS: &vcs.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
 	// CK3.1: --all runs the touched tests only; a change to a touches its tests.
 	_ = os.WriteFile(dir+"/a/a.go", []byte("package a\n\nfunc A() int { return 2 }\n"), 0o644)

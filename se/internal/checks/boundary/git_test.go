@@ -54,14 +54,18 @@ func f() error {
 
 // B1: SE's own tree keeps the rule.
 func TestGitOnTodaysTree(t *testing.T) {
-	fs, err := Git(os.DirFS(module(t)), GitDoors())
+	doors, err := GitDoors(os.DirFS(module(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, err := Git(os.DirFS(module(t)), doors)
 	if err != nil {
 		t.Fatalf("Git: %v", err)
 	}
 	for _, f := range fs {
 		t.Errorf("%s:%d %s", f.Path, f.Line, f.Cause)
 	}
-	if len(GitDoors()) == 0 {
+	if len(doors) == 0 {
 		t.Errorf("no door: the OS door's git --version probe is expected on the list")
 	}
 }

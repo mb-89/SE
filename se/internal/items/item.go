@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -19,6 +20,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // The names this file answers, and the value it writes.
@@ -28,31 +30,30 @@ const (
 	FindingsName = "findings/items"
 )
 
-// Owners gives the owner rule of items/put (contracts.cue, choices) as a table of the files port: learn writes
-// docs/findings/ and docs/retro/, benchmark tools/benchmark/history/, process the rest of docs/. Pages writes only
-// the answer fields of a returned form: in the path's owner's name, after the check of this file.
-func Owners() files.Owners {
-	return files.Owners{
-		"docs/":                    "process",
-		"docs/findings/":           "learn",
-		"docs/retro/":              "learn",
-		"tools/benchmark/history/": "benchmark",
+// remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
+// owns (O5).
+func remedy(items files.Owners, remedies map[string]string, source string) string {
+	if r := remedies[source]; r != "" {
+		return r
 	}
-}
-
-// remedy gives the remedy of a writer outside its paths.
-func remedy(source string) string {
-	return map[string]string{
-		"learn":     "write the field report under docs/findings/",
-		"benchmark": "write the history under tools/benchmark/history/",
-		"process":   "write under docs/, outside docs/findings/ and docs/retro/",
-	}[source]
+	var mine []string
+	for p, o := range items {
+		if o == source {
+			mine = append(mine, p)
+		}
+	}
+	slices.Sort(mine)
+	return "write under " + strings.Join(mine, " or ")
 }
 
 // Server is the Items element's responder of items/get, items/put and items/query. Its asks are safe at the same time.
 type Server struct {
 	x    *Index
 	tree sio.Files
+
+	// items are the paths items/put writes for a caller: the items: entries of the modules' owns: (MOD1.5)
+	items    files.Owners
+	remedies map[string]string // module -> the remedy of its refused put
 
 	mu   sync.Mutex  // one put at a time: the index and the findings change together
 	port sio.HubPort // the port of Serve; nil before Serve
@@ -62,7 +63,8 @@ type Server struct {
 // NewServer gives the responder over the index x and the working tree. The template check of a put is the
 // reporter's (PS2.2): give it the template set with Reporter.Templates.
 func NewServer(x *Index, tree sio.Files) *Server {
-	return &Server{x: x, tree: tree}
+	t := resolve.BuiltinTable()
+	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
 }
 
 // Serve answers items/get, items/put and items/query on the port of the instance items until stop.
@@ -249,13 +251,13 @@ func clean(p string) error {
 // owner checks that source may write p and gives the element the files port writes for: the source itself, or
 // for a form answer of pages, the owner of the path.
 func (s *Server) owner(source, p string, hasBody bool) (string, error) {
-	switch source {
-	case "learn", "benchmark", "process":
-		if o := Owners().Owner(p); o != source {
-			return "", refuse(source+" does not own "+p, "a caller writes only the paths it owns", remedy(source))
+	switch {
+	case slices.Contains(slices.Collect(maps.Values(s.items)), source):
+		if o := s.items.Owner(p); o != source {
+			return "", refuse(source+" does not own "+p, "a caller writes only the paths it owns", remedy(s.items, s.remedies, source))
 		}
 		return source, nil
-	case "pages":
+	case source == "pages":
 		if hasBody {
 			return "", refuse("pages sends a body for "+p, "pages writes only the answer fields of a returned form",
 				"send the answers as fields, without a body")
@@ -264,7 +266,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 			return "", refuse(p+" is no item; pages answers only a returned form",
 				"pages writes only the answer fields of a returned form", "open the form with items/get first")
 		}
-		o := Owners().Owner(p)
+		o := s.items.Owner(p)
 		if o == "" {
 			return "", refuse("pages does not own "+p, "a form lies in a path that an element owns",
 				"answer a form under docs/ or tools/benchmark/history/")

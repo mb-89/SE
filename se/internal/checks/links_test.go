@@ -7,12 +7,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/resolve"
 )
 
 // doc-001 (C05, IF3): a Markdown link that does not resolve to an existing document is a warning, at its line.
 // Links to the web, to an anchor of the same file or to an existing file (with an anchor) are fine.
 func TestBrokenLinks(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/b.md", []byte("# B\n"))
 	_ = tree.Seed("README.md", []byte("# R\n"))

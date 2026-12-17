@@ -10,6 +10,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // longSentence is a sentence of 26 words; the 25 words after its first word are a sentence SE's rule allows.
@@ -20,7 +21,7 @@ const longSentence = "One two three four five six seven eight nine ten eleven tw
 // none (CR-13 #829).
 func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte(settings))

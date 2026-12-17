@@ -236,7 +236,7 @@ func TestChoose(t *testing.T) {
 // modules.yaml, and package b, whose test builds from c.
 func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: c, folder: c/, suite: c/contract_test.go}\n",

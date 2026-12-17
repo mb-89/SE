@@ -272,7 +272,7 @@ func TestManifestsMatchContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range ms {
-		if !slices.Contains(instances, m.Element) {
+		if !slices.Contains(instances, m.Element) && m.Door == nil { // a door is no module of the wiring (MOD1.5)
 			t.Errorf("%s: element %q is no module of the wiring", m.Path(), m.Element)
 		}
 		for _, c := range m.Commands {

@@ -1,0 +1,5 @@
+# The door statedir (MOD1.5): the outside things it leads to. It has no ports: it is no module of the wiring.
+template: manifest/1
+element: statedir
+door:
+  leads: [state-folder]
