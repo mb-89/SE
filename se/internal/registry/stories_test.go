@@ -202,7 +202,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 		for _, p := range m.Parameters {
 			owners[p.Key] = append(owners[p.Key], m.Element)
 		}
-		for _, g := range m.Guards {
+		for _, g := range m.Sentinel {
 			owners["guard."+g.Name] = append(owners["guard."+g.Name], m.Element)
 		}
 	}

@@ -42,7 +42,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if a := whereFrom(t, h, "guard.git.force-push"); a.Text != "guard.git.force-push: on, source: default" {
+	if a := whereFrom(t, h, "guard.git.force-push"); a.Text != "guard.git.force-push: block, source: default" {
 		t.Errorf("on the default: %q", a.Text)
 	}
 	h.Done()

@@ -47,10 +47,11 @@ parameters:
     type: int
     default: 4
     help: the most workers that run at once
-guards:
+sentinel:
   - name: git.force-push
     help: A force push is refused.
-    refuses: [git push --force]
+    match:
+      - {pattern: git push --force, cause: a force push overwrites the remote branch}
     expectation: a push keeps the work of others
     remedy: push without --force
 help:
