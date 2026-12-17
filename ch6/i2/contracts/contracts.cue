@@ -213,6 +213,7 @@ package contracts
 // The hub reply (open point 1): every request can refuse. The refusal sits on the reply, outside each type (Q5).
 
 #Refusal: {
+	id?:         #Text // a fixed text that a search of the code finds (DEC-U81)
 	cause:       #Text
 	expectation: #Text
 	remedy:      #Text

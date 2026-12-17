@@ -189,6 +189,7 @@ type Note struct {
 
 // Refusal is the hub's refusal of a request, and the error of a reader that cannot read a message (#Refusal, Q5).
 type Refusal struct {
+	ID          string         `json:"id,omitempty"` // a fixed text that a search of the code finds (DEC-U81)
 	Cause       string         `json:"cause"`
 	Expectation string         `json:"expectation"`
 	Remedy      string         `json:"remedy"`

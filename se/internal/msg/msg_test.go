@@ -402,3 +402,27 @@ func TestReplyAndRefusalShape(t *testing.T) {
 		t.Errorf("reply: %s", b)
 	}
 }
+
+// E-5 (TL1.2, DEC-U81): a refusal with an ID gives the ID first, in its text and in JSON; one with none is as before.
+func TestRefusalWithID(t *testing.T) {
+	r := &Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"}
+	if got := r.Error(); got != "refused: tool-no-go: c. Expected: e. Remedy: r." {
+		t.Errorf("Error() = %q; want the ID first", got)
+	}
+	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"tool-no-go","cause":"c"`) {
+		t.Errorf("JSON %s; want the id first", b)
+	}
+	r.ID = ""
+	if got, b := r.Error(), mustJSON(t, r); got != "refused: c. Expected: e. Remedy: r." || strings.Contains(b, `"id"`) {
+		t.Errorf("without an ID: %q %s; want no ID", got, b)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

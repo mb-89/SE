@@ -89,8 +89,77 @@ In memory, with the fake Programs and files doors. Each can fail:
 - E-5 `TestRefusalWithID` (msg): the line and `Error()` print the ID first when set, and nothing new when empty.
 - TL1.1's T1 to T11 keep passing, with the IDs in their expected lines.
 
-## Open
+## Changes at bless
 
-1. **`#Refusal` without `id`.** DEC-U81 applies to the `#Refusal` contract. This package does not change
-   `contracts.cue`. Proposal for the integrator: add `id?: #Text` to `#Refusal` (a small contract change, DEC-U75).
-   Until then a refusal sent over the hub carries no ID.
+- The person blessed the reworked design input with no change. The integrator approved Open 1 as a small contract
+  change (DEC-U75): `#Refusal` gets `id?: #Text`.
+
+## Red
+
+- E-1 `TestRunsWithNoSessionNoAgent`: green at once. TL1.1's launcher already runs a tool with no session, no agent
+  and no hub. The test now guards this.
+- E-2 `TestFakedSystemNamesWhy`: green at once. TL1.1's launcher already passes a tool's line and exit code
+  through unchanged. The test now guards this.
+- E-3 `TestLauncherErrorsHaveIDs` (first a build failure: `ref.ID undefined`; then, with the bare field):
+  `tool-no-go: &msg.Refusal{ID:"", Cause:"Go is needed to build the side tool undo, ..."}; want a refusal with that
+  ID, a cause and a remedy`, the same for `tool-not-built` and `tool-build-failed`.
+- E-4 `TestIDsAreWrittenOnce`: `"tool-not-built" is written 0 times in the code of package tools; want once`, the
+  same for the other two.
+- E-5 `TestRefusalWithID`: `Error() = "refused: c. Expected: e. Remedy: r."; want the ID first`;
+  `TestRefusedLineWithID`: `"se: refused: c; expected: e; remedy: r"; want the ID after se: refused:`.
+
+## Design output
+
+Outcome: When a side tool cannot run, the person sees at once an error with an ID, a description and a remedy. An
+unsupported operating system is one such error. A test proves that a side tool runs with no session and no agent.
+Reached: for the launcher's errors, and as the rule each tool follows. The first tool to apply the rule is the call
+listener (TL2.1).
+
+### For the person
+
+- The errors of `se tool` now start with an ID: `se: refused: tool-no-go: Go is needed ...`. The other IDs are
+  `tool-not-built` and `tool-build-failed`. A search of the code for an ID finds the one place that gives it.
+- The rule for side tools is written in package `tools`: check what you need first, and fail at once with one line
+  `<tool>: error <id>: <description>. Remedy: <remedy>.` and exit 2. `se tool` passes that line on unchanged.
+- Every refusal can now carry an ID: `msg.Refusal` has the field `ID`, and the contract `#Refusal` has `id?`. Only
+  the launcher sets it so far.
+- As designed. No change from the design input.
+
+### What was built
+
+- `se/internal/tools/systems.go`: the rule for a tool's early error (package documentation), and the three IDs as
+  constants. `launch.go` sets them on its refusals.
+- `se/internal/msg`: `Refusal.ID` (JSON `id`, left out when empty). `Error()` gives the ID first.
+- `se/internal/cli/line.go`: the refusal line gives the ID first, also in the "not built yet" line.
+- `ch6/i2/contracts/contracts.cue`: `id?: #Text` in `#Refusal`. `contracts63.py` ran with 0 errors. `contracts.json`
+  does not change, because a definition is not exported.
+- Tests: E-1 in `se/internal/app/tool_test.go`, E-2 to E-4 in `se/internal/tools/systems_test.go`, E-5 in
+  `se/internal/msg/msg_test.go` and `se/internal/cli/line_test.go`. TL1.1's test of exit 3 now expects the ID.
+- `gofmt -l .`, `go vet ./...` and `go test ./...` in `se/` pass; `SE_REAL=1` for the Programs door and the tools
+  pass.
+
+### Findings for later packages
+
+- DEC-U81, no grandfathering (DEC-U52): every other refusal of SE has no ID yet. That includes the command line's
+  own refusals (`noHub`, a wrong place, "this run of se has no launcher") and every element's refusals. A later
+  package gives each one an ID, and the contract tests could ask for one.
+- TL2.1: the call listener's `main` must build on Linux and check the system first, with the ID
+  `call-listener-unsupported-system` and the line of the rule in `se/internal/tools/systems.go`.
+- UN1: undo's "nothing to undo: not a repository" (TL1.1 L-9) is not an error (exit 0). Any real error of undo
+  follows the rule.
+- The base had `se/internal/hub/contracts/contracts.json` out of step with `ch6/i2/contracts/contracts.json` (the
+  `holds` text of `items/changed`), so `TestEmbeddedContractsEqual` failed. I copied it again, as the test says.
+  The package that changed the contract should copy it in the same commit.
+- The name of the card's file `systems.go` now holds the rules for errors, not systems. A later rename to
+  `errors.go` costs nothing.
+
+### Open
+
+- None.
+
+### Time
+
+- **Work:** 35 minutes (second design input, tests, code, output).
+- **Overhead:** 25 minutes (reading in, two merges of the base, installing `cue`, reports).
+- **Lost:** 25 minutes (the first design input, dropped at the send-back; the red first failed at build level; the
+  contract copy of the base).

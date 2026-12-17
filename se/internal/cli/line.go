@@ -514,8 +514,13 @@ func RefusedLine(err error) string {
 	return "se: refused: " + line(r)
 }
 
+// line gives a refusal as one line; its ID, where it has one, comes first (DEC-U81).
 func line(r *msg.Refusal) string {
-	return first(r.Cause) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
+	id := ""
+	if r.ID != "" {
+		id = r.ID + ": "
+	}
+	return id + first(r.Cause) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
 }
 
 // status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and
