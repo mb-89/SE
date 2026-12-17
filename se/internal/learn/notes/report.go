@@ -7,6 +7,7 @@ package notes
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,48 +18,66 @@ import (
 	"se/internal/private"
 )
 
-// The entry kinds, the rule of a report finding, and the heading of the report on the package issue.
+// The rule of a report finding, the heading of the report on the package issue, and the names the reports call.
 const (
-	KindLearning   = "learning" // a learning in the DEC-U29 format
-	KindClosed     = "closed"   // a note closed with a disposition and a reason
 	RuleIncomplete = "learn.report-incomplete"
 	ReportHeading  = "## Field report"
 	PutName        = "items/put"
 	IssuesName     = "host/issues"
 )
 
-// States gives the states of a learning (DEC-U29).
-func States() []string { return []string{"done", "proposed"} }
-
-// Dispositions gives the dispositions of a closed note (#Note.disposition). A note in "open point" stays open for the
-// collectors (LN1.4).
-func Dispositions() []string { return []string{"applied", "dropped", "backlogged", OpenPoint} }
-
-// OpenPoint is the disposition of a note that stays open after the report.
-const OpenPoint = "open point"
-
-// Entry is the entry of one note in the field report. A learning fills Wrong, Fix, Owner, Place and State; a closed
-// note fills Disposition and Reason.
-type Entry struct {
-	Note        string
-	Kind        string
-	Wrong       string
-	Fix         string
-	Owner       string
-	Place       string
-	State       string
-	Disposition string
-	Reason      string
+// Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, and
+// the values its field state takes (none: it has no state).
+type Disposition struct {
+	Name   string
+	Says   string
+	Needs  []string
+	States []string
 }
 
-// Report is the field report of one package.
+// Dispositions gives the dispositions table (LN1.4, the person's change at bless: "keep the possible dispositions
+// dynamic"). A row added or removed here changes no other code. Every note gets one; no note stays open.
+func Dispositions() []Disposition {
+	return []Disposition{
+		{Name: "learning", Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
+			States: []string{"done", "proposed"}},
+		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
+		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
+		{Name: "backlogged", Says: "parked in backlog.md (DEC-U74)", Needs: []string{"reason"}},
+		{Name: "decision", Says: "an open point: a decision to take", Needs: []string{"question", "state"},
+			States: []string{"open"}},
+	}
+}
+
+// Entry is the entry of one note in the report: its disposition and the fields the disposition needs.
+type Entry struct {
+	Note        string
+	Disposition string
+	Fields      map[string]string
+}
+
+// Report is the report of one package (Package, the field report) or of one gate or retro (At).
 type Report struct {
 	Package string
+	At      string
 	Entries []Entry
 }
 
-// Path gives the path of the report: docs/findings/field-report-<package>.md.
-func (r Report) Path() string { return "docs/findings/field-report-" + r.Package + ".md" }
+// Path gives the path of the report: docs/findings/field-report-<package>.md, or docs/retro/notes-<at>.md.
+func (r Report) Path() string {
+	if r.Package == "" {
+		return "docs/retro/notes-" + r.At + ".md"
+	}
+	return "docs/findings/field-report-" + r.Package + ".md"
+}
+
+// name gives the package or the gate or retro of r, for the title.
+func (r Report) name() string {
+	if r.Package == "" {
+		return r.At
+	}
+	return r.Package
+}
 
 // Draft gives the draft of the report of pkg: one empty entry per note, in note order. With no notes there is no
 // report (DEC-10b): ok is false.
@@ -73,14 +92,18 @@ func Draft(pkg string, notes []*msg.Note) (r Report, ok bool) {
 	return r, true
 }
 
-// Check gives a finding of RuleIncomplete for each note with no entry, each entry for no note or a second entry for
-// a note, and each entry with an empty or wrong field. A report that passes gives none.
-func Check(r Report, notes []*msg.Note) []msg.Finding {
+// Check is CheckWith on the dispositions table.
+func Check(r Report, notes []*msg.Note) []msg.Finding { return CheckWith(r, notes, Dispositions()) }
+
+// CheckWith gives a finding of RuleIncomplete for each note with no entry, each entry for no note or a second entry
+// for a note, and each entry whose disposition is not in table or whose fields do not meet its row. A report that
+// passes gives none.
+func CheckWith(r Report, notes []*msg.Note, table []Disposition) []msg.Finding {
 	var fs []msg.Finding
 	add := func(id, cause, remedy string) {
 		fs = append(fs, msg.Finding{ID: id, Rule: RuleIncomplete, Severity: "error", Path: r.Path(), Cause: cause,
-			Expectation: "every note of the worker has one entry: a learning (wrong, fix, owner, place, state) or " +
-				"a closed note (disposition, reason)",
+			Expectation: "every note has one entry with a disposition of the table (" + names(table) +
+				") and the fields it needs",
 			Remedy: remedy})
 	}
 	want := map[string]bool{}
@@ -91,14 +114,14 @@ func Check(r Report, notes []*msg.Note) []msg.Finding {
 	for _, e := range r.Entries {
 		switch {
 		case !want[e.Note]:
-			add(e.Note, "the entry "+e.Note+" is for no note of the worker", "remove the entry "+e.Note)
+			add(e.Note, "the entry "+e.Note+" is for no open note", "remove the entry "+e.Note)
 			continue
 		case seen[e.Note]:
 			add(e.Note, "the note "+e.Note+" has two entries", "keep one entry for "+e.Note)
 			continue
 		}
 		seen[e.Note] = true
-		for _, p := range e.problems() {
+		for _, p := range e.problems(table) {
 			add(e.Note, "the entry "+e.Note+" "+p, "fill the entry "+e.Note+" in "+r.Path())
 		}
 	}
@@ -110,78 +133,100 @@ func Check(r Report, notes []*msg.Note) []msg.Finding {
 	return fs
 }
 
-// problems gives what is wrong with e, as "has no owner".
-func (e Entry) problems() []string {
+// names gives the names of table, joined.
+func names(table []Disposition) string {
+	out := make([]string, 0, len(table))
+	for _, d := range table {
+		out = append(out, d.Name)
+	}
+	return strings.Join(out, ", ")
+}
+
+// problems gives what is wrong with e under table, as "has no owner".
+func (e Entry) problems(table []Disposition) []string {
+	i := slices.IndexFunc(table, func(d Disposition) bool { return d.Name == e.Disposition })
+	if i < 0 {
+		return []string{fmt.Sprintf("has the disposition %q, not one of %s", e.Disposition, names(table))}
+	}
+	d := table[i]
 	var out []string
-	empty := func(name, v string) {
-		if strings.TrimSpace(v) == "" {
-			out = append(out, "has no "+name)
+	for _, k := range d.Needs {
+		if strings.TrimSpace(e.Fields[k]) == "" {
+			out = append(out, "has no "+k)
 		}
 	}
-	switch e.Kind {
-	case KindLearning:
-		empty("wrong", e.Wrong)
-		empty("fix", e.Fix)
-		empty("owner", e.Owner)
-		empty("place", e.Place)
-		if !slices.Contains(States(), e.State) {
-			out = append(out, fmt.Sprintf("has the state %q, not one of %s", e.State, strings.Join(States(), ", ")))
+	if v := e.Fields["state"]; len(d.States) > 0 && v != "" && !slices.Contains(d.States, v) {
+		out = append(out, fmt.Sprintf("has the state %q, not one of %s", v, strings.Join(d.States, ", ")))
+	}
+	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
+		if strings.TrimSpace(e.Fields[k]) != "" && !slices.Contains(d.Needs, k) {
+			out = append(out, fmt.Sprintf("has the field %s, which %s does not take", k, d.Name))
 		}
-	case KindClosed:
-		if !slices.Contains(Dispositions(), e.Disposition) {
-			out = append(out, fmt.Sprintf("has the disposition %q, not one of %s", e.Disposition,
-				strings.Join(Dispositions(), ", ")))
-		}
-		empty("reason", e.Reason)
-	default:
-		out = append(out, fmt.Sprintf("has the kind %q, not %s or %s", e.Kind, KindLearning, KindClosed))
 	}
 	return out
 }
 
-// keys gives the fields of an entry in the file, in order.
-func keys() []string {
-	return []string{"kind", "wrong", "fix", "owner", "place", "state", "disposition", "reason"}
-}
-
-func (e *Entry) field(k string) *string {
-	return map[string]*string{"kind": &e.Kind, "wrong": &e.Wrong, "fix": &e.Fix, "owner": &e.Owner,
-		"place": &e.Place, "state": &e.State, "disposition": &e.Disposition, "reason": &e.Reason}[k]
-}
-
 // front is the front matter of the report file.
 type front struct {
-	Package string   `yaml:"package"`
+	Package string   `yaml:"package,omitempty"`
+	At      string   `yaml:"at,omitempty"`
 	Notes   []string `yaml:"notes"`
 }
 
-// Render gives the file of r: front matter {package, notes}, then one section per entry, headed by the note id,
-// with one "key: value" line per field. The agent fills the empty values of a draft.
+// Render gives the file of r: front matter {package or at, notes}, a line per disposition of the table, then one
+// section per entry, headed by the note id, with the line "disposition:" and one "key: value" line per field. The
+// agent fills the empty values of a draft. The file never holds the text of a note.
 func (r Report) Render() string {
 	ids := make([]string, 0, len(r.Entries))
 	for _, e := range r.Entries {
 		ids = append(ids, e.Note)
 	}
-	fm, _ := yaml.Marshal(front{Package: r.Package, Notes: ids})
+	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: ids})
 	var b strings.Builder
-	b.WriteString("---\n" + string(fm) + "---\n\n# Field report of " + r.Package + "\n")
-	b.WriteString("\nEach note is a learning (kind, wrong, fix, owner, place, state: done or proposed) or closed " +
-		"(kind, disposition: " + strings.Join(Dispositions(), ", ") + "; reason).\n")
+	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
+	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
+	for _, d := range Dispositions() {
+		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
+		if len(d.States) > 0 {
+			b.WriteString("; state " + strings.Join(d.States, " or "))
+		}
+		b.WriteString("\n")
+	}
 	for _, e := range r.Entries {
-		b.WriteString("\n## " + e.Note + "\n\n")
-		for _, k := range keys() {
-			v := strings.TrimSpace(*e.field(k))
-			if v == "" {
-				b.WriteString(k + ":\n")
-				continue
-			}
-			b.WriteString(k + ": " + v + "\n")
+		b.WriteString("\n## " + e.Note + "\n\ndisposition:")
+		if e.Disposition != "" {
+			b.WriteString(" " + e.Disposition)
+		}
+		b.WriteString("\n")
+		for _, k := range fieldOrder(e) {
+			b.WriteString(k + ": " + strings.TrimSpace(e.Fields[k]) + "\n")
 		}
 	}
 	return b.String()
 }
 
-// Parse reads a report file that Render wrote and the agent filled. A line that is no known field is refused.
+// fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
+func fieldOrder(e Entry) []string {
+	var out []string
+	for _, d := range Dispositions() {
+		if d.Name == e.Disposition {
+			for _, k := range d.Needs {
+				if _, ok := e.Fields[k]; ok {
+					out = append(out, k)
+				}
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// Parse reads a report file that Render wrote and the agent filled. A line under a note that is not "key: value"
+// is refused.
 func Parse(text string) (Report, error) {
 	rest, ok := strings.CutPrefix(text, "---\n")
 	fm, body, ok2 := strings.Cut(rest, "\n---\n")
@@ -192,35 +237,39 @@ func Parse(text string) (Report, error) {
 	if err := yaml.Unmarshal([]byte(fm), &f); err != nil {
 		return Report{}, parseRefusal(0, "has a front matter that is not YAML")
 	}
-	r := Report{Package: f.Package}
+	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
 	for i, line := range strings.Split(body, "\n") {
 		if id, ok := strings.CutPrefix(line, "## "); ok {
-			r.Entries = append(r.Entries, Entry{Note: strings.TrimSpace(id)})
+			r.Entries = append(r.Entries, Entry{Note: strings.TrimSpace(id), Fields: map[string]string{}})
 			cur = &r.Entries[len(r.Entries)-1]
 			continue
 		}
 		if cur == nil || strings.TrimSpace(line) == "" {
 			continue
 		}
-		k, v, _ := strings.Cut(line, ":")
-		p := cur.field(strings.TrimSpace(k))
-		if p == nil {
-			return Report{}, parseRefusal(i+1, "has a line that is no field of an entry")
+		k, v, ok := strings.Cut(line, ":")
+		k = strings.TrimSpace(k)
+		if !ok || k == "" || strings.ContainsAny(k, " \t") {
+			return Report{}, parseRefusal(i+1, "is not a line \"key: value\"")
 		}
-		*p = strings.TrimSpace(v)
+		if k == "disposition" {
+			cur.Disposition = strings.TrimSpace(v)
+			continue
+		}
+		cur.Fields[k] = strings.TrimSpace(v)
 	}
 	return r, nil
 }
 
 // parseRefusal refuses a report file. It names the line of the body, never its text.
 func parseRefusal(line int, what string) error {
-	where := "the field report"
+	where := "the notes report"
 	if line > 0 {
-		where = fmt.Sprintf("line %d of the field report body", line)
+		where = fmt.Sprintf("line %d of the notes report body", line)
 	}
 	return &msg.Refusal{Cause: where + " " + what, Expectation: "the file as SE drafted it, with the values filled",
-		Remedy: "keep the headings and the field names of the draft; write each value after its colon"}
+		Remedy: "keep the headings of the draft; write one \"key: value\" line per field"}
 }
 
 // Reporter files field reports on port. List is the private check (PC1); Learn, when set, loses the reported notes
@@ -232,8 +281,8 @@ type Reporter struct {
 }
 
 // File checks r against the worker's notes. A report with findings is not written: File gives the findings. A
-// report that passes is scrubbed and written through items/put, added to the issue issue (0: no forge), and each
-// note that is not an open point is deleted. A session with no notes and no entries does nothing (DEC-10b).
+// report that passes is scrubbed and written through items/put, added to the issue issue (0: no forge), and every
+// note is deleted. A session with no notes and no entries does nothing (DEC-10b).
 func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, error) {
 	if len(notes) == 0 && len(r.Entries) == 0 {
 		return nil, nil
@@ -241,17 +290,8 @@ func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, 
 	if fs := Check(r, notes); len(fs) > 0 {
 		return fs, nil
 	}
-	body, _, err := rp.List.Check(private.KindFieldReport, r.Render())
+	body, err := rp.put(r)
 	if err != nil {
-		return nil, err
-	}
-	ids := make([]string, 0, len(r.Entries))
-	for _, e := range r.Entries {
-		ids = append(ids, e.Note)
-	}
-	if _, err := rp.Port.Call(PutName, &msg.Request{Kind: PutName, Actor: "worker", Args: map[string]any{
-		"path": r.Path(), "template": "finding", "fields": map[string]any{"package": r.Package, "notes": ids},
-		"body": body}}); err != nil {
 		return nil, err
 	}
 	if issue > 0 {
@@ -260,6 +300,27 @@ func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, 
 		}
 	}
 	return nil, rp.close(r, notes)
+}
+
+// put scrubs the file of r with the private check (PC1) and writes it through items/put. It gives the clean body.
+func (rp Reporter) put(r Report) (string, error) {
+	body, _, err := rp.List.Check(private.KindFieldReport, r.Render())
+	if err != nil {
+		return "", err
+	}
+	ids := make([]string, 0, len(r.Entries))
+	for _, e := range r.Entries {
+		ids = append(ids, e.Note)
+	}
+	fields := map[string]any{"notes": ids}
+	if r.Package != "" {
+		fields["package"] = r.Package
+	} else {
+		fields["at"] = r.At
+	}
+	_, err = rp.Port.Call(PutName, &msg.Request{Kind: PutName, Actor: "worker", Args: map[string]any{
+		"path": r.Path(), "template": "finding", "fields": fields, "body": body}})
+	return body, err
 }
 
 // issue adds body to the package issue as its last section, in place of an earlier report. An issue that holds the
@@ -296,8 +357,8 @@ func reportBody(file string) string {
 	return body + "\n"
 }
 
-// close deletes each reported note that is no open point from the notes artifact and from notes/local, then from
-// notes/open. A session with no artifact tools does not stop the local delete.
+// close deletes every reported note from the notes artifact and from notes/local, then from notes/open: no note
+// is left (LN1.4). A session with no artifact tools does not stop the local delete.
 func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	session := map[string]string{}
 	for _, n := range notes {
@@ -305,9 +366,6 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	}
 	var done []string
 	for _, e := range r.Entries {
-		if e.Kind == KindClosed && e.Disposition == OpenPoint {
-			continue
-		}
 		del := &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}
 		if _, err := rp.Port.Call(ArtifactName, del); err != nil {
 			if rf, ok := err.(*msg.Refusal); !ok || rf.Cause != noArtifacts {

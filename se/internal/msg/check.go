@@ -242,7 +242,7 @@ func (m *Note) Check() error {
 	c := &checker{typ: "note"}
 	c.text("id", m.ID)
 	c.text("session", m.Session)
-	c.oneOf("disposition", m.Disposition, true, "applied", "dropped", "backlogged", "open point")
+	// disposition: optional text, a name of the Learn element's dispositions table (LN1.4); Learn checks the name.
 	c.oneOf("op", m.Op, true, "keep", "return", "delete")
 	return c.err()
 }

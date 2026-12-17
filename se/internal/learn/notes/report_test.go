@@ -19,10 +19,11 @@ func workerNotes() []*msg.Note {
 func fullReport(notes []*msg.Note) Report {
 	r := Report{Package: "WP-12"}
 	for i, n := range notes {
-		e := Entry{Note: n.ID, Kind: KindClosed, Disposition: "dropped", Reason: "a duplicate of n-3"}
+		e := Entry{Note: n.ID, Disposition: "dropped", Fields: map[string]string{"reason": "a duplicate of n-3"}}
 		if i == 0 {
-			e = Entry{Note: n.ID, Kind: KindLearning, Wrong: "the rig needs a second sensor",
-				Fix: "add the sensor to the rig card", Owner: "process", Place: "docs/rig.md", State: "proposed"}
+			e = Entry{Note: n.ID, Disposition: "learning", Fields: map[string]string{
+				"wrong": "the rig needs a second sensor", "fix": "add the sensor to the rig card", "owner": "process",
+				"place": "docs/rig.md", "state": "proposed"}}
 		}
 		r.Entries = append(r.Entries, e)
 	}
@@ -52,7 +53,7 @@ func TestEveryNoteAccountedFor(t *testing.T) {
 		t.Errorf("a full report gives %v; want none", rules(fs))
 	}
 	r = fullReport(notes)
-	r.Entries = append(r.Entries, Entry{Note: "n-9", Kind: KindClosed, Disposition: "applied", Reason: "done"})
+	r.Entries = append(r.Entries, Entry{Note: "n-9", Disposition: "applied", Fields: map[string]string{"reason": "done"}})
 	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "n-9") {
 		t.Errorf("an entry for no note gives %v; want one naming n-9", rules(fs))
 	}
@@ -62,17 +63,17 @@ func TestEveryNoteAccountedFor(t *testing.T) {
 func TestLearningsInFormat(t *testing.T) {
 	notes := workerNotes()[:1]
 	r := fullReport(notes)
-	r.Entries[0].Owner = ""
+	r.Entries[0].Fields["owner"] = ""
 	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "owner") {
 		t.Errorf("a learning with no owner gives %v; want one naming owner", rules(fs))
 	}
 	r = fullReport(notes)
-	r.Entries[0].State = "maybe"
+	r.Entries[0].Fields["state"] = "maybe"
 	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "state") {
 		t.Errorf("a learning in state maybe gives %v; want one naming state", rules(fs))
 	}
 	r = fullReport(notes)
-	r.Entries[0] = Entry{Note: "n-3", Kind: KindClosed, Disposition: "forgotten", Reason: "x"}
+	r.Entries[0] = Entry{Note: "n-3", Disposition: "forgotten", Fields: map[string]string{"reason": "x"}}
 	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "disposition") {
 		t.Errorf("a closed note with disposition forgotten gives %v; want one naming disposition", rules(fs))
 	}
@@ -171,7 +172,7 @@ func TestPrivateTermNeverLeaves(t *testing.T) {
 	}
 	notes := workerNotes()[:1]
 	r := fullReport(notes)
-	r.Entries[0].Wrong = "the rig of Quokka Labs needs a second sensor"
+	r.Entries[0].Fields["wrong"] = "the rig of Quokka Labs needs a second sensor"
 	h := fakehub.New(t, instance)
 	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
 	h.Script(deleteCalls(t, "n-3")...)

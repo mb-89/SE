@@ -192,7 +192,7 @@ package contracts
 	step?:        #Text
 	path?:        #Text
 	text?:        string
-	disposition?: "applied" | "dropped" | "backlogged" | "open point"
+	disposition?: #Text // a name of the Learn element's dispositions table (LN1.4)
 	op?:          "keep" | "return" | "delete" // an ask to a note store
 }
 
@@ -622,7 +622,7 @@ package contracts
 	many:  "set"
 	key:   "id"
 	holds: "the open notes the collectors can reach, with their count; never the text outside the private store"
-	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: "open point"}} // never the text
+	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
 	default:   #Unknown // shown as "N?"
 	examples: "two open notes": {
 		when: [
@@ -953,15 +953,15 @@ package contracts
 #requests: "notes/collect": {
 	asks:      "request"
 	answers:   "answer"
-	does:      "gives every open note it can reach a disposition (applied, dropped, backlogged, open point); for a worker, drafts its field report"
-	assume:    args: close({package?: #Text})
+	does:      "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
+	assume:    args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
 	guarantee: #Answer
 	examples: "a worker finishes WP-12": {
 		calls: [
-			{name: "notes/artifact", ask: {op: "return", id: "n-3"}, reply: answer: {id: "n-3", session: "w-12", text: "the rig needs a second sensor"}},
-			{name: "host/issues", ask: {args: {op: "write", number: 12}}, reply: answer: {path: "issues/12", template: "issue", hash: "a1", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: "docs/findings/field-report-WP-12.md", template: "finding"}}, reply: answer: {path: "docs/findings/field-report-WP-12.md", template: "finding", hash: "b1", fields: {}, body: ""}},
 		]
 		ask: {args: package: "WP-12", actor: "worker", session: "w-12"}
+		answer: text: =~"to fill"
 	}
 }
 
