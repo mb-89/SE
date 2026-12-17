@@ -59,7 +59,7 @@ note is left after a collect".
 | C5 | `notes/list` answers one `#Note` per open note with its text, read from the private store; only a person (proof "page button" or "typed command") gets the text. An agent gets a refusal. | The contract: "the open notes the person may read". | Give the text to any caller: notes are private (LN1.2). |
 | C6 | `notes/open` is written at each add (LN1.1), each delete (here) and at the Learn element's start from both stores. | DEC-U73: the value resets at a hub stop; the stores keep the notes. | Keep LN1.1's "saved at idle stop" (DEC-U41, amended by DEC-U73). |
 | C8 | The dispositions are one table: `learning` (wrong, fix, owner, place, state done or proposed), `applied`, `dropped`, `backlogged` (reason), `decision` (question, state open). The contract holds text; the table checks it. | Change at bless: "keep the possible dispositions dynamic". | An enum in the contract: each change is a contract change. |
-| C7 | The store calls go through `notes/local` and `notes/artifact`. When LOG1.4 moves local notes to a KV bucket, this package does not change. | One port; LOG1.4 waits for the person. | |
+| C7 | The store calls go through `notes/local` and `notes/artifact`. When LOG1.4 moves local notes to the log module's private state, this package does not change. | One port; LOG1.4 waits for the person. | |
 
 ## Interfaces
 
