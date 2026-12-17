@@ -14,6 +14,9 @@ missing part with its cause and its remedy.
 
 ## For the person
 
+- Changed at bless: a readiness problem is a finding, and the status bar shows it as it shows every finding. No
+  separate "deteriorated" state. A gap that blocks work is `critical` (no dependencies, another project's hooks, no
+  identity). A gap that does not block work is `info` (an inherited environment, a tool that cannot answer).
 - SE checks a worker's workspace for four gaps: dependencies not installed, hooks of another project, no Git
   identity, and an environment inherited from another project. Each gap gives one finding with cause and remedy.
   A ready workspace gives no finding.
@@ -25,8 +28,19 @@ missing part with its cause and its remedy.
   command now; no caller needs it yet, and AB2.1 can add one.
 - An inherited environment is one finding that names every variable and `PATH` folder, not one finding per
   variable. The list of what counts as inherited stays where WE1.1 put it, so setup and check cannot disagree.
+- Every finding and every refusal has a fixed ID that a code search finds, a description and a remedy (DEC-U81).
 - Risk: the offline question for uv (`uv sync --check`) needs a recent uv. An older uv gives a finding "cannot
   check", not a false "ready".
+
+## Changes at bless
+
+The person blessed the design input with this change: "we established the status bar. I feel like if we are
+deteriorated, that should just go into errors. errors that block are critical, errors that dont block are info".
+
+- R7 changed: no rule has severity `error`. A gap that blocks work is `critical`; a gap that does not is `info`.
+- There is no readiness state of its own. The findings go where findings go, and the status bar counts them.
+- DEC-U81 came after the design input: each refusal of the check carries its ID in `detail.id`, because `#Refusal`
+  has no ID field yet (see Open).
 
 ## Interfaces
 
@@ -40,11 +54,12 @@ publishing them on a findings subject is the caller's work.
     programs port for a folder and an environment, as in WE1.1), `Venv` (as in WE1.1; may be nil).
   - The answer: the findings, in rule order, then by path. None means ready.
   - `error` only when a port fails (Git cannot read the worktree, a program cannot start for a reason that is not
-    "not installed"). It is a `*msg.Refusal` (Q5): `cause`, `expectation`, `remedy`.
-  - Each finding: `type` `finding`, `id` `<rule>@<what>`, `rule` (below), `severity` `error`, `path` (the marker
+    "not installed"). It is a `*msg.Refusal` (Q5): `cause`, `expectation`, `remedy`, and the ID in `detail.id`
+    (`worktree.check.facts`, `worktree.check.port`).
+  - Each finding: `type` `finding`, `id` `<rule>@<what>`, `rule` (below), `severity` `critical` or `info`, `path` (the marker
     file, for dependencies), `cause`, `expectation`, `remedy`, `link` (this file's path in Git).
-- **Rules.** `worktree.deps` (one per marker file whose dependencies are missing), `worktree.hooks`,
-  `worktree.identity`, `worktree.env`, and `worktree.unchecked` (an install tool is missing or too old to answer
+- **Rules.** Critical: `worktree.deps` (one per marker file whose dependencies are missing), `worktree.hooks`,
+  `worktree.identity`. Info: `worktree.env`, `worktree.unchecked` (an install tool is missing or too old to answer
   offline).
 - **Out: the version control port.** `Files(branch)` (is `.githooks/` tracked, which marker files) and one new call,
   `WorktreeHooksPath(dir) (string, error)`: the `core.hooksPath` that Git uses in that worktree, from any scope; ""
@@ -66,7 +81,7 @@ publishing them on a findings subject is the caller's work.
 A worktree can be ready at setup and stop being ready later: a cache is cleared, a hook path is set by hand, the
 global identity is removed, or the worker starts from a shell with another project's virtual environment. WE1.1
 makes a worktree ready; WE1.2 checks it. The check collects facts through the ports, then CUE turns the facts into
-findings. A worker with any finding does not start work; it shows the findings to the agent or the person.
+findings. A critical finding stops the worker before it starts work; an info finding does not. The findings go where all findings go.
 
 ## Decisions
 
@@ -78,7 +93,7 @@ findings. A worker with any finding does not start work; it shows the findings t
 | R4 | Dependencies: one offline question per marker file of WE1.1's list (`deps`). Nothing is downloaded or installed. A tool that is not installed, or that does not know the offline flag, gives `worktree.unchecked`, not "ready". | The card's "name each missing part"; a check must not change what it checks. One list of markers, shared with Setup. | Run the install again (it changes the workspace and needs the network). Look for folders (`node_modules`, `.venv`): a half-filled folder passes. |
 | R5 | Identity: `Identity()`; an empty name or email is the gap. The remedy is the same as WE1.1's refusal. | VC1 D4: only the person sets it. | Read the identity per worktree: the identity door has no folder, and WE1.1 reads it the same way. |
 | R6 | Environment: the gap is what `worktree.Environment(env, venv)` drops from `env`. One finding lists every dropped variable and `PATH` folder. The remedy: start the worker with `Ready.Env` from Setup. | WE1.1's finding: reuse `Environment`. One source for "inherited", so setup and check agree. One gap, one finding (the card). | Move the list of inherited variables into CUE now: it changes WE1.1's Setup too; a later package can, if the person wants it. One finding per variable: an inherited virtual environment would give two or three. |
-| R7 | Severity `error` for every rule. Finding id `<rule>@<what>`: `worktree.deps@<folder>/<marker>`, `worktree.hooks@<dir>`, `worktree.identity@git`, `worktree.env@<dir>`, `worktree.unchecked@<program>`. | Any gap stops the worker. Ids keyed per thing, so one fix closes one finding (DI1.1's rule). | A warning for the environment: a worker that runs Python later would use the wrong packages. |
+| R7 | Severity (changed at bless): `critical` for a gap that blocks work (`deps`, `hooks`, `identity`), `info` for one that does not (`env`, `unchecked`). Finding id `<rule>@<what>`: `worktree.deps@<folder>/<marker>`, `worktree.hooks@<dir>`, `worktree.identity@git`, `worktree.env@<dir>`, `worktree.unchecked@<program>`. | The person's bless: no "deteriorated" state; findings, with blocking ones critical. Another project's hooks run foreign code on every commit, so they block. Ids keyed per thing, so one fix closes one finding (DI1.1's rule). | `error` for every rule (the design input before the bless). A readiness state of its own in the status bar. |
 | R8 | Tests on the git fake, an identity fake and a programs fake. The door suite (`SE_REAL=1`) plants each gap in a real worktree made by `Setup`. | No network and no real Git in a normal test (brief). | |
 
 ## Ports and message types
@@ -99,12 +114,14 @@ findings. A worker with any finding does not start work; it shows the findings t
 - R-4 `TestNoIdentity` (card): an empty email; one finding `worktree.identity`.
 - R-5 `TestInheritedVirtualEnvironment` (card): `VIRTUAL_ENV` and its `bin` in `PATH`; exactly one finding
   `worktree.env` that names both.
-- R-6 `TestEachGapOneFinding` (card): all four gaps at once give four findings, one per rule.
+- R-6 `TestEachGapOneFinding` (card): all four gaps at once give four findings, one per rule; `deps`, `hooks` and
+  `identity` are `critical`, `env` is `info`.
 - R-7 `TestCheckChangesNothing`: only the offline questions run (`GOPROXY=off`, `--offline`), no install command,
   and the git fake has no change.
 - R-8 `TestToolMissingIsUnchecked`: `uv` not installed gives `worktree.unchecked`, never "ready".
 - R-9 `TestFindingsMeetTheType`: each finding passes `msg.Finding.Check`; ids are unique.
-- R-10 `TestBadFactsRefused`: facts that break `#Facts` give a Q5 refusal, not an empty list.
+- R-10 `TestBadFactsRefused`: facts that break `#Facts` give a Q5 refusal with ID `worktree.check.facts`, not an
+  empty list.
 - R-11 `TestPortFaultRefused`: a failing `WorktreeHooksPath` gives a Q5 refusal and no findings.
 
 Door suite (`se/internal/io/git/contract_test.go`, fake and `SE_REAL=1`):
