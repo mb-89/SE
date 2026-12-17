@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
@@ -53,6 +54,11 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		if err := write(h, s); err != nil {
 			f := failed(ev, "session/events not written: "+err.Error())
 			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
+		} else if lines, err := restate(ev, env, h); err != nil {
+			f := failed(ev, "state not restated: "+err.Error())
+			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
+		} else if len(lines) > 0 {
+			a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -120,6 +126,23 @@ func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	id := start.Identify(releases.This, Home(env)+"/.se", fs)
 	a.Notice, a.Context = id.Notice, id.Context
 	return a
+}
+
+// restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other
+// event or source.
+func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	if ev.Kind != "session-start" || (m.Source != "compact" && m.Source != "resume") {
+		return nil, nil
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil, err
+	}
+	return doors.Restate(p, m.Source, env["SE_PACKAGE"])
 }
 
 // write writes the session message on session/events.

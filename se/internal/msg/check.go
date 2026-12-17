@@ -136,8 +136,7 @@ func (m *Finding) Check() error {
 
 func (m *Item) Check() error {
 	c := &checker{typ: "item"}
-	c.text("path", m.Path)
-	c.text("template", m.Template)
+	c.text("path", m.Path) // the template may be empty: a file that names none is an item too (IT3.2)
 	c.text("hash", m.Hash)
 	c.given("fields", m.Fields == nil)
 	return c.err()
@@ -242,7 +241,7 @@ func (m *Note) Check() error {
 	c := &checker{typ: "note"}
 	c.text("id", m.ID)
 	c.text("session", m.Session)
-	c.oneOf("disposition", m.Disposition, true, "applied", "dropped", "backlogged", "open point")
+	// disposition: optional text, a name of the Learn element's dispositions table (LN1.4); Learn checks the name.
 	c.oneOf("op", m.Op, true, "keep", "return", "delete")
 	return c.err()
 }

@@ -5,6 +5,7 @@ package hub
 // wiring checks, the defaults, the stamps and the refusals stay the bus's code; only the transport changes.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -29,6 +30,7 @@ type Static struct {
 	mu      sync.Mutex
 	subs    map[string][]*staticSub // subject -> subscriptions, in the order they came
 	buckets memBuckets              // the value buckets of the process (HUB1.5)
+	claims  *tally                  // the claims of the process (HUB1.7)
 }
 
 type staticSub struct {
@@ -38,7 +40,7 @@ type staticSub struct {
 
 // NewStatic gives a router with no subscriptions. se's main makes one per process and gives it to every bus in
 // Options.Static (S3); a test makes one per case.
-func NewStatic() *Static { return &Static{subs: map[string][]*staticSub{}} }
+func NewStatic() *Static { return &Static{subs: map[string][]*staticSub{}, claims: newTally()} }
 
 // Conn gives a new connection to the router.
 func (s *Static) Conn() Conn { return &staticConn{r: s} }
@@ -114,6 +116,15 @@ func (c *staticConn) Request(subject string, data []byte, timeout time.Duration)
 	if err != nil {
 		return nil, err
 	}
+	if isClaim(subject) { // the router answers the claims, with the connection as holder (HUB1.7)
+		reply, changed := c.r.claims.answer(subject, data, fmt.Sprintf("%p", c))
+		if changed != nil {
+			var a countAnswer
+			_ = json.Unmarshal(changed, &a)
+			_ = c.Publish(CountSubject(a.Resource), changed)
+		}
+		return reply, nil
+	}
 	if len(subs) == 0 {
 		return nil, ErrNoResponders
 	}
@@ -153,6 +164,12 @@ func (c *staticConn) Close() {
 	c.r.mu.Unlock()
 	for _, s := range subjects {
 		c.r.drop(s, func(x *staticSub) bool { return x.conn == c })
+	}
+	for subject, data := range c.r.claims.drop(fmt.Sprintf("%p", c)) { // its claims end with it
+		subs, _ := (&staticConn{r: c.r}).to(subject)
+		for _, x := range subs {
+			x.fn(append([]byte(nil), data...))
+		}
 	}
 }
 

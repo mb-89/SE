@@ -129,29 +129,30 @@ func owned(name string) []string {
 		return nil
 	})
 	if name == "se" {
-		out = append(out, program)
+		out = append(out, binaries()...)
 	}
 	return out
 }
 
-// program is the se program in the installation; the release source gives it (CR-13 #812).
-const program = "bin/se"
+// binaries are the programs in the installation: se (CR-13 #812) and the hook client se-hook (AB1.2), side by side.
+// The release source gives them.
+func binaries() []string { return []string{"bin/se", "bin/se-hook"} }
 
-// content gives the text of a release file: the se program from the release source, the others embedded.
+// content gives the text of a release file: a program from the release source, the others embedded.
 func content(x sio.IO, p string) ([]byte, error) {
-	if p == program {
-		return x.Releases.Program()
+	if slices.Contains(binaries(), p) {
+		return x.Releases.Program(strings.TrimPrefix(p, "bin/"))
 	}
 	return release.ReadFile("release/" + p)
 }
 
-// write writes a release file into the installation; the se program and the hook scripts are executable.
+// write writes a release file into the installation; the programs and the hook scripts are executable.
 func write(x sio.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
 	}
-	if err == nil && (p == program || strings.HasPrefix(p, "hooks/")) {
+	if err == nil && (slices.Contains(binaries(), p) || strings.HasPrefix(p, "hooks/")) {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
 	}
 	return b, err
@@ -360,7 +361,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		lines = append(lines, saved)
 	}
 	for _, h := range found {
-		if err := register(s.x, h); err != nil {
+		if err := register(s.x, h, s.l.SE); err != nil {
 			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 		}
 	}
@@ -383,13 +384,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(report))
 	}
 	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
-		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent se"))
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + Agent(found[0])))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
-	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", "se"}, s.t.In, s.t.Out, s.progress)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", Agent(found[0])}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent se"))
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+Agent(found[0])))
 	}
 	return withWarn(cli.Answer{Exit: exit})
 }
@@ -509,8 +510,8 @@ func (s *setup) repair() cli.Answer {
 		s.l.Files[p] = sum(b)
 	}
 	for _, h := range s.l.Harnesses {
-		if !registered(s.x, h) {
-			if err := register(s.x, h); err != nil {
+		if !registered(s.x, h, s.l.SE) {
+			if err := register(s.x, h, s.l.SE); err != nil {
 				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}
 			fixed = append(fixed, "the registration in "+h)
@@ -664,8 +665,8 @@ func Verify(x sio.IO) []string {
 		out = append(out, "installed SE differs from its lockfile ("+strings.Join(d, ", ")+")")
 	}
 	for _, h := range l.Harnesses {
-		if !registered(x, h) {
-			out = append(out, "the shell door is not registered in "+h)
+		if !registered(x, h, l.SE) {
+			out = append(out, "SE is not registered in "+h)
 		}
 	}
 	return out
