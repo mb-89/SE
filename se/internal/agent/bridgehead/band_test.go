@@ -1,10 +1,13 @@
 package bridgehead
 
 import (
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/agent/statusbar"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/testkit/fakehub"
 )
@@ -15,21 +18,22 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // N 2
 	feed := files.NewFake(files.Rules{Owners: files.Default()})
+	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
 	ev := func(s string) []byte { return []byte(s) }
 	world := barWorld()
 	_ = world.Seed("se.yaml", []byte("name: proj\n"))
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, feed)
+	RunWith(ev(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, w)
 	b, err := feed.Read(statusbar.File)
 	if err != nil || !strings.Contains(string(b), `"N":2`) {
 		t.Fatalf("after the session start: %s (%v); want the feed with N 2", b, err)
 	}
 	h.Given("work/state", "state/se-status.yaml")
 	_ = feed.Write(statusbar.File, []byte("old"), statusbar.Owner)
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), nil, h.Hub(), world, nil, feed)
+	RunWith(ev(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), nil, h.Hub(), world, nil, w)
 	if b, _ := feed.Read(statusbar.File); string(b) != "old" {
 		t.Errorf("a compaction wrote the feed: %s", b)
 	}
-	RunWith(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, feed)
+	RunWith(ev(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on","cwd":"/work/proj"}`), nil, h.Hub(), world, nil, w)
 	if b, _ := feed.Read(statusbar.File); !strings.Contains(string(b), `"N":2`) {
 		t.Errorf("a prompt did not refresh the feed: %s", b)
 	}
@@ -42,9 +46,27 @@ func TestTheBandFeedFollowsTheSession(t *testing.T) {
 func TestNoBandFeedInAForeignProject(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	feed := files.NewFake(files.Rules{Owners: files.Default()})
-	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), barWorld(), nil, feed)
-	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, h.Hub(), barWorld(), nil, feed)
+	w := &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)}
+	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil, h.Hub(), barWorld(), nil, w)
+	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"go on"}`), nil, h.Hub(), barWorld(), nil, w)
 	if b, err := feed.Read(statusbar.File); err == nil {
 		t.Errorf("a foreign project got the feed: %s", b)
+	}
+}
+
+// beatAt is the time of the daemon's clock in the band tests.
+var beatAt = time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+
+// T4 (AB5.4): the feed written at a hook event carries the beat: the time of the daemon's clock.
+func TestBridgeheadFeedHasTheBeat(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	feed := files.NewFake(files.Rules{Owners: files.Default()})
+	world := barWorld()
+	_ = world.Seed("se.yaml", []byte("name: proj\n"))
+	RunWith([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup","cwd":"/work/proj"}`), nil,
+		h.Hub(), world, nil, &statusbar.Writer{Files: feed, Clock: clock.NewFake(beatAt)})
+	b, _ := feed.Read(statusbar.File)
+	if !strings.Contains(string(b), `"beat":`+strconv.FormatInt(beatAt.UnixMilli(), 10)) {
+		t.Errorf("the feed %s has no beat %d", b, beatAt.UnixMilli())
 	}
 }

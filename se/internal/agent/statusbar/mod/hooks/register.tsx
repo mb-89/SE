@@ -2,8 +2,9 @@
 //   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                        [+]
 //   line 2  STATE <state text>
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
-// It reads the feed .se/status.json, which SE's hook client writes at the session start and at each prompt, from
-// work/state and install/record (statusbar.Refresh). With no feed, it draws ?? in every slot, so the band shows from
+// It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
+// from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
+// C!! and the hub down on line 2. With no feed, it draws ?? in every slot, so the band shows from
 // the session start. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
@@ -32,6 +33,13 @@ const two = (v: unknown) =>
   typeof v === 'number' ? (v >= 99 ? '99' : String(Math.max(0, Math.floor(v))).padStart(2, '0')) : '??'
 const live = (v: unknown) => typeof v === 'number' && v > 0
 
+// AB5.4: the daemon writes the feed with its time (beat) every 5 s. A beat older than this: the hub does not run,
+// and no sentinel checks the agent's tool calls (DEC-U84 lets them pass). A feed with no beat says nothing of it.
+const STALE_MS = 15_000
+const DOWN = 'SE hub not running: tool calls are not checked. Remedy: start a new session.'
+const down = (s: Status, now: number) => typeof s.beat === 'number' && now - s.beat > STALE_MS
+const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
+
 const newer = (s: Status) => s.update === true
 const major = (s: Status) => (s.version && /^\d+/.test(s.version) ? s.version.split('.')[0] : '??')
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
@@ -53,9 +61,12 @@ export const register: Register = on => {
     const load = async () => {
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
+      const s = parse(raw)
+      const isDown = down(s, await $.clock.now())
+      if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
       if (raw === last) return
       last = raw
-      await update($, status, () => parse(raw))
+      await update($, status, () => s)
     }
     await load()
     $.clock.every(2000, load) // the SessionStart hook can write the file after this hook ran
@@ -66,17 +77,19 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e) // a survey holds the band
     const s = await read($, status)
     const open = await read($, isOpen)
+    const isDown = await read($, hubDown)
     const { Box, Text, Button } = $.ui.resolve(e) as any
 
     // One count: its letter and two digits, grey at 0 or unknown, else plain or its colour.
     const count = (k: string) => {
+      if (k === 'C' && isDown) return <Text key="nC" color="error" weight="semibold">C!!</Text>
       const v = s.counts?.[k]
       const text = k + two(v)
       if (!live(v)) return <Text key={`n${k}`} dimColor>{text}</Text>
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
@@ -100,13 +113,15 @@ export const register: Register = on => {
         </Box>
         <Box flexDirection="row">
           <Box width={6}><Text weight="semibold">STATE</Text></Box>
-          <Box flexGrow={1}><Text wrap="truncate-end">{step}</Text></Box>
+          <Box flexGrow={1}>
+            {isDown ? <Text wrap="truncate-end" color="error">{step}</Text> : <Text wrap="truncate-end">{step}</Text>}
+          </Box>
         </Box>
         {open ? (
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
             {row('v', head(s).trimEnd(), version, '/se:status')}
-            {KEYS.map(k => row(`c${k}`, count(k), MEANING[k], `/se:status ${k}`))}
+            {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
           </Box>
         ) : null}
       </Box>

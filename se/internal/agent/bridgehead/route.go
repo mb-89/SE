@@ -41,7 +41,7 @@ type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
-	Feed  statusbar.Files
+	Feed  *statusbar.Writer
 }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.

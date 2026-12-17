@@ -80,9 +80,79 @@ In memory unless named:
   pseudo-terminal, one prompt. Then the test kills the daemon and reads the screen for up to 30 s. The band must
   show `C!!` and "SE hub not running". Skipped with a note when `claude` or `pyte` is missing.
 
+## Changes at bless
+
+The integrator blessed the design input under the MS1 delegation. P1 went to its own card, HUB1.11 (mb-89/SE#2736),
+which I build next on the same branch. The branch stays `claude/happy-tesla-va0d5i-night-ps3-7`.
+
 ## Open
 
-- P1: the hub's idle stop ends the sentinel in a quiet session. → new card: The hub stays up while a session is open
+- P1: the hub's idle stop ends the sentinel in a quiet session. → mb-89/SE#2736 (HUB1.11)
 - Finding from PS3.7 (closed): its outcome "every tool call goes through the sentinel" holds only while the hub
-  is up; after 30 quiet minutes it does not. The same new card closes it. → new card: The hub stays up while a
-  session is open
+  is up; after 30 quiet minutes it does not. The same card closes it. → mb-89/SE#2736 (HUB1.11)
+
+## Red
+
+The tests ran before the code: `Refresh` did not set the beat, `beater` was a stub, the mod was unchanged.
+
+- T1 `statusbar_test.go:201: beat 0; want 1797498000000`.
+- T2 `band_test.go:43: at the start: {... Beat:0}, written false; want the beat 1797498000000`.
+- T3 `(fail) a beat older than 15 s: C!! in red and the hub down on line 2, on every surface`:
+  `AssertionError: expect(received).toBeDefined()`.
+- T4 `band_test.go:70: the feed {"v":1,"version":"7.2.0","counts":{}} has no beat 1797498000000`.
+- R1 was written after the code; it passed at its first run.
+
+## Design output
+
+### For the person
+
+- Outcome reached. In a real Claude Code terminal session with SE's plugin and the real daemon, the test killed the
+  daemon. 16 s later, with no new session, the band showed `C!!` and "SE hub not running: tool calls are not
+  checked. Remedy: start a new session." (test R1, a pseudo-terminal read with pyte).
+- What you see: line 1's C slot turns to a red `C!!`; line 2 says the hub is down, in red. `[+]` says the same in
+  the C row. When the daemon writes again, the band is normal within 2 s.
+- Choice taken: the daemon's heartbeat in the feed, not an HTTP probe from the band. The counts also refresh every
+  5 s now, not only at prompts.
+- The idle stop after 30 quiet minutes is HUB1.11 (mb-89/SE#2736), next on this branch.
+
+### What I built
+
+- `se/internal/agent/statusbar/statusbar.go`: `Feed.Beat` (Unix ms); `Refresh(h, fs, now)` sets it; `Writer`
+  (files and clock) writes the feed at its clock's time.
+- `se/internal/agent/bridgehead/`: the feed of a hook event is written through a `*statusbar.Writer`, so it carries
+  the beat. `se/cmd/se/door.go` gives it the real clock.
+- `se/cmd/se/band.go` (new), `main.go`: the `band` part. Through `hub.Host.Each` it writes the feed of each open
+  workspace at once and then every 5 s, only where `se.yaml` is at the top (AB5 B2: no file in a foreign project).
+- `se/internal/agent/statusbar/mod/`: the band reads `$.clock.now()` with the feed every 2 s. A beat older than 15 s
+  sets the state `hubDown`; the band redraws only when that state or the feed changes. Types: `beat`, `hubDown`.
+- `se/cmd/se-hook/live_test.go`, `testdata/band_screen.py`: R1. `pluginDir` is now shared by the live tests; the
+  rig keeps its daemon's machine, to find its pid.
+
+### Tests
+
+T1 to T4 and R1 pass, with the AB5 tests. Added: T2b `TestBandPartSkipsAForeignProject`. The mod tests run in
+`TestRealPluginCarriesTheBand` (`claude plugin test`), now 10 cases.
+
+### How it differs from the design input
+
+- B2: the part checks for `se.yaml` at each beat, as the bridgehead does; the design input did not say it.
+- B1: the bridgehead's writer takes a clock through `statusbar.Writer`, not a new parameter of each call.
+- The mod keeps a `hubDown` flag, not the time, so the band does not redraw every 2 s.
+
+### Findings
+
+- A feed from `.claude/se-status.sh` (this repository's own band, AB5.3) has no beat, so that band never shows the
+  hub down. It is the build sessions' band, and they run no SE daemon. → no issue: no daemon there to watch
+- The band row shows `[+] [-]` on the terminal screen of R1, before and after the kill. It looks like a second
+  button label. Not changed by this package. → mb-89/SE#2556
+- `TestValuesSeededAndWatched` style check in `se/internal/hub/values_test.go:127` failed once with `SE_REAL=1`
+  ("the watcher got [2], want [1 2]") and passed three times after. Two quick writes can reach a real watcher as
+  one. AB5.4 does not touch the hub. → new card: The real hub's watch test expects every write
+- The R1 helper needs `pyte`; the container had none, so I installed it with pip for the run. The test skips without
+  it. → no issue: a test tool, named in the skip note
+
+### Time
+
+- **Work:** 50 minutes: the design input, the beat, the band part, the mod, the tests and this file.
+- **Overhead:** 20 minutes: reading the mod API, the merges of night, the full suite runs, the reports.
+- **Lost:** 10 minutes: a mod test that registered a hook twice; a ticker race between its stop and its tick.

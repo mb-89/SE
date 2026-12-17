@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"os"
 	"os/exec"
@@ -94,6 +95,29 @@ func pushRepos(t *testing.T, proj string) (string, string) {
 // door at port with token, and gives the debug log.
 func runClaude(t *testing.T, claude, proj, install string, port int, token string, env []string) string {
 	t.Helper()
+	dir := pluginDir(t, install, port, token)
+	debug := filepath.Join(dir, "debug.log")
+	c := exec.Command(claude, "-p", livePrompt, "--plugin-dir", filepath.Join(dir, "plugin"), "--allowedTools", "Bash",
+		"--max-turns", "6", "--debug-file", debug, "--debug", "hooks")
+	c.Dir, c.Env = proj, env
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Logf("claude -p: %v\n%s", err, out) // a refused call can end the turn early; the remote decides
+	}
+	b, err := os.ReadFile(debug)
+	if err != nil {
+		t.Fatalf("no debug file: %v\n%s", err, out)
+	}
+	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
+		_ = os.WriteFile(p, append(append(b, "\n--- claude output\n"...), out...), 0o600)
+	}
+	return string(b)
+}
+
+// pluginDir writes SE's plugin, generated for the install folder install and the door at port with token, into a
+// folder of the test, as <folder>/plugin, and gives the folder.
+func pluginDir(t *testing.T, install string, port int, token string) string {
+	t.Helper()
 	reg, err := registry.Default()
 	if err != nil {
 		t.Fatal(err)
@@ -115,22 +139,7 @@ func runClaude(t *testing.T, claude, proj, install string, port int, token strin
 			t.Fatal(err)
 		}
 	}
-	debug := filepath.Join(dir, "debug.log")
-	c := exec.Command(claude, "-p", livePrompt, "--plugin-dir", filepath.Join(dir, "plugin"), "--allowedTools", "Bash",
-		"--max-turns", "6", "--debug-file", debug, "--debug", "hooks")
-	c.Dir, c.Env = proj, env
-	out, err := c.CombinedOutput()
-	if err != nil {
-		t.Logf("claude -p: %v\n%s", err, out) // a refused call can end the turn early; the remote decides
-	}
-	b, err := os.ReadFile(debug)
-	if err != nil {
-		t.Fatalf("no debug file: %v\n%s", err, out)
-	}
-	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
-		_ = os.WriteFile(p, append(append(b, "\n--- claude output\n"...), out...), 0o600)
-	}
-	return string(b)
+	return dir
 }
 
 // git runs git in dir, failing t on an error.
@@ -159,4 +168,60 @@ func head(t *testing.T, dir, branch string) string {
 func tail(log string) string {
 	ls := strings.Split(log, "\n")
 	return strings.Join(ls[max(0, len(ls)-60):], "\n")
+}
+
+// R1 (AB5.4, SE_REAL=1): Claude Code with SE's plugin in a pseudo-terminal, in an SE project, with the real daemon.
+// Once the band shows, the test kills the daemon: within 30 s, with no new session, the band shows C!! and that
+// the hub does not run. Skipped with a note where claude or python3 with pyte is missing.
+func TestRealBandShowsTheHubDown(t *testing.T) {
+	claude := liveClaude(t)
+	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
+		t.Skip("no python3 with pyte: the screen test is not run (pip install pyte)")
+	}
+	r := newRealRig(t)
+	git(t, r.proj, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("name: proj\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := pluginDir(t, filepath.Dir(r.bin), r.door.Port, r.door.Token)
+	cfg := filepath.Join(dir, "cfg")
+	if err := os.MkdirAll(cfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	trust, _ := json.Marshal(map[string]any{"hasCompletedOnboarding": true, "projects": map[string]any{
+		r.proj: map[string]bool{"hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true}}})
+	if err := os.WriteFile(filepath.Join(cfg, ".claude.json"), trust, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := r.daemon.Standing()
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper, _ := filepath.Abs("testdata/band_screen.py")
+	c := exec.Command("python3", "-I", helper, claude, r.proj, cfg, filepath.Join(dir, "plugin"), itoa(st.Pid))
+	c.Env = r.env
+	out, err := c.Output()
+	if err != nil {
+		t.Fatalf("the screen helper: %v\n%s", err, out)
+	}
+	var res struct {
+		BandBefore     bool    `json:"band_before"`
+		DownBeforeKill bool    `json:"down_before_kill"`
+		BandDown       bool    `json:"band_down"`
+		Seconds        float64 `json:"seconds_to_show"`
+		Before, After  string
+	}
+	if err := json.Unmarshal(out, &res); err != nil {
+		t.Fatalf("the helper's answer %s: %v", out, err)
+	}
+	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
+		_ = os.WriteFile(p, out, 0o600)
+	}
+	if !res.BandBefore || res.DownBeforeKill {
+		t.Fatalf("before the kill: band shown %v, down %v; the screen:\n%s", res.BandBefore, res.DownBeforeKill, res.Before)
+	}
+	if !res.BandDown {
+		t.Errorf("40 s after the kill the band does not show the hub down; the screen:\n%s", res.After)
+	}
+	t.Logf("the band showed the hub down %.1f s after the kill", res.Seconds)
 }

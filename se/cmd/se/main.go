@@ -130,7 +130,7 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record, sentinel(), localDoor(env)); err != nil {
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record, sentinel(), band(env), localDoor(env)); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
