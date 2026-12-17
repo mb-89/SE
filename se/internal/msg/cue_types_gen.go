@@ -155,6 +155,7 @@ type Item struct {
 
 	Path string `json:"path"`
 
+	// The template version, or "" for a file that names no template: every Markdown file is an item (IT3.2).
 	Template string `json:"template"`
 
 	Hash string `json:"hash"`

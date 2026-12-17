@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -343,5 +344,19 @@ func TestIdentityNotGiven(t *testing.T) {
 			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0] != want || len(g.Global) != 0 {
 		t.Fatalf("%+v %v", a, g.Global)
+	}
+}
+
+// UN1 T6 (DEC-U83): undo is plain Git. The agent file names the commands that take back a local step, and the one
+// for a pushed commit.
+func TestAgentFileNamesUndo(t *testing.T) {
+	b, err := os.ReadFile("release/agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"git reflog -5", "git switch -", "git reset --keep HEAD@{1}", "git revert"} {
+		if !strings.Contains(string(b), "`"+c) {
+			t.Errorf("the agent file does not name %s", c)
+		}
 	}
 }

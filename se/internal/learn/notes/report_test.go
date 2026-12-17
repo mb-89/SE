@@ -1,0 +1,294 @@
+package notes
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"se/internal/hub/fakehub"
+	"se/internal/msg"
+	"se/internal/private"
+)
+
+// The notes of a worker in the report tests: the ids and sessions only, as notes/open holds them.
+func workerNotes() []*msg.Note {
+	return []*msg.Note{{ID: "n-3", Session: "w-12"}, {ID: "n-4", Session: "w-12"}, {ID: "n-5", Session: "w-12"}}
+}
+
+// fullReport gives the report of WP-12 with an entry for each of notes: a learning for the first, closed for the rest.
+func fullReport(notes []*msg.Note) Report {
+	r := Report{Package: "WP-12"}
+	for i, n := range notes {
+		e := Entry{Note: n.ID, Disposition: "dropped", Fields: map[string]string{"reason": "a duplicate of n-3"}}
+		if i == 0 {
+			e = Entry{Note: n.ID, Disposition: "learning", Fields: map[string]string{
+				"wrong": "the rig needs a second sensor", "fix": "add the sensor to the rig card", "owner": "process",
+				"place": "docs/rig.md", "state": "proposed"}}
+		}
+		r.Entries = append(r.Entries, e)
+	}
+	return r
+}
+
+// rules gives the rules of the findings, with the note each names, as "rule n-x".
+func rules(fs []msg.Finding) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Rule+" "+f.ID)
+	}
+	return out
+}
+
+// L-T1, the card: every note accounted for. A report with two entries for three notes names the third.
+func TestEveryNoteAccountedFor(t *testing.T) {
+	notes := workerNotes()
+	r := fullReport(notes)
+	r.Entries = r.Entries[:2]
+	fs := Check(r, notes)
+	if len(fs) != 1 || fs[0].Rule != RuleIncomplete || !strings.Contains(fs[0].Cause, "n-5") ||
+		fs[0].Severity != "error" {
+		t.Fatalf("the findings %v; want one %s naming n-5", rules(fs), RuleIncomplete)
+	}
+	if fs := Check(fullReport(notes), notes); len(fs) != 0 {
+		t.Errorf("a full report gives %v; want none", rules(fs))
+	}
+	r = fullReport(notes)
+	r.Entries = append(r.Entries, Entry{Note: "n-9", Disposition: "applied", Fields: map[string]string{"reason": "done"}})
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "n-9") {
+		t.Errorf("an entry for no note gives %v; want one naming n-9", rules(fs))
+	}
+}
+
+// L-T2, the card: learnings in the DEC-U29 format.
+func TestLearningsInFormat(t *testing.T) {
+	notes := workerNotes()[:1]
+	r := fullReport(notes)
+	r.Entries[0].Fields["owner"] = ""
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "owner") {
+		t.Errorf("a learning with no owner gives %v; want one naming owner", rules(fs))
+	}
+	r = fullReport(notes)
+	r.Entries[0].Fields["state"] = "maybe"
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "state") {
+		t.Errorf("a learning in state maybe gives %v; want one naming state", rules(fs))
+	}
+	r = fullReport(notes)
+	r.Entries[0] = Entry{Note: "n-3", Disposition: "forgotten", Fields: map[string]string{"reason": "x"}}
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "disposition") {
+		t.Errorf("a closed note with disposition forgotten gives %v; want one naming disposition", rules(fs))
+	}
+	// The file the agent fills reads back to the same report.
+	full := fullReport(workerNotes())
+	back, err := Parse(full.Render())
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if fs := Check(back, workerNotes()); len(fs) != 0 || back.Package != "WP-12" {
+		t.Errorf("the parsed report gives %v, package %q; want none, WP-12", rules(fs), back.Package)
+	}
+}
+
+// L-T3, the card: no report for an empty session. No draft, no items/put, no issue write.
+func TestNoReportForEmptySession(t *testing.T) {
+	if _, ok := Draft("WP-12", nil); ok {
+		t.Errorf("Draft with no notes gives a report; want none")
+	}
+	d, ok := Draft("WP-12", workerNotes())
+	if !ok || len(d.Entries) != 3 || d.Entries[2].Note != "n-5" {
+		t.Errorf("the draft %+v; want one entry per note, in note order", d)
+	}
+	if fs := Check(d, workerNotes()); len(fs) == 0 {
+		t.Errorf("a draft with empty entries passes the check; want findings")
+	}
+	h := fakehub.New(t, instance)
+	rp := Reporter{Port: h.Port(), List: private.Public()}
+	fs, err := rp.File(Report{Package: "WP-12"}, nil, 12)
+	if err != nil || len(fs) != 0 {
+		t.Errorf("File of an empty session: %v, %v; want nothing", rules(fs), err)
+	}
+	if len(h.Made()) != 0 {
+		t.Errorf("an empty session made calls: %v", h.Made())
+	}
+}
+
+// putCall is the scripted items/put of the field report of WP-12, with the reply of the Items element.
+func putCall(t *testing.T) fakehub.Call {
+	t.Helper()
+	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"path": "docs/findings/field-report-WP-12.md",
+		"template": "finding", "fields": map[string]any{"package": "WP-12"}}})
+	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1,
+		"path": "docs/findings/field-report-WP-12.md", "template": "finding", "hash": "b1", "fields": map[string]any{},
+		"body": ""}})
+	return fakehub.Call{Name: "items/put", Ask: ask, Reply: reply}
+}
+
+// issueRead is the scripted read of issue 12 with body.
+func issueRead(t *testing.T, body string) fakehub.Call {
+	t.Helper()
+	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "read", "number": 12}})
+	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
+		"template": "issue", "hash": "a1", "fields": map[string]any{}, "body": body}})
+	return fakehub.Call{Name: "host/issues", Ask: ask, Reply: reply}
+}
+
+// issueWrite is the scripted write of issue 12 on the hash a1.
+func issueWrite(t *testing.T) fakehub.Call {
+	t.Helper()
+	ask, _ := json.Marshal(map[string]any{"args": map[string]any{"op": "write", "number": 12, "hash": "a1"}})
+	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "item", "v": 1, "path": "issues/12",
+		"template": "issue", "hash": "a2", "fields": map[string]any{}, "body": ""}})
+	return fakehub.Call{Name: "host/issues", Ask: ask, Reply: reply}
+}
+
+// deleteCalls are the scripted deletes of a note from both stores.
+func deleteCalls(t *testing.T, id string) []fakehub.Call {
+	t.Helper()
+	ask, _ := json.Marshal(map[string]any{"op": "delete", "id": id, "session": "w-12"})
+	reply, _ := json.Marshal(map[string]any{"answer": map[string]any{"type": "note", "v": 1, "id": id,
+		"session": "w-12"}})
+	return []fakehub.Call{{Name: "notes/artifact", Ask: ask, Reply: reply}, {Name: "notes/local", Ask: ask, Reply: reply}}
+}
+
+// sent gives the asks of the calls of name that h saw.
+func sent(h *fakehub.Hub, name string) []*msg.Request {
+	var out []*msg.Request
+	for _, c := range h.Made() {
+		if c.Name != name {
+			continue
+		}
+		var r msg.Request
+		if json.Unmarshal(c.Ask, &r) == nil {
+			out = append(out, &r)
+		}
+	}
+	return out
+}
+
+// L-T4: a private term never leaves. The written body and the issue body hold the label, not the term.
+func TestPrivateTermNeverLeaves(t *testing.T) {
+	list, err := private.ParseList("Quokka Labs\n")
+	if err != nil {
+		t.Fatalf("ParseList: %v", err)
+	}
+	notes := workerNotes()[:1]
+	r := fullReport(notes)
+	r.Entries[0].Fields["wrong"] = "the rig of Quokka Labs needs a second sensor"
+	h := fakehub.New(t, instance)
+	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
+	h.Script(deleteCalls(t, "n-3")...)
+	rp := Reporter{Port: h.Port(), List: list}
+	if fs, err := rp.File(r, notes, 12); err != nil || len(fs) != 0 {
+		t.Fatalf("File: %v, %v", rules(fs), err)
+	}
+	for _, name := range []string{"items/put", "host/issues"} {
+		for _, a := range sent(h, name) {
+			body, _ := a.Args["body"].(string)
+			if strings.Contains(body, "Quokka") {
+				t.Errorf("%s got the private term", name)
+			}
+			if a.Args["op"] != "read" && !strings.Contains(body, "<"+private.LabelPrivate+">") {
+				t.Errorf("%s body has no label <%s>: %q", name, private.LabelPrivate, body)
+			}
+		}
+	}
+	h.Done()
+}
+
+// L-T5: the issue gets the report once. A second run finds the same report on the issue and writes nothing.
+func TestIssueGetsReportOnce(t *testing.T) {
+	notes := workerNotes()[:1]
+	r := fullReport(notes)
+	h := fakehub.New(t, instance)
+	h.Script(putCall(t), issueRead(t, "the package"), issueWrite(t))
+	h.Script(deleteCalls(t, "n-3")...)
+	rp := Reporter{Port: h.Port(), List: private.Public()}
+	if _, err := rp.File(r, notes, 12); err != nil {
+		t.Fatalf("File: %v", err)
+	}
+	h.Done()
+	ws := sent(h, "host/issues")
+	if len(ws) == 0 {
+		t.Fatalf("host/issues was not called")
+	}
+	written, _ := ws[len(ws)-1].Args["body"].(string)
+	if !strings.HasPrefix(written, "the package") || strings.Count(written, ReportHeading) != 1 {
+		t.Fatalf("the issue body %q; want the package body and one report section", written)
+	}
+	h2 := fakehub.New(t, instance)
+	h2.Script(putCall(t), issueRead(t, written))
+	h2.Script(deleteCalls(t, "n-3")...)
+	rp.Port = h2.Port()
+	if _, err := rp.File(r, notes, 12); err != nil {
+		t.Fatalf("File again: %v", err)
+	}
+	h2.Done()
+	for _, a := range sent(h2, "host/issues") {
+		if a.Args["op"] == "write" {
+			t.Errorf("the second run wrote the issue again")
+		}
+	}
+}
+
+// L-T6: no forge: the file alone. Issue number 0 means no forge.
+func TestNoForgeFileAlone(t *testing.T) {
+	notes := workerNotes()[:1]
+	h := fakehub.New(t, instance)
+	h.Script(putCall(t))
+	h.Script(deleteCalls(t, "n-3")...)
+	rp := Reporter{Port: h.Port(), List: private.Public()}
+	if _, err := rp.File(fullReport(notes), notes, 0); err != nil {
+		t.Fatalf("File: %v", err)
+	}
+	if len(sent(h, "host/issues")) != 0 {
+		t.Errorf("host/issues was called with no forge")
+	}
+	h.Done()
+}
+
+// L-T7: reported notes are deleted from both stores and from notes/open; a failing report deletes nothing.
+func TestReportedNotesDeleted(t *testing.T) {
+	notes := workerNotes()[:2]
+	h := fakehub.New(t, instance)
+	l := NewWith(h.Port(), Local{Port: h.Port()}, []msg.Message{notes[0], notes[1], &msg.Note{ID: "n-7",
+		Session: "s-41"}})
+	stop, err := l.Serve()
+	if err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	t.Cleanup(stop)
+	rp := Reporter{Port: h.Port(), List: private.Public(), Learn: l}
+	bad := fullReport(notes)
+	bad.Entries = bad.Entries[:1]
+	if fs, err := rp.File(bad, notes, 0); err != nil || len(fs) != 1 {
+		t.Fatalf("File of a report that misses a note: %v, %v; want one finding", rules(fs), err)
+	}
+	if len(h.Made()) != 0 {
+		t.Errorf("a failing report made calls: %v", h.Made())
+	}
+	h.Script(putCall(t))
+	h.Script(deleteCalls(t, "n-3")...)
+	h.Script(deleteCalls(t, "n-4")...)
+	if fs, err := rp.File(fullReport(notes), notes, 0); err != nil || len(fs) != 0 {
+		t.Fatalf("File: %v, %v", rules(fs), err)
+	}
+	h.Done()
+	if o := open(t, h); len(o) != 1 || o["n-7"] == nil {
+		t.Errorf("notes/open: %v; want only the note of the main session, n-7", o)
+	}
+}
+
+// A session with no artifact tools: the refusal of notes/artifact does not stop the local delete.
+func TestNoArtifactsStillDeletesLocal(t *testing.T) {
+	notes := workerNotes()[:1]
+	h := fakehub.New(t, instance)
+	h.Script(putCall(t))
+	cs := deleteCalls(t, "n-3")
+	cs[0].Reply, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": noArtifacts,
+		"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
+	h.Script(cs...)
+	rp := Reporter{Port: h.Port(), List: private.Public()}
+	if _, err := rp.File(fullReport(notes), notes, 0); err != nil {
+		t.Fatalf("File: %v", err)
+	}
+	h.Done()
+}

@@ -1,0 +1,11 @@
+# A recorded session log of session s-41, made up in the shape of the Log element's lines and of AB2.4's token
+# lines (agent.LogLines): three steps; the token lines come at the session's end; step 3.3 has no token line.
+- {type: log, v: 1, source: log, at: "2026-12-14T09:00:00.000Z", session: s-41, kind: operation, text: "se status", step: "3.1"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:02:00.000Z", session: s-41, kind: operation, text: "/se:check", step: "3.1"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:03:00.000Z", session: s-41, kind: note, text: "n-1 kept locally", step: "3.1"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:05:00.000Z", session: s-41, kind: operation, text: "se push", step: "3.2"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:20:00.000Z", session: s-41, kind: finding, text: "link [[F99]] names no item", step: "3.2"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:30:00.000Z", session: s-41, kind: operation, text: "se test", step: "3.3"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:40:00.000Z", session: s-41, kind: operation, text: "edit docs/F12.md", step: "3.3"}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:41:00.000Z", session: s-41, kind: operation, text: "tokens of step 3.1", step: "3.1", tokens: 1000}
+- {type: log, v: 1, source: log, at: "2026-12-14T09:41:00.000Z", session: s-41, kind: operation, text: "tokens of step 3.2", step: "3.2", tokens: 5000}

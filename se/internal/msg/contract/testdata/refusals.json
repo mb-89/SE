@@ -2443,11 +2443,12 @@
       "v": 1
     },
     "refusal": {
-      "cause": "the item message breaks its type: field \"template\" is empty or missing",
-      "expectation": "template: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of item so that template is text that is not empty",
+      "cause": "the item message breaks its type: field \"template\" is missing",
+      "expectation": "template: a value of kind string, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of item so that template is a value of kind string",
       "link": "ch6/i2/contracts/contracts.cue"
-    }
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "item: template empty",
@@ -2467,12 +2468,7 @@
       "type": "item",
       "v": 1
     },
-    "refusal": {
-      "cause": "the item message breaks its type: field \"template\" is empty or missing",
-      "expectation": "template: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of item so that template is text that is not empty",
-      "link": "ch6/i2/contracts/contracts.cue"
-    }
+    "refusal": null
   },
   {
     "case": "item: template unknown word",
@@ -2962,9 +2958,9 @@
       "v": 1
     },
     "refusal": {
-      "cause": "the note message breaks its type: field \"disposition\" is \"\"",
-      "expectation": "disposition: one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"], as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of note so that disposition is one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"]",
+      "cause": "the note message breaks its type: field \"disposition\" is empty or missing",
+      "expectation": "disposition: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of note so that disposition is text that is not empty",
       "link": "ch6/i2/contracts/contracts.cue"
     },
     "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
@@ -2984,12 +2980,7 @@
       "type": "note",
       "v": 1
     },
-    "refusal": {
-      "cause": "the note message breaks its type: field \"disposition\" is \"zzz\"",
-      "expectation": "disposition: one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"], as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of note so that disposition is one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"]",
-      "link": "ch6/i2/contracts/contracts.cue"
-    }
+    "refusal": null
   },
   {
     "case": "note: id missing",

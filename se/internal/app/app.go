@@ -36,9 +36,10 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
-		"mcp":    serveMCP,
+		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"push":        func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
+		"mcp":         serveMCP,
+		"release-run": releaseRun,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
@@ -399,9 +400,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
-	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
-		st, _ := state.ReadStatus(x)
-		return learn.StepLog(x, ev, strings.Join(st.Open, ","))
+	case ev.Kind == "agent-end":
+		return cli.Result("") // the step measures come from the log (LN2.1); the agent's end writes nothing
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}

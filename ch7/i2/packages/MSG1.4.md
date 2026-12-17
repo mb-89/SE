@@ -215,6 +215,10 @@ or copy twice. **Reached.** The price is the hook's time: see the first point.
 - `contracts.json` stays removed, as accepted: night's code reads only through the ported paths.
 - Deviation: HUB1.5's test "a changed contract resets the values" changed the default of `work/state` to `"!"`,
   which the contract's own invariant refuses; CUE now compiles the defaults too. The test uses `0`.
+- Second merge port (IT3.2, IS1.1, PG1.5, PG1.3, IN1.1, CK4.1, PS1.2): night's `#Item` (the template may be empty)
+  and `#Note` (a disposition is any name of Learn's table) are taken. Their golden rows were written again from
+  night's `check.go` before it went; a missing `template` is refused by CUE (a regular field), where the Go rule let
+  it pass. `verify65.py` keeps night's rewrite and runs `cue export`.
 
 ### Time
 

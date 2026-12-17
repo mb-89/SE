@@ -632,9 +632,8 @@ func TestRepositoryFromRemote(t *testing.T) {
 	}
 }
 
-// T16: plan publish has no shell command: no manifest declares it for the shell or the session. The tool entry
-// waits for the request plan/publish in the contracts (finding F1): the MCP tests (RG1.3 M2, M8) refuse a tool
-// whose request the wiring does not have.
+// T16: plan publish has no shell command: the Work queue manifest declares it as an agent tool only, with the
+// request plan/publish. se mcp answers it (se/internal/app/work.go).
 func TestToolInManifest(t *testing.T) {
 	fsys, root := registry.Builtin()
 	ms, err := registry.Load(fsys, root)
