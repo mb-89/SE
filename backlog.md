@@ -7,13 +7,20 @@ Notes: [ch8/bridges.md](ch8/bridges.md). Diagrams: [ch8/bridges.html](ch8/bridge
 - **Next:** `session::`: push a task branch to start a cloud worker; fetch its branch and report. GitHub carries the commits.
 - obs's adapters (obs-html and others) as remotes, so SE and obs share one HTML bridge.
 - `person::`: questions and decisions for the person go out as a branch; the answers come back as commits.
-- `polarion::`, `jira::`: requirements, designs, tests and trace links as work items; approvals and comments come back.
+- `alm::`, `jira::`: requirements, designs, tests and trace links as work items; approvals and comments come back.
 - `word::`: a `.docx` through pandoc; comments and tracked changes come back as comment files and a branch of edits.
 - `os-windows::`, `os-macos::`: push a commit to a test machine; the results come back as notes by tree.
 - `release::`: one push publishes the release, the Vale package and the marketplace entry.
 - `se::`: a project pulls SE's newest process and templates and merges them with its own changes.
 - `judge::`: a judged test's output goes out; the verdict comes back as a note.
 - `harness::`: Claude Code and Copilot session records come in through one bridge per harness (E9).
+
+## obs: one repository, many remotes (the person, an idea)
+To discuss; it may not stay.
+- If we rework obs, Git carries everything. One repository holds obs's JSON intermediate language.
+- Each output format is a remote of that repository: Markdown, HTML and other tools.
+- We pull and push between them. A push writes the format; a pull brings edits and comments back into the JSON.
+- It fits "Bridges as remotes" above: SE's HTML bridge and obs's HTML remote can be one.
 
 ## Marked values (parked)
 Notes: [ch8/marked-values.md](ch8/marked-values.md).
