@@ -370,3 +370,5 @@ type Refusal struct {
 
 	Detail map[string]any/* CUE top */ `json:"detail,omitzero"`
 }
+
+type DocPath string

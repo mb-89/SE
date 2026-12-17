@@ -920,45 +920,21 @@ types: {for t, _ in #types {(t): v: 1}}
 
 requests: {for n, r in #requests {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		asks: r.asks...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		answers: r.answers...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		does: r.does...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		reserved: r.reserved...
+		asks: r.asks
+		answers: r.answers
+		does: r.does
+		reserved: r.reserved
 	}
 }}
 
 values: {for n, v in #values {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		type: v.type...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		holds: v.holds...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		many: v.many...
+		type: v.type
+		holds: v.holds
+		many: v.many
 		if v.many == "set" {key: v.key}
 
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		default: v.default...
+		default: v.default
 	}
 }}
 
