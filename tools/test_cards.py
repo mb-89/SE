@@ -106,7 +106,8 @@ class Changes(unittest.TestCase):
         self.assertEqual(kinds, [('create', 'AA1.1'), ('update', 'AA1.2'), ('note', 'BB1')])
         create = acts[0]
         self.assertTrue(create['close'])
-        self.assertIn('se:accepted', create['labels'])
+        self.assertIn('se:output-blessed', create['labels'])
+        self.assertNotIn('se:accepted', create['labels'])
         self.assertEqual(cockpit_problems(acts[1]['body']), [])
         self.assertIn('estimate_min', acts[2]['why'])
 
