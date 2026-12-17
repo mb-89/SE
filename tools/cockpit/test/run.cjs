@@ -710,7 +710,7 @@ test('T29 design outputs are apart from design inputs: their own part, the desig
   eq(JSON.stringify(await part('output')), '[7]', 'built part');
   assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
   assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Design outputs: bless the result'), 'output heading');
-  eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
+  eq((await page.textContent('[data-item="7"] .tag')).trim(), '30 min', 'no state word under its part heading: only its time');
   await openItem(page, 7);
   assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Design output: bless the result'), 'panel says design output');
   eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Design output', 'design output first');
@@ -784,20 +784,20 @@ test('T32 estimates: calibrated silently from the file in Git; one time per queu
     fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(e), comments: [{ body: answer('input', 'bless', FM(e)) }] });
   const { page, ctx } = await open(b, fake, { poll: 300 });
   await ready(page);
-  // Factor 2.0 (the median of 2, 1 and 3). #4 needs 40 more min; #6 runs 30 min, #7 90 min, beside it.
+  // Factor 2.0 (the median of 2, 1 and 3). #4 shows 60 min; #6 30 min, #7 90 min; each header sums its rows (CP1.9).
   await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('30 min'), 5000, 'factor');
   assert((await page.textContent('[data-item="7"] .tag')).includes('1 h 30 min'), 'item: hours and minutes');
-  eq(await page.textContent('[data-queue="working"] .qtime'), '40 min', 'being worked on: until the last build ends');
-  eq(await page.textContent('[data-queue="buffer"] .qtime'), '1 h 30 min', 'buffer: until the last item ends');
+  eq(await page.textContent('[data-queue="working"] .qtime'), '1 h', 'being worked on: the sum of its rows');
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), '2 h', 'buffer: the sum of its rows');
   const view = await page.textContent('#view-queues');
   assert(!/without estimate|alibrat|target|left|workers/i.test(view), 'no detail text: ' + view.slice(0, 300));
   eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'nothing written to GitHub');
-  // A reload asks the file with its ETag, and the start of the running build again.
+  // A reload asks the file with its ETag; no events are read for the times (CP1.9).
   const reads = fake.eventReads;
   await page.reload();
   await ready(page);
   await until(async () => (await page.textContent('[data-item="6"] .tag')).includes('30 min'), 5000, 'factor after reload');
-  eq(fake.eventReads - reads, 1, 'only the building item read again');
+  eq((fake.eventReads || 0) - (reads || 0), 0, 'no events read for the times');
   // No target anywhere: not in the settings, not in the help.
   await page.click('#menu > summary');
   await page.click('#menu [data-action="settings"]');
@@ -985,6 +985,7 @@ const detailReqs = (log) => log.filter((r) => r.method === 'GET' && DETAIL.test(
 test('T39 a start reads in the order of the queues: connection, open items, details of waiting, working, buffer; nothing closed', async (b, fake) => {
   seedStates(fake);
   fake.add({ number: 20, title: 'Building with estimate', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 5 * 60e3) }] });
+  fake.add({ number: 22, title: 'Blessed with estimate', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(10), comments: [{ body: answer('input', 'bless', FM(10)) }] });
   fake.add({ number: 21, title: 'Merged with estimate', state: 'closed', labels: ['se:package', 'se:iter-2'], body: FM(10), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 60 * 60e3) }, { event: 'labeled', label: 'se:wait-output', at: iso(Date.now() - 40 * 60e3) }] });
   // Every detail answer takes 150 ms, so the requests that run at once form clear batches.
   fake.delayFn = (r) => (DETAIL.test(r.path) ? 150 : 0);
@@ -1001,7 +1002,8 @@ test('T39 a start reads in the order of the queues: connection, open items, deta
   eq(waitReads.length, 2, 'two reads for the waiting labels');
   assert(waitReads.every((r) => log.indexOf(r) < at((r2) => isList(r2) && r2.query.labels === 'se:package' && r2.query.state === 'open')), 'waiting labels before all open items');
   // Rank of each issue: 0 waiting, 1 being worked on, 2 buffer. Accepted (#9) and closed items (#10, #21): nothing.
-  const RANK = { 4: 0, 7: 0, 6: 1, 20: 1, 5: 2, 8: 2, 2: 2 };
+  // The builds (#6, #20) are not read: the times need no label events (CP1.9). #22 makes a second batch.
+  const RANK = { 4: 0, 7: 0, 5: 2, 8: 2, 2: 2, 22: 2 };
   const d = detailReqs(log);
   eq(JSON.stringify(d.map((x) => x.n).sort((x, y) => x - y)), JSON.stringify(Object.keys(RANK).map(Number).sort((x, y) => x - y)), 'the detail requests');
   // At most 5 at once; the batches follow the queue order.
@@ -1093,32 +1095,30 @@ test('T42 the help has a close X at its top right that stays while the help scro
   assert(!(await page.$('#help[open]')), 'Escape closes');
 });
 
-test('T43 one schedule: builds first, then the buffer in plan order on 4 workers; blocked items are not in it', async (b, fake) => {
-  // Factor 1 (no finished builds). Builds: AA1 needs 40 more min (60, started 20 min ago), AA2 30.
+test('T43 blocked items are not in the buffer or its time; an empty queue shows no time', async (b, fake) => {
+  // Factor 1 (no finished builds). Builds: AA1 60, AA2 30. The build's age does not count (CP1.9).
   fake.add({ number: 1, title: 'AA1 Build one', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(60), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 20 * 60e3) }] });
   fake.add({ number: 2, title: 'AA2 Build two', labels: ['se:package', 'se:iter-2', 'se:build'], body: FM(30), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now()) }] });
   // Blessed, in plan order: CC1 30; CC2 80 after AA1; CC3 20; CC4 40 after CC1; CC5 40; CC6 without estimate.
   const bl = (n, title, est, blockedBy) => fake.add({ number: n, title, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: FM(est), blockedBy, comments: [{ body: answer('input', 'bless', FM(est)) }] });
   bl(11, 'CC1 One', 30); bl(12, 'CC2 Two', 80, [1]); bl(13, 'CC3 Three', 20); bl(14, 'CC4 Four', 40, [11]); bl(15, 'CC5 Five', 40); bl(16, 'CC6 Six', null);
-  // CC6 has no estimate: a problem, not in the schedule (DEC-U68).
+  // CC6 has no estimate: a problem, not in a queue (DEC-U68).
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
-  // CC2 and CC4 have an open blocker: under Blocked, not in the buffer and not in its time (DEC-U70).
-  // t=0: AA1, AA2, CC1, CC3 run. t=20: CC5 (to 60). Last: 60 min.
-  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === '1 h', 5000, 'buffer time: ' + await page.textContent('[data-queue="buffer"] .qtime'));
-  eq(await page.textContent('[data-queue="working"] .qtime'), '40 min', 'until the last build ends');
+  // CC2 and CC4 have an open blocker: under Blocked, not in the buffer and not in its time (DEC-U70). 30 + 20 + 40.
+  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === '1 h 30 min', 5000, 'buffer time: ' + await page.textContent('[data-queue="buffer"] .qtime'));
+  eq(await page.textContent('[data-queue="working"] .qtime'), '1 h 30 min', 'the sum of the builds');
   assert(!/without estimate/.test(await page.textContent('#view-queues')), 'no text about the item without estimate');
   eq(await page.$('[data-queue] [data-item="16"]'), null, 'not in a queue');
   assert((await page.textContent('#problems')).includes('has no estimate_min'), 'a problem instead');
   eq(await page.getAttribute('#footer', 'data-blocked'), '2', 'CC2 and CC4 blocked');
-  // Two workers: the blessed items wait for AA2 (30) and AA1 (40); the buffer ends later.
+  // The worker setting does not change the times: there is no schedule.
   await page.click('#menu > summary');
   await page.click('#menu [data-action="settings"]');
   await page.fill('#s-workers', '2');
   await page.click('#s-save');
-  // t=30: CC1 (to 60). t=40: CC3 (to 60). t=60: CC5 (to 100). Last: 100 min.
-  await until(async () => (await page.textContent('[data-queue="buffer"] .qtime')) === '1 h 40 min', 3000, 'two workers: ' + await page.textContent('[data-queue="buffer"] .qtime'));
-  eq(await page.textContent('[data-queue="working"] .qtime'), '40 min', 'builds unchanged');
+  await ready(page);
+  eq(await page.textContent('[data-queue="buffer"] .qtime'), '1 h 30 min', 'two workers: the same sum');
   // An empty queue shows no time.
   for (const n of [1, 2]) fake.change(n, (i) => { i.state = 'closed'; });
   for (const n of [11, 12, 13, 14, 15, 16]) fake.change(n, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
@@ -1733,6 +1733,59 @@ test('T66 the rules say bless: DEC-U89 and the agent help (CP1.7)', async () => 
   const llms = /<script type="text\/llms.txt" id="for-agents">\n([\s\S]*?)<\/script>/.exec(html)[1];
   assert(llms.includes('se:output-blessed') && llms.includes('Blessed by the integrator (DEC-U76): '), 'the agent help names the new label and start');
   assert(!/accept/i.test(fs.readFileSync(path.join(root, 'ch7', 'i2', 'night1', 'brief.md'), 'utf8')), 'the worker brief says bless');
+});
+
+
+// ---------- CP1.9: queue times add up to their rows ----------
+const tagOf = async (page, n) => (await page.textContent('[data-item="' + n + '"] .tag')).split(' · ').pop();
+const qtime = (page, q) => page.textContent('[data-queue="' + q + '"] .qtime');
+const blessed = (fake, n, est) => fake.add({ number: n, title: 'CC' + n + ' Blessed', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: EST(est), comments: [{ body: answer('input', 'bless', EST(est)) }] });
+
+test('T67 queue time is the sum of its rows (CP1.9)', async (b, fake) => {
+  blessed(fake, 1, 30); blessed(fake, 2, 60); blessed(fake, 3, 90);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await qtime(page, 'buffer')) === '3 h', 5000, 'header: ' + await qtime(page, 'buffer'));
+  eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2), await tagOf(page, 3)]), '["30 min","1 h","1 h 30 min"]', 'rows');
+});
+
+test('T68 rows and header follow the calibration together, with no page reload (CP1.9)', async (b, fake) => {
+  blessed(fake, 1, 30); blessed(fake, 2, 60); blessed(fake, 3, 90);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await qtime(page, 'buffer')) === '3 h', 5000, 'factor 1: ' + await qtime(page, 'buffer'));
+  // The page reads the file at each start and Refresh, as before (CP1.x).
+  fake.files.set('acme/proj@:.se/calibration.yaml', CAL([[30, 60], [20, 40], [10, 20]]));
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="refresh"]');
+  await until(async () => (await qtime(page, 'buffer')) === '6 h', 5000, 'factor 2: ' + await qtime(page, 'buffer'));
+  eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2), await tagOf(page, 3)]), '["1 h","2 h","3 h"]', 'rows');
+});
+
+test('T69 "Being worked on" counts design and build rows (CP1.9)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 Design', labels: ['se:package', 'se:iter-2', 'se:design'], body: EST(20) });
+  fake.add({ number: 2, title: 'AA2 Build', labels: ['se:package', 'se:iter-2', 'se:build'], body: EST(40), events: [{ event: 'labeled', label: 'se:build', at: iso(Date.now() - 30 * 60e3) }] });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await qtime(page, 'working')) === '1 h', 5000, 'header: ' + await qtime(page, 'working'));
+  eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2)]), '["20 min","40 min"]', 'rows');
+});
+
+test('T70 rows under "Waiting for you" show their time (CP1.9)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 In', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: IN_EST(45) });
+  fake.add({ number: 2, title: 'AA2 Out', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: OUT_EST(155) });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await qtime(page, 'waiting')) === '3 h 20 min', 5000, 'header: ' + await qtime(page, 'waiting'));
+  eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2)]), '["45 min","2 h 35 min"]', 'rows');
+});
+
+test('T71 the header sums the rounded rows (CP1.9)', async (b, fake) => {
+  blessed(fake, 1, 32); blessed(fake, 2, 33);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await qtime(page, 'buffer')) === '1 h 5 min', 5000, 'header: ' + await qtime(page, 'buffer'));
+  eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2)]), '["30 min","35 min"]', 'rows');
 });
 
 (async () => {
