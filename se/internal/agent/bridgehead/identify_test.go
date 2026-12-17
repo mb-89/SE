@@ -14,11 +14,24 @@ import (
 const (
 	idHome   = "/h"
 	idReadme = "/h/.se/README.md"
-	idUser   = "/h/.claude/settings.json"
-	seStatus = `{"statusLine":{"type":"command","command":"/h/.se/bin/se status --bar"}}`
+	idPlugin = "/h/.claude/skills/se/"
 )
 
-// idFiles gives a fake files port with SE's README and, with bar, SE's status line in the user settings.
+// seBand seeds f with SE's plugin and the band's module at user scope (MS1.3), as AB1.1's install writes them.
+func seBand(f *files.Fake) error {
+	for p, s := range map[string]string{
+		".claude-plugin/plugin.json": `{"name":"se","version":"7.2.0"}`,
+		"hooks/hooks.json":           `{"hooks":{},"modules":["./register.tsx"]}`,
+		"hooks/register.tsx":         "export default function register() {}\n",
+	} {
+		if err := f.Seed(idPlugin+p, []byte(s)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// idFiles gives a fake files port with SE's README and, with bar, SE's plugin with the band.
 func idFiles(t *testing.T, bar bool) *files.Fake {
 	t.Helper()
 	f := files.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
@@ -26,7 +39,7 @@ func idFiles(t *testing.T, bar bool) *files.Fake {
 		t.Fatal(err)
 	}
 	if bar {
-		if err := f.Seed(idUser, []byte(seStatus)); err != nil {
+		if err := seBand(f); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +90,7 @@ func identified(t *testing.T, what string, code int, out, errs string) hookOut {
 // for the agent.
 func TestStartupNamesSEAndDocs(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, true))
+	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
 	identified(t, "startup in a cloud session", code, out, errs)
 }
 
@@ -113,37 +126,40 @@ func TestCompactIsSilent(t *testing.T) {
 
 // T4: with no hub, the start still identifies and adds nothing else (DEC-U84).
 func TestIdentifyWithNoHub(t *testing.T) {
-	code, out, errs := Run(startEvent("startup"), idEnv("remote"), failing{}, idFiles(t, true))
+	code, out, errs := Run(startEvent("startup"), idEnv("remote"), failing{}, idFiles(t, false))
 	if a := identified(t, "no hub", code, out, errs); strings.Contains(a.Spec.Context, "critical") {
 		t.Errorf("no hub: context %q; want no critical finding", a.Spec.Context)
 	}
 }
 
-// T9 (card, bar path): in the terminal with SE's status line, the start adds nothing, with a hub or without.
+// T9 (card, bar path; MS1.3 B5): where SE's band shows, in the terminal or in a cloud session in the app, the start
+// adds nothing, with a hub or without. The notice "This session shows no SE status bar" never comes there.
 func TestBarShowsNothingAdded(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	for _, src := range []string{"startup", "clear", "resume"} {
-		want := ""
-		if src == "resume" { // the restated state only (AB4.3)
-			want = "[SE] state after resume: not known; remedy: run se once in the project to start SE's elements"
+	for _, entry := range []string{"cli", "remote"} {
+		for _, src := range []string{"startup", "clear", "resume"} {
+			want := ""
+			if src == "resume" { // the restated state only (AB4.3)
+				want = "[SE] state after resume: not known; remedy: run se once in the project to start SE's elements"
+			}
+			if code, out, errs := Run(startEvent(src), idEnv(entry), h.Hub(), idFiles(t, true)); code != 0 || out != want || errs != "" {
+				t.Errorf("%s %s with SE's band: exit %d, stdout %q, stderr %q; want exit 0 and %q", entry, src, code, out, errs, want)
+			}
 		}
-		if code, out, errs := Run(startEvent(src), idEnv("cli"), h.Hub(), idFiles(t, true)); code != 0 || out != want || errs != "" {
-			t.Errorf("%s with SE's bar: exit %d, stdout %q, stderr %q; want exit 0 and %q", src, code, out, errs, want)
+		if code, out, errs := Run(startEvent("startup"), idEnv(entry), failing{}, idFiles(t, true)); code != 0 || out != "" || errs != "" {
+			t.Errorf("%s, band, no hub: exit %d, stdout %q, stderr %q; want a silent pass", entry, code, out, errs)
 		}
+		// With no band: the first message names SE.
+		code, out, errs := Run(startEvent("startup"), idEnv(entry), h.Hub(), idFiles(t, false))
+		identified(t, entry+" with no SE band", code, out, errs)
 	}
-	if code, out, errs := Run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true)); code != 0 || out != "" || errs != "" {
-		t.Errorf("bar, no hub: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
-	}
-	// The terminal without SE's status line: the first message names SE.
-	code, out, errs := Run(startEvent("startup"), idEnv("cli"), h.Hub(), idFiles(t, false))
-	identified(t, "terminal with no SE status line", code, out, errs)
 }
 
-// barWorld is the bar path of AB1.3 for the tests of AB1.2: the terminal with SE's status line, where a session
+// barWorld is the bar path of AB1.3 for the tests of AB1.2: the terminal with SE's band, where a session
 // start adds nothing, so their answers stay as AB1.2 wrote them.
 func barWorld() *files.Fake {
 	f := files.NewFake(files.Rules{Home: idHome, Install: idHome + "/.se", Repo: "/work/proj"})
-	_ = f.Seed(idUser, []byte(seStatus))
+	_ = seBand(f)
 	return f
 }
 

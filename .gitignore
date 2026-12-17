@@ -11,3 +11,6 @@ tools/made.json
 *.test
 /se/se
 /se/se.exe
+
+# files SE keeps on this machine only; do not commit them
+se.local.yaml
