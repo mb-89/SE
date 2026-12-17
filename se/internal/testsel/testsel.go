@@ -293,24 +293,23 @@ func findings(tests []Result) []api.Finding {
 	return out
 }
 
-// Settings are the settings E7 reads, with their defaults (C04): tests.background starts the selected tests after
-// a tool call changed a file (F30).
-func Settings() map[string]any { return map[string]any{"tests.background": false} }
-
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
-// findings (F27), and with tests.background on, a background `se test` for them and the line that says so (F30).
-func AfterChange(x sio.IO, chat, p string) ([]api.Finding, string) {
+// findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
+// (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
+func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 	found := Pending(x, p)
-	if len(found) == 0 {
-		return nil, ""
+	return found, effectiveMode(x).Line(len(found))
+}
+
+// effectiveMode reads the mode from settings/effective on the hub as the instance checks (modeOf).
+func effectiveMode(x sio.IO) Mode {
+	var v sio.Value
+	if x.Hub != nil {
+		if port, err := x.Hub.Port("checks"); err == nil {
+			v, _ = port.Read(SettingsName)
+		}
 	}
-	if v, _ := state.Read(x, Settings(), chat).Get("tests.background"); v.Value != true {
-		return found, ""
-	}
-	if err := x.Programs.Detach([]string{"test"}); err != nil {
-		return found, "tests: did not start in the background (" + err.Error() + "); remedy: se test"
-	}
-	return found, fmt.Sprintf("tests: %d selected, running in the background", len(found))
+	return modeOf(x, v)
 }
 
 // Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their

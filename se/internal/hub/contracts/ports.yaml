@@ -158,6 +158,7 @@ checks:
     phase: in state # CK5.1: a second release/start is refused while a release runs (R4)
     items: in item
     settings: in settings
+    clock: in state
     verdict: answer request verdict
     start: answer request answer
     confirm: answer request verdict

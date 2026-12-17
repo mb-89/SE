@@ -92,8 +92,7 @@ func foreign(x sio.IO) string {
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
 // of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
 func schema() state.Schema {
-	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(),
-		testsel.Settings())
+	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
