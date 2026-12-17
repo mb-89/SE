@@ -11,7 +11,7 @@ import (
 )
 
 // Contracts is the file that defines the types. Refusals name it.
-const Contracts = "ch6/i2/contracts/contracts.cue"
+const Contracts = "se/internal/msg/contracts.cue"
 
 // typeNames are the names of the message types, sorted. A function, not a table: SE keeps no package state.
 func typeNames() []string {

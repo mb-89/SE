@@ -39,9 +39,9 @@ wires:
   items.findings: findings/items
   process.findings: findings/process
   install.findings: findings/install
-  agent.findings: [findings/checks, findings/items, findings/process, findings/install]
-  pages.findings: [findings/checks, findings/items, findings/process, findings/install]
-  work.findings: [findings/checks, findings/items, findings/process, findings/install]
+  agent.findings: findings/* # the family: every member present (MOD1 D13)
+  pages.findings: findings/* # the family: every member present (MOD1 D13)
+  work.findings: findings/* # the family: every member present (MOD1 D13)
   checks.trace: trace/current
   pages.trace: trace/current
   work.trace: trace/current

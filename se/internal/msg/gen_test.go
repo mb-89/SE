@@ -3,21 +3,21 @@ package msg_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"se/internal/io/programs"
 	"se/internal/msg"
 )
 
-// K-6: the copy SE is built with is the source of the contracts.
-func TestCopyIsTheSource(t *testing.T) {
-	src, err := os.ReadFile("../../../ch6/i2/contracts/contracts.cue")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(src) != msg.ContractsCUE {
-		t.Error("se/internal/msg/contracts.cue differs from ch6/i2/contracts/contracts.cue: copy it again and run " +
-			"go generate ./internal/msg in se/")
+// T2 of MOD1.4 (was K-6): the catalog SE is built with holds no example, error case or story list of a name.
+func TestCatalogHoldsNoExample(t *testing.T) {
+	for _, f := range []string{"examples:", "errors:", "commands:", "actions:"} {
+		for i, l := range strings.Split(msg.ContractsCUE, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(l), f) && !strings.Contains(l, "?:") {
+				t.Errorf("contracts.cue:%d: %s; want it in the examples.cue of the name's module", i+1, strings.TrimSpace(l))
+			}
+		}
 	}
 }
 

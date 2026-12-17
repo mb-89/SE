@@ -3,7 +3,7 @@
 // their codec only; it has no code of any producer.
 //
 // The types are generated from contracts.cue (MSG1.4): run `go generate ./internal/msg` in se/ after a change of
-// ch6/i2/contracts/contracts.cue, which is copied here first. The rules of each type are checked by CUE itself, in
+// it. It is the catalog and the source (MOD1.4); ch6/i2/contracts/contracts.cue is the record of chapter 6. The rules of each type are checked by CUE itself, in
 // the package msg/contract; this package checks only the frame of a message: its type, its version and its fields.
 package msg
 
@@ -14,7 +14,7 @@ import (
 	"reflect"
 )
 
-// ContractsCUE is the copy of ch6/i2/contracts/contracts.cue that SE is built with. msg/contract compiles it.
+// ContractsCUE is the catalog that SE is built with. msg/contract compiles it. SE does not embed the examples.
 //
 //go:embed contracts.cue
 var ContractsCUE string

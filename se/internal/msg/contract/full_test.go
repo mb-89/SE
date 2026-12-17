@@ -1,0 +1,149 @@
+package contract
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+
+	"cuelang.org/go/cue"
+
+	"se/internal/msg"
+)
+
+// The module root se/, from se/internal/msg/contract.
+var root = os.DirFS("../../..")
+
+// replies gives the reply of every error case of the contracts, as the sorted lines of its CUE text, keyed
+// "<name> / <case>".
+func replies(t *testing.T, c *Checker) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	it, err := c.root.LookupPath(cue.ParsePath("#requests")).Fields(cue.Definitions(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for it.Next() {
+		name := it.Selector().Unquoted()
+		er, err := it.Value().LookupPath(cue.ParsePath("errors")).Fields()
+		if err != nil {
+			continue
+		}
+		for er.Next() {
+			// the lines sorted: the order of the fields is no part of the reply
+			lines := strings.Split(fmt.Sprint(er.Value().LookupPath(cue.ParsePath("reply"))), "\n")
+			sort.Strings(lines)
+			out[name+" / "+er.Selector().Unquoted()] = strings.Join(lines, "\n")
+		}
+	}
+	return out
+}
+
+// T1 of MOD1.4 (the card): every error case gives the same refusal or answer as before the move. The golden file
+// was written from the one contracts.cue before the move (SE_WRITE_REPLIES names it). The seeded bad messages are
+// K-1, TestSameRefusalAsToday.
+func TestSameRefusals(t *testing.T) {
+	if old := os.Getenv("SE_WRITE_REPLIES"); old != "" {
+		b, err := os.ReadFile(old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := Compile(string(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := json.MarshalIndent(replies(t, c), "", "  ")
+		if err := os.WriteFile("testdata/replies.json", append(out, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := os.ReadFile("testdata/replies.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]string
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Full(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := replies(t, c)
+	if len(want) != 16 {
+		t.Fatalf("%d error cases in the golden file; want the 16 of the contracts", len(want))
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s:\n got  %s\n want %s", k, got[k], w)
+		}
+	}
+	for k := range got {
+		if _, ok := want[k]; !ok {
+			t.Errorf("%s: a new error case", k)
+		}
+	}
+}
+
+// T3 of MOD1.4: each name of the catalog has an example in some examples.cue; each example names a name of the
+// catalog; a family's example names a member of the family.
+func TestEveryNameHasItsExamples(t *testing.T) {
+	cat, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := Full(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := cat.Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := full.Export()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type contract struct {
+		Examples map[string]struct {
+			Member string `json:"member"`
+		} `json:"examples"`
+	}
+	var whole struct{ Values, Requests map[string]contract }
+	if err := json.Unmarshal(b, &whole); err != nil {
+		t.Fatal(err)
+	}
+	doc := map[string]map[string]contract{"values": whole.Values, "requests": whole.Requests}
+	seen := map[string]bool{}
+	for _, part := range []string{"values", "requests"} {
+		for n, c := range doc[part] {
+			seen[n] = true
+			if _, ok := names[n]; !ok {
+				t.Errorf("%s: examples of no name of the catalog", n)
+			}
+			if len(c.Examples) == 0 {
+				t.Errorf("%s: no example", n)
+			}
+			for k, e := range c.Examples {
+				if msg.IsFamily(n) != (e.Member != "") || (e.Member != "" && msg.Family(e.Member) != n) {
+					t.Errorf("%s, example %q: the member %q", n, k, e.Member)
+				}
+			}
+		}
+	}
+	var missing []string
+	for n := range names {
+		if !seen[n] {
+			missing = append(missing, n)
+		}
+	}
+	sort.Strings(missing)
+	if len(missing) > 0 {
+		t.Errorf("names with no examples: %s", strings.Join(missing, ", "))
+	}
+	if got := ExampleFiles(root); len(got) != 16 {
+		t.Errorf("%d examples files, want 16 (the shape and the 15 modules that answer or write a name): %v", len(got), got)
+	}
+}

@@ -81,4 +81,81 @@ of its own keeps its examples in `se/internal/msg/examples/<instance>.cue` until
 
 ## Open
 
-- P1 to P3 above.
+- None. P1 to P3 were blessed as recommended, with the contract change (DEC-U75).
+
+## Red
+
+- T2 on the catalog before the move: `gen_test.go:18: contracts.cue:267: examples: [string]: {; want it in the
+  examples.cue of the name's module`, and one line for each field that moved.
+- T3 with `se/internal/checks/examples.cue` taken away: `full_test.go:127: results/tests: no example`, and the
+  same for each name of Checks.
+- T4 with the wiring before the move: `route_test.go:81: Watch: refused: agent reads findings/*, but no port of
+  agent is bound to it`.
+- T1 with one cause changed in an examples file: `full_test.go:80: guard/check / an unknown actor or a missing
+  proof: got cause: "the actor robot is not known"`.
+- R1 with a family read that takes only the first member: `family_live_test.go:36: the restate after a compaction
+  does not name items.unreadable of its member`.
+
+## Design output
+
+### For the person
+
+- Outcome reached. The catalog `se/internal/msg/contracts.cue` holds only names, meanings, types, invariants and
+  defaults. Each module's examples, error cases and story lists are in `examples.cue` in its own folder.
+- A reader of `findings/*` gets every writer present. On the live path, the real daemon restated the findings of
+  two writers after a compaction, through the agent's one port `findings/*` (R1).
+- The full contracts, joined again, export the same JSON as before the move, except the family. Every error case
+  gives the same reply (T1), and every seeded bad message gives the same refusal (K-1).
+- One visible change: a refusal now names `se/internal/msg/contracts.cue` as the source, not the chapter 6 file.
+
+### What I built
+
+- `se/internal/msg/contracts.cue`: the catalog. 742 lines of examples moved out. The family `findings/*` replaces
+  four names. The shapes keep optional hooks `examples?`, `errors?`, `commands?` and `actions?`.
+- `se/internal/msg/examples.cue`: the shape of the examples, the cross-name checks and the view of the examples.
+  A reference to a name's own contract goes through `#requests[N]` or `#values[N]`.
+- 15 module files `examples.cue`, one per instance that answers or writes a name. Clock and Programs are in
+  `se/internal/io/clock` and `se/internal/io/programs`, their door folders.
+- `se/internal/msg/contract/examples.go`: `ExampleFiles`, `Full` and `CompileWith` join the catalog and the files.
+  `fakehub.ContractsJSON` and `se/tests/contracts` read the joined contracts. SE embeds only the catalog.
+- `se/internal/msg/wiring.go`: `Family`, `IsFamily`, `Names.Of`, `Wiring.Members` and `Wiring.Readers`. A writer
+  binds a member; only a reader binds the family.
+- `se/internal/hub/route.go`: each member with a writer is seeded with the family's default. `Read` and `Watch` of
+  `findings/*` give the messages of every member, in name order. A reader of the family may read one member.
+- The three readers (`agent/doors`, `work/state`, `work`) read `findings/*`.
+- `se/internal/hub/contracts/wiring.yaml` is the source of the wiring now; the test that kept it equal to the
+  chapter 6 copy checks the embedded copy instead.
+- `se/tests/contracts/cases.json` written again: 568 cases (586 before). Each reader of the family owes 6 cases in
+  place of 12.
+- Tests: T1 `TestSameRefusals`, T3 `TestEveryNameHasItsExamples` (`msg/contract`), T2
+  `TestCatalogHoldsNoExample` (`msg`), T4 in the bus suite and `TestOpenRefusesABadMember` (`hub`),
+  `TestFamilyReaderCases` (`tests/contracts`), R1 `TestRealFamilyOnTheLivePath` (`cmd/se-hook`, `SE_REAL=1`).
+
+### How it differs from the design input
+
+- C1: the catalog keeps four optional fields of any value as hooks. Without them CUE refuses the fields that
+  `examples.cue` adds to the closed shapes.
+- C3: three patterns, not one: `internal/*`, `internal/io/*` and `tools/*`. Clock and Programs live under `io`.
+- C5: a read of the family gives one value with the messages of every member. Each reader merged the four values
+  before, so this keeps their code simple. A member with no write adds no messages; the family is "?" only while
+  no member is written.
+- C7: A-1 compares the list with the chapter 6 record, except the cases of the three readers of the family.
+  `TestFamilyReaderCases` checks those.
+- T1 compares the replies as sorted CUE lines: the order of the fields changed for one reply.
+- The tests that read the chapter 6 wiring now read `se/internal/hub/contracts` (P1).
+
+### Findings
+
+- `not_commands`, `choices` and `open` stay in the catalog: they name no name. → no issue: MOD1.15 can move them
+  with the story check if it needs to
+- The live daemon runs no writer of a findings member and no work queue. So the band still shows "?" for I, W, E
+  and C. → mb-89/SE#2678
+- `contracts63.py` keeps reading the chapter 6 record, so it no longer checks the source. → no issue: the Go
+  generator replaced it (AT1.4), and P1 keeps the record
+
+### Time
+
+- **Work:** 150 minutes: the split script, the shapes, the joined loader, the family in the wiring and the hub,
+  the three readers, the tests and this file.
+- **Overhead:** 40 minutes: three full suite runs, the red runs, the live test, the report.
+- **Lost:** 25 minutes: CUE aliases across files, then the closedness of the moved shapes and of one reply.

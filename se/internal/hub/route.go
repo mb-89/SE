@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -26,8 +27,8 @@ import (
 	"se/internal/msg/contract"
 )
 
-// The wiring files of chapter 6, copied from ch6/i2/contracts/ (TestEmbeddedContractsEqual keeps them equal). The
-// names and their defaults come from the compiled contracts.cue (msg/contract), not from a file.
+// The wiring files. They are the source (MOD1.4); ch6/i2/contracts/ keeps the record of chapter 6. The names and
+// their defaults come from the compiled catalog contracts.cue (msg/contract), not from a file.
 //
 //go:embed contracts/ports.yaml contracts/wiring.yaml
 var contractFiles embed.FS
@@ -190,6 +191,14 @@ func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, erro
 		return nil, nil, nil, err
 	}
 	defaults := c.Checker.Defaults()
+	for _, f := range slices.Sorted(maps.Keys(defaults)) {
+		if msg.IsFamily(f) { // each member with a writer is a value of its own (MOD1 D13)
+			for _, m := range w.Members(f) {
+				defaults[m] = defaults[f]
+			}
+			delete(defaults, f)
+		}
+	}
 	return w, names, defaults, nil
 }
 
@@ -236,7 +245,7 @@ type port struct {
 // role checks that the port's instance may act on name: as its writer or responder (lead), or as one of its
 // readers or callers. It gives the name and its subject.
 func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
-	n, ok := p.b.names[name]
+	n, ok := p.b.names.Of(name)
 	if !ok {
 		return n, "", refused("no standard name "+name, "a name of "+msg.Contracts,
 			"use a name that contracts.cue defines")
@@ -244,6 +253,18 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	if n.Kind != kind {
 		return n, "", refused(name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
 			"use the operation of a "+n.Kind)
+	}
+	if msg.IsFamily(name) {
+		if lead {
+			return n, "", refused(p.instance+" writes the family "+name, "a writer writes one member of a family",
+				"write the member of "+name+" that wiring.yaml binds to "+p.instance)
+		}
+		if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
+			return n, "", refused(p.instance+" reads "+name+", but no port of "+p.instance+" is bound to it",
+				"an instance reads only the names its ports are bound to in wiring.yaml",
+				"bind a port of "+p.instance+" to "+name+" in wiring.yaml")
+		}
+		return n, "", nil // a family has no subject: its members have
 	}
 	subject, err := Subject(p.b.workspace, name)
 	if err != nil {
@@ -262,7 +283,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	if kind == msg.KindValue && l.Instance == p.instance {
 		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
 	}
-	if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
+	if !slices.ContainsFunc(p.b.wiring.Readers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
 		return n, "", refused(p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
 			"an instance "+what+" only the names its ports are bound to in wiring.yaml",
@@ -341,6 +362,32 @@ func (p *port) Read(name string) (sio.Value, error) {
 	if err != nil {
 		return sio.Value{}, err
 	}
+	if msg.IsFamily(name) {
+		return p.family(name, n)
+	}
+	return p.value(name, n)
+}
+
+// family gives the value of a family: the messages of each member that has a writer, in name order (MOD1 D13).
+// It is provided when a member is provided, and unknown when none is provided and a member is unknown.
+func (p *port) family(name string, n msg.Name) (sio.Value, error) {
+	out := sio.Value{Name: name}
+	unknown := false
+	for _, m := range p.b.wiring.Members(name) {
+		v, err := p.value(m, n)
+		if err != nil {
+			return sio.Value{}, err
+		}
+		out.Messages = append(out.Messages, v.Messages...)
+		out.Provided = out.Provided || v.Provided
+		unknown = unknown || v.Unknown
+	}
+	out.Unknown = unknown && !out.Provided
+	return out, nil
+}
+
+// value gives the value of name from the bucket: the last write, or the default, not provided.
+func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, ErrNoKey) {
 		return sio.Value{}, refused("the hub's bucket holds no entry of "+name,
@@ -378,6 +425,9 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	if msg.IsFamily(name) {
+		return p.watchFamily(name, n, fn)
+	}
 	stop, err := p.b.values.Watch(name, func(data []byte) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
@@ -390,6 +440,32 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 		return nil, p.lost(err)
 	}
 	return stop, nil
+}
+
+// watchFamily calls fn with the family's value after each write of a member.
+func (p *port) watchFamily(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+	var stops []func()
+	stopAll := func() {
+		for _, s := range stops {
+			s()
+		}
+	}
+	for _, m := range p.b.wiring.Members(name) {
+		stop, err := p.b.values.Watch(m, func(data []byte) {
+			if !written(data) {
+				return // a reset to the default is no write (V7)
+			}
+			if v, err := p.family(name, n); err == nil {
+				fn(v)
+			}
+		})
+		if err != nil {
+			stopAll()
+			return nil, p.lost(err)
+		}
+		stops = append(stops, stop)
+	}
+	return stopAll, nil
 }
 
 func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
