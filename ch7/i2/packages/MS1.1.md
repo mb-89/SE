@@ -1,0 +1,95 @@
+---
+id: MS1.1
+title: SE project file for this repository
+group: MS1
+serves: [MS1]
+in: [AB5, AB1.5]
+where: [se.yaml, .gitignore, se/tests/project_test.go]
+estimate_min: 30
+---
+# MS1.1 SE project file for this repository
+
+Outcome: The status bar shows real values here, not `??`; `se status` names the project.
+
+Bottom line: `se.yaml` is at the top of mb-89/SE, so SE runs here in SE mode and writes the band's feed. The band now
+shows SE's version. The counts and the project name still need a writer of `work/state`, which no live module runs.
+
+## For the person
+
+- The repository is now an SE project: an `se.yaml` with no keys, so every setting takes its default.
+- `.gitignore` now ignores `se.local.yaml` too. The other machine-local files were already under `/.se/*`.
+- Choice: an empty project file. Rejected: a `project: SE` key, because no element registers it, and SE refuses an
+  unknown key.
+- Risk: none. The file changes no setting and no test.
+
+## Interfaces
+
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| Project mode | every SE command, the hook route | file `se.yaml` at the top of the repository (DEC-U13) | - | present: SE mode; absent: foreign |
+| Settings | the settings element | `settings.ReadProject` on `se.yaml` | - | the keys set (none) and the refusals (none) |
+| Band feed | AB1.5's hook route, at SessionStart and each prompt | `statusbar.Refresh`, only in an SE project | the hook event | `.se/status.json`: `{v, version, counts, step}` |
+
+## Decisions
+
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| P1 | `se.yaml` holds two comment lines and no key. | `settings.Resolve` refuses a key that no element registers. An empty file is what `se new` writes (`state.missing`). | A name key: not registered. Settings copied from another project: none is needed today. |
+| P2 | Write the file by hand. | `se new` is not built in this build ("no element of this build answers project/new"). | Wait for `se new`. |
+| P3 | Add `se.local.yaml` to `.gitignore`. Keep `/.se/*` for the rest. | C41: each machine-local file is ignored. `/.se/*` already covers the `.se/` files and the band's feed. | Repeat each `.se/` path: no gain. |
+
+## Tests
+
+`se/tests/project_test.go`, reads two files of this repository, no network:
+
+- P1 `TestThisRepositoryIsAnSEProject`: `se.yaml` exists at the top, parses with no refusal, and sets no key.
+- P2 `TestMachineLocalFilesAreIgnored`: `.gitignore` covers each path of `files.Local()` and `statusbar.File`.
+
+## Red
+
+- P1: `se.yaml at the top of the repository: stat ../../se.yaml: no such file or directory; want the project file, so SE is in SE mode here`.
+- P2: `se.local.yaml is not in .gitignore; want each machine-local file of C41 ignored`.
+
+## Design output
+
+### For the person
+
+- **Outcome not reached.** The band shows SE's version here now, but the seven counts still show `??`. `se status`
+  does not name the project. Both wait for a writer of `work/state` that runs live (WQ1.2) and fills the project
+  name (WQ1.6). The gap is outside this card; I stopped at the file and report it.
+- Built as designed: `se.yaml` with no key, and `se.local.yaml` in `.gitignore`.
+- Live check, after `RUNME setup install` in this container: a SessionStart through the installed `se-hook` wrote
+  `.se/status.json` = `{"v":1,"version":"7.2.0","counts":{}}`. Before `se.yaml`, the route wrote no feed here.
+- `se status` prints `Q ? N ? S ? I ? W ? E ? C ?` and "no element writes work/state yet".
+
+### What was built
+
+- `se.yaml` (two comment lines), `.gitignore` (`se.local.yaml`), `se/tests/project_test.go` (P1, P2).
+- No Go code changed.
+
+### Differences from the design input
+
+- None.
+
+### Findings
+
+1. No live module runs `work/state`'s `Writer`. WQ1.1 built it; WQ1.2 runs it in the Work module (built on its own
+   branch, not merged in night). Until then, every count on the band is `??`. → mb-89/SE#2577
+2. `work/state` has no project name, so `se status` and the band cannot name the project. → mb-89/SE#2724
+3. `se new` with no name is refused by the command line ("se new needs <name>"), though `state.New` supports it
+   (CR-8 H2). With a name it says "not built yet". An agent cannot make an existing repository an SE project with
+   SE itself today. PS6 builds `project/new`; its case "no name, in a repository" must keep CR-8 H2. → mb-89/SE#2520
+4. The band's feed is written only through the hook route, and the route works only after `RUNME setup install` wrote
+   `hook.json`. That is by design (AB1.5). → no issue: MS1.4 covers the install path.
+
+### Decided without a person
+
+- An empty `se.yaml` (P1). Sure: high. It is what `se new` writes.
+- The Outcome gap goes to WQ1.2 and WQ1.6, not into this card. Sure: high. A second writer of `work/state` here would
+  break DEC-U17 (one producer).
+
+### Time
+
+- **Work:** 15 min (file, test, red and green, live check).
+- **Overhead:** 25 min (reading AB5, AB1.3, the bridgehead and the writer; the install; the full test run).
+- **Lost:** 5 min (`se new` is not built; the first hook call passed with no `hook.json` before the install).
