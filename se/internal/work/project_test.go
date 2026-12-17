@@ -95,3 +95,19 @@ func TestForeignProjectDerivesNoStates(t *testing.T) {
 		t.Errorf("the module called vc/read %d times in a foreign project; want none", x.vcCalls-calls)
 	}
 }
+
+// WQ1.7: in a foreign project next/get names the project's folder and the remedy, not "not derived yet".
+func TestNextNamesAForeignProject(t *testing.T) {
+	r := newRig(t)
+	if err := r.tree.Remove("se.yaml", "E2 Session and state"); err != nil {
+		t.Fatal(err)
+	}
+	x := newBus(t, r)
+	x.m.Folder = "their-repo"
+	x.resolved()
+	x.start()
+	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: add se.yaml at the top of the repository to make it an SE project"
+	if got := x.ask(); got != want {
+		t.Errorf("next/get gave %q; want %q", got, want)
+	}
+}
