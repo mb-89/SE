@@ -1,0 +1,164 @@
+// Package work is the Work queue's module on the hub (WQ1.2). It answers next/get: the earliest out-of-date step,
+// done, or what SE cannot place. It runs WQ1.1's writer of work/state after each change it sees.
+package work
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"se/internal/work/state"
+)
+
+// Fault is a state that SE cannot place: the cause and the remedy (F7.f).
+type Fault struct{ Cause, Remedy string }
+
+// Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
+type Answer struct {
+	Next   string   // the earliest out-of-date step
+	Reason string   // why Next is out of date; "" when the reason is not known
+	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
+	Done   bool     // no step is out of date
+	Broken []Fault
+}
+
+// Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
+// (R6.22). A state SE cannot place gives no next step: a checkpoint of a step the process does not know, an input
+// that names no step, or a cycle in the inputs (N2).
+func Next(st state.States, steps []state.Step) Answer {
+	var a Answer
+	for _, t := range st.Strange {
+		a.Broken = append(a.Broken, Fault{
+			Cause:  "a checkpoint names step " + t + ", which the process does not know",
+			Remedy: `name the step it became with renamed_from: ["` + t + `"] in the process, or add step ` + t + " back",
+		})
+	}
+	ids := map[string]bool{}
+	for _, s := range steps {
+		ids[s.ID] = true
+	}
+	for _, s := range steps {
+		for _, in := range s.Inputs {
+			if !ids[in] {
+				a.Broken = append(a.Broken, Fault{
+					Cause:  "step " + s.ID + " reads from step " + in + ", which the process does not define",
+					Remedy: "define step " + in + ", or take it out of the inputs of " + s.ID,
+				})
+			}
+		}
+	}
+	if c := cycle(steps); c != nil {
+		a.Broken = append(a.Broken, Fault{
+			Cause:  "the inputs form a cycle: " + strings.Join(c, " -> "),
+			Remedy: "take one input out of the cycle, so that no step reads from itself",
+		})
+	}
+	if len(a.Broken) > 0 {
+		return a
+	}
+	if st.Next == "" {
+		return Answer{Done: true}
+	}
+	a.Next, a.Reason = st.Next, reason(st, st.Next)
+	readers := readersOf(steps, st.Next)
+	for _, s := range steps {
+		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
+			a.Then = append(a.Then, s.ID)
+		}
+	}
+	return a
+}
+
+// reason says why the step is out of date. States read back from work/state carry no reason: "".
+func reason(st state.States, id string) string {
+	switch {
+	case len(st.Changed[id]) > 0:
+		return "changed: " + strings.Join(st.Changed[id], ", ")
+	case st.Changed == nil:
+		return ""
+	case !slices.Contains(st.Done, id):
+		return "no checkpoint yet"
+	}
+	return "its inputs or its definition changed"
+}
+
+// readersOf gives the steps that read from id, directly or through other steps.
+func readersOf(steps []state.Step, id string) map[string]bool {
+	out := map[string]bool{}
+	for grew := true; grew; {
+		grew = false
+		for _, s := range steps {
+			if out[s.ID] {
+				continue
+			}
+			if slices.ContainsFunc(s.Inputs, func(in string) bool { return in == id || out[in] }) {
+				out[s.ID], grew = true, true
+			}
+		}
+	}
+	return out
+}
+
+// cycle gives the first cycle in the inputs, from a step back to itself, or nil.
+func cycle(steps []state.Step) []string {
+	inputs := map[string][]string{}
+	for _, s := range steps {
+		inputs[s.ID] = s.Inputs
+	}
+	const (
+		open = 1
+		shut = 2
+	)
+	mark := map[string]int{}
+	var path, found []string
+	var visit func(id string) bool
+	visit = func(id string) bool {
+		switch mark[id] {
+		case shut:
+			return false
+		case open:
+			i := slices.Index(path, id)
+			found = append(slices.Clone(path[i:]), id)
+			return true
+		}
+		mark[id] = open
+		path = append(path, id)
+		for _, in := range inputs[id] {
+			if visit(in) {
+				return true
+			}
+		}
+		path = path[:len(path)-1]
+		mark[id] = shut
+		return false
+	}
+	for _, s := range steps {
+		if visit(s.ID) {
+			return found
+		}
+	}
+	return nil
+}
+
+// Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault.
+func (a Answer) Text() string {
+	var lines []string
+	switch {
+	case len(a.Broken) > 0:
+		for _, f := range a.Broken {
+			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
+		}
+	case a.Done:
+		lines = append(lines, "done: every step is green")
+	default:
+		l := fmt.Sprintf("next: %s: out of date", a.Next)
+		if a.Reason != "" {
+			l += " (" + a.Reason + ")"
+		}
+		lines = append(lines, l)
+		if len(a.Then) > 0 {
+			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
+		}
+	}
+	return strings.Join(lines, "\n")
+}

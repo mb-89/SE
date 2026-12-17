@@ -74,3 +74,95 @@ In memory, on the fake hub and fake Git. The contract cases `next/get` (4, `veri
 
 1. **The story case with CR-4** expects `trace/current` as a given. I read it only to name suspects in `then:`;
    if the case needs more, I write a finding.
+
+## Changes at bless
+
+None: blessed with no change text.
+
+## Red
+
+Run against a stub `next.go`, `module.go` and `vcread.go` with the types and empty functions, so each test compiled
+and failed on behaviour:
+
+- N-T1, N-T6, N-T4 (no steps): `module_test.go: next/get: refused: no responder answers next/get`
+- N-T5 (change and commit): `module_test.go: work/state: {... Provided:false ...}` (nothing written)
+- N-T2: `next_test.go:77: text = "", want "next: 3.1: out of date (changed: 3.1.md)\nthen: ..."`;
+  `next_test.go:87: answer {Next: Reason: Then:[] Done:false Broken:[]}`
+- N-T3: `next_test.go:96: text = ""`
+- N-T4 (strange, cycle, missing input): `next_test.go: want a broken answer that names 9.9 | 3.1 -> 3.3 -> 3.2 -> 3.1
+  | 3.7, got {Next: Reason: Then:[] Done:false Broken:[]}`
+- The arg refusal: `module_test.go:257: got <nil>`
+- Contract cases 1 to 3: `contract_test.go: next/get: [], refused: no responder answers next/get`; case 4:
+  `kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
+
+N-T2 and N-T5 then failed once for a wrong expectation of mine, not of the code: WQ1.1 makes a reader of a changed
+file out of date, not unknown (its S-1). The `then:` line now lists every reader that is not green.
+
+## Design output
+
+Outcome: the person or an agent asks `se next` (or `/se:next`) and gets the earliest out-of-date step, or "done",
+or the name of what SE cannot place; asking twice gives the same answer and changes nothing. **Reached**: `se next`
+in the shell and the agent's tool `se_next` (through `se mcp`) answer from the Work module on the hub.
+
+### For the person
+
+1. `se next` prints, for example, `next: kickoff: out of date (no checkpoint yet)` and `then: 6.1 6.2 6.3 wait until
+   kickoff is green`. With nothing out of date: `done: every step is green`. Two asks give the same text.
+2. Changed from the design input: the second line says "wait until", not "unknown until". A step that reads a
+   changed file is out of date itself (WQ1.1), so the line lists every reader that is not green.
+3. A broken state gives `broken:` and `remedy:` lines and no next step: a checkpoint of an unknown step, an input that
+   names no step, a cycle, no `steps/resolved`, or version control that does not answer.
+4. The Work module now writes `work/state` by itself: at start, after each `items/changed` or `steps/resolved`, after
+   a new commit (checked each minute of `clock/minute`), and after a change of a value it counts (findings, notes,
+   trace, packages).
+5. Risk taken: until the elements run in the hub, `se next` and `se mcp` also host `vc/read` and write
+   `steps/resolved` themselves, in `se/internal/app/work.go`. They go when the Version control and Process elements
+   run in the hub.
+
+### What was built
+
+- `se/internal/work/next.go`: `Next(st, steps) Answer` (pure), `Answer.Text`, the checks of N2 (strange
+  checkpoint, missing input, cycle).
+- `se/internal/work/module.go`: `Module` with `Serve` (answers `next/get`), `Run` (the writer loop), `Refresh`,
+  `Ask` and `Raw`. Its private state is the last derived states, the head commit and the fault of the last derivation.
+- `se/internal/work/vcread.go`: `HubGit`, the hub adapter of `state.Read`: `Log`, `Show` and `Changed` over
+  `vc/read`.
+- `se/internal/work/state/state.go`: `Read` and `Holds` take the narrow interface `state.Git` (log, show, changed),
+  so the adapter fits. The Git door still fits.
+- `se/internal/app/work.go`: `serveNext` (the module, the `vc/read` host, `writeSteps`); `se mcp` answers
+  `next/get` too; `se/internal/app/app.go`: `se next` runs `serveNext` for its one ask.
+- Fixtures: `step/cr-4-at-chapter-3.yaml`, `trace/cr-4-suspects.yaml` (the contract example named them; they did
+  not exist).
+- Tests: `se/internal/work/next_test.go`, `module_test.go`, `contract_test.go` (claims `CT.work.next/get.1` to `.4`),
+  `se/internal/app/next_test.go` (`se next` and the tool `se_next`).
+
+### How it differs from the design input
+
+- **No `head` op.** `vc/read` has the ops `log`, `show`, `files`, `changed`, `remotes`. The module reads the head
+  from `log`. It checks the head each minute of `clock/minute`: a commit changes no file, so no `items/changed` comes.
+- **`then:` lists out-of-date readers too** (above), and says "wait until".
+- **The answer comes from the module's private state** (the states it derived last, with the reasons). It reads
+  `work/state` only when it derived nothing yet, and then gives no reason, as `work/state` holds none.
+- **The contract examples give no `work/state`**, so cases 1 and 2 answer `broken: the step states are not derived
+  yet`. Case 3 also writes `work/state` and checks `next: 3.1` and `then: 3.2 3.3`. `trace/current` is not read.
+- **The module also watches the counted values**, so the counts of the band stay current.
+- **`se next` hosts `vc/read` and writes `steps/resolved`** (above). Not in the design input.
+
+### Findings for later packages
+
+1. Version control: a `head` op of `vc/read` (one commit, not the whole log) would make the minute check cheap.
+2. Process steps: write `steps/resolved` in the hub; then remove `writeSteps` and the `vc/read` host from
+   `se/internal/app/work.go`. `msg.Step` has no `repeatable` and no `renamed_from`, so the module cannot map a
+   renamed step or skip a repeatable one. A strange trailer from a rename is then named as broken.
+3. The writer does not fill `project`, `iteration` or `foreign` yet (WQ1.1 finding 1): the module needs
+   `settings/effective`. In a foreign project the module still derives states.
+4. WQ1.3 and WQ1.4: build on `Answer`; `Next` is pure and takes the states and the steps.
+5. `verification.md` and `contracts.md` give `next/get` 4 cases for work and 3 each for agent and shell; the agent and
+   shell caller cases stay pending (AT1.2).
+
+### Time
+
+- **Work:** 45 min (tests and red about 15, the module, adapter and app wiring about 25, design output 5).
+- **Overhead:** 30 min (reading the brief, card, WQ1.1, PS1.2, the hub, fake hub, vc and app code; the merge; the
+  full test run; the report).
+- **Lost:** 5 min (a wrong `then:` expectation in two tests; a helper name clash in the test files).
