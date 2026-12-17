@@ -553,7 +553,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "gives an SE document with its hash, read through the write gate; a home that a person broke is refused with the last good snapshot (SET1.1)"
-	assume: args: close({path?: #DocPath, from?: =~"\\.html$"}) // the home, or a page that doc/render wrote
+	assume: args: close({path?: #DocPath, from?: =~"\\.(html|md)$"}) // the home, or a page that doc/render wrote
 	guarantee: #Answer & {text: =~"^read ", lines: [string]}
 }
 
@@ -561,8 +561,8 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
-	assume: args: close({path: #DocPath, out?: =~"\\.html$"})
-	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.html$"}
+	assume: args: close({path: #DocPath, out?: =~"\\.(html|md)$", adapter?: "html" | "markdown"})
+	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.(html|md)$"} // lines: the coverage report (SET1.2)
 }
 
 #requests: "project/new": {

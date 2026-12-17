@@ -247,6 +247,10 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 		return nil, err
 	}
 	if a.From != "" {
+		if ad := s.adapterOf(a.From); ad != nil && ad.Direction == "push" {
+			return nil, refuse("doc.pull.pushonly", a.From+" is written by the adapter "+ad.Name+", which only pushes",
+				"a pull reads a file of an adapter that pulls, such as an HTML page", "edit the home file")
+		}
 		b, err := s.Files.Read(a.From)
 		if err != nil {
 			return nil, refuse("doc.path", "no page "+a.From+": "+err.Error(), "a page that doc/render wrote",
@@ -272,8 +276,9 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 // Render writes the standalone page: doc/render {path, out}. The answer lists the content the page does not show.
 func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	var a struct {
-		Path string `json:"path"`
-		Out  string `json:"out"`
+		Path    string `json:"path"`
+		Out     string `json:"out"`
+		Adapter string `json:"adapter"`
 	}
 	if err := args(r, &a); err != nil {
 		return nil, err
@@ -286,11 +291,26 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.Adapter == "" {
+		a.Adapter = "html"
+	}
+	as, err := Adapters(s.Std)
+	if err != nil {
+		return nil, err
+	}
+	ad := as[a.Adapter]
+	if ad == nil {
+		return nil, refuse("doc.adapter", "no adapter "+a.Adapter, "an adapter of SE: html or markdown", "give html or markdown")
+	}
 	out := a.Out
 	if out == "" {
-		out = strings.TrimSuffix(p, ".md") + ".html"
+		out = strings.TrimSuffix(p, ".md") + extension[ad.Output]
 	}
-	page, cov, err := t.Render(d)
+	if out == p {
+		return nil, refuse("doc.path", "the page "+out+" is the home", "a render writes another file than the home",
+			"give out")
+	}
+	page, cov, err := t.RenderWith(d, ad)
 	if err != nil {
 		return nil, err
 	}
@@ -299,10 +319,31 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 			"give another path with out")
 	}
 	text := "rendered " + p + " to " + out
-	if len(cov) > 0 {
-		text += "; not shown: " + strings.Join(cov, ", ")
+	lines := make([]string, 0, len(cov))
+	for _, c := range cov {
+		lines = append(lines, c.String())
 	}
-	return &msg.Answer{Text: text, Lines: cov, Link: out}, nil
+	if len(lines) > 0 {
+		text += "; " + strings.Join(lines, "; ")
+	}
+	return &msg.Answer{Text: text, Lines: lines, Link: out}, nil
+}
+
+// extension is the file extension of each output; a Markdown render is not the home, so it gets its own.
+var extension = map[string]string{"html": ".html", "markdown": ".render.md"}
+
+// adapterOf gives the adapter whose output a file of that name is: by its extension.
+func (s *Service) adapterOf(p string) *Adapter {
+	as, err := Adapters(s.Std)
+	if err != nil {
+		return nil
+	}
+	for _, a := range as {
+		if strings.HasSuffix(p, extension[a.Output]) || (a.Output == "markdown" && strings.HasSuffix(p, ".md")) {
+			return a
+		}
+	}
+	return nil
 }
 
 // read reads the home at p through the gate. An edit that a person made and that passes is kept as a snapshot.

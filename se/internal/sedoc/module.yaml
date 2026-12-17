@@ -67,7 +67,7 @@ commands:
         help: a page that doc render wrote, read back from its data block
   - name: doc render
     purpose: write the standalone HTML page of an SE document
-    help: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+    help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
     places:
       shell: writes the page and prints its path
       tool: writes the page and gives its path
@@ -80,7 +80,12 @@ commands:
         required: true
       - name: out
         type: text
-        help: the page to write; without it, the home's path with .html
+        help: the file to write; without it, the home's path with .html, or .render.md for markdown
+      - name: adapter
+        type: text
+        help: the adapter that writes it
+        values: [html, markdown]
+        default: html
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

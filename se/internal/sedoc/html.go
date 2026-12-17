@@ -15,15 +15,27 @@ import (
 	"strings"
 )
 
-// Render gives the page of the document d and the content pointers its layout does not show (coverage).
-func (t *Template) Render(d Doc) ([]byte, []string, error) {
-	data, err := json.Marshal(d.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
+// Render gives the HTML page of the document d and its coverage report (SET1.2).
+func (t *Template) Render(d Doc) ([]byte, []Coverage, error) {
+	as, err := Adapters(t.std)
 	if err != nil {
 		return nil, nil, err
 	}
-	shown := map[string]bool{}
-	var body bytes.Buffer
-	t.draw(&body, t.Layout, d.Instance, shown)
+	return t.RenderWith(d, as["html"])
+}
+
+// htmlAdapter is the HTML adapter: the layout vocabulary natively, the field table, and one standalone page.
+func htmlAdapter() *Adapter {
+	return &Adapter{Native: map[string]Draw{"se-std/structure/*": drawStructure}, Table: htmlTable, Page: htmlPage}
+}
+
+// htmlPage writes the page: metas, inline CSS with the tokens, the body, the coverage report in the footer, and the
+// data block.
+func htmlPage(t *Template, d Doc, body []byte, report []Coverage) ([]byte, error) {
+	data, err := json.Marshal(d.Instance) // Marshal escapes <, > and &: no <!--, <script or </script in the block
+	if err != nil {
+		return nil, err
+	}
 	var b bytes.Buffer
 	title := ""
 	if p, err := get(d.Instance, t.Layout.Title); err == nil {
@@ -35,9 +47,25 @@ func (t *Template) Render(d Doc) ([]byte, []string, error) {
 		fmt.Fprintf(&b, "<meta name=%q content=\"%s\">\n", m[0], html.EscapeString(m[1]))
 	}
 	fmt.Fprintf(&b, "<title>%s</title>\n<style>\n%s%s</style>\n</head>\n<body>\n", html.EscapeString(title), t.cssTokens(), css)
-	b.Write(body.Bytes())
+	b.Write(body)
+	if len(report) > 0 {
+		b.WriteString("<footer class=\"se-coverage\">\n")
+		for _, c := range report {
+			fmt.Fprintf(&b, "<p>%s</p>\n", html.EscapeString(c.String()))
+		}
+		b.WriteString("</footer>\n")
+	}
 	fmt.Fprintf(&b, "<script type=\"application/json\" id=\"se-instance\">%s</script>\n</body>\n</html>\n", data)
-	return b.Bytes(), coverage(d.Instance, shown), nil
+	return b.Bytes(), nil
+}
+
+// htmlTable draws the field table (A4).
+func htmlTable(b *bytes.Buffer, label string, rows []Row) {
+	fmt.Fprintf(b, "<table class=\"se-fields\">\n<caption>%s</caption>\n<thead><tr><th>Field</th><th>Value</th></tr></thead>\n<tbody>\n", html.EscapeString(label))
+	for _, r := range rows {
+		fmt.Fprintf(b, "<tr data-pointer=\"%s\"><td>%s</td><td>%s</td></tr>\n", html.EscapeString(r.Pointer), html.EscapeString(r.Label), html.EscapeString(r.Value))
+	}
+	b.WriteString("</tbody>\n</table>\n")
 }
 
 const css = `body { font-family: var(--font-body); color: var(--color-text); background: var(--color-background); max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
@@ -46,6 +74,9 @@ table.pugh-matrix th, table.pugh-matrix td { border: 1px solid var(--color-borde
 table.pugh-matrix th:first-child, table.pugh-matrix td:first-child { text-align: left; }
 .pugh-better { color: var(--color-better); } .pugh-worse { color: var(--color-worse); }
 .pugh-suggestion { font-weight: 600; }
+table.se-fields { border-collapse: collapse; margin: var(--size-space) 0; }
+table.se-fields td, table.se-fields th { border: 1px solid var(--color-border); padding: 0.25rem 0.5rem; text-align: left; }
+footer.se-coverage { margin-top: 2rem; color: var(--color-muted); font-size: 0.875rem; }
 dt { font-weight: 600; } dd { margin: 0 0 var(--size-space) 1rem; color: var(--color-muted); }
 `
 
@@ -89,49 +120,36 @@ func (t *Template) cssTokens() string {
 	return ":root {\n" + strings.Join(lines, "\n") + "\n}\n"
 }
 
-// draw writes the node n of the layout for the instance inst and marks the pointers it shows.
-func (t *Template) draw(b *bytes.Buffer, n Node, inst any, shown map[string]bool) {
-	text := func(p string) string {
-		v, err := get(inst, p)
-		if err != nil {
-			return ""
-		}
-		shown[p] = true
-		s, _ := v.(string)
-		return s
-	}
+// drawStructure draws a node of the layout vocabulary: the host draws the children of a document and a section.
+func drawStructure(b *bytes.Buffer, t *Template, n Node, inst any) {
 	switch n.Node {
 	case "document":
-		fmt.Fprintf(b, "<h1>%s</h1>\n", html.EscapeString(text(n.Title)))
+		title, _ := getString(inst, n.Title)
+		fmt.Fprintf(b, "<h1>%s</h1>\n", html.EscapeString(title))
 	case "section":
 		fmt.Fprintf(b, "<h2>%s</h2>\n", html.EscapeString(n.Heading))
 	case "field":
-		t.field(b, n, inst, shown)
+		t.field(b, n, inst)
 	case "matrix":
-		t.matrix(b, n, inst, shown)
-	}
-	for _, c := range n.Children {
-		t.draw(b, c, inst, shown)
+		t.matrix(b, n, inst)
 	}
 }
 
 // field writes a labelled value; with each, one for each item of a list, named by its label.
-func (t *Template) field(b *bytes.Buffer, n Node, inst any, shown map[string]bool) {
+func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
 	if n.Each == "" {
 		if v, err := get(inst, n.At); err == nil {
-			shown[n.At] = true
 			fmt.Fprintf(b, "<dl><dt>%s</dt><dd>%s</dd></dl>\n", html.EscapeString(n.Label), html.EscapeString(fmt.Sprint(v)))
 		}
 		return
 	}
 	list, _ := getList(inst, n.Each)
 	b.WriteString("<dl>\n")
-	for i, it := range list {
+	for _, it := range list {
 		v, err := get(it, n.At)
 		if err != nil {
 			continue
 		}
-		shown[n.Each+"/"+strconv.Itoa(i)+n.At] = true
 		label, _ := getString(it, "/label")
 		fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>\n", html.EscapeString(label), html.EscapeString(fmt.Sprint(v)))
 	}
@@ -140,35 +158,26 @@ func (t *Template) field(b *bytes.Buffer, n Node, inst any, shown map[string]boo
 
 // matrix writes a decision matrix: a row per criterion with its weight, a column per candidate with its marks and
 // reasons, the totals (weight times mark), and the suggestion: the candidate with the highest total.
-func (t *Template) matrix(b *bytes.Buffer, n Node, inst any, shown map[string]bool) {
+func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 	rows, _ := getList(inst, n.Rows)
 	cols, _ := getList(inst, n.Columns)
 	datum, _ := getString(inst, n.Datum)
-	if datum != "" {
-		shown[n.Datum] = true
-	}
 	b.WriteString("<div class=\"pugh-scroll\" role=\"region\" aria-label=\"Decision matrix\">\n<table class=\"pugh-matrix\">\n<thead>\n<tr><th>Criterion</th><th>Weight</th>")
-	for j, c := range cols {
+	for _, c := range cols {
 		label, _ := getString(c, "/label")
 		head := label
 		if short, ok := getString(c, "/short"); ok && short != "" {
 			head += " · " + short
-			shown[n.Columns+"/"+strconv.Itoa(j)+"/short"] = true
 		}
-		shown[n.Columns+"/"+strconv.Itoa(j)+"/label"] = true
-		shown[n.Columns+"/"+strconv.Itoa(j)+"/key"] = true
 		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(head))
 	}
 	b.WriteString("</tr>\n</thead>\n<tbody>\n")
 	totals := make([]float64, len(cols))
-	for i, r := range rows {
+	for _, r := range rows {
 		key, _ := getString(r, "/key")
 		label, _ := getString(r, "/label")
 		w, _ := get(r, "/weight")
 		weight, _ := w.(float64)
-		for _, f := range []string{"/key", "/label", "/weight"} {
-			shown[n.Rows+"/"+strconv.Itoa(i)+f] = true
-		}
 		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td>", html.EscapeString(label), num(weight))
 		for j, c := range cols {
 			at := "/marks/" + escapeToken(key)
@@ -179,8 +188,6 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any, shown map[string]bo
 			}
 			mark, _ := mv.(float64)
 			totals[j] += weight * mark
-			base := n.Columns + "/" + strconv.Itoa(j) + at
-			shown[base+"/mark"] = true
 			class := ""
 			switch {
 			case mark > 0:
@@ -191,7 +198,6 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any, shown map[string]bo
 			title := ""
 			if because, ok := getString(c, at+"/because"); ok {
 				title = " title=\"" + html.EscapeString(because) + "\""
-				shown[base+"/because"] = true
 			}
 			fmt.Fprintf(b, "<td%s%s>%s</td>", class, title, signed(mark))
 		}
@@ -253,30 +259,6 @@ func getString(v any, p string) (string, bool) {
 	}
 	s, ok := x.(string)
 	return s, ok
-}
-
-// coverage gives the leaf pointers of the instance that the page does not show.
-func coverage(inst any, shown map[string]bool) []string {
-	out := []string{}
-	var visit func(v any, p string)
-	visit = func(v any, p string) {
-		switch x := v.(type) {
-		case map[string]any:
-			for _, k := range slices.Sorted(keys(x)) {
-				visit(x[k], p+"/"+escapeToken(k))
-			}
-		case []any:
-			for i, e := range x {
-				visit(e, p+"/"+strconv.Itoa(i))
-			}
-		default:
-			if !shown[p] {
-				out = append(out, p)
-			}
-		}
-	}
-	visit(inst, "")
-	return out
 }
 
 var (

@@ -2,7 +2,8 @@
 // required values (!), a complete matrix has all of them and meets every rule (D5). Totals are computed, never
 // stored.
 
-template: {name: "pugh", version: "1.0.0"}
+// ancestry: the templates this one specializes, nearest first (SET1.2, A3); the Pugh matrix has none.
+template: {name: "pugh", version: "1.0.0", ancestry: []}
 
 // A stable ID of an item: lowercase, digits and hyphens.
 #Key: =~"^[a-z][a-z0-9-]*$"

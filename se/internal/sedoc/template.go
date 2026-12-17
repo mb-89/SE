@@ -27,6 +27,8 @@ type Template struct {
 	Layout        Node            // the layout tree
 	Tokens        json.RawMessage // the style tokens (DTCG)
 	Valid         map[string]any  // the valid examples by file name, decoded as JSON
+	Ancestry      []string        // the templates this one specializes, nearest first (SET1.2, A3)
+	std           fs.FS           // the data module, for the ancestry of a widget's template
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
@@ -43,6 +45,7 @@ type Node struct {
 	Rows     string `json:"rows,omitempty"`
 	Columns  string `json:"columns,omitempty"`
 	Datum    string `json:"datum,omitempty"`
+	Template string `json:"template,omitempty"` // a widget's template (SET1.2)
 	Children []Node `json:"children,omitempty"`
 }
 
@@ -67,10 +70,12 @@ func Load(std fs.FS, name string) (*Template, error) {
 	}
 	t := &Template{Name: name, ctx: ctx}
 	meta := c.LookupPath(cue.ParsePath("template"))
+	t.std = std
 	if err := meta.Decode(&struct {
-		Name    *string `json:"name"`
-		Version *string `json:"version"`
-	}{&t.Name, &t.Version}); err != nil || t.Version == "" {
+		Name     *string   `json:"name"`
+		Version  *string   `json:"version"`
+		Ancestry *[]string `json:"ancestry"`
+	}{&t.Name, &t.Version, &t.Ancestry}); err != nil || t.Version == "" {
 		return nil, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
 	}
 	t.schema = c.LookupPath(cue.MakePath(cue.Def(strings.ToUpper(name[:1]) + name[1:])))

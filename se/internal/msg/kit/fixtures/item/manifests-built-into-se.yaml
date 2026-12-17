@@ -1504,16 +1504,23 @@
           tool: gives the agent the document and its hash
         purpose: read an SE document with its hash
         request: doc/get
-      - help: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+      - help: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
         inputs:
           - help: the Markdown home of the document
             name: path
             positional: true
             required: true
             type: text
-          - help: the page to write; without it, the home's path with .html
+          - help: the file to write; without it, the home's path with .html, or .render.md for markdown
             name: out
             type: text
+          - default: html
+            help: the adapter that writes it
+            name: adapter
+            type: text
+            values:
+              - html
+              - markdown
         name: doc render
         places:
           shell: writes the page and prints its path
@@ -1532,7 +1539,7 @@
         text: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
         topic: doc get
       - kind: command
-        text: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+        text: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
         topic: doc render
     io:
       - se-documents
@@ -1560,7 +1567,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 9d75eec5b226
+  hash: abfa41937e97
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

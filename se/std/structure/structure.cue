@@ -3,7 +3,7 @@
 
 #Pointer: =~"^(/[^/]*)*$"
 
-#Node: #Document | #Section | #Field | #Matrix
+#Node: #Document | #Section | #Field | #Matrix | #Widget
 
 // The whole document: its title and its parts, in order.
 #Document: close({
@@ -35,4 +35,13 @@
 	rows:    #Pointer
 	columns: #Pointer
 	datum:   #Pointer
+})
+
+// An instance of another template inside the document, at the pointer (SET1.2). An adapter draws it natively, by
+// an ancestor of its template, or as a table of its fields.
+#Widget: close({
+	node:     "widget"
+	template: string & !=""
+	at:       #Pointer
+	label?:   string & !=""
 })
