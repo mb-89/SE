@@ -9,68 +9,81 @@ do: "Keep the saved index in a KV bucket, one key per item, that other modules w
 out: index in KV
 where: [se/internal/items/]
 test: "a restart reconciles from the bucket; a watcher sees an item change once"
-estimate_min: 90
+estimate_min: 140
 ---
 # IT1.6 Index in KV
 
-Outcome: any module or agent can watch the project's items and hear of each changed item once, as it changes,
-and the items element restarts while the hub runs without reading every file again.
+Outcome: an agent or a module asks the hub for items and gets a cached answer from an index that runs in its own
+process, and hears of each changed item once.
 
 ## For the person
 
-1. The warm index moves from the file `index.json` in the state folder into one hub bucket per workspace, one key
-   per item. The file and its reader are deleted (DEC-U52, DEC-U66).
-2. Other modules (checks, links, the status band) watch the bucket and get each changed item once. Today they can
-   only ask the items element.
-3. **Risk you accept:** the bucket lives in memory, like every hub value (DEC-U73). After a hub stop (idle, crash,
-   reboot) the first start builds the index again from Git; a restart of the items element while the hub runs
-   reconciles from the bucket. Today the index survives a reboot on disk. IT1.1's budget for a cold build stays
-   the bound.
-4. Rejected: file storage for this one bucket. It would break DEC-U73 and HUB1.5's "no file storage" limit for a
-   start-time gain only after a hub stop.
+1. Answer to your note: the index leaves the hub's values. It runs as its own module process, `se module items`, a
+   micro service (HUB1.6). The hub only routes the questions to it.
+2. Two things, kept apart. The index is the module's private map of files on disk: path, hash, base commit, parsed
+   entry. The process model is the standard names on the hub: `items/get`, `items/query`, `items/put`, `items/changed`.
+3. Cache: the module keeps the answer of each query until the next change of the index. A repeated query is not
+   computed again. Each answer names the index generation, so a caller can cache too.
+4. Watcher: the file watcher of IT1.2 moves into the module. Each burst of file changes writes one `items/changed`.
+   Any module that watches it hears each changed item once.
+5. Main choice: the saved index stays a file of the module, which nobody else reads. It survives a hub stop. Rejected:
+   the KV bucket of the version you sent back, which mixed the index with the process model.
+6. Risk taken: one more process. A query goes over the hub to that process. A cold start of the module costs
+   IT1.1's build time once per workspace.
+
+## Changes after send-back
+
+- The index is no longer in a hub bucket. It is a module in its own process, answering through HUB1.6's micro
+  endpoints (X1, X2).
+- New: a query cache per index generation (X4), and the watcher writes `items/changed` from the module (X5).
+- The JSON index file stays, private to the module (X6). The card's "delete the JSON index file" and the title no
+  longer fit; a finding asks the integrator to change the card. Estimate up from 90 to 140.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| I1 | Bucket `items_<workspace>` in the workspace account, memory storage, history 1, through HUB1.5's `Conn.Bucket`. | DEC-U73; the same transport as values, so fake, static and real work alike. | File storage (For the person 4). One bucket for values and items: a watcher of values would see every item. |
-| I2 | Key per item: `item.<base64url of the path, no padding>`. Entry: the JSON of `Entry` as today. | KV keys allow `[-/_=.a-zA-Z0-9]`; a path can hold spaces and other letters. base64url is reversible and fits. | The path with `/` kept: a space or an umlaut breaks the key. A hash of the path: a watcher cannot tell the path without the entry. |
-| I3 | Key `_meta`: `{version, root, base, working}`, the head of today's `saved`. Written last on each save. | `load` keeps its rules (version, root, base); a reader that sees `_meta` sees every item key of that save. | Meta in each item: 50,000 copies of one base. |
-| I4 | A save puts only the items whose hash changed and deletes the keys of removed items. | The card: a watcher sees a change once. A full rewrite would wake every watcher at each start. | Rewrite all keys, as the file does today. |
-| I5 | `Store` becomes `Bucket` (HUB1.5's interface). `Options.Store` is replaced by `Options.Bucket`; `File`, `Folder` and the `statedir` use in `items` are deleted. | DEC-U52: the new path replaces the old one. | Keep the file as a fallback: two homes of one index. |
-| I6 | `items.Watch(b Bucket, fn func(Change))` watches `item.>` with updates only and gives `Change{Path, Entry, Removed}`. `Bucket.Watch` takes a key pattern for this (`item.>`). | One call for every watcher. HUB1.5's `Watch` takes one key; a pattern is the NATS way and costs one line in each bucket. | A watcher per item: 50,000 watchers. |
-| I7 | `Version` goes to 3: the key layout is new. A `_meta` of another version gives a rebuild, as today. | Format rule of IT1.1. No converter (DEC-U66). | |
+| X1 | The instance `items` runs as its own module process, `se module items`, one per workspace. It joins the hub as a client, like any module (DEC-U46). | The person: "hidden in its own module that runs on its own process". | Inside the hub process (HUB1.4's plan for elements); the index in hub values. |
+| X2 | It answers `items/get`, `items/query` and `items/put` as endpoints of one micro service `items` (HUB1.6 M1). Names, subjects and message types stay as in the contracts. | Callers do not change. The hub can list it and its stats. | New request names: a contract change for nothing. |
+| X3 | The index is the private state of the module: `Index` and `Entry` of IT1.1, never put on the hub. Only contract types leave the module (`msg.Item`, the query answer). | The person: the index and the process model are not the same thing. | One key per item in KV (version 1). |
+| X4 | Query cache: a map from the encoded ask to the answer, with the index generation. Any `apply` raises the generation and empties the map. Each answer carries `generation`. | Correct with no rule per query; the index already counts its generation (`watch.go`). | A cache with a time limit: it can give an old answer. A per-path invalidation: more code, little gain now. |
+| X5 | The IT1.2 watcher runs in the module. After each burst it writes `items/changed` with the changed and removed items, once. | `items/changed` is the standard name that `pages`, `process`, `checks` and `work` already read (`wiring.yaml`). | A new subject for file events: a second name for one fact. |
+| X6 | The saved index stays a file, `<state>/se/<workspace>/items/index.json`, read and written only by the module. A restart of the module reconciles from it. | It survives a hub stop (DEC-U73 holds for hub values only). The file is now a private detail. | KV with memory storage: a full build after each hub stop. |
+| X7 | The hub starts the module on the first request to an `items/*` name and keeps it while the workspace is in use. The module stops at the hub's idle exit. | DEC-U46; HUB1.4's start on first use, here for a process. | A module that runs forever. |
+| X8 | A request during the module's start gets "starting" at once (HUB1.4's rule), not a wait. | No caller stalls on a cold build. | Wait up to the build's time. |
 
 ## Interfaces
 
-- **Items element → hub (changed).** Who: `items.Start`. Through: NATS KV in the workspace account, bucket
-  `items_<workspace>`.
-  - Get `_meta` and every `item.*`; put changed items; delete removed ones; put `_meta` last.
-  - Entry body: `Entry` as JSON (`path, id, template, hash, fields, body, body_line, links, problem`).
-- **Any module → items (new).** Who: checks, links, the status band, later the language server. Through:
-  `items.Watch(bucket, fn)`.
-  - `Change{Path string, Entry Entry, Removed bool}`, one call per changed item, in order.
-- **`Bucket` (changed, HUB1.5).** `Watch(pattern, fn)` takes a key or a pattern with `>`; HUB1.5's one-key use stays.
-- **Removed.** The file `<state>/se/<workspace>/items/index.json`, `items.File`, `items.Folder`, `items.Store`.
-- **The person.** No new command, flag or file. One file less in the state folder.
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| Get an item | agent, `pages`, `checks`, `learn` | hub request `items/get`, micro endpoint of service `items` | `{args: {path}}` or `{args: {id}}` | `msg.Item` (`path, template, hash, fields, body`) and `generation`, or a refusal |
+| Query items | agent, `process`, `pages`, `checks` | hub request `items/query` | `{args: {filter}}` | map path to item, and `generation`; from the cache when the generation is the same |
+| Put an item | `learn`, an agent | hub request `items/put` | `{source, args: {path, template, ...}}` | the written item |
+| Changed items | `pages`, `process`, `checks`, `work` | hub value `items/changed`, written by the module | - | the changed and removed items of one burst |
+| Start the module | the hub | program `se module items --workspace <ws>` | - | a micro service `items` in `$SRV.INFO` |
+| Saved index | the module only | file `<state>/se/<workspace>/items/index.json` (version 2, as today) | - | - |
 
 ## Tests
 
-On the fake machine and the static router; on the real machine with `SE_REAL=1`. In memory, fake clock.
+In memory, on the fake machine and the static router; the real hub with `SE_REAL=1`. Fake clock.
 
-- T1 `a restart reconciles from the bucket` (card): start, then a second `Start` on the same bucket reads only the
-  changed files (`Stats.Read` = the changed count, `Rebuilt` false).
-- T2 `a watcher sees an item change once` (card): a watch; an edit of one file and a start give one `Change`; a
-  second start with no edit gives none.
-- T3 `a removed file gives one Removed change` and its key is gone.
-- T4 `a path with a space and an umlaut round-trips` through its key.
-- T5 `an empty bucket builds` (as after a hub stop): `Rebuilt` true, reason "no saved index".
-- T6 `another _meta version rebuilds`.
-- T7 `no index file is written`: the fake state folder stays empty.
-- Changed: IT1.1's tests run on the bucket instead of the fake store.
+- T1 `a restart reconciles from the saved index` (card, reworded): a second start reads only the changed files
+  (`Stats.Read` = the changed count, `Rebuilt` false).
+- T2 `a watcher sees an item change once` (card): a watch of `items/changed`; one edit gives one change; a second
+  burst with no edit gives none.
+- T3 `a repeated query comes from the cache`: two equal `items/query` asks compute once; the answers have one
+  generation.
+- T4 `a change empties the cache`: an edit between two equal queries gives a new generation and a new answer.
+- T5 `the module answers as a micro service`: `Bus.Services()` lists `items` with its three endpoints (HUB1.6).
+- T6 `a request during the start gets starting`.
+- T7 `no index on the hub`: after a build, the hub holds no key or value but `items/changed` from this module.
+- Real R1: `se module items` runs in its own process and answers `items/get` through a real hub.
 
 ## Open
 
-1. **Cold start after each hub stop (For the person 3).** If the person wants the index to survive a hub stop, a
-   marked value (DEC-U74) or file storage for this bucket is the way; both are later work.
-2. **`ch7/i2/packages/DEP1.md` does not exist.** I used `ch5/i2/dependency-use.md`, point 3 and the NATS KV row.
+1. Finding for the integrator: the card's title "Index in KV", its `do` and its test name the bucket. Proposed
+   card: "Index as its own module"; do "Run the index in its own module process behind `items/*`, with a query
+   cache and the watcher"; test "a restart reconciles from the saved index; a watcher sees an item change once".
+2. Finding for HUB1.4: it plans to run every element inside the hub process. The index is now a process of its own;
+   HUB1.4 must start it as a process.
+3. `ch7/i2/packages/DEP1.md` does not exist. I used `ch5/i2/dependency-use.md`, point 3.
