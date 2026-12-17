@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 )
 
 // The wire pages.add: notes/add: a comment's note reaches the existing request notes/add, with the text alone.

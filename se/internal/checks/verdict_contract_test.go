@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of checks/verdict for its responder, the instance checks (verification.md, CK1.2: 3).

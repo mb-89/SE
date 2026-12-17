@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of the instance learn for LN1.1 (verification.md, notes/add C1-C3, notes/local C4-C5,

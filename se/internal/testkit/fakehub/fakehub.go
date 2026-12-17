@@ -74,7 +74,7 @@ func New(t kit.T, instance string) *Hub {
 	}
 	var b *hub.Bus
 	if off {
-		b, err = hub.OpenStatic(hub.NewStatic(), c, "test", contracts, o)
+		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	} else {
 		b, err = hub.Open(hub.NewFake(c), c, "test", contracts, o)
 	}

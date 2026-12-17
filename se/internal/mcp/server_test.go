@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.3: the agent's MCP tools, generated from the registry.

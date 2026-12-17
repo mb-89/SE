@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/statedir"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // tools gives the registry of the manifests built into SE.

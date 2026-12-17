@@ -20,12 +20,6 @@ var doors = map[string]string{
 		"module owns)",
 	"internal/io/git/kept.go": "the kept git cat-file process of VC1.1 needs a long-lived pipe, which request and " +
 		"answer cannot carry",
-	"internal/hub/real.go": "the hub starts its own daemon before any bus exists, so it cannot ask programs/run " +
-		"(HUB1.1 open 2, CR-12 M1, C44)",
-	"internal/hub/procs_real.go": "the hub's supervisor starts the module programs of the install record and " +
-		"watches their exit (HUB1.4 S17); it runs inside the hub daemon, before any workspace bus",
-	"internal/hub/detach_unix.go":    "the hub's detached start on Linux and macOS (HUB1.1 open 2)",
-	"internal/hub/detach_windows.go": "the hub's detached start on Windows (HUB1.1 open 2)",
 	"internal/io/osdoor/real.go": "the OS door owns the package manager and the system name (C44); open: move " +
 		"its starts to PR1",
 	"internal/testkit/cost/cost.go": "the test kit counts instructions: it runs the test binary, or a program, " +

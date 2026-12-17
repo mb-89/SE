@@ -3,7 +3,6 @@ package hub
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -99,11 +98,11 @@ func TestDir(t *testing.T) {
 		{"Windows", "windows", map[string]string{"LOCALAPPDATA": `C:\Users\u\AppData\Local`}, filepath.Join(`C:\Users\u\AppData\Local`, "se")},
 		{"LOCALAPPDATA off Windows counts for nothing", "linux", map[string]string{"LOCALAPPDATA": "/x"}, filepath.Join("/home/u/.cache", "se", "run")},
 	} {
-		if got := Dir(c.env, c.goos, cache); got != c.want {
+		if got := Dir(c.env, c.goos, cache, "/tmp"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
-	if got := Dir(map[string]string{}, "linux", func() (string, error) { return "", errors.New("no home") }); got != filepath.Join(os.TempDir(), "se", "run") {
+	if got := Dir(map[string]string{}, "linux", func() (string, error) { return "", errors.New("no home") }, "/tmp"); got != filepath.Join("/tmp", "se", "run") {
 		t.Errorf("no cache folder: %q", got)
 	}
 }

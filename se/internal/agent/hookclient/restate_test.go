@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // T1 (the card): after a PreCompact, the SessionStart of the compaction starts the next turn with the state.

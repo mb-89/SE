@@ -11,6 +11,9 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/msg"
 )
 
@@ -230,7 +233,7 @@ func TestMain(m *testing.M) {
 		if d, err := time.ParseDuration(os.Getenv(idleEnv)); err == nil {
 			idle = d
 		}
-		if err := Serve(os.Getenv(DirEnv), idle, nil, os.Getenv(RecordEnv)); err != nil {
+		if err := Serve(os.Getenv(DirEnv), idle, nil, realDoors(), os.Getenv(RecordEnv)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			if HubRuns(err) { // as se's main does
 				os.Exit(ExitHubRuns)
@@ -242,6 +245,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// realDoors are the real doors of the hub, as se's main builds them.
+func realDoors() Doors {
+	return Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
+}
+
 // realMachine is a real machine with its own runtime folder; the daemon is this test binary.
 func realMachine(t *testing.T, extra ...string) machine {
 	if os.Getenv("SE_REAL") != "1" {
@@ -249,7 +258,7 @@ func realMachine(t *testing.T, extra ...string) machine {
 	}
 	dir := filepath.Join(t.TempDir(), "run")
 	env := append(os.Environ(), daemonEnv+"=1", DirEnv+"="+dir)
-	r := Real{Dir: dir, Exe: os.Args[0], Env: append(env, extra...)}
+	r := Real{Dir: dir, Exe: os.Args[0], Env: append(env, extra...), Doors: realDoors()}
 	kill := func() {
 		if st, err := r.Standing(); err == nil {
 			if p, err := os.FindProcess(st.Pid); err == nil {

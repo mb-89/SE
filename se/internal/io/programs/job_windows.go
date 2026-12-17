@@ -1,6 +1,6 @@
 //go:build windows
 
-package hub
+package programs
 
 import (
 	"os"

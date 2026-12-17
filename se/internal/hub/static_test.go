@@ -11,7 +11,7 @@ import (
 // The bus suite of HUB1.2 (B1 to B10), run with the hub off on a static router (HUB1.3 S-B1 to S-B10).
 func TestBusStatic(t *testing.T) {
 	busSuite(t, func(t *testing.T) machine {
-		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic()}
+		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic(clock.Real{})}
 	})
 }
 
@@ -39,8 +39,8 @@ func staticBus(t *testing.T, r *Static, o Options) *Bus {
 
 // S12: one router is one process; two routers are two processes.
 func TestStaticOneProcess(t *testing.T) {
-	r := NewStatic()
-	writer, reader, apart := staticBus(t, r, Options{}), staticBus(t, r, Options{}), staticBus(t, NewStatic(), Options{})
+	r := NewStatic(clock.Real{})
+	writer, reader, apart := staticBus(t, r, Options{}), staticBus(t, r, Options{}), staticBus(t, NewStatic(clock.Real{}), Options{})
 	if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
 		t.Fatal(err)
 	}
@@ -52,8 +52,9 @@ func TestStaticOneProcess(t *testing.T) {
 	}
 }
 
+// S14: a responder that hangs does not hang the caller.
 func TestStaticRequestTimeout(t *testing.T) {
-	b := staticBus(t, NewStatic(), Options{Wait: 20 * time.Millisecond})
+	b := staticBus(t, NewStatic(clock.Real{}), Options{Wait: 20 * time.Millisecond})
 	release := make(chan struct{})
 	defer close(release)
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
@@ -79,7 +80,7 @@ func TestStaticRequestTimeout(t *testing.T) {
 
 // S15: a program that a hub-off se starts runs with the hub off too.
 func TestStaticChildEnv(t *testing.T) {
-	env := staticBus(t, NewStatic(), Options{}).ChildEnv()
+	env := staticBus(t, NewStatic(clock.Real{}), Options{}).ChildEnv()
 	if env[OffEnv] != "1" || env[WorkspaceEnv] != "ws-one" || env[TokenEnv] != "" || len(env) != 2 {
 		t.Errorf("the child env of a static bus: %v", env)
 	}
@@ -89,7 +90,7 @@ func TestStaticChildEnv(t *testing.T) {
 func TestOpenSEOff(t *testing.T) {
 	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	r := NewStatic()
+	r := NewStatic(clock.Real{})
 	b, err := OpenSE(f, f.clock, map[string]string{OffEnv: "1"}, top, embedded(t), Options{Static: r})
 	if err != nil {
 		t.Fatalf("OpenSE with the hub off: %v", err)

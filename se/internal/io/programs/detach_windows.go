@@ -1,6 +1,6 @@
 //go:build windows
 
-package hub
+package programs
 
 import (
 	"os"
@@ -34,9 +34,5 @@ func detached(run *exec.Cmd) *exec.Cmd {
 	return starter
 }
 
-// modesHold says whether file modes guard the hub's files on this system. On Windows the folder under
-// %LOCALAPPDATA% is the user's own; Go's file modes do not map to its access lists.
-const modesHold = false
-
-// leadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
-func leadsSession(int) (bool, error) { return false, errSessionsUnknown }
+// LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
+func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
