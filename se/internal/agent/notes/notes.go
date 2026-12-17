@@ -165,7 +165,7 @@ func (b *Binding) keep(n *msg.Note) ([]msg.Message, error) {
 	if s := b.sessions[n.Session]; s != nil && s.local && !b.open() {
 		return nil, noArtifacts()
 	}
-	kept := &msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, ID: n.ID, Session: n.Session}
+	kept := &msg.Note{Type: "note", V: 1, ID: n.ID, Session: n.Session}
 	if b.mirror[n.ID] != nil || b.queued(n.ID) >= 0 {
 		return []msg.Message{kept}, nil
 	}
@@ -189,7 +189,7 @@ func (b *Binding) remove(id string) ([]msg.Message, error) {
 	if b.queued(id) < 0 {
 		b.outbox = append(b.outbox, job{op: "delete", doc: e.doc})
 	}
-	return []msg.Message{&msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, ID: id, Session: e.doc.Session}}, nil
+	return []msg.Message{&msg.Note{Type: "note", V: 1, ID: id, Session: e.doc.Session}}, nil
 }
 
 // open tells whether some session can still take a hint: a note of a local session moves through it (LN1.2 S4).
@@ -208,7 +208,7 @@ func (b *Binding) queued(id string) int {
 }
 
 func (e *entry) note() *msg.Note {
-	return &msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, ID: e.doc.ID, Session: e.doc.Session, Step: e.doc.Step,
+	return &msg.Note{Type: "note", V: 1, ID: e.doc.ID, Session: e.doc.Session, Step: e.doc.Step,
 		Path: e.doc.Path, Text: e.doc.Text, Disposition: e.doc.Disposition}
 }
 

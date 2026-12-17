@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"se/internal/hub/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func kvHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }

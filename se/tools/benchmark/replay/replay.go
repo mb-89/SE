@@ -304,7 +304,11 @@ func Run(rec *Recording, o Options) (*Report, error) {
 	if o.Store == nil {
 		o.Store = logfile.NewFake(selog.Head)
 	}
-	b, err := hub.OpenStatic(hub.NewStatic(), o.BusClock, "replay", hub.Embedded(), hub.Options{Wait: hookclient.Wait})
+	c, err := hub.Embedded()
+	if err != nil {
+		return nil, err
+	}
+	b, err := hub.OpenStatic(hub.NewStatic(), o.BusClock, "replay", c, hub.Options{Wait: hookclient.Wait})
 	if err != nil {
 		return nil, err
 	}
@@ -376,7 +380,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 	r.Found = found(r)
 	text := fmt.Sprintf("replay of %s on %s: %d tool calls, %d differences, %d hook calls over %s",
 		rec.Session, o.Version, r.ToolCalls, len(r.Differences), len(r.Slow), Budget)
-	if _, err := port.Call(selog.Name, &msg.Log{Stamp: msg.Stamp{Type: "log", V: 1}, Session: "replay-" + rec.Session,
+	if _, err := port.Call(selog.Name, &msg.Log{Type: "log", V: 1, Session: "replay-" + rec.Session,
 		Kind: "operation", Text: text}); err != nil {
 		r.Warning = "the replay's log line was not written: " + err.Error()
 	}
@@ -385,7 +389,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 
 // read gives the guard lines of the session's log, in file order, through log/read.
 func read(p sio.HubPort, session string) ([]line, error) {
-	ms, err := p.Call(selog.ReadName, &msg.Request{Stamp: msg.Stamp{Type: "request", V: 1}, Kind: selog.ReadName,
+	ms, err := p.Call(selog.ReadName, &msg.Request{Type: "request", V: 1, Kind: selog.ReadName,
 		Args: map[string]any{"session": session}, Actor: "agent", Session: session})
 	if err != nil {
 		return nil, err

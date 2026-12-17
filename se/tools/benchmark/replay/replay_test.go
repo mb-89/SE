@@ -61,11 +61,11 @@ func guard(g string, refuse ...string) Responder {
 			a := ask.(*msg.Action)
 			for _, r := range refuse {
 				if a.Tool == r {
-					return []msg.Message{&msg.Verdict{Stamp: msg.Stamp{Type: "verdict", V: 1}, Cause: "the guard refuses " + r,
+					return []msg.Message{&msg.Verdict{Type: "verdict", V: 1, Cause: "the guard refuses " + r,
 						Expectation: "no " + r, Remedy: "do without " + r, Reason: "a test", Guard: g}}, nil
 				}
 			}
-			return []msg.Message{&msg.Verdict{Stamp: msg.Stamp{Type: "verdict", V: 1}, Allow: true, Reason: "no guard objects"}}, nil
+			return []msg.Message{&msg.Verdict{Type: "verdict", V: 1, Allow: true, Reason: "no guard objects"}}, nil
 		})
 	}
 }

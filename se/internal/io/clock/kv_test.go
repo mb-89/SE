@@ -1,6 +1,7 @@
 package clock_test
 
 import (
+	"se/internal/hub/fakehub"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 func TestMinuteOutlivesItsWriter(t *testing.T) {
 	c := NewFake(time.Date(2026, 12, 14, 9, 12, 41, 0, time.UTC))
 	m := hub.NewFake(c)
-	writer, err := hub.Open(m, c, "ws-clock", hub.Embedded(), hub.Options{})
+	writer, err := hub.Open(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +29,7 @@ func TestMinuteOutlivesItsWriter(t *testing.T) {
 	}
 	w.Stop()
 	writer.Close()
-	reader, err := hub.Open(m, c, "ws-clock", hub.Embedded(), hub.Options{})
+	reader, err := hub.Open(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

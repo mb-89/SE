@@ -431,7 +431,8 @@ func TestModuleReachesNoWorkspace(t *testing.T) {
 	}
 }
 
-// T11: the hub package imports no element package: only the io doors, msg and the module SDK of se.
+// T11: the hub package imports no element package: only the io doors, msg with its contract checker (MSG1.4) and
+// the module SDK of se.
 func TestRouterHasNoElements(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
@@ -444,7 +445,7 @@ func TestRouterHasNoElements(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
-			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/module" &&
+			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/msg/contract" && p != "se/internal/module" &&
 				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
 				t.Errorf("%s imports %s", f, p)
 			}

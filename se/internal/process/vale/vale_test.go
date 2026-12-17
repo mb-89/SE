@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +48,7 @@ func TestAlertsMapToFindings(t *testing.T) {
 	}
 	var ids []string
 	for _, f := range fs {
-		if err := f.Check(); err != nil {
+		if err := kit.Check(t, &f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		ids = append(ids, f.ID+" "+f.Severity)
@@ -97,7 +98,7 @@ func TestRepeatedSentenceAcrossItems(t *testing.T) {
 	if f.ID != "prose.once@docs/b.md:5" || f.Severity != "warning" || !strings.Contains(f.Cause, "docs/a.md:3") {
 		t.Errorf("finding %+v; want prose.once@docs/b.md:5, a warning that names docs/a.md:3", f)
 	}
-	if err := f.Check(); err != nil {
+	if err := kit.Check(t, &f); err != nil {
 		t.Error(err)
 	}
 	if fs := Repeats(texts, Levels{OnceRule: "off"}); len(fs) != 0 {

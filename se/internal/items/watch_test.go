@@ -174,7 +174,7 @@ func TestContractItemsChangedInvariant(t *testing.T) {
 	}
 	for _, m := range v.Messages {
 		it := m.(*msg.Item)
-		if err := it.Check(); err != nil {
+		if err := kit.Check(t, it); err != nil {
 			t.Errorf("%s: %v", it.Path, err)
 		}
 		kit.Sends(t, it, changedFixture)

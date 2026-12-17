@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"se/internal/hub/fakehub"
-	"se/internal/msg"
 	"se/internal/msg/kit"
 )
 
@@ -38,7 +37,7 @@ func TestContractSessionEventsInvariant(t *testing.T) {
 			continue
 		}
 		for _, m := range h.Read("session/events").Messages {
-			if err := m.(*msg.Session).Check(); err != nil {
+			if err := kit.Check(t, m); err != nil {
 				t.Errorf("%s: %v", kind(ev), err)
 			}
 			kit.Sends(t, m, "session/a-compaction.yaml")

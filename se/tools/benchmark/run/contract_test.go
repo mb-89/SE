@@ -15,7 +15,7 @@ import (
 // benchmark/run 4). The always-on check of the advice's invariant is the kit's Sends on each write.
 
 // waiting is the release/status of the examples: the release waits for the person.
-var waiting = &msg.State{Stamp: msg.Stamp{Type: "state", V: 1}, Kind: "release",
+var waiting = &msg.State{Type: "state", V: 1, Kind: "release",
 	Values: map[string]any{"phase": "waiting for the person", "passes": []any{"suite"}, "fails": []any{}}}
 
 // served gives the benchmark on a fake hub as the instance benchmark, with a one-task suite and outcomes that pass.
@@ -93,7 +93,7 @@ func TestContractRunNoAsk(t *testing.T) {
 func TestContractRunFromTheAgent(t *testing.T) {
 	h, _ := served(t)
 	h.ScriptJSON([]byte(runCalls))
-	ask := &msg.Request{Stamp: msg.Stamp{Type: "request", V: 1}, Kind: RunName, Args: map[string]any{"no_ask": true},
+	ask := &msg.Request{Type: "request", V: 1, Kind: RunName, Args: map[string]any{"no_ask": true},
 		Actor: "agent", Session: "s-41"}
 	a := one(t, h, RunName, ask)
 	if !strings.Contains(a.Text, "tools/benchmark/history/") {

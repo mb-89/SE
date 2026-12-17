@@ -18,7 +18,7 @@ import (
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
 // command `se <name>`, with -h. A command sends its request on the hub as the instance shell and prints the answer.
-// The command line runs the tools without a request itself: status and the side tools (contracts.json
+// The command line runs the tools without a request itself: status and the side tools (contracts.cue
 // not_commands).
 type Line struct {
 	// Tools is the registry the commands come from.
@@ -705,7 +705,7 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Origin)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
 		if a.By != "" {
 			s += ", " + a.By
 		}

@@ -309,7 +309,8 @@ func keep(x sio.IO, p string, ids []string, found []Finding) error {
 
 // same says whether two findings are the same entry of the set.
 func same(a, b msg.Finding) bool {
-	a.Stamp, b.Stamp = msg.Stamp{}, msg.Stamp{}
+	msg.SetStamp(&a, msg.Stamp{})
+	msg.SetStamp(&b, msg.Stamp{})
 	return a == b
 }
 

@@ -1,0 +1,355 @@
+{
+  "benchmark/advice": {
+    "Kind": "value",
+    "Type": "answer",
+    "Answers": "",
+    "Default": {}
+  },
+  "benchmark/history": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "benchmark/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "cfg/get": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "settings"
+  },
+  "cfg/set": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "settings"
+  },
+  "checks/verdict": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "clock/minute": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {}
+  },
+  "findings/checks": {
+    "Kind": "value",
+    "Type": "finding",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "findings/install": {
+    "Kind": "value",
+    "Type": "finding",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "findings/items": {
+    "Kind": "value",
+    "Type": "finding",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "findings/process": {
+    "Kind": "value",
+    "Type": "finding",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "gate/verdict": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "guard/check": {
+    "Kind": "request",
+    "Type": "action",
+    "Answers": "verdict"
+  },
+  "help/ask": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "host/issues": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "install/record": {
+    "Kind": "value",
+    "Type": "item",
+    "Answers": "",
+    "Default": {
+      "fixture": "item/install-record-of-the-running-binary.yaml"
+    }
+  },
+  "items/changed": {
+    "Kind": "value",
+    "Type": "item",
+    "Answers": "",
+    "Default": {}
+  },
+  "items/get": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "items/put": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "items/query": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "log/append": {
+    "Kind": "request",
+    "Type": "log",
+    "Answers": "answer"
+  },
+  "log/read": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "log"
+  },
+  "next/get": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "notes/add": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "notes/artifact": {
+    "Kind": "request",
+    "Type": "note",
+    "Answers": "note"
+  },
+  "notes/collect": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "notes/list": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "note"
+  },
+  "notes/local": {
+    "Kind": "request",
+    "Type": "note",
+    "Answers": "note"
+  },
+  "notes/open": {
+    "Kind": "value",
+    "Type": "note",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "pages/open": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "pages/snapshot": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "person/ask": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "plan/bless": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "plan/publish": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "plan/schedule": {
+    "Kind": "value",
+    "Type": "package",
+    "Answers": "",
+    "Default": {}
+  },
+  "programs/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "project/new": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "push/package": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "registry/manifests": {
+    "Kind": "value",
+    "Type": "item",
+    "Answers": "",
+    "Default": {
+      "fixture": "item/manifests-built-into-se.yaml"
+    }
+  },
+  "release/confirm": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "release/start": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "release/status": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {
+      "type": "state",
+      "kind": "release",
+      "v": 1,
+      "values": {}
+    }
+  },
+  "results/tests": {
+    "Kind": "value",
+    "Type": "result",
+    "Answers": "",
+    "Default": {}
+  },
+  "retro/accept": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "retro/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "session/events": {
+    "Kind": "value",
+    "Type": "session",
+    "Answers": "",
+    "Default": {}
+  },
+  "session/start": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "session"
+  },
+  "settings/effective": {
+    "Kind": "value",
+    "Type": "settings",
+    "Answers": "",
+    "Default": {
+      "fixture": "settings/all-defaults-from-manifests.yaml"
+    }
+  },
+  "steps/gates": {
+    "Kind": "value",
+    "Type": "step",
+    "Answers": "",
+    "Default": {
+      "fixture": "step/every-gate-not-ready.yaml"
+    }
+  },
+  "steps/resolved": {
+    "Kind": "value",
+    "Type": "step",
+    "Answers": "",
+    "Default": {}
+  },
+  "trace/current": {
+    "Kind": "value",
+    "Type": "trace",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
+  "vc/read": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "vc/write": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "work/backlog": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "work/bless": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "verdict"
+  },
+  "work/packages": {
+    "Kind": "value",
+    "Type": "package",
+    "Answers": "",
+    "Default": {}
+  },
+  "work/send-back": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
+  "work/state": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {
+      "type": "state",
+      "kind": "status",
+      "v": 1,
+      "values": {
+        "Q": "?",
+        "N": "?",
+        "S": "?",
+        "I": "?",
+        "W": "?",
+        "E": "?",
+        "C": "?"
+      }
+    }
+  },
+  "work/unbacklog": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  }
+}

@@ -112,6 +112,6 @@ func TestBadAskRefused(t *testing.T) {
 		_, err := h.Ask(VerdictName, ask)
 		kit.Refused(t, err)
 	}
-	_, err := NewVerdicts().Ask(h.Port(), &msg.Answer{Stamp: msg.Stamp{Type: "answer", V: 1}, Text: "x"})
+	_, err := NewVerdicts().Ask(h.Port(), &msg.Answer{Type: "answer", V: 1, Text: "x"})
 	kit.Refused(t, err)
 }
