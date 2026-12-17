@@ -48,14 +48,14 @@ func TestAgentArgs(t *testing.T) {
 	if a := agentArgs(home, "hi", "", 3, nil); strings.Contains(strings.Join(a, " "), "--agent") {
 		t.Fatalf("no SE: %q", a)
 	}
-	_ = os.MkdirAll(filepath.Join(home, ".claude", "agents"), 0o755)
-	_ = os.WriteFile(filepath.Join(home, ".claude", "agents", "se.md"), []byte("x"), 0o644)
+	_ = os.MkdirAll(filepath.Join(home, ".claude", "skills", "se", "agents"), 0o755)
+	_ = os.WriteFile(filepath.Join(home, ".claude", "skills", "se", "agents", "se.md"), []byte("x"), 0o644)
 	a := strings.Join(agentArgs(home, "hi", "", 3, []string{"Write", "Bash(se:*)"}), " ")
-	if a != "--agent se -p hi --max-turns 3 --output-format stream-json --verbose --allowedTools Write,Bash(se:*)" {
+	if a != "--agent se:se -p hi --max-turns 3 --output-format stream-json --verbose --allowedTools Write,Bash(se:*)" {
 		t.Fatalf("%q", a)
 	}
 	// CR-13 #835: an agent step that names a model passes it to the harness.
-	if a := strings.Join(agentArgs(home, "hi", "sonnet", 3, nil), " "); a != "--agent se -p hi --model sonnet --max-turns 3 --output-format stream-json --verbose" {
+	if a := strings.Join(agentArgs(home, "hi", "sonnet", 3, nil), " "); a != "--agent se:se -p hi --model sonnet --max-turns 3 --output-format stream-json --verbose" {
 		t.Fatalf("model: %q", a)
 	}
 }

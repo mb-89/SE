@@ -34,6 +34,6 @@ if [ ! -x "$bin/runme" ]; then
   bin="$here/.build"
   # GOTOOLCHAIN=auto: an older Go (such as Ubuntu's) fetches the Go version that se/go.mod names.
   # -buildvcs=false: a downloaded copy has no .git, and the build needs no Git.
-  (cd "$here/se" && GOTOOLCHAIN=auto go build -buildvcs=false -o "$bin/" ./cmd/runme ./cmd/se)
+  (cd "$here/se" && GOTOOLCHAIN=auto go build -buildvcs=false -o "$bin/" ./cmd/runme ./cmd/se ./cmd/se-hook)
 fi
 exec "$bin/runme" "$@"
