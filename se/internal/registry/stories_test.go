@@ -33,6 +33,10 @@ func (l storyLine) String() string {
 
 var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 
+// removed names a story command that a record removed; the story is not this package's to change. Remove the
+// entry once the story follows (UN1 Open).
+var removed = map[string]string{"se tool undo": "DEC-U83"}
+
 // storyLines gives the lines of the stories that call se, and the lines that call se/RUNME.
 func storyLines(t *testing.T) (se, runme []storyLine) {
 	t.Helper()
@@ -64,6 +68,9 @@ func storyLines(t *testing.T) (se, runme []storyLine) {
 					continue
 				}
 				words := split(line)
+				if _, gone := removed[strings.Join(words, " ")]; gone {
+					continue
+				}
 				switch {
 				case m[1] == "shell" && len(words) > 0 && words[0] == "se/RUNME":
 					runme = append(runme, storyLine{story, "shell", words[1:]})

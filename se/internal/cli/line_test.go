@@ -102,7 +102,13 @@ func words(line string) []string {
 // L1 (card): every story command runs, and prints its help with -h.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
+	// removed names a story command that a record removed; the story is not this package's to change. Remove the
+	// entry once the story follows (UN1 Open).
+	removed := map[string]string{"tool undo": "DEC-U83"}
 	for _, w := range shellLines(t) {
+		if _, ok := removed[strings.Join(w, " ")]; ok {
+			continue
+		}
 		h := fakehub.New(t, "shell")
 		l := cli.Line{Tools: reg, Hub: h.Hub()}
 		code, out, errs := run(l, w...)
@@ -172,7 +178,7 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
 	reg := tools(t)
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"next", "cockpit", "tool undo"} {
+	for _, name := range []string{"next", "cockpit", "tool call-listener stop"} {
 		code, out, errs := run(l, strings.Fields(name)...)
 		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
 		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
@@ -490,5 +496,25 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	}
 	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
 		t.Errorf("the first words of the shell commands: %v", names)
+	}
+}
+
+// UN1 T4 (DEC-U83): undo is plain Git. se tool undo is no command, and no help names undo or jj.
+func TestNoToolUndo(t *testing.T) {
+	reg := tools(t)
+	if _, ok := reg.Get("tool undo"); ok {
+		t.Error("tool undo is a command; want none (DEC-U83)")
+	}
+	for _, tool := range reg.Tools() {
+		for _, need := range tool.Needs {
+			if need == "jj" {
+				t.Errorf("%s needs jj; want no jj (DEC-U83)", tool.Name)
+			}
+		}
+	}
+	l := cli.Line{Tools: reg}
+	_, out, _ := run(l, "tool", "-h")
+	if strings.Contains(out, "undo") || strings.Contains(out, "jj") {
+		t.Errorf("se tool -h names undo or jj: %q", out)
 	}
 }
