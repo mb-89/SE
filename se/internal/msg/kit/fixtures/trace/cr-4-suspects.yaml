@@ -1,0 +1,10 @@
+# trace/current of the project with CR-4 at chapter 3 (story 3.2): CR-4 touches F3, so F7 and Pump are suspects.
+type: trace
+v: 1
+links:
+  F7: [F3]
+  Pump: [F3, F7]
+orphans: []
+suspects:
+  F3: [F7, Pump]
+clipped: []

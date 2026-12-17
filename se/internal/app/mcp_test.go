@@ -16,7 +16,7 @@ func TestMCP(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"se_next","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"se_push","arguments":{}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"raid","arguments":{"args":["add","risk","A"]}}}`,
 	}, "\n")
 	code, out, errs := run(x, in, "mcp")
@@ -54,8 +54,8 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: not implemented: next: not built yet") {
-		t.Errorf("se_next: %+v", c)
+	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: not implemented: push: not built yet") {
+		t.Errorf("se_push (not built yet): %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])

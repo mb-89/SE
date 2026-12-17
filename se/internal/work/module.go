@@ -1,0 +1,259 @@
+package work
+
+import (
+	"errors"
+	"strings"
+	"sync"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/work/state"
+)
+
+// The names the module reads, writes and answers.
+const (
+	NextName     = "next/get"
+	stepsName    = "steps/resolved"
+	itemsName    = "items/changed"
+	minuteName   = "clock/minute"
+	notDerived   = "the step states are not derived yet: work/state holds none"
+	waitDerived  = "wait until the Work queue has read the repository, then ask again"
+	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
+)
+
+// counted are the values whose change changes only the counts of work/state, not the step states.
+func counted() []string {
+	return []string{"findings/checks", "findings/items", "findings/process", "findings/install", "notes/open",
+		"trace/current", "work/packages"}
+}
+
+// Module is the Work queue's module on the hub (N3, N4). It writes work/state with WQ1.1's writer, now and after
+// each change it sees, and answers next/get from the states it derived last. It keeps those states as its private
+// state, with the head commit they were derived at.
+type Module struct {
+	Port  sio.HubPort // the port of the instance work
+	Files sio.Files   // the working tree, read only: the input files of the steps
+
+	mu    sync.Mutex
+	last  *state.States // the states of the last derivation; nil: none yet
+	fault *Fault        // why the last derivation failed; nil: it did not
+	head  string        // the head commit of the last derivation
+}
+
+// Serve answers next/get on the port until stop.
+func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
+
+// Run writes work/state now and again after each change: a write of items/changed or steps/resolved derives the
+// step states again; a write of a counted value writes the counts; each minute of clock/minute checks the head
+// commit, and a new one derives the states again. It runs until stop.
+func (m *Module) Run() (stop func(), err error) {
+	var stops []func()
+	stopAll := func() {
+		for _, s := range stops {
+			s()
+		}
+	}
+	watch := func(name string, fn func()) error {
+		s, err := m.Port.Watch(name, func(sio.Value) { fn() })
+		if err == nil {
+			stops = append(stops, s)
+		}
+		return err
+	}
+	derive := func() { _ = m.Refresh(true) }
+	count := func() { _ = m.Refresh(false) }
+	minute := func() {
+		if m.moved() {
+			derive()
+		}
+	}
+	for name, fn := range map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute} {
+		if err := watch(name, fn); err != nil {
+			stopAll()
+			return nil, err
+		}
+	}
+	for _, name := range counted() {
+		if err := watch(name, count); err != nil {
+			stopAll()
+			return nil, err
+		}
+	}
+	if err := m.Refresh(true); err != nil {
+		stopAll()
+		return nil, err
+	}
+	return stopAll, nil
+}
+
+// moved says whether the head commit differs from the one of the last derivation.
+func (m *Module) moved() bool {
+	log, err := HubGit{m.Port}.Log("HEAD")
+	head := ""
+	if err == nil && len(log) > 0 {
+		head = log[0].ID
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return head != m.head
+}
+
+// Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
+// the files (state.Read over vc/read); else it keeps the states of the last derivation.
+func (m *Module) Refresh(derive bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if derive {
+		if err := m.derive(); err != nil {
+			return err
+		}
+	}
+	w := state.Writer{Port: m.Port}
+	if m.last != nil {
+		st := *m.last
+		w.States = func() (state.States, error) { return st, nil }
+	}
+	_, err := w.Write()
+	return err
+}
+
+// derive sets the private state: the states, or the fault that stopped the derivation, and the head commit.
+func (m *Module) derive() error {
+	m.last, m.fault, m.head = nil, nil, ""
+	steps, known, err := m.steps()
+	if err != nil || !known {
+		return err
+	}
+	g := HubGit{m.Port}
+	log, err := g.Log("HEAD")
+	var r *msg.Refusal
+	switch {
+	case err == nil && len(log) > 0:
+		m.head = log[0].ID
+	case errors.As(err, &r) && strings.HasPrefix(r.Cause, "log failed"):
+		// no commit yet: no step is done
+	case err != nil:
+		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
+			Remedy: "check that the Version control element runs, then ask again"}
+		return nil
+	}
+	st, err := state.Read(steps, g, m.Files)
+	if err != nil {
+		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
+			Remedy: "fix the cause, then ask again"}
+		return nil
+	}
+	m.last = &st
+	return nil
+}
+
+// steps reads steps/resolved: the static definitions of the steps (PS1.1). known is false while no writer wrote it.
+func (m *Module) steps() (steps []state.Step, known bool, err error) {
+	v, err := m.Port.Read(stepsName)
+	if err != nil || !v.Provided {
+		return nil, false, err
+	}
+	for _, x := range v.Messages {
+		if s, ok := x.(*msg.Step); ok {
+			steps = append(steps, state.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash})
+		}
+	}
+	return steps, true, nil
+}
+
+// Raw answers the JSON bytes of an ask. A newer major version is refused before anything is read (MSG1 G2).
+func (m *Module) Raw(ask []byte) ([]msg.Message, error) {
+	a, err := msg.Decode(ask)
+	if err != nil {
+		return nil, err
+	}
+	return m.Ask(a)
+}
+
+// Ask answers one ask of next/get (N3). It reads steps/resolved and the states of the last derivation (work/state
+// when this module derived none), and writes nothing. An ask outside assume (args: {}) is refused.
+func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
+	req, ok := ask.(*msg.Request)
+	if !ok || req.Kind != NextName {
+		return nil, &msg.Refusal{Cause: "the ask is not a request of next/get",
+			Expectation: "the Work queue answers next/get here", Remedy: "ask the element that answers it"}
+	}
+	for k := range req.Args {
+		return nil, &msg.Refusal{Cause: "next/get takes no arg " + k, Expectation: "the contract of next/get takes no args",
+			Remedy: "leave out " + k}
+	}
+	a, err := m.answer()
+	if err != nil {
+		return nil, err
+	}
+	return []msg.Message{&msg.Answer{Stamp: msg.Stamp{Type: "answer", V: msg.Version("answer")}, Text: a.Text()}}, nil
+}
+
+// answer gives the answer from the step definitions and the states.
+func (m *Module) answer() (Answer, error) {
+	steps, known, err := m.steps()
+	if err != nil {
+		return Answer{}, err
+	}
+	if !known {
+		return Answer{Broken: []Fault{{Cause: stepsUnknown,
+			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
+	}
+	m.mu.Lock()
+	last, fault := m.last, m.fault
+	m.mu.Unlock()
+	switch {
+	case fault != nil:
+		return Answer{Broken: []Fault{*fault}}, nil
+	case last != nil:
+		return Next(*last, steps), nil
+	}
+	v, err := m.Port.Read(state.Name)
+	if err != nil {
+		return Answer{}, err
+	}
+	st, ok := fromValue(v, steps)
+	if !ok {
+		return Answer{Broken: []Fault{{Cause: notDerived, Remedy: waitDerived}}}, nil
+	}
+	return Next(st, steps), nil
+}
+
+// fromValue gives the states that work/state holds: each step's state and the out-of-date steps, in model order.
+// It carries no reason. ok is false when work/state holds no step states.
+func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
+	if !v.Provided || len(v.Messages) != 1 {
+		return state.States{}, false
+	}
+	s, _ := v.Messages[0].(*msg.State)
+	if s == nil {
+		return state.States{}, false
+	}
+	of := map[string]string{}
+	switch m := s.Values["steps"].(type) {
+	case map[string]any:
+		for k, x := range m {
+			of[k], _ = x.(string)
+		}
+	case map[string]string:
+		of = m
+	}
+	if len(of) == 0 {
+		return state.States{}, false
+	}
+	st := state.States{Of: of}
+	for _, x := range steps {
+		switch of[x.ID] {
+		case state.Green:
+			st.Green = append(st.Green, x.ID)
+		case state.Unknown:
+			st.Unknown = append(st.Unknown, x.ID)
+		case state.OutOfDate:
+			st.OutOfDate = append(st.OutOfDate, x.ID)
+		}
+	}
+	if len(st.OutOfDate) > 0 {
+		st.Next = st.OutOfDate[0]
+	}
+	return st, true
+}
