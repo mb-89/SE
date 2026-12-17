@@ -1,17 +1,17 @@
 ---
 id: CK1.5
-title: Findings in KV
+title: Findings in the process model
 group: CK1
 kind: port
 serves: [DEC-U57, Q5.a]
 in: [HUB1.5, CK1.1]
-do: "Keep findings in a KV bucket that the language server and the status band watch; port, then delete the in-memory store."
-out: findings in KV
+do: "Keep findings as process model values that the language server and the status band watch; port, then delete the in-memory store."
+out: findings in the process model
 where: [se/internal/checks/]
 test: "a finding outlives its writer; a watcher sees it once"
 estimate_min: 70
 ---
-# CK1.5 Findings in KV
+# CK1.5 Findings in the process model
 
 Outcome: the language server, the status band or an agent can watch the open findings and hear of each new,
 changed or closed finding once, and every part of SE reads the same open findings from the hub.
@@ -19,10 +19,10 @@ changed or closed finding once, and every part of SE reads the same open finding
 ## For the person
 
 1. Findings have one home: the four contract values `findings/checks`, `findings/items`, `findings/process` and
-   `findings/install`, which live in HUB1.5's key-value bucket already. The old file `.se/findings.json` and its
+   `findings/install`, which are in HUB1.5's process model already. The old file `.se/findings.json` and its
    code are ported to them and deleted (DEC-U52).
 2. A watcher gets one call per finding that is new, changed or closed, not the whole list at each write.
-3. Main choice: one key per value (a set keyed by id), as the contracts say. Rejected: a new bucket with one key per
+3. Main choice: one key per value (a set keyed by id), as the contracts say. Rejected: a new process model value per
    finding. It would be a second home beside the contract values, and `contracts.cue` does not change here.
 4. **Risk you accept:** findings live in memory, like every hub value (DEC-U73). After a hub stop the findings read
    "?" (the contract default) until the checks run again. Today `.se/findings.json` keeps them across a reboot.
@@ -134,7 +134,7 @@ new, changed or closed finding once. Every part of SE reads the same open findin
 
 ### Findings for later packages
 
-1. **Compare-and-set for sets.** The hub bucket has revisions, but the port has no "write if unchanged". The lock of
+1. **Compare-and-set for sets.** The hub keeps a revision of each value, but the port has no "write if unchanged". The lock of
    the files module works on one machine only. A shared hub needs a conditional write.
 2. **The op log reads findings on each line** (learn, `unwritten`). That is why each logged command opens the hub.
    The op log rebuild should keep its own gap marker.
