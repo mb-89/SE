@@ -1,4 +1,4 @@
-package hookclient
+package bridgehead
 
 import (
 	"encoding/json"
@@ -111,17 +111,15 @@ func TestCompactIsSilent(t *testing.T) {
 	}
 }
 
-// T4: with no hub, the start still identifies and carries AB1.2's critical finding.
+// T4: with no hub, the start still identifies and adds nothing else (DEC-U84).
 func TestIdentifyWithNoHub(t *testing.T) {
 	code, out, errs := Run(startEvent("startup"), idEnv("remote"), failing{}, idFiles(t, true))
-	a := identified(t, "no hub", code, out, errs)
-	if !strings.Contains(a.Spec.Context, "critical") || !strings.Contains(a.Spec.Context, "remedy") {
-		t.Errorf("no hub: context %q; want the critical finding with its remedy too", a.Spec.Context)
+	if a := identified(t, "no hub", code, out, errs); strings.Contains(a.Spec.Context, "critical") {
+		t.Errorf("no hub: context %q; want no critical finding", a.Spec.Context)
 	}
 }
 
-// T9 (card, bar path): in the terminal with SE's status line, the start adds nothing; with no hub, only the
-// critical finding.
+// T9 (card, bar path): in the terminal with SE's status line, the start adds nothing, with a hub or without.
 func TestBarShowsNothingAdded(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	for _, src := range []string{"startup", "clear", "resume"} {
@@ -133,13 +131,11 @@ func TestBarShowsNothingAdded(t *testing.T) {
 			t.Errorf("%s with SE's bar: exit %d, stdout %q, stderr %q; want exit 0 and %q", src, code, out, errs, want)
 		}
 	}
-	code, out, errs := Run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true))
-	critical(t, "bar, no hub", code, out, errs, false)
-	if strings.Contains(out, "/se:help") || strings.Contains(out, idReadme) {
-		t.Errorf("bar, no hub: stdout %q; want the critical finding only, no identity", out)
+	if code, out, errs := Run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true)); code != 0 || out != "" || errs != "" {
+		t.Errorf("bar, no hub: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
 	}
 	// The terminal without SE's status line: the first message names SE.
-	code, out, errs = Run(startEvent("startup"), idEnv("cli"), h.Hub(), idFiles(t, false))
+	code, out, errs := Run(startEvent("startup"), idEnv("cli"), h.Hub(), idFiles(t, false))
 	identified(t, "terminal with no SE status line", code, out, errs)
 }
 

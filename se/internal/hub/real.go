@@ -17,6 +17,8 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+
+	"se/internal/io/detach"
 )
 
 // Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The
@@ -44,9 +46,6 @@ func ForSE(env map[string]string, goos string) (Real, error) {
 	}
 	return Real{Dir: Dir(env, goos, os.UserCacheDir), Exe: exe, Args: []string{"hub"}, Env: vars}, nil
 }
-
-// errSessionsUnknown is leadsSession's error where the system has no process sessions (Windows).
-var errSessionsUnknown = errors.New("no process sessions on this system")
 
 // The hub's files in the runtime folder.
 const (
@@ -93,7 +92,7 @@ func (r Real) Spawn() error {
 	if err := os.MkdirAll(r.Dir, 0o700); err != nil {
 		return err
 	}
-	cmd := detached(exec.Command(r.Exe, r.Args...))
+	cmd := detach.Detached(exec.Command(r.Exe, r.Args...))
 	cmd.Env = r.Env
 	if err := cmd.Start(); err != nil {
 		return err

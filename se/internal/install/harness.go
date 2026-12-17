@@ -2,6 +2,7 @@ package install
 
 import (
 	"cmp"
+	"crypto/rand"
 	"errors"
 	"maps"
 	"path"
@@ -11,6 +12,7 @@ import (
 	"se/internal/agent/plugin"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/localdoor"
 	"se/internal/registry"
 )
 
@@ -46,14 +48,73 @@ func agents() map[string][]byte {
 	return out
 }
 
-// generated gives SE's plugin for Claude Code, generated from the registry (DEC-3a).
+// generated gives SE's plugin for Claude Code, generated from the registry (DEC-3a), with the door of hook.json.
 func generated(x sio.IO, version string) (map[string][]byte, error) {
 	reg, err := registry.Default()
 	if err != nil {
 		return nil, err
 	}
-	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: agents()}), nil
+	c, err := readDoor(x)
+	if err != nil {
+		return nil, err
+	}
+	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: agents(),
+		Door: plugin.Door{Port: c.Port, Token: c.Token}})
 }
+
+// doorPath gives the path of hook.json on the machine of x.
+func doorPath(x sio.IO) string {
+	goos := "linux"
+	if x.OS != nil {
+		goos, _, _ = x.OS.Name()
+	}
+	return localdoor.ConfigPath(x.Env, goos, x.Home)
+}
+
+// readDoor reads hook.json.
+func readDoor(x sio.IO) (localdoor.Config, error) {
+	b, err := x.Files.Read(doorPath(x))
+	if err != nil {
+		return localdoor.Config{}, err
+	}
+	return localdoor.Decode(b)
+}
+
+// ensureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
+// user's start, and a new token, in a file only the user can read. renew takes another port and a new token
+// (--new-port).
+func ensureDoor(x sio.IO, renew bool) error {
+	old, err := readDoor(x)
+	if err == nil && !renew {
+		return nil
+	}
+	user := x.Env["USER"]
+	if user == "" {
+		user = x.Env["USERNAME"]
+	}
+	if user == "" {
+		user = x.Home
+	}
+	port, err := localdoor.Choose(user, func(p int) bool { return p == old.Port || x.Answers != nil && x.Answers(p) })
+	if err != nil {
+		return err
+	}
+	token, err := localdoor.NewToken(rand.Reader)
+	if err != nil {
+		return err
+	}
+	p := doorPath(x)
+	if err := x.Files.Write(p, localdoor.Config{Port: port, Token: token}.Bytes(), files.Installer); err != nil {
+		return err
+	}
+	if x.OS != nil {
+		return x.OS.Mode(p, 0o600)
+	}
+	return nil
+}
+
+// isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
+func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
 
 // register writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an older plugin;
 // for Copilot the agent files.
@@ -83,6 +144,9 @@ func register(x sio.IO, h, version string) error {
 			return err
 		}
 	}
+	if x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
+		return x.OS.Mode(dir+"hooks/hooks.json", 0o600)
+	}
 	return nil
 }
 
@@ -95,6 +159,9 @@ func unregister(x sio.IO, h string) error {
 			}
 		}
 		return nil
+	}
+	if err := x.Files.Remove(doorPath(x), files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return err
 	}
 	dir := pluginDir(x)
 	seen := map[string]bool{strings.TrimSuffix(dir, "/"): true}

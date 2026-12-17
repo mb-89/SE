@@ -21,6 +21,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/localdoor"
 	"se/internal/tools"
 )
 
@@ -79,7 +80,8 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub: h,
+		Hub:     h,
+		Answers: localdoor.Answers,
 	}
 }
 
@@ -131,7 +133,7 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record); err != nil {
+	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record, localDoor(env)); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns

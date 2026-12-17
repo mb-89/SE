@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+
+	"se/internal/io/detach"
 )
 
 // The daemon leads a session of its own, so the end of its starter's group leaves it standing (ported from
@@ -17,8 +19,8 @@ func TestRealDaemonLeadsItsOwnSession(t *testing.T) {
 	}
 	defer conn.Close()
 	pid, _ := strconv.Atoi(pidOf(t, x.m))
-	leads, err := leadsSession(pid)
-	if err == errSessionsUnknown {
+	leads, err := detach.LeadsSession(pid)
+	if err == detach.ErrSessionsUnknown {
 		t.Skip(err)
 	}
 	if err != nil || !leads {
@@ -29,7 +31,7 @@ func TestRealDaemonLeadsItsOwnSession(t *testing.T) {
 // Only the user reads the hub's files: the standing file holds the admin token, the book the workspace tokens.
 func TestRealFilesArePrivate(t *testing.T) {
 	x := realMachine(t)
-	if !modesHold {
+	if !detach.ModesHold {
 		t.Skip("file modes do not guard files on this system")
 	}
 	conn, _, err := Start(x.m, x.c, "ws-one")

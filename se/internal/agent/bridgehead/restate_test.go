@@ -1,4 +1,4 @@
-package hookclient
+package bridgehead
 
 import (
 	"encoding/json"
@@ -45,10 +45,11 @@ func TestResumeRestatesStartDoesNot(t *testing.T) {
 	}
 }
 
-// T7: a port that fails: the start passes with the critical finding.
+// T7: a port that fails: the start passes with no text (DEC-U84).
 func TestPortErrorPasses(t *testing.T) {
-	code, out, errs := Run(startEvent("compact"), withBar(nil), failing{}, barWorld())
-	critical(t, "no hub, SessionStart compact", code, out, errs, false)
+	if code, out, errs := Run(startEvent("compact"), withBar(nil), failing{}, barWorld()); code != 0 || out != "" || errs != "" {
+		t.Errorf("no hub, SessionStart compact: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
 }
 
 // context gives the added context of a SessionStart answer (hook JSON or plain text), failing t unless it is exit 0

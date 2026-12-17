@@ -1,15 +1,15 @@
 //go:build !windows
 
-package hub
+package detach
 
 import (
 	"os/exec"
 	"syscall"
 )
 
-// detached makes the daemon lead a session of its own, so the end of its starter's group leaves it standing.
+// Detached makes the daemon lead a session of its own, so the end of its starter's group leaves it standing.
 // Ported from quackitect src/index/detach_unix.go.
-func detached(run *exec.Cmd) *exec.Cmd {
+func Detached(run *exec.Cmd) *exec.Cmd {
 	if run.SysProcAttr == nil {
 		run.SysProcAttr = &syscall.SysProcAttr{}
 	}
@@ -17,11 +17,11 @@ func detached(run *exec.Cmd) *exec.Cmd {
 	return run
 }
 
-// modesHold says whether file modes guard the hub's files on this system.
-const modesHold = true
+// ModesHold says whether file modes guard the hub's files on this system.
+const ModesHold = true
 
-// leadsSession says whether the process pid leads a process group and a session of its own (the door suite).
-func leadsSession(pid int) (bool, error) {
+// LeadsSession says whether the process pid leads a process group and a session of its own (the door suite).
+func LeadsSession(pid int) (bool, error) {
 	group, err := syscall.Getpgid(pid)
 	if err != nil {
 		return false, err

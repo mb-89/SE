@@ -1,8 +1,9 @@
-// Package hookclient is the logic of the hook client of AB1.2 (AB1 D2): it turns one hook event into a hub message
-// of the instance agent and the verdict into the hook's answer. When SE cannot answer, the call passes and the
-// client prints a critical finding: a stalled SE must never stall the agent (DEC-3b, C25). The program se-hook
-// and the benchmark's replay (BM1.1) both call Run, so the replay measures the client that ships.
-package hookclient
+// Package bridgehead is the far side of the hook bridgehead (AB1.5, DEC-U84): it runs in the daemon, behind the
+// local door's hook route. It turns one hook event into a hub message of the instance agent and the verdict into
+// the hook's answer. Its filter table names the events it catches; any other event passes at once. When SE cannot
+// answer, the call passes with no text: a stalled SE must never stall the agent (DEC-3b, C25). The route and the
+// benchmark's replay (BM1.1) both call Run, so the replay measures the logic that ships.
+package bridgehead
 
 import (
 	"encoding/json"
@@ -51,14 +52,11 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 	}
 	if s, ok := session(ev, env); ok {
 		a := identify(ev, env, fs)
-		if err := write(h, s); err != nil {
-			f := failed(ev, "session/events not written: "+err.Error())
-			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
-		} else if lines, err := restate(ev, env, h); err != nil {
-			f := failed(ev, "state not restated: "+err.Error())
-			a.Context = strings.TrimPrefix(a.Context+"\n"+f.Context, "\n")
-		} else if len(lines) > 0 {
-			a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
+		// No hub: the start still identifies, and adds nothing else (DEC-U84).
+		if write(h, s) == nil {
+			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
+				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
+			}
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -70,10 +68,7 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return 0, "", ""
 	}
 	v, err := check(h, a)
-	if err != nil {
-		return ad.Answer(failed(ev, "no guard verdict: "+err.Error()))
-	}
-	if v.Allow {
+	if err != nil || v.Allow { // no verdict: the call passes (DEC-U84)
 		return 0, "", ""
 	}
 	reason := v.Cause
@@ -172,13 +167,6 @@ func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
 		return nil, errors.New("guard/check gave no verdict")
 	}
 	return v, nil
-}
-
-// failed is the answer when SE cannot answer: the call passes with a critical finding and its remedy (A6).
-func failed(ev sio.Event, cause string) sio.Answer {
-	return sio.Answer{Event: ev.Kind, Context: "critical: SE did not answer this " + ev.Kind + " event (" + cause +
-		"); the call passes unguarded; remedy: run `se` once in the project to start the hub, and check that SE's " +
-		"elements run (RUNME setup repair)"}
 }
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).

@@ -24,8 +24,12 @@ var doors = map[string]string{
 		"(HUB1.1 open 2, CR-12 M1, C44)",
 	"internal/hub/procs_real.go": "the hub's supervisor starts the module programs of the install record and " +
 		"watches their exit (HUB1.4 S17); it runs inside the hub daemon, before any workspace bus",
-	"internal/hub/detach_unix.go":    "the hub's detached start on Linux and macOS (HUB1.1 open 2)",
-	"internal/hub/detach_windows.go": "the hub's detached start on Windows (HUB1.1 open 2)",
+	"internal/io/detach/detach.go": "the hub's detached start by the hook forwarder, which must stay small: no " +
+		"programs module and no bus (AB1.5 H11)",
+	"internal/io/detach/detach_unix.go": "the hub's detached start on Linux and macOS, by se and the hook " +
+		"forwarder (HUB1.1 open 2, AB1.5)",
+	"internal/io/detach/detach_windows.go": "the hub's detached start on Windows, by se and the hook forwarder " +
+		"(HUB1.1 open 2, AB1.5)",
 	"internal/io/osdoor/real.go": "the OS door owns the package manager and the system name (C44); open: move " +
 		"its starts to PR1",
 	"internal/testkit/cost/cost.go": "the test kit counts instructions: it runs the test binary, or a program, " +

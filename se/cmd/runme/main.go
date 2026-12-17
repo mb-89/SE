@@ -14,6 +14,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/localdoor"
 	"se/internal/runme"
 )
 
@@ -62,5 +63,6 @@ func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
+		Answers:  localdoor.Answers,
 	}
 }

@@ -1,4 +1,4 @@
-package hookclient
+package bridgehead
 
 import (
 	"encoding/json"

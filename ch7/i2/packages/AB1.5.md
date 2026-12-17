@@ -105,3 +105,111 @@ In memory, unless named. The HTTP handler runs on `httptest`-style in-memory pip
 - Finding for MSG1.4: with no CUE in `se-hook`, its red budget test goes; the choice it asked of the person is moot.
 - Not checked: whether Claude Code takes `type: http` in a plugin hooks file. R-1 checks it. If not, H12 falls back
   to `~/.claude/settings.json`, with H13's check, and the design output says so.
+
+## Red
+
+Each new test failed first because its code did not exist yet (Go reports a missing name at compile time):
+
+- localdoor (H-4 to H-7): `localdoor_test.go:17:26: undefined: Door`, `undefined: New`, `undefined: Config`.
+- bridgehead (H-2, H-3, H-4): `route_test.go:17:8: undefined: EntrypointHeader`, `route_test.go:41:7: undefined: Bridge`.
+- plugin (G2, H-8): `plugin_test.go:19:14: assignment mismatch: 2 variables but Generate returns 1 value`,
+  `unknown field Door in struct literal of type Input`.
+- install (H-7, H-9) and se-hook (H-1): `se/internal/localdoor: no non-test Go files` (build failed).
+
+Reds of old tests while building, each fixed in the code it named:
+
+- `TestNoGuardResponderIsReported` (replay): `unguarded false; want true`. The replay read the critical text that is
+  gone; it now asks `guard/check` once itself.
+- `TestCases/S6.r1c` (stories): `/se/hook.json is outside the repository, the installation and the temp folder`.
+  A Windows machine with no `APPDATA` now takes the home folder's `AppData/Roaming`.
+- `TestNoProcessOutsidePrograms`: `cmd/se-hook/main.go imports os/exec`. The detached start moved to
+  `se/internal/io/detach`, a named door.
+- R-1, first run: two debug lines that are not SE's matched "invalid" and "skipping". The check now reads only
+  lines about SE's plugin, and asks that an HTTP hook of SE ran.
+
+## Design output
+
+### For the person
+
+- Outcome reached. An agent's tool call costs about 0.4 ms of SE's work in the daemon (TestRouteCost: 3.8 million
+  instructions per call), against about 125 ms before. A stopped SE never blocks: the HTTP hook gets no connection
+  and the call goes on (seen in a real Claude Code run).
+- What SE does now: Claude Code posts each hook event to SE's local door on `127.0.0.1`, with a token. Only
+  `SessionStart` goes through the small `se-hook` forwarder, which also starts the hub when none runs.
+- Changed from the design input: the daemon registers a project it has not seen on its first hook call, as the old
+  hook did. The design input said such a call passes. Without the change, a new project gets no SE notice and no
+  guard until `se` runs once in it.
+- Changed: the forwarder waits up to 1.5 s after it starts the hub, then posts the `SessionStart` again. So the first
+  message of a session still names SE. Only `SessionStart` waits; every other event passes at once.
+- Changed: the role and package of a session that SE started travel as headers (`X-SE-Role`, `X-SE-Package`). The
+  design input dropped `SE_ROLE` from the hook; then a worker's session events would say "main".
+- Risk taken: when guard/check does not answer, the call passes with no text at all (DEC-U84). The old hook told the
+  agent "critical: SE did not answer". The benchmark replay still reports "no guard answered".
+
+## What was built
+
+- `se/internal/localdoor/` (new): the local door. It owns SE's loopback port: the port range 27183 to 27214 with
+  the user's start, `hook.json` (port and token, mode 0600), the checks (401, 421, 415, 413, 404, 405) and the
+  routes that modules register by name. It imports no hub, so the forwarder stays small.
+- `se/internal/agent/bridgehead/` (was `hookclient`): the far side of the bridgehead. `Bridge.Route` is the hook
+  route; its filter table catches `PreToolUse`, `SessionStart`, `PreCompact`, `SessionEnd`, `UserPromptSubmit` and
+  `UserPromptExpansion`. Any other event gives `{}` with no hub call. The AB1.2 logic stays and gives its answer in
+  the HTTP form. The critical finding of A6 is gone.
+- `se/internal/hub/parts.go` (new) and `daemon.go`: `hub.Serve` takes parts from the program. A part gets the
+  workspace's hub (one connection per workspace, contracts compiled once), an idle touch, and `refusals.json` for
+  errors the daemon runs on with (`hub.port.taken`). The hub names no part.
+- `se/cmd/se/door.go` (new): `se hub` hands the local door with the hook route to `hub.Serve`.
+- `se/cmd/se-hook/`: the thin forwarder. It reads `hook.json`, posts stdin with a 2 s wait, prints the answer. No
+  CUE, no hub client, no rule. `--harness claude|copilot` names the route.
+- `se/internal/agent/plugin/`: the hooks file is built from Go structs and checked (`plugin.hook.invalid`). The HTTP
+  entries have the literal URL, the token, `timeout` 2 (1 on `SessionEnd`), and the role and package headers.
+- `se/internal/install/`: `RUNME setup install` writes `hook.json` once and keeps it; `--new-port` takes another
+  port and token. `hook.json` and the plugin's `hooks/hooks.json` hold the token and get mode 0600. With `SE_HUB_DIR` set it writes no harness file. `remove --all` removes `hook.json`.
+- `se/internal/io/detach/` (moved from the hub): the detached start, used by the hub and the forwarder.
+
+## Tests
+
+All of the design input's tests are written and pass: H-1 to H-9 in memory, R-1 and R-2 with `SE_REAL=1`. Added:
+`TestForwardPosts`, `TestStartWaitsForTheHub`, `TestRefusalIsADeny`, `TestHTTPForm`, `TestConfigPath`, `TestDecode`,
+`TestHubDirWritesNoHarnessFile` and `TestRouteCost` (the daemon's cost per call, normal tier). R-2 measured the
+forwarder at 2.3 million instructions per call (budget 47 million for 5 ms). AB1.2's T3, T4 and T5 are removed with
+the critical finding; the identity and restate tests now expect a silent pass with no hub.
+
+## How it differs from the design input
+
+- H9: an unknown workspace is registered, not passed (see "For the person").
+- H10: the forwarder keeps `SE_ROLE` and `SE_PACKAGE` as headers; Claude Code's HTTP hooks send them through
+  `allowedEnvVars`. With `SE_HUB_OFF=1` the forwarder starts no hub.
+- H11: after the start of the hub, the forwarder posts the `SessionStart` again for up to 1.5 s.
+- H6, H7: the error file is `refusals.json` in the hub's runtime folder. There is no machine-wide findings value
+  yet, so `hub.port.taken` is not in the process model.
+- The remedy is `RUNME setup install --new-port`, the installer's real command, not `se install --new-port`.
+- The card's `where` names `se/internal/hub/`. The door is in `se/internal/localdoor/`: it is a door module, not the
+  hub (DEC-U63), as the person asked at bless.
+- PreToolUse goes to `guard/check` with a 1.5 s wait, under the hook's 2 s timeout.
+
+## Findings for later packages
+
+- Answered: Claude Code takes `type: http` in a plugin hooks file. R-1 saw SE's HTTP hooks post, and with no daemon
+  the call went on (ECONNREFUSED). H12 needs no fall back to `settings.json`.
+- Copilot: the forwarder posts to `/hook/copilot`, but the bridgehead reads only Claude Code's dialect, so every
+  Copilot event passes. A Copilot dialect in `harness` is a later package (with the Copilot hook entries, H15).
+- PS3.1 (the sentinel): the filter table sends `PreToolUse` to `guard/check`. When the sentinel takes another name,
+  change the one call in `bridgehead.check`.
+- MSG1.4: the hook has no CUE now; its budget question is moot.
+- AB1.1: the hooks file is SE's only hook source and is checked by `HooksFile`; keep the check.
+- A project with no git repository has its own folder as top. The route caches the top of each folder for the
+  daemon's life; a repository made later in that folder is seen after the next daemon start.
+
+## Open
+
+- DEC-U88: `se/cmd/se/door.go` names the local door and the agent's hook route when it starts the daemon. The hub
+  names neither, and no shared file lists them, but the `se` program does. A registration of in-process parts by the
+  modules themselves does not exist yet. Question for the person: is the program's own wiring the allowed place, or
+  does it need a registration mechanism?
+
+### Time
+
+- **Work:** 30 min (door, route, forwarder, plugin check, installer, daemon parts, tests).
+- **Overhead:** 15 min (reading in, two merges, the full suite runs, this output, the report).
+- **Lost:** 6 min (a stray `cat` that blocked a command, a garbled scan-list edit, a too broad R-1 check).

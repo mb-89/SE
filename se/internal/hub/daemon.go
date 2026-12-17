@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nats-io/nats-server/v2/server"
@@ -19,8 +20,9 @@ import (
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
 // then removes its standing file. Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the
-// path of the install record components.json; the hub starts its modules (HUB1.4).
-func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) error {
+// path of the install record components.json; the hub starts its modules (HUB1.4). parts are what the program
+// hands the daemon to run beside its modules (AB1.5, DEC-U88): the hub names none of them.
+func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, parts ...Part) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -86,21 +88,21 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) 
 		Grant: func(token, account string) { a.mu.Lock(); a.grants[token] = account; a.mu.Unlock() }})
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
-	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
+	register := func(data []byte) []byte {
 		a.mu.Lock()
-		reply, changed := a.book.register(m.Data, newToken)
+		reply, changed := a.book.register(data, newToken)
 		var werr error
 		if changed {
 			werr = writePrivate(dir, bookFile, a.book.bytes())
 		}
-		if ws := workspaceOf(m.Data); werr == nil && ws != "" {
+		if ws := workspaceOf(data); werr == nil && ws != "" {
 			werr = a.values(ws)
 		}
 		a.mu.Unlock()
 		if werr != nil {
-			return // no answer: the caller's request times out, and no token is given that a restart would lose
+			return nil // no answer: the caller's request times out, and no token is given that a restart would lose
 		}
-		if ws, modules, token, ok := registered(m.Data, reply); ok {
+		if ws, modules, token, ok := registered(data, reply); ok {
 			a.mu.Lock()
 			acc, _ := a.book.account(token)
 			a.mu.Unlock()
@@ -108,7 +110,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) 
 				reply = refusedReply(asRefusal(err, registerSubject, "the hub"))
 			}
 		}
-		_ = m.Respond(reply)
+		return reply
+	}
+	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
+		if reply := register(m.Data); reply != nil {
+			_ = m.Respond(reply)
+		}
 	}); err != nil {
 		return err
 	}
@@ -124,6 +131,18 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) 
 			_ = os.Remove(Real{Dir: dir}.path(standingFile))
 		}
 	}()
+	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
+	ph := &partHost{dir: dir, s: s, a: a, register: register, buses: map[string]*Bus{}}
+	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(time.Now().UnixNano()) }, Refuse: ph.refuse}
+	defer ph.close()
+	_ = os.Remove(filepath.Join(dir, RefusalsFile)) // the refusals of an earlier daemon are gone with it
+	for _, p := range parts {
+		stop, err := p(host)
+		if err != nil {
+			return err
+		}
+		defer stop()
+	}
 	tick := time.NewTicker(min(max(idle/10, 10*time.Millisecond), time.Second))
 	defer tick.Stop()
 	w := idleWatch{idle: idle, last: time.Now()}
@@ -133,6 +152,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string) 
 			return nil
 		case <-tick.C:
 			sup.Tick()
+			if t := time.Unix(0, touched.Load()); t.After(w.last) {
+				w.last = t
+			}
 			if w.done(time.Now(), users(s)) {
 				return nil
 			}
