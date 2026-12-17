@@ -80,3 +80,93 @@ In memory: fake hub, fake sessions (a scripted agent that passes or fails tasks)
 1. **Which suite.** SE's own task set is a stand-in. The person may name an outside benchmark suite; IF7.a then
    reads its tasks unchanged from its own folder.
 2. **F55.d (fault stop)** is not in this card's `serves`; I leave it out.
+
+## Red
+
+Each test failed against a stub that answered "not built", or with no responder on the hub. The failure lines:
+
+- `TestContractRunAsks`: `Ask benchmark/run: [] refused: no responder answers benchmark/run.`
+- `TestContractRunNoAsk`: `Ask benchmark/run: [] refused: no responder answers benchmark/run.`
+- `TestContractRunFromTheAgent`: `Ask benchmark/run: [] refused: no responder answers benchmark/run.`
+- `TestContractRunRefusesNewer`: `kit: want a refusal with cause, expectation and remedy (Q5), got the plain error nats: no responders available for request`
+- `TestContractHistory`: `Ask benchmark/history: [] refused: no responder answers benchmark/history.`
+- `TestContractHistoryHead`: `Ask benchmark/history: [] refused: no responder answers benchmark/history.`
+- `TestContractHistoryFilter`: `Ask benchmark/history: [] refused: no responder answers benchmark/history.`
+- `TestContractHistoryRefusesNewer`: `kit: want a refusal with cause, expectation and remedy (Q5), got the plain error nats: no responders available for request`
+- `TestContractAdviceAtTheRelease`: `Advise: not built`
+- `TestContractAdviceDefault`: `Advise: not built`
+- `TestAReleaseAsksAndRunsNothingWithoutYes` (B-T1): `the ask &{Kind:benchmark/run Args:map[] ...}: not built`
+- `TestANewModelStartsANewBaseline` (B-T2): `the ask &{Kind:benchmark/run Args:map[no_ask:true] ...}: not built`
+- `TestTheResultIsInTheHistory` (B-T3): `the ask &{Kind:benchmark/run Args:map[no_ask:true] ...}: not built`
+- `TestTheTasksAreUnchanged` (B-T4): `LoadSuite: [] not built`
+- `TestBothArmsHaveTheSameSetup` (B-T5): `the ask &{Kind:benchmark/run Args:map[no_ask:true] ...}: not built`
+- `TestAdvice` (B-T6): `not built`
+- `TestHistoryWithAFilterAndHead` (B-T7): `the ask &{Kind:benchmark/run Args:map[no_ask:true] ...}: not built`
+
+## Design output
+
+### For the person
+
+Outcome reached in the core: on your yes, SE runs each task with and without SE and adds one comparable record.
+The hub side is built and tested with a fake runner. Three ends are not built yet, so no real run can start today.
+
+1. **Contract change.** `session/start` now takes `se: on|off`. The examples of `benchmark/run` and
+   `benchmark/advice` now list the calls they really make. Without it, no run could tell its two arms apart.
+2. **Same measure for both arms.** One outcome reader gives passed and tokens for both arms, from the session's
+   transcript. I rejected LN2.1's log for the SE arm: a plain session has no SE log, so the two would differ.
+3. **Not built here, so no real run yet.** Three ends are missing: the reader of a session's outcome, the count of
+   changed lines for the advice, and the start of the component in the daemon. The reader waits for the end, runs
+   the task's check and counts the tokens.
+4. **The suite is empty.** `tools/benchmark/suite/` holds no task yet. A run refuses with `benchmark.empty-suite`.
+   You still choose the suite (Open 1).
+5. A record has two more fields: `at` (the start time) and `status` (`unreleased`). The release step sets
+   `released`, so the filter `status: released` works.
+
+### What was built
+
+- `se/tools/benchmark/run/run.go`: the instance `benchmark`.
+  - `Serve` answers `benchmark/run` and `benchmark/history`; `Advice` writes `benchmark/advice` at each write of
+    `release/status`.
+  - `Run` without `no_ask` answers "Run the benchmark on <version>?" with `needs_person` and makes no call.
+  - With `no_ask`: first `items/query` for the earlier runs. Then per task `session/start` with SE on, then off,
+    each followed by the outcome reader. Last, one `items/put` of template `benchmark-run`.
+  - `LoadSuite` reads the tasks as bytes. The suite hash is the hash of the sorted task hashes. Before each
+    session and at the end the suite is read again. A change gives `benchmark.task-changed` and no record.
+  - `History` sends the filter to `items/query` unchanged, sorts newest first, keeps `head`, and compares each run
+    with the oldest run of its model in the list.
+  - `Advise` writes the empty value unless the release waits for the person. Then: run with no earlier run of the
+    model, else skip below 50 changed lines, else run.
+  - Every refusal has an ID in `detail.id` (DEC-U81): `benchmark.bad-ask`, `benchmark.empty-suite`,
+    `benchmark.suite-unreadable`, `benchmark.task-changed`, `benchmark.no-outcomes`, `benchmark.no-session`.
+- Tests: `run_test.go` (B-T1 to B-T7), `contract_test.go` (10 contract cases: `benchmark/run` 4,
+  `benchmark/history` 4, `benchmark/advice` 2; the invariant check through `kit.Sends`), `fake_test.go`.
+- Contract: `ch6/i2/contracts/contracts.cue`, `contracts.json` and its copy in `se/internal/hub/contracts/`.
+
+### Differences from the design input
+
+- R1: no program. The component has its responders, but no `cmd`: nothing starts it yet (finding 1).
+- R4: one outcome reader for both arms, not LN2.1's log for the SE arm. The port `read-log` stays unused.
+- R4: `session/start` carries `package: <task id>` and `se`. That needed the contract change (DEC-U75).
+- R5: two more fields, `at` and `status`. The body is one fixed line.
+- R7: the count of changed lines comes from a function the program gives. Without it the advice says run, as
+  the size of the change is not known.
+
+### Findings for later packages
+
+1. **The start of the component.** The daemon must start `benchmark` with `Serve` and `Advice`, only in SE's own
+   clones (DEC-U12). No package owns this yet.
+2. **The outcome reader.** It waits for a worker's end, runs the task's check and counts the tokens with AB2.4.
+   BM1.3 or a harness package builds it. `session/start` answers at the start, so the reader must wait.
+3. **The agent's `session/start`** must honour `se: off`: the same harness and settings, with SE's hooks off.
+4. **Changed lines.** The benchmark has no `vc/read` port. The advice needs it, or the program gives the count.
+5. **The release step** sets `status: released` on the record when it commits it (DEC-U82).
+6. **Fake hub.** It cannot take the reply `answer: {}` of an `items/query` example (`#Items` as a map). The tests
+   script `[]`. The fake hub, or the examples, should take one form.
+7. Caller cases not claimed here: `items/put` 3, `items/query` 1, `log/append` 1, `log/read` 1,
+   `release/status` 3, `session/start` 1.
+
+### Time
+
+- **Work:** 75 minutes: tests, code, the contract change and this output.
+- **Overhead:** 30 minutes: reading in, merging the base, installing cue, the full test runs, the report.
+- **Lost:** 10 minutes: two name clashes in the package, the actor of own calls, the `{}` reply of the fake hub.
