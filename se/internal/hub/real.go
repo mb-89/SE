@@ -46,6 +46,9 @@ type Doors struct {
 	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
 	// HUB1.7 C9).
 	Redial func(url func() (string, error)) nats.CustomDialer
+	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
+	// the daemon does not follow its program (HUB1.10).
+	Program func() string
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its three files.
