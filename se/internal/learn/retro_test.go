@@ -13,12 +13,13 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // E9 behaviour 6: a retro is due when the pushes to dev reach the next multiple of learn.retro_every after the
 // retros.
 func TestRetroDue(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	for i, msg := range []string{"start", "push a\n\nSE-Push-Dev: 1", "push b\n\nSE-Push-Dev: 2"} {
@@ -42,7 +43,7 @@ func TestRetroDue(t *testing.T) {
 // Finding 7 of the wave 2 review (C31, C39, CR-6 E9): the person's retro reads every chat of the project since the
 // last retro, not the caller's chat; with none since then it is refused with the harness's answer.
 func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	g.Clock = clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
@@ -88,7 +89,7 @@ func TestRetroCopilotExport(t *testing.T) {
 // chats and says why Copilot's are left out: no export (the harness module's answer names the setting), or an
 // export SE does not read yet.
 func TestRetroNamesCopilotLeftOut(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
@@ -113,7 +114,7 @@ func TestRetroNamesCopilotLeftOut(t *testing.T) {
 // Finding 15 of the wave 4 review (C25 use 4, CR-8 H4): a new chat's session start logs the harness version
 // "unknown"; the retro reads the versions from the transcripts.
 func TestRetroReadsTheHarnessVersions(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
@@ -129,7 +130,7 @@ func TestRetroReadsTheHarnessVersions(t *testing.T) {
 // C32 use 5, F15: a release stopped by a failed suite-only test (the op-log detail suite-only=<ids> of
 // se push release) makes the next retro an overhaul, whatever its number.
 func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
@@ -150,7 +151,7 @@ func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
 // F22, C31: the retro removes each branch whose work the default branch holds; never the default branch or the
 // branch checked out. It asks for each other branch (CR-13 #833): yes deletes it, no or no answer keeps it.
 func TestRetroRemovesLeftoverBranches(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	commit := func(p, text string) {

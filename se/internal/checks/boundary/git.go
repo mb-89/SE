@@ -23,13 +23,12 @@ const VCSPort = "internal/io/vcs/"
 // GitRule is the rule of the findings of the Git boundary check.
 const GitRule = "boundary.git"
 
-// GitDoors are the files outside the version control port that may run git, each with its reason (VC1.3 G3). A
-// door that runs no git any more gives a finding, so the list only shrinks.
-func GitDoors() map[string]string {
-	return map[string]string{
-		"internal/io/osdoor/real.go": "the OS door probes the installed Git version with git --version for the " +
-			"install element (C44, CR-13 #828); open: move the probe into the version control port",
-	}
+// GitDoors gives the files outside the version control port that may run git, each with its reason (VC1.3 G3):
+// the git: of the doors' module.yaml (MOD1.5). A door that runs no git any more gives a finding, so the list only
+// shrinks.
+func GitDoors(fsys fs.FS) (map[string]string, error) {
+	_, _, git, err := DoorTable(fsys)
+	return git, err
 }
 
 // gitLibraries are the import paths of Git libraries that run Git in SE's process (SP10, Q21).
@@ -104,7 +103,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 				Path:        p,
 				Cause:       "the door " + p + " runs no git any more",
 				Expectation: "each door of the Git boundary runs git, so the list of doors only shrinks",
-				Remedy:      "take " + p + " off GitDoors() in se/internal/checks/boundary/git.go",
+				Remedy:      "take " + p + " off the git: of its door's module.yaml",
 				Link:        "se help " + GitRule,
 			})
 		}
@@ -124,7 +123,7 @@ func finding(p string, c call) msg.Finding {
 		Cause:       p + " runs git directly: " + c.why,
 		Expectation: "only the version control port se/" + VCSPort + " runs git (DEC28, VC1.3)",
 		Remedy: "call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in " +
-			"GitDoors() (se/internal/checks/boundary/git.go)",
+			"the git: of its door's module.yaml",
 		Link: "se help " + GitRule,
 	}
 }

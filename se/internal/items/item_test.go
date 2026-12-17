@@ -9,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
@@ -26,7 +27,7 @@ type server struct {
 // newServer gives the element over the project files (path to text) and a template set; nil for no template check.
 func newServer(t *testing.T, project map[string]string, set *templates.Set) *server {
 	t.Helper()
-	return newServerOn(t, files.NewFake(files.Rules{Owners: Owners(), Repo: "/r"}), project, set)
+	return newServerOn(t, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Items), Local: resolve.BuiltinTable().Local, Repo: "/r"}), project, set)
 }
 
 func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set *templates.Set) *server {

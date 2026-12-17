@@ -304,7 +304,7 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	}
 	out := a.Out
 	if out == "" {
-		out = strings.TrimSuffix(p, ".md") + extension[ad.Output]
+		out = strings.TrimSuffix(p, ".md") + extension(ad.Output)
 	}
 	if out == p {
 		return nil, refuse("doc.path", "the page "+out+" is the home", "a render writes another file than the home",
@@ -329,8 +329,10 @@ func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
 	return &msg.Answer{Text: text, Lines: lines, Link: out}, nil
 }
 
-// extension is the file extension of each output; a Markdown render is not the home, so it gets its own.
-var extension = map[string]string{"html": ".html", "markdown": ".render.md"}
+// extension gives the file extension of an output; a Markdown render is not the home, so it gets its own.
+func extension(output string) string {
+	return map[string]string{"html": ".html", "markdown": ".render.md"}[output]
+}
 
 // adapterOf gives the adapter whose output a file of that name is: by its extension.
 func (s *Service) adapterOf(p string) *Adapter {
@@ -339,7 +341,7 @@ func (s *Service) adapterOf(p string) *Adapter {
 		return nil
 	}
 	for _, a := range as {
-		if strings.HasSuffix(p, extension[a.Output]) || (a.Output == "markdown" && strings.HasSuffix(p, ".md")) {
+		if strings.HasSuffix(p, extension(a.Output)) || (a.Output == "markdown" && strings.HasSuffix(p, ".md")) {
 			return a
 		}
 	}

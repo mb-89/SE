@@ -1,27 +1,17 @@
 package checks
 
 import (
-	sio "se/internal/io"
-
-	_ "embed"
-	"encoding/json"
 	"regexp"
 	"strings"
 )
 
-//go:embed formats.json
-var formatsData string
-
-// formatOf gives the format a file at p names (C41's table), or "" when the table has no entry for p.
-func formatOf(p string) string {
-	var table map[string]string
-	if json.Unmarshal([]byte(formatsData), &table) != nil {
-		return ""
-	}
+// formatOf gives the format a file at p names, by the formats of the modules' owns: (C41, MOD1.5), or "" when no
+// module owns p with a format.
+func formatOf(formats map[string]string, p string) string {
 	best, format := "", ""
-	for k, f := range table {
+	for k, f := range formats {
 		ok := p == k || strings.HasSuffix(k, "/") && strings.HasPrefix(p, k)
-		if ok && len(k) > len(best) && k != "_" {
+		if ok && len(k) > len(best) {
 			best, format = k, f
 		}
 	}
@@ -33,8 +23,8 @@ func formatOf(p string) string {
 const formatLine = `(?m)(^\s*(#\s*)?format\s*[:=]\s*"?|"format"\s*:\s*")%s/[0-9]+`
 
 // noFormat is se-002 (C41 error 1): a file SE writes that has no format line naming its format.
-func noFormat(_ sio.IO, p string, b []byte) []Finding {
-	f := formatOf(p)
+func noFormat(formats map[string]string, p string, b []byte) []Finding {
+	f := formatOf(formats, p)
 	name, _, _ := strings.Cut(f, "/")
 	if regexp.MustCompile(strings.Replace(formatLine, "%s", regexp.QuoteMeta(name), 1)).Match(b) {
 		return nil

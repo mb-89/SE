@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // projectSteps is a project's process in CUE with every field of a step (ST1.9 T2).
@@ -24,7 +25,7 @@ uses: {
 // T2 (ST1.9 D2): a project's process is the .cue files in process/, read by PS1.1's loader. It gives the steps
 // the old TOML reader gave; a fault names its file and line; process/model.toml is no process file.
 func TestProjectProcessCUE(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("process/steps.cue", []byte(projectSteps))
 	got, err := Model(tree)
 	if err != nil {
@@ -57,7 +58,7 @@ func TestProjectProcessCUE(t *testing.T) {
 		t.Errorf("unknown field: %#v", err)
 	}
 
-	old := files.NewFake(files.Rules{Owners: files.Default()})
+	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old)
 	inst, _ := installedModel()

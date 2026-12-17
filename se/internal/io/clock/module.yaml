@@ -9,3 +9,6 @@ outside:
   clock: {what: "the system clock"}
 ports:
   minute: {port: out state, name: clock/minute}
+
+door:
+  leads: [clock]

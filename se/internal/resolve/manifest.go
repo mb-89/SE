@@ -54,15 +54,38 @@ type Manifest struct {
 	Proof   []string           `yaml:"proof,omitempty" json:"proof,omitempty"`
 	Outside map[string]Outside `yaml:"outside,omitempty" json:"outside,omitempty"`
 	Ports   map[string]Port    `yaml:"ports,omitempty" json:"ports,omitempty"`
+	// What the module stores and where it leads (MOD1.5): its owned paths, and for a door its outside things.
+	Owns []Own `yaml:"owns,omitempty" json:"owns,omitempty"`
+	Door *Door `yaml:"door,omitempty" json:"door,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
 }
 
-// Outside is an outside thing the module touches (AT1.5): what it is, and the other modules that only read it.
+// Outside is an outside thing the module touches (AT1.5): what it is, the other modules that only read it, and the
+// reason it has no door, where it has none (B5).
 type Outside struct {
 	What    string   `yaml:"what" json:"what"`
 	Readers []string `yaml:"readers,omitempty" json:"readers,omitempty"`
+	NoDoor  string   `yaml:"nodoor,omitempty" json:"nodoor,omitempty"`
+}
+
+// Own is a path the module owns (MOD1.5): a folder ends in /. Format is the format its files name (C41); Local
+// keeps it out of Git; Items lets items/put write it for the module.
+type Own struct {
+	Path   string `yaml:"path" json:"path"`
+	Format string `yaml:"format,omitempty" json:"format,omitempty"`
+	Local  bool   `yaml:"local,omitempty" json:"local,omitempty"`
+	Items  bool   `yaml:"items,omitempty" json:"items,omitempty"`
+	// Remedy is the remedy of a refused items/put of the module outside its items paths (one per module).
+	Remedy string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
+}
+
+// Door is what a door folder of se/internal/io/ declares (MOD1.5): the outside things it leads to, and its files
+// that may run git, each with its reason (VC1.3 G3).
+type Door struct {
+	Leads []string          `yaml:"leads" json:"leads"`
+	Git   map[string]string `yaml:"git,omitempty" json:"git,omitempty"`
 }
 
 // Port is one port of the module: its spec, its standard names (a reader may read more than one), the fields a

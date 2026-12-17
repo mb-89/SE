@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func kvHub(t *testing.T) sio.Hub {
 // kvIO gives an SE project in memory on the hub h.
 func kvIO(t *testing.T, h sio.Hub) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	return sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }

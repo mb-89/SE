@@ -12,6 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -21,7 +22,7 @@ import (
 // repo gives a fake repository on main with one committed file, and its files.
 func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("app.go", []byte("package app\n")); err != nil {

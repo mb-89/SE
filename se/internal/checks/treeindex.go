@@ -2,6 +2,7 @@ package checks
 
 import (
 	"path"
+	"se/internal/resolve"
 	"slices"
 
 	sio "se/internal/io"
@@ -18,6 +19,8 @@ type treeIndex struct {
 	ids    map[string]bool   // the IDs of the tree's items and the names of its modules
 	served map[string]bool   // the contract uses that a `serves:` comment of a code file names
 	kept   []keptFile        // the findings the run keeps, written once at its end (flush)
+	// formats are the stored formats of the modules' owns: (MOD1.5, C41): path -> format, read once per run
+	formats map[string]string
 }
 
 // keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
@@ -29,7 +32,7 @@ type keptFile struct {
 
 // newTreeIndex gives the index of the run on x; build reads the tree now, else at the first need.
 func newTreeIndex(x sio.IO, build bool) *treeIndex {
-	t := &treeIndex{x: x}
+	t := &treeIndex{x: x, formats: resolve.BuiltinTable().Formats}
 	if build {
 		t.build()
 	}

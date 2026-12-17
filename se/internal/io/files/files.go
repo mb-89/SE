@@ -14,37 +14,12 @@ import (
 // Owners maps an owned path to the element that owns it. A key that ends in "/" is a folder.
 type Owners map[string]string
 
-// Default gives the owned paths of the designs (6.2, designs.json "owns"), `.gitignore` included, which E2 writes at
-// the project start (C41 use 3). The folders of SE's own code (designs.json "code": cli/, checks/, ...) are no paths
-// of the person's project, so they are not here: a file there is the person's (CR-9 K4). `se` main hands the table to
-// the module; a new table each call, so no caller changes another's.
-func Default() Owners {
-	return Owners{
-		"process/": "E2 Session and state", "se.yaml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
-		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state", ".gitignore": "E2 Session and state",
-		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.yaml": "E3 Guidance",
-		".se/load-ledger": "E3 Guidance",
-		"registry/":       "E4 Registry and CLI",
-		".se/findings":    "E6 Checks", "modules.yaml": "E6 Checks", // .se/findings names the lock of the findings set: no file
-		"se.lock":      "ST1 Settings",
-		".se/results/": "E7 Test selection", ".se/io-suites.yaml": "E7 Test selection",
-		"cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
-		".se/op.log": "E9 Learning", ".se/bench/": "E9 Learning",
-		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
-		".se/status.json": "Agent binding",
-	}
-}
+// The owners and the local paths come from the modules' owns: (MOD1.5): se main merges them (resolve.Owns) and
+// hands them to the door in Rules. The door keeps no table of its own.
 
-// Local gives the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether
-// a .gitignore lists them or not. A path that ends in "/" is a folder.
-func Local() []string {
-	return []string{".se/sessions/", ".se/op.log", ".se/results/",
-		".se/load-ledger", ".se/bench/", ".se/status.json", "se.local.yaml"}
-}
-
-// IsLocal says whether p is one of the Local paths.
-func IsLocal(p string) bool {
-	for _, l := range Local() {
+// IsLocal says whether p is one of the local paths: a path that ends in "/" is a folder.
+func IsLocal(local []string, p string) bool {
+	for _, l := range local {
 		if p == l || (strings.HasSuffix(l, "/") && strings.HasPrefix(p, l)) {
 			return true
 		}
@@ -52,8 +27,8 @@ func IsLocal(p string) bool {
 	return false
 }
 
-// Installer is the one element that writes the installation (C01).
-const Installer = "E1 Installer"
+// Installer is the one module that writes the installation (C01).
+const Installer = "install"
 
 // Owner names the element that owns p, or "" if no element does.
 // Root is the key of the owner of every path that no other key names: the shortest prefix (SET1.1, documents).
@@ -73,14 +48,18 @@ func (o Owners) Owner(p string) string {
 // Rules are the checks both modules share.
 type Rules struct {
 	Owners  Owners
-	Install string // absolute path of the installation; "" for none
-	Home    string // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
-	Temp    string // absolute path of the temp folder; "" for none
-	Repo    string // absolute path of the repository: an absolute path in it is a path of the repository
+	Local   []string // the machine-local paths of the modules' owns: (MOD1.5), never committed
+	Install string   // absolute path of the installation; "" for none
+	Home    string   // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
+	Temp    string   // absolute path of the temp folder; "" for none
+	Repo    string   // absolute path of the repository: an absolute path in it is a path of the repository
 	// real gives the real path of an absolute path: every symbolic link resolved, as far as the path exists
 	// (the E6 design: targets are resolved through symbolic links). nil: the path as it is.
 	real func(p string) string
 }
+
+// IsLocal says whether p is a local path of the rules.
+func (r Rules) IsLocal(p string) bool { return IsLocal(r.Local, p) }
 
 type area int
 

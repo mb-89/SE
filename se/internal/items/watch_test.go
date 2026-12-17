@@ -10,9 +10,11 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/watch"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 	"se/internal/testkit/cost"
 )
 
@@ -330,7 +332,7 @@ func TestLostEventsRescan(t *testing.T) {
 
 // W5: a put of IT1.3 is published by the watcher, as an edit on disk.
 func TestPutIsPublished(t *testing.T) {
-	w := newWorldWith(t, Owners())
+	w := newWorldWith(t, files.Owners(resolve.BuiltinTable().Items))
 	w.seed("docs/findings/F1.md", item("F1", "One", ""))
 	w.commit()
 	r := newRig(t, w)

@@ -48,6 +48,8 @@ type Files interface {
 	// file than its first line.
 	Head(path, first, by string) (string, error)
 	List(dir string) ([]string, error)
+	// Owner gives the module that owns the path p by the owns: of the modules (MOD1.5), or "" for the person's.
+	Owner(p string) string
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
 	// owners as Write.
 	Remove(path, by string) error

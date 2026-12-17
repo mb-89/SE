@@ -27,9 +27,11 @@ var ErrNoRepo = errors.New("no git repository here")
 // Real runs git in Dir. Env is added to the process environment (a test sets the author there). It keeps one git
 // process for the object reads (kept.go), so it is used by its pointer and closed when SE stops.
 type Real struct {
-	Dir  string
-	Env  []string
-	kept kept // the kept process of the object reads (kept.go)
+	Dir string
+	Env []string
+	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
+	Local []string
+	kept  kept // the kept process of the object reads (kept.go)
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
@@ -103,21 +105,21 @@ func Message(message string, trailers sio.Trailers) string {
 }
 
 // all is the pathspec of the whole working tree but the local paths (C41).
-func all() []string { return pathspec([]string{"."}) }
+func (r *Real) all() []string { return r.pathspec([]string{"."}) }
 
 // pathspec is the pathspec of the paths but the local paths (C41), after "--". A local path is excluded only when
 // a folder of the paths holds it: with any exclude, git adds no file of a new folder that is named by itself.
-func pathspec(paths []string) []string {
+func (r *Real) pathspec(paths []string) []string {
 	out := []string{"--"}
 	for _, p := range paths {
-		if !files.IsLocal(p) {
+		if !files.IsLocal(r.Local, p) {
 			out = append(out, p)
 		}
 	}
 	if len(out) == 1 {
 		return nil
 	}
-	for _, l := range files.Local() {
+	for _, l := range r.Local {
 		if slices.ContainsFunc(out[1:], func(p string) bool {
 			d := strings.TrimSuffix(path.Clean(p), "/") + "/"
 			return p == "." || strings.HasPrefix(l, d)
@@ -131,7 +133,7 @@ func pathspec(paths []string) []string {
 // Commit adds the named paths (new, changed and deleted files) and commits them alone ("git commit --only"):
 // what else is staged stays staged and uncommitted.
 func (r *Real) Commit(message string, trailers sio.Trailers, paths []string) (string, error) {
-	spec := pathspec(paths)
+	spec := r.pathspec(paths)
 	st := ""
 	if spec != nil {
 		var err error
@@ -200,7 +202,7 @@ func trailers(s string) sio.Trailers {
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
-	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, all()...)...)
+	d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +242,7 @@ func (r *Real) Tag(name, message string) error {
 }
 
 func (r *Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, all()...)...)
+	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, r.all()...)...)
 	return names(u), err
 }
 
@@ -364,7 +366,7 @@ func folder(dir string) error {
 // change.
 func (r *Real) Stash() (bool, error) {
 	before, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")
-	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, all()...)...); err != nil {
+	if _, err := r.git("", append([]string{"stash", "push", "-q", "-m", "se: put aside"}, r.all()...)...); err != nil {
 		return false, err
 	}
 	after, _ := r.git("", "rev-parse", "-q", "--verify", "refs/stash")

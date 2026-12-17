@@ -17,7 +17,7 @@ import (
 )
 
 // owner is the element of the checks in the old element list (files.Default, settings).
-const owner = "E6 Checks"
+const owner = "checks"
 
 // Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
 const Instance = "checks"

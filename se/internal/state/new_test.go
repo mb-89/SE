@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.
@@ -34,7 +35,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 // CR-13 #845: on a host whose Git has no identity, se new fails at its first commit with a whole line: the cause
 // closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
 func TestNewWithNoGitIdentity(t *testing.T) {
-	fs := files.NewFake(files.Rules{Owners: files.Default()})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder

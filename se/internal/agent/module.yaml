@@ -45,3 +45,7 @@ ports:
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
   log: {port: call log answer, name: log/append}
+
+# The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
+owns:
+  - {path: ".se/status.json", local: true}

@@ -14,7 +14,6 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
 )
@@ -171,7 +170,7 @@ func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read
 	t := newTreeIndex(x, tree && slices.ContainsFunc(ps, readByTreeRule))
 	for _, p := range ps {
 		var fs, more []Finding
-		ok, prosed := false, isProse(p)
+		ok, prosed := false, isProse(x, p)
 		if prosed {
 			fs, err = prose(x, chat, p, t)
 		}
@@ -194,11 +193,11 @@ func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read
 
 // readByTreeRule says whether a rule that reads the whole tree reads p.
 func readByTreeRule(p string) bool {
-	return slices.ContainsFunc(fileRules(), func(r rule) bool { return r.tree && r.reads(p) })
+	return slices.ContainsFunc(fileRules(nil), func(r rule) bool { return r.tree && r.reads(p) })
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
-func isProse(p string) bool { return path.Ext(p) == ".md" && files.Default().Owner(p) == "" }
+func isProse(x sio.IO, p string) bool { return path.Ext(p) == ".md" && x.Files.Owner(p) == "" }
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
@@ -274,12 +273,13 @@ type rule struct {
 }
 
 // fileRules are the rules that read one file: the checks built so far.
-func fileRules() []rule {
+func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
 		{id: "des-004", reads: contracts, find: noUsers},
-		{id: "se-002", reads: func(p string) bool { return formatOf(p) != "" }, find: noFormat},
+		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
+			find: func(_ sio.IO, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
@@ -343,7 +343,7 @@ func Settings() map[string]any {
 func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
-	for _, r := range fileRules() {
+	for _, r := range fileRules(t.formats) {
 		if r.reads(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}

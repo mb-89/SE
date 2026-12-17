@@ -60,3 +60,12 @@ ports:
   ask: {port: call request answer, name: person/ask}
   run: {port: call request answer, name: programs/run}
   log: {port: call log answer, name: log/append}
+
+# The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
+owns:
+  - {path: ".se/bench/", format: bench/1, local: true}
+  - {path: ".se/op.log", format: op-log/1, local: true}
+  - {path: "docs/raid.md", format: raid/1}
+  - {path: "docs/retros/", format: retro/1}
+  - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
+  - {path: "docs/retro/", items: true}

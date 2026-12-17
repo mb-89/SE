@@ -10,12 +10,13 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
 // committed, with or without a .gitignore.
 func TestCheckpointLeavesLocalFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	seed := func(p, s string) {
@@ -65,7 +66,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 			return g.Checkout(l[0].ID)
 		}, "no branch"},
 	} {
-		tree := files.NewFake(files.Rules{Owners: files.Default()})
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 		g := vcs.NewFake(tree)
 		g.Init("trunk")
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -89,7 +90,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 // C02 use 3 (CR-7 G8): a file an element owns and no step owns goes with the checkpoint of the step in which it
 // changed; the project settings file does not, and a file no one owns is still refused.
 func TestCheckpointTakesElementFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -120,7 +121,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 // Finding 4 of the wave 4 review (C02 error 3, CR-7 G8): outside the step's owned paths a checkpoint takes only
 // AGENTS.md, .se/corrections.yaml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
 func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -151,7 +152,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 // CR-9 K4 (C36, Q3): a person's file in a folder of SE's own code (cli/, checks/) has no SE owner: the checkpoint
 // treats it as any file of the person outside the step's owned paths.
 func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))

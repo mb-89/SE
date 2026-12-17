@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	owner      = "E3 Guidance"
+	owner      = "process"
 	agentsPath = "AGENTS.md"
 	// seLine is SE's one line in AGENTS.md, for a harness with no session-start hook (C14, C25 error 1).
 	seLine = "Run `se state` first in each session"

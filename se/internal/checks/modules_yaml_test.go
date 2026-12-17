@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // T3 (ST1.9 D3a): modules.yaml lists the modules in order; an unknown key is refused; no file is no modules.
 func TestModulesYAML(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if ms, err := Modules(tree); err != nil || ms != nil {
 		t.Fatalf("no file: %+v %v", ms, err)
 	}
@@ -31,7 +32,7 @@ func TestModulesYAML(t *testing.T) {
 
 // T2a (ST1.9 D2a): a process file in CUE has no format line and gives no se-002.
 func TestProcessNoFormatLine(t *testing.T) {
-	if f := formatOf("process/steps.cue"); f != "" {
+	if f := formatOf(resolve.BuiltinTable().Formats, "process/steps.cue"); f != "" {
 		t.Errorf("process/steps.cue asks format %s", f)
 	}
 }

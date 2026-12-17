@@ -9,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 )
 
 // repo is a Git repository in memory over the tree: SE's mode needs one (C13).
@@ -21,7 +22,7 @@ func repo(tree *files.Fake) *vcs.Fake {
 // seProject is an SE project in memory, with the files seeded.
 func seProject(t *testing.T, seed map[string]string) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	for p, s := range seed {
 		_ = tree.Seed(p, []byte(s))

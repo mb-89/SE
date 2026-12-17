@@ -34,11 +34,11 @@ const FieldTable = "field-table"
 
 // Manifest is an adapter's manifest (A1).
 type Manifest struct {
-	Name      string  `json:"name"`
-	Output    string  `json:"output"`
-	Direction string  `json:"direction"`
+	Name      string   `json:"name"`
+	Output    string   `json:"output"`
+	Direction string   `json:"direction"`
 	Tokens    []string `json:"tokens"`
-	Coverage  []Entry `json:"coverage"`
+	Coverage  []Entry  `json:"coverage"`
 }
 
 // Entry is one coverage entry: a template ID or a pattern ending in /* ("*" for every template), and its level.

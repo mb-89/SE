@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
@@ -27,7 +28,7 @@ import (
 // world is a repository in memory; with se it is an SE project.
 func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
 		if err := tree.Seed("se.yaml", []byte("{}\n")); err != nil {
 			t.Fatal(err)
@@ -417,7 +418,7 @@ func TestStepTarget(t *testing.T) {
 // first commit. In a repository, se new with no name writes only what is missing of an SE project and commits
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := runOld(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo: se.yaml, .gitignore, first commit") {
@@ -433,7 +434,7 @@ func TestNewWritesProjectFiles(t *testing.T) {
 		x, tree := world(t, se)
 		ignore := "build/\n"
 		if se {
-			ignore += strings.Join(files.Local(), "\n") + "\n"
+			ignore += strings.Join(resolve.BuiltinTable().Local, "\n") + "\n"
 		}
 		_ = tree.Seed(".gitignore", []byte(ignore))
 		head, _ := x.VCS.Log("HEAD")
@@ -501,7 +502,7 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 	t.Helper()
 	noRepo := func(marker bool) func() (sio.IO, *files.Fake) {
 		return func() (sio.IO, *files.Fake) {
-			tree := files.NewFake(files.Rules{Owners: files.Default()})
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("{}\n"))
 			}

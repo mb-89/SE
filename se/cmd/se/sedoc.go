@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/std"
 )
@@ -29,8 +30,9 @@ func startDocuments(env map[string]string, top string, h sio.Hub) func() {
 		return func() {}
 	}
 	home := bridgehead.Home(env)
-	fs := files.Real{Root: top, Rules: files.Rules{Owners: sedoc.Owners(files.Default()), Temp: os.TempDir(),
-		Install: home + "/.se", Home: home}, Clock: clock.Real{}}
+	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	fs := files.Real{Root: top, Rules: files.Rules{Owners: sedoc.Owners(files.Owners(owned.Owners)), Local: owned.Local,
+		Temp: os.TempDir(), Install: home + "/.se", Home: home}, Clock: clock.Real{}}
 	stop, err := (&sedoc.Service{Files: fs, Clock: clock.Real{}, Std: std.FS}).Serve(p)
 	if err != nil {
 		return func() {}
