@@ -65,6 +65,8 @@ type Host interface {
 	Update(repo string, number int, c Change) (Issue, error)
 	// AddLabels adds labels to the issue and keeps its other labels.
 	AddLabels(repo string, number int, labels []string) error
+	// RemoveLabel removes one label from the issue and keeps its other labels (MSG1.6 D5).
+	RemoveLabel(repo string, number int, label string) error
 	Comment(repo string, number int, body string) error
 	// Blockers gives the issues that block the issue (its blocked-by links), in any repository.
 	Blockers(repo string, number int) ([]Issue, error)

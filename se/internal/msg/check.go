@@ -164,7 +164,10 @@ func (m *Step) Check() error {
 	c.oneOf("kind", m.Kind, false, "step", "gate")
 	switch m.Kind {
 	case "step":
-		c.oneOf("state", m.State, false, "not started", "in work", "green", "out of date", "unknown")
+		// A step carries no state: the Work queue derives it and writes it in work/state (WQ1.1).
+		if m.State != "" {
+			c.fail("state", fmt.Sprintf("is %q, but a step carries no state", m.State), "absent: the Work queue owns the step states (work/state)")
+		}
 	case "gate":
 		c.oneOf("state", m.State, false, "not ready", "open", "passed", "failed")
 	}
@@ -172,6 +175,8 @@ func (m *Step) Check() error {
 	c.given("tools", m.Tools == nil)
 	c.given("parameters", m.Parameters == nil)
 	c.given("templates", m.Templates == nil)
+	c.texts("inputs", m.Inputs)
+	c.texts("owns", m.Owns)
 	for _, v := range m.Templates {
 		if v == "" {
 			c.fail("templates", "has an empty version", "a map of template versions that are not empty")

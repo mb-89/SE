@@ -577,6 +577,22 @@
         replaces:
           - git push by the agent
         request: push/package
+      - help: One issue per package of the cut, in plan order, with its blocked-by links. A dry run counts and writes nothing; write writes. An issue that waits for the person keeps its text.
+        inputs:
+          - help: write to the forge; without it, a dry run
+            name: write
+            type: bool
+          - help: the iteration, for example 2; without it, from the folder of the cut
+            name: iter
+            type: text
+          - help: the path of the cut; without it, ch6/i<n>/packages.yaml of the highest n
+            name: cut
+            type: text
+        name: plan publish
+        places:
+          tool: publishes the plan to the package issues, or counts what it would write
+        purpose: keep the package issues of the forge in step with the blessed plan
+        request: plan/publish
       - help: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         inputs:
           - help: 'the counts to list - for example S, kind: S, or W or E'
@@ -599,8 +615,14 @@
         text: The agent's one way to push. It merges onto main, asks the checks for a verdict on the merged tree, and pushes. A raw git push by the agent is refused and names this tool.
         topic: push
       - kind: command
+        text: One issue per package of the cut, in plan order, with its blocked-by links. A dry run counts and writes nothing; write writes. An issue that waits for the person keeps its text.
+        topic: plan publish
+      - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
+      - kind: parameter
+        text: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
+        topic: plan.repos
       - kind: parameter
         text: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         topic: plan.deadline
@@ -610,11 +632,15 @@
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
     parameters:
+      - default: []
+        help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
+        key: plan.repos
+        type: list
       - default: ""
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
-  hash: 9118928f4dcc
+  hash: 11cd49f643e3
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item
