@@ -49,7 +49,7 @@ const PartWait = 1500 * time.Millisecond
 const MachineFindings = "findings/hub"
 
 // hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
-const hubPort = "hub"
+const hubPort = ModuleName
 
 // partHost is the daemon's side of Host: a bus per workspace, made on first use, and the machine findings.
 type partHost struct {

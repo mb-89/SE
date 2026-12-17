@@ -25,7 +25,7 @@ func documents(env map[string]string) hub.Part {
 
 // startDocuments starts sedoc on the bus h of the workspace at top and gives its stop.
 func startDocuments(env map[string]string, top string, h sio.Hub) func() {
-	p, err := h.Port(sedoc.Instance)
+	p, err := h.Port(sedoc.ModuleName)
 	if err != nil {
 		return func() {}
 	}

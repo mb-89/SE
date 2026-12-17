@@ -7,6 +7,7 @@ import (
 	"path"
 	"strings"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -14,7 +15,7 @@ import (
 const (
 	resultsDir    = ".se/results/"
 	resultsFormat = "results/1"
-	owner         = "checks"
+	owner         = checks.ModuleName
 )
 
 // Result is the result of one test (C10): its id (`<file>::<test>`, C19), "pass", "fail", "skip" or "pending" (not

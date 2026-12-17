@@ -11,7 +11,7 @@ import (
 // T10 (SET1.1): the four requests through the hub, as the agent sends them: create, a refused patch with the
 // allowed values, a right patch, get and render.
 func TestRequestsOnTheHub(t *testing.T) {
-	h := fakehub.New(t, Instance)
+	h := fakehub.New(t, ModuleName)
 	s, fs := service(t)
 	stop, err := s.Serve(h.Port())
 	if err != nil {

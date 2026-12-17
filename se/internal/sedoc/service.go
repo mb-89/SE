@@ -27,9 +27,6 @@ const (
 	RenderName = "doc/render"
 )
 
-// Instance is the element's instance in wiring.yaml.
-const Instance = "sedoc"
-
 // Owner is the writer the files door records for a document's files.
 const Owner = "SE documents"
 

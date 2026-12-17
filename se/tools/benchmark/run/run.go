@@ -21,11 +21,12 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/tools/benchmark"
 )
 
 // The names of the hub and the instance in the wiring.
 const (
-	Instance    = "benchmark"
+	Instance    = benchmark.ModuleName
 	RunName     = "benchmark/run"
 	HistoryName = "benchmark/history"
 	AdviceName  = "benchmark/advice"

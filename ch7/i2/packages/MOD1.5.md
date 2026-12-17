@@ -130,8 +130,7 @@ the modules and hands them on. Three points need you: P1 to P3. Each has a recom
 
 ### Findings
 
-- `se new` answers "not built yet": no element answers `project/new`. → new card: se new answers
-  "not built yet"
+- `se new` answers "not built yet": no element answers `project/new`. → mb-89/SE#2520
 - `testsel` and other package comments still name old element labels such as "E7 Test selection". → mb-89/SE#2756
 
 ### Time

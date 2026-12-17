@@ -29,7 +29,7 @@ const (
 	// MarkFile marks a release, or a working copy, as a component.
 	MarkFile = "component.yaml"
 	// Owner is the element that writes se.lock.
-	Owner = "settings"
+	Owner = ModuleName
 	// self is SE: an entry of every tree, so SE's own clone can run SE from its working tree (Story 9).
 	self = "se"
 )

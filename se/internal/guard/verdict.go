@@ -19,6 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 )
@@ -32,7 +33,7 @@ const (
 )
 
 // Instance is the module of the wiring that answers guard/check.
-const Instance = "process"
+const Instance = process.ModuleName
 
 // Pattern is one match pattern of the combined list: the rule it belongs to, the command it matches and the cause
 // of the verdict.

@@ -60,3 +60,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: "tools/benchmark/history/", items: true, remedy: "write the history under tools/benchmark/history/"}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [tools/benchmark]

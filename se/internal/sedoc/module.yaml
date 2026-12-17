@@ -90,6 +90,7 @@ commands:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
+code: [internal/sedoc]
 note: "the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)"
 io: ["se-documents"]
 outside:

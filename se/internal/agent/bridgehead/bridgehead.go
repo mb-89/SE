@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
@@ -25,7 +26,7 @@ import (
 )
 
 // Instance is the element instance of the client in the wiring.
-const Instance = "agent"
+const Instance = agent.ModuleName
 
 // Wait is how long a call waits for its answer (AB1 D2).
 const Wait = 2 * time.Second
