@@ -177,6 +177,10 @@ type VersionControl interface {
 	WorktreeHooks(dir, hooks string) error
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
+	// WorktreeHooksPath gives the core.hooksPath Git uses in the working tree in dir, from any scope (WE1.2): the
+	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
+	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
+	WorktreeHooksPath(dir string) (string, error)
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
