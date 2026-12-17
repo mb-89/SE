@@ -21,6 +21,10 @@ parameters:
     default: error
     values: ["off", info, warn, error, critical]
     help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+  - key: release.branch
+    type: text
+    default: release
+    help: the branch se release merges the default branch into; only the project's value counts, never a chat's
 guards:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.

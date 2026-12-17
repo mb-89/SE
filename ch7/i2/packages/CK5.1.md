@@ -74,3 +74,94 @@ fake merge waits on a channel.
 
 - Finding for the contracts: the examples of `release/start` put the merge and the suite in one call list. CK5.1
   builds only the merge; the contract test needs CK5.2 for the full row, or a fake suite until then.
+
+## Red
+
+The tests were written first, against stubs that answered "not built". The failure lines:
+
+- Git suite, case "merge into" (fake and real Git): `the first merge: "" [] not built; want release made at <id>`.
+- M-1 `TestWorkGoesOnDuringMerge`: `Run ended before the merge started: not built`.
+- M-2 to M-4, M-6, M-7: `not built`.
+- M-5 `TestSecondStartRefused`: `the start: [] refused: no responder answers release/start.`
+- `TestReleaseRunMerges` (app): `se: refused: unknown command release-run; remedy: use release`.
+- After the first green build, M-5 failed again: `checks reads release/status, but no port of checks is bound to
+  it`. The fix is the reader port `phase` (see "Differences").
+
+The four contract tests in `contract_test.go` were written after the code, not before it.
+
+## Design output
+
+### For the person
+
+**Done for the merge.** `se release` answers at once. SE merges the committed default branch into the release branch
+in the background. Your branch, your files and your uncommitted work are not touched. Two things are left, for other
+packages. CK5.2 runs the release suite on the merged tree. HUB1.4 starts the Checks element in a running SE.
+
+1. **Changed: no worktree.** SE merges with `git merge-tree`, which needs no checkout at all. There is no
+   `.se/release/` folder. I rejected the worktree: Git's port cannot put an existing release branch into one, and
+   nothing in it is needed for the merge.
+2. **Risk: Git 2.38 or later.** `git merge-tree --write-tree` came in Git 2.38. An older Git fails the run with
+   `release.merge-failed`. CK5.2 needs files on disk for the suite; it makes its tree from the merged commit.
+3. **A conflict** leaves the release branch as it was. `release/status` then says "merge conflict between main and
+   release in <files>: merge main into release by hand, then se release".
+4. **A second `se release`** while the phase is "merged" or "suite running" is refused: "a release is running".
+   Until CK5.2 moves the phase on, the phase stays "merged" until the hub restarts.
+5. **The quiet time of CK3.3 does not apply here.** Your `se release` is the trigger, not a change of files. The
+   merge reads only committed work, so edits during the run cannot disturb it.
+6. Nothing is pushed. The merge commit is only on your machine (DEC-U82).
+
+### What was built
+
+- `se/internal/io/io.go`, `se/internal/io/git/worktree.go`: a new port call `MergeInto(branch, into, message,
+  trailers)`. It merges with no checkout: `git merge-tree`, `commit-tree`, and `update-ref` with the old id. It
+  refuses an `into` that is checked out in any working tree. A missing `into` starts at the tip of `branch`. The
+  fake does the same merge on its trees. One new case of the Git contract suite runs against the fake, and against
+  real Git with `SE_REAL=1`.
+- `se/internal/release/merge.go`: `Starter` answers `release/start` as the instance `checks`. It checks the ask and
+  the phase, calls `Programs.Detach(["release-run"])` and answers "release started; see release/status". `Run`
+  reads `release.branch` (project or default only, Q9), merges, and writes `release/status`.
+  Every refusal has an ID (DEC-U81): `release.bad-ask`, `release.running`, `release.no-start`,
+  `release.conflict`, `release.merge-failed`, `release.no-default-branch`, `release.bad-status`,
+  `release.newer-status`.
+- `se/internal/app/release.go`: the hidden command `se release-run`, which the detached process runs.
+- `se/internal/registry/manifests/checks.yaml`: the parameter `release.branch` (text, default `release`). The two
+  default fixtures were written again with `-update`.
+- Contract change (wiring only): the reader port `phase: in state` on `checks`, bound to `release/status`, in
+  `ports.yaml` and `wiring.yaml` and their copies. `contracts.md`, `verification.md` and `cases.json` were
+  generated again. `contracts.cue` did not change.
+- A fixture `state/a-failing-release.yaml` for the reader test.
+- Tests: M-1 to M-7 in `merge_test.go`; in `contract_test.go` the cases `release/start.4` and
+  `release/status.3` to `.5`; `TestReleaseRunMerges` in `se/internal/app/release_test.go`.
+
+### Differences from the design input
+
+- **R1:** no worktree. The merge needs no checkout (`MergeInto`). Rejected: a worktree, because `AddWorktree` only
+  makes a new branch, and the Git fake cannot merge inside a worktree.
+- **Interfaces, merge:** the run calls the Git port, not the hub's `vc/write`. The `merge` of `vc/write` checks out
+  its target in the person's tree; test V3 of `vc` asserts it. That would break F15.a.
+- **Interfaces, the default branch:** from the Git port too; `vc/read` has no operation for it.
+- **R2:** the hidden command is `se release-run`, not `se release run`. The manifest command `release` takes no
+  arguments, so `run` would be refused there.
+- **R4:** needs the reader port `phase` on `checks`. A writer may not read its own value.
+- **R5:** no abort is needed. A conflict changes nothing, because nothing was checked out.
+- **R7 not done:** old `se push release` keeps its own merge until CK5.2 to CK5.4 replace the rest of it. Then the
+  old file goes (DEC-U52).
+- **Contract rows:** the three examples of `release/start` also hold the suite's `programs/run` and the result
+  "waiting for the person". They wait for CK5.2.
+
+### Findings for later packages
+
+1. **HUB1.4:** start `release.Starter{Detach: x.Programs.Detach}.Serve(port)` on the `checks` port.
+2. **CK5.2:** take the phase from "merged" to "suite running" and on. Make the tree for the suite from the release
+   tip, for example a worktree with no branch. Claim the three `release/start` examples.
+3. **VC / contracts:** `vc/write` has no merge without a checkout. Add one, or let the release keep the Git port.
+4. **Installation:** SE needs Git 2.38 or later for the release merge. The dependency check should name it.
+5. **Old code (DEC-U52):** the old `toRelease` of `se push release` still checks out the release commit in the
+   person's tree.
+
+### Time
+
+- **Work:** 70 minutes: the port call with its suite case, the element, the command, the tests, this output.
+- **Overhead:** 20 minutes: reading in, the base merge, fixtures, the full checks, the report.
+- **Lost:** 15 minutes: a test that hung on the stub, two package-level variables, the writer that could not read
+  its own value.

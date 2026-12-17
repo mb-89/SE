@@ -90,6 +90,9 @@
       - kind: parameter
         text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         topic: finding.links.missing
+      - kind: parameter
+        text: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        topic: release.branch
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -134,7 +137,11 @@
           - warn
           - error
           - critical
-  hash: 4d6a4288eb37
+      - default: release
+        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        key: release.branch
+        type: text
+  hash: 51554cdcf72f
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item
