@@ -182,6 +182,24 @@ func (r Real) Detach(args []string) error {
 	return c.Process.Release()
 }
 
+// RunSelf starts this program with the arguments at a low priority, its output discarded, and waits for its end
+// (CK3.3: a background check). A failing run is an error.
+func (r Real) RunSelf(args []string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	c, err := r.command("se", self, args, nil)
+	if err != nil {
+		return err
+	}
+	if err := c.Start(); err != nil {
+		return err
+	}
+	lower(c.Process.Pid)
+	return c.Wait()
+}
+
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
 // with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
 // set, is the whole environment, else Env, else the process environment; the bus's token and workspace go on top.
