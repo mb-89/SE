@@ -35,6 +35,13 @@ func TestProjectProcessCUE(t *testing.T) {
 		{ID: "build", Name: "Build", Inputs: []string{"plan"}, Owns: []string{"src/"}, Repeatable: true, RenamedFrom: []string{}},
 		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{}},
 	}
+	for i := range got {
+		// WQ1.1 W3: a step of a CUE process carries the hash of its definition.
+		if got[i].DefHash == "" {
+			t.Errorf("step %s has no definition hash", got[i].ID)
+		}
+		got[i].DefHash = ""
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("steps\n got %+v\nwant %+v", got, want)
 	}

@@ -54,6 +54,7 @@ wires:
   pages.release: release/status
   benchmark.release: release/status
   work.packages: work/packages
+  work.queue: work/packages
   pages.packages: work/packages
   work.plan: plan/schedule
   pages.plan: plan/schedule

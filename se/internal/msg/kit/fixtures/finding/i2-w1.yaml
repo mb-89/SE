@@ -1,0 +1,34 @@
+# findings/checks of the brake test rig in iteration 2: two infos and one warning (work/state "se status").
+- type: finding
+  v: 1
+  id: prose.long@docs/requirements.md:12
+  rule: prose.long
+  severity: info
+  path: docs/requirements.md
+  line: 12
+  cause: the sentence has 31 words
+  expectation: a sentence of at most 25 words
+  remedy: split the sentence
+  link: se help prose.long
+- type: finding
+  v: 1
+  id: prose.passive@docs/requirements.md:20
+  rule: prose.passive
+  severity: info
+  path: docs/requirements.md
+  line: 20
+  cause: the sentence is passive
+  expectation: an active sentence
+  remedy: name who does it
+  link: se help prose.passive
+- type: finding
+  v: 1
+  id: links.suspect@docs/tests.md:4
+  rule: links.suspect
+  severity: warning
+  path: docs/tests.md
+  line: 4
+  cause: T3 links to R2, which changed after T3
+  expectation: a test is checked after its requirement changes
+  remedy: check T3 against R2 and confirm the link
+  link: se help links.suspect

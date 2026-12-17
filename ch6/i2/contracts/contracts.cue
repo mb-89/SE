@@ -122,9 +122,14 @@ package contracts
 	type:  "step"
 	id:    #Text
 	kind:  "step" | "gate"
-	state: "not started" | "in work" | "green" | "out of date" | "unknown" | "not ready" | "open" | "passed" | "failed"
-	if kind == "step" {state: "not started" | "in work" | "green" | "out of date" | "unknown"}
+	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
+	// its gate state here until PS5.1.
+	state?: "not ready" | "open" | "passed" | "failed"
+	if kind == "step" {state?: _|_}
 	if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+	inputs?: [...#Text] // the ids of the steps it reads from
+	owns?: [...#Text] // its owned paths: files, or folders that end in /
+	def_hash?: #Text // the hash of its expanded definition (PS1.1): out of date follows it (F43)
 	guidance: [...string]
 	tools: [...string]
 	parameters: {...}
@@ -403,16 +408,16 @@ package contracts
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "the step in work and each step of the process, with guidance, tools, parameters and template versions"
+	holds:     "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)"
 	invariant: #Steps
 	default:   #Empty // no step in work
 	examples: "step 6.3 in work": {
 		given: "items/changed": #Fixture & {fixture: "item/project-at-step-6.3.yaml"}
-		then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"], state: "in work"}
+		then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"]}
 	}
 	examples: "CR-4 at chapter 3": {
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: "3.1": {kind: "step", state: "out of date", changes: ["CR-4"]}
+		then: "3.1": {kind: "step", changes: ["CR-4"]}
 	}
 }
 
@@ -586,7 +591,7 @@ package contracts
 
 #values: "work/state": {
 	type:  "state"
-	holds: "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, and the out-of-date steps"
+	holds: "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, the out-of-date steps, and the state of each step (WQ1.1: the Work queue owns the step states)"
 	commands: ["status"]
 	invariant: #State & {kind: "status", values: {
 		[ "Q" | "N" | "S" | "I" | "W" | "E" | "C"]: int & >=0 | "?"
@@ -596,6 +601,7 @@ package contracts
 		step?:      #Text
 		foreign?:   #Text
 		out_of_date?: [...#Text]
+		steps?: {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 	examples: "se status": {
@@ -605,6 +611,7 @@ package contracts
 			"findings/checks": #Fixture & {fixture: "finding/i2-w1.yaml"}
 			"notes/open": #Fixture & {fixture: "note/two-open.yaml"}
 			"trace/current": #Fixture & {fixture: "trace/four-issues.yaml"}
+			"work/packages": #Fixture & {fixture: "package/three-waiting.yaml"}
 		}
 		then: values: {Q: 3, N: 2, S: 4, I: 2, W: 1, E: 0, C: 0, project: "brake-test-rig", iteration: 2, step: "3.2"}
 	}

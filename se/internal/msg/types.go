@@ -120,11 +120,14 @@ type Step struct {
 	Stamp
 	ID         string            `json:"id"`
 	Kind       string            `json:"kind"`
-	State      string            `json:"state"`
+	State      string            `json:"state,omitempty"` // a gate's state; a step has none (WQ1.1)
 	Guidance   []string          `json:"guidance"`
 	Tools      []string          `json:"tools"`
 	Parameters map[string]any    `json:"parameters"`
 	Templates  map[string]string `json:"templates"`
+	Inputs     []string          `json:"inputs,omitempty"`   // the ids of the steps it reads from (WQ1.1)
+	Owns       []string          `json:"owns,omitempty"`     // its owned paths: files, or folders that end in /
+	DefHash    string            `json:"def_hash,omitempty"` // the hash of its expanded definition (PS1.1)
 	OpenPoints *int              `json:"open_points,omitempty"`
 	Changes    []string          `json:"changes,omitempty"`
 	Fixes      []string          `json:"fixes,omitempty"`
