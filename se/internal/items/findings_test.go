@@ -192,13 +192,14 @@ func TestAmbiguousLink(t *testing.T) {
 func TestPutAndIndexFindingsTogether(t *testing.T) {
 	w := newWorldWith(t, Owners())
 	w.seed("docs/review/gate-6.md", "---\nid: gate-6\ntemplate: review\n---\nSee [[F99]].\n")
-	w.seed("docs/F12.md", item("F12", "One", "See [[F13]]."))
-	w.seed("docs/F13.md", item("F13", "Two", ""))
+	w.seed("docs/F12.md", "---\nid: F12\n---\nSee [[F13]].\n") // no template: not checked
+	w.seed("docs/F13.md", "---\nid: F13\n---\n")
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
+	rep.Templates(reviewTemplates(t))
 	r := watchWith(t, w, x, rep)
-	s := NewServer(x, w.tree, reviewCheck)
+	s := NewServer(x, w.tree)
 	s.Report(rep)
 	missing := "items.link-missing@docs/review/gate-6.md#F99"
 	put := func(answer string) {
@@ -212,7 +213,7 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	}
 	put("maybe")
 	fs, _ := r.findings()
-	if want := []string{missing, "items.template@docs/review/gate-6.md"}; !slices.Equal(ids(fs), want) {
+	if want := []string{"items.field-value@docs/review/gate-6.md#F12", missing}; !slices.Equal(ids(fs), want) {
 		t.Errorf("after a put that the template does not allow: %v; want %v", ids(fs), want)
 	}
 	// A burst (a delete) keeps the put finding.
@@ -220,14 +221,14 @@ func TestPutAndIndexFindingsTogether(t *testing.T) {
 	r.src.Remove("docs/F13.md")
 	r.burst()
 	fs, _ = r.findings()
-	want := []string{"items.link-missing@docs/F12.md#F13", missing, "items.template@docs/review/gate-6.md"}
+	want := []string{"items.field-value@docs/review/gate-6.md#F12", "items.link-missing@docs/F12.md#F13", missing}
 	if !slices.Equal(ids(fs), want) {
 		t.Errorf("after a delete: %v; want %v", ids(fs), want)
 	}
 	// An allowed answer clears the put finding and keeps the link findings.
 	put("yes")
 	fs, _ = r.findings()
-	if want := want[:2]; !slices.Equal(ids(fs), want) {
+	if want := want[1:]; !slices.Equal(ids(fs), want) {
 		t.Errorf("after an allowed answer: %v; want %v", ids(fs), want)
 	}
 }

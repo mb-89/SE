@@ -28,13 +28,6 @@ const (
 	FindingsName = "findings/items"
 )
 
-// templateRule is the rule of a put finding: an answer that the template does not allow.
-const templateRule = "items.template"
-
-// Check is the template check of a put (PG2): the problems of the put's fields under the template, none when the
-// template allows them. PS2.2 gives the real one; until then a nil check allows every answer.
-type Check func(template string, fields map[string]any) []string
-
 // Owners gives the owner rule of items/put (contracts.cue, choices) as a table of the files port: learn writes
 // docs/findings/ and docs/retro/, benchmark tools/benchmark/history/, process the rest of docs/. Pages writes only
 // the answer fields of a returned form: in the path's owner's name, after the check of this file.
@@ -58,19 +51,18 @@ func remedy(source string) string {
 
 // Server is the Items element's responder of items/get, items/put and items/query. Its asks are safe at the same time.
 type Server struct {
-	x     *Index
-	tree  sio.Files
-	check Check
+	x    *Index
+	tree sio.Files
 
-	mu       sync.Mutex             // one put at a time: the index and the findings change together
-	port     sio.HubPort            // the port of Serve; nil before Serve
-	findings map[string]msg.Finding // the put findings, by path
-	rep      *Reporter              // the one writer of findings/items (IT1.5); nil before Serve or Report
+	mu   sync.Mutex  // one put at a time: the index and the findings change together
+	port sio.HubPort // the port of Serve; nil before Serve
+	rep  *Reporter   // the one writer of findings/items (IT1.5); nil before Serve or Report
 }
 
-// NewServer gives the responder over the index x and the working tree. check may be nil.
-func NewServer(x *Index, tree sio.Files, check Check) *Server {
-	return &Server{x: x, tree: tree, check: check, findings: map[string]msg.Finding{}}
+// NewServer gives the responder over the index x and the working tree. The template check of a put is the
+// reporter's (PS2.2): give it the template set with Reporter.Templates.
+func NewServer(x *Index, tree sio.Files) *Server {
+	return &Server{x: x, tree: tree}
 }
 
 // Serve answers items/get, items/put and items/query on the port of the instance items until stop.
@@ -236,7 +228,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 	}
 	e := parse(p, written)
 	s.x.set(e)
-	s.findOn(p, template, fields)
+	s.findOn()
 	return []msg.Message{answer(e)}, nil
 }
 
@@ -348,32 +340,13 @@ func setKey(m *yaml.Node, k string, v any) error {
 	return nil
 }
 
-// findOn runs the template check on a put of p. It reports the put findings and the findings of the index, which
-// the put changed, through the one writer of findings/items (IT1.5).
-func (s *Server) findOn(p, template string, fields map[string]any) {
-	var problems []string
-	if s.check != nil {
-		problems = s.check(template, fields)
-	}
-	if len(problems) == 0 {
-		delete(s.findings, p)
-	} else {
-		sort.Strings(problems)
-		s.findings[p] = msg.Finding{ID: templateRule + "@" + p, Rule: templateRule, Severity: "error", Path: p,
-			Cause:       "the template " + template + " does not allow the answer: " + strings.Join(problems, "; "),
-			Expectation: "every answer is one that the item's template allows",
-			Remedy:      "answer " + p + " again with a value that the template allows",
-			Link:        "se help " + templateRule}
-	}
+// findOn reports the findings of the index after a put of p, through the one writer of findings/items (IT1.5).
+// The put entered the index, so the template check of the index checks it (PS2.2 C5).
+func (s *Server) findOn() {
 	if s.rep == nil {
 		return
 	}
-	fs := make([]msg.Finding, 0, len(s.findings))
-	for _, q := range slices.Sorted(mapKeys(s.findings)) {
-		fs = append(fs, s.findings[q])
-	}
 	// A failed write leaves the findings in the reporter; the next report writes them again.
-	_ = s.rep.Set(partPut, fs)
 	_ = s.rep.Index(s.x)
 }
 

@@ -60,9 +60,11 @@ func (w *walker) node(v cue.Value, at string) map[string]any {
 		for it.Next() {
 			name := it.Selector().Unquoted()
 			props[name] = w.node(it.Value(), join(at, name))
-			_, hasDef := it.Value().Default()
+			// Required as the item check sees it (PS2.2 C2): a required field, and a regular field that is not
+			// complete when absent, its default taken. An open struct, or a list with no minimum, is complete.
 			ct := it.Selector().ConstraintType()
-			if ct == cue.RequiredConstraint || (ct != cue.OptionalConstraint && !hasDef) {
+			incomplete := it.Value().Validate(cue.Concrete(true)) != nil
+			if ct == cue.RequiredConstraint || (ct != cue.OptionalConstraint && incomplete) {
 				req = append(req, name)
 			}
 		}

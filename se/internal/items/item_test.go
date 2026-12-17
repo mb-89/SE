@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -21,13 +23,13 @@ type server struct {
 	s    *Server
 }
 
-// newServer gives the element over the project files (path to text). check is the template check; nil for none.
-func newServer(t *testing.T, project map[string]string, check Check) *server {
+// newServer gives the element over the project files (path to text) and a template set; nil for no template check.
+func newServer(t *testing.T, project map[string]string, set *templates.Set) *server {
 	t.Helper()
-	return newServerOn(t, files.NewFake(files.Rules{Owners: Owners(), Repo: "/r"}), project, check)
+	return newServerOn(t, files.NewFake(files.Rules{Owners: Owners(), Repo: "/r"}), project, set)
 }
 
-func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, check Check) *server {
+func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set *templates.Set) *server {
 	t.Helper()
 	var es []Entry
 	for p, text := range project {
@@ -38,7 +40,12 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, chec
 	}
 	x := fromEntries(es)
 	h := fakehub.New(t, "items")
-	s := NewServer(x, tree, check)
+	s := NewServer(x, tree)
+	if set != nil {
+		rep := NewReporter(h.Port())
+		rep.Templates(set)
+		s.Report(rep)
+	}
 	stop, err := s.Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
@@ -261,25 +268,33 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 	}
 }
 
-// reviewCheck allows only yes and no as the answers of a review.
-func reviewCheck(template string, fields map[string]any) []string {
-	if template != "review" {
-		return nil
+// reviewSrc is a review template: each answer is yes or no.
+const reviewSrc = `package templates
+
+// A review of a gate.
+#Review: {
+	id!:       string
+	template?: string
+	// The answer on F12.
+	F12?: "yes" | "no"
+}
+`
+
+// reviewTemplates gives the set with the review template.
+func reviewTemplates(t *testing.T) *templates.Set {
+	t.Helper()
+	set, found := templates.Load(fstest.MapFS{"review.cue": {Data: []byte(reviewSrc)}})
+	if len(found) > 0 {
+		t.Fatalf("the review template gives findings: %v", found)
 	}
-	var out []string
-	for k, v := range fields {
-		if v != "yes" && v != "no" {
-			out = append(out, k+" is "+v.(string)+"; a review answer is yes or no")
-		}
-	}
-	return out
+	return set
 }
 
 // P3: error case "an answer the template does not allow": an answer, and a finding in findings/items.
 func TestContractItemsPutTemplateFinding(t *testing.T) {
 	p := "docs/review/gate-6.md"
 	s := newServer(t, map[string]string{p: "---\nid: gate-6\ntemplate: review\n---\nThe review of gate 6.\n"},
-		reviewCheck)
+		reviewTemplates(t))
 	ask := contract(t, "items/put", "errors", "an answer the template does not allow")
 	it := answered(t)(s.hub.AskAs("pages", "items/put", ask))
 	if it.Path != p || it.Fields["F12"] != "maybe" {
@@ -291,7 +306,8 @@ func TestContractItemsPutTemplateFinding(t *testing.T) {
 	}
 	f := v.Messages[0].(*msg.Finding)
 	kit.Sends(t, f, "finding/an-answer-the-template-does-not-allow.yaml")
-	if f.Path != p || f.Severity != "error" || f.ID != "items.template@"+p || !strings.Contains(f.Cause, "maybe") {
+	if f.Path != p || f.Severity != "error" || f.ID != "items.field-value@"+p+"#F12" ||
+		!strings.Contains(f.Cause, "maybe") || f.Line == 0 {
 		t.Errorf("the finding: %+v", f)
 	}
 	s.noCalls()
