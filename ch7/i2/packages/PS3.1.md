@@ -1,138 +1,186 @@
 ---
 id: PS3.1
-title: Verdict for any actor
+title: Sentinel before every action
 group: PS3
 serves: [F51.a, DEC-7f, Q3.a]
 in: [ST1.1, MSG1.3, LOG1.1]
 where: [se/internal/guard/verdict.go]
+estimate_min: 120
 ---
-# PS3.1 Verdict for any actor
+# PS3.1 Sentinel before every action
 
-For the person: nothing
+Outcome: before any actor does an action through any door, one sentinel says yes, yes with a warning, or no with
+cause and remedy. Each module brings its own sentinel rules, and a new module's rules apply with no other change.
+
+## For the person
+
+Answer to your note: done as you asked. The one part before every action is the sentinel. Each module's manifest
+holds its sentinel rules with their match patterns. The shared folder `se/process/guards/` is gone. Each rule has a
+level `off`, `warn` or `block`; `git push --no-verify` ships at `warn`.
+
+See "Design output", "For the person", for what you accept.
+
+## Changes at send-back
+
+The person sent the built output back in chat:
+
+- Name: the one part that stands before every action is the **sentinel**. The entries each module brings are
+  **sentinel rules**. A monitor (CK1.3) is a different thing: it looks at the work after a change and gives findings.
+- Patterns in the module: each module's manifest holds its sentinel rules with their match patterns, next to name,
+  help, expectation and remedy. The shared folder `se/process/guards/` goes. A new module's rules join the
+  sentinel's combined list without any other change.
+- Levels: each rule has a level `off`, `warn` or `block`. The module gives the default; the setting overrides it,
+  and is registered from the manifest as today. `warn` lets the action through and tells the agent why.
+- `git push --no-verify` stays possible. Its rule ships with the default `warn`.
+
+A new hard rule applies too: DEC-U88, a module brings everything; the core names no module and relies on none.
 
 ## What the package does
 
-It builds the Process steps element's answer to `guard/check`. The ask is an `action` from any actor, through
-any door. The answer is a `verdict`: allowed, or refused with cause, expectation, remedy, the guard's name and the
-command that switches the guard off. The verdict comes from the shell rules of SH1.1 and from a block list. A guard
-that a setting switches off lets its actions through. Each refusal and each let-through by a switched-off guard is
-a line in the log.
+It builds the sentinel: the Process steps element's answer to `guard/check`. The ask is an `action` from any actor,
+through any door. The answer is a `verdict`: allowed; allowed with a warning that says why; or refused with cause,
+expectation, remedy, the rule's name and the command that switches the rule off.
+
+The sentinel joins the sentinel rules of all manifests into one list. A rule matches by its patterns, or by code
+(the shell rules of SH1.1). The level of a rule comes from the setting `guard.<name>`, else from its manifest. Each
+refusal, each warning and each let-through by a rule that is off is a line in the log.
 
 ## Decisions
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| R1 | Package `se/internal/guard` (the card's `where`), file `verdict.go`. It answers `guard/check` as the instance `process`. It does not know the door: hook, ACP, shell, page and typed are the same to it. | Prelim PS3 D1: one verdict for any actor. The doors are AB4 and SH1.2. | One guard per door. |
-| R2 | A guard's name, help, expectation and remedy have one home: the `guards` of the manifests (ST1.1). The block list only adds the patterns. | Each fact once. ST1.1 found that `refuses` in a manifest is words for people, not patterns. | Expectation and remedy in the block list too: two homes. |
-| R3 | The block list is YAML, `se/process/guards/<module>.yaml`, format `blocklist/2`, embedded in the binary. An entry is `guard` (a registered name), `match` and `cause`. A list that names a guard no manifest has is refused at load. | Prelim PS3 D2; C10 (YAML); `se/process/guards/` is the shared folder of the cut. | TOML lists of old SE; rules in Go. |
-| R4 | `match` keeps the syntax of blocklist/1 (`checks/blocklist.go`, ported): the program, then the subcommand after git's own options, then each later word in order anywhere after it. `*` is any word that is no option. A long option also matches an abbreviation longer than half of it. One addition: `+*` is a word that starts with `+` (a forced refspec). | The syntax works and has tests in `checks/guard_test.go`. A `+main` refspec is a force push too. | A new pattern language. |
-| R5 | The list holds only what PS3.1 refuses by itself: `git.force-push` (`git push --force`, `-f`, `--force-with-lease`, `+*`), `git.no-verify` (`git push --no-verify`), `git.hooks-path` (`git -c core.hooksPath`, `git config core.hooksPath *`). The two new guards are registered in `process.yaml`. | These are the `refuse` entries of old SE that no other card owns. | The `step.*.manual` entries: tools first, PS3.4. The `se.toml`, `.se/sessions/` and `se config set` entries: ST1.4 (reserved project changes) and PS3.5 (reserved acts). |
-| R6 | The manifest text of `git.force-push` changes: expectation "an agent pushes through se push, which merges and checks first", remedy "call se push". | The contract example wants both to name `se push` (DEC-U24). The text of ST1.1 does not. | Change the example: a chapter 6 test. |
-| R7 | For a shell (`bash`, `pwsh`, SH1.2's `action` with the line as one argument), first `Rules.Check` of SH1.1; then each simple command of the line against the block list. SH1.1's `lex` gets one exported entry, `Commands(line, pwsh)`, which gives the words of each simple command with the prefixes stripped. Any other tool: its `tool` and `args` are the command. | SH1.1 finding: the responder calls `Rules.Check`; nil means "not a shell". A force push hidden in a bash line must still be found. | A second shell parser here. |
-| R8 | The switch: the reader of `settings/effective` gives `guard.<name>` (and `guard.shell.<rule>`). Value `off` lets the action through: `allow: true`, `guard` the name, `reason` "guard <name> is off (<source>, by <by>)". Any other value, or no value, refuses. With no writer, the defaults hold, so every guard is on. | Prelim PS3 D3, DEC-U6, ST1.1 finding. Fail closed (DEC-7d). | A warning level: PS3.2 (Q10). Who may switch: ST1.4 and PS3.2. |
-| R9 | A refusal carries `override`: `se cfg set guard.<name> off --why "<why>"`. | Prelim PS3 example and G1; DEC-U6 (the override is a setting). | No hint: the person must look it up. |
-| R10 | An `act` without `proof` is refused with the texts of the error case "a missing proof". An `act` with a proof is allowed here. Which rung may do which act is PS3.5. | The contract error case is in PS3.1's tests; the rung is PS3.5's card. | Build the rung here. |
-| R11 | An unknown actor is refused with the texts of the error case. The kit's check of `assume` does this; the element adds nothing if the kit already refuses. | Contract error case "an unknown actor". | |
-| R12 | Each refusal is logged with `kind: finding`, each let-through by a switched-off guard with `kind: override`, through `log/append`. Text: `<guard> <tool> <args>`. An allowed action with no guard involved is not logged. The session is the element's own, given at `New` (LOG1.1 finding: the process gives its session). | Prelim PS3 D6, F51.d. A log line per tool call would flood the log. | A `session` field in `#Stamp`: a contract change. |
-| R13 | `paths` of the action are not matched. No list entry of PS3.1 is a path. | The path entries are ST1.4's. | Port the write-target reading of `checks/guard.go` now: no card here needs it. |
+| R1 | Package `se/internal/guard` (the card's `where`), file `verdict.go`. It answers `guard/check` as the instance `process`. It does not know the door: hook, ACP, shell, page and typed are the same to it. | Prelim PS3 D1: one verdict for any actor. The doors are AB4 and SH1.2. | One sentinel per door. A rename of the Go package: the card's `where` names it. |
+| R2 | A sentinel rule lives in one place: the `sentinel` list of its module's manifest (ST1.1). A rule has `name`, `help`, `level`, `match`, `expectation`, `remedy`. Each `match` entry is a `pattern` and its `cause`. The field `guards` and its `refuses` (words for people) go. | The person: "the patterns have to go into the module". DEC-U88. Each fact once. | Patterns in a shared folder: the person sent it back. One `cause` per rule: the causes of the patterns differ. |
+| R3 | The sentinel joins the rules of every manifest it is given (`Join`). `New` gives the manifests built into SE; `NewFrom` takes any list. The registry checks each rule at load: a name once over all manifests, a known level, a cause for each pattern. | A new module's rules join with no other change (the person). The registry checks manifests already. | A second check of the rules in the sentinel. |
+| R4 | `match` keeps the syntax of blocklist/1 (ported from `checks/blocklist.go`): the program, then the subcommand after git's own options, then each later word in order anywhere after it. `*` is any word that is no option. A long option also matches an abbreviation longer than half of it, and an option with `=value`. `+*` is a word that starts with `+` (a forced refspec). | The syntax works and has tests. | A new pattern language. |
+| R5 | Levels: `off` lets the action through; `warn` lets it through, with cause, expectation, remedy and a reason that says why; `block` refuses. A rule without `level` is `block`. A setting value that is no level is `block` (fail closed, DEC-7d). | The person: "it makes sense to add a warning level". | `on` and `off` only. Accepting `on` as `block`: no backwards compatibility (DEC-U66). |
+| R6 | The setting key stays `guard.<name>`, values `off`, `warn`, `block`, the default from the manifest's level. Settings registers it from the manifest, as before. | The chapter 6 contract names `guard.<name>` and `guard/check` (examples "every guard off", "a guard off for the project"). | Rename the key to `sentinel.<name>`: a contract change, see Open. |
+| R7 | The rules of PS3.1: `git.force-push` (block; `git push --force`, `-f`, `--force-with-lease`, `+*`), `git.no-verify` (**warn**; `git push --no-verify`), `git.hooks-path` (block; `git -c core.hooksPath`, `git config [set] core.hooksPath *`), in `process.yaml`. `tests.direct` of CK3.1 (block; `go test`, `pytest`, `npx jest`) moves from `se/process/guards/programs.yaml` to `checks.yaml`, the manifest CK3.1 names. | The person: "If you ever want to push something, we should have the option to". CK3.1 S6 says the Checks manifest registers `tests.direct`. | `git.no-verify` at block. |
+| R8 | When several rules match: the first rule at `block` refuses. Else the first rule at `warn` gives the verdict. Else the first rule that is `off` gives it. | A block must not hide behind a warning. | The first match wins, whatever its level. |
+| R9 | The log: a refusal is `kind: finding`, text `<rule> <tool> <args>`. A warning is `kind: finding`, text `<rule> (warn) <tool> <args>`. A let-through by a rule that is off is `kind: override`. An action that no rule matches is not logged. | Prelim PS3 D6, F51.d. A log line per tool call floods the log. | A new log kind `warning`: a contract change. |
+| R10 | The hook door (AB4.1, `hookclient`) passes a warning to the agent: a verdict with `allow: true`, a rule and a cause gives the reason as the context of the tool event. | "warn tells the agent why". Without it the door drops every allowed verdict silently. | Leave the door to a later package: then `warn` is the same as `off`. |
+| R11 | A refusal and a warning carry `override`: `se cfg set guard.<name> off --why "<why>"`. | DEC-U6: the override is a setting. | |
+| R12 | Kept from the first build: shell rules first, then each simple command of a shell line against the patterns (`shell.Commands`). An `act` without proof is refused; with proof it passes here (the rung is PS3.5). An unknown actor is refused by the hub. `paths` are not matched. | Unchanged by the send-back. | |
 
-## Ports and message types
+## Interfaces
 
-- Answers `guard/check` (`action` → `verdict`) on `sio.HubPort`, as the instance `process`.
-- Reads `settings/effective` (`settings`) and `install/record` (through SH1.1's `FromInstall`).
-- Calls `log/append` (`request` → `answer`).
-- Types: `msg.Action`, `msg.Verdict`, `msg.Settings`, `msg.Log`, `msg.Request`, `msg.Refusal`.
+| Way | Who calls | Through | Messages |
+|---|---|---|---|
+| `guard/check` | a door (hook, ACP, MCP, shell, page) | the hub, instance `process` | ask `action` (actor, via, tool, args, paths, act, proof); answer `verdict` (allow, cause, expectation, remedy, reason, guard, override) |
+| `settings/effective` | the sentinel reads | the process model on the hub | `settings` (key `guard.<name>`, value `off`, `warn` or `block`, origin, by) |
+| `install/record` | the sentinel reads | the process model on the hub | the installed pwsh version for the shell rules |
+| `log/append` | the sentinel calls | the hub | ask `log` (session, kind, text); answer `answer` |
+| manifest `sentinel` | a module brings | its manifest YAML (`template: manifest/1`) | rule: name, help, level, match (pattern, cause), expectation, remedy |
+| hook context | the hook door gives the agent | Claude Code `hookSpecificOutput.additionalContext` | the reason of a warning |
 
 ## Tests
 
 Contract (`se/internal/guard/contract_test.go`, instance `process`, fake hub):
 
 - C1 answers the example "a force push by the agent".
-- C2 refuses the error case "an unknown actor or a missing proof"; C3 refuses "a missing proof"; nothing is
-  written.
-- C4 refuses a newer major version (through `fakehub.AskRaw`).
+- C2 refuses the error case "an unknown actor or a missing proof"; C3 refuses "a missing proof"; nothing is written.
+- C4 refuses a newer major version.
 - C5, C6 `log/append`: the asks are within assume; the answer of "an operation" is taken.
-- C7 to C9 `settings/effective`: the default (not provided) is read and every guard is on; the example "a session
-  setting" is read; a newer version is refused.
+- C7 to C9 `settings/effective`: the default gives each rule the level of its manifest (`git.no-verify` warn, the
+  others block); the example "a session setting" is read; a newer version is refused.
 
 Element (`se/internal/guard/verdict_test.go`):
 
-- V1 `TestBlockedActionHasCauseExpectationRemedy` (the card): each entry of R5 is refused with the four texts and
-  the override command.
-- V2 `TestForcePushInAShellLine`: `bash` with `cd x && git push -f origin main` is refused by `git.force-push`.
-- V3 `TestShellRulesFirst`: a nested shell is refused by `shell.nested`, not by the list.
-- V4 `TestSwitchedOffGuardLetsThrough`: `guard.git.force-push` off in the session gives `allow: true` and one
-  `override` log line; the other guards still refuse.
-- V5 `TestMatchSyntax`: the matches of blocklist/1 (git's own options, abbreviations, `*`, order) and `+*`; ported
-  cases of `checks/guard_test.go`.
-- V6 `TestListNamesUnknownGuard`: a list entry with an unregistered guard is refused at load with Q5.
-- V7 `TestAllowedActionNotLogged`: `git status` is allowed and makes no log call.
-- V8 `TestActWithProofAllowed`: an act with a proof passes here.
+- V1 `TestBlockedActionHasCauseExpectationRemedy`: each pattern of a rule at block is refused with the texts of its
+  manifest and the override; `tests.direct` included.
+- V2 `TestForcePushInAShellLine`, V3 `TestShellRulesFirst`: unchanged.
+- V4 `TestSwitchedOffGuardLetsThrough`: a rule off in the session lets through with one override line.
+- V5 `TestMatchSyntax`: unchanged.
+- V6 `TestNewModuleRuleJoins` (new): a manifest of a new module, given with the built-in ones, adds a rule at block
+  and one at warn; both apply, with no other change.
+- V7 `TestAllowedActionNotLogged`, V8 `TestActWithProofAllowed`: unchanged.
+- V9 `TestWarnLetsThroughAndTellsWhy` (new): `git push --no-verify` passes with cause, expectation, remedy, the
+  reason and one finding line marked warn.
+- V10 `TestLevelSettingOverrides` (new): the setting raises warn to block and lowers block to warn; `on` blocks.
 
-`TestCommands` in `se/internal/process/guards/shell/` for the new exported entry.
+Others: `registry` (the `sentinel` field: level, pattern without cause, the old `refuses` refused, a rule declared
+twice), `settings` (each rule resolved), `testsel` (S6 reads `tests.direct` from the Checks manifest),
+`hookclient` T2b `TestAWarningReachesTheAgent`.
 
 ## Red
 
-The tests ran on stubs that compile: `Check` allowed all, `Match` and `Load` found nothing, `Commands` gave nothing.
-Each failure line:
+First build: the tests ran on stubs that compile (`Check` allowed all, `Match` and `Load` found nothing, `Commands`
+gave nothing). Each failed for its reason, for example V1 `verdict_test.go:59: git [push --force origin main]:
+&{... Allow:true ...}; want refused by git.force-push ...`. C2, C4, C8, V7 and V8 were green on the stub: the hub
+refuses first, or the test asks for an allow.
 
-- C1 `contract_test.go:83: the verdict: &{... Allow:true ... Guard: Override:}; want refused by git.force-push, expectation and remedy naming se push`
-- C3 `contract_test.go:109: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
-- C5, C6 `contract_test.go:135: the verdict allows a force push: &{... Allow:true ...}`
-- C7 `contract_test.go:164: guard.git.force-push in the default: <nil>; want on`
-- C9 `contract_test.go:191: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
-- V1 `verdict_test.go:59: git [push --force origin main]: &{... Allow:true ...}; want refused by git.force-push with the texts of its manifest and the override`
-- V2 `verdict_test.go:70: the verdict: &{... Allow:true ...}; want refused by git.force-push`
-- V3 `verdict_test.go:81: the verdict: &{... Allow:true ...}; want refused by shell.nested`
-- V4 `verdict_test.go:93: the verdict: &{... Allow:true ... Reason: ...}; want allowed by the switched-off git.force-push`
-- V5 `verdict_test.go:138: Match("git push --no-verify", "git push --no-verify") = false; want true`
-- V6 `verdict_test.go:152: kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
-- `TestCommands` `commands_test.go:24: Commands("cd x && git push -f origin main"): [] <nil>; want [["cd" "x"] ["git" "push" "-f" "origin" "main"]]`
+Send-back: `TestAWarningReachesTheAgent` failed on the old door: `hook_test.go:136: a warning: exit 0, stdout "",
+stderr ""; want exit 0 and the reason as context`. V6, V9 and V10 were written with the new manifest field. The old
+sentinel does not compile against that field, so they had no separate red run.
 
-Five tests were green on the stub. They test a refusal that the hub or the stub gives already, or an allow:
+## Open
 
-- C2: the hub's check of assume refuses the actor `robot` before the element sees the ask (R11).
-- C4: the hub refuses `v: 2` before the element.
-- C8: the stub reader takes any settings message.
-- V7, V8: the stub allows all and logs nothing.
+- O1 (DEC-U88, a contract change): the wire names still say guard: the standard name `guard/check`, the verdict
+  field `guard`, the setting key `guard.<name>`, the help kind `guard`. Renaming them to sentinel changes
+  `contracts.cue` and the chapter 6 examples. Integrator: start it as a contract change, or keep the names?
+- O2 (DEC-U88): the sentinel calls the shell rules of SH1.1 by their Go package. These rules are code, not
+  patterns. Both are parts of the process element today, so no other module is named. A module that needs a rule
+  in code has no generic way in yet.
+- O3 (DEC-U88): `Match` knows git's own options (`-C`, `-c`, `--git-dir`). The pattern syntax has no way to say
+  "skip the global options of this program". A module could bring them in a later format.
+- O4 (DEC-U88, before this package): all built-in manifests sit in one folder, `se/internal/registry/manifests/`,
+  embedded by the registry. That folder is a shared place that lists modules. The sentinel reads it through
+  `registry.Builtin`. It goes when modules register their manifests themselves.
 
-## Output
+## Design output
+
+### For the person
+
+Answer to your note: done. The sentinel is the one part before every action; each module's manifest brings its
+sentinel rules and patterns; `se/process/guards/` is gone; each rule has a level, and `git push --no-verify` warns.
+
+1. **What you accept:** one sentinel answers every action from any actor: allowed, allowed with a warning, or
+   refused with cause, remedy and the command that switches the rule off.
+2. **Levels:** `block` refuses, `warn` lets the action through and tells the agent why (through the hook), `off` lets
+   it through. The manifest gives the default; `se cfg set guard.<name> <level>` overrides it.
+3. **Shipped:** force push and a change of `core.hooksPath` block; `--no-verify` warns; a direct `go test`,
+   `pytest` or `npx jest` blocks (moved from the shared folder into the Checks manifest).
+4. **Kept, for your call (O1):** the setting is still `guard.<name>` and the hub name `guard/check`, because the
+   chapter 6 contract names them. A rename to sentinel is a contract change.
+5. **Known gaps:** `sudo -u <user> git push -f` hides the push; `GIT_CONFIG_*` variables are not checked; only the
+   hook door shows a warning to the agent so far.
 
 What I built:
 
-- `se/internal/guard/verdict.go`: the element. `New(port, session)` loads the lists against the built-in
-  manifests. `Serve` answers `guard/check`. `Check` gives the verdict. `Match` is the ported matcher.
-- `se/process/guards/git.yaml` and `guards.go`: the block list of R5 (eight entries), embedded in the binary.
-- `se/internal/registry/manifests/process.yaml`: the texts of `git.force-push` (R6), and the new guards
-  `git.no-verify` and `git.hooks-path`. The fixtures `item/manifests-built-into-se.yaml` and
-  `settings/all-defaults-from-manifests.yaml` were written again with `-update`.
-- `se/internal/process/guards/shell/lex.go`: `Commands(line, pwsh)` (R7).
-- `se/internal/process/guards/shell/shell.go`: `FromInstall` and `ReadInstallRaw` are back, with their three
-  reader tests. Cleanup1 removed them while no production code called them. `guard/check` calls them now.
+- `se/internal/registry/manifest.go`: the manifest field `sentinel` (type `Rule`, `Pattern`), the levels and their
+  checks; `guards` and `refuses` are gone.
+- `se/internal/registry/manifests/process.yaml`, `checks.yaml`: the rules with their patterns and levels.
+  `se/process/guards/` (`git.yaml`, `programs.yaml`, `guards.go`) is removed.
+- `se/internal/guard/verdict.go`: `Join` gives the combined list from the manifests; `New`, `NewFrom`; the levels in
+  `Check`; the warn verdict and its log line.
+- `se/internal/settings/resolve.go`: `guard.<name>` takes the values `off`, `warn`, `block` and the manifest's level
+  as its default.
+- `se/internal/agent/hookclient/hookclient.go`: a warning goes to the agent as the context of the tool event.
+- The fixtures `item/manifests-built-into-se.yaml` and `settings/all-defaults-from-manifests.yaml` were written again
+  with `-update`. Tests of `help`, `registry`, `settings` and `testsel` follow the new field.
 
-How it differs from the design input:
+How it differs from the send-back text:
 
-- The verdict's `guard` is the manifest's name. SH1.1 gives `guard.shell.<rule>`; the element removes `guard.`.
-  The contract example wants `git.force-push`, and the setting key is `guard.<name>`.
-- A long option with `=value` matches the option (`--force-with-lease=main:abc`). Blocklist/1 did not do this.
-- One more entry: `git config set core.hooksPath *`, the new syntax of `git config`.
-- A shell refusal by a guard that is off goes on to the block list. Then a force push in the line still refuses.
-- When a later guard refuses, the earlier let-throughs are not logged. Only the refusal is logged.
-- A log line that `log/append` refuses does not change the verdict. `log/append` marks the gap.
-- C2 meets the error case in kind, not in words. The hub's text is "the action message breaks its type: field
-  actor is robot". The element never sees the ask.
-- `registry/manifests` is not read through the hub. The element loads the built-in manifests in Go. A component's
-  guards need the hub reader later.
+- The setting key and the wire names keep `guard` (O1).
+- The rule `no-example` of Checks has no pattern: the push check enforces it. A rule without `match` is allowed.
+- One verdict per action: when two rules warn, the agent sees the first; the log has a line for each.
 
 Findings for later packages:
 
-- SH1.1: `Rules.Check` stops at its first refusal. With that rule off, the other shell rules of the line are not
-  checked. PS3.2 should ask SH1.1 for every refusal of the line.
-- SH1.1: `strip` keeps the value of an option of `sudo` (`sudo -u me git push -f` gives `me git push -f`). Then
-  the block list does not find the push. The old guard found it.
-- The variables `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_PARAMETERS` set `core.hooksPath` too. Blocklist/1 read them;
-  this element does not, because `Commands` strips the assignments. A later package should give them to `Match`.
-- The fixture `verdict/a-force-push-refused.yaml` names `guard.force-push`. The contract example names
-  `git.force-push`. A finding for MSG1, not changed here.
-- The error case "an unknown actor" has texts that the hub cannot give. The hub refuses first, with its own texts.
-  Either the case changes, or the hub gives these texts for an unknown actor.
+- AB4 and the other doors (MCP, ACP, page): only the hook door shows a warning. `mcp/server.go` drops an allowed
+  verdict. Each door should pass the reason of a warning to its actor.
+- SH1.1: `Rules.Check` stops at its first refusal. With that rule off or at warn, the other shell rules of the line
+  are not checked.
+- SH1.1: `strip` keeps the value of an option of `sudo`, so `sudo -u me git push -f` is not found.
+- `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_PARAMETERS` set `core.hooksPath` too; `Commands` strips them.
+- The fixture `verdict/a-force-push-refused.yaml` names `guard.force-push`; the contract example names
+  `git.force-push`. A finding for MSG1.
+- `contracts.cue` names the fixture `item/registry-guards.yaml`, which does not exist.
+- The records of CK3.1, SH1.1 and prelim PS3 still name `se/process/guards/`. They are records; not changed.
+
+### Time
+
+- **Work:** 55 minutes: the manifest field, the sentinel, the door, the tests and this file.
+- **Overhead:** 20 minutes: reading the issue (the API needed another tool), merging night, reading the brief and
+  DEC-U88, the full test runs.
+- **Lost:** 10 minutes: the fixture update ran under the wrong test filter twice; a wrong import path in a test.

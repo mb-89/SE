@@ -118,6 +118,26 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 	h.Done()
 }
 
+// T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the
+// context of the tool event.
+func TestAWarningReachesTheAgent(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	v := &msg.Verdict{Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push",
+		Reason: "sentinel rule git.no-verify warns and lets the action through: --no-verify skips the pre-push checks"}
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --no-verify"}), withBar(nil), h.Hub(), barWorld())
+	var a struct {
+		Spec struct {
+			Context string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &a); code != 0 || errs != "" || err != nil || a.Spec.Context != v.Reason {
+		t.Errorf("a warning: exit %d, stdout %q, stderr %q; want exit 0 and the reason as context", code, out, errs)
+	}
+	h.Done()
+}
+
 // critical fails t unless the answer passes with a critical finding that names the remedy, as JSON context of a
 // tool event.
 func critical(t *testing.T, what string, code int, out, errs string, tool bool) {

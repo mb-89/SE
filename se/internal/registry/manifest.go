@@ -1,7 +1,7 @@
 // Package registry reads the element manifests (DEC-U21) and publishes them as the value registry/manifests.
 //
 // Each element declares one manifest, a YAML file with template manifest/1 (MF1.1). It holds the element's commands
-// with their places, its parameters, its guards and its help entries. A manifest is read strictly: an unknown field,
+// with their places, its parameters, its sentinel rules and its help entries. A manifest is read strictly: an unknown field,
 // a duplicate key, a second document or a broken rule is refused with cause, expectation and remedy (Q5).
 //
 // The manifests built into SE are in manifests/<element>.yaml. testdata/example.yaml shows every field.
@@ -45,7 +45,7 @@ type Manifest struct {
 	Element    string      `yaml:"element" json:"element"`
 	Commands   []Command   `yaml:"commands" json:"commands"`
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
-	Guards     []Guard     `yaml:"guards" json:"guards"`
+	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
 
 	path string // the file's path in the repository
@@ -90,14 +90,34 @@ type Parameter struct {
 	Help    string   `yaml:"help" json:"help"`
 }
 
-// Guard is one guard: a guarded setting with the key guard.<name>, the actions it refuses and its remedy.
-type Guard struct {
-	Name        string   `yaml:"name" json:"name"`
-	Help        string   `yaml:"help" json:"help"`
-	Default     string   `yaml:"default,omitempty" json:"default"`
-	Refuses     []string `yaml:"refuses" json:"refuses"`
-	Expectation string   `yaml:"expectation" json:"expectation"`
-	Remedy      string   `yaml:"remedy" json:"remedy"`
+// The levels of a sentinel rule (PS3.1). off lets the action through, warn lets it through and tells the agent why,
+// block refuses it.
+const (
+	LevelOff   = "off"
+	LevelWarn  = "warn"
+	LevelBlock = "block"
+)
+
+// Levels gives the levels of a sentinel rule, weakest first.
+func Levels() []string { return []string{LevelOff, LevelWarn, LevelBlock} }
+
+// Rule is one sentinel rule a module brings: the actions it matches, the level it has when nobody sets
+// guard.<name>, and the texts of its verdict. A rule without match is checked by the code of its module (the shell
+// rules of SH1.1) or by a check before a push (a finding).
+type Rule struct {
+	Name        string    `yaml:"name" json:"name"`
+	Help        string    `yaml:"help" json:"help"`
+	Level       string    `yaml:"level,omitempty" json:"level"`
+	Match       []Pattern `yaml:"match,omitempty" json:"match"`
+	Expectation string    `yaml:"expectation" json:"expectation"`
+	Remedy      string    `yaml:"remedy" json:"remedy"`
+}
+
+// Pattern is one match pattern of a sentinel rule and the cause the verdict gives when it matches. The syntax is
+// that of se/internal/guard (Match): the program, then its words.
+type Pattern struct {
+	Pattern string `yaml:"pattern" json:"pattern"`
+	Cause   string `yaml:"cause" json:"cause"`
 }
 
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
@@ -248,7 +268,7 @@ func Parse(path string, data []byte) (*Manifest, error) {
 	return &m, nil
 }
 
-// check checks the rules of the format inside one manifest. A guard without default gets "on".
+// check checks the rules of the format inside one manifest. A sentinel rule without level gets block.
 func (m *Manifest) check(p *problems) {
 	if m.Template != Template {
 		p.add("template", fmt.Sprintf("%q is not %s", m.Template, Template), "write template: "+Template)
@@ -306,7 +326,7 @@ func (m *Manifest) check(p *problems) {
 		f := fmt.Sprintf("parameters[%d]", i)
 		p.pattern(f+".key", prm.Key, keyPattern, "words joined by dots, like workers.cap")
 		if strings.HasPrefix(prm.Key, "guard.") {
-			p.add(f+".key", prm.Key+" starts with guard.", "declare it under guards, without guard.")
+			p.add(f+".key", prm.Key+" starts with guard.", "declare it under sentinel, without guard.")
 		}
 		p.once(f+".key", prm.Key, keys)
 		p.text(f+".help", prm.Help)
@@ -315,41 +335,44 @@ func (m *Manifest) check(p *problems) {
 		}
 		p.value(f, prm.Type, prm.Default, prm.Values)
 	}
-	for i := range m.Guards {
-		g := &m.Guards[i]
-		f := fmt.Sprintf("guards[%d]", i)
-		if strings.HasPrefix(g.Name, "guard.") {
-			p.add(f+".name", g.Name+" starts with guard.", "leave out guard.; the setting key adds it")
+	for i := range m.Sentinel {
+		r := &m.Sentinel[i]
+		f := fmt.Sprintf("sentinel[%d]", i)
+		if strings.HasPrefix(r.Name, "guard.") {
+			p.add(f+".name", r.Name+" starts with guard.", "leave out guard.; the setting key adds it")
 		} else {
-			p.pattern(f+".name", g.Name, keyPattern, "words joined by dots, like git.force-push")
+			p.pattern(f+".name", r.Name, keyPattern, "words joined by dots, like git.force-push")
 		}
-		p.once(f+".name", "guard."+g.Name, keys)
-		p.text(f+".help", g.Help)
-		if g.Default == "" {
-			g.Default = "on"
+		p.once(f+".name", "guard."+r.Name, keys)
+		p.text(f+".help", r.Help)
+		if r.Level == "" {
+			r.Level = LevelBlock
 		}
-		if g.Default != "on" && g.Default != "off" {
-			p.add(f+".default", fmt.Sprintf("%q is not on or off", g.Default), "give default on or off, or leave it out for on")
+		if !slices.Contains(Levels(), r.Level) {
+			p.add(f+".level", fmt.Sprintf("%q is not off, warn or block", r.Level),
+				"give level off, warn or block, or leave it out for block")
 		}
-		if len(g.Refuses) == 0 {
-			p.add(f+".refuses", "is missing", "name the actions the guard refuses")
+		for j, pt := range r.Match {
+			g := fmt.Sprintf("%s.match[%d]", f, j)
+			p.text(g+".pattern", pt.Pattern)
+			p.text(g+".cause", pt.Cause)
 		}
-		p.text(f+".expectation", g.Expectation)
-		p.text(f+".remedy", g.Remedy)
+		p.text(f+".expectation", r.Expectation)
+		p.text(f+".remedy", r.Remedy)
 	}
 	for i, e := range m.Help {
 		f := fmt.Sprintf("help[%d]", i)
 		p.text(f+".topic", e.Topic)
 		if e.Kind != "term" && e.Kind != "topic" && e.Kind != "rule" {
 			p.add(f+".kind", fmt.Sprintf("%q is not term, topic or rule", e.Kind),
-				"give kind term, topic or rule; a command, a parameter and a guard have their entry already")
+				"give kind term, topic or rule; a command, a parameter and a sentinel rule have their entry already")
 		}
 		p.text(f+".text", e.Text)
 	}
 }
 
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
-// parameter key or a guard is declared once over all manifests, and each `see` names a command. root is the folder
+// parameter key or a sentinel rule is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
 func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	names, err := fs.Glob(fsys, "*.yaml")
@@ -379,7 +402,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		if first, ok := owner[key]; ok {
 			errs = append(errs, &msg.Refusal{
 				Cause:       fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
-				Expectation: "each element, command, parameter and guard is declared in one manifest",
+				Expectation: "each element, command, parameter and sentinel rule is declared in one manifest",
 				Remedy:      fmt.Sprintf("keep the %s %q in one of the two manifests", what, name),
 			})
 			return
@@ -394,8 +417,8 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		for _, prm := range m.Parameters {
 			clash(m, "key", prm.Key)
 		}
-		for _, g := range m.Guards {
-			clash(m, "key", "guard."+g.Name)
+		for _, r := range m.Sentinel {
+			clash(m, "key", "guard."+r.Name)
 		}
 	}
 	for _, m := range ms {
@@ -418,7 +441,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,
-// parameters, guards and help. help holds one entry per command, parameter and guard, then the manifest's own
+// parameters, sentinel and help. help holds one entry per command, parameter and sentinel rule, then the manifest's own
 // entries. No list is null.
 func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
@@ -426,7 +449,10 @@ func Items(ms []*Manifest) []*msg.Item {
 		c := *m
 		c.Commands = orEmpty(c.Commands)
 		c.Parameters = orEmpty(c.Parameters)
-		c.Guards = orEmpty(c.Guards)
+		c.Sentinel = orEmpty(c.Sentinel)
+		for i := range c.Sentinel {
+			c.Sentinel[i].Match = orEmpty(c.Sentinel[i].Match)
+		}
 		c.Help = []Entry{}
 		for _, cmd := range m.Commands {
 			text := cmd.Help
@@ -438,8 +464,8 @@ func Items(ms []*Manifest) []*msg.Item {
 		for _, prm := range m.Parameters {
 			c.Help = append(c.Help, Entry{Topic: prm.Key, Kind: "parameter", Text: prm.Help})
 		}
-		for _, g := range m.Guards {
-			c.Help = append(c.Help, Entry{Topic: "guard." + g.Name, Kind: "guard", Text: g.Help})
+		for _, r := range m.Sentinel {
+			c.Help = append(c.Help, Entry{Topic: "guard." + r.Name, Kind: "guard", Text: r.Help})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

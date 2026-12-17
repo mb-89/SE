@@ -15,60 +15,63 @@ commands:
         help: the project's name, in lower case with -
         positional: true
         required: true
-guards:
+sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
-    refuses: [git push --force, git push -f, git push --force-with-lease, "git push +<refspec>"]
+    level: block
+    match:
+      - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
+      - {pattern: git push -f, cause: git push -f overwrites the branch on the remote}
+      - {pattern: git push --force-with-lease, cause: git push --force-with-lease overwrites the branch on the remote}
+      - {pattern: git push +*, cause: a refspec with + forces the push and overwrites the branch on the remote}
     expectation: an agent pushes through se push, which merges and checks first
     remedy: call se push
   - name: git.no-verify
-    help: A push that skips its checks can bring an error to the shared branch.
-    refuses: [git push --no-verify]
+    help: A push that skips its checks can bring an error to the shared branch. It goes through with a warning, so that a push stays possible when it must.
+    level: warn
+    match:
+      - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
     expectation: every push runs the pre-push checks
     remedy: call se push, which runs the checks
   - name: git.hooks-path
     help: Another hooks folder skips the tracked hooks and the pre-push checks.
-    refuses: [git -c core.hooksPath, git config core.hooksPath]
+    level: block
+    match:
+      - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
+      - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
+      - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
-    refuses: ["bash -c", "sh -c", "pwsh -Command", "pwsh -c", "pwsh -EncodedCommand", "cmd /c", "cmd /k"]
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
     remedy: "run the command in this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.inline-code
     help: "The shell changes the quotes of code in an argument."
-    refuses: ["python -c", "node -e", "perl -e", "ruby -e"]
     expectation: "no code through a quoted argument (DEC-U28 rule 1)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.ps-expanding
     help: "PowerShell expands $ and the backtick inside double quotes and changes the text."
-    refuses: ["a $ or a backtick inside double quotes in PowerShell"]
     expectation: "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)"
     remedy: "use single quotes for literal text, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.here-string
     help: "An expanding here-string changes every $ and backtick of the text."
-    refuses: ["an expanding here-string (@\") in PowerShell"]
     expectation: "no expanding here-string in PowerShell (DEC-U28 rule 5)"
     remedy: "use a single-quoted here-string (@'...'@), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.long-text
     help: "The shell changes line breaks, code spans and quotes of long text."
-    refuses: ["a quoted argument with a line break", "a backtick inside double quotes in bash"]
     expectation: "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.wrong-shell
     help: "The other shell's syntax does something else here."
-    refuses: ["PowerShell syntax in bash", "bash syntax in PowerShell"]
     expectation: "the syntax of the shell the call runs in (DEC-U28 rule 6)"
     remedy: "use the syntax of this shell, or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.old-shell
     help: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
-    refuses: ["a call in Windows PowerShell 5.1", "a call in cmd.exe", "a call in pwsh before 7.3"]
     expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
     remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: shell.unparsed
     help: "The guard cannot see what the line runs."
-    refuses: ["a command line the guard cannot read"]
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 help:

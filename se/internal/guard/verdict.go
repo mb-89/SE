@@ -1,24 +1,25 @@
-// Package guard is the guard of the process element (PS3.1): it answers guard/check, the verdict on an action of
-// any actor through any door (hook, ACP, shell, page, typed). The verdict comes from the shell rules of SH1.1 and
-// from the block lists of se/process/guards (blocklist/2). A guard's name, help, expectation and remedy have one
-// home: the guards of the manifests (ST1.1). A guard that a setting switches off lets its actions through. Each
-// refusal and each let-through by a switched-off guard is a line in the log.
+// Package guard is the sentinel of the process element (PS3.1): the one part that stands before every action. It
+// answers guard/check, the verdict on an action of any actor through any door (hook, ACP, shell, page, typed).
+//
+// Each module brings its sentinel rules in its manifest (ST1.1, DEC-U88): name, help, level, match patterns,
+// expectation and remedy. The sentinel joins the rules of all manifests into one list; a new module's rules join it
+// with no other change. The shell rules of SH1.1 are rules whose check is code, not a pattern.
+//
+// A rule has a level: off lets the action through, warn lets it through and tells the agent why, block refuses it.
+// The manifest gives the default; the setting guard.<name> overrides it. Each refusal, each warning and each
+// let-through by a rule that is off is a line in the log.
 package guard
 
 import (
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/shell"
 	"se/internal/registry"
-	"se/process/guards"
 )
 
 // The standard names the element uses (contracts.json).
@@ -32,99 +33,53 @@ const (
 // Instance is the instance of wiring.yaml that answers guard/check.
 const Instance = "process"
 
-// ListFormat is the format of a block list.
-const ListFormat = "blocklist/2"
-
-// listsHome is the folder of the block lists in the repository.
-const listsHome = "se/process/guards"
-
-// Entry is one entry of a block list: the guard it belongs to, the command it matches and the cause of a refusal.
-type Entry struct {
-	Guard string `yaml:"guard"`
-	Match string `yaml:"match"`
-	Cause string `yaml:"cause"`
+// Pattern is one match pattern of the combined list: the rule it belongs to, the command it matches and the cause
+// of the verdict.
+type Pattern struct {
+	Rule  string
+	Match string
+	Cause string
 }
 
-// List is one block list file.
-type List struct {
-	Format  string  `yaml:"format"`
-	Module  string  `yaml:"module"`
-	Entries []Entry `yaml:"entries"`
-}
-
-// Element is the guard: the block list, the registered guards and the port it answers on.
+// Element is the sentinel: the sentinel rules of all manifests, their patterns and the port it answers on.
 type Element struct {
-	port    sio.HubPort
-	session string
-	entries []Entry
-	guards  map[string]registry.Guard
+	port     sio.HubPort
+	session  string
+	patterns []Pattern
+	rules    map[string]registry.Rule
 }
 
-// Load reads the block lists of lists (one <module>.yaml each) and checks each entry against the guards of the
-// manifests ms. A list of another format, an entry without match or cause, or an entry whose guard no manifest
-// registers is refused with Q5.
-func Load(lists fs.FS, ms []*registry.Manifest) ([]Entry, map[string]registry.Guard, error) {
-	known := map[string]registry.Guard{}
+// Join gives the sentinel rules of the manifests ms by name and their patterns in one list, in the order of the
+// manifests. The registry has checked each rule already (a name once, a level, a cause for each pattern).
+func Join(ms []*registry.Manifest) (map[string]registry.Rule, []Pattern) {
+	rules := map[string]registry.Rule{}
+	var out []Pattern
 	for _, m := range ms {
-		for _, g := range m.Guards {
-			known[g.Name] = g
-		}
-	}
-	files, err := fs.Glob(lists, "*.yaml")
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []Entry
-	for _, f := range files {
-		where := listsHome + "/" + f
-		data, err := fs.ReadFile(lists, f)
-		if err != nil {
-			return nil, nil, err
-		}
-		var l List
-		dec := yaml.NewDecoder(strings.NewReader(string(data)))
-		dec.KnownFields(true)
-		if err := dec.Decode(&l); err != nil {
-			return nil, nil, refuseList(where, err.Error())
-		}
-		if l.Format != ListFormat {
-			return nil, nil, refuseList(where, fmt.Sprintf("its format is %q, not %s", l.Format, ListFormat))
-		}
-		for i, e := range l.Entries {
-			switch {
-			case strings.TrimSpace(e.Match) == "" || strings.TrimSpace(e.Cause) == "":
-				return nil, nil, refuseList(where, fmt.Sprintf("entry %d has no match or no cause", i+1))
-			case known[e.Guard].Name == "":
-				return nil, nil, refuseList(where, fmt.Sprintf("entry %d names the guard %q, which no manifest "+
-					"registers", i+1, e.Guard))
+		for _, r := range m.Sentinel {
+			rules[r.Name] = r
+			for _, p := range r.Match {
+				out = append(out, Pattern{Rule: r.Name, Match: p.Pattern, Cause: p.Cause})
 			}
-			out = append(out, e)
 		}
 	}
-	return out, known, nil
+	return rules, out
 }
 
-// refuseList is the refusal of a block list that cannot be used.
-func refuseList(where, cause string) *msg.Refusal {
-	return &msg.Refusal{Cause: "the block list " + where + " cannot be used: " + cause,
-		Expectation: "a list of format " + ListFormat + " whose entries each have a registered guard, a match and " +
-			"a cause (se/internal/guard/verdict.go)",
-		Remedy: "fix the list, or register the guard in the guards of a manifest"}
-}
-
-// New gives the element on port with the built-in block lists and manifests. session is the element's own log
-// session (LOG1.1: the process gives its session).
+// New gives the sentinel on port with the manifests built into SE. session is the element's own log session
+// (LOG1.1: the process gives its session).
 func New(port sio.HubPort, session string) (*Element, error) {
-	fsys, _ := registry.Builtin()
-	ms, err := registry.Load(fsys, ".")
+	fsys, root := registry.Builtin()
+	ms, err := registry.Load(fsys, root)
 	if err != nil {
 		return nil, err
 	}
-	entries, known, err := Load(guards.Lists, ms)
-	if err != nil {
-		return nil, err
-	}
-	return &Element{port: port, session: session, entries: entries, guards: known}, nil
+	return NewFrom(port, session, ms), nil
+}
+
+// NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
+func NewFrom(port sio.HubPort, session string, ms []*registry.Manifest) *Element {
+	rules, patterns := Join(ms)
+	return &Element{port: port, session: session, patterns: patterns, rules: rules}
 }
 
 // Serve makes the element the responder of guard/check.
@@ -133,8 +88,8 @@ func (e *Element) Serve() (stop func(), err error) {
 }
 
 // Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The shell rules come first, then
-// each simple command against the block list. The first guard that is on refuses; a guard that is off lets the
-// action through and the let-through is logged.
+// each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
+// action through and tells why. A rule that is off lets the action through. Each is logged.
 func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
@@ -153,32 +108,61 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	var offs []*msg.Verdict
+	var warns, offs []*msg.Verdict
 	for _, v := range e.verdicts(a) {
 		name := v.Guard
-		if s := sw["guard."+name]; off(s) {
+		level, s := e.level(name, sw)
+		switch level {
+		case registry.LevelOff:
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name,
-				Reason: fmt.Sprintf("guard %s is off (%s, by %s)", name, s.Origin, s.By)})
-			continue
+				Reason: fmt.Sprintf("sentinel rule %s is off (%s, by %s)", name, s.Origin, s.By)})
+		case registry.LevelWarn:
+			v.Allow = true
+			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
+				name, v.Cause, v.Expectation, v.Remedy)
+			warns = append(warns, v)
+		default:
+			e.log("finding", name, "", a)
+			return []msg.Message{v}, nil
 		}
-		e.log("finding", name, a)
-		return []msg.Message{v}, nil
 	}
 	for _, v := range offs {
-		e.log("override", v.Guard, a)
+		e.log("override", v.Guard, "", a)
 	}
-	if len(offs) > 0 {
+	for _, v := range warns {
+		e.log("finding", v.Guard, " (warn)", a)
+	}
+	switch {
+	case len(warns) > 0:
+		return []msg.Message{warns[0]}, nil
+	case len(offs) > 0:
 		return []msg.Message{offs[0]}, nil
 	}
-	return []msg.Message{&msg.Verdict{Allow: true, Reason: "no guard refuses the action"}}, nil
+	return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 }
 
-// verdicts gives the refusals of the guards the action meets, in order: the shell rules first (they stop at their
-// first refusal), then each entry of the block list that a simple command matches, one per guard.
+// level gives the level of the rule name: the setting guard.<name>, else the default of its manifest. A value that
+// is no level is block (fail closed, DEC-7d).
+func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.Settings) {
+	s := sw["guard."+name]
+	if s == nil {
+		if l := e.rules[name].Level; l != "" {
+			return l, nil
+		}
+		return registry.LevelBlock, nil
+	}
+	if v, ok := s.Value.(string); ok && slices.Contains(registry.Levels(), v) {
+		return v, s
+	}
+	return registry.LevelBlock, s
+}
+
+// verdicts gives the refusals of the rules the action meets, in order: the shell rules first (they stop at their
+// first refusal), then each pattern that a simple command matches, one per rule.
 func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 	var out []*msg.Verdict
 	commands := [][]string{append([]string{a.Tool}, a.Args...)}
-	if v := e.rules().Check(a); v != nil { // a shell: its line is one or more simple commands
+	if v := e.shellRules().Check(a); v != nil { // a shell: its line is one or more simple commands
 		if !v.Allow {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
@@ -192,22 +176,22 @@ func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 	}
 	seen := map[string]bool{}
 	for _, c := range commands {
-		for _, en := range e.entries {
-			if seen[en.Guard] || !Match(en.Match, c) {
+		for _, p := range e.patterns {
+			if seen[p.Rule] || !Match(p.Match, c) {
 				continue
 			}
-			seen[en.Guard] = true
-			g := e.guards[en.Guard]
-			out = append(out, &msg.Verdict{Allow: false, Cause: en.Cause, Expectation: g.Expectation,
-				Remedy: g.Remedy, Reason: g.Help, Guard: en.Guard, Override: override(en.Guard)})
+			seen[p.Rule] = true
+			r := e.rules[p.Rule]
+			out = append(out, &msg.Verdict{Allow: false, Cause: p.Cause, Expectation: r.Expectation,
+				Remedy: r.Remedy, Reason: r.Help, Guard: p.Rule, Override: override(p.Rule)})
 		}
 	}
 	return out
 }
 
-// rules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
+// shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the
 // version unknown, as SH1.1 does.
-func (e *Element) rules() shell.Rules {
+func (e *Element) shellRules() shell.Rules {
 	v, err := e.port.Read(InstallName)
 	if err != nil {
 		return shell.Rules{}
@@ -225,30 +209,17 @@ func (e *Element) switches() (map[string]*msg.Settings, error) {
 	return Switches(v)
 }
 
-// log appends one line of kind about guard and the action to the element's session. The verdict does not wait on
-// the log: a line the log refuses is lost, and log/append marks the gap.
-func (e *Element) log(kind, guard string, a *msg.Action) {
-	text := strings.Join(append([]string{guard, a.Tool}, a.Args...), " ")
+// log appends one line of kind about the rule and the action to the element's session: the rule's name, the mark
+// (" (warn)" or none), the tool and its arguments. The verdict does not wait on the log: a line the log refuses is
+// lost, and log/append marks the gap.
+func (e *Element) log(kind, rule, mark string, a *msg.Action) {
+	text := strings.Join(append([]string{rule + mark, a.Tool}, a.Args...), " ")
 	_, _ = e.port.Call(LogName, &msg.Log{Session: e.session, Kind: kind, Text: text})
 }
 
-// override is the command that switches the guard name off (DEC-U6).
+// override is the command that switches the sentinel rule name off (DEC-U6).
 func override(name string) string {
 	return `se cfg set guard.` + name + ` off --why "<why>"`
-}
-
-// off says whether a setting switches its guard off: the value off. Any other value, or no setting, is on.
-func off(s *msg.Settings) bool {
-	if s == nil {
-		return false
-	}
-	switch v := s.Value.(type) {
-	case string:
-		return v == "off"
-	case bool:
-		return !v
-	}
-	return false
 }
 
 // program gives the program name of a word: the base name, lower case, without .exe.

@@ -123,7 +123,7 @@ func TestSameAnswersAfterRestart(t *testing.T) {
 	if !reflect.DeepEqual(first, again) {
 		t.Errorf("after a restart: %+v; before: %+v", again, first)
 	}
-	if other.Text != "guard.git.force-push: on, source: default" {
+	if other.Text != "guard.git.force-push: block, source: default" {
 		t.Errorf("the other workspace: %q; want its own default", other.Text)
 	}
 }

@@ -148,7 +148,8 @@ func TestContractLogAppend(t *testing.T) {
 	h.Done()
 }
 
-// C7, settings/effective: no writer answers; the reader gets the default, not provided; every guard is on.
+// C7, settings/effective: no writer answers; the reader gets the default, not provided; each rule has the level of
+// its manifest.
 func TestContractSettingsReadsTheDefault(t *testing.T) {
 	h := served(t, "")
 	v, err := h.Port().Read(SettingsName)
@@ -159,13 +160,14 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Switches on the default: %v", err)
 	}
-	for _, g := range []string{"git.force-push", "git.no-verify", "git.hooks-path", "shell.nested"} {
-		if s := sw["guard."+g]; s == nil || s.Value != "on" {
-			t.Errorf("guard.%s in the default: %+v; want on", g, s)
+	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "warn",
+		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
+		if s := sw["guard."+g]; s == nil || s.Value != want {
+			t.Errorf("guard.%s in the default: %+v; want %s", g, s, want)
 		}
 	}
-	if verdict(t, h, action("agent", "hook", "git", "push", "--no-verify")).Allow {
-		t.Errorf("with the default a push with --no-verify is allowed")
+	if verdict(t, h, action("agent", "hook", "git", "push", "--force")).Allow {
+		t.Errorf("with the default a force push is allowed")
 	}
 }
 

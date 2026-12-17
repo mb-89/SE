@@ -239,15 +239,15 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 				t.Errorf("the parameter %s of %s is not resolved", p.Key, m.Element)
 			}
 		}
-		for _, g := range m.Guards {
+		for _, g := range m.Sentinel {
 			n++
 			if !keys["guard."+g.Name] {
-				t.Errorf("the guard %s of %s is not resolved", g.Name, m.Element)
+				t.Errorf("the sentinel rule %s of %s is not resolved", g.Name, m.Element)
 			}
 		}
 	}
 	if n == 0 || len(ss) != n {
-		t.Errorf("%d settings for %d parameters and guards", len(ss), n)
+		t.Errorf("%d settings for %d parameters and sentinel rules", len(ss), n)
 	}
 	for _, key := range []string{"private.list"} { // PC1 reads it
 		if !keys[key] {

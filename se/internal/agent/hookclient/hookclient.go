@@ -74,6 +74,9 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return ad.Answer(failed(ev, "no guard verdict: "+err.Error()))
 	}
 	if v.Allow {
+		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+		}
 		return 0, "", ""
 	}
 	reason := v.Cause

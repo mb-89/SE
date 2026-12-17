@@ -71,73 +71,79 @@
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.git.hooks-path
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.git.no-verify
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: warn
 - by: se
   key: guard.no-example
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.here-string
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.inline-code
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.long-text
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.nested
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.old-shell
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.ps-expanding
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.unparsed
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
 - by: se
   key: guard.shell.wrong-shell
   source: default
   type: settings
   v: 1
-  value: "on"
+  value: block
+- by: se
+  key: guard.tests.direct
+  source: default
+  type: settings
+  v: 1
+  value: block
 - by: se
   key: plan.deadline
   source: default
