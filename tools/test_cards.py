@@ -192,5 +192,19 @@ class Main(unittest.TestCase):
         self.assertIn(('PATCH', 'repos/mb-89/SE/issues/99', {'state': 'closed', 'state_reason': 'completed'}), gh.calls)
 
 
+
+class BoardWords(unittest.TestCase):
+    """CP1.8 T1: the board says bless for the person's yes (DEC-U89). "acceptance" (a test kind), "accepted" (the
+    status of a risk, debt, assumption or decision) and "acceptable" stay; any other form of accept fails."""
+
+    def test_no_accept_for_the_persons_yes(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, 'board-export', 'work.md'), encoding='utf-8') as f:
+            lines = f.read().split('\n')
+        allowed = {'acceptance', 'accepted', 'acceptable'}
+        bad = [(n + 1, w) for n, line in enumerate(lines)
+               for w in re.findall(r'\baccept[a-z]*', line, re.I) if w.lower() not in allowed]
+        self.assertEqual(bad, [], 'accept for the person\'s yes: say bless')
+
 if __name__ == '__main__':
     unittest.main()
