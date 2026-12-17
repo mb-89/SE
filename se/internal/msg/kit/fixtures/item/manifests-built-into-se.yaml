@@ -790,6 +790,12 @@
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
       - kind: parameter
+        text: the project's name, as the status bar and se status show it; empty shows no name
+        topic: project.name
+      - kind: parameter
+        text: the iteration the project is in, as se status shows it; 0 shows none
+        topic: project.iteration
+      - kind: parameter
         text: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         topic: plan.repos
       - kind: parameter
@@ -801,6 +807,14 @@
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
     parameters:
+      - default: ""
+        help: the project's name, as the status bar and se status show it; empty shows no name
+        key: project.name
+        type: text
+      - default: 0
+        help: the iteration the project is in, as se status shows it; 0 shows none
+        key: project.iteration
+        type: int
       - default: []
         help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         key: plan.repos
@@ -810,7 +824,7 @@
         key: plan.deadline
         type: text
     sentinel: []
-  hash: 11cd49f643e3
+  hash: c75b128c3180
   path: se/internal/registry/manifests/work.yaml
   template: manifest/1
   type: item

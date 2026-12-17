@@ -3,6 +3,9 @@ package app
 import (
 	"strings"
 	"testing"
+
+	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // WQ1.2, contract case "se next": the shell runs the Work module for its ask. In a new SE project the first step
@@ -30,4 +33,46 @@ func TestNextTool(t *testing.T) {
 	if isErr || !strings.HasPrefix(text, "next: ") {
 		t.Fatalf("se_next: %q, error %v", text, isErr)
 	}
+}
+
+// WQ1.6, live host: se next runs the Work module, which reads the project's name and iteration from se.yaml
+// through settings/effective; se status then names the project.
+func TestStatusNamesTheProject(t *testing.T) {
+	x, tree := world(t, true)
+	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n  iteration: 2\n"), "E2 Session and state"); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := run(x, "", "next"); code != 0 {
+		t.Fatalf("se next: %d %q %q", code, out, errs)
+	}
+	code, out, errs := run(x, "", "status")
+	if code != 0 || !strings.HasPrefix(out, "brake-test-rig, iteration 2") {
+		t.Errorf("se status: %d %q %q; want the line to start with brake-test-rig, iteration 2", code, out, errs)
+	}
+}
+
+// WQ1.6, live host: in a foreign repository (no se.yaml) se status says so and names the folder's project.
+func TestStatusSaysForeign(t *testing.T) {
+	x, _ := world(t, false)
+	x.Dir = "/work/their-repo"
+	if code, out, errs := run(x, "", "next"); code == 1 {
+		t.Fatalf("se next: %d %q %q", code, out, errs)
+	}
+	if v := workState(t, x); v["foreign"] != "their-repo" {
+		t.Errorf("work/state foreign %v; want their-repo", v["foreign"])
+	}
+}
+
+// workState gives the values of work/state on the hub of x, as the shell reads them.
+func workState(t *testing.T, x sio.IO) map[string]any {
+	t.Helper()
+	p, err := x.Hub.Port("shell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := p.Read("work/state")
+	if err != nil || !v.Provided || len(v.Messages) != 1 {
+		t.Fatalf("work/state: %+v, %v", v, err)
+	}
+	return v.Messages[0].(*msg.State).Values
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"se/internal/io/forge"
 	"se/internal/issues"
 	"se/internal/msg"
+	"se/internal/registry"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/vc"
@@ -122,11 +124,17 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	if err := writeSteps(x); err != nil {
 		return fail(err)
 	}
+	if err := writeSettings(x); err != nil {
+		return fail(err)
+	}
 	p, err := x.Hub.Port(workInstance)
 	if err != nil {
 		return fail(err)
 	}
-	m := &work.Module{Port: p, Files: x.Files}
+	m := &work.Module{Port: p, Files: x.Files, Folder: filepath.Base(filepath.Clean(x.Dir))}
+	if x.Dir == "" {
+		m.Folder = ""
+	}
 	if s, err = m.Run(); err != nil {
 		return fail(err)
 	}
@@ -160,6 +168,40 @@ func writeSteps(x sio.IO) error {
 		return err
 	}
 	return p.Write("steps/resolved", ms...)
+}
+
+// writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will
+// (ST1.1): the Work module reads the project's name and iteration there (WQ1.6). A foreign project, with no se.yaml,
+// takes the defaults. A value se.yaml cannot set is left out, as Resolve gives it.
+func writeSettings(x sio.IO) error {
+	fsys, root := registry.Builtin()
+	items, err := registry.Value(fsys, root)
+	if err != nil {
+		return err
+	}
+	ms := make([]msg.Message, len(items))
+	for i, it := range items {
+		ms[i] = it
+	}
+	params, err := settings.Params(sio.Value{Name: "registry/manifests", Messages: ms, Provided: true},
+		sio.Value{Name: "install/record"})
+	if err != nil {
+		return err
+	}
+	project := map[string]settings.Entry{}
+	if b, err := x.Files.Read(settings.ProjectFile); err == nil {
+		project, _ = settings.ParseProject(b)
+	}
+	ss, _ := settings.Resolve(params, project, nil)
+	out := make([]msg.Message, len(ss))
+	for i, s := range ss {
+		out[i] = s
+	}
+	p, err := x.Hub.Port("settings")
+	if err != nil {
+		return err
+	}
+	return p.Write(settings.Name, out...)
 }
 
 // answeredBy gives the Answered function of the command line for the requests given.

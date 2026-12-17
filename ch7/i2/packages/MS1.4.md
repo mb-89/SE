@@ -83,6 +83,12 @@ replaced <files>` when the build's programs differ from the lock's hashes (`apm.
 | Band module | not loaded at engine start (rollout flag not yet answered), loaded 180 ms later with `session.start`, `ui.render` |
 | Feed | `.se/status.json` = `{"v":1,"version":"7.2.0","counts":{}}` |
 
+### After the merge of night with PS3.7 and WQ1.6
+
+- A new `claude -p` session on the merged build: MCP `plugin:se:se` connected with 14 tools; `PreToolUse:Bash` now
+  goes to the door (HTTP 200) as well as `pre.sh`; all hooks exit 0. The old start report still comes (finding 3).
+- `se status` names the project here (WQ1.6).
+
 ### Findings
 
 1. Fixed: a reinstall of the same version kept the old programs (R1). → mb-89/SE#2676

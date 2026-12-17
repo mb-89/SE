@@ -54,9 +54,9 @@ shows SE's version. The counts and the project name still need a writer of `work
 
 ### For the person
 
-- **Outcome not reached.** The band shows SE's version and, in a session, the step words (WQ1.2). The seven counts
-  still show `??`, and `se status` does not name the project. The counts wait for writers of their sources; the
-  name waits for WQ1.6. The gap is outside this card; I stopped at the file and report it.
+- **Outcome not reached: the seven counts still show `??`.** The rest is reached after WQ1.2 and WQ1.6: `se status`
+  here prints `SE, iteration 2: Q ? N ? S ? I ? W ? E ? C ?`. The band shows SE's version and "iteration 2; out of
+  date: kickoff, 6.1, 6.2, 6.3, notes". The counts wait for writers of their sources (finding 4).
 - Built as designed: `se.yaml` with no key, and `se.local.yaml` in `.gitignore`.
 - Live check, after `RUNME setup install` in this container: a SessionStart through the installed `se-hook` wrote
   `.se/status.json` = `{"v":1,"version":"7.2.0","counts":{}}`. Before `se.yaml`, the route wrote no feed here.
@@ -70,9 +70,16 @@ shows SE's version. The counts and the project name still need a writer of `work
 - The seven counts are still `?`: no element writes `work/packages`, `notes/open`, `trace/current` or the findings
   values yet. `se status` still names no project. The Outcome stays not reached for these two parts.
 
+### After WQ1.6
+
+- `se.yaml` now sets `project.name: SE` and `project.iteration: 2` (WQ1.6 registered both). P1 now checks that the
+  file resolves with no refusal and names SE.
+- Live, after the install and with `se mcp` running: `se status` prints `SE, iteration 2: Q ? N ? S ? I ? W ? E ?
+  C ?`; the feed holds `"step":"iteration 2; out of date: kickoff, 6.1, 6.2, 6.3, notes"`.
+
 ### What was built
 
-- `se.yaml` (two comment lines), `.gitignore` (`se.local.yaml`), `se/tests/project_test.go` (P1, P2).
+- `se.yaml` (two comment lines at first; WQ1.6 adds the project's name and iteration), `.gitignore` (`se.local.yaml`), `se/tests/project_test.go` (P1, P2).
 - No Go code changed.
 
 ### Differences from the design input
@@ -83,7 +90,8 @@ shows SE's version. The counts and the project name still need a writer of `work
 
 1. At first no live module ran `work/state`'s `Writer`. WQ1.2, now merged in night, runs it inside `se mcp`; the
    band's step words come from it. → no issue: closed by the merge of WQ1.2 (mb-89/SE#2577).
-2. `work/state` has no project name, so `se status` and the band cannot name the project. → mb-89/SE#2724
+2. `work/state` had no project name, so `se status` could not name the project. → no issue: closed by WQ1.6
+   (mb-89/SE#2724) on this branch.
 3. `se new` with no name is refused by the command line ("se new needs <name>"), though `state.New` supports it
    (CR-8 H2). With a name it says "not built yet". An agent cannot make an existing repository an SE project with
    SE itself today. PS6 builds `project/new`; its case "no name, in a repository" must keep CR-8 H2. → mb-89/SE#2520
@@ -95,7 +103,7 @@ shows SE's version. The counts and the project name still need a writer of `work
 
 ### Decided without a person
 
-- An empty `se.yaml` (P1). Sure: high. It is what `se new` writes.
+- An empty `se.yaml` (P1) at first, then the project's name `SE` and iteration 2 (WQ1.6). Sure: high.
 - The Outcome gap goes to WQ1.2 and WQ1.6, not into this card. Sure: high. A second writer of `work/state` here would
   break DEC-U17 (one producer).
 
