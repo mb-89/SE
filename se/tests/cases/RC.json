@@ -372,7 +372,7 @@
     "2 passed"
    ],
    "files": {
-    ".se/findings.json": "TestLeaksToGit"
+    "{hub}/findings/checks": "TestLeaksToGit"
    }
   },
   "status": "ready",

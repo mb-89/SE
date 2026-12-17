@@ -254,6 +254,9 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		}
 		return n, subject, nil
 	}
+	if kind == msg.KindValue && l.Instance == p.instance {
+		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
+	}
 	if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
 		return n, "", refused(p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",

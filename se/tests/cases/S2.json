@@ -344,7 +344,8 @@
     "remedy"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
