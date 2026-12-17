@@ -21,7 +21,7 @@ import (
 	"se/internal/resolve"
 )
 
-// Instance is the agent's instance in wiring.yaml.
+// Instance is the agent's instance in the wiring.
 const Instance = "agent"
 
 // Versions are the MCP protocol versions the server speaks, newest first.

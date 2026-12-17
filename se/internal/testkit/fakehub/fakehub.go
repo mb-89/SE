@@ -1,5 +1,5 @@
 // Package fakehub is the fake hub of the contract tests (ch6/i2/contracts.md, "The rules"). An element's own suite
-// runs the element as one instance of wiring.yaml on it. The fake hub runs the real bus of package hub on HUB1.1's
+// runs the element as one instance of the wiring on it. The fake hub runs the real bus of package hub on HUB1.1's
 // machine in memory, with the real wiring. It gives the element its given values, answers each call the element
 // makes from a script, in order, and fails the test on any other call. It answers log/append for every caller;
 // a scripted log/append must happen. A value that no one gives reads as its default, marked not provided.
@@ -51,7 +51,7 @@ type Hub struct {
 	made   []Call
 }
 
-// New gives a fake hub for instance, an instance of wiring.yaml. Its clock stands at a fixed time.
+// New gives a fake hub for instance, a module of the wiring. Its clock stands at a fixed time.
 func New(t kit.T, instance string) *Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
@@ -183,7 +183,7 @@ func (h *Hub) Ask(name string, ask msg.Message) ([]msg.Message, error) {
 	return p.Call(name, ask)
 }
 
-// AskAs sends ask to the instance from the port of caller, an instance of wiring.yaml that calls name. The hub
+// AskAs sends ask to the instance from the port of caller, a module of the wiring that calls name. The hub
 // stamps the ask with caller, so a responder that checks `source` sees it.
 func (h *Hub) AskAs(caller, name string, ask msg.Message) ([]msg.Message, error) {
 	h.t.Helper()

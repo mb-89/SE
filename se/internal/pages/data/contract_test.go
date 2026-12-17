@@ -14,7 +14,7 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
-// instance is the instance of wiring.yaml that this package is.
+// instance is the module of the wiring that this package is.
 const instance = "pages"
 
 // served gives the module on a fake hub, in the workspace ws, with the page plan registered without a rule.

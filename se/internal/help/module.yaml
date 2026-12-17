@@ -16,3 +16,13 @@ commands:
         type: text
         help: the question or the words to search for; without it, the general help
         positional: true
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Help"
+io: []
+ports:
+  manifests: {port: in item, name: registry/manifests}
+  settings: {port: in settings, name: settings/effective}
+  ask: {port: answer request answer, name: help/ask}
+  query: {port: call request item, name: items/query}

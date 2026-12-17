@@ -42,7 +42,7 @@ func (r *rig) changedOf(name string) (v struct {
 	Unknown  bool
 }) {
 	r.t.Helper()
-	reader, err := r.bus.Port("pages") // a reader of findings/items in wiring.yaml
+	reader, err := r.bus.Port("pages") // a reader of findings/items in the wiring
 	if err != nil {
 		r.t.Fatal(err)
 	}

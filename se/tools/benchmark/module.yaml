@@ -40,3 +40,19 @@ help:
     kind: term
     text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
     see: [benchmark run, benchmark history]
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Benchmark"
+note: "a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository"
+io: []
+ports:
+  advice: {port: out answer, name: benchmark/advice}
+  release: {port: in state, name: release/status}
+  run: {port: answer request answer, name: benchmark/run}
+  history: {port: answer request answer, name: benchmark/history}
+  start: {port: call request session, name: session/start}
+  read-log: {port: call request log, name: log/read}
+  query: {port: call request item, name: items/query}
+  put: {port: call request item, name: items/put}
+  log: {port: call log answer, name: log/append}

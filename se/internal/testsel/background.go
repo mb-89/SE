@@ -24,7 +24,7 @@ import (
 	"se/internal/settings"
 )
 
-// The settings of background runs (manifest of Checks) and the names the element reads (wiring.yaml: checks.clock,
+// The settings of background runs (manifest of Checks) and the names the element reads (the wiring: checks.clock,
 // checks.settings).
 const (
 	BackgroundKey = "tests.background"

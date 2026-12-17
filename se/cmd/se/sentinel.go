@@ -16,7 +16,7 @@ func sentinel() hub.Part {
 	}
 }
 
-// startSentinel starts the sentinel on the bus h of the workspace at top, as the instance of wiring.yaml, and
+// startSentinel starts the sentinel on the bus h of the workspace at top, as the module of the wiring, and
 // gives its stop. A sentinel that cannot start leaves guard/check with no responder: each call passes (DEC-U84).
 func startSentinel(top string, h sio.Hub) func() {
 	p, err := h.Port(guard.Instance)

@@ -1,0 +1,17 @@
+# The manifest of the element Items (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: items
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Items"
+io: ["project-files"]
+outside:
+  project-files: {what: "the files of the project's working tree, except se.yaml"}
+ports:
+  changed: {port: out item, name: items/changed}
+  findings: {port: out finding, name: findings/items}
+  get: {port: answer request item, name: items/get}
+  query: {port: answer request item, name: items/query}
+  put: {port: answer request item, name: items/put}
+  vc-read: {port: call request item, name: vc/read}
+  log: {port: call log answer, name: log/append}

@@ -81,3 +81,16 @@ commands:
       - name: out
         type: text
         help: the page to write; without it, the home's path with .html
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Documents"
+note: "the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)"
+io: ["se-documents"]
+outside:
+  se-documents: {what: "the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)"}
+ports:
+  create: {port: answer request answer, name: doc/create}
+  patch: {port: answer request answer, name: doc/patch}
+  get: {port: answer request answer, name: doc/get}
+  render: {port: answer request answer, name: doc/render}

@@ -16,7 +16,7 @@ import (
 	"se/internal/templates"
 )
 
-// The standard names of the instance help (wiring.yaml).
+// The standard names of the instance help (the wiring).
 const (
 	Name          = "help/ask"
 	ManifestsName = "registry/manifests"

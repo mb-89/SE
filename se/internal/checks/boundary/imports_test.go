@@ -194,14 +194,14 @@ func TestBrokenFileIsAnError(t *testing.T) {
 	}
 }
 
-// I-5, B5: each door folder leads to outside things of ports.yaml, and each outside thing has its door or the
+// I-5, B5: each door folder leads to outside things of the modules (module.yaml), and each outside thing has its door or the
 // reason it has none.
 func TestEachDoorHasAnOutsideThing(t *testing.T) {
 	ports := "outside:\n  clock: {what: c}\n  vcs: {what: g}\n"
 	good := map[string]string{
-		"internal/hub/contracts/ports.yaml": ports,
-		"internal/io/clock/c.go":            "package clock\n",
-		"internal/io/vcs/g.go":              "package vcs\n",
+		"internal/clock/module.yaml": ports,
+		"internal/io/clock/c.go":     "package clock\n",
+		"internal/io/vcs/g.go":       "package vcs\n",
 	}
 	table := map[string][]string{"clock": {"clock"}, "vcs": {"vcs"}}
 	fs, err := doors(tree(good), table, nil)
@@ -215,11 +215,11 @@ func TestEachDoorHasAnOutsideThing(t *testing.T) {
 		noDoor map[string]string
 		want   string
 	}{
-		"door with no row":        {map[string]string{"internal/io/watch/w.go": "package watch\n"}, table, nil, "internal/io/watch"},
-		"row with no door":        {nil, map[string][]string{"clock": {"clock"}, "vcs": {"vcs"}, "gone": {"vcs"}}, nil, "gone"},
-		"thing not in ports.yaml": {nil, map[string][]string{"clock": {"clock", "moon"}, "vcs": {"vcs"}}, nil, "moon"},
-		"thing with no door":      {nil, map[string][]string{"clock": {"clock"}, "vcs": {"clock"}}, nil, "vcs has no door"},
-		"no door, but no ports":   {nil, table, map[string]string{"moon": "why"}, "moon"},
+		"door with no row":      {map[string]string{"internal/io/watch/w.go": "package watch\n"}, table, nil, "internal/io/watch"},
+		"row with no door":      {nil, map[string][]string{"clock": {"clock"}, "vcs": {"vcs"}, "gone": {"vcs"}}, nil, "gone"},
+		"thing no module names": {nil, map[string][]string{"clock": {"clock", "moon"}, "vcs": {"vcs"}}, nil, "moon"},
+		"thing with no door":    {nil, map[string][]string{"clock": {"clock"}, "vcs": {"clock"}}, nil, "vcs has no door"},
+		"no door, but no ports": {nil, table, map[string]string{"moon": "why"}, "moon"},
 	} {
 		files := map[string]string{}
 		for k, v := range good {

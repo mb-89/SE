@@ -12,7 +12,7 @@ import (
 // The reader of install/record, restored for PS3.1: guard/check calls FromInstall (cleanup1 had removed it while
 // no production code called it).
 
-// instance is the instance of wiring.yaml that holds the guard rules.
+// instance is the module of the wiring that holds the guard rules.
 const instance = "process"
 
 // C1, install/record: no writer answers; the reader gets the default, not provided, and does not fail.

@@ -260,10 +260,8 @@ func shellExamples(t *testing.T) []example {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_ = names
+	w := c.Wiring
 	var out []example
 	for req, r := range doc.Requests {
 		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
@@ -526,5 +524,18 @@ func TestNoToolUndo(t *testing.T) {
 	_, out, _ := run(l, "tool", "-h")
 	if strings.Contains(out, "undo") || strings.Contains(out, "jj") {
 		t.Errorf("se tool -h names undo or jj: %q", out)
+	}
+}
+
+// MOD1.2 (the card): a refused start shows every error of the wiring, one refusal line each, with its ID.
+func TestRefusedStartShowsEveryError(t *testing.T) {
+	err := &resolve.Refused{Errors: []*msg.Refusal{
+		{ID: resolve.IDWriterTwo, Cause: "work/state: two writers", Expectation: "one writer", Remedy: "remove one"},
+		{ID: resolve.IDNameMissing, Cause: "release/status: no writer", Expectation: "one writer", Remedy: "add one"},
+	}}
+	got := strings.Split(cli.RefusedLine(err), "\n")
+	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+resolve.IDWriterTwo+": work/state") ||
+		!strings.HasPrefix(got[1], "se: refused: "+resolve.IDNameMissing+": release/status") {
+		t.Errorf("the refusal lines: %q", got)
 	}
 }

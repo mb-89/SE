@@ -2,6 +2,168 @@
 # go test ./internal/resolve -update; do not edit it by hand.
 - body: ""
   fields:
+    commands: []
+    element: agent
+    help: []
+    io:
+      - harness
+    note: the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element
+    outside:
+      harness:
+        what: 'the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools'
+    parameters: []
+    ports:
+      accept:
+        name:
+          - retro/accept
+        port: call request answer
+      advice:
+        name:
+          - benchmark/advice
+        port: in answer
+      ask:
+        name:
+          - person/ask
+        port: answer request answer
+      benchmark:
+        name:
+          - benchmark/run
+        port: call request answer
+      cfg-get:
+        name:
+          - cfg/get
+        port: call request settings
+      cfg-set:
+        name:
+          - cfg/set
+        port: call request settings
+      cockpit:
+        name:
+          - pages/open
+        port: call request answer
+      doc-create:
+        name:
+          - doc/create
+        port: call request answer
+      doc-get:
+        name:
+          - doc/get
+        port: call request answer
+      doc-patch:
+        name:
+          - doc/patch
+        port: call request answer
+      doc-render:
+        name:
+          - doc/render
+        port: call request answer
+      events:
+        name:
+          - session/events
+        port: out session
+      findings:
+        name:
+          - findings/*
+        port: in finding
+      guard:
+        name:
+          - guard/check
+        port: call action verdict
+      help:
+        name:
+          - help/ask
+        port: call request answer
+      history:
+        name:
+          - benchmark/history
+        port: call request answer
+      install:
+        name:
+          - install/record
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      manifests:
+        name:
+          - registry/manifests
+        port: in item
+      new:
+        name:
+          - project/new
+        port: call request answer
+      next:
+        name:
+          - next/get
+        port: call request answer
+      note:
+        name:
+          - notes/add
+        port: call request answer
+      notes:
+        name:
+          - notes/open
+        port: in note
+      notes-artifact:
+        name:
+          - notes/artifact
+        port: answer note note
+      notes-list:
+        name:
+          - notes/list
+        port: call request note
+      publish:
+        name:
+          - plan/publish
+        port: call request answer
+      push:
+        name:
+          - push/package
+        port: call request verdict
+      release:
+        name:
+          - release/status
+        port: in state
+      release-start:
+        name:
+          - release/start
+        port: call request answer
+      retro:
+        name:
+          - retro/run
+        port: call request answer
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      snapshot:
+        name:
+          - pages/snapshot
+        port: call request answer
+      start:
+        name:
+          - session/start
+        port: answer request session
+      status:
+        name:
+          - work/state
+        port: in state
+      step:
+        name:
+          - steps/resolved
+        port: in step
+    proof:
+      - typed command
+    sentinel: []
+    title: Agent binding
+  hash: 0dbd251180e0
+  path: se/internal/agent/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
     commands:
       - help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
         name: release
@@ -129,6 +291,12 @@
           - release
         text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
         topic: prose.vale
+    io:
+      - editor
+    note: the language server is the one I/O module of Checks; the rest of Checks is pure
+    outside:
+      editor:
+        what: the editor, through SE's language server (8b)
     parameters:
       - default: error
         help: the level of the finding that a requirement has no example (an input and the output you expect)
@@ -252,6 +420,75 @@
         help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
         type: int
+    ports:
+      clock:
+        name:
+          - clock/minute
+        port: in state
+      confirm:
+        name:
+          - release/confirm
+        port: answer request verdict
+      findings:
+        name:
+          - findings/checks
+        port: out finding
+      guard:
+        name:
+          - guard/check
+        port: call action verdict
+      items:
+        name:
+          - items/changed
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      phase:
+        name:
+          - release/status
+        port: in state
+      query:
+        name:
+          - items/query
+        port: call request item
+      release:
+        name:
+          - release/status
+        port: out state
+      results:
+        name:
+          - results/tests
+        port: out result
+      run:
+        name:
+          - programs/run
+        port: call request answer
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      start:
+        name:
+          - release/start
+        port: answer request answer
+      trace:
+        name:
+          - trace/current
+        port: out trace
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+      vc-write:
+        name:
+          - vc/write
+        port: call request answer
+      verdict:
+        name:
+          - checks/verdict
+        port: answer request verdict
     sentinel:
       - expectation: each requirement has an example before a push
         help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -271,7 +508,8 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
-  hash: f417791eb161
+    title: Checks
+  hash: 4a586114267f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -302,9 +540,106 @@
           - tool call-listener start
         text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
         topic: side tool
+    io:
+      - terminal
+    note: the se command line, generated from the manifests (RG1); its y/N prompt is one proof of a person (F64)
+    outside:
+      terminal:
+        what: 'the terminal: arguments, output, exit code, the y/N prompt'
     parameters: []
+    ports:
+      advice:
+        name:
+          - benchmark/advice
+        port: in answer
+      benchmark:
+        name:
+          - benchmark/run
+        port: call request answer
+      cfg-get:
+        name:
+          - cfg/get
+        port: call request settings
+      cfg-set:
+        name:
+          - cfg/set
+        port: call request settings
+      cockpit:
+        name:
+          - pages/open
+        port: call request answer
+      confirm:
+        name:
+          - release/confirm
+        port: call request verdict
+      doc-create:
+        name:
+          - doc/create
+        port: call request answer
+      doc-get:
+        name:
+          - doc/get
+        port: call request answer
+      doc-patch:
+        name:
+          - doc/patch
+        port: call request answer
+      doc-render:
+        name:
+          - doc/render
+        port: call request answer
+      guard:
+        name:
+          - guard/check
+        port: call action verdict
+      help:
+        name:
+          - help/ask
+        port: call request answer
+      history:
+        name:
+          - benchmark/history
+        port: call request answer
+      manifests:
+        name:
+          - registry/manifests
+        port: in item
+      new:
+        name:
+          - project/new
+        port: call request answer
+      next:
+        name:
+          - next/get
+        port: call request answer
+      note:
+        name:
+          - notes/add
+        port: call request answer
+      release:
+        name:
+          - release/status
+        port: in state
+      release-start:
+        name:
+          - release/start
+        port: call request answer
+      snapshot:
+        name:
+          - pages/snapshot
+        port: call request answer
+      status:
+        name:
+          - work/state
+        port: in state
+        relies:
+          - values
+    proof:
+      - shell prompt
+      - typed command
     sentinel: []
-  hash: 9060f3e18ea9
+    title: Command line
+  hash: e1c77ad90db9
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -332,9 +667,191 @@
         text: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         topic: help
     parameters: []
+    ports:
+      ask:
+        name:
+          - help/ask
+        port: answer request answer
+      manifests:
+        name:
+          - registry/manifests
+        port: in item
+      query:
+        name:
+          - items/query
+        port: call request item
+      settings:
+        name:
+          - settings/effective
+        port: in settings
     sentinel: []
-  hash: 545e1534de5a
+    title: Help
+  hash: 649b7d5f8a22
   path: se/internal/help/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: hub
+    help: []
+    io:
+      - local-door
+    note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
+    outside:
+      local-door:
+        what: the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)
+    parameters: []
+    ports:
+      findings:
+        name:
+          - findings/hub
+        port: out finding
+    sentinel: []
+    title: Hub
+  hash: fbd62d63ffab
+  path: se/internal/hub/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: install
+    help: []
+    io:
+      - installation
+    note: RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start
+    outside:
+      installation:
+        readers:
+          - process
+        what: 'the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME'
+    parameters: []
+    ports:
+      findings:
+        name:
+          - findings/install
+        port: out finding
+      record:
+        name:
+          - install/record
+        port: out item
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+    sentinel: []
+    title: Installation
+  hash: 1aee96ec6a72
+  path: se/internal/install/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: clock
+    help: []
+    io:
+      - clock
+    outside:
+      clock:
+        what: the system clock
+    parameters: []
+    ports:
+      minute:
+        name:
+          - clock/minute
+        port: out state
+    sentinel: []
+    title: Clock
+  hash: 5f72ce4bee3a
+  path: se/internal/io/clock/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: programs
+    help: []
+    io:
+      - go
+      - vale
+      - git-cliff
+      - jj
+    outside:
+      git-cliff:
+        what: git-cliff, the release notes
+      go:
+        what: 'the Go tool: tests, builds'
+      jj:
+        what: jj, for Undo (a side tool outside the hub, DEC-U32)
+      vale:
+        what: Vale, the prose checker
+    parameters: []
+    ports:
+      log:
+        name:
+          - log/append
+        port: call log answer
+      run:
+        name:
+          - programs/run
+        port: answer request answer
+    sentinel: []
+    title: Programs
+  hash: ebebfe591814
+  path: se/internal/io/programs/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: items
+    help: []
+    io:
+      - project-files
+    outside:
+      project-files:
+        what: the files of the project's working tree, except se.yaml
+    parameters: []
+    ports:
+      changed:
+        name:
+          - items/changed
+        port: out item
+      findings:
+        name:
+          - findings/items
+        port: out finding
+      get:
+        name:
+          - items/get
+        port: answer request item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      put:
+        name:
+          - items/put
+        port: answer request item
+      query:
+        name:
+          - items/query
+        port: answer request item
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+    sentinel: []
+    title: Items
+  hash: fe43c6b25f15
+  path: se/internal/items/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -390,9 +907,106 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
+    ports:
+      accept:
+        name:
+          - retro/accept
+        port: answer request answer
+      add:
+        name:
+          - notes/add
+        port: answer request answer
+      ask:
+        name:
+          - person/ask
+        port: call request answer
+      collect:
+        name:
+          - notes/collect
+        port: answer request answer
+      issues:
+        name:
+          - host/issues
+        port: call request item
+      list:
+        name:
+          - notes/list
+        port: answer request note
+      log:
+        name:
+          - log/append
+        port: call log answer
+      notes:
+        name:
+          - notes/open
+        port: out note
+      put:
+        name:
+          - items/put
+        port: call request item
+      read-log:
+        name:
+          - log/read
+        port: call request log
+      retro:
+        name:
+          - retro/run
+        port: answer request answer
+      run:
+        name:
+          - programs/run
+        port: call request answer
+      sessions:
+        name:
+          - session/events
+        port: in session
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      store-best:
+        name:
+          - notes/artifact
+        port: call note note
+      store-local:
+        name:
+          - notes/local
+        port: call note note
     sentinel: []
-  hash: cca1168c1b5e
+    title: Learn
+  hash: 43ac38f4e2c8
   path: se/internal/learn/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: log
+    help: []
+    io:
+      - state-folder
+    outside:
+      state-folder:
+        what: 'the user''s state folder: logs and local notes, outside the repository'
+    parameters: []
+    ports:
+      append:
+        name:
+          - log/append
+        port: answer log answer
+      notes-local:
+        name:
+          - notes/local
+        port: answer note note
+      read:
+        name:
+          - log/read
+        port: answer request log
+    sentinel: []
+    title: Log
+  hash: f8aaef90b91e
+  path: se/internal/log/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -437,9 +1051,152 @@
           - cockpit
         text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
         topic: cockpit
+    io:
+      - obs
+      - browser
+    outside:
+      browser:
+        what: the browser and its File System Access
+      obs:
+        what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
+    ports:
+      accept:
+        name:
+          - retro/accept
+        port: call request answer
+      advice:
+        name:
+          - benchmark/advice
+        port: in answer
+      backlog:
+        name:
+          - work/backlog
+        port: call request verdict
+      bless:
+        name:
+          - work/bless
+        port: call request verdict
+      cfg-get:
+        name:
+          - cfg/get
+        port: call request settings
+      cfg-set:
+        name:
+          - cfg/set
+        port: call request settings
+      confirm:
+        name:
+          - release/confirm
+        port: call request verdict
+      findings:
+        name:
+          - findings/*
+        port: in finding
+        relies:
+          - rule
+          - severity
+          - cause
+          - expectation
+          - remedy
+          - link
+      gates:
+        name:
+          - steps/gates
+        port: in step
+      get:
+        name:
+          - items/get
+        port: call request item
+      items:
+        name:
+          - items/changed
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      note:
+        name:
+          - notes/add
+        port: call request answer
+      notes:
+        name:
+          - notes/open
+        port: in note
+      notes-list:
+        name:
+          - notes/list
+        port: call request note
+      open:
+        name:
+          - pages/open
+        port: answer request answer
+      packages:
+        name:
+          - work/packages
+        port: in package
+      plan:
+        name:
+          - plan/schedule
+        port: in package
+      plan-bless:
+        name:
+          - plan/bless
+        port: call request verdict
+      put:
+        name:
+          - items/put
+        port: call request item
+      query:
+        name:
+          - items/query
+        port: call request item
+      release:
+        name:
+          - release/status
+        port: in state
+      results:
+        name:
+          - results/tests
+        port: in result
+      send-back:
+        name:
+          - work/send-back
+        port: call request answer
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      snapshot:
+        name:
+          - pages/snapshot
+        port: answer request answer
+      status:
+        name:
+          - work/state
+        port: in state
+      step:
+        name:
+          - steps/resolved
+        port: in step
+      trace:
+        name:
+          - trace/current
+        port: in trace
+      unbacklog:
+        name:
+          - work/unbacklog
+        port: call request answer
+      verdict:
+        name:
+          - gate/verdict
+        port: call request verdict
+    proof:
+      - page button
     sentinel: []
-  hash: 6252b1c31048
+    title: Pages
+  hash: ff9e1f896b72
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -516,7 +1273,78 @@
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
+    io:
+      - installation read-only
     parameters: []
+    ports:
+      checks:
+        name:
+          - checks/verdict
+        port: call request verdict
+      collect:
+        name:
+          - notes/collect
+        port: call request answer
+      findings:
+        name:
+          - findings/process
+        port: out finding
+      gates:
+        name:
+          - steps/gates
+        port: out step
+      guard:
+        name:
+          - guard/check
+        port: answer action verdict
+      install:
+        name:
+          - install/record
+        port: in item
+      items:
+        name:
+          - items/changed
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      manifests:
+        name:
+          - registry/manifests
+        port: out item
+      new:
+        name:
+          - project/new
+        port: answer request answer
+      notes:
+        name:
+          - notes/open
+        port: in note
+      put:
+        name:
+          - items/put
+        port: call request item
+      query:
+        name:
+          - items/query
+        port: call request item
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      steps:
+        name:
+          - steps/resolved
+        port: out step
+      vc-write:
+        name:
+          - vc/write
+        port: call request answer
+      verdict:
+        name:
+          - gate/verdict
+        port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
         help: A force push is refused so that no worker loses another's work.
@@ -600,7 +1428,8 @@
         match: []
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-  hash: 2352449da778
+    title: Process steps
+  hash: 7f0ee0b4acc5
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -705,9 +1534,33 @@
       - kind: command
         text: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
         topic: doc render
+    io:
+      - se-documents
+    note: the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)
+    outside:
+      se-documents:
+        what: 'the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)'
     parameters: []
+    ports:
+      create:
+        name:
+          - doc/create
+        port: answer request answer
+      get:
+        name:
+          - doc/get
+        port: answer request answer
+      patch:
+        name:
+          - doc/patch
+        port: answer request answer
+      render:
+        name:
+          - doc/render
+        port: answer request answer
     sentinel: []
-  hash: 3ab26dba3e5a
+    title: Documents
+  hash: 9d75eec5b226
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -787,6 +1640,11 @@
           - cfg set
         text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
         topic: component
+    io:
+      - se-yaml
+    outside:
+      se-yaml:
+        what: se.yaml at the top of the project (DEC-U13)
     parameters:
       - default: "on"
         help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
@@ -795,9 +1653,75 @@
         values:
           - "on"
           - "off"
+    ports:
+      effective:
+        name:
+          - settings/effective
+        port: out settings
+      get:
+        name:
+          - cfg/get
+        port: answer request settings
+      guard:
+        name:
+          - guard/check
+        port: call action verdict
+      install:
+        name:
+          - install/record
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      manifests:
+        name:
+          - registry/manifests
+        port: in item
+      set:
+        name:
+          - cfg/set
+        port: answer request settings
     sentinel: []
-  hash: c69d43dce2e7
+    title: Settings
+  hash: 5873586b47d0
   path: se/internal/settings/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
+    element: vc
+    help: []
+    io:
+      - vcs
+      - forge
+    outside:
+      vcs:
+        what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'
+    parameters: []
+    ports:
+      issues:
+        name:
+          - host/issues
+        port: answer request item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      read:
+        name:
+          - vc/read
+        port: answer request item
+      write:
+        name:
+          - vc/write
+        port: answer request answer
+    sentinel: []
+    title: Version control
+  hash: f201068ced71
+  path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -877,6 +1801,11 @@
           - status
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
+    io:
+      - forge
+    outside:
+      forge:
+        what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'
     parameters:
       - default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
@@ -890,8 +1819,134 @@
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
+    ports:
+      backlog:
+        name:
+          - work/backlog
+        port: answer request verdict
+      bless:
+        name:
+          - work/bless
+        port: answer request verdict
+      clock:
+        name:
+          - clock/minute
+        port: in state
+      collect:
+        name:
+          - notes/collect
+        port: call request answer
+      findings:
+        name:
+          - findings/*
+        port: in finding
+      gates:
+        name:
+          - steps/gates
+        port: in step
+      guard:
+        name:
+          - guard/check
+        port: call action verdict
+      issues:
+        name:
+          - host/issues
+        port: call request item
+      items:
+        name:
+          - items/changed
+        port: in item
+      log:
+        name:
+          - log/append
+        port: call log answer
+      next:
+        name:
+          - next/get
+        port: answer request answer
+      notes:
+        name:
+          - notes/open
+        port: in note
+      packages:
+        name:
+          - work/packages
+        port: out package
+      plan:
+        name:
+          - plan/schedule
+        port: out package
+      plan-bless:
+        name:
+          - plan/bless
+        port: answer request verdict
+      publish:
+        name:
+          - plan/publish
+        port: answer request answer
+      push:
+        name:
+          - push/package
+        port: answer request verdict
+      query:
+        name:
+          - items/query
+        port: call request item
+      queue:
+        name:
+          - work/packages
+        port: in package
+      results:
+        name:
+          - results/tests
+        port: in result
+      send-back:
+        name:
+          - work/send-back
+        port: answer request answer
+      sessions:
+        name:
+          - session/events
+        port: in session
+      settings:
+        name:
+          - settings/effective
+        port: in settings
+      start:
+        name:
+          - session/start
+        port: call request session
+      status:
+        name:
+          - work/state
+        port: out state
+      steps:
+        name:
+          - steps/resolved
+        port: in step
+      trace:
+        name:
+          - trace/current
+        port: in trace
+      unbacklog:
+        name:
+          - work/unbacklog
+        port: answer request answer
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+      vc-write:
+        name:
+          - vc/write
+        port: call request answer
+      verdict:
+        name:
+          - checks/verdict
+        port: call request verdict
     sentinel: []
-  hash: 0d914ebc8817
+    title: Work queue
+  hash: cfe9d398159b
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
@@ -949,9 +2004,48 @@
           - benchmark history
         text: The benchmark runs a fixed set of tasks with SE and records the cost and the result of each run, so that a release of SE can be compared with the one before.
         topic: benchmark
+    note: a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository
     parameters: []
+    ports:
+      advice:
+        name:
+          - benchmark/advice
+        port: out answer
+      history:
+        name:
+          - benchmark/history
+        port: answer request answer
+      log:
+        name:
+          - log/append
+        port: call log answer
+      put:
+        name:
+          - items/put
+        port: call request item
+      query:
+        name:
+          - items/query
+        port: call request item
+      read-log:
+        name:
+          - log/read
+        port: call request log
+      release:
+        name:
+          - release/status
+        port: in state
+      run:
+        name:
+          - benchmark/run
+        port: answer request answer
+      start:
+        name:
+          - session/start
+        port: call request session
     sentinel: []
-  hash: c7625c5f96f8
+    title: Benchmark
+  hash: e02a0a60283a
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

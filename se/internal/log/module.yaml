@@ -1,0 +1,13 @@
+# The manifest of the element Log (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: log
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Log"
+io: ["state-folder"]
+outside:
+  state-folder: {what: "the user's state folder: logs and local notes, outside the repository"}
+ports:
+  append: {port: answer log answer, name: log/append}
+  read: {port: answer request log, name: log/read}
+  notes-local: {port: answer note note, name: notes/local}
