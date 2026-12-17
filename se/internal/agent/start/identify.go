@@ -1,10 +1,10 @@
-// Package start is what SE does when a session starts (AB1.3). Identify at start (F1.b): SE's status bar is the
-// identification. Where the bar cannot show, the first message names SE, its version, help and its documentation.
+// Package start is what SE does when a session starts (AB1.3). Identify at start (F1.b): SE's status band (AB5)
+// is the identification. Where the bar cannot show, the first message names SE, its version, help and its documentation.
 package start
 
 import (
 	"encoding/json"
-	"path"
+	"slices"
 	"strings"
 )
 
@@ -20,57 +20,56 @@ type Identity struct{ Line, Notice, Context string }
 // noticeMax is the most characters of the notice (T7).
 const noticeMax = 120
 
-// terminal is the value of CLAUDE_CODE_ENTRYPOINT for Claude Code's interactive terminal: the only surface that
-// draws a statusLine. Every other value (remote, sdk-*, claude-vscode, claude-desktop, none) has no row SE fills.
-const terminal = "cli"
+// surfaces are the values of CLAUDE_CODE_ENTRYPOINT whose interface draws a plugin's band above the prompt (AB5,
+// AB5.3): the terminal, a cloud session in the Claude app, VS Code and the desktop app. A headless run (sdk-*),
+// an empty value and a value SE does not know draw nothing.
+func surfaces() []string { return []string{"cli", "remote", "claude-vscode", "claude-desktop"} }
 
-// BarShows says whether SE's status bar shows in the session of the dialect under env (I9): the dialect is claude,
-// the entry point is the terminal, and the statusLine in force is a command whose program is se. In force: the
-// first of the project's .claude/settings.local.json, .claude/settings.json and the user's settings.json (in
-// CLAUDE_CONFIG_DIR, else ~/.claude) that has a statusLine. A file that cannot be read or parsed counts as none.
+// The plugin that draws the band (AB5): its name, and its module in hooks/, which AB1.1's install writes to the
+// skills folder of Claude Code's config folder.
+const (
+	plugin = "se"
+	module = "./register.tsx"
+)
+
+// BarShows says whether SE's status band shows in the session of the dialect under env (MS1.3): the dialect is
+// claude, the entry point is a surface that draws the band, and the plugin se with the band's module is in the
+// skills folder of the config folder (CLAUDE_CONFIG_DIR, else ~/.claude), where Claude Code loads it at user
+// scope. A file that is missing or cannot be parsed counts as no band: a missing identity is worse than a
+// repeated one.
 func BarShows(dialect string, env map[string]string, fs Reader) bool {
-	if dialect != "claude" || env["CLAUDE_CODE_ENTRYPOINT"] != terminal {
+	if dialect != "claude" || !slices.Contains(surfaces(), env["CLAUDE_CODE_ENTRYPOINT"]) {
 		return false
 	}
-	for _, p := range settings(env) {
-		b, err := fs.Read(p)
-		if err != nil {
-			continue
-		}
-		var s struct {
-			Line *struct {
-				Type    string `json:"type"`
-				Command string `json:"command"`
-			} `json:"statusLine"`
-		}
-		if json.Unmarshal(b, &s) != nil || s.Line == nil {
-			continue
-		}
-		return s.Line.Type == "command" && program(s.Line.Command) == "se"
+	dir := config(env) + "/skills/" + plugin + "/"
+	var manifest struct {
+		Name string `json:"name"`
 	}
-	return false
+	if b, err := fs.Read(dir + ".claude-plugin/plugin.json"); err != nil || json.Unmarshal(b, &manifest) != nil ||
+		manifest.Name != plugin {
+		return false
+	}
+	var hooks struct {
+		Modules []string `json:"modules"`
+	}
+	if b, err := fs.Read(dir + "hooks/hooks.json"); err != nil || json.Unmarshal(b, &hooks) != nil ||
+		!slices.Contains(hooks.Modules, module) {
+		return false
+	}
+	_, err := fs.Read(dir + "hooks/" + strings.TrimPrefix(module, "./"))
+	return err == nil
 }
 
-// settings gives the Claude Code settings files in their order of precedence, the highest first.
-func settings(env map[string]string) []string {
-	cfg := env["CLAUDE_CONFIG_DIR"]
-	if cfg == "" {
-		h := env["HOME"]
-		if h == "" {
-			h = env["USERPROFILE"]
-		}
-		cfg = h + "/.claude"
+// config gives Claude Code's config folder: CLAUDE_CONFIG_DIR, else .claude in the home folder.
+func config(env map[string]string) string {
+	if d := env["CLAUDE_CONFIG_DIR"]; d != "" {
+		return strings.TrimRight(d, "/\\")
 	}
-	return []string{".claude/settings.local.json", ".claude/settings.json", strings.TrimRight(cfg, "/\\") + "/settings.json"}
-}
-
-// program gives the base name of the program a command runs, without .exe.
-func program(cmd string) string {
-	f := strings.Fields(strings.ReplaceAll(cmd, "\\", "/"))
-	if len(f) == 0 {
-		return ""
+	h := env["HOME"]
+	if h == "" {
+		h = env["USERPROFILE"]
 	}
-	return strings.TrimSuffix(path.Base(strings.Trim(f[0], `"'`)), ".exe")
+	return h + "/.claude"
 }
 
 // Identify gives SE's identity (I2, I3): SE's version, help, and the README of the installed folder when it is

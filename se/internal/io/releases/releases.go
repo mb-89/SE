@@ -45,6 +45,7 @@ func (Real) Program(name string) ([]byte, error) {
 type Fake struct {
 	Releases []string            // SE releases
 	Packages map[string][]string // package versions
+	Build    string              // a mark in the programs' bytes: another build of the same release
 }
 
 // NewFake gives the fake with what a test names; nil keeps the defaults.
@@ -64,7 +65,7 @@ func (f *Fake) SE() ([]string, error) { return f.Releases, nil }
 
 // Program gives a stub of the program.
 func (f *Fake) Program(name string) ([]byte, error) {
-	return []byte("#!/bin/sh\n# the " + name + " program (fake)\n"), nil
+	return []byte("#!/bin/sh\n# the " + name + " program (fake)" + f.Build + "\n"), nil
 }
 
 // Package gives the newest version on offer: the one each SE release requires.

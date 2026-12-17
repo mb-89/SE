@@ -19,6 +19,25 @@ const (
 	seLine  = `{"statusLine":{"type":"command","command":"/h/.se/bin/se status --bar"}}`
 )
 
+// band gives the files of SE's plugin with the band's module in the config folder cfg (MS1.3 B2), as AB1.1's
+// install writes them. Each change is applied over them: a path with "" removes that file.
+func band(cfg string, change map[string]string) map[string]string {
+	dir := cfg + "/skills/se/"
+	out := map[string]string{
+		dir + ".claude-plugin/plugin.json": `{"name":"se","version":"7.2.0","types":"./types/index.d.ts"}`,
+		dir + "hooks/hooks.json":           `{"hooks":{"SessionStart":[]},"modules":["./register.tsx"]}`,
+		dir + "hooks/register.tsx":         "export default function register() {}\n",
+	}
+	for p, s := range change {
+		if s == "" {
+			delete(out, dir+p)
+			continue
+		}
+		out[dir+p] = s
+	}
+	return out
+}
+
 // world gives a fake files port with the README of the installed SE and the settings files given (path: text).
 func world(t *testing.T, withReadme bool, settings map[string]string) *files.Fake {
 	t.Helper()
@@ -41,42 +60,43 @@ func term() map[string]string {
 	return map[string]string{"HOME": home, "CLAUDE_CODE_ENTRYPOINT": "cli"}
 }
 
-// T10: the bar shows only where I9 says.
+// T10 (MS1.3 B1 to B3): the bar shows where the plugin se with the band's module loads, on a surface that draws it.
 func TestWhenTheBarShows(t *testing.T) {
-	other := `{"statusLine":{"type":"command","command":"~/bin/my-line.sh"}}`
+	cfg := home + "/.claude"
+	on := band(cfg, nil)
 	for _, c := range []struct {
-		what     string
-		dialect  string
-		entry    string
-		settings map[string]string
-		env      map[string]string
-		want     bool
+		what    string
+		dialect string
+		entry   string
+		files   map[string]string
+		env     map[string]string
+		want    bool
 	}{
-		{"terminal with SE's status line", "claude", "cli", map[string]string{user: seLine}, nil, true},
-		{"se.exe on Windows", "claude", "cli", map[string]string{user: `{"statusLine":{"type":"command","command":"C:\\Users\\p\\.se\\bin\\se.exe status --bar"}}`}, nil, true},
-		{"cloud session in the app", "claude", "remote", map[string]string{user: seLine}, nil, false},
-		{"headless", "claude", "sdk-cli", map[string]string{user: seLine}, nil, false},
-		{"VS Code", "claude", "claude-vscode", map[string]string{user: seLine}, nil, false},
-		{"desktop app", "claude", "claude-desktop", map[string]string{user: seLine}, nil, false},
-		{"no entry point", "claude", "", map[string]string{user: seLine}, nil, false},
-		{"no status line", "claude", "cli", map[string]string{user: `{"hooks":{}}`}, nil, false},
-		{"no settings at all", "claude", "cli", nil, nil, false},
-		{"another program's status line", "claude", "cli", map[string]string{user: other}, nil, false},
-		{"a program named like se", "claude", "cli", map[string]string{user: `{"statusLine":{"type":"command","command":"/bin/sed -n 1p x"}}`}, nil, false},
-		{"project line over the user's", "claude", "cli", map[string]string{user: seLine, ".claude/settings.json": other}, nil, false},
-		{"project SE line over another user line", "claude", "cli", map[string]string{user: other, ".claude/settings.json": seLine}, nil, true},
-		{"local over project", "claude", "cli", map[string]string{".claude/settings.json": seLine, ".claude/settings.local.json": other}, nil, false},
-		{"a broken settings file counts as none", "claude", "cli", map[string]string{".claude/settings.local.json": `{"statusLine":`, user: seLine}, nil, true},
-		{"a broken file with the only line", "claude", "cli", map[string]string{user: `{"statusLine":{`}, nil, false},
-		{"CLAUDE_CONFIG_DIR", "claude", "cli", map[string]string{home + "/cfg/settings.json": seLine}, map[string]string{"CLAUDE_CONFIG_DIR": home + "/cfg"}, true},
-		{"CLAUDE_CONFIG_DIR hides ~/.claude", "claude", "cli", map[string]string{user: seLine}, map[string]string{"CLAUDE_CONFIG_DIR": home + "/cfg"}, false},
+		{"terminal with the band", "claude", "cli", on, nil, true},
+		{"cloud session in the app", "claude", "remote", on, nil, true},
+		{"VS Code", "claude", "claude-vscode", on, nil, true},
+		{"desktop app", "claude", "claude-desktop", on, nil, true},
+		{"headless", "claude", "sdk-cli", on, nil, false},
+		{"headless from TypeScript", "claude", "sdk-ts", on, nil, false},
+		{"no entry point", "claude", "", on, nil, false},
+		{"an entry point SE does not know", "claude", "claude-watch", on, nil, false},
+		{"no plugin", "claude", "cli", nil, nil, false},
+		{"the old status line only", "claude", "cli", map[string]string{user: seLine}, nil, false},
+		{"the plugin with no module", "claude", "cli", band(cfg, map[string]string{"hooks/hooks.json": `{"hooks":{}}`}), nil, false},
+		{"the module named but missing", "claude", "cli", band(cfg, map[string]string{"hooks/register.tsx": ""}), nil, false},
+		{"a broken hooks.json", "claude", "cli", band(cfg, map[string]string{"hooks/hooks.json": `{"modules":`}), nil, false},
+		{"no plugin.json", "claude", "cli", band(cfg, map[string]string{".claude-plugin/plugin.json": ""}), nil, false},
+		{"another plugin in the folder", "claude", "cli", band(cfg, map[string]string{".claude-plugin/plugin.json": `{"name":"se-try"}`}), nil, false},
+		{"a project copy only", "claude", "cli", band(".claude", nil), nil, false},
+		{"CLAUDE_CONFIG_DIR", "claude", "cli", band(home+"/cfg", nil), map[string]string{"CLAUDE_CONFIG_DIR": home + "/cfg/"}, true},
+		{"CLAUDE_CONFIG_DIR hides ~/.claude", "claude", "cli", on, map[string]string{"CLAUDE_CONFIG_DIR": home + "/cfg"}, false},
 	} {
 		env := term()
 		env["CLAUDE_CODE_ENTRYPOINT"] = c.entry
 		for k, v := range c.env {
 			env[k] = v
 		}
-		if got := BarShows(c.dialect, env, world(t, true, c.settings)); got != c.want {
+		if got := BarShows(c.dialect, env, world(t, true, c.files)); got != c.want {
 			t.Errorf("%s: BarShows = %v; want %v", c.what, got, c.want)
 		}
 	}
@@ -84,8 +104,8 @@ func TestWhenTheBarShows(t *testing.T) {
 
 // T6: Copilot has no status row SE can fill, whatever its settings say.
 func TestCopilotHasNoBar(t *testing.T) {
-	if BarShows("copilot", term(), world(t, true, map[string]string{user: seLine})) {
-		t.Error("BarShows(copilot) = true; want false: Copilot has no status row")
+	if BarShows("copilot", term(), world(t, true, band(home+"/.claude", nil))) {
+		t.Error("BarShows(copilot) = true; want false: Copilot has no status band")
 	}
 }
 
@@ -131,7 +151,7 @@ func TestNoticeIsOneLine(t *testing.T) {
 
 // T8: the bar check and the identity together run within 1 ms on the reference machine (I8).
 func TestIdentifyCost(t *testing.T) {
-	f := world(t, true, map[string]string{user: seLine})
+	f := world(t, true, band(home+"/.claude", nil))
 	env := term()
 	cost.AtMost(t, "bar check and identity", time.Millisecond, func() {
 		if !BarShows("claude", env, f) {

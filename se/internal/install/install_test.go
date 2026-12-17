@@ -360,3 +360,40 @@ func TestAgentFileNamesUndo(t *testing.T) {
 		}
 	}
 }
+
+// MS1.4 R1: another build of the installed release replaces SE's programs at the next install, so a branch of the
+// same version runs its own se and se-hook. The same build again writes nothing new.
+func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
+	x, _ := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	old, _ := x.Files.Read("/h/.se/bin/se")
+	x.Releases.(*releases.Fake).Build = " 2"
+	a, out := run(x, "", "install")
+	if a.Kind != cli.Done {
+		t.Fatalf("install of the new build: %+v", a)
+	}
+	for _, p := range []string{"bin/se", "bin/se-hook"} {
+		now, _ := x.Files.Read("/h/.se/" + p)
+		want, _ := x.Releases.Program(strings.TrimPrefix(p, "bin/"))
+		if string(now) != string(want) {
+			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This, now, want)
+		}
+	}
+	if string(old) == string(want(x)) {
+		t.Fatal("the test's two builds are the same")
+	}
+	if !strings.Contains(a.Result+out, "replaced") {
+		t.Errorf("answer %q, output %q; want a line that says SE's files were replaced", a.Result, out)
+	}
+	if a, out := run(x, "", "install"); a.Kind != cli.Done || strings.Contains(a.Result+out, "replaced") {
+		t.Errorf("the same build again: %+v, output %q; want done, nothing replaced", a, out)
+	}
+}
+
+// want gives the se program of x's release source.
+func want(x sio.IO) []byte {
+	b, _ := x.Releases.Program("se")
+	return b
+}
