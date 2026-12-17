@@ -39,6 +39,7 @@ or copy twice.
 | 1 | Initial version | Hand-written Go types kept; question to the person on generation. |
 | 2 | Changed after the person's note | Go types generated from CUE with `@go` attributes; receivers check with CUE; `contracts.json` kept only as the hook's `cue export`. |
 | 3 | Changed after the person's note | se-hook loads the full contracts through CUE like every program; every `contracts.json` goes; the hook's start cost is measured, with version 2 as the named fallback. |
+| 4 | Design implemented | Built as blessed: Go types generated, every program and the hook check with CUE, no `contracts.json` left; the hook measures 15 to 19 times its old cost. |
 
 ## Interfaces
 
@@ -117,3 +118,95 @@ port.
 Removed with their code (DEC-U52): `TestCheckRules`, `TestEncodeChecks`, `TestFieldsMatchContracts` and
 `TestVersionsMatchContracts` in `msg_test.go`; K-1 and K-5 carry their cases. `TestRoundTrip` and the version
 refusal tests stay, on the generated types.
+
+## Red
+
+Each test was run against the state before its code and failed for its reason:
+
+- K-1, first run of the CUE check against the golden table: `106 of 400 differ` (a missing list read as empty,
+  the verdict's fields hidden by its disjunction); then `48 of 400 differ`, then the 41 rows that CUE decides
+  otherwise (see the output).
+- K-5, with a stale generated file: `gen_test.go:54: se/internal/msg/cue_types_gen.go is not what contracts.cue
+  gives: run go generate ./internal/msg in se/`
+- K-6, with a changed copy: `gen_test.go:19: se/internal/msg/contracts.cue differs from
+  ch6/i2/contracts/contracts.cue: copy it again and run go generate ./internal/msg in se/`
+- K-8, with the bus check switched off: `route_test.go:558: an answer with an empty cause: <nil>`
+- R1, the hook's budget: `cost.go:212: 640,962,068 instructions; want at most 471,745,791 (50ms on the reference
+  machine)`. It stays red (C13).
+
+## Design output
+
+Outcome: a change to a message type or rule in `contracts.cue` holds for SE at once: SE's Go types come from
+it, and every SE program, the hook included, reads the full contracts through CUE, so nobody writes a type, rule
+or copy twice. **Reached.** The price is the hook's time: see the first point.
+
+### For the person
+
+- **The hook is too slow with CUE in it: about 125 ms per tool call, against 20 ms before and a budget of 50 ms.**
+  Wall time, median of 5, scaled to the reference machine (`SE_OVERHAUL=1`). In instructions (R1, `SE_REAL=1`):
+  0.64 to 0.82 billion per PreToolUse in four runs, against 43.5 million before (three runs), so 15 to 19 times.
+  Three more runs gave 4.4, 10.4 and 22 billion: the larger heap of CUE seems to make the Go runtime spin under
+  Valgrind. Nearly all of it is the compile of `contracts.cue` (678 million instructions, about 72 ms); one
+  check costs 0.9 million (0.1 ms).
+- **Your choice now:** keep CUE in the hook and raise its budget to about 150 ms, or take the fallback that you
+  saw as version 2: the hook reads a `cue export` and the daemon checks what the hook sends. R1 and the overhaul
+  test stay red until you choose; I did not change the budget.
+- **Done as blessed:** SE's 15 message types are generated from `contracts.cue` by `cue exp gengotypes`.
+  `types.go`, `check.go`, the field tests and both `contracts.json` copies are gone. Every bus checks each message
+  it receives with CUE, and the hook's bus does too. Names and defaults come from the compiled CUE.
+- **Same refusals:** 136 of the 139 refusals of today's Go rules come back word for word from CUE. Three change
+  words: `line` is `>0` in the contract (the Go rule said at least 0), and `templates` gets the general words for
+  a map of texts. 38 messages that the Go rules let pass are now refused: an empty optional text, a null optional
+  list, a missing regular field. Every refusal has an ID (DEC-U81), such as `msg.rule.text`.
+- **Decided alone:** a value is checked by its writer too, not only by its readers. A bad value would otherwise stay
+  on the hub and fail every read. This keeps `checks.Publish` as strict as before (DEC-U63).
+
+### What was built
+
+- `ch6/i2/contracts/contracts.cue`: `@go` attributes, package `msg`, the rules of `#Verdict` and `#Step` in
+  `#types`, `id?` on `#Refusal` (DEC-U81), and a short list that keeps the other definitions out of Go. `cue export`
+  gives the same JSON as before.
+- `se/internal/msg`: `contracts.cue` (the copy, embedded as `msg.ContractsCUE`), `cue_types_gen.go` (generated),
+  `message.go` (the marker interface `Message`, `StampOf`, `SetStamp`, `Reply`). `Encode` and `Decode` keep the
+  frame: type, version, unknown field, lists not null.
+- `se/internal/msg/contract`: `New`, `Compile`, `Check`, `Names`, `Defaults`, `Export`, and the rule IDs.
+- `se/internal/hub`: `Contracts{Checker, Ports, Wiring}`; `Embedded()` compiles and can fail; the bus checks each
+  ask, answer and read it decodes, and each value it writes. `fakehub.Contracts` and `fakehub.ContractsJSON` for
+  tests. `kit.Check` and `kit.Checker` replace the old `m.Check()` in tests; `kit.Sends` checks with CUE.
+- `se/go.mod`: `tool cuelang.org/go/cmd/cue`; `se/cue.mod/module.cue`. Generation: `go generate ./internal/msg`.
+- `tests/contracts`: reads `contracts.cue` and compiles it. `contracts63.py` no longer writes JSON; `cut64.py`,
+  `plan67.py` and `verify65.py` run `cue export` themselves.
+- Tests: K-1 to K-8 as planned (K-1 holds 400 rows, 177 of them refusals), the real wiring test moved to
+  `msg/contract`. `go test ./...`, `go vet ./...` and `gofmt -l .` in `se/` pass after the merge of the base.
+
+### Differences from the design input
+
+- **The writer of a value checks it too** (see "Decided alone"). Asks and answers are checked only by their
+  receiver.
+- **41 golden rows changed**, each with its reason in `testdata/refusals.json` (field `changed`). The design said
+  "word for word"; CUE is the rule now, so where it differs, CUE wins (DEC-U52).
+- **`Defaults` and `Export`** were added to the checker: the hub needs all defaults at once, and the contract
+  tests need the concrete view as JSON.
+- **The definitions that are not types** are kept out of Go by one line each at the end of `contracts.cue`
+  (`#Fixture: _ @go(-)`), not by an attribute in each of them.
+
+### Findings for later packages
+
+- **Test time:** each fake hub and each `kit.Sends` compiles the contracts (about 70 ms). The full suite takes
+  about 3 minutes here. A later package could pass one checker per test package.
+- **WE1.2's readiness check** (`vc/worktree/ready.go`) built findings and checked them with `m.Check()`. It now
+  relies on the bus to check them when they are published; a finding it returns directly is not checked.
+- **DEC-U57 dependency check:** the `cue` tool brings 14 indirect modules into `se/go.mod` (cobra, wazero and
+  others). They are used by generation only; the check must count a `tool` as a use.
+- **The hub-off suite under `SE_REAL=1`** fails on this machine because `obs-document` is not installed
+  (`pages/review`); not from this package.
+- **`cut64.py` and `plan67.py`** fail with `KeyError: 'SB1'` before and after this package; they are stale
+  chapter 6 scripts.
+
+### Time
+
+- Work: 95 min (design versions 1 to 3 with the generator probes, the golden tables, the checker, the port across
+  about 40 files, tests, this write-up).
+- Overhead: 30 min (reading in, two merges of the base, waiting for test runs, reports).
+- Lost: 20 min (two passes of the error mapping before the field-by-field method held; the nil checker of the
+  bus of OpenSE; the generator's need of a module root for its drift test; noisy hook counts measured again).
