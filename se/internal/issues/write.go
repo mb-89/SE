@@ -86,11 +86,17 @@ func stateLabels() []string {
 		outputBlessed, droppedLabel}
 }
 
-// outputBlessed is the state of a blessed design output (CP1.7). oldNames maps the old name of a state, which older
-// issues carry, to its name; it is the same state, for good (DEC-U88). SE never writes an old name.
+// outputBlessed is the state of a blessed design output (CP1.7).
 const outputBlessed = "se:output-blessed"
 
-var oldNames = map[string]string{"se:accepted": outputBlessed}
+// newName gives the name of a state label: an old name, which older issues carry, gives its new name. It is the
+// same state, for good (DEC-U88). SE never writes an old name.
+func newName(l string) string {
+	if l == "se:accepted" {
+		return outputBlessed
+	}
+	return l
+}
 
 // labelSet gives the labels IS1.1 makes sure of, with a colour and a description (D7).
 func labelSet(iter string) []Label {
@@ -262,9 +268,7 @@ func (x *run) write(do func() error) error {
 // state gives the state label of an issue, or "". An old name gives its new name.
 func state(i Issue) string {
 	for _, l := range i.Labels {
-		if n, ok := oldNames[l]; ok {
-			l = n
-		}
+		l = newName(l)
 		if slices.Contains(stateLabels(), l) {
 			return l
 		}

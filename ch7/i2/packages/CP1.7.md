@@ -184,7 +184,7 @@ Runs: `cd tools/cockpit && node test/run.cjs` prints "all passed"; `gofmt`, `go 
 - `tools/cockpit/check.cjs`, `README.md`: the usage and the steps say the new label and Bless.
 - `tools/cockpit/test/run.cjs`: T64, T65 and T66 are new; T4, T5, T17, T22, T24, T28, T29, T54, T57 and T62 use the
   new words.
-- `se/internal/issues/write.go`: `state()` reads the old name as `se:output-blessed`; `labelSet()` makes
+- `se/internal/issues/write.go`: `state()` reads the old name as `se:output-blessed` (`newName()`); `labelSet()` makes
   `se:output-blessed` ("Design output blessed (SE)"). New test `TestOutputBlessedTwoNames`.
 - `prelim/README.md`: the sections "Deviations you bless" and "What Bless means". The Go check
   `se/internal/checks/designoutput` was renamed the same way, then PS2.2 removed it in the base; the merge keeps
@@ -207,5 +207,6 @@ Runs: `cd tools/cockpit && node test/run.cjs` prints "all passed"; `gofmt`, `go 
 ### Time
 
 - **Work:** 40 minutes.
-- **Overhead:** 25 minutes (reading in, the design input, the change at bless, reports).
-- **Lost:** 5 minutes (three old tests missed in the red run; a line break in DEC-U88).
+- **Overhead:** 30 minutes (reading in, the design input, the change at bless, reports).
+- **Lost:** 10 minutes (three old tests missed in the red run; a line break in DEC-U88; a merge conflict with
+  PS2.2; a package-level map that `TestNoGlobalState` refused; a stale Go run during the merge).
