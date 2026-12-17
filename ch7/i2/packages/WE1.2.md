@@ -134,3 +134,99 @@ Door suite in `se/internal/vc/worktree/real_test.go` (`SE_REAL=1` only):
 - D-4 the card's test on real Git and Go: a worktree from `Setup` gives no finding. Then each gap is planted in
   turn (an empty `GOMODCACHE`, a hooks path of another repository, an empty global Git config, `VIRTUAL_ENV` with
   its `bin` in `PATH`); each gives exactly one finding of its rule.
+
+## Red
+
+The tests ran first against stubs: `Check` gave no finding and no error, and `WorktreeHooksPath` answered "not
+built" in the real door and the fake. Each test failed as below.
+
+- D-3 (fake and `SE_REAL=1`): `contract_test.go:77: none set: "" WorktreeHooksPath: not built; want ""`.
+- R-1 `TestReadyWorktreeGivesNoFinding`: `runs []; want one offline question per marker`.
+- R-2 `TestNoDependencies`: `findings []; want one worktree.deps critical`.
+- R-3 `TestOtherProjectsHooks`: `findings []; want one worktree.hooks critical`.
+- R-4 `TestNoIdentity`: `findings []; want one worktree.identity critical`.
+- R-5 `TestInheritedVirtualEnvironment`: `findings []; want one worktree.env info`.
+- R-6 `TestEachGapOneFinding`: `findings []; want ["worktree.identity critical" "worktree.hooks critical"
+  "worktree.deps critical" "worktree.env info"]`.
+- R-7 `TestCheckChangesNothing`: `runs []; want [": go mod download" "/py: uv sync --locked --check --offline"
+  "/web: npm ls --offline"]`.
+- R-8 `TestToolMissingIsUnchecked`: `findings []; want ["worktree.unchecked info" "worktree.unchecked info"]`.
+- R-9 `TestFindingsMeetTheType`: `findings []; want 5`.
+- R-10 `TestBadFactsRefused`: `want a refusal worktree.check.facts with cause, expectation and remedy; got <nil>`.
+- R-11 `TestPortFaultRefused`: `want a refusal worktree.check.port with cause, expectation and remedy; got <nil>`.
+- D-4 (`SE_REAL=1`): `no dependencies: findings []; want ["worktree.deps critical"]`.
+- R-2b `TestUvWouldCreateEnvironment` came during the build (see below); it had no red run.
+
+## Design output
+
+Outcome: Before a worker starts or resumes, SE can say whether its workspace is ready, and names each missing part
+with its cause and its remedy.
+
+Reached. `worktree.Check` gives no finding for a worktree from `Setup`. Each of the four planted gaps gives exactly
+one finding, on the fakes and with real Git and Go (`SE_REAL=1`). AB2.1 still has to call it.
+
+### For the person
+
+- Built as blessed, with your change: a readiness problem is a finding. No identity, missing dependencies and
+  another project's hooks are `critical` (they block work). An inherited environment and a tool that cannot answer
+  are `info`. There is no readiness state of its own.
+- The rules and every text you read are in one CUE file, `se/internal/vc/worktree/ready.cue`. Go only collects the
+  facts and runs no rule.
+- Found while building: uv's offline check answers "fine" when the workspace has no Python environment at all. The
+  CUE rule reads uv's "Would create project environment" and gives a `critical` finding then.
+- A tool that is missing or cannot start gives an `info` finding ("not checked"), never "ready".
+
+### What I built, where
+
+- `se/internal/vc/worktree/ready.go`: `Check(CheckOptions)`, the fact collector, and the CUE run. Tests R-1 to
+  R-11 and R-2b in `ready_test.go`; D-4 in `real_test.go` (`SE_REAL=1`).
+- `se/internal/vc/worktree/ready.cue` (embedded): `#Facts`, `#Finding`, and the rules. The severity of each rule is
+  here.
+- `se/internal/io/io.go`: the version control port has `WorktreeHooksPath(dir)`. The real door asks
+  `git config --get --default "" core.hooksPath` in the worktree; the git fake reads the worktree's own setting,
+  then its repository settings. D-3 is a new case of the door suite, on the fake and on real Git.
+
+### How it differs from the design input
+
+- **The go question adds only `GOPROXY=off`.** It does not add `GOFLAGS=-mod=mod`, so the worker's own `GOFLAGS`
+  stays as it is (D-4 needs `-modcacherw` there).
+- **uv's "would create" answer is a gap** (R-2b). uv 0.11 exits 0 with no environment; see "For the person".
+- **A tool that cannot start is `worktree.unchecked`, not a refusal**, for any start error. The design input kept a
+  refusal for "a reason that is not not installed". One rule is simpler, and it never says "ready".
+- **`worktree.unchecked` is keyed by the marker file** (`worktree.unchecked@py/uv.lock`), not by the program, so two
+  folders with the same tool give two ids.
+- **Two more refusal IDs**: `worktree.check.options` (an option missing) and `worktree.check.rules` (the CUE file is
+  broken). All refusal IDs are in `detail.id`.
+- **D-4 makes its own repository and a Go module proxy in a temporary folder** (`file://`), so a real dependency is
+  installed and then hidden with an empty `GOMODCACHE`. No network.
+
+### Removed (DEC-U52)
+
+Nothing. SE had no readiness check before; no old path is left.
+
+### Findings for later packages
+
+- **AB2.1:** call `worktree.Check` after `Setup` and on resume, with the same `Programs` and `Venv`. A `critical`
+  finding stops the start; publish all findings where findings go.
+- **The `#Refusal` contract has no ID field (DEC-U81).** This package puts the ID in `detail.id`. The contract change
+  that adds `id` should move these refusals to it.
+- **Three tables could join this CUE file**: the install steps per marker (WE1.1 `markers`), the offline questions
+  (`ask`), and the list of inherited variables (WE1.1 `bound`). They are Go today. One CUE file would serve Setup and
+  Check; it changes WE1.1, so I left it.
+- **The status bar (AB5)** must count `critical` findings. I did not check which letter of DEC-U61 counts them.
+  `info` findings need no count (DEC-U62); the agent shows them on request.
+
+### Checks
+
+- `gofmt -l .` in `se/`: nothing. `go vet ./...`: passes. `go test ./...`: passes.
+- `SE_REAL=1 go test ./internal/io/git/ ./internal/vc/worktree/`: passes (Git 2.43, Go, uv 0.11.32, npm 10.9.9).
+
+### Time
+
+- **Work:** 60 minutes: the bless change, tests, CUE rules, collector, the door call, the real test, the write-up.
+- **Overhead:** 25 minutes: reading in, the records and the base merge, reports.
+- **Lost:** 5 minutes: a gofmt round, and probing uv by hand when its offline check answered 0.
+
+## Open
+
+- The `#Refusal` contract needs the ID field of DEC-U81. Until then the ID is in `detail.id`.
