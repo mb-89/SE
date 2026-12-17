@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of the instance benchmark for BM1.1 (verification.md: log/append 2, log/read 2). The replay

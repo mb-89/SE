@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/localdoor"
+	"se/internal/io/localdoor"
 	"se/internal/registry"
 )
 

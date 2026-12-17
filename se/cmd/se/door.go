@@ -1,10 +1,7 @@
 package main
 
 import (
-	"net"
 	"os"
-	"path/filepath"
-	"runtime"
 	"sync"
 
 	"se/internal/agent/bridgehead"
@@ -14,16 +11,15 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
+	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
-	"se/internal/localdoor"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
 func localDoor(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		home, _ := os.UserHomeDir()
 		var mu sync.Mutex
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
@@ -54,15 +50,7 @@ func localDoor(env map[string]string) hub.Part {
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.Open(localdoor.Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile,
-			Write: func(p string, b []byte) error {
-				if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-					return err
-				}
-				return os.WriteFile(p, b, 0o600)
-			},
-			Listen: func(a string) (net.Listener, error) { return net.Listen("tcp", a) },
-			Routes: map[string]localdoor.Route{"hook": b.Route}, Touch: h.Touch, Refuse: h.Refuse})
+		return localdoor.OpenReal(env, map[string]localdoor.Route{"hook": b.Route}, h.Touch, h.Refuse)
 	}
 }
 

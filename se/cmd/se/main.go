@@ -18,10 +18,10 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
-	"se/internal/localdoor"
 	"se/internal/tools"
 )
 
@@ -40,7 +40,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic()))
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -88,12 +88,9 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 // seCopy gives the folder of the copy of SE that runs: the folder above the folder of this program (TL1.1 L3). Its
 // tools/ holds the side tools, whatever the current folder is.
 func seCopy() string {
-	exe, err := os.Executable()
+	exe, err := programs.Process{}.Installed()
 	if err != nil {
 		return ""
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
 	}
 	return tools.CopyOf(exe)
 }
@@ -110,7 +107,7 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			return hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 		}
-		m, err := hub.ForSE(env, runtime.GOOS)
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
 		if err != nil {
 			return nil, err
 		}
@@ -133,7 +130,7 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record, localDoor(env)); err != nil {
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record, localDoor(env)); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
@@ -141,4 +138,15 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// hubDir is the hub's runtime folder on this machine.
+func hubDir(env map[string]string) string {
+	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// hubDoors are the real doors of the hub (DEC-U63).
+func hubDoors() hub.Doors {
+	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
 }

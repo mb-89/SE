@@ -37,7 +37,7 @@ The person blessed this design input with these changes. They replace the rows t
 
 - HTTP hooks on Claude Code are the main way. The thin forwarder is only for Claude Code's `SessionStart` (no HTTP
   hook there) and for Copilot (its blocking hooks take only `https://` or an environment variable). H10, H15 hold.
-- The loopback port belongs to a door module on the hub: the local door, package `se/internal/localdoor`. It owns
+- The loopback port belongs to a door module on the hub: the local door, package `se/internal/io/localdoor`. It owns
   SE's local ports: the port choice, `hook.json`, the token, the `Host` and body checks. A module registers a route
   on it by name. The hook route `/hook/<harness>` is the first; an editor's language server may come later. This
   replaces the "daemon serves HTTP" part of H1, H2, H3, H6 and H7: the door does it, the daemon starts the door.
@@ -114,7 +114,7 @@ Each new test failed first because its code did not exist yet (Go reports a miss
 - bridgehead (H-2, H-3, H-4): `route_test.go:17:8: undefined: EntrypointHeader`, `route_test.go:41:7: undefined: Bridge`.
 - plugin (G2, H-8): `plugin_test.go:19:14: assignment mismatch: 2 variables but Generate returns 1 value`,
   `unknown field Door in struct literal of type Input`.
-- install (H-7, H-9) and se-hook (H-1): `se/internal/localdoor: no non-test Go files` (build failed).
+- install (H-7, H-9) and se-hook (H-1): `se/internal/localdoor: no non-test Go files` (the door's first place) (build failed).
 
 Reds of old tests while building, each fixed in the code it named:
 
@@ -122,8 +122,8 @@ Reds of old tests while building, each fixed in the code it named:
   gone; it now asks `guard/check` once itself.
 - `TestCases/S6.r1c` (stories): `/se/hook.json is outside the repository, the installation and the temp folder`.
   A Windows machine with no `APPDATA` now takes the home folder's `AppData/Roaming`.
-- `TestNoProcessOutsidePrograms`: `cmd/se-hook/main.go imports os/exec`. The detached start moved to
-  `se/internal/io/detach`, a named door.
+- `TestNoProcessOutsidePrograms`: `cmd/se-hook/main.go imports os/exec`. The forwarder now starts the hub through
+  `programs.Process.Detached`, the door of the base.
 - R-1, first run: two debug lines that are not SE's matched "invalid" and "skipping". The check now reads only
   lines about SE's plugin, and asks that an HTTP hook of SE ran.
 
@@ -148,7 +148,7 @@ Reds of old tests while building, each fixed in the code it named:
 
 ## What was built
 
-- `se/internal/localdoor/` (new): the local door. It owns SE's loopback port: the port range 27183 to 27214 with
+- `se/internal/io/localdoor/` (new): the local door. It owns SE's loopback port: the port range 27183 to 27214 with
   the user's start, `hook.json` (port and token, mode 0600), the checks (401, 421, 415, 413, 404, 405) and the
   routes that modules register by name. It imports no hub, so the forwarder stays small.
 - `se/internal/agent/bridgehead/` (was `hookclient`): the far side of the bridgehead. `Bridge.Route` is the hook
@@ -159,13 +159,15 @@ Reds of old tests while building, each fixed in the code it named:
   workspace's hub (one connection per workspace, contracts compiled once), an idle touch, and `refusals.json` for
   errors the daemon runs on with (`hub.port.taken`). The hub names no part.
 - `se/cmd/se/door.go` (new): `se hub` hands the local door with the hook route to `hub.Serve`.
-- `se/cmd/se-hook/`: the thin forwarder. It reads `hook.json`, posts stdin with a 2 s wait, prints the answer. No
-  CUE, no hub client, no rule. `--harness claude|copilot` names the route.
+- `se/internal/checks/boundary/imports.go`: the door map has the row `localdoor`, which leads to the harness.
+- `se/cmd/se-hook/` and `se/internal/io/localdoor/forward.go`: the thin forwarder. It reads `hook.json`, posts
+  stdin with a 2 s wait, prints the answer. No CUE, no hub client, no rule. `--harness claude|copilot` names the
+  route. The program only wires; the post is in the door, as AT1.5's boundary check asks.
 - `se/internal/agent/plugin/`: the hooks file is built from Go structs and checked (`plugin.hook.invalid`). The HTTP
   entries have the literal URL, the token, `timeout` 2 (1 on `SessionEnd`), and the role and package headers.
 - `se/internal/install/`: `RUNME setup install` writes `hook.json` once and keeps it; `--new-port` takes another
   port and token. `hook.json` and the plugin's `hooks/hooks.json` hold the token and get mode 0600. With `SE_HUB_DIR` set it writes no harness file. `remove --all` removes `hook.json`.
-- `se/internal/io/detach/` (moved from the hub): the detached start, used by the hub and the forwarder.
+- The forwarder starts the hub through `programs.Process.Detached`, the base's door for a detached start (AT1.5).
 
 ## Tests
 
@@ -184,32 +186,39 @@ the critical finding; the identity and restate tests now expect a silent pass wi
 - H6, H7: the error file is `refusals.json` in the hub's runtime folder. There is no machine-wide findings value
   yet, so `hub.port.taken` is not in the process model.
 - The remedy is `RUNME setup install --new-port`, the installer's real command, not `se install --new-port`.
-- The card's `where` names `se/internal/hub/`. The door is in `se/internal/localdoor/`: it is a door module, not the
-  hub (DEC-U63), as the person asked at bless.
+- The card's `where` names `se/internal/hub/`. The door is in `se/internal/io/localdoor/`: it is a door, not the hub
+  (DEC-U63), as the person asked at bless, and AT1.5 keeps every door under `se/internal/io/`.
 - PreToolUse goes to `guard/check` with a 1.5 s wait, under the hook's 2 s timeout.
 
-## Findings for later packages
+## Findings
 
 - Answered: Claude Code takes `type: http` in a plugin hooks file. R-1 saw SE's HTTP hooks post, and with no daemon
-  the call went on (ECONNREFUSED). H12 needs no fall back to `settings.json`.
+  the call went on (ECONNREFUSED). H12 needs no fall back to `settings.json`. → no issue: the question is closed.
 - Copilot: the forwarder posts to `/hook/copilot`, but the bridgehead reads only Claude Code's dialect, so every
-  Copilot event passes. A Copilot dialect in `harness` is a later package (with the Copilot hook entries, H15).
-- PS3.1 (the sentinel): the filter table sends `PreToolUse` to `guard/check`. When the sentinel takes another name,
-  change the one call in `bridgehead.check`.
-- MSG1.4: the hook has no CUE now; its budget question is moot.
-- AB1.1: the hooks file is SE's only hook source and is checked by `HooksFile`; keep the check.
-- A project with no git repository has its own folder as top. The route caches the top of each folder for the
-  daemon's life; a repository made later in that folder is seen after the next daemon start.
+  Copilot event passes. A Copilot dialect in `harness` and the Copilot hook entries (H15) come with the second
+  harness. → mb-89/SE#2552
+- The sentinel: the filter table sends `PreToolUse` to `guard/check`. When the sentinel takes another name, change
+  the one call in `bridgehead.check`. → mb-89/SE#2727
+- `hub.port.taken` is kept in `refusals.json` of the hub's runtime folder. No machine-wide findings value exists, so
+  the person sees it only in that file. → new card: Machine-wide findings of the hub daemon
+- MSG1.4: the hook has no CUE now; its budget question is moot. → no issue: MSG1.4 is merged and needs no change.
+- AB1.1: the plugin's hooks file is SE's only hook source and `HooksFile` checks it. → no issue: AB1.1 is merged,
+  and H-8 keeps the check.
+- A project with no git repository has its own folder as top. The route keeps the top of each folder for the
+  daemon's life; a repository made later in that folder is seen after the next daemon start. → no issue: rare, and
+  the hub stops when idle.
 
 ## Open
 
 - DEC-U88: `se/cmd/se/door.go` names the local door and the agent's hook route when it starts the daemon. The hub
   names neither, and no shared file lists them, but the `se` program does. A registration of in-process parts by the
   modules themselves does not exist yet. Question for the person: is the program's own wiring the allowed place, or
-  does it need a registration mechanism?
+  does it need a registration mechanism? → mb-89/SE#2678
 
 ### Time
 
-- **Work:** 30 min (door, route, forwarder, plugin check, installer, daemon parts, tests).
-- **Overhead:** 15 min (reading in, two merges, the full suite runs, this output, the report).
-- **Lost:** 6 min (a stray `cat` that blocked a command, a garbled scan-list edit, a too broad R-1 check).
+- **Work:** 35 min (door, route, forwarder, plugin check, installer, daemon parts, tests).
+- **Overhead:** 20 min (reading in, three merges, the full suite runs, the issue search, this output, the report).
+- **Lost:** 20 min (a stray `cat` that blocked a command, a garbled scan-list edit, a too broad R-1 check, and the
+  base's AT1.5: its move of the detached start replaced mine, and its boundary check moved the door and the
+  forwarder's post under `se/internal/io/`).

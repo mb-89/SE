@@ -8,10 +8,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // instance is the instance of wiring.yaml that this package is.

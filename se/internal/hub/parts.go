@@ -37,7 +37,7 @@ const RefusalsFile = "refusals.json"
 
 // partHost is the daemon's side of Host: a bus per workspace, made on first use, and the kept refusals.
 type partHost struct {
-	dir      string
+	write    func(name string, b []byte) error // writes a private file of the runtime folder
 	s        *server.Server
 	a        *auth
 	register func(ask []byte) []byte // the daemon's answer on hub.register
@@ -94,7 +94,7 @@ func (p *partHost) refuse(r *msg.Refusal) {
 	defer p.mu.Unlock()
 	p.refusals = append(p.refusals, r)
 	b, _ := json.MarshalIndent(p.refusals, "", "  ")
-	_ = writePrivate(p.dir, RefusalsFile, b)
+	_ = p.write(RefusalsFile, b)
 }
 
 // close closes the buses of the parts.

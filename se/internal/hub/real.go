@@ -5,12 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"net"
-	neturl "net/url"
-	"os"
-	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,11 +14,12 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"se/internal/io/detach"
+	sio "se/internal/io"
 )
 
-// Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The
-// standing file and the claim are ported from quackitect (door.go claims, main.go standingOf) through SP1's probe.
+// Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The hub is no
+// door (DEC-U63): it reaches the files, the processes and the clock through Doors. The standing file and the claim
+// are ported from quackitect (door.go claims, main.go standingOf) through SP1's probe.
 type Real struct {
 	Dir  string
 	Exe  string
@@ -32,11 +29,39 @@ type Real struct {
 	// reconnects, and each dial reads the standing file again (HUB1.7 C9). A hook and a short se call leave it off:
 	// they must fail within their wait (DEC-U84).
 	Follow bool
+	Doors
 }
 
-// ForSE gives the real machine of the se binary: the runtime folder of env, and `se hub` as the daemon.
-func ForSE(env map[string]string, goos string) (Real, error) {
-	exe, err := os.Executable()
+// Doors are the doors the hub reaches the outside world through; a main builds the real ones.
+type Doors struct {
+	// Files gives the files module of the runtime folder dir, private to the user, where owners names the element
+	// of each file.
+	Files   func(dir string, owners map[string]string) sio.Files
+	Process sio.Process
+	Clock   sio.Clock
+	// Lock takes the hub's OS lock at once or says it is held (osdoor.Real.TryLock, HUB1.4 S1).
+	Lock TryLock
+	// Procs starts the module programs (programs.Modules, HUB1.4 S17).
+	Procs Procs
+	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
+	// HUB1.7 C9).
+	Redial func(url func() (string, error)) nats.CustomDialer
+}
+
+// files gives the files module of the runtime folder dir; the hub owns its three files.
+func (d Doors) files(dir string) sio.Files {
+	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
+		jsFolder + "/": owner})
+}
+
+// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
+func (d Doors) read(path string) ([]byte, error) {
+	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
+}
+
+// ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
+func ForSE(dir string, env map[string]string, d Doors) (Real, error) {
+	exe, err := d.Process.Exe()
 	if err != nil {
 		return Real{}, err
 	}
@@ -44,23 +69,25 @@ func ForSE(env map[string]string, goos string) (Real, error) {
 	for k, v := range env {
 		vars = append(vars, k+"="+v)
 	}
-	return Real{Dir: Dir(env, goos, os.UserCacheDir), Exe: exe, Args: []string{"hub"}, Env: vars}, nil
+	return Real{Dir: dir, Exe: exe, Args: []string{"hub"}, Env: vars, Doors: d}, nil
 }
 
-// The hub's files in the runtime folder.
+// The hub's files in the runtime folder, and their owner.
 const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
+	owner        = "hub"
 	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
+	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
+	// private to the user. Emptying the store folder removes it again.
+	jsMark = jsFolder + "/.made"
 )
-
-func (r Real) path(name string) string { return filepath.Join(r.Dir, name) }
 
 func (r Real) Standing() (Standing, error) {
 	var s Standing
-	b, err := os.ReadFile(r.path(standingFile))
+	b, err := r.files(r.Dir).Read(standingFile)
 	if err != nil {
 		return s, err
 	}
@@ -68,38 +95,31 @@ func (r Real) Standing() (Standing, error) {
 	return s, err
 }
 
+// Claim takes the claim file, whose one line is the claimer's time by the clock and a new token. A claim older
+// than claimStale is left behind: it is removed and taken again.
 func (r Real) Claim() (bool, error) {
-	if err := os.MkdirAll(r.Dir, 0o700); err != nil {
-		return false, err
+	f := r.files(r.Dir)
+	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken()
+	for range 2 {
+		got, err := f.Head(claimFile, mine, owner)
+		if err != nil || got == mine {
+			return err == nil, err
+		}
+		at, _, _ := strings.Cut(got, " ")
+		if n, err := strconv.ParseInt(at, 10, 64); err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale {
+			return false, nil
+		}
+		if err := f.Remove(claimFile, owner); err != nil {
+			return false, err
+		}
 	}
-	if st, err := os.Stat(r.path(claimFile)); err == nil && time.Since(st.ModTime()) > claimStale {
-		_ = os.Remove(r.path(claimFile))
-	}
-	f, err := os.OpenFile(r.path(claimFile), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if errors.Is(err, fs.ErrExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, f.Close()
+	return false, nil
 }
 
-func (r Real) Release() { _ = os.Remove(r.path(claimFile)) }
+func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }
 
-// Spawn starts the daemon detached (detach_*.go) with no standard streams. The caller does not wait for it.
-func (r Real) Spawn() error {
-	if err := os.MkdirAll(r.Dir, 0o700); err != nil {
-		return err
-	}
-	cmd := detach.Detached(exec.Command(r.Exe, r.Args...))
-	cmd.Env = r.Env
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }() // reaps the daemon (Unix) or its starter (Windows) if it ends first
-	return nil
-}
+// Spawn starts the daemon detached, with no standard streams. The caller does not wait for it.
+func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9).
@@ -107,7 +127,7 @@ func (r Real) Dial(url, token string) (Conn, error) {
 	hooks := &reconnects{}
 	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
 	if r.Follow {
-		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(follower{r}),
+		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
 			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
 			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
 	}
@@ -121,20 +141,14 @@ func (r Real) Dial(url, token string) (Conn, error) {
 	return natsConn{nc, hooks}, nil
 }
 
-// follower dials the hub that the standing file names now, whatever address the client asks for: a restarted hub
-// listens on a new port (C9).
-type follower struct{ r Real }
-
-func (f follower) Dial(network, _ string) (net.Conn, error) {
-	st, err := f.r.Standing()
-	if err != nil {
-		return nil, err
-	}
-	u, err := neturl.Parse(st.URL)
-	if err != nil {
-		return nil, err
-	}
-	return net.DialTimeout(network, u.Host, time.Second)
+// follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
+// standing file names now, whatever address the client asks for, as a restarted hub listens on a new port (C9). The
+// dial itself is the programs door's (DEC-U63).
+func (r Real) follower() nats.CustomDialer {
+	return r.Redial(func() (string, error) {
+		st, err := r.Standing()
+		return st.URL, err
+	})
 }
 
 // reconnects are the functions a Conn runs after each reconnect.
@@ -156,16 +170,6 @@ func (h *reconnects) run() {
 	for _, fn := range fns {
 		go fn() // not in the client's own callback goroutine: fn sends requests
 	}
-}
-
-// writePrivate writes b to the file name in dir with mode 0600, through a temporary name and a rename, so a
-// reader never sees half a file.
-func writePrivate(dir, name string, b []byte) error {
-	tmp := filepath.Join(dir, name+".tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, name))
 }
 
 // natsConn is a Conn over a NATS connection.

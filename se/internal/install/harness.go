@@ -12,7 +12,7 @@ import (
 	"se/internal/agent/plugin"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/localdoor"
+	"se/internal/io/localdoor"
 	"se/internal/registry"
 )
 

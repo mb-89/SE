@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 )
 
 // Y12 (AB6): the client runs a typed command: SP7's t1 input gives one cfg/set call and the block JSON with exit 0;

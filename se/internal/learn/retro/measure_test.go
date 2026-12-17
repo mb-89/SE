@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // recorded reads the recorded session log of testdata.

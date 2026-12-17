@@ -17,14 +17,14 @@ import (
 func door(t *testing.T) *Door {
 	t.Helper()
 	d := New(Config{Port: 27190, Token: strings.Repeat("ab", 32)})
-	d.Handle("hook", func(name string, body []byte, h http.Header) []byte {
-		return []byte(`{"name":"` + name + `","role":"` + h.Get("X-SE-Role") + `"}`)
+	d.Handle("hook", func(name string, body []byte, h func(string) string) []byte {
+		return []byte(`{"name":"` + name + `","role":"` + h("X-SE-Role") + `"}`)
 	})
 	return d
 }
 
-// post sends body to the door d through an in-memory recorder: no socket.
-func post(d *Door, path, host, token, kind, body string) *httptest.ResponseRecorder {
+// postTo sends body to the door d through an in-memory recorder: no socket.
+func postTo(d *Door, path, host, token, kind, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	r.Host = host
 	if token != "" {
@@ -55,11 +55,11 @@ func TestRefusals(t *testing.T) {
 		{"unknown route", "/lsp/x", host, tok, "application/json", "{}", 404},
 		{"a body over the limit", "/hook/claude", host, tok, "application/json", `"` + strings.Repeat("x", MaxBody) + `"`, 413},
 	} {
-		if w := post(d, c.path, c.host, c.token, c.kind, c.body); w.Code != c.code {
+		if w := postTo(d, c.path, c.host, c.token, c.kind, c.body); w.Code != c.code {
 			t.Errorf("%s: HTTP %d; want %d", c.what, w.Code, c.code)
 		}
 	}
-	w := post(d, "/hook/claude", host, tok, "application/json; charset=utf-8", "{}")
+	w := postTo(d, "/hook/claude", host, tok, "application/json; charset=utf-8", "{}")
 	if w.Code != 200 || w.Body.String() != `{"name":"claude","role":"worker"}` || w.Header().Get("Content-Type") != "application/json" {
 		t.Errorf("a good post: HTTP %d, %q, %q", w.Code, w.Body.String(), w.Header().Get("Content-Type"))
 	}

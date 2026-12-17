@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
-	"se/internal/localdoor"
+	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
 )
 
 // barHeaders gives the headers of a hook from the terminal with SE's status line: the bar path of AB1.3.
@@ -48,7 +48,7 @@ func TestRecordedSessionSameVerdicts(t *testing.T) {
 	}}
 	var seen []string
 	for _, ev := range events(t) {
-		got := b.Route("claude", ev, barHeaders())
+		got := b.Route("claude", ev, barHeaders().Get)
 		want := `{}`
 		if strings.Contains(string(ev), `"compact"`) {
 			want = `{"hookSpecificOutput":{"additionalContext":"[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements","hookEventName":"SessionStart"}}`
@@ -88,7 +88,7 @@ func TestDefaultIsPass(t *testing.T) {
 		{"claude", `{"hook_event_name":`},
 		{"copilot", `{"toolName":"bash","toolArgs":"{}"}`},
 	} {
-		if got := b.Route(c.harness, []byte(c.body), http.Header{}); string(got) != `{}` {
+		if got := b.Route(c.harness, []byte(c.body), http.Header{}.Get); string(got) != `{}` {
 			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
 		}
 	}
@@ -107,11 +107,11 @@ func TestDefaultIsPass(t *testing.T) {
 // H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer.
 func TestUnknownCwdPasses(t *testing.T) {
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{}, false }}
-	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders()); string(got) != `{}` {
+	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
 		t.Errorf("unknown cwd: %s; want {}", got)
 	}
 	b.At = func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }
-	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders()); string(got) != `{}` {
+	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
 		t.Errorf("no hub: %s; want {}, with no critical text (DEC-U84)", got)
 	}
 }
@@ -122,7 +122,7 @@ func TestRefusalIsADeny(t *testing.T) {
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
 	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
-	a := answerOf(t, "a refusal", b.Route("claude", pre("Bash", map[string]any{"command": "git push --force origin main"}), barHeaders()))
+	a := answerOf(t, "a refusal", b.Route("claude", pre("Bash", map[string]any{"command": "git push --force origin main"}), barHeaders().Get))
 	spec, _ := a["hookSpecificOutput"].(map[string]any)
 	reason, _ := spec["permissionDecisionReason"].(string)
 	if spec["hookEventName"] != "PreToolUse" || spec["permissionDecision"] != "deny" || !strings.Contains(reason, v.Cause) ||
@@ -136,7 +136,7 @@ func TestRefusalIsADeny(t *testing.T) {
 	hd.Set(RoleHeader, "worker")
 	hd.Set(PackageHeader, "AB1.5")
 	b.At = func(string) (Place, bool) { return Place{Hub: w.Hub(), Files: barWorld()}, true }
-	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), hd)
+	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), hd.Get)
 	if v := w.Read("session/events"); !v.Provided || v.Messages[0].(*msg.Session).Role != "worker" || v.Messages[0].(*msg.Session).Package != "AB1.5" {
 		t.Errorf("a worker's end: %+v; want role worker and package AB1.5", v)
 	}

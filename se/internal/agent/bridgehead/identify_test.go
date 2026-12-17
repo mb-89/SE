@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/files"
 	"se/internal/io/releases"
+	"se/internal/testkit/fakehub"
 )
 
 // The world of the identity tests (AB1.3): the person's home, the installed SE and its README.

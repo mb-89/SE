@@ -3,7 +3,6 @@ package hub
 import (
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -13,34 +12,33 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
-	"se/internal/io/clock"
-	"se/internal/io/osdoor"
+	sio "se/internal/io"
 )
 
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
-// then removes its standing file. Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the
-// path of the install record components.json; the hub starts its modules (HUB1.4). parts are what the program
-// hands the daemon to run beside its modules (AB1.5, DEC-U88): the hub names none of them.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, parts ...Part) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+// then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
+// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
+// record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
+// beside its modules (AB1.5, DEC-U88): the hub names none of them.
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) error {
+	files, c := d.files(dir), d.Clock
+	// The files door makes the private runtime folder and its store folder with the first file written there.
+	if err := files.Write(jsMark, nil, owner); err != nil {
 		return err
 	}
-	unlock, err := lockHub(osdoor.Real{}.TryLock, dir) // before the port opens: one hub per machine (S1)
+	unlock, err := lockHub(d.Lock, dir) // before the port opens: one hub per machine (S1)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	b, _ := os.ReadFile(Real{Dir: dir}.path(bookFile))
+	b, _ := files.Read(bookFile)
 	a := &auth{admin: newToken(), sys: newToken(), book: loadBook(b), grants: map[string]string{},
 		imported: map[string]bool{}}
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
 	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
 	store := filepath.Join(dir, jsFolder)
-	if err := os.RemoveAll(store); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(store, 0o700); err != nil {
+	if err := emptyFolder(files, jsFolder); err != nil {
 		return err
 	}
 	s, err := server.NewServer(&server.Options{
@@ -54,7 +52,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, 
 	a.srv = s
 	go s.Start()
 	defer func() { s.Shutdown(); s.WaitForShutdown() }()
-	if !ready(s) {
+	if !ready(s, c) {
 		return errors.New("the hub did not get ready in " + startWait.String())
 	}
 	nc, err := nats.Connect(s.ClientURL(), nats.Token(a.admin), nats.InProcessServer(s))
@@ -75,8 +73,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, 
 		}
 	}
 	a.mu.Unlock()
-	sup := NewSupervisor(SuperviseConfig{Clock: clock.Real{}, Procs: &RealProcs{}, Record: readRecordFile(record),
-		URL: s.ClientURL(), Locks: dir, Read: os.ReadFile,
+	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: readRecordFile(d, record),
+		URL: s.ClientURL(), Locks: dir, Read: d.read,
 		Dial: func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
 			c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
 				nats.InProcessServer(s))
@@ -93,7 +91,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, 
 		reply, changed := a.book.register(data, newToken)
 		var werr error
 		if changed {
-			werr = writePrivate(dir, bookFile, a.book.bytes())
+			werr = files.Write(bookFile, a.book.bytes(), owner)
 		}
 		if ws := workspaceOf(data); werr == nil && ws != "" {
 			werr = a.values(ws)
@@ -122,20 +120,21 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, 
 	if err := nc.Flush(); err != nil {
 		return err
 	}
-	me := Standing{URL: s.ClientURL(), Pid: os.Getpid(), Admin: a.admin}
-	if err := writePrivate(dir, standingFile, mustJSON(me)); err != nil {
+	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
+	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
 	defer func() { // remove the standing file only while it is still this hub's
-		if st, err := (Real{Dir: dir}).Standing(); err == nil && st == me {
-			_ = os.Remove(Real{Dir: dir}.path(standingFile))
+		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
+			_ = files.Remove(standingFile, owner)
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
-	ph := &partHost{dir: dir, s: s, a: a, register: register, buses: map[string]*Bus{}}
-	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(time.Now().UnixNano()) }, Refuse: ph.refuse}
+	ph := &partHost{write: func(name string, b []byte) error { return files.Write(name, b, owner) }, s: s, a: a,
+		register: register, buses: map[string]*Bus{}}
+	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) }, Refuse: ph.refuse}
 	defer ph.close()
-	_ = os.Remove(filepath.Join(dir, RefusalsFile)) // the refusals of an earlier daemon are gone with it
+	_ = files.Remove(RefusalsFile, owner) // the refusals of an earlier daemon are gone with it
 	for _, p := range parts {
 		stop, err := p(host)
 		if err != nil {
@@ -143,19 +142,18 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, record string, 
 		}
 		defer stop()
 	}
-	tick := time.NewTicker(min(max(idle/10, 10*time.Millisecond), time.Second))
-	defer tick.Stop()
-	w := idleWatch{idle: idle, last: time.Now()}
+	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
+	w := idleWatch{idle: idle, last: c.Now()}
 	for {
 		select {
 		case <-done:
 			return nil
-		case <-tick.C:
+		case <-c.After(tick):
 			sup.Tick()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
 			}
-			if w.done(time.Now(), users(s)) {
+			if w.done(c.Now(), users(s)) {
 				return nil
 			}
 		}
@@ -183,13 +181,32 @@ func users(s *server.Server) []string {
 	return out
 }
 
+// emptyFolder removes everything in the folder dir of files and keeps the folder: a file at once, a folder after
+// its contents. A file is no folder to list, so its List fails and it is removed as it is.
+func emptyFolder(files sio.Files, dir string) error {
+	names, err := files.List(dir)
+	if err != nil {
+		return nil // nothing to empty: a missing folder, or a file the caller removes
+	}
+	for _, n := range names {
+		p := dir + "/" + n
+		if err := emptyFolder(files, p); err != nil {
+			return err
+		}
+		if err := files.Remove(p, owner); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
 // without them, and the installer repairs the record.
-func readRecordFile(path string) Record {
+func readRecordFile(d Doors, path string) Record {
 	if path == "" {
 		return Record{}
 	}
-	b, err := os.ReadFile(path)
+	b, err := d.read(path)
 	if err != nil {
 		return Record{}
 	}
@@ -201,13 +218,13 @@ func readRecordFile(path string) Record {
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).
-func ready(s *server.Server) bool {
-	end := time.Now().Add(startWait)
-	for time.Now().Before(end) {
+func ready(s *server.Server, c sio.Clock) bool {
+	end := c.Now().Add(startWait)
+	for c.Now().Before(end) {
 		if s.ReadyForConnections(time.Millisecond) {
 			return true
 		}
-		time.Sleep(200 * time.Microsecond)
+		c.Sleep(200 * time.Microsecond)
 	}
 	return false
 }

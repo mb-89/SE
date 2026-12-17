@@ -1,4 +1,4 @@
-package hub
+package programs
 
 import (
 	"bytes"
@@ -7,15 +7,20 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+
+	sio "se/internal/io"
 )
 
-// RealProcs is the Procs port on the machine (S17): os/exec. On Windows each child joins the hub's job object,
-// which ends it when the hub ends (S15, job_windows.go). One hub has one RealProcs.
-type RealProcs struct {
+// Modules starts the hub's module programs (the hub's Procs port, HUB1.4 S17); it moved here from the hub, which
+// is no door (DEC-U63). On Windows each child joins the hub's job object, which ends it when the hub ends (S15,
+// job_windows.go). One hub has one Modules.
+type Modules struct {
 	job jobObject
 }
 
-func (r *RealProcs) Start(program string, env map[string]string, exited func(code int, text string)) (Proc, error) {
+// Start runs program with this process's environment and the variables env. exited is called once, when the
+// process ends, with its exit code and the last line it wrote to its error stream.
+func (r *Modules) Start(program string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
 	cmd := exec.Command(program)
 	cmd.Env = os.Environ()
 	for k, v := range env {

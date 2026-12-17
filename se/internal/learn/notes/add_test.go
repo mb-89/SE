@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // A-1, the card: a note mid-step is recorded with its source (the session), and notes/open lists it without its

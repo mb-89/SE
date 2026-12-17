@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // server is the Items element under test: the instance items on the fake hub, on a files fake whose owner table

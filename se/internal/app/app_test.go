@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"

@@ -1,6 +1,6 @@
 //go:build windows
 
-package detach
+package programs
 
 import (
 	"os"
@@ -12,9 +12,9 @@ import (
 // noWindow starts the starter with no console window.
 const noWindow = 0x08000000
 
-// Detached runs the daemon through a starter (cmd /c start /b) that ends at once, so a tree kill of the caller
+// detached runs the daemon through a starter (cmd /c start /b) that ends at once, so a tree kill of the caller
 // walks past the daemon. Ported from quackitect src/index/detach_windows.go. Not run here: open (HUB1.1, Open).
-func Detached(run *exec.Cmd) *exec.Cmd {
+func detached(run *exec.Cmd) *exec.Cmd {
 	shell := os.Getenv("ComSpec")
 	if shell == "" {
 		shell = "cmd.exe"
@@ -33,10 +33,6 @@ func Detached(run *exec.Cmd) *exec.Cmd {
 	}
 	return starter
 }
-
-// ModesHold says whether file modes guard the hub's files on this system. On Windows the folder under
-// %LOCALAPPDATA% is the user's own; Go's file modes do not map to its access lists.
-const ModesHold = false
 
 // LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
 func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }

@@ -645,7 +645,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if Off(env) {
 		r := o.Static
 		if r == nil {
-			r = NewStatic()
+			r = NewStatic(clock)
 		}
 		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, c.Checker, o)
 		if err != nil {

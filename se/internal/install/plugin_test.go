@@ -9,8 +9,8 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/localdoor"
 	"se/internal/io/releases"
-	"se/internal/localdoor"
 	"se/internal/registry"
 )
 

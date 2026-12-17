@@ -3,7 +3,7 @@ package testsel
 import (
 	"encoding/json"
 	"errors"
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"

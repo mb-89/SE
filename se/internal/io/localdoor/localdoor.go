@@ -1,7 +1,7 @@
-// Package localdoor is SE's local door (AB1.5, DEC-U86): the one door module that owns SE's local ports. It listens
-// on the loopback address only, checks each post (token, Host, JSON body), and hands it to the route a module
-// registered by name. The hook route `/hook/<harness>` is the first route; another local caller may add its own.
-// It imports no hub and no module, so the thin hook forwarder can read its config with no weight.
+// Package localdoor is SE's local door (AB1.5, DEC-U86): the one door that owns SE's local ports. It listens on the
+// loopback address only, checks each post (token, Host, JSON body), and hands it to the route a module registered
+// by name. The hook route `/hook/<harness>` is the first route; another local caller may add its own. It also holds
+// the thin hook forwarder's post (forward.go). It imports no hub and no module, so the forwarder stays small.
 package localdoor
 
 import (
@@ -15,6 +15,9 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -143,9 +146,9 @@ func refusal(id, cause, expectation, remedy string) *msg.Refusal {
 	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
-// Route answers one post on the route: name is the rest of the path (the harness of a hook), body the JSON body.
-// Its answer is the JSON body of the reply.
-type Route func(name string, body []byte, h http.Header) []byte
+// Route answers one post on the route: name is the rest of the path (the harness of a hook), body the JSON body,
+// header gives a header of the post. Its answer is the JSON body of the reply.
+type Route func(name string, body []byte, header func(key string) string) []byte
 
 // Door is the local door: its config and the routes the modules registered.
 type Door struct {
@@ -211,7 +214,7 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		touch()
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(route(rest, body, r.Header))
+	_, _ = w.Write(route(rest, body, r.Header.Get))
 }
 
 // tokenOK compares the bearer token in constant time.
@@ -290,4 +293,21 @@ func Open(s Setup) (stop func(), err error) {
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	return func() { _ = srv.Close() }, nil
+}
+
+// OpenReal is Open on this machine: the user's config folder, private files, and a TCP listener on the loopback
+// address.
+func OpenReal(env map[string]string, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+	home, _ := os.UserHomeDir()
+	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: writePrivate,
+		Listen: func(a string) (net.Listener, error) { return net.Listen("tcp", a) }, Routes: routes, Touch: touch,
+		Refuse: refuse})
+}
+
+// writePrivate writes b to path in a folder and a file that only the user can read.
+func writePrivate(path string, b []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o600)
 }

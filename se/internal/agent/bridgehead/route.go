@@ -2,7 +2,6 @@ package bridgehead
 
 import (
 	"encoding/json"
-	"net/http"
 	"strings"
 
 	"se/internal/agent/start"
@@ -54,7 +53,7 @@ func pass() []byte { return []byte(`{}`) }
 
 // Route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
 // Only Claude Code's dialect is read today; another harness passes.
-func (b Bridge) Route(harness string, body []byte, h http.Header) []byte {
+func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	if harness != "claude" {
 		return pass()
 	}
@@ -75,7 +74,7 @@ func (b Bridge) Route(harness string, body []byte, h http.Header) []byte {
 	}
 	for hd, v := range headerVars() {
 		delete(env, v)
-		if s := h.Get(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
+		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
 			env[v] = s
 		}
 	}

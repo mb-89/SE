@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.4 in the shell: the generated parser corrects a near miss and reports it.

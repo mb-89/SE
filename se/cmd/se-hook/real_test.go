@@ -16,14 +16,16 @@ import (
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/plugin"
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/io/releases"
-	"se/internal/localdoor"
 	"se/internal/msg"
 	"se/internal/registry"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
 )
 
 // R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
@@ -150,7 +152,8 @@ func newRealRig(t *testing.T) *realRig {
 		}
 	}
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote")
-	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env}
+	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
+		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -210,7 +213,7 @@ func (r *realRig) http(in []byte) string {
 	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+itoa(r.door.Port)+"/hook/claude", bytes.NewReader(in))
 	req.Header.Set("Authorization", "Bearer "+r.door.Token)
 	req.Header.Set("Content-Type", "application/json")
-	res, err := newClient().Do(req)
+	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(req)
 	if err != nil {
 		r.t.Fatal(err)
 	}
