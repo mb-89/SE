@@ -34,8 +34,7 @@ func (k book) account(token string) (string, bool) {
 	}
 	for ws, t := range k {
 		if t == token {
-			h := sha256.Sum256([]byte(ws))
-			return "ws-" + hex.EncodeToString(h[:8]), true
+			return accountOf(ws), true
 		}
 	}
 	return "", false
@@ -59,4 +58,19 @@ func (k book) register(ask []byte, newToken func() string) (reply []byte, change
 	}
 	r, _ := json.Marshal(msg.Reply{Answer: t})
 	return r, !ok
+}
+
+// accountOf gives the account of workspace ws: "ws-" and a hash of ws.
+func accountOf(ws string) string {
+	h := sha256.Sum256([]byte(ws))
+	return "ws-" + hex.EncodeToString(h[:8])
+}
+
+// workspaceOf reads the workspace of an ask on hub.register; "" when it names none.
+func workspaceOf(ask []byte) string {
+	var a struct {
+		Workspace string `json:"workspace"`
+	}
+	_ = json.Unmarshal(ask, &a)
+	return a.Workspace
 }

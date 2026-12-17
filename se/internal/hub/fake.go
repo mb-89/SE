@@ -154,16 +154,18 @@ func newToken() string {
 }
 
 type fakeHub struct {
-	mu    sync.Mutex
-	url   string
-	admin string
-	alive bool
-	book  book
-	subs  map[string][]*fakeSub // account and subject -> subscriptions
+	mu      sync.Mutex
+	url     string
+	admin   string
+	alive   bool
+	book    book
+	subs    map[string][]*fakeSub // account and subject -> subscriptions
+	buckets memBuckets            // account and bucket name -> bucket
 }
 
 type fakeSub struct {
-	fn func([]byte) []byte
+	conn *fakeConn
+	fn   func([]byte) []byte
 }
 
 func (h *fakeHub) isAlive() bool {
@@ -203,7 +205,7 @@ func (c *fakeConn) Subscribe(subject string, fn func([]byte) []byte) (func(), er
 	if _, err := c.subs(subject); err != nil {
 		return nil, err
 	}
-	s := &fakeSub{fn: fn}
+	s := &fakeSub{conn: c, fn: fn}
 	key := c.account + " " + subject
 	c.hub.mu.Lock()
 	c.hub.subs[key] = append(c.hub.subs[key], s)
@@ -239,8 +241,26 @@ func (c *fakeConn) Flush() error {
 	return err
 }
 
+// Close ends the connection and removes its subscriptions, as the real hub does.
 func (c *fakeConn) Close() {
 	c.hub.mu.Lock()
 	defer c.hub.mu.Unlock()
 	c.closed = true
+	for key, l := range c.hub.subs {
+		kept := l[:0:0]
+		for _, s := range l {
+			if s.conn != c {
+				kept = append(kept, s)
+			}
+		}
+		c.hub.subs[key] = kept
+	}
+}
+
+// Bucket gives the bucket name of the connection's account, in the hub's memory: a killed hub loses it (DEC-U73).
+func (c *fakeConn) Bucket(name string) (Bucket, error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	return memView{b: c.hub.buckets.get(c.account + " " + name), open: func() error { _, err := c.subs(""); return err }}, nil
 }

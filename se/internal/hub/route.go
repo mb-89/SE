@@ -2,8 +2,9 @@ package hub
 
 // The message port of HUB1 D4 (HUB1.2), built on Conn. An element instance opens its port by its name in
 // wiring.yaml; through it, it writes and reads values and answers and calls requests by standard name. A value lives
-// in its writer: the writer's port keeps the last write, publishes each write and answers reads. A reader gets the
-// default of contracts.json, marked not provided, while no writer answers. The hub stamps each message.
+// in the workspace's bucket in the hub (HUB1.5): Write puts, Read gets, Watch watches. The bus seeds the bucket with
+// the defaults of contracts.json, which a reader gets, marked not provided, until a writer writes. The hub stamps
+// each message.
 
 import (
 	"bytes"
@@ -46,8 +47,6 @@ const (
 	maxBody = 8 << 20
 	// stampTime is the form of the stamp's `at`: UTC, RFC 3339 with milliseconds.
 	stampTime = "2006-01-02T15:04:05.000Z07:00"
-	// readSuffix ends the subject on which the writer of a value answers reads.
-	readSuffix = ".read"
 )
 
 // Contracts are the three files the wiring is loaded from: contracts.json, ports.yaml and wiring.yaml.
@@ -92,8 +91,8 @@ type Options struct {
 	Static *Static
 }
 
-// Bus is the hub as the element instances of one process see it: one connection, the wiring, and the values this
-// process writes.
+// Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
+// value bucket.
 type Bus struct {
 	conn      Conn
 	clock     sio.Clock
@@ -105,9 +104,10 @@ type Bus struct {
 	defaults  map[string]json.RawMessage
 	o         Options
 
+	values Bucket // the workspace's values (HUB1.5)
+
 	mu        sync.Mutex
-	held      map[string][]byte // name -> the last write of this process, a JSON list
-	answering map[string]bool   // the requests this process answers
+	answering map[string]bool // the requests this process answers
 }
 
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
@@ -124,7 +124,10 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 	if err != nil {
 		return nil, err
 	}
-	b := newBus(conn, clock, workspace, w, names, defaults, o)
+	b, err := newBus(conn, clock, workspace, w, names, defaults, o)
+	if err != nil {
+		return nil, err
+	}
 	b.token = token
 	return b, nil
 }
@@ -138,16 +141,26 @@ func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
-	return newBus(conn, clock, workspace, w, names, defaults, o), nil
+	return newBus(conn, clock, workspace, w, names, defaults, o)
 }
 
+// newBus opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names msg.Names,
-	defaults map[string]json.RawMessage, o Options) *Bus {
+	defaults map[string]json.RawMessage, o Options) (*Bus, error) {
 	if o.Wait == 0 {
 		o.Wait = wait
 	}
+	bk, err := conn.Bucket(BucketName(workspace))
+	if err == nil {
+		err = seed(bk, defaults)
+	}
+	if err != nil {
+		conn.Close()
+		return nil, refused("the hub's value bucket of "+workspace+" cannot be opened: "+err.Error(),
+			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
+	}
 	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults, o: o,
-		held: map[string][]byte{}, answering: map[string]bool{}}
+		values: bk, answering: map[string]bool{}}, nil
 }
 
 // load reads the names, the wiring and the defaults of c.
@@ -196,7 +209,7 @@ func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	return b.conn.Request(subject, data, b.o.Wait)
 }
 
-// Close ends the bus's connection. The values this process wrote are no longer read.
+// Close ends the bus's connection. The values it wrote stay in the hub (HUB1.5).
 func (b *Bus) Close() { b.conn.Close() }
 
 // Port gives the port of instance, an instance that wiring.yaml loads.
@@ -291,7 +304,7 @@ func (p *port) list(name, typ string, ms []msg.Message, single, answer bool) ([]
 }
 
 func (p *port) Write(name string, ms ...msg.Message) error {
-	n, subject, err := p.role(name, msg.KindValue, true)
+	n, _, err := p.role(name, msg.KindValue, true)
 	if err != nil {
 		return err
 	}
@@ -299,59 +312,61 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
-	b := p.b
-	b.mu.Lock()
-	_, answers := b.held[name]
-	b.held[name] = data
-	b.mu.Unlock()
-	if !answers {
-		if _, err := b.conn.Subscribe(subject+readSuffix, func([]byte) []byte {
-			b.mu.Lock()
-			defer b.mu.Unlock()
-			return append(append([]byte(`{"answer":`), b.held[name]...), '}')
-		}); err != nil {
-			b.mu.Lock()
-			delete(b.held, name)
-			b.mu.Unlock()
-			return p.lost(err)
-		}
-	}
-	if err := b.conn.Publish(subject, data); err != nil {
+	if _, err := p.b.values.Put(name, data); err != nil {
 		return p.lost(err)
 	}
-	return b.conn.Flush()
+	return nil
 }
 
 func (p *port) Read(name string) (sio.Value, error) {
-	n, subject, err := p.role(name, msg.KindValue, false)
+	n, _, err := p.role(name, msg.KindValue, false)
 	if err != nil {
 		return sio.Value{}, err
 	}
-	raw, err := p.b.conn.Request(subject+readSuffix, nil, p.b.o.Wait)
-	if errors.Is(err, ErrNoResponders) {
-		return p.b.fallback(name, n.Type)
+	data, _, err := p.b.values.Get(name)
+	if errors.Is(err, ErrNoKey) {
+		return sio.Value{}, refused("the hub's bucket holds no entry of "+name,
+			"the bus seeds every value of "+msg.Contracts+" when it opens",
+			"run the command again: a newer se may have reset the values")
 	}
 	if err != nil {
-		return sio.Value{}, refused("the writer of "+name+" did not answer the read: "+err.Error(),
-			"the writer of a value answers each read at once", "run the command again")
+		return sio.Value{}, p.lost(err)
 	}
-	ms, err := reply(name, n.Type, raw)
+	if !written(data) {
+		var e struct {
+			Default json.RawMessage `json:"default"`
+		}
+		if err := json.Unmarshal(data, &e); err != nil {
+			return sio.Value{}, refused("the hub's entry of "+name+" is no value: "+err.Error(),
+				"a written list of messages or a seeded default", "run the command again with the same se on both sides")
+		}
+		return p.b.defaultValue(name, n.Type, e.Default)
+	}
+	ms, err := decodeList(data, n.Type)
 	if err != nil {
+		var x *msg.Refusal
+		if errors.As(err, &x) {
+			c := *x
+			c.Cause = "the value " + name + ": " + c.Cause
+			return sio.Value{}, &c
+		}
 		return sio.Value{}, err
 	}
 	return sio.Value{Name: name, Messages: ms, Provided: true}, nil
 }
 
 func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
-	n, subject, err := p.role(name, msg.KindValue, false)
+	n, _, err := p.role(name, msg.KindValue, false)
 	if err != nil {
 		return nil, err
 	}
-	stop, err := p.b.conn.Subscribe(subject, func(data []byte) []byte {
+	stop, err := p.b.values.Watch(name, func(data []byte) {
+		if !written(data) {
+			return // a reset to the default is no write (V7)
+		}
 		if ms, err := decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
-		return nil
 	})
 	if err != nil {
 		return nil, p.lost(err)
@@ -433,10 +448,9 @@ func (p *port) lost(err error) error {
 		"run the command again: se starts or joins the hub")
 }
 
-// fallback gives the default of a value while no writer answers, not provided (R2, R3).
-func (b *Bus) fallback(name, typ string) (sio.Value, error) {
+// defaultValue gives the value of a seed entry: the default raw of contracts.json, not provided (HUB1.2 R3).
+func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, error) {
 	v := sio.Value{Name: name}
-	raw := b.defaults[name]
 	var shape map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &shape); err != nil || len(shape) == 0 {
 		return v, nil // #Empty, or no default
@@ -608,7 +622,10 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		if r == nil {
 			r = NewStatic()
 		}
-		b := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		if err != nil {
+			return nil, err
+		}
 		b.off = true
 		return b, nil
 	}
@@ -616,7 +633,10 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if err != nil {
 		return nil, err
 	}
-	b := newBus(conn, clock, ws, w, names, defaults, o)
+	b, err := newBus(conn, clock, ws, w, names, defaults, o)
+	if err != nil {
+		return nil, err
+	}
 	b.token = env[TokenEnv]
 	return b, nil
 }
