@@ -89,6 +89,9 @@ type Options struct {
 	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
 	// bus's own.
 	Static *Static
+	// Version is the build version of se, the version of each micro service the bus serves (HUB1.6 M3); "" gives
+	// 0.0.0.
+	Version string
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -106,14 +109,17 @@ type Bus struct {
 
 	values Bucket // the workspace's values (HUB1.5)
 
-	mu        sync.Mutex
-	answering map[string]bool // the requests this process answers
+	// protocol is the hash of contracts.json, the protocol version of the services the bus serves (HUB1.6 M3)
+	protocol string
+
+	mu       sync.Mutex
+	services map[string]*served // the micro service of each element instance that answers through this bus
 }
 
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
 // hub and gives the bus of workspace.
 func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
-	w, names, defaults, err := load(c)
+	w, names, defaults, protocol, err := load(c)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +130,7 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, workspace, w, names, defaults, o)
+	b, err := newBus(conn, clock, workspace, w, names, defaults, protocol, o)
 	if err != nil {
 		return nil, err
 	}
@@ -134,21 +140,24 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
 func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
-	w, names, defaults, err := load(c)
+	w, names, defaults, protocol, err := load(c)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
-	return newBus(conn, clock, workspace, w, names, defaults, o)
+	return newBus(conn, clock, workspace, w, names, defaults, protocol, o)
 }
 
 // newBus opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names msg.Names,
-	defaults map[string]json.RawMessage, o Options) (*Bus, error) {
+	defaults map[string]json.RawMessage, protocol string, o Options) (*Bus, error) {
 	if o.Wait == 0 {
 		o.Wait = wait
+	}
+	if o.Version == "" {
+		o.Version = "0.0.0"
 	}
 	bk, err := conn.Bucket(BucketName(workspace))
 	if err == nil {
@@ -160,18 +169,18 @@ func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names m
 			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
 	}
 	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults, o: o,
-		values: bk, answering: map[string]bool{}}, nil
+		values: bk, protocol: protocol, services: map[string]*served{}}, nil
 }
 
-// load reads the names, the wiring and the defaults of c.
-func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, error) {
+// load reads the names, the wiring and the defaults of c, and gives the protocol: the hash of contracts.json.
+func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, string, error) {
 	names, err := msg.ParseNames(c.Names)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, "", err
 	}
 	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, "", err
 	}
 	var doc struct {
 		Values map[string]struct {
@@ -179,13 +188,14 @@ func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, erro
 		} `json:"values"`
 	}
 	if err := json.Unmarshal(c.Names, &doc); err != nil {
-		return nil, nil, nil, fmt.Errorf("contracts.json: %w", err)
+		return nil, nil, nil, "", fmt.Errorf("contracts.json: %w", err)
 	}
 	defaults := map[string]json.RawMessage{}
 	for n, v := range doc.Values {
 		defaults[n] = v.Default
 	}
-	return w, names, defaults, nil
+	sum := sha256.Sum256(c.Names)
+	return w, names, defaults, hex.EncodeToString(sum[:]), nil
 }
 
 // Wiring gives the loaded wiring.
@@ -396,6 +406,8 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	return reply(name, n.Answers, raw)
 }
 
+// Answer makes fn the responder of name: an endpoint of the micro service of the port's instance (HUB1.6 M1). A
+// name that a service of the workspace answers already, in this process or another, is refused (M4).
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
 	n, subject, err := p.role(name, msg.KindRequest, true)
 	if err != nil {
@@ -403,43 +415,54 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	}
 	b := p.b
 	b.mu.Lock()
-	twice := b.answering[name]
-	b.answering[name] = true
-	b.mu.Unlock()
-	if twice {
-		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
-			"stop the first responder before a second one answers")
-	}
-	stop, err := b.conn.Subscribe(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
+	defer b.mu.Unlock()
+	other, err := b.answerer(name)
 	if err != nil {
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
 		return nil, p.lost(err)
 	}
+	if other != "" {
+		return nil, refused(p.instance+" answers "+name+", but "+other+" answers it already",
+			"one responder per request in a workspace, in any process",
+			"stop the first responder of "+name+" before another one answers it")
+	}
+	s := b.services[p.instance]
+	if s == nil {
+		s = &served{endpoints: map[string]EndpointSpec{}}
+		b.services[p.instance] = s
+	}
+	s.endpoints[name] = EndpointSpec{Name: endpointName(name), Subject: subject, Metadata: map[string]string{"name": name},
+		Fn: func(data []byte) ([]byte, bool) { return p.respond(name, n, fn, data) }}
+	if err := b.serve(p.instance); err != nil {
+		delete(s.endpoints, name)
+		return nil, p.lost(err)
+	}
+	var once sync.Once
 	return func() {
-		stop()
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
+		once.Do(func() {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			delete(s.endpoints, name)
+			_ = b.serve(p.instance) // a failed restart leaves the old service; the bus's close ends it
+		})
 	}, nil
 }
 
-// respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
-func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
+// respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal, and true for a
+// refusal (the stats count it as an error, HUB1.6 M7).
+func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) ([]byte, bool) {
 	ask, _ := msg.New(n.Type)
 	if err := msg.DecodeInto(data, ask); err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return refusedReply(asRefusal(err, name, p.instance)), true
 	}
 	out, err := fn(ask)
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return refusedReply(asRefusal(err, name, p.instance)), true
 	}
 	body, err := p.list(name, n.Answers, out, true, true)
 	if err != nil {
-		return refusedReply(asRefusal(err, name, p.instance))
+		return refusedReply(asRefusal(err, name, p.instance)), true
 	}
-	return append(append([]byte(`{"answer":`), body...), '}')
+	return append(append([]byte(`{"answer":`), body...), '}'), false
 }
 
 // lost is the refusal when the connection to the hub fails. A client then starts or joins the hub again (H9).
@@ -605,7 +628,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if !Off(env) && env[TokenEnv] == "" {
 		return Open(m, clock, Workspace(top), c, o)
 	}
-	w, names, defaults, err := load(c)
+	w, names, defaults, protocol, err := load(c)
 	if err != nil {
 		return nil, err
 	}
@@ -622,7 +645,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		if r == nil {
 			r = NewStatic()
 		}
-		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, protocol, o)
 		if err != nil {
 			return nil, err
 		}
@@ -633,7 +656,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, ws, w, names, defaults, o)
+	b, err := newBus(conn, clock, ws, w, names, defaults, protocol, o)
 	if err != nil {
 		return nil, err
 	}

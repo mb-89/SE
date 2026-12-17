@@ -14,6 +14,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/nats-io/nats.go/micro"
 )
 
 // Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The
@@ -147,6 +148,57 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 }
 
 func (c natsConn) Flush() error { return c.nc.Flush() }
+
+// Serve serves spec with nats.go/micro: queue group se, each endpoint on its own subject (HUB1.6 M2). A refusal is
+// sent with micro's error header, so the stats count it (M7); the body stays the #Reply.
+func (c natsConn) Serve(spec ServiceSpec) (func(), error) {
+	svc, err := micro.AddService(c.nc, micro.Config{Name: spec.Name, Version: spec.Version, Metadata: spec.Metadata,
+		QueueGroup: queueGroup})
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range spec.Endpoints {
+		fn := e.Fn
+		h := micro.HandlerFunc(func(r micro.Request) {
+			out, refused := fn(r.Data())
+			if refused {
+				_ = r.Error("400", "refused", out)
+				return
+			}
+			_ = r.Respond(out)
+		})
+		if err := svc.AddEndpoint(e.Name, h, micro.WithEndpointSubject(e.Subject),
+			micro.WithEndpointMetadata(e.Metadata), micro.WithEndpointQueueGroup(queueGroup)); err != nil {
+			_ = svc.Stop()
+			return nil, err
+		}
+	}
+	return func() { _ = svc.Stop() }, nil
+}
+
+// Gather sends $SRV.<kind> and collects answers until none came for gatherQuiet (M9).
+func (c natsConn) Gather(kind string) ([][]byte, error) {
+	inbox := c.nc.NewRespInbox()
+	sub, err := c.nc.SubscribeSync(inbox)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = sub.Unsubscribe() }()
+	if err := c.nc.PublishRequest("$SRV."+kind, inbox, nil); err != nil {
+		return nil, err
+	}
+	var out [][]byte
+	for {
+		m, err := sub.NextMsg(gatherQuiet)
+		if errors.Is(err, nats.ErrTimeout) || errors.Is(err, nats.ErrNoResponders) { // no answer more, or no service
+			return out, nil
+		}
+		if err != nil {
+			return out, err
+		}
+		out = append(out, m.Data)
+	}
+}
 
 func (c natsConn) Close() { c.nc.Close() }
 

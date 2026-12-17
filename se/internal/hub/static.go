@@ -29,6 +29,8 @@ type Static struct {
 	mu      sync.Mutex
 	subs    map[string][]*staticSub // subject -> subscriptions, in the order they came
 	buckets memBuckets              // the value buckets of the process (HUB1.5)
+	// services are the micro services of the process (HUB1.6); they time requests by the system clock
+	services memServices
 }
 
 type staticSub struct {
@@ -38,7 +40,9 @@ type staticSub struct {
 
 // NewStatic gives a router with no subscriptions. se's main makes one per process and gives it to every bus in
 // Options.Static (S3); a test makes one per case.
-func NewStatic() *Static { return &Static{subs: map[string][]*staticSub{}} }
+func NewStatic() *Static {
+	return &Static{subs: map[string][]*staticSub{}, services: memServices{now: time.Now}}
+}
 
 // Conn gives a new connection to the router.
 func (s *Static) Conn() Conn { return &staticConn{r: s} }
@@ -143,7 +147,24 @@ func (c *staticConn) Flush() error {
 	return err
 }
 
+// Serve serves spec on the router (HUB1.6).
+func (c *staticConn) Serve(spec ServiceSpec) (func(), error) {
+	if _, err := c.to(""); err != nil {
+		return nil, err
+	}
+	return c.r.services.serve(c, c.Subscribe, spec)
+}
+
+// Gather gives the answers of the router's services at once.
+func (c *staticConn) Gather(kind string) ([][]byte, error) {
+	if _, err := c.to(""); err != nil {
+		return nil, err
+	}
+	return c.r.services.gather(kind), nil
+}
+
 func (c *staticConn) Close() {
+	c.r.services.drop(func(s *memService) bool { return s.owner == c })
 	c.r.mu.Lock()
 	c.closed = true
 	subjects := make([]string, 0, len(c.r.subs))
