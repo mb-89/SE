@@ -86,7 +86,7 @@ Two failures after the first build came from the test. The reply of `TestQueryCh
 Mutation checks after green: with ranges not read (`G1 to G3` counts only G1), T1 and T5 fail, with 17 failure
 lines. With an empty list as a missing field, T1, `TestSampleIsClean` and `TestQueryChecksTheAnswer` fail.
 
-## Output
+## Design output
 
 **Built.**
 

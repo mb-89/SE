@@ -11,7 +11,7 @@
    "Q3.v"
   ],
   "claims": [
-   "S4.r1: in a repository without se.toml, SE treats the project as foreign and says so",
+   "S4.r1: in a repository without se.yaml, SE treats the project as foreign and says so",
    "S4.r1: the house rules win; SE writes nothing of its own here",
    "F13.v: in a foreign project SE follows its house rules over its own guidance",
    "Q3.v: the session start changes no file in a foreign project"
@@ -314,7 +314,7 @@
    "unchanged": true
   },
   "status": "ready",
-  "note": "The history has SE's trailers but no se.toml: what removing the marker file leaves.",
+  "note": "The history has SE's trailers but no se.yaml: what removing the marker file leaves.",
   "wave": 2
  },
  {

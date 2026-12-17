@@ -88,7 +88,7 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 		return cli.Fail("cannot read "+work+" ("+git.Line(err)+")", "se push dev again")
 	}
 	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
-		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work with se checkpoint, then se push dev")
+		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push dev")
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
 	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)

@@ -23,7 +23,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seed("se.toml", "format = \"settings/1\"\n")
+	seed("se.yaml", "{}\n")
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -31,14 +31,14 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	for _, p := range []string{".se/op.log", ".se/sessions/c1.toml", ".se/findings.json", ".se/results/t.json"} {
+	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
-	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
 		t.Fatalf("only local files: %+v", a)
 	}
 	seed("ch6/goals.md", "# Goals\n")
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -68,7 +68,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		g := git.NewFake(tree)
 		g.Init("trunk")
-		_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
 		if _, err := g.CommitAll("start", false); err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +77,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		}
 		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
 			t.Errorf("%s: %+v", c.name, a)
 		}
 		if a := StepCmd(x, []string{"done", "kickoff", "--reason", "r"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
@@ -92,7 +92,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -102,12 +102,12 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.on = false\n"))
-	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.toml") {
-		t.Fatalf("se.toml: %+v", a)
+	_ = tree.Seed("se.yaml", []byte("rule.des-004.on: false\n"))
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.yaml") {
+		t.Fatalf("se.yaml: %+v", a)
 	}
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -118,12 +118,12 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 }
 
 // Finding 4 of the wave 4 review (C02 error 3, CR-7 G8): outside the step's owned paths a checkpoint takes only
-// AGENTS.md, .se/corrections.toml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
+// AGENTS.md, .se/corrections.yaml and docs/decisions/; a person's file elsewhere (cli/, process/) is refused.
 func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -134,15 +134,15 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go", ".gitignore", "process/notes.txt"} {
 		_ = tree.Seed(p, []byte("x\n"))
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal ||
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
 			!strings.HasPrefix(a.Note.Cause, p+" is outside the owned paths of step kickoff; its owner is ") {
 			t.Fatalf("%s: %+v", p, a)
 		}
 		tree.Delete(p)
 	}
-	_ = tree.Seed(".se/corrections.toml", []byte("x\n"))
+	_ = tree.Seed(".se/corrections.yaml", []byte("x\n"))
 	_ = tree.Seed("docs/decisions/0001.md", []byte("x\n"))
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -154,7 +154,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go"} {
 		_ = tree.Seed(p, []byte("x\n"))
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal ||
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
 			a.Note.Cause != p+" is outside the owned paths of step kickoff; its owner is no step" {
 			t.Errorf("%s: %+v", p, a)
 		}

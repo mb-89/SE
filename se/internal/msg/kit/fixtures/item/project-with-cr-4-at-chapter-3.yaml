@@ -1,0 +1,30 @@
+# items/changed, example "the trace after CR-4" of trace/current. Written by CK2.1.
+# A project at chapter 3 with the open change request CR-4: it touches F3, which F7 and the element Pump trace to.
+- type: item
+  v: 1
+  path: docs/requirements/F3.md
+  template: requirement/1
+  hash: 11a0b2
+  fields: {id: F3, kind: requirement, title: Pressure limit}
+  body: "The rig keeps the pressure below 200 bar."
+- type: item
+  v: 1
+  path: docs/requirements/F7.md
+  template: requirement/1
+  hash: 22b1c3
+  fields: {id: F7, kind: requirement, title: Relief, traces: [F3]}
+  body: "A relief valve opens at 210 bar. See [[F3]]."
+- type: item
+  v: 1
+  path: docs/design/Pump.md
+  template: element/1
+  hash: 33c2d4
+  fields: {id: Pump, kind: element, title: Pump, serves: [F3, F7]}
+  body: "The pump stops at 200 bar."
+- type: item
+  v: 1
+  path: changes/CR-4.md
+  template: change-request/1
+  hash: 44d3e5
+  fields: {id: CR-4, kind: change request, state: open, touches: [F3], chapter: 3}
+  body: "The pressure limit moves to 180 bar."

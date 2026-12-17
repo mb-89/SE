@@ -130,7 +130,7 @@ func Tree(g sio.VersionControl) ([]string, error) {
 func Gone(x sio.IO, paths []string) []string {
 	open, _ := Open(x) // no findings to read: none to close
 	var out []string
-	for _, f := range open {
+	for _, f := range open.Findings {
 		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
 			out = append(out, f.Path)
 		}
@@ -235,7 +235,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 	b, err := x.Files.Read(p)
 	if err != nil {
 		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-			err = cmp.Or(keep(x.Files, p, nil, nil), err) // a deleted file has no findings
+			err = cmp.Or(keep(x, p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	if state.Mode(x) == "SE" {
-		if err := errors.Join(keep(x.Files, p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
+		if err := errors.Join(keep(x, p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
@@ -345,7 +345,7 @@ func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, e
 	in := state.Read(x, Settings(), chat) // the settings, read once
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-		err = cmp.Or(keep(x.Files, p, ids, nil), err)
+		err = cmp.Or(keep(x, p, ids, nil), err)
 	}
 	if err != nil {
 		return nil, true, err
@@ -361,7 +361,7 @@ func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, e
 		}
 	}
 	if state.Mode(x) == "SE" {
-		err = errors.Join(keep(x.Files, p, ids, found), apply(x, chat, in.Found()))
+		err = errors.Join(keep(x, p, ids, found), apply(x, chat, in.Found()))
 	}
 	return found, true, err
 }

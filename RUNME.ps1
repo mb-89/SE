@@ -40,7 +40,7 @@ if (-not (Test-Path (Join-Path $bin 'runme.exe'))) {
   $env:GOTOOLCHAIN = 'auto'
   Push-Location (Join-Path $here 'se')
   try {
-    & go build -buildvcs=false -o "$bin\" ./cmd/runme ./cmd/se
+    & go build -buildvcs=false -o "$bin\" ./cmd/runme ./cmd/se ./cmd/se-hook
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   } finally {
     Pop-Location

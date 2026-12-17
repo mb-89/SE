@@ -75,7 +75,7 @@ After `finding.go` was in, T1 still failed for the id of VC1.3, DI1.1 and DI1.2 
 
 A mutation check after green: the `:<line>` form off fails two tests; `warn` not mapped to `warning` fails one.
 
-## Output
+## Design output
 
 **Built.** `se/internal/checks/finding.go`: `ID`, `HelpLink`, `New`, `Expectation` (one line for each of the 17
 old rules), `Shape` and `ShapeAll` (an old `api.Finding` to `msg.Finding`), `Level` (reader of

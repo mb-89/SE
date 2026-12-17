@@ -24,18 +24,17 @@ func repo(tree *files.Fake) *git.Fake {
 
 // Finding 5 of the wave 1 review: the open findings of a deleted file are removed when a check meets it.
 func TestDeletedFileHasNoFindings(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/1", "findings": [`+
-		`{"rule": "des-004", "path": "ch6/contracts.json", "severity": "error", "cause": "c", "remedy": "r"},`+
-		`{"rule": "des-004", "path": "other/contracts.json", "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x, _ := kvIO(t, kvHub(t))
+	if err := Apply(x, []Finding{
+		{Rule: "des-004", Path: "ch6/contracts.json", Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "des-004", Path: "other/contracts.json", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
-	b, _ := tree.Read(findingsPath)
-	if strings.Contains(string(b), "ch6/contracts.json") || !strings.Contains(string(b), "other/contracts.json") {
-		t.Fatalf("%s", b)
+	if open := openOf(x); len(open) != 1 || open[0].Path != "other/contracts.json" {
+		t.Fatalf("%+v", open)
 	}
 }
 
@@ -44,25 +43,13 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+		Hub: kvHub(t)}
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "doc-003 warning") {
 		t.Fatalf("%+v", a)
 	}
-	if _, err := tree.Read(findingsPath); err == nil {
-		t.Fatal("kept a finding in a foreign project")
-	}
-}
-
-// Finding 19 of the wave 1 review (C41): a newer major of the findings file is refused, an older one is read.
-func TestFindingsFormat(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/2", "findings": []}`))
-	if _, err := open(tree); err == nil || !strings.HasSuffix(err.Error(), "findings/2 is newer than this SE reads; run RUNME --upgrade") {
-		t.Fatalf("newer: %v", err)
-	}
-	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/0", "findings": [{"rule": "x-001", "path": "a"}]}`))
-	if ff, err := open(tree); err != nil || len(ff.Findings) != 1 {
-		t.Fatalf("older: %+v %v", ff, err)
+	if o, err := Open(x); err != nil || o.Known {
+		t.Fatalf("kept a finding in a foreign project: %+v %v", o, err)
 	}
 }
 
@@ -70,13 +57,12 @@ func TestFindingsFormat(t *testing.T) {
 // names the format.
 func TestMissingFormatLine(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
 		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
-		".se/findings.json":        `{"findings": []}`,
-		"process/model.toml":       "[[step]]\nid = \"a\"\n",
+		"modules.yaml":             "module: []\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
 		found, ok, _ := checkFile(x, "", p, true)
@@ -89,8 +75,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"docs/raid.md":             "---\nformat: raid/1\n---\n# RAID\n",
 		"docs/decisions/0001-a.md": "---\nformat: madr/4\nstatus: proposed\n---\n",
 		".se/op.log":               "# format: op-log/1\n",
-		"process/model.toml":       "format = \"process/1\"\n",
-		"se.toml":                  "format = \"settings/1\"\n",
+		"modules.yaml":             "format: modules/1\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
 		if found, ok, _ := checkFile(x, "", p, true); !ok || len(found) != 0 {
@@ -105,7 +90,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.des-004.level = \"warning\"\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.des-004.level: \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
@@ -139,7 +124,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\nrule.doc-003.on = false\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("settings\n\nSE-Setting: rule.doc-003.on=false", false); err != nil {
 		t.Fatal(err)
@@ -157,16 +142,14 @@ func TestSettingsReadOnce(t *testing.T) {
 // C05: a finding reported again while open stays as first reported, unless its severity changed; Resolve closes it;
 // `se findings --open` counts.
 func TestReportFinding(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	w := Finding{Rule: "se-004", Path: "se.toml", Severity: "critical", Cause: "changed", Remedy: "r"}
+	x, _ := kvIO(t, kvHub(t))
+	w := Finding{Rule: "se-008", Path: "se.yaml", Severity: "critical", Cause: "changed", Remedy: "r"}
 	_ = ReportFinding(x, w)
 	w.Severity, w.Cause = "warning", "committed"
 	if err := ReportFinding(x, w); err != nil || len(Critical(x)) != 0 {
 		t.Fatalf("another severity: %v %+v", err, Critical(x))
 	}
-	_ = Resolve(x, "se-004", "se.toml")
+	_ = Resolve(x, "se-008", "se.yaml")
 	f := Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "first", Remedy: "r"}
 	for _, cause := range []string{"first", "second"} {
 		f.Cause = cause
@@ -187,16 +170,16 @@ func TestReportFinding(t *testing.T) {
 	if err := ReportFinding(x, f); err == nil {
 		t.Fatal("a fifth severity passed")
 	}
+	f.Rule, f.Severity = "zz-001", "error" // a rule with no expectation is refused (CK1.1)
+	if err := ReportFinding(x, f); err == nil {
+		t.Fatal("a rule with no expectation passed")
+	}
 }
 
 // Finding 3 of the wave 2 review (C05): hooks that run at the same time keep every finding, and no reader meets a
-// half-written findings file.
+// half-written set.
 func TestParallelFindings(t *testing.T) {
-	tree := files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default()}}
-	if err := tree.Write("se.toml", []byte("format = \"settings/1\"\n"), "E2 Session and state"); err != nil {
-		t.Fatal(err)
-	}
-	x := sio.IO{Files: tree, Git: repo(files.NewFake(files.Rules{})), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x, _ := kvIO(t, kvHub(t))
 	const n = 30
 	errs := make(chan error, 2*n)
 	var wg sync.WaitGroup
@@ -209,7 +192,7 @@ func TestParallelFindings(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			_, err := open(tree)
+			_, err := Open(x)
 			errs <- err
 		}()
 	}
@@ -220,8 +203,8 @@ func TestParallelFindings(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if ff, err := open(tree); err != nil || len(ff.Findings) != n {
-		t.Fatalf("%d findings kept of %d (%v)", len(ff.Findings), n, err)
+	if o, err := Open(x); err != nil || len(o.Findings) != n {
+		t.Fatalf("%d findings kept of %d (%v)", len(o.Findings), n, err)
 	}
 }
 
@@ -229,15 +212,15 @@ func TestParallelFindings(t *testing.T) {
 // Claude Code sends it, is checked as its path in the repository; a path outside is not checked.
 func TestAfterAbsolutePath(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/repo"})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
 	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)
 	}
-	if b, _ := tree.Read(findingsPath); !strings.Contains(string(b), `"path": "docs/changes/c1.md"`) {
-		t.Fatalf("%s", b)
+	if open := openOf(x); len(open) != 1 || open[0].Path != "docs/changes/c1.md" {
+		t.Fatalf("%+v", open)
 	}
 	ev.Args = `{"file_path": "/etc/c1.md"}`
 	if a := After(x, ev, nil); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {

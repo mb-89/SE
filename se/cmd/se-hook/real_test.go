@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/agent/hookclient"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/testkit/cost"
 )
@@ -27,8 +29,10 @@ func TestRealHookTime(t *testing.T) {
 	}
 	const budget, n = 50 * time.Millisecond, 20
 	r := newRealRig(t)
-	if code, out, errs := r.send([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)); code != 0 || out != "" || errs != "" {
-		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
+	// The rig's session is no terminal (AB1.3): the start names SE in the first message.
+	if code, out, errs := r.send([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)); code != 0 || errs != "" ||
+		!strings.Contains(out, `"systemMessage":"SE `+releases.This) {
+		t.Errorf("SessionStart: exit %d, stdout %q, stderr %q; want exit 0 and the notice that names SE", code, out, errs)
 	}
 	select {
 	case e := <-r.got:
@@ -83,7 +87,7 @@ func newRealRig(t *testing.T) *realRig {
 			t.Fatalf("go build %s: %v\n%s", p, err, out)
 		}
 	}
-	env := append(os.Environ(), hub.DirEnv+"="+run)
+	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote")
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env}
 	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hub.Embedded(), hub.Options{})
 	if err != nil {
@@ -101,12 +105,12 @@ func newRealRig(t *testing.T) *realRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Answer(guardName, func(ask msg.Message) ([]msg.Message, error) {
+	if _, err := p.Answer(hookclient.GuardName, func(ask msg.Message) ([]msg.Message, error) {
 		a := ask.(*msg.Action)
 		if strings.Contains(strings.Join(a.Args, " "), "--force") {
 			return []msg.Message{&msg.Verdict{Cause: "a force push", Expectation: "no force push", Remedy: "push a branch", Reason: "history"}}, nil
 		}
-		return []msg.Message{allow()}, nil
+		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no guard objects"}}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +119,7 @@ func newRealRig(t *testing.T) *realRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := learn.Watch(eventsName, func(v sio.Value) {
+	stop, err := learn.Watch(hookclient.EventsName, func(v sio.Value) {
 		for _, m := range v.Messages {
 			got <- m.(*msg.Session).Event
 		}

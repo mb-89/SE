@@ -145,6 +145,11 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
+	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
+	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
+	// 2.38 or later (git merge-tree --write-tree).
+	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -152,8 +157,9 @@ type VersionControl interface {
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
-	// Fetch brings the branches and tags of the remote into refs/remotes/<remote>/.
-	Fetch(remote string) error
+	// Fetch brings one branch of the remote into refs/remotes/<remote>/<branch>: no other branch and no tag
+	// (DEC-U60). A branch the remote does not have answers ErrNotFound.
+	Fetch(remote, branch string) error
 	// Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
 	Push(remote, ref string) error
 	// PushWithLease pushes branch only when the remote's branch is at expect, the id the caller last saw there.
@@ -165,6 +171,30 @@ type VersionControl interface {
 	Tags() ([]Tag, error)
 	// Tag makes an annotated tag with the message on HEAD's commit. A tag of that name already there: an error.
 	Tag(name, message string) error
+
+	// Worktree (WE1.1).
+
+	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
+	// folder or a branch that is there already is refused, and nothing changes.
+	AddWorktree(dir, branch, base string) error
+	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
+	// Git's global settings keep theirs. "" means no hooks at all.
+	WorktreeHooks(dir, hooks string) error
+	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
+	RemoveWorktree(dir string) error
+	// WorktreeHooksPath gives the core.hooksPath Git uses in the working tree in dir, from any scope (WE1.2): the
+	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
+	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
+	WorktreeHooksPath(dir string) (string, error)
+
+	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
+	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
+	RemoteTags(url string) ([]Tag, error)
+	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
+	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
+	ShowRemote(url, tag, path string) ([]byte, error)
+	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
+	Tracked(path string) (bool, error)
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
@@ -205,6 +235,9 @@ type Programs interface {
 	// it answers the program's exit code (an agent session, C21; CR-13 #845). A failing program is an exit code, not
 	// an error; a missing program and a program not on the list are errors, as for Run.
 	Interactive(name string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
+	// Tool runs a side tool that se tool built (TL1.1 L7) with the terminal handed over, as Interactive does. path
+	// is the built program's absolute path; it must be inside the door's tool cache, else the call is refused.
+	Tool(path string, args []string, stdin stdio.Reader, stdout, stderr stdio.Writer) (exit int, err error)
 	// Detach starts SE itself (this program) with the arguments in the background and does not wait for it (F30).
 	Detach(args []string) error
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
@@ -236,9 +269,14 @@ type Answer struct {
 	Refuse         bool
 	Reason, Remedy string
 	Context        string // findings and warnings passed to the agent
+	// Notice is a line for the person, shown by the harness with no model turn (AB1.3 I6; Claude Code: systemMessage).
+	// A harness with no such channel drops it.
+	Notice string
 	// Input is the tool input the harness runs in place of the call's (JSON): the door's rewrite of an agent's shell
 	// call (C29, C39 door). "" keeps the call as it is.
 	Input string
+	// Block answers a typed command (AB6 T4): the harness shows Reason to the person and runs no model turn.
+	Block bool
 }
 
 // Caller is who made a CLI call (C39): an agent's shell call names its chat; the person's call has no chat.
@@ -348,8 +386,8 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives the se program of the release on offer (CR-13 #812).
-	Program() ([]byte, error)
+	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	Program(name string) ([]byte, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
@@ -376,6 +414,11 @@ type IO struct {
 	At func(dir string) IO
 	// Calls are the calls the elements offer each other (package api), built once by `se` main's app.
 	Calls Calls
+	// Copy is the folder of the copy of SE that runs (absolute): the folder above the folder of the se program. Its
+	// tools/ holds the side tools' source (TL1.1 L3). CopyFiles is the files module of that folder; it writes only
+	// the tool cache .build/tools/. "" and nil where the caller hands none.
+	Copy      string
+	CopyFiles Files
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
 }

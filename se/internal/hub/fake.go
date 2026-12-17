@@ -3,6 +3,7 @@ package hub
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -131,6 +132,7 @@ func (f *Fake) Spawn() error {
 	}
 	h := &fakeHub{url: fmt.Sprintf("fake://hub/%d", f.spawns), admin: newToken(), alive: true,
 		book: loadBook(f.disk), subs: map[string][]*fakeSub{}, grants: map[string]string{},
+		claims: newTally(),
 		unlock: func() { f.mu.Lock(); unlock(); f.mu.Unlock() }}
 	h.subs[adminAccount+" "+registerSubject] = []*fakeSub{{fn: func(ask []byte) []byte {
 		h.mu.Lock()
@@ -233,16 +235,18 @@ func newToken() string {
 }
 
 type fakeHub struct {
-	mu     sync.Mutex
-	url    string
-	admin  string
-	alive  bool
-	book   book
-	subs   map[string][]*fakeSub // account and subject -> subscriptions
-	wild   []*fakeSub            // subscriptions with a wildcard
-	grants map[string]string     // module token -> module account
-	conns  []*fakeConn
-	unlock func()
+	mu      sync.Mutex
+	url     string
+	admin   string
+	alive   bool
+	book    book
+	subs    map[string][]*fakeSub // account and subject -> subscriptions
+	wild    []*fakeSub            // subscriptions with a wildcard
+	grants  map[string]string     // module token -> module account
+	buckets memBuckets            // account and bucket name -> bucket
+	claims  *tally                // the claims of every account (HUB1.7)
+	conns   []*fakeConn
+	unlock  func()
 }
 
 type fakeSub struct {
@@ -349,7 +353,7 @@ func (c *fakeConn) Subscribe(subject string, fn func([]byte) []byte) (func(), er
 	if _, err := c.subs(subject); err != nil {
 		return nil, err
 	}
-	s := &fakeSub{fn: fn}
+	s := &fakeSub{conn: c, fn: fn}
 	key := c.account + " " + subject
 	c.hub.mu.Lock()
 	c.hub.subs[key] = append(c.hub.subs[key], s)
@@ -372,6 +376,15 @@ func (c *fakeConn) Request(subject string, data []byte, _ time.Duration) ([]byte
 	if err != nil {
 		return nil, err
 	}
+	if isClaim(subject) && c.account != adminAccount { // the hub answers the claims, with the connection as holder
+		reply, changed := c.hub.claims.answer(subject, data, c.holder())
+		if changed != nil {
+			var a countAnswer
+			_ = json.Unmarshal(changed, &a)
+			c.hub.everyAccount(CountSubject(a.Resource), changed)
+		}
+		return reply, nil
+	}
 	for _, s := range subs {
 		if r := s.fn(append([]byte(nil), data...)); r != nil {
 			return r, nil
@@ -385,8 +398,32 @@ func (c *fakeConn) Flush() error {
 	return err
 }
 
-// Close ends the connection; the wildcard subscriptions it made go with it.
+// holder names the connection as a holder of claims: its account and its identity.
+func (c *fakeConn) holder() string { return fmt.Sprintf("%s.%p", c.account, c) }
+
+// everyAccount gives data to the subscribers of subject in every account, as the hub's exported count stream does.
+func (h *fakeHub) everyAccount(subject string, data []byte) {
+	h.mu.Lock()
+	var subs []*fakeSub
+	for key, l := range h.subs {
+		if strings.HasSuffix(key, " "+subject) {
+			subs = append(subs, l...)
+		}
+	}
+	h.mu.Unlock()
+	for _, s := range subs {
+		s.fn(append([]byte(nil), data...))
+	}
+}
+
+// Close ends the connection and removes its subscriptions, the wildcard ones too, as the real hub does. The hub
+// drops its claims, as on the server's disconnect event.
 func (c *fakeConn) Close() {
+	defer func() {
+		for subject, data := range c.hub.claims.drop(c.holder()) {
+			c.hub.everyAccount(subject, data)
+		}
+	}()
 	c.hub.mu.Lock()
 	defer c.hub.mu.Unlock()
 	if c.closed {
@@ -401,4 +438,21 @@ func (c *fakeConn) Close() {
 		}
 	}
 	c.hub.wild = left
+	for key, l := range c.hub.subs {
+		kept := l[:0:0]
+		for _, s := range l {
+			if s.conn != c {
+				kept = append(kept, s)
+			}
+		}
+		c.hub.subs[key] = kept
+	}
+}
+
+// Bucket gives the bucket name of the connection's account, in the hub's memory: a killed hub loses it (DEC-U73).
+func (c *fakeConn) Bucket(name string) (Bucket, error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	return memView{b: c.hub.buckets.get(c.account + " " + name), open: func() error { _, err := c.subs(""); return err }}, nil
 }

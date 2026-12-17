@@ -82,7 +82,7 @@ Mutation checks after green: with the owned-path filter off, 6 failure lines (K-
 K-5 fails on `main` and on a detached HEAD (the detached case first passed for a wrong reason, the step's own
 refusal; the test now checks the cause).
 
-## Output
+## Design output
 
 **Built.**
 

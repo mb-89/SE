@@ -73,7 +73,7 @@ Mutation checks after green, one at a time:
 After the first build, `TestNoGlobalState` (`cmd/se`) failed: `package-level variable GitDoors` (and
 `gitLibraries`, `starters`). They are now functions, as PR1's `RunList`.
 
-## Output
+## Design output
 
 **Built.**
 

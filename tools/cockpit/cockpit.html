@@ -24,7 +24,11 @@
 - It reads the issues of one or more GitHub repositories through the REST API. It shows only issues with the label
   `se:package`. It keeps no data of its own: the issues are the only shared state between agents and the person.
 - It shows three queues: "Waiting for you" (items the person must answer), "Being worked on" (items an agent holds
-  now) and "Buffer" (items an agent can take without the person). A "Plan" view lists every package.
+  now) and "Buffer" (items a free worker can start now). Below them are two folded lists, "Blocked" and "Problems",
+  each with its count. A "Plan" view lists every open package that is not done. Each heading of the page folds on
+  a click. The page has one status light per repository; it is yellow when the repository has no `se:package` issue.
+- It never shows done work. A closed issue and an `se:accepted` issue are done: the cockpit does not show, count or
+  check them.
 - When the person answers, the cockpit writes one answer comment on the issue, then changes one state label.
 
 ## Labels
@@ -38,24 +42,76 @@ Every work item is one issue with these labels:
 
 | State label | Who sets it | Meaning | Cockpit queue |
 |---|---|---|---|
-| none, and the issue has no open blocker | the agent that creates the issue | ready to start | Buffer |
-| none, and the issue has open blockers | the agent that creates the issue | waits for other items | not shown in a queue; counted as blocked |
+| none | the agent that creates the issue | ready to start | Buffer |
 | `se:design` | the agent | the agent writes the design input | Being worked on |
 | `se:wait-input` | the agent | the design input waits for the person | Waiting for you |
 | `se:input-blessed` | the cockpit | the person blessed the design input | Buffer |
-| `se:build` | the agent | the agent builds the output | Being worked on |
+| `se:build` | the agent | the agent builds the design output | Being worked on |
 | `se:wait-output` | the agent | the output waits for the person | Waiting for you |
-| `se:sent-back` | the cockpit | the person sent the input or the output back | Buffer |
-| `se:accepted` | the cockpit | the person accepted the output; merge, then close | done |
-| issue closed | the agent, after the merge | done | done |
+| `se:sent-back` | the cockpit | the person sent the design input or the design output back | Buffer |
+| `se:accepted` | the cockpit, or the integrator (DEC-U76) | the design output is accepted; merge, then close | done |
+| issue closed | the integrator, when the design output is accepted and merged | done | done |
 
-Two state labels on one open issue are an error: the cockpit lists the issue under "Problems".
+An item in the Buffer states (none, `se:input-blessed`, `se:sent-back`) with an open blocker is not in the Buffer: it
+is in the "Blocked" list. Two state labels on one open issue are an error: the cockpit lists the issue under
+"Problems".
+
+One more label is no state: `se:parked`. The cockpit sets it when the person parks a waiting item, and removes it
+on Unpark or with the person's answer. It changes nothing for you: the item still waits for the person.
+
+## Replying to the person
+
+The person reads the cockpit, not your chat. When you answer a send back, or a question in a bless note:
+
+1. Write an ordinary issue comment, never an `se:answer` comment. Keep it short: what you changed, or the answer.
+2. Where the design changes, update the body as well.
+3. Set the state back to `se:wait-input` (or `se:wait-output` for an output).
+
+The cockpit shows every comment written after the person's latest answer at the top of the item, as "Reply to
+your note", and marks the item "reply" in the queue. Do not write plain confirmations ("done", "thanks"): they cost
+the person's attention and say nothing the state does not say.
+
+## Estimates
+
+Put your own estimate of the build time into the body's front matter, in minutes:
+
+```
+---
+id: AB1.2
+estimate_min: 45
+---
+```
+
+Always give your own guess. Every open item carries `estimate_min`, also a plan card: an item without it is a
+problem in the cockpit, and it is never counted as zero minutes.
+
+The person's cockpit calibrates the estimates with the file `.se/calibration.yaml` in the repository. Do not open
+that file: it biases your estimates (DEC-U72). Only the integrator appends to it, one entry per accepted design output,
+with mechanical numbers from the labels.
+
+## Workers
+
+Start a build only while fewer items than the person's worker limit (by default 4) are in `se:build`. Take the
+buffer items in plan order: the cockpit marks the first blessed one "next".
 
 ## Blocked
 
-An issue with no state label is blocked while GitHub reports open blockers for it. The cockpit reads
-`issue_dependencies_summary.blocked_by` from the issue list. Set the order with GitHub's "blocked by" issue
-dependencies. When the last blocker closes, the issue becomes ready.
+An issue is blocked while GitHub reports open blockers for it, whatever its Buffer state. The cockpit reads
+`issue_dependencies_summary.blocked_by` from the open list, at each poll. Set the order with GitHub's "blocked by"
+issue dependencies. When the last blocker closes, the issue becomes startable.
+
+## The writer check
+
+Before you write an issue (create it, change its body, or set a state label), run the cockpit's own item checks
+on the issue as it will be after the write:
+
+```
+node tools/cockpit/check.cjs issue.json [comments.json]
+```
+
+- `issue.json`: GitHub's issue JSON (title, state, labels, body) after your write. `comments.json`: its comments,
+  with your new one; needed for `se:input-blessed`, `se:sent-back` and `se:accepted`. `-` reads standard input.
+- Exit 0: write. Exit 1: do not write; each line names a problem. Exit 2: the input is not an issue.
 
 ## Title
 
@@ -65,23 +121,44 @@ id, in natural order. If the title has no id, put `id: <id>` in YAML front matte
 
 ## Body
 
-The body is the work item's document in Markdown. The cockpit reads two sections:
+The body is the work item's document in Markdown. It starts with the versions list:
 
-- A heading `## For the person`, before any `## Output` heading: the executive summary of the design input. Write
+```
+## Versions
+
+| Version | Date | Event | What changed |
+|---|---|---|---|
+| v1 | 2026-12-14 | Initial version | Design input written. |
+| v2 | 2026-12-15 | Changed after send-back | One tab instead of two. |
+| v3 | 2026-12-16 | Design implemented | Built; the Design output section is new. |
+```
+
+- It comes first in the body, before everything else (after the front matter).
+- Four columns: Version (`v1`, `v2`, ...), Date (`YYYY-MM-DD`), Event, What changed.
+- One short sentence per row in "What changed".
+- Three events: `Initial version` (the first design input), `Changed after send-back` (a rework), `Design
+  implemented` (the build; the Design output section is new).
+- Add a row each time you change the body for the person. The cockpit shows the list open at the top of the item,
+  newest first, and merges the person's own answers into it. It never folds it, and it shows no diff.
+
+Then the cockpit reads two sections:
+
+- A heading `## For the person`, before any `## Design output` heading: the executive summary of the design input. Write
   3 to 6 plain lines that say exactly what the person blesses: what will be done or shown, the main choice and what
   was rejected, any risk taken.
-- A heading `## Output`, and under it `### For the person`: the executive summary of the output, in the same form.
+- A heading `## Design output`, and under it `### For the person`: the executive summary of the design output, in
+  the same form. The cockpit reads only this heading.
 
 Write the body BLUF (bottom line up front), with progressive disclosure:
 
-1. First the bottom line and `## For the person`. For an output, `## Output` with its `### For the person` comes
+1. First the bottom line and `## For the person`. For a design output, `## Design output` with its `### For the person` comes
    first in what the person reads; the cockpit puts it on top by itself.
 2. Then the details, each as its own level-2 section (`## Decisions`, `## Tests`, and so on).
 
-The cockpit shows the body itself. It keeps open: the text before the first heading, the title (`#`),
-`## For the person` and `## Bottom line`. It folds every other level-2 section; the person opens one with a tap.
-For an output, it shows `## Output` first, with its `### For the person` open and its other `###` sections folded,
-and folds the whole design input below. So plain Markdown headings are enough. Where you want a fold inside a
+The cockpit shows the body itself, in two fold groups: "Design input" and "Design output". In the input group it keeps
+open: the text before the first heading, the title (`#`), `## For the person` and `## Bottom line`. It folds every other
+level-2 section; the person opens one with a tap. For a design output, the "Design output" group comes first and is open,
+with its `### For the person` open and its other `###` sections folded; the "Design input" group is folded below it. So plain Markdown headings are enough. Where you want a fold inside a
 section, `<details><summary>…</summary>…</details>` works too: it is the only raw HTML the cockpit keeps. It loads
 no image: an image shows as a link.
 
@@ -91,7 +168,11 @@ for an issue body); split the work item if it does not fit.
 ## Who writes what
 
 - The agent creates the issue, writes the body, and sets `se:design`, `se:wait-input`, `se:build` and
-  `se:wait-output`. It closes the issue when the work is merged.
+  `se:wait-output`.
+- The integrator accepts a design output that went to plan (DEC-U76): it sets `se:accepted` and writes one comment that
+  starts with `Accepted by the integrator (DEC-U76): `, then one line why. That comment has no `se:answer` marker.
+  The cockpit does not show the item: it is done. The integrator closes the issue when its design output is accepted
+  and merged.
 - The cockpit writes the answer comments and sets `se:input-blessed`, `se:accepted` and `se:sent-back`.
 - An agent never writes an answer comment, and never sets an answer state label itself.
 - Change the body only while the item is yours (`se:design` or `se:build`). A body change after `se:wait-input` or
@@ -109,9 +190,11 @@ The cockpit writes exactly one comment per answer. Its first line is a machine l
 ```
 
 - `v`: the format version, now `1`.
-- `tab`: `input` (the design input) or `output`.
-- `act`: `bless`, `bless-with-changes` or `send-back`. For an output, the page says "Accept", but `act` is still
-  `bless` or `bless-with-changes`.
+- `tab`: `input` (the design input) or `output` (the design output).
+- `act`: `bless`, `bless-with-changes` or `send-back`. Each row under "Waiting for you" has four buttons, also when it is
+  folded: Bless (Accept for a design output), Send back, Park, Comment. Comment opens a comment bubble. Bless with text in
+  the bubble writes `bless-with-changes`; with an empty bubble, `bless`. Send back needs text in the bubble. A button on a
+  folded row reads the issue first; `body_sha256` is then the hash of that read.
 - `body_sha256`: the SHA-256, in lowercase hex, of the issue body (UTF-8) that the person read.
 - The text after the first two lines is the person's words. It is present for `bless-with-changes` and
   `send-back`, and absent for `bless`.
@@ -127,9 +210,10 @@ An answer from any GitHub login counts. The cockpit shows who wrote it, and the 
 4. Act on `tab` and `act`:
    - `input` and `bless`: remove `se:input-blessed`, add `se:build`, build.
    - `input` and `bless-with-changes`: apply the person's text to the design input, then go on as for `bless`.
-   - `output` and `bless` or `bless-with-changes`: apply any changes, merge the work, then close the issue.
-   - `send-back` (either tab): read the person's text, remove `se:sent-back`, add `se:design` (input) or
-     `se:build` (output), rework, then set the wait label again.
+   - `output` and `bless` or `bless-with-changes`: apply any changes, merge the work; the integrator closes the
+     issue.
+   - `send-back` (either tab): read the person's text, remove `se:sent-back`, add `se:design` (design input) or
+     `se:build` (design output), rework, then set the wait label again.
 5. Read with conditional requests: send `If-None-Match` with the last `ETag`; a `304` costs no rate.
 
 ## Example: a design input that waits for the person
@@ -143,7 +227,14 @@ Body:
 ```
 ---
 id: AB1.2
+estimate_min: 45
 ---
+## Versions
+
+| Version | Date | Event | What changed |
+|---|---|---|---|
+| v1 | 2026-12-14 | Initial version | Design input written. |
+
 # AB1.2 Read the settings file
 
 ## For the person
@@ -163,16 +254,22 @@ id: AB1.2
 - T1: a file with an unknown key gives one error that names the key.
 ```
 
-## Example: an output that waits for the person
+## Example: a design output that waits for the person
 
 Title: `AB1.2 Read the settings file`
 
 Labels: `se:package`, `se:iter-2`, `se:wait-output`
 
-Body: the design input as above, then:
+Body: the design input as above, with one more row in the versions list:
 
 ```
-## Output
+| v2 | 2026-12-15 | Design implemented | Built; the Design output section is new. |
+```
+
+and then, at the end:
+
+```
+## Design output
 
 ### For the person
 
@@ -203,26 +300,49 @@ header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; bord
 header h1 { font-size: 17px; margin: 0; }
 header .where { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .spacer { flex: 1; }
-#status { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
-#status[data-state="live"] { background: var(--ok); }
-#status[data-state="paused"], #status[data-state="offline"] { background: var(--warn); }
-#status[data-state="error"] { background: var(--bad); }
+header .version { color: var(--muted); font-size: 14px; text-decoration: none; white-space: nowrap; }
+header .version[data-newer] { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.conn { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
+.conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.conn[data-state="ok"]::before { background: var(--ok); }
+.conn[data-state="error"]::before { background: var(--bad); }
+/* One light per repository and chapter (CP1.6): yellow when the repository has no SE packages, or when GitHub asks
+   the page to wait or cannot be reached. */
+.conn[data-state="empty"]::before, .conn[data-state="warn"]::before { background: var(--warn); }
 #menu { position: relative; }
 #menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
 #menu > summary::-webkit-details-marker { display: none; }
 #menu .menu-body { position: absolute; right: 0; top: 110%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-width: 240px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 #menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); padding: 6px 8px; border-radius: 4px; font: inherit; cursor: pointer; }
 #menu button:hover { background: var(--panel); }
-#menu .info { color: var(--muted); font-size: 14px; padding: 6px 8px; border-top: 1px solid var(--line); margin-top: 4px; }
 main { max-width: 980px; margin: 0 auto; padding: 12px 16px 40px; }
 #banner:not(:empty) { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; background: var(--panel); }
 details.queue { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; }
 details.queue > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 16px; }
 details.queue .count { display: inline-block; min-width: 1.8em; text-align: center; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
 details.queue[data-queue="waiting"] .count { color: var(--wait); border-color: var(--wait); }
-details.queue .lead { margin: 0 14px 8px; color: var(--muted); }
+details.queue .qtime:not(:empty) { display: inline-block; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: normal; font-size: 14px; }
+details.queue .sep { color: var(--muted); font-weight: normal; }
 .items { border-top: 1px solid var(--line); }
-.items:empty::after { content: "Nothing here."; display: block; padding: 10px 14px; color: var(--muted); }
+.flow { display: inline-flex; gap: 4px; white-space: nowrap; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.flow > span { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.flow > span.zero { opacity: .45; }
+.versions { margin: 6px 0 8px; }
+.versions-head { margin: 4px 0; font-weight: 600; }
+.versions ul { margin: 0; padding-left: 18px; }
+.version-row[data-kind="person"] { color: var(--accent); }
+.replies { border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; }
+.replies-head { margin: 4px 0; font-weight: 600; color: var(--accent); }
+.reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
+.reply-meta { margin: 2px 0; color: var(--muted); }
+.answer-quote { white-space: pre-wrap; margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--muted); }
+/* Every heading folds (CP1.6): each part of a queue is a fold group with its heading as the summary. */
+.part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); cursor: pointer; }
+details.part > summary.part-head { list-style: none; display: flex; gap: 8px; align-items: baseline; }
+details.part > summary.part-head::-webkit-details-marker { display: none; }
+details.part > summary.part-head::before { content: '\25B8' / ''; color: var(--muted); }
+details.part[open] > summary.part-head::before { content: '\25BE' / ''; }
+details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
 details.item { border-bottom: 1px solid var(--line); }
 details.item:last-child { border-bottom: 0; }
 details.item > summary { cursor: pointer; padding: 8px 14px; display: flex; gap: 10px; align-items: baseline; }
@@ -232,6 +352,7 @@ details.item > summary::before { content: '\25B8'; color: var(--muted); }
 details.item[open] > summary::before { content: '\25BE'; }
 details.item .num { color: var(--muted); font-variant-numeric: tabular-nums; }
 details.item .title { flex: 1; }
+details.item .tag:empty { display: none; }
 details.item .tag { font-size: 14px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .panel { padding: 4px 14px 14px 40px; }
 .summary { border-left: 3px solid var(--wait); padding: 2px 12px; background: var(--panel); border-radius: 4px; }
@@ -248,9 +369,20 @@ details.item .tag { font-size: 14px; padding: 0 8px; border-radius: 10px; border
 .msg.ok { color: var(--ok); }
 .meta { color: var(--muted); }
 #footer { color: var(--muted); font-size: 14px; margin-top: 18px; }
-#problems { margin: 6px 0 0; padding-left: 20px; color: var(--bad); }
+/* Blocked and Problems: each its own list, folded at each start (CP1.4). The page stores nothing about the fold. */
+details.side-list { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; }
+details.side-list > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 16px; }
+details.side-list .count { display: inline-block; min-width: 1.8em; text-align: center; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+details.side-list ul { margin: 0; padding: 0 14px 12px 34px; overflow-wrap: anywhere; }
+details.side-list li { margin: 4px 0; }
+#blocked-list .count { color: var(--warn); border-color: var(--warn); }
+#problems-list .count { color: var(--bad); border-color: var(--bad); }
+#problems { color: var(--bad); }
 dialog { max-width: 680px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); padding: 18px 22px; }
 dialog::backdrop { background: rgba(0,0,0,.45); }
+/* The help's close X stays at the top right while the help scrolls. */
+.dlg-x { position: sticky; top: 0; height: 0; z-index: 3; }
+.dlg-x button { position: absolute; right: -10px; top: -8px; width: 36px; height: 36px; padding: 0; font-size: 22px; line-height: 1; border-radius: 50%; }
 dialog h2 { margin-top: 0; font-size: 19px; }
 dialog ol li { margin: 4px 0; }
 dialog label { display: block; margin: 10px 0 2px; font-weight: 600; }
@@ -261,12 +393,11 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 #tabs { display: flex; gap: 4px; max-width: 980px; margin: 0 auto; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
 #tabs button { font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 6px 12px; cursor: pointer; }
 #tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-#empty { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 8px; }
-#empty button, #banner button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+#banner button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 #plan-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 10px; }
 #plan-filters label { display: inline-flex; gap: 4px; align-items: center; }
 .plan-list { border: 1px solid var(--line); border-radius: 8px; }
-.plan-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 4px 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.plan-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 7px 14px; border-bottom: 1px solid var(--line); align-items: baseline; }
 .plan-row:last-child { border-bottom: 0; }
 .plan-row .pid { font-weight: 600; overflow-wrap: anywhere; }
 .plan-row a { color: var(--fg); overflow-wrap: anywhere; }
@@ -275,11 +406,11 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 .plan-row[data-cat="blocked"] .state { color: var(--warn); }
 .plan-row[data-cat="done"] .state { color: var(--ok); }
 .plan-row[data-cat="problem"] .state { color: var(--bad); }
-.plan-count { color: var(--muted); }
 details.item .repo { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .repo-error { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; }
 .repo-error button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
-section.plan-repo h3 { font-size: 16px; margin: 16px 0 6px; overflow-wrap: anywhere; }
+details.plan-repo > summary { cursor: pointer; margin: 16px 0 6px; padding: 0 10px; }
+details.plan-repo > summary h3 { display: inline; font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 #agents-text { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 10px; border-radius: 6px; }
 nav.chapters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 nav.chapters button { text-align: left; }
@@ -298,6 +429,34 @@ dialog h3 { font-size: 17px; }
 .ticket pre { overflow-x: auto; max-width: 100%; }
 .ticket a.image-link { color: var(--accent); }
 .ticket .summary { border-left: 0; padding: 0; background: none; }
+.ticket > details.group { border-top: 0; }
+.ticket > details.group + details.group { border-top: 1px solid var(--line); }
+.ticket > details.group > summary { font-size: 16px; }
+/* The row line (CP1.5): fold button, answer buttons, comment bubble. */
+details.item > summary { position: relative; flex-wrap: wrap; align-items: center; cursor: default; }
+details.item > summary::before { display: none; }
+details.item .fold-btn { flex: 1 1 16em; min-width: 0; display: flex; gap: 10px; align-items: baseline; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+details.item .fold-btn::before { content: '\25B8' / ''; color: var(--muted); }
+details.item[open] .fold-btn::before { content: '\25BE' / ''; }
+details.item .fold-btn:focus-visible, .row-acts button:focus-visible, .bubble button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row-acts { margin-top: 0; gap: 6px; }
+.row-acts:empty { display: none; }
+.row-acts button { padding: 2px 10px; font-size: 14px; }
+.row-acts button[data-act="comment"][aria-expanded="true"] { border-color: var(--wait); color: var(--wait); }
+details.item > summary > .msg { flex-basis: 100%; }
+details.item > summary > .msg:empty { display: none; }
+.bubble { flex-basis: 100%; margin: 4px 0 2px; padding: 8px 10px; border: 1px solid var(--wait); border-radius: 8px; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.bubble[hidden] { display: none; }
+.bubble .bubble-head { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.bubble .answer-text { min-height: 80px; }
+.bubble .bubble-ask { margin: 4px 0; color: var(--bad); font-size: 14px; }
+.bubble .bubble-ask:empty { display: none; }
+.bubble .bubble-close { font: inherit; font-size: 14px; padding: 2px 10px; margin-top: 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+/* A wide screen has room in the page margin: the bubble sits at the right of the row, as a PDF reader shows a note. */
+@media (min-width: 1360px) {
+  .bubble { position: absolute; left: calc(100% + 18px); top: 0; width: min(300px, calc((100vw - 980px) / 2 - 8px)); margin: 0; z-index: 1; }
+  .bubble::before { content: ''; position: absolute; left: -7px; top: 14px; width: 12px; height: 12px; background: var(--panel); border-left: 1px solid var(--wait); border-bottom: 1px solid var(--wait); transform: rotate(45deg); }
+}
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -305,19 +464,23 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   main { padding: 8px 12px 32px; }
   #tabs { padding: 6px 12px 0; }
   details.item > summary { flex-wrap: wrap; }
+  details.item .title { min-width: 10em; }
   details.item .tag, details.item .repo { white-space: normal; }
   .panel { padding: 4px 12px 12px 12px; }
   .plan-row { grid-template-columns: minmax(0, 1fr) auto; }
   .plan-row a { grid-column: 1 / -1; grid-row: 2; }
+  .plan-row .flow { grid-column: 1 / -1; grid-row: 3; }
+  details.item > summary .flow { flex-basis: 100%; justify-content: flex-end; }
+  details.item .fold-btn { flex-wrap: wrap; flex-basis: 100%; }
+  .row-acts { flex-basis: 100%; justify-content: flex-end; }
   dialog { padding: 14px 14px; width: calc(100% - 16px); }
   #menu .menu-body { min-width: 0; width: min(300px, calc(100vw - 24px)); }
 }
 </style>
 </head>
-<body>
+<body data-conn="idle" data-polls="0">
 <header>
-  <span id="status" data-state="idle" data-polls="0" title="Connection"></span>
-  <h1>SE cockpit</h1>
+  <a id="version" class="version"></a>
   <span class="where" id="where"></span>
   <span class="spacer"></span>
   <details id="menu">
@@ -327,7 +490,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <button type="button" data-action="settings">Settings</button>
       <button type="button" data-action="refresh">Read everything again</button>
       <button type="button" data-action="forget">Forget token</button>
-      <div class="info" id="info"></div>
     </div>
   </details>
 </header>
@@ -338,10 +500,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 <main>
   <div id="banner" role="status"></div>
   <div id="repo-errors"></div>
-  <p id="empty" hidden><span id="empty-text"></span> <button type="button" data-action="settings">Open the settings</button></p>
   <div id="view-queues">
     <div id="queues"></div>
-    <div id="footer" data-done="0" data-blocked="0"><span id="footer-text"></span><ul id="problems"></ul></div>
+    <details id="blocked-list" class="side-list"><summary>Blocked <span class="count">0</span></summary><ul id="blocked"></ul></details>
+    <details id="problems-list" class="side-list"><summary>Problems <span class="count">0</span></summary><ul id="problems"></ul></details>
+    <div id="footer" data-blocked="0"><span id="footer-text"></span></div>
   </div>
   <div id="plan" hidden>
     <div id="plan-filters" role="group" aria-label="Show states">
@@ -350,15 +513,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <label><input type="checkbox" value="ready" checked> ready</label>
       <label><input type="checkbox" value="answered" checked> answered</label>
       <label><input type="checkbox" value="blocked" checked> blocked</label>
-      <label><input type="checkbox" value="done" checked> done</label>
       <label><input type="checkbox" value="problem" checked> problem</label>
     </div>
-    <p class="plan-count" id="plan-count"></p>
     <div class="plan-list" id="plan-list"></div>
   </div>
 </main>
 
 <dialog id="help" aria-labelledby="help-title">
+  <div class="dlg-x"><button type="button" data-action="close" aria-label="Close help" title="Close (Esc)">×</button></div>
   <h2 id="help-title">Help</h2>
   <p class="err" id="help-err"></p>
   <nav class="chapters" aria-label="Help chapters">
@@ -368,7 +530,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <button type="button" data-chapter="queues">4. The queues, the plan and the buttons</button>
     <button type="button" data-chapter="problems">5. Problems and what each message means</button>
     <button type="button" data-chapter="repos">6. Several repositories</button>
-    <button type="button" data-chapter="agents">7. For agents: the issue format</button>
+    <button type="button" data-chapter="cache">7. The cache</button>
+    <button type="button" data-chapter="agents">8. For agents: the issue format</button>
   </nav>
 
   <section data-chapter-body="token">
@@ -384,8 +547,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>Resource owner:</b> the owner of the project repository.</li>
       <li><b>Repository access:</b> <b>All repositories</b>, or <b>Only select repositories</b> and then the project
           repository. Fewer repositories limit the harm if the token leaks.</li>
-      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>. <b>Metadata</b> is
-          <b>Read-only</b>; GitHub sets it for you. No other repository permission is needed.</li>
+      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, and <b>Contents</b> to
+          <b>Read-only</b>. <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. Contents lets the page read
+          the estimate calibration and see a newer cockpit in Git; without it, the times are not calibrated and no
+          star shows. No other repository permission is needed.</li>
       <li><b>Account permissions:</b> none. "Issue fields" and "Issue types" are not needed.</li>
       <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
       <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
@@ -443,24 +608,73 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <section data-chapter-body="queues" hidden>
     <h3>4. The queues, the plan and the buttons</h3>
     <ul>
-      <li><b>Waiting for you:</b> design inputs to bless and outputs to accept, in plan order. Its count is what
-          the agents wait for.</li>
+      <li><b>The lights at the top:</b> one light per repository and chapter, and no other. Green: GitHub
+          answered. Grey: the page asks. Red: an error. Yellow: the repository has no SE packages, or GitHub asked
+          the page to wait, or the page cannot reach GitHub. Point at a light to read why. On a reload, the saved
+          state shows at once; the lights stay grey until GitHub has confirmed it.
+          Then the queues fill one item at a time: first "Waiting for you", then "Being worked on", then the
+          Buffer. An empty queue shows its count 0 and nothing else.</li>
+      <li><b>The head of a queue:</b> its count and one time pill, for example "12 · 3 h 20 min". The time is in
+          minutes, hours and minutes, or days and hours.</li>
+      <li><b>The version</b> at the left of the lights: the version of this file. A star (★) means a newer cockpit is in
+          Git; click the version to download it, then open the new file.</li>
+      <li><b>An error part-way:</b> what has loaded stays, the error shows at the top, and the bottom line says
+          "Not read yet: n". The next poll reads the rest.</li>
+      <li><b>Every heading folds:</b> click a heading to fold or open it: a queue, a group in a queue (for example
+          "Parked"), Blocked, Problems, and a repository in the Plan. The groups in the queues are open at each
+          start; the page stores nothing about a fold.</li>
+      <li><b>Waiting for you:</b> "Design inputs: bless the plan" holds what an agent wants to build. "Design outputs: accept the result"
+          holds finished work. In an open item, the design input and the design output are each one fold group;
+          the design input of a finished item, which you blessed before, is folded below the design output. "Parked" holds what you set aside. Its count is what the agents wait for, parked items included;
+          its time is the build time these items hold.</li>
+      <li><b>Done work never shows:</b> an accepted item (by you or by the integrator) and a closed issue are not
+          shown, counted or checked. There is no Done count.</li>
       <li><b>Being worked on:</b> packages an agent designs or builds now.</li>
-      <li><b>Buffer:</b> work the agents can do without you: ready packages, blessed inputs and sent-back work. A
-          big buffer means you can step away.</li>
-      <li><b>Plan</b> (the tab at the top): every package of the iteration, open and done, in plan order, with its
-          state. Tick the states you want to see.</li>
+      <li><b>Buffer:</b> work a free worker can start now, in plan order: blessed inputs (the first is marked
+          "next"), sent-back work, and ready packages. A big buffer means you can step away. Open a row there to
+          see your answer, the replies and the ticket, read only.</li>
+      <li><b>Blocked</b> (a list below the queues): packages with an open blocker, also blessed or sent-back ones.
+          Its heading shows the count. The list is folded at each start; click the heading to open it. A new
+          dependency link shows at the next poll.</li>
+      <li><b>Problems</b> (a list below Blocked): items with an error, with the count in the heading. It is also
+          folded at each start; click the heading to open it. Chapter 5 tells what each problem means.</li>
+      <li><b>After you answer:</b> after Bless, Send back or Park, the item folds to its row and leaves its list at
+          once. The rows below move up, and the next row takes its place on the screen, so you go on without
+          scrolling back. A parked item goes to "Parked".</li>
+      <li><b>Reply to your note:</b> when an agent answers your send back or your note, its comments show at the
+          top of the item, newest first, and the queue marks the item "reply".</li>
+      <li><b>Versions</b> at the top of an open item: each change of the ticket with its date and one sentence,
+          and your own answers ("Your action"), newest first.</li>
+      <li><b>BUF03</b> at the right of a row: done, this item frees 3 packages (those whose only open blocker
+          it is). <b>DEP31</b>: 31 open packages depend on it, directly or through others. Always two digits; 99
+          means 99 or more. Zero is dimmed. High numbers mark the items that matter most for the flow.</li>
+      <li><b>Times</b> next to a queue's count, from one schedule: each package takes its estimate, the builds go
+          on first, then the buffer's packages start in plan order when a worker is free (the worker limit in the
+          settings), never before the packages they depend on. "Being worked on": until the last build ends.
+          "Buffer": until the last of its packages ends. A row shows its own estimate. The estimates are
+          calibrated with the file <code>.se/calibration.yaml</code> in Git, so every device shows the same times.</li>
+      <li><b>Plan</b> (the tab at the top): every open package of the iteration that is not done, in plan order, with its state.
+          Tick the states you want to see.</li>
     </ul>
-    <p>Open an item under "Waiting for you". It shows its summary ("For the person") and a link to the full text
-       on GitHub. Then click:</p>
+    <p>Each row under "Waiting for you" has four buttons at the end of its line, also when the row is folded.
+       Open the row to read its summary ("For the person") and the link to the full text on GitHub. Then click:</p>
     <ul>
-      <li><b>Bless</b> (or <b>Accept</b> for an output): yes, as it is.</li>
-      <li><b>Bless with changes</b> (or <b>Accept with changes</b>): yes, with the changes you type.</li>
-      <li><b>Send back</b>: no; type why.</li>
+      <li><b>Bless</b> (or <b>Accept</b> for a design output): yes. With text in the comment bubble, it is a yes with
+          those changes; with an empty bubble, a plain yes.</li>
+      <li><b>Send back</b>: no. Type why in the comment bubble. With an empty bubble, nothing is written: the bubble
+          opens and asks for the reason.</li>
+      <li><b>Park</b>: not now. The item goes to "Parked", for when you understand it better. The label
+          <code>se:parked</code> keeps your phone and your desktop in step; no comment is written, and the agents
+          see no change. <b>Unpark</b> puts it back. An answer to a parked item ends the park.</li>
+      <li><b>Comment</b>: opens the comment bubble at the right of the row, with the cursor in it, as a PDF reader
+          shows a note. On a narrow screen, the bubble is under the row. Escape or Close closes it; the text stays
+          until you answer.</li>
     </ul>
+    <p>The keyboard: Tab goes to each button; Enter or Space presses it. The first button of a row opens and
+       folds it. A button on a folded row reads the issue first, so you can answer without opening the row.</p>
     <p>Each answer is one comment on the issue, then one label change. If the issue changed after you opened it,
-       nothing is written and the new version shows; read it and answer again. Done work is not shown in the
-       queues. Each answered item shows who answered, and through which app, if any.</p>
+       nothing is written and the new version shows; read it and answer again. Done work (accepted, or closed after
+       the merge) is not shown and not read, also not in the Plan. Each answered item shows who answered, and through which app, if any.</p>
   </section>
 
   <section data-chapter-body="problems" hidden>
@@ -477,14 +691,15 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           token does not cover it. Only that repository stops; the others still work (chapter 6).</li>
       <li><b>owner/name: GitHub refused the access (403):</b> the token covers the repository, but without
           "Issues: Read and write". Only that repository stops.</li>
-      <li><b>No SE packages in owner/name:</b> the repository has no issue with the label <code>se:package</code>.
-          Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
+      <li><b>A yellow light, "No SE packages in owner/name":</b> the repository has no issue with the label
+          <code>se:package</code>. Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
       <li><b>The API address was refused:</b> the page address had a test setting. Open the plain file.</li>
-      <li><b>Problems</b> (the list at the bottom) names the issue and what is wrong:
+      <li><b>Problems</b> (the folded list below the queues; click its heading to open it) names the issue and what is wrong:
         <ul>
           <li><b>two state labels:</b> the issue has two of the <code>se:</code> state labels. Remove one on GitHub.</li>
-          <li><b>state se:sent-back has no answer comment</b> (or <code>se:input-blessed</code>,
-              <code>se:accepted</code>): the label says that someone answered, but the issue has no answer comment
+          <li><b>has no estimate_min in its front matter:</b> every open item carries its estimate. The item is not
+              offered and never counts as zero minutes. The agent that owns it adds the estimate.</li>
+          <li><b>state se:sent-back has no answer comment</b> (or <code>se:input-blessed</code>): the label says that someone answered, but the issue has no answer comment
               from the cockpit. Most often the label was set by hand. Set the label that fits the real state, for
               example <code>se:design</code>, or answer the item again in the cockpit.</li>
           <li><b>does not fit the newest answer comment:</b> the label and the newest answer disagree, for example
@@ -512,17 +727,32 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     </ul>
   </section>
 
+  <section data-chapter-body="cache" hidden>
+    <h3>7. The cache</h3>
+    <p>The page keeps the last read in this browser's local storage, next to the token: the issues (state, labels,
+       title, the front matter of the body), the answer comments and the replies after them, the dependency links, and
+       the ETag of each request. Only the fields the page uses are kept, so it stays small.</p>
+    <ul>
+      <li>On a reload, the page shows the saved state at once. The lights stay grey until GitHub has confirmed it.
+          Then it asks each repository once, with its ETag. Nothing changed: GitHub answers 304, which costs no
+          rate.</li>
+      <li>On a change, the page reads only the changed issues, and their comments and links.</li>
+      <li>The full text of a ticket is not kept; it is read when you open the row.</li>
+      <li>The calibration file and the open list are asked with their ETags too; a 304 keeps the saved copy.</li>
+      <li>Offline, the saved state shows with the reason at the top. The page tries again by itself.</li>
+      <li>A new version of the page, another repository list or another token makes the cache unfit; the page then
+          reads everything once and keeps it again.</li>
+      <li><b>Clear cache</b> in Settings deletes the cache and reads everything again.</li>
+    </ul>
+  </section>
+
   <section data-chapter-body="agents" hidden>
-    <h3>7. For agents: the issue format</h3>
+    <h3>8. For agents: the issue format</h3>
     <p><b>This chapter is for agents, not for you.</b> Give it to an agent whose issues should show in this
        cockpit. The same text sits at the top of the HTML file, in
        <code>&lt;script type="text/llms.txt" id="for-agents"&gt;</code>, where agents look for it.</p>
     <pre id="agents-text"></pre>
   </section>
-
-  <div class="row">
-    <button type="button" data-action="close">Close</button>
-  </div>
 </dialog>
 
 <dialog id="settings" aria-labelledby="settings-title">
@@ -531,6 +761,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <label for="s-repo">Repositories (one owner/name per line)</label>
   <textarea id="s-repo" rows="4" autocomplete="off" spellcheck="false"></textarea>
   <p class="err" id="s-err"></p>
+  <button type="button" id="s-clear">Clear cache</button>
+  <label for="s-workers">Workers: at most this many packages in se:build at once</label>
+  <input id="s-workers" type="number" min="1" step="1">
   <label for="s-iter">Iteration</label>
   <select id="s-iter"></select>
   <label for="s-interval">Poll every (seconds, at least 2)</label>
@@ -541,11 +774,76 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   </div>
 </dialog>
 
+<script id="item-checks">
+// The cockpit's item checks. The page and every writer use this same code: tools/cockpit/check.cjs runs it on one
+// issue before an agent writes it (DEC-U68). Plain functions of the issue JSON and its comments; no page, no network.
+'use strict';
+var SEChecks = (function () {
+  const STATES = ['se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted'];
+  // An answered state and the answers that fit it: [tab or null for either, acts].
+  const ANSWERED = { 'se:input-blessed': ['input', ['bless', 'bless-with-changes']], 'se:sent-back': [null, ['send-back']], 'se:accepted': ['output', ['bless', 'bless-with-changes']] };
+  // DEC-U76: the integrator's accept is a plain comment that starts with this text. It has no se:answer marker.
+  const INTEGRATOR = 'Accepted by the integrator (DEC-U76)';
+  const labelNames = (i) => (i.labels || []).map((l) => (typeof l === 'string' ? l : l && l.name));
+  const states = (labels) => labels.filter((l) => STATES.includes(l));
+  function estimateOf(body) {
+    const fm = /^---\s*\n([\s\S]*?)\n---/.exec(body || '');
+    const m = fm && /^estimate_min:\s*(\d+(?:\.\d+)?)\s*$/m.exec(fm[1]);
+    return m ? Number(m[1]) : null;
+  }
+  function parseAnswer(body) {
+    const m = /^<!-- se:answer (\{.*?\}) -->/.exec(body || '');
+    if (!m) return null;
+    try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
+  }
+  const isIntegratorAccept = (c) => !!c && String(c.body || '').startsWith(INTEGRATOR);
+  // A record: the person's answer comment, or the integrator's accept.
+  const isRecord = (c) => !!parseAnswer(c && c.body) || isIntegratorAccept(c);
+  // The newest record must fit the answered state. Who wrote it is shown, not judged.
+  function judge(comments, st) {
+    const recs = (comments || []).filter(isRecord);
+    const c = recs[recs.length - 1];
+    if (!c) return { ok: false, why: 'has no answer comment' };
+    const app = c.performed_via_github_app;
+    const by = (c.user && c.user.login) || 'unknown';
+    const via = app ? (app.slug || app.name || 'an app') : null;
+    if (isIntegratorAccept(c)) {
+      return st === 'se:accepted' ? { ok: true, by, via, integrator: true, at: c.created_at } : { ok: false, why: 'does not fit the newest answer comment (an accept by the integrator)' };
+    }
+    const a = parseAnswer(c.body);
+    if (a.bad || a.v !== 1) return { ok: false, why: 'has an answer comment that cannot be read' };
+    const rule = ANSWERED[st];
+    if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'does not fit the newest answer comment (' + a.act + ' of the ' + a.tab + ')' };
+    return { ok: true, by, via };
+  }
+  // The problems of one issue, as the page lists them. comments null: not read, so the answer record is not judged.
+  // Done (closed) items are not checked. An accepted item needs no estimate any more.
+  function problems(issue, comments) {
+    if (issue.state === 'closed') return [];
+    const s = states(labelNames(issue));
+    if (s.length > 1) return ['two state labels: ' + s.join(', ')];
+    const st = s[0] || null;
+    const out = [];
+    if (st !== 'se:accepted' && estimateOf(issue.body) == null) out.push('has no estimate_min in its front matter');
+    if (ANSWERED[st] && comments) { const j = judge(comments, st); if (!j.ok) out.push('state ' + st + ' ' + j.why); }
+    return out;
+  }
+  return { STATES, ANSWERED, INTEGRATOR, labelNames, states, estimateOf, parseAnswer, isIntegratorAccept, isRecord, judge, problems };
+})();
+</script>
 <script>
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
+  // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
+  const PAGE_VERSION = '1.6';
+  const SOURCE = { repo: 'mb-89/SE', ref: 'claude/happy-tesla-va0d5i-night', path: 'tools/cockpit/cockpit.html' };
+  // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
+  const CALIBRATION = '.se/calibration.yaml';
+  // At most this many packages in se:build at once (the person's setting, default 4).
+  const DEFAULT_WORKERS = 4;
+  function maxWorkers() { return Math.max(1, Number(load(KEY.workers)) || DEFAULT_WORKERS); }
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -563,8 +861,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   // Each repository is asked every 10 s by default; with several, the asks are spread evenly over that time.
   const DEFAULT_POLL_S = 10;
   const PACKAGE = 'se:package';
-  const STATES = ['se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted'];
-  const ANSWERED = { 'se:input-blessed': ['input', ['bless', 'bless-with-changes']], 'se:sent-back': [null, ['send-back']], 'se:accepted': ['output', ['bless', 'bless-with-changes']] };
+  const { STATES, ANSWERED } = SEChecks;
+  // Park (CP1.3): an item that waits for the person, set aside. Not a state: the agents see no change.
+  const PARKED = 'se:parked';
   const AFTER = { input: { 'bless': 'se:input-blessed', 'bless-with-changes': 'se:input-blessed', 'send-back': 'se:sent-back' },
                   output: { 'bless': 'se:accepted', 'bless-with-changes': 'se:accepted', 'send-back': 'se:sent-back' } };
 
@@ -576,6 +875,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     let ok = false;
     try { const u = new URL(hash.get('api')); ok = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') && u.pathname === '/'; } catch (e) { ok = false; }
     if (ok) { api = hash.get('api').replace(/\/$/, ''); pollFloorMs = 100; } else { apiRefused = true; }
+    // Only with a local test server: the repository and branch of the version check, as owner/name@ref.
+    const src = /^([\w.-]+\/[\w.-]+)@(.+)$/.exec(hash.get('src') || '');
+    if (ok && src) { SOURCE.repo = src[1]; SOURCE.ref = src[2]; }
   }
   function pollMs() {
     if (pollFloorMs < 2000 && hash.has('poll')) return Math.max(pollFloorMs, Number(hash.get('poll')) || DEFAULT_POLL_S * 1000);
@@ -591,19 +893,39 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     for (const c of kids) if (c != null) e.append(c);
     return e;
   };
-  const statusEl = $('#status');
+  // The connection state of the whole page (idle, live, paused, offline, error) is on <body data-conn>. It shows only
+  // in the light of each repository (CP1.6): the page has no second light.
+  const statusEl = document.body;
+  function setConn(state) { if (statusEl.dataset.conn === state) return; statusEl.dataset.conn = state; drawWhere(); }
+  let emptyRepos = [];
   const banner = $('#banner');
+  // Three collapsible queues, each in parts. A part with a heading hides while it is empty. classify() names the part.
+  // The head of a queue: its name, its count and one time pill (DEC-U69).
   const QUEUES = [
-    { id: 'waiting', name: 'Waiting for you', lead: 'Design inputs to bless and outputs to accept, in plan order.' },
-    { id: 'working', name: 'Being worked on', lead: 'Packages an agent holds now.' },
-    { id: 'buffer', name: 'Buffer', lead: '' },
+    { id: 'waiting', name: 'Waiting for you',
+      parts: [{ id: 'input', head: 'Design inputs: bless the plan' },
+              { id: 'output', head: 'Design outputs: accept the result' },
+              { id: 'parked', head: 'Parked' }] },
+    { id: 'working', name: 'Being worked on', parts: [{ id: 'all', head: null }] },
+    { id: 'buffer', name: 'Buffer',
+      parts: [{ id: 'blessed', head: 'Blessed, waiting for a free worker' },
+              { id: 'sent-back', head: 'Sent back, for rework' },
+              { id: 'ready', head: 'Ready to design' }] },
   ];
-  // Three collapsible queues.
   const qEls = {};
   for (const q of QUEUES) {
     const d = el('details', { class: 'queue', 'data-queue': q.id });
     d.open = true;
-    d.append(el('summary', {}, q.name, el('span', { class: 'count', text: '0' })), el('p', { class: 'lead', text: q.lead }), el('div', { class: 'items' }));
+    const sep = el('span', { class: 'sep', text: ' · ' });
+    sep.hidden = true;
+    d.append(el('summary', {}, q.name + ' ', el('span', { class: 'count', text: '0' }), sep, el('span', { class: 'qtime' })));
+    for (const pt of q.parts) {
+      // A part with a heading is a fold group, open at each start (CP1.6). The draw never opens or folds it.
+      const box = el(pt.head ? 'details' : 'div', { class: 'part', 'data-part': pt.id });
+      if (pt.head) { box.open = true; box.append(el('summary', { class: 'part-head', text: pt.head })); }
+      box.append(el('div', { class: 'items' }));
+      d.append(box);
+    }
     $('#queues').append(d);
     qEls[q.id] = d;
   }
@@ -615,13 +937,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   const opened = new Map();        // key -> {etag, issue} of the copy the person reads
   const proof = new Map();         // key -> {ok, why, etag, updated}
   const pendingLabels = [];        // label changes to retry
-  const repoState = new Map();     // repo -> {headEtag, lastSeen, error, read}
+  const repoState = new Map();     // repo -> {headEtag, pages, error, read, conn}
   let me = null;                   // token user
   let polls = 0;
   let timer = null;
   let pausedUntil = 0;
   let running = false;
-  let rate = { used: null, limit: null };
+  let loading = false;             // a full read runs: the queues fill item by item
+  let partial = false;             // the last full read stopped on an error: what loaded is shown, with the error
 
   class HttpError extends Error { constructor(status, msg, headers) { super(msg); this.status = status; this.headers = headers; } }
 
@@ -629,34 +952,26 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   async function gh(path, o = {}) {
     if (apiRefused) throw new HttpError(0, 'API address refused');
     const token = load(KEY.token);
-    const headers = { 'Accept': o.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + token };
+    const headers = { 'Accept': o.raw ? 'application/vnd.github.raw+json' : o.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + token };
     if (o.etag) headers['If-None-Match'] = o.etag;
     if (o.body !== undefined) headers['Content-Type'] = 'application/json';
     let r;
     try {
       r = await fetch(api + path, { method: o.method || 'GET', headers, body: o.body !== undefined ? JSON.stringify(o.body) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     } catch (e) { throw new HttpError(-1, 'network: ' + e.message); }
-    const used = r.headers.get('X-RateLimit-Used');
-    if (used != null) rate = { used: Number(used), limit: Number(r.headers.get('X-RateLimit-Limit')), reset: Number(r.headers.get('X-RateLimit-Reset')) };
     if (r.status === 304) return { status: 304, etag: r.headers.get('ETag') || o.etag };
     if (!r.ok) {
       let msg = r.statusText;
       try { msg = (await r.json()).message || msg; } catch (e) { /* no body */ }
       throw new HttpError(r.status, msg, r.headers);
     }
-    const data = r.status === 204 ? null : await r.json();
+    const data = r.status === 204 ? null : o.raw ? await r.text() : await r.json();
     return { status: r.status, etag: r.headers.get('ETag'), data, link: r.headers.get('Link') };
   }
   function nextLink(link) { const m = /<([^>]+)>;\s*rel="next"/.exec(link || ''); if (!m) return null; const u = new URL(m[1]); return u.pathname + u.search; }
-  async function ghAll(path, accept) {
-    const out = [];
-    let p = path;
-    while (p) { const r = await gh(p, { accept }); out.push(...r.data); p = nextLink(r.link); }
-    return out;
-  }
   function repoPath(repo) { return '/repos/' + repo.split('/').map(encodeURIComponent).join('/'); }
   const keyOf = (repo, n) => repo + '#' + n;
-  function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, lastSeen: null, error: null, read: false }); return repoState.get(repo); }
+  function rs(repo) { if (!repoState.has(repo)) repoState.set(repo, { headEtag: null, pages: null, error: null, read: false, conn: null }); return repoState.get(repo); }
 
   // ---------- Classification ----------
   const baseLabels = (i) => i.labels.map((l) => (typeof l === 'string' ? l : l.name));
@@ -665,7 +980,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function labelsOf(i) {
     const ls = baseLabels(i);
     const o = overrides.get(i._key);
-    return o ? ls.filter((l) => l !== o.remove).concat(ls.includes(o.add) ? [] : [o.add]) : ls;
+    if (!o) return ls;
+    const rm = [].concat(o.remove || []), ad = [].concat(o.add || []);
+    return ls.filter((l) => !rm.includes(l)).concat(ad.filter((l) => !ls.includes(l)));
   }
   function stateOf(i) { const s = labelsOf(i).filter((l) => STATES.includes(l)); return s; }
   function iterations(repo) {
@@ -682,56 +999,70 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     return its.length ? its[its.length - 1] : null;
   }
   function inIter(i, it) { return it == null || labelsOf(i).includes('se:iter-' + it); }
+  // The queue and part of an item. The item checks are the shared ones (SEChecks), as check.cjs runs them.
   function classify(i) {
     if (i.state === 'closed') return { q: 'done' };
     const s = stateOf(i);
-    if (s.length > 1) return { q: 'problem', why: 'two state labels: ' + s.join(', ') };
-    const st = s[0] || null;
-    if (st === 'se:wait-input' || st === 'se:wait-output') return { q: 'waiting', st };
-    if (st === 'se:design' || st === 'se:build') return { q: 'working', st };
+    const st = s.length === 1 ? s[0] : null;
+    // Accepted is done: not checked and never shown, by the integrator (DEC-U76) or by the person (CP1.4).
+    if (st === 'se:accepted') return { q: 'done' };
+    const why = SEChecks.problems({ state: i.state, labels: labelsOf(i), body: i.body }, null);
+    if (why.length) return { q: 'problem', why: why.join('; ') };
+    if (st === 'se:wait-input' || st === 'se:wait-output') {
+      return { q: 'waiting', st, part: labelsOf(i).includes(PARKED) ? 'parked' : st === 'se:wait-input' ? 'input' : 'output' };
+    }
+    if (st === 'se:design' || st === 'se:build') return { q: 'working', st, part: 'all' };
+    // The buffer is work a free worker can start now (DEC-U70): an open blocker puts any item under Blocked.
+    const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
     if (ANSWERED[st]) {
       const p = proof.get(i._key);
-      if (!p || !p.ok) return { q: 'problem', why: 'state ' + st + ' ' + ((p && p.why) || 'has no answer comment yet') };
-      return st === 'se:accepted' ? { q: 'done' } : { q: 'buffer', st };
+      // Its answer comment is not read yet (the start reads it a moment later): the item is not shown until then.
+      if (!p) return { q: 'pending' };
+      if (!p.ok) return { q: 'problem', why: 'state ' + st + ' ' + p.why };
+      return blocked > 0 ? { q: 'blocked' } : { q: 'buffer', st, part: st === 'se:input-blessed' ? 'blessed' : 'sent-back' };
     }
-    const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
-    return blocked > 0 ? { q: 'blocked' } : { q: 'buffer', st: null };
+    return blocked > 0 ? { q: 'blocked' } : { q: 'buffer', st: null, part: 'ready' };
   }
-  const STATE_WORDS = { 'se:design': 'designing', 'se:wait-input': 'design input', 'se:input-blessed': 'input blessed', 'se:build': 'building', 'se:wait-output': 'output', 'se:sent-back': 'sent back', null: 'ready' };
+  const STATE_WORDS = { 'se:design': 'designing', 'se:wait-input': 'design input', 'se:input-blessed': 'input blessed', 'se:build': 'building', 'se:wait-output': 'built', 'se:sent-back': 'sent back', null: 'ready' };
 
   // ---------- The answer of an answered item (D14): who wrote it is shown, not judged ----------
-  function parseAnswer(body) {
-    const m = /^<!-- se:answer (\{.*?\}) -->/.exec(body || '');
-    if (!m) return null;
-    try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
+  const { parseAnswer } = SEChecks;
+  // Comments: read with ETags for answered items (who answered) and waiting items (agent replies after the
+  // person's latest answer). A read happens only when the issue changed; a 304 is free.
+  const ccache = new Map();        // key -> {etag, updated, comments}
+  const notes = new Map();         // key -> replies after the person's latest answer, newest first
+  async function commentsOf(i, force) {
+    const old = ccache.get(i._key);
+    if (old && old.updated === i.updated_at && !force) return old.comments;
+    const base = repoPath(i._repo) + '/issues/' + i.number + '/comments?per_page=100';
+    const accept = 'application/vnd.github.full+json';
+    const r = await gh(base, { etag: old && old.etag, accept });
+    let comments;
+    if (r.status === 304) { comments = old.comments; } else {
+      comments = r.data;
+      const m = /<([^>]+)>;\s*rel="last"/.exec(r.link || '');
+      if (m) { const u = new URL(m[1]); const r2 = await gh(u.pathname + u.search, { accept }); comments = comments.concat(r2.data); }
+    }
+    ccache.set(i._key, { etag: r.etag, updated: i.updated_at, comments });
+    return comments;
   }
-  function judge(comment, st) {
-    if (!comment) return { ok: false, why: 'has no answer comment' };
-    const a = parseAnswer(comment.body);
-    if (!a || a.bad || a.v !== 1) return { ok: false, why: 'has an answer comment that cannot be read' };
-    const rule = ANSWERED[st];
-    if (rule && ((rule[0] && a.tab !== rule[0]) || !rule[1].includes(a.act))) return { ok: false, why: 'does not fit the newest answer comment (' + a.act + ' of the ' + a.tab + ')' };
-    const app = comment.performed_via_github_app;
-    return { ok: true, by: (comment.user && comment.user.login) || 'unknown', via: app ? (app.slug || app.name || 'an app') : null };
+  // Comments of one item: who answered (answered items), or the agent's reply after the person's answer (waiting).
+  function needsComments(i) {
+    const s = stateOf(i);
+    if (overrides.has(i._key) || i.state !== 'open' || s.length !== 1 || s[0] === 'se:accepted') return false;
+    return s[0] === 'se:wait-input' || s[0] === 'se:wait-output' || !!ANSWERED[s[0]];
   }
-  async function checkProofs(force) {
-    for (const i of issues.values()) {
-      const s = stateOf(i);
-      if (overrides.has(i._key)) continue;
-      if (i.state !== 'open' || s.length !== 1 || !ANSWERED[s[0]]) { proof.delete(i._key); continue; }
-      const old = proof.get(i._key);
-      if (old && old.updated === i.updated_at && !force) continue;
-      const base = repoPath(i._repo) + '/issues/' + i.number + '/comments?per_page=100';
-      let r = await gh(base, { etag: old && old.etag });
-      let comments;
-      if (r.status === 304) { comments = old.comments; } else {
-        comments = r.data;
-        const m = /<([^>]+)>;\s*rel="last"/.exec(r.link || '');
-        if (m) { const u = new URL(m[1]); const r2 = await gh(u.pathname + u.search); comments = comments.concat(r2.data); }
-      }
-      const answers = comments.filter((c) => parseAnswer(c.body));
-      const j = judge(answers[answers.length - 1], s[0]);
-      proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, etag: r.etag, updated: i.updated_at, comments });
+  async function commentTask(i, force) {
+    const s = stateOf(i);
+    const comments = await commentsOf(i, force);
+    const answers = comments.filter((c) => parseAnswer(c.body));
+    if (ANSWERED[s[0]]) {
+      const j = SEChecks.judge(comments, s[0]);
+      proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at });
+    } else {
+      // An agent's reply: every non-answer comment after the person's latest answer.
+      const last = answers.length ? comments.lastIndexOf(answers[answers.length - 1]) : -1;
+      notes.set(i._key, last < 0 ? [] : comments.slice(last + 1).filter((c) => !parseAnswer(c.body)).reverse());
     }
   }
 
@@ -740,7 +1071,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const st = rs(repo);
     for (const i of list) {
       if (i.pull_request) continue;
-      if (!st.lastSeen || i.updated_at > st.lastSeen) st.lastSeen = i.updated_at;
       i._repo = repo;
       i._key = keyOf(repo, i.number);
       issues.set(i._key, i);
@@ -757,30 +1087,107 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (e.status === 404) return 'not found, or the token cannot see it (404).';
     return 'GitHub refused the access (403: ' + e.message + '). Check that the token covers this repository with "Issues: Read and write".';
   }
+  // One list of a repository, page by page. Each page is drawn at once. GitHub renders the bodies of a page before it
+  // answers, so open items come in small pages: the first rows show sooner. Closed items only count; they come last,
+  // 100 to a page. A page costs one point of the rate.
+  const PAGE_SIZE = { open: 25, closed: 100 };
+  async function readList(repo, state, label) {
+    let p = repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE + (label ? ',' + label : '')) + '&state=' + state + '&per_page=' + (label ? 100 : PAGE_SIZE[state]);
+    while (p) {
+      const r = await gh(p, { accept: 'application/vnd.github.full+json' });
+      merge(repo, r.data);
+      rs(repo).conn = 'ok';
+      renderSoon();
+      p = nextLink(r.link);
+    }
+  }
+  // The connection: one head probe. Its ETag is the base of the polls; a change after it shows in the next poll.
+  async function probe(repo) {
+    const st = rs(repo);
+    try {
+      const h = await gh(HEAD(repo), { etag: st.headEtag });
+      st.conn = 'ok';
+      connected();
+      if (h.status !== 304) { st.headEtag = h.etag; return true; }
+      return false;
+    } catch (e) {
+      if (!repoError(e)) throw e;
+      st.error = repoErrorText(e); st.conn = 'error';
+      return false;
+    } finally { connected(); drawWhere(); }
+  }
   async function readRepo(repo) {
     const st = rs(repo);
     for (const k of [...issues.keys()]) if (issues.get(k)._repo === repo) issues.delete(k);
-    st.lastSeen = null; st.headEtag = null;
-    // All states: the closed packages give the done count. A start costs one point per 100 packages.
-    const all = await ghAll(repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&per_page=100', 'application/vnd.github.full+json');
-    merge(repo, all);
-    const h = await gh(HEAD(repo));
-    st.headEtag = h.etag;
-    if (h.data && h.data[0] && (!st.lastSeen || h.data[0].updated_at > st.lastSeen)) await sinceRead(repo);
+    st.pages = null;
+    if (!st.headEtag) { await probe(repo); if (st.error) return; }
+    // Open packages only: done work is out of sight (CP1.3).
+    await Promise.all(['se:wait-input', 'se:wait-output'].map((l) => readList(repo, 'open', l)));
+    await readList(repo, 'open');
+    await openList(repo);
+    await readCalibration(repo);
     st.read = true;
     st.error = null;
   }
-  async function fullRead() {
-    issues.clear(); proof.clear(); repoState.clear();
-    for (const repo of repos()) {
-      try { await readRepo(repo); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); }
-    }
-    await checkProofs(true);
-  }
-  async function sinceRead(repo) {
+  // The open list with its own ETag, page by page (DEC-U70). A new dependency link does not change an issue's update
+  // time, but it changes the list: so each poll asks the list. A 304 is free. On a change, the list replaces the
+  // repository's items: an item that left it (closed, or no package any more) goes. Returns true on a change.
+  async function openList(repo) {
     const st = rs(repo);
-    const changed = await ghAll(repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=all&sort=updated&direction=asc&per_page=100&since=' + encodeURIComponent(st.lastSeen || '1970-01-01T00:00:00Z'), 'application/vnd.github.full+json');
-    merge(repo, changed);
+    const old = st.pages || [];
+    const pages = [];
+    let changed = false;
+    let p = repoPath(repo) + '/issues?labels=' + encodeURIComponent(PACKAGE) + '&state=open&per_page=100';
+    for (let n = 0; p; n++) {
+      const prev = old[n];
+      const r = await gh(p, { etag: prev && prev.etag });
+      if (r.status === 304) {
+        pages.push(prev);
+        p = n + 1 < old.length ? old[n + 1].path : null;
+        continue;
+      }
+      changed = true;
+      merge(repo, r.data);
+      pages.push({ path: p, etag: r.etag, keys: r.data.filter((i) => !i.pull_request).map((i) => keyOf(repo, i.number)) });
+      p = nextLink(r.link);
+    }
+    if (pages.length !== old.length) changed = true;
+    st.pages = pages;
+    if (changed) {
+      const open = new Set(pages.flatMap((x) => x.keys));
+      for (const [k, i] of [...issues]) if (i._repo === repo && !open.has(k)) issues.delete(k);
+    }
+    return changed;
+  }
+  // A start draws as it reads (DEC-U43: the person sees the connection and the queues fill, one item at a time).
+  // 1. Connection: the token user and one head probe per repository, all at once. The marks show within a second.
+  // 2. The packages that wait for the person, then all open packages, then the closed ones; a draw after each page.
+  // 3. Comments, links and events per item, a few at once, in the order of the queues: "Waiting for you" first,
+  //    then "Being worked on", then the buffer. Each item is drawn as it comes.
+  async function fullRead() {
+    issues.clear(); proof.clear(); notes.clear(); repoState.clear(); calFiles.clear();
+    loading = true;
+    document.body.dataset.loading = '1';
+    drawWhere();
+    try {
+      const list = repos();
+      const u = gh('/user').then((r) => { me = r.data.login; connected(); const block = writeBlock(); if (block) setBanner(block, 'login'); });
+      await Promise.all([u, ...list.map((repo) => probe(repo))]);
+      const ok = list.filter((repo) => !rs(repo).error);
+      const each = async (state, labels) => Promise.all(ok.map(async (repo) => {
+        try { await Promise.all((labels || [null]).map((l) => readList(repo, state, l))); } catch (e) { if (!repoError(e)) throw e; rs(repo).error = repoErrorText(e); rs(repo).conn = 'error'; }
+      }));
+      // "Waiting for you" first: its two labels, both at once. Then all open items. Done work is not read.
+      await each('open', ['se:wait-input', 'se:wait-output']);
+      await each('open');
+      // The poll's open list (its ETag is the base of the polls) and the calibration file.
+      await Promise.all(ok.filter((repo) => !rs(repo).error).map((repo) => Promise.all([openList(repo), readCalibration(repo)])));
+      for (const repo of ok) if (!rs(repo).error) rs(repo).read = true;
+      await fillDetails(true);
+    } finally {
+      loading = false;
+      delete document.body.dataset.loading;
+    }
   }
   async function poll() {
     timer = null;
@@ -798,8 +1205,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
         const st = rs(repo);
         try {
           if (!st.read) { await readRepo(repo); changed = true; continue; }
-          const h = await gh(HEAD(repo), { etag: st.headEtag });
-          if (h.status !== 304) { last = h.status; st.headEtag = h.etag; await sinceRead(repo); changed = true; }
+          if (await openList(repo)) { last = 200; changed = true; }
           if (st.error) { st.error = null; changed = true; }
         } catch (e) {
           if (!repoError(e)) throw e;
@@ -810,7 +1216,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       polls += 1;
       statusEl.dataset.polls = String(polls);
       statusEl.dataset.lastStatus = String(last);
-      if (changed) { await checkProofs(false); render(); }
+      if (changed || partial) { await fillDetails(false); partial = false; render(); saveSoon(); }
       setLive();
     } catch (e) { handleError(e); }
     finally { running = false; }
@@ -821,7 +1227,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function schedule(ms) { if (timer) clearTimeout(timer); if (!apiRefused) timer = setTimeout(poll, ms != null ? ms : tickMs()); }
   function setLive() {
     if (banner.dataset.kind === 'paused' || banner.dataset.kind === 'offline') setBanner('');
-    statusEl.dataset.state = 'live';
+    setConn('live');
     info();
   }
   function setBanner(text, kind, chapter) {
@@ -830,7 +1236,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (text && chapter) banner.append(' ', el('button', { type: 'button', 'data-help': chapter, text: 'Help: ' + CHAPTERS[chapter] }));
   }
   function handleError(e) {
-    if (e.status === 401) { statusEl.dataset.state = 'error'; stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.', 'token'); return; }
+    if (e.status === 401) { setConn('error'); stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.', 'token'); return; }
     if (e.status === 403 || e.status === 429) {
       const h = e.headers;
       let wait = 60;
@@ -839,102 +1245,167 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       else if (h && h.get('X-RateLimit-Remaining') === '0') wait = Math.max(1, Number(h.get('X-RateLimit-Reset')) - Math.floor(Date.now() / 1000));
       if (h && (ra || h.get('X-RateLimit-Remaining') === '0')) {
         pausedUntil = Date.now() + wait * 1000;
-        statusEl.dataset.state = 'paused';
+        setConn('paused');
         setBanner('GitHub asked the page to wait. Polling is paused for ' + wait + ' s (' + e.message + ').', 'paused');
         return;
       }
-      statusEl.dataset.state = 'error';
+      setConn('error');
       setBanner('GitHub refused the request (403): ' + e.message + '. Check the token\'s permissions in the help.', 'error');
       return;
     }
-    if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Not found on GitHub: ' + e.message + '.', 'error', 'problems'); return; }
+    if (e.status === 404) { setConn('error'); setBanner('Not found on GitHub: ' + e.message + '.', 'error', 'problems'); return; }
     if (e.status === -1) {
-      statusEl.dataset.state = 'offline';
+      setConn('offline');
       setBanner('No connection to GitHub (' + e.message.replace(/^network: /, '') + '). The page tries again.', 'offline', 'browser');
       return;
     }
-    statusEl.dataset.state = 'error';
+    setConn('error');
     setBanner('GitHub answered ' + e.status + ': ' + e.message, 'error');
   }
   function stop() { if (timer) clearTimeout(timer); timer = null; }
   function info() {
-    const parts = [];
-    if (me) parts.push('Token user: ' + me);
     statusEl.dataset.intervalMs = String(pollMs());
-    parts.push('Polls: ' + polls + '; each repository every ' + pollMs() / 1000 + ' s');
-    if (rate.used != null) parts.push('Rate used: ' + rate.used + ' of ' + rate.limit);
-    $('#info').textContent = parts.join(' · ');
   }
 
   // ---------- Rendering ----------
+  // The row line (CP1.5): a fold button (WAI-ARIA disclosure: aria-expanded, aria-controls), the answer buttons and
+  // the comment bubble. The summary itself is out of the tab order and has no role; the fold button does its work.
+  // The buttons and the bubble stay in the row line, so they show also when the row is folded.
+  let rowSeq = 0;
   function itemEl(i) {
     let d = itemEls.get(i._key);
     if (!d) {
+      const id = ++rowSeq;
       d = el('details', { class: 'item', 'data-item': String(i.number), 'data-key': i._key, 'data-repo': i._repo });
-      d.append(el('summary', {}, el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' })), el('div', { class: 'panel' }));
-      d.addEventListener('toggle', () => { if (d.open) openPanel(d.dataset.key); });
+      const fold = el('button', { type: 'button', class: 'fold-btn', 'aria-expanded': 'false', 'aria-controls': 'panel-' + id },
+        el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' }), el('span', { class: 'flow' }));
+      const ta = el('textarea', { class: 'answer-text', id: 'comment-' + id, rows: '4',
+        placeholder: 'Bless with text = bless with these changes. Send back needs the reason here.' });
+      const bubble = el('div', { class: 'bubble', id: 'bubble-' + id, role: 'group', 'aria-labelledby': 'bubble-head-' + id },
+        el('label', { class: 'bubble-head', id: 'bubble-head-' + id, for: 'comment-' + id, text: 'Your comment' }), ta,
+        el('p', { class: 'bubble-ask', 'aria-live': 'polite' }), el('button', { type: 'button', class: 'bubble-close', text: 'Close' }));
+      bubble.hidden = true;
+      const sm = el('summary', { tabindex: '-1', role: 'none' }, fold, el('span', { class: 'buttons row-acts', role: 'group', 'aria-label': 'Answer' }), bubble,
+        el('div', { class: 'msg', role: 'status' }));
+      d.append(sm, el('div', { class: 'panel', id: 'panel-' + id }));
+      // A click on a button, the bubble or the message never folds the row by itself; the fold button folds it.
+      sm.addEventListener('click', (e) => {
+        // Space or Enter typed in the bubble makes the browser click the summary; that click never folds the row.
+        if (e.target === sm && !bubble.contains(document.activeElement)) return;
+        e.preventDefault();
+        if (e.target.closest('.fold-btn')) d.open = !d.open;
+      });
+      // Space and Enter in the bubble type text; they never fold the row. Escape closes the bubble.
+      for (const t of ['keydown', 'keyup', 'keypress']) bubble.addEventListener(t, (e) => {
+        e.stopPropagation();
+        if (t === 'keydown' && e.key === 'Escape') { e.preventDefault(); closeBubble(d, true); }
+      });
+      $('.bubble-close', bubble).addEventListener('click', () => closeBubble(d, true));
+      d.addEventListener('toggle', () => { fold.setAttribute('aria-expanded', String(d.open)); if (d.open) openPanel(d.dataset.key); });
       itemEls.set(i._key, d);
     }
     $('.repo', d).textContent = i._repo;
+    fillFlow($('.flow', d), i);
     $('.num', d).textContent = '#' + i.number;
     $('.title', d).textContent = i.title;
     return d;
   }
   function render() {
     const list = repos();
-    const it1 = list.length === 1 ? currentIter(list[0]) : null;
-    $('#where').textContent = list.length === 1 ? list[0] + (it1 != null ? ' · iteration ' + it1 : ' · all iterations') : list.length + ' repositories';
+    drawWhere();
     const buckets = { waiting: [], working: [], buffer: [] };
-    let done = 0, blocked = 0;
-    const problems = [];
-    // One queue over all repositories: in the order of the setting, then by issue number.
-    const order = [...issues.values()].sort((a, b) => (list.indexOf(a._repo) - list.indexOf(b._repo)) || (a.number - b.number));
+    let pending = 0;
+    const problems = [], blockedList = [];
+    // One queue over all repositories, in plan order: the order of the setting, then group and package id.
+    const order = [...issues.values()].sort(planCmp(list));
     for (const i of order) {
       if (!list.includes(i._repo) || !inIter(i, currentIter(i._repo))) continue;
       const c = classify(i);
-      if (c.q === 'done') done += 1;
-      else if (c.q === 'blocked') blocked += 1;
+      if (c.q === 'done') continue;
+      if (c.q === 'blocked') blockedList.push(i);
       else if (c.q === 'problem') problems.push([i, c.why]);
+      else if (c.q === 'pending') pending += 1;
       else buckets[c.q].push([i, c]);
     }
     const shown = new Set();
+    const workers = maxWorkers();
     for (const q of QUEUES) {
-      const box = $('.items', qEls[q.id]);
-      const list = buckets[q.id];
-      const rows = [];
-      list.forEach(([i, c], idx) => {
-        const d = itemEl(i);
-        let tag = STATE_WORDS[c.st] || '';
-        if (q.id === 'working' && i.assignee) tag += ' · ' + i.assignee.login;
-        const pr = proof.get(i._key);
-        if (q.id === 'buffer' && pr && pr.by) tag += ' by ' + pr.by + (pr.via ? ' via ' + pr.via : '');
-        $('.tag', d).textContent = tag;
-        d.dataset.state = c.st || '';
-        if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
-        rows.push(d);
-        shown.add(i._key);
-        if (d.open && q.id !== 'waiting') fillInfo(i, d);
-      });
-      // Exactly the rows of this queue, in order: a row of another state never stays behind.
-      for (const child of [...box.children]) if (!rows.includes(child)) child.remove();
-      $('.count', qEls[q.id]).textContent = String(list.length);
+      for (const pt of q.parts) {
+        const partEl = $('.part[data-part="' + pt.id + '"]', qEls[q.id]);
+        const box = $('.items', partEl);
+        const plist = buckets[q.id].filter(([, c]) => c.part === pt.id);
+        const rows = [];
+        plist.forEach(([i, c], idx) => {
+          const d = itemEl(i);
+          // The state word only where no part heading says it: "Being worked on" has no parts.
+          const tag = [];
+          if (pt.id === 'blessed' && idx === 0) tag.push('next');
+          const nts = notes.get(i._key);
+          if (q.id === 'waiting' && nts && nts.length) tag.push('reply');
+          if (q.id === 'working') tag.push(STATE_WORDS[c.st] + (i.assignee ? ' · ' + i.assignee.login : ''));
+          const pr = proof.get(i._key);
+          if (q.id === 'buffer' && pr && pr.by) tag.push('by ' + pr.by + (pr.via ? ' via ' + pr.via : ''));
+          const e = estimateOf(i);
+          if (e != null && q.id !== 'waiting') tag.push(fmtMin(e * factor().f));
+          $('.tag', d).textContent = tag.join(' · ');
+          // A row that moves to another queue arrives folded, also when an agent or a poll moved it.
+          // Its panel is drawn again for the new queue on the next open: a ticket to answer in "Waiting for you",
+          // the answer and the ticket read only elsewhere. A stale panel never stays.
+          if (d.dataset.inQueue && d.dataset.inQueue !== q.id) {
+            d.open = false;
+            const pn = $('.panel', d);
+            pn.textContent = '';
+            delete pn.dataset.loaded;
+            opened.delete(i._key);
+          }
+          d.dataset.inQueue = q.id;
+          d.dataset.part = pt.id;
+          d.dataset.state = c.st || '';
+          // The answer buttons: only under "Waiting for you". A row that moves between parts gets them drawn again.
+          drawActs(d, q.id === 'waiting');
+          if (box.children[idx] !== d) box.insertBefore(d, box.children[idx] || null);
+          rows.push(d);
+          shown.add(i._key);
+          if (d.open && q.id !== 'waiting') fillInfo(i, d);
+        });
+        // Exactly the rows of this part, in order: a row of another state never stays behind.
+        for (const child of [...box.children]) if (!rows.includes(child)) child.remove();
+        if (pt.head) partEl.hidden = plist.length === 0;
+      }
+      $('.count', qEls[q.id]).textContent = String(buckets[q.id].length);
     }
     for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
-    const nb = buckets.buffer.length;
-    $('.lead', qEls.buffer).textContent = nb === 0 ? 'The agents have no work they can do without you.'
-      : nb + (nb === 1 ? ' package' : ' packages') + ' the agents can do without you.';
+    // Times: one schedule for "Being worked on" and the buffer, so they never contradict. "Waiting for you": the
+    // build time its items hold. An empty set shows no time.
+    const sim = simulate(buckets.working.filter(([, c]) => c.st === 'se:build').map(([i]) => i),
+      buckets.buffer.map(([i]) => i), workers);
+    const waits = buckets.waiting;
+    const times = {
+      waiting: waits.length ? fmtMin(waits.reduce((t, [i]) => t + estimateOf(i) * factor().f, 0)) : '',
+      working: sim.build != null ? fmtMin(sim.build) : '',
+      buffer: sim.buffer != null ? fmtMin(sim.buffer) : '',
+    };
+    for (const q of QUEUES) { $('.qtime', qEls[q.id]).textContent = times[q.id]; $('.sep', qEls[q.id]).hidden = !times[q.id]; }
     const foot = $('#footer');
-    foot.dataset.done = String(done);
-    foot.dataset.blocked = String(blocked);
-    $('#footer-text').textContent = 'Done: ' + done + ' · Blocked: ' + blocked + (problems.length ? ' · Problems: ' + problems.length : '');
+    foot.dataset.blocked = String(blockedList.length);
+    foot.dataset.pending = String(pending);
+    $('#footer-text').textContent = pending ? 'Not read yet: ' + pending : '';
+    // Blocked and Problems: each its own list with its count (CP1.4). The draw never opens or closes them:
+    // they start folded at each start, and only the person's click opens one.
+    const link = (iss) => el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: iss._repo + ' #' + iss.number });
+    $('#blocked-list .count').textContent = String(blockedList.length);
+    const bl = $('#blocked');
+    bl.textContent = '';
+    for (const iss of blockedList) {
+      const n = (iss.issue_dependencies_summary || {}).blocked_by || 0;
+      bl.append(el('li', { 'data-blocked-item': String(iss.number), 'data-key': iss._key }, link(iss), ' ' + iss.title + ' (' + n + ' open ' + (n === 1 ? 'blocker' : 'blockers') + ')'));
+    }
+    $('#problems-list .count').textContent = String(problems.length);
     const pl = $('#problems');
     pl.textContent = '';
-    for (const [iss, why] of problems) {
-      const li = el('li', { 'data-problem-item': String(iss.number), 'data-key': iss._key }, el('a', { href: iss.html_url, target: '_blank', rel: 'noopener noreferrer', text: iss._repo + ' #' + iss.number }), ' ' + iss.title + ': ' + why + '.');
-      pl.append(li);
-    }
+    for (const [iss, why] of problems) pl.append(el('li', { 'data-problem-item': String(iss.number), 'data-key': iss._key }, link(iss), ' ' + iss.title + ': ' + why + '.'));
     renderPlan();
-    // One line per repository that failed, and one per repository without SE packages.
+    // One line per repository that failed. A repository without SE packages only turns its light yellow.
     const errs = $('#repo-errors');
     errs.textContent = '';
     const empty = [];
@@ -943,11 +1414,36 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (st.error) errs.append(el('p', { class: 'repo-error', 'data-repo': repo }, el('b', { text: repo }), ': ' + st.error + ' The other repositories still work. ', el('button', { type: 'button', 'data-help': 'repos', text: 'Help: several repositories' })));
       else if (st.read && ![...issues.values()].some((i) => i._repo === repo)) empty.push(repo);
     }
-    const emp = $('#empty');
-    emp.hidden = empty.length === 0;
-    $('#empty-text').textContent = empty.map((r) => 'No SE packages in ' + r + '. Is this the right repository?').join(' ');
-    document.body.dataset.ready = '1';
+    // A repository without SE packages turns its light yellow (CP1.6); no banner.
+    if (empty.join('\n') !== emptyRepos.join('\n')) { emptyRepos = empty; drawWhere(); }
+    // "Ready": the full read of this start is drawn. While it runs, the queues fill item by item.
+    if (!loading && !partial) document.body.dataset.ready = '1';
     info();
+  }
+  // Draws coalesce: many answers in one moment give one draw.
+  let renderTimer = null;
+  function renderSoon() { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 0); }
+  // The connection mark: green when GitHub answered with the token, before any queue is read.
+  function connected() { if (statusEl.dataset.conn === 'idle') setConn('live'); }
+  // One light per repository and chapter, and no other (CP1.6): grey while asked, green when GitHub answered, red on
+  // an error of that repository or of the whole page, yellow when GitHub asks the page to wait, cannot be reached, or
+  // the repository has no SE packages.
+  function drawWhere() {
+    const list = repos();
+    const w = $('#where');
+    if (!w) return;
+    w.textContent = '';
+    const page = statusEl.dataset.conn;
+    for (const repo of list) {
+      const st = rs(repo);
+      const it = list.length === 1 ? currentIter(repo) : undefined;
+      const empty = !st.error && emptyRepos.includes(repo);
+      const state = st.error || page === 'error' ? 'error' : page === 'paused' || page === 'offline' ? 'warn' : empty ? 'empty' : st.conn || 'checking';
+      const title = st.error ? repo + ': ' + st.error : page === 'paused' ? repo + ': GitHub asked the page to wait.'
+        : page === 'offline' ? repo + ': no connection to GitHub.' : empty ? 'No SE packages in ' + repo + '. Is this the right repository?' : repo;
+      w.append(el('span', { class: 'conn', 'data-repo': repo, 'data-state': state, title, 'aria-label': title },
+        repo + (it === undefined ? '' : it != null ? ' · iteration ' + it : ' · all iterations')));
+    }
   }
   function fillInfo(i, d) {
     const p = $('.panel', d);
@@ -955,6 +1451,25 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     p.append(el('p', { class: 'meta', text: 'State: ' + (STATE_WORDS[stateOf(i)[0] || null] || 'ready') + (i.assignee ? ' · held by ' + i.assignee.login : '') + ' · last change ' + new Date(i.updated_at).toLocaleString() }),
       el('a', { class: 'full', href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Open the issue on GitHub' }));
     p.dataset.loaded = '1';
+    // Not only a state: the person's own answer, the replies after it, and the ticket, read only.
+    commentsOf(i).then((comments) => {
+      if (!d.open || $('.panel', d) !== p) return;
+      const ans = comments.filter((c) => parseAnswer(c.body));
+      const a = ans[ans.length - 1];
+      if (a) {
+        const pa = parseAnswer(a.body) || {};
+        const words = (HUMAN[pa.tab] && HUMAN[pa.tab][pa.act]) || 'Answered';
+        const text = (a.body || '').replace(/^<!--[^\n]*-->\n?[^\n]*\n?/, '').trim();
+        p.append(el('section', { class: 'your-answer', 'data-your-answer': '1' },
+          el('p', { class: 'reply-meta', text: 'Your answer: ' + words + ' · ' + new Date(a.created_at).toLocaleString() }),
+          text ? el('p', { class: 'answer-quote', text }) : ''));
+        const after = comments.slice(comments.lastIndexOf(a) + 1).filter((c) => !parseAnswer(c.body));
+        if (after.length) { notes.set(i._key, after.slice().reverse()); const r = repliesEl(i._key); if (r) p.append(r); }
+      }
+      // The saved state holds no rendered bodies: the ticket is read when the person opens the row.
+      return (i.body_html ? Promise.resolve(i.body_html) : gh(repoPath(i._repo) + '/issues/' + i.number, { accept: 'application/vnd.github.full+json' }).then((r) => (i.body_html = r.data.body_html)))
+        .then((html) => { if (html && d.open && $('.panel', d) === p) p.append(buildTicket(html, i.state === 'closed' || stateOf(i)[0] === 'se:accepted' ? 'output' : 'input', comments)); });
+    }).catch((e) => handleError(e));
   }
 
   // ---------- The plan view ----------
@@ -976,6 +1491,17 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     }
     return ta.length - tb.length;
   }
+  // Plan order over repositories: the order of the setting, then group and package id; no id last, by number.
+  function planCmp(list) {
+    return (a, b) => {
+      const r = list.indexOf(a._repo) - list.indexOf(b._repo);
+      if (r) return r;
+      const ia = packageId(a), ib = packageId(b);
+      if (ia && ib) return natural(ia.split('.')[0], ib.split('.')[0]) || natural(ia, ib) || a.number - b.number;
+      if (ia || ib) return ia ? -1 : 1;
+      return a.number - b.number;
+    };
+  }
   function planState(i) {
     if (i.state === 'closed') return ['done', 'done'];
     const s = stateOf(i);
@@ -987,29 +1513,31 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if (st === 'se:build') return ['working', 'building'];
     if (st === 'se:input-blessed') return ['answered', 'input blessed'];
     if (st === 'se:sent-back') return ['answered', 'sent back'];
-    if (st === 'se:accepted') return ['answered', 'accepted'];
+    if (st === 'se:accepted') return ['done', 'done'];
     const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
     return blocked > 0 ? ['blocked', 'blocked (' + blocked + ' open)'] : ['ready', 'ready'];
   }
+  // The Plan's repository groups fold (CP1.6). The page keeps the fold only while it is open; it stores nothing.
+  const planFolded = new Set();
   function renderPlan() {
     const show = new Set([...document.querySelectorAll('#plan-filters input')].filter((x) => x.checked).map((x) => x.value));
     const list = $('#plan-list');
     list.textContent = '';
-    let shown = 0, total = 0;
     // Grouped by repository, in the order of the setting.
     for (const repo of repos()) {
       const it = currentIter(repo);
       const rows = [];
-      for (const i of issues.values()) if (i._repo === repo && inIter(i, it)) rows.push({ i, id: packageId(i) });
-      const group = el('section', { class: 'plan-repo', 'data-plan-repo': repo });
-      group.append(el('h3', { text: repo + (it != null ? ' · iteration ' + it : '') + ' · ' + rows.length + (rows.length === 1 ? ' package' : ' packages') }));
+      // Done work never shows: a closed issue or an accepted one (CP1.4).
+      for (const i of issues.values()) if (i._repo === repo && inIter(i, it) && planState(i)[0] !== 'done') rows.push({ i, id: packageId(i) });
+      const group = el('details', { class: 'plan-repo', 'data-plan-repo': repo });
+      group.open = !planFolded.has(repo);
+      group.addEventListener('toggle', () => { if (group.open) planFolded.delete(repo); else planFolded.add(repo); });
+      group.append(el('summary', {}, el('h3', { text: repo + (it != null ? ' · iteration ' + it : '') + ' · ' + rows.length + (rows.length === 1 ? ' package' : ' packages') })));
       const box = el('div', { class: 'plan-list' });
       group.append(box);
       list.append(group);
-      total += rows.length;
-      shown += planRows(rows, box, show);
+      planRows(rows, box, show);
     }
-    $('#plan-count').textContent = shown + ' of ' + total + ' packages shown.';
   }
   function planRows(rows, list, show) {
     rows.sort((a, b) => {
@@ -1026,7 +1554,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       const row = el('div', { class: 'plan-row', 'data-plan-item': String(i.number), 'data-key': i._key, 'data-cat': cat },
         el('span', { class: 'pid', text: id || '#' + i.number }),
         el('a', { href: i.html_url, target: '_blank', rel: 'noopener noreferrer', text: '#' + i.number + ' ' + i.title }),
-        el('span', { class: 'state', text: word }));
+        el('span', { class: 'state', text: word }), fillFlow(el('span', { class: 'flow' }), i));
       row.hidden = !show.has(cat);
       if (!row.hidden) shown += 1;
       list.append(row);
@@ -1076,7 +1604,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
     const nodes = [...doc.getElementById('r').childNodes].filter((n) => n.nodeType === 1);
     let outputAt = -1, outputLevel = 0;
-    for (let k = 0; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.text === 'output') { outputAt = k; outputLevel = h.level; break; } }
+    for (let k = 0; k < nodes.length; k++) { const h = headingOf(nodes[k]); if (h && h.text === 'design output') { outputAt = k; outputLevel = h.level; break; } }
     let from = tab === 'output' ? outputAt + 1 : 0;
     let to = tab === 'output' ? nodes.length : (outputAt < 0 ? nodes.length : outputAt);
     if (tab === 'output' && outputAt < 0) return null;
@@ -1103,8 +1631,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 
   // ---------- The ticket: bottom line first, the rest folded ----------
   // The body is split at its level 1 and 2 headings. Open: the text before the first heading, the title (level 1),
-  // "For the person" and "Bottom line". Every other section is folded and opens on a tap. For an output, the
-  // "Output" section comes first, with its own "For the person" open; the design input is folded below it.
+  // "For the person" and "Bottom line". Every other section is folded and opens on a tap. For a design output, the
+  // "Design output" section comes first, with its own "For the person" open; the design input is folded below it.
   const OPEN = ['for the person', 'bottom line', 'bluf'];
   function splitSections(nodes, maxLevel) {
     const out = [{ title: null, level: 0, head: null, nodes: [] }];
@@ -1146,17 +1674,73 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     }
     return frag;
   }
-  function buildTicket(bodyHtml, tab) {
+  // ---------- The versions list (DEC-U51) ----------
+  // The body's "## Versions" table (Version, Date, Event, What changed), merged with the person's own answers from
+  // the answer comments, newest first. Never folded; no diff view.
+  function firstSentence(t) {
+    const x = String(t || '').replace(/\s+/g, ' ').trim();
+    const m = /^(.+?[.!?])(\s|$)/.exec(x);
+    return m ? m[1] : x.slice(0, 120);
+  }
+  function versionsEl(sec, comments) {
+    const agent = [];
+    for (const n of sec.nodes) {
+      if (n.nodeType !== 1) continue;
+      for (const tr of n.querySelectorAll('tr')) {
+        const td = [...tr.querySelectorAll('td')].map((c) => c.textContent.trim());
+        if (td.length >= 4) agent.push({ kind: 'agent', v: td[0], date: td[1], event: td[2], what: td[3] });
+      }
+    }
+    const mine = [];
+    for (const c of comments || []) {
+      const a = parseAnswer(c.body);
+      if (!a || a.bad || !HUMAN[a.tab] || !HUMAN[a.tab][a.act]) continue;
+      const note = String(c.body).split('\n').slice(2).join(' ').trim();
+      mine.push({ kind: 'person', date: String(c.created_at || '').slice(0, 10), event: HUMAN[a.tab][a.act], what: firstSentence(note) });
+    }
+    // Time order: an answer goes after the version it answered (the k-th answer after the k-th version), unless
+    // its date is earlier than that version's date.
+    const rows = [];
+    let k = 0;
+    agent.forEach((r, idx) => {
+      while (k < mine.length && mine[k].date < r.date) rows.push(mine[k++]);
+      rows.push(r);
+      const next = agent[idx + 1];
+      if (k < mine.length && k <= idx && (!next || mine[k].date <= next.date)) rows.push(mine[k++]);
+    });
+    while (k < mine.length) rows.push(mine[k++]);
+    const box = el('section', { class: 'versions', 'data-section': 'Versions' });
+    box.append(el('p', { class: 'versions-head', text: 'Versions, newest first' }));
+    const ul = el('ul');
+    for (const r of rows.reverse()) {
+      ul.append(el('li', { class: 'version-row', 'data-kind': r.kind },
+        el('b', { text: r.kind === 'person' ? 'Your action' : r.v }), ' · ' + r.date + ' · ' + r.event + (r.what ? ' — ' + r.what : '')));
+    }
+    box.append(ul);
+    return box;
+  }
+  function buildTicket(bodyHtml, tab, comments) {
     const doc = new DOMParser().parseFromString('<div id="r">' + (bodyHtml || '') + '</div>', 'text/html');
     const nodes = [...doc.getElementById('r').childNodes];
-    const sections = splitSections(nodes, 2);
+    const all = splitSections(nodes, 2);
+    const vAt = all.findIndex((x) => x.level === 2 && x.title === 'versions');
+    const sections = all.filter((x, k) => k !== vAt);
     const ticket = el('div', { class: 'ticket' });
-    const at = sections.findIndex((x) => x.level === 2 && x.title === 'output');
-    if (tab !== 'output' || at < 0) { ticket.append(renderInput(sections, true)); return ticket; }
-    // Output first: its heading, then its subsections; "For the person" open, the rest folded.
+    if (vAt >= 0) ticket.append(versionsEl(all[vAt], comments));
+    const at = sections.findIndex((x) => x.level === 2 && x.title === 'design output');
+    // Two fold groups (CP1.5): the design input and the design output. Their sections fold inside them, as before.
+    const group = (id, name, open) => {
+      const d = el('details', { class: 'group fold', 'data-group': id, 'data-section': id === 'output' ? 'Design output' : 'Design input' });
+      d.open = open;
+      const inner = el('div', { class: 'section-body' });
+      d.append(el('summary', { text: name }), inner);
+      ticket.append(d);
+      return inner;
+    };
+    if (tab !== 'output' || at < 0) { group('input', 'Design input', true).append(renderInput(sections, true)); return ticket; }
+    // The design output first and open: "For the person" open, the rest folded. The design input is folded below it.
     const out = sections[at];
-    const top = el('section', { class: 'open-section', 'data-section': 'Output' });
-    top.append(clean(inert(out.head)));
+    const top = group('output', 'Design output', true);
     const subs = splitSections(out.nodes, 3);
     let marked = false;
     for (const sub of subs) {
@@ -1165,18 +1749,314 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       if (mark) marked = true;
       top.append(render1(sub, open, mark));
     }
-    ticket.append(top);
-    const rest = sections.filter((x, k) => k !== at);
-    const input = el('details', { class: 'fold', 'data-section': 'Design input' });
-    const inner = el('div', { class: 'section-body' });
-    inner.append(renderInput(rest, false));
-    input.append(el('summary', { text: 'Design input' }), inner);
-    ticket.append(input);
+    group('input', 'Design input (blessed before)', false).append(renderInput(sections.filter((x, k) => k !== at), false));
     return ticket;
   }
 
+  // ---------- The saved state (localStorage) ----------
+  // The last read stays in this browser, next to the token: issues, comments and dependency links, each with its
+  // ETag. A start draws it at once, then asks each repository with If-None-Match. A 304 keeps the saved data and
+  // costs no rate; only what changed is read again. Only the fields the page uses are saved, to keep it small.
+  // A new page version, another repository list or another token makes it unfit; "Clear cache" deletes it.
+  const CACHE_VERSION = 'cp1-16';
+  const CACHE_KEY = 'se-cockpit.cache';
+  // The older IndexedDB cache is not used any more; its data goes.
+  try { indexedDB.deleteDatabase('se-cockpit'); } catch (e) { /* not there */ }
+  const frontOnly = (body) => { const m = /^---\s*\n[\s\S]*?\n---/.exec(body || ''); return m ? m[0] : ''; };
+  function slimIssue(i) {
+    const sum = i.issue_dependencies_summary;
+    return { number: i.number, title: i.title, state: i.state, labels: baseLabels(i), body: frontOnly(i.body), html_url: i.html_url,
+      assignee: i.assignee ? { login: i.assignee.login } : null, updated_at: i.updated_at, _repo: i._repo, _key: i._key,
+      issue_dependencies_summary: sum ? { blocked_by: sum.blocked_by, total_blocked_by: sum.total_blocked_by } : undefined };
+  }
+  // Comments: the answer comments, and the replies after the latest one. Earlier talk is never shown.
+  function slimComments(list) {
+    const answers = list.filter((c) => parseAnswer(c.body));
+    const last = answers.length ? list.lastIndexOf(answers[answers.length - 1]) : -1;
+    return list.filter((c, k) => k > last || SEChecks.isRecord(c)).map((c) => {
+      const app = c.performed_via_github_app;
+      const ans = SEChecks.isRecord(c);
+      return { body: ans ? c.body : '', body_html: ans ? undefined : c.body_html, created_at: c.created_at, user: c.user ? { login: c.user.login } : null,
+        performed_via_github_app: app ? { slug: app.slug, name: app.name } : null };
+    });
+  }
+  let saveTimer = null;
+  function saveSoon() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      saveTimer = null;
+      const tag = (await sha256Hex(load(KEY.token) || '')).slice(0, 12);
+      const snap = {
+        v: CACHE_VERSION, repos: repos().join('\n'), tokenTag: tag, me,
+        issues: [...issues.values()].map(slimIssue),
+        repoState: [...repoState].filter(([, st]) => st.read).map(([k, st]) => [k, { headEtag: st.headEtag, pages: st.pages, read: true }]),
+        ccache: [...ccache].map(([k, c]) => [k, { etag: c.etag, updated: c.updated, comments: slimComments(c.comments) }]),
+        deps: [...deps],
+        calFiles: [...calFiles],
+      };
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(snap)); document.body.dataset.cache = 'saved'; } catch (e) { /* full or blocked: no saved state */ }
+    }, 200);
+  }
+  function loadSnap() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+  function restore(snap) {
+    issues.clear(); repoState.clear(); ccache.clear(); deps.clear(); proof.clear(); notes.clear(); calFiles.clear();
+    me = snap.me;
+    for (const i of snap.issues) issues.set(i._key, i);
+    for (const [k, v] of snap.repoState) repoState.set(k, v);
+    for (const [k, v] of snap.ccache) ccache.set(k, v);
+    for (const [k, v] of snap.deps) deps.set(k, v);
+    for (const [k, v] of snap.calFiles || []) calFiles.set(k, v);
+    computeFlow();
+    calibrate();
+    // Answers and replies come from the cached comments; no request.
+    for (const i of issues.values()) {
+      const s = stateOf(i);
+      const c = ccache.get(i._key);
+      if (!c || i.state !== 'open' || s.length !== 1) continue;
+      const answers = c.comments.filter((x) => parseAnswer(x.body));
+      if (ANSWERED[s[0]]) { const j = SEChecks.judge(c.comments, s[0]); proof.set(i._key, { ok: j.ok, why: j.why, by: j.by, via: j.via, updated: i.updated_at }); }
+      if (s[0] === 'se:wait-input' || s[0] === 'se:wait-output') {
+        const last = answers.length ? c.comments.lastIndexOf(answers[answers.length - 1]) : -1;
+        notes.set(i._key, last < 0 ? [] : c.comments.slice(last + 1).filter((x) => !parseAnswer(x.body)).reverse());
+      }
+    }
+  }
+  // One open-list ask per repository, with its saved ETags; on a change, comments and links of the changed issues
+  // only. The calibration file is asked with its ETag too.
+  async function revalidate() {
+    let changed = false;
+    // All repositories at once: the connection marks show first.
+    await Promise.all(repos().map(async (repo) => {
+      const st = rs(repo);
+      const had = st.error;
+      try {
+        if (await openList(repo)) { renderSoon(); changed = true; }
+        st.conn = 'ok'; st.error = null;
+        connected();
+        await readCalibration(repo);
+      } catch (e) {
+        if (!repoError(e)) throw e;
+        st.error = repoErrorText(e); st.conn = 'error';
+      } finally { drawWhere(); }
+      if (st.error && st.error !== had) changed = true;
+    }));
+    await fillDetails(false);
+    render();
+    if (changed) saveSoon();
+  }
+  async function clearCache() {
+    store(CACHE_KEY, null);
+    delete document.body.dataset.cache;
+  }
+  // ---------- Flow tags: BUFnn and DEPnn ----------
+  // From the blocked-by links. BUF: open packages whose only open blocker is this one (done, they become free).
+  // DEP n: open packages that depend on this one, directly or through others. The links of an issue are read only
+  // when it has blockers, and again only when the issue changed.
+  const deps = new Map();          // key -> {updated, etag, blockers: [{key, state}]}
+  let flow = new Map();            // key -> {buf, dep}
+  function repoOfUrl(u) { const p = String(u || '').split('/'); return p.slice(-2).join('/'); }
+  // A new link does not change the update time, but it changes the counts: both are part of the mark.
+  const depMark = (i) => { const sum = i.issue_dependencies_summary || {}; return i.updated_at + '|' + sum.total_blocked_by + '|' + sum.blocked_by; };
+  function needsDeps(i) {
+    const sum = i.issue_dependencies_summary || {};
+    if (i.state !== 'open' || !(sum.total_blocked_by > 0)) return false;
+    const old = deps.get(i._key);
+    return !(old && old.updated === depMark(i));
+  }
+  async function depTask(i) {
+    const old = deps.get(i._key);
+    const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/dependencies/blocked_by?per_page=100', { etag: old && old.etag });
+    const blockers = r.status === 304 ? old.blockers : (r.data || []).map((b) => ({ key: keyOf(repoOfUrl(b.repository_url), b.number), state: b.state }));
+    deps.set(i._key, { updated: depMark(i), etag: r.etag, blockers });
+    computeFlow();
+  }
+  function computeFlow() {
+    const isOpen = (b) => { const x = issues.get(b.key); return x ? x.state === 'open' : b.state === 'open'; };
+    const dependents = new Map();
+    const openBlockers = new Map();
+    for (const [k, d] of deps) {
+      const ob = d.blockers.filter(isOpen).map((b) => b.key);
+      openBlockers.set(k, ob);
+      for (const b of ob) { if (!dependents.has(b)) dependents.set(b, []); dependents.get(b).push(k); }
+    }
+    flow = new Map();
+    for (const k of dependents.keys()) {
+      const direct = dependents.get(k);
+      const buf = direct.filter((y) => openBlockers.get(y).length === 1).length;
+      const seen = new Set();
+      const stack = direct.slice();
+      while (stack.length) { const y = stack.pop(); if (seen.has(y)) continue; seen.add(y); stack.push(...(dependents.get(y) || [])); }
+      flow.set(k, { buf, dep: seen.size });
+    }
+  }
+  function fillFlow(span, i) {
+    const f = flow.get(i._key) || { buf: 0, dep: 0 };
+    span.textContent = '';
+    // Like the status band's cells (DEC-U61): label and two digits, 99 means 99 or more.
+    const two = (n) => String(Math.min(99, n)).padStart(2, '0');
+    span.append(el('span', { class: 'buf' + (f.buf ? '' : ' zero'), title: 'Done, this frees ' + f.buf + ' package(s)', text: 'BUF' + two(f.buf) }), ' ',
+      el('span', { class: 'dep' + (f.dep ? '' : ' zero'), title: f.dep + ' open package(s) depend on this', text: 'DEP' + two(f.dep) }));
+    return span;
+  }
+
+  // ---------- Replies to the person's note ----------
+  function repliesEl(k) {
+    const list = notes.get(k);
+    if (!list || !list.length) return null;
+    const box = el('section', { class: 'replies' });
+    box.append(el('p', { class: 'replies-head', text: 'Reply to your note (' + list.length + ', newest first)' }));
+    for (const c of list) {
+      const app = c.performed_via_github_app;
+      const who = ((c.user && c.user.login) || 'unknown') + (app ? ' via ' + (app.slug || app.name || 'an app') : '');
+      const doc = new DOMParser().parseFromString('<div id="r">' + (c.body_html || '') + '</div>', 'text/html');
+      const body = el('div', { class: 'reply-body' });
+      body.append(clean(doc.getElementById('r')));
+      box.append(el('div', { class: 'reply' }, el('p', { class: 'reply-meta', text: who + ' · ' + new Date(c.created_at).toLocaleString() }), body));
+    }
+    return box;
+  }
+
+  // ---------- Estimates and the calibration in Git (DEC-U72) ----------
+  // Each body carries `estimate_min: <n>` in its front matter: the agent's own guess. The factor is the median of
+  // real/estimate over the entries of `.se/calibration.yaml` in the repositories, once there are 3 or more; else 1.
+  // The integrator writes the entries; the page only reads the file, with its ETag. Agents do not read it.
+  function estimateOf(i) { return SEChecks.estimateOf(i.body); }
+  // Minutes; hours and minutes; or days and hours (DEC-U69).
+  function fmtMin(x) {
+    const m = Math.round(Math.max(0, x) / 5) * 5;
+    if (m === 0) return 'under 5 min';
+    if (m < 60) return m + ' min';
+    if (m < 24 * 60) return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+    const h = Math.round(m / 60);
+    return Math.floor(h / 24) + ' d' + (h % 24 ? ' ' + (h % 24) + ' h' : '');
+  }
+  // One simulation from now (list scheduling). Each package takes its estimate, times the calibration factor. The
+  // builds run on first, with what they still need. Then the buffer's packages start in plan order whenever a worker
+  // is free (the worker limit). A buffer package has no open blocker (DEC-U70), so none waits for another. Every
+  // package in a queue has an estimate: an item without one is a problem, not a queue item. The result: the minutes
+  // until the last build ends and until the last buffer package ends.
+  function simulate(builds, buffer, workers) {
+    const f = factor().f;
+    const now = Date.now();
+    const dur = (i) => estimateOf(i) * f;
+    const end = new Map();
+    const running = [];
+    for (const i of builds) {
+      const start = buildStart.get(i._key);
+      running.push({ i, t: Math.max(0, dur(i) - (start ? (now - start) / 60000 : 0)) });
+    }
+    const queue = buffer.slice();
+    let t = 0;
+    for (;;) {
+      while (queue.length && running.length < workers) { const i = queue.shift(); running.push({ i, t: t + dur(i) }); }
+      if (!running.length) break;
+      t = Math.min(...running.map((r) => r.t));
+      for (let k = running.length - 1; k >= 0; k--) if (running[k].t <= t) { end.set(running[k].i._key, running[k].t); running.splice(k, 1); }
+    }
+    const last = (list) => (list.length ? Math.max(...list.map((i) => end.get(i._key))) : null);
+    return { build: last(builds), buffer: last(buffer) };
+  }
+  const buildStart = new Map();    // key -> start time (ms) of a running build, read once per page load
+  const calFiles = new Map();      // repo -> {etag, builds: [{item, est, real}]}
+  let calib = { f: 1, n: 0 };
+  function factor() { return calib; }
+  // The file's entries: "- item: owner/name#n", "estimate_min: n", "real_min: n". Comments and other keys are skipped.
+  function parseCalibration(text) {
+    const out = [];
+    let cur = null;
+    for (const line of String(text || '').split('\n')) {
+      const m = /^\s*(-\s+)?(item|estimate_min|real_min):\s*(.*?)\s*$/.exec(line.replace(/(^|\s)#.*$/, ''));
+      if (!m) continue;
+      if (m[1]) { cur = {}; out.push(cur); }
+      if (cur) cur[m[2]] = m[3].replace(/^["']|["']$/g, '');
+    }
+    return out.map((x) => ({ item: x.item || '', est: Number(x.estimate_min), real: Number(x.real_min) })).filter((x) => x.est > 0 && x.real > 0);
+  }
+  async function readCalibration(repo) {
+    const old = calFiles.get(repo);
+    try {
+      const r = await gh(repoPath(repo) + '/contents/' + CALIBRATION.split('/').map(encodeURIComponent).join('/'), { etag: old && old.etag, raw: true });
+      if (r.status !== 304) calFiles.set(repo, { etag: r.etag, builds: parseCalibration(r.data) });
+    } catch (e) {
+      // No file, or the token cannot read files: the estimates stay as they are (factor 1).
+      if (!(e.status === 404 || repoError(e))) throw e;
+      calFiles.delete(repo);
+    }
+    calibrate();
+  }
+  function lastLabeled(events, name, before) {
+    let t = null;
+    for (const e of events) if (e.event === 'labeled' && e.label && e.label.name === name) { const x = Date.parse(e.created_at); if (before == null || x <= before) t = x; }
+    return t;
+  }
+  async function eventsOf(i) {
+    const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/events?per_page=100');
+    return r.data || [];
+  }
+  // A running build: its start is read once per page load.
+  function needsStart(i) { return estimateOf(i) != null && stateOf(i)[0] === 'se:build' && !buildStart.has(i._key); }
+  async function startTask(i) { buildStart.set(i._key, lastLabeled(await eventsOf(i), 'se:build')); }
+  function calibrate() {
+    const seen = new Map();
+    for (const f of calFiles.values()) for (const x of f.builds) seen.set(x.item || seen.size, x);
+    const ratios = [...seen.values()].map((x) => x.real / x.est).sort((a, b) => a - b);
+    const n = ratios.length;
+    const med = n ? (n % 2 ? ratios[(n - 1) / 2] : (ratios[n / 2 - 1] + ratios[n / 2]) / 2) : 1;
+    calib = { f: n >= 3 ? med : 1, n };
+  }
+
+  // ---------- Details per item, in the order of the queues ----------
+  // Rank: 0 "Waiting for you", 1 "Being worked on", 2 the buffer and other open items, 3 done items.
+  function rank(i) {
+    if (i.state !== 'open') return 3;
+    const s = stateOf(i);
+    const st = s.length === 1 ? s[0] : null;
+    if (st === 'se:wait-input' || st === 'se:wait-output') return 0;
+    if (st === 'se:design' || st === 'se:build') return 1;
+    return st === 'se:accepted' ? 3 : 2;
+  }
+  // At most this many detail requests at once. The rate limit handling of gh() stays as it is: a refused request
+  // stops the rest, and the page pauses as GitHub asks.
+  const POOL = 5;
+  function detailTasks(force) {
+    const tasks = [];
+    const order = [...issues.values()].sort(planCmp(repos()));
+    for (const i of order) {
+      const s = stateOf(i);
+      const answered = i.state === 'open' && s.length === 1 && ANSWERED[s[0]];
+      const waiting = i.state === 'open' && s.length === 1 && (s[0] === 'se:wait-input' || s[0] === 'se:wait-output');
+      if (!answered && !overrides.has(i._key)) proof.delete(i._key);
+      if (!waiting) notes.delete(i._key);
+      if (!(i.state === 'open' && (i.issue_dependencies_summary || {}).total_blocked_by > 0)) deps.delete(i._key);
+      if (s[0] !== 'se:build') buildStart.delete(i._key);
+      const r = rank(i);
+      if (needsComments(i)) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
+      if (needsDeps(i)) tasks.push({ r, key: i._key, what: 'links', run: () => depTask(i) });
+      if (needsStart(i)) tasks.push({ r, key: i._key, what: 'events', run: () => startTask(i) });
+    }
+    // A stable sort: in plan order inside each rank, so the rows fill from the top.
+    return tasks.map((t, n) => [t, n]).sort((a, b) => a[0].r - b[0].r || a[1] - b[1]).map(([t]) => t);
+  }
+  async function fillDetails(force) {
+    computeFlow();
+    calibrate();
+    const tasks = detailTasks(force);
+    let next = 0;
+    let failure = null;
+    const worker = async () => {
+      while (!failure && next < tasks.length) {
+        const t = tasks[next++];
+        try { await t.run(); } catch (e) { failure = failure || e; return; }
+        renderSoon();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(POOL, tasks.length) }, worker));
+    computeFlow();
+    if (failure) throw failure;
+  }
+
   // ---------- The waiting item ----------
-  function tabOf(i) { return stateOf(i)[0] === 'se:wait-output' ? 'output' : 'input'; }
+  function tabOf(i) { const st = stateOf(i)[0]; return st === 'se:wait-output' || st === 'se:accepted' ? 'output' : 'input'; }
   function writeBlock() {
     if (!me) return 'The token user is not known yet.';
     return null;
@@ -1185,7 +2065,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const d = itemEls.get(k);
     const i = issues.get(k);
     if (!d || !i) return;
-    if (!d.parentElement || d.parentElement.parentElement !== qEls.waiting) { fillInfo(i, d); return; }
+    if (d.closest('[data-queue]') !== qEls.waiting) { fillInfo(i, d); return; }
     const p = $('.panel', d);
     if (p.dataset.loaded === '1' && opened.has(k)) return;
     p.textContent = 'Loading…';
@@ -1200,31 +2080,103 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const o = opened.get(k);
     if (!d || !o) return;
     const p = $('.panel', d);
-    const keepText = text != null ? text : ($('.answer-text', p) ? $('.answer-text', p).value : '');
+    const ta = $('.answer-text', d);
+    if (text != null) ta.value = text;
     const tab = tabOf(o.issue);
-    const word = tab === 'output' ? 'Accept' : 'Bless';
     p.textContent = '';
     const box = extractSummary(o.issue.body_html, tab);
-    const sum = buildTicket(o.issue.body_html, tab);
-    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'output' : 'design input') + ' has no "For the person" section. Send it back.' }));
-    const ta = el('textarea', { class: 'answer-text', placeholder: 'Your changes, or why you send it back. Not needed for a plain ' + word + '.' });
-    ta.value = keepText;
-    const msg = el('div', { class: 'msg' });
-    const buttons = el('div', { class: 'buttons' });
-    const acts = box ? [['bless', word], ['bless-with-changes', word + ' with changes'], ['send-back', 'Send back']] : [['send-back', 'Send back']];
+    const cc = ccache.get(k);
+    const sum = buildTicket(o.issue.body_html, tab, cc && cc.comments);
+    const replies = repliesEl(k);
+    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.' }));
+    // Without a summary there is nothing to bless: the row keeps Send back, Park and Comment.
+    d.dataset.noSummary = box ? '' : '1';
+    drawActs(d, true);
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Design output: accept the result' : 'Design input: bless the plan') }), replies || '', sum,
+      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'design output' : 'design input') + ' on GitHub' }));
+    const msg = $('.msg', d);
     const block = writeBlock();
-    for (const [act, label] of acts) {
-      const b = el('button', { type: 'button', 'data-act': act, text: label });
-      if (block) b.disabled = true;
-      b.addEventListener('click', () => answer(k, act, ta, msg, buttons));
-      buttons.append(b);
-    }
-    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Output' : 'Design input') + ' · what you ' + (tab === 'output' ? 'accept' : 'bless') + ':' }), sum,
-      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'output' : 'design input') + ' on GitHub' }),
-      ta, buttons, msg);
     if (block) msg.textContent = block;
     if (note) msg.textContent = note;
     p.dataset.loaded = '1';
+  }
+  // ---------- The answer buttons and the comment bubble (CP1.5) ----------
+  // Four buttons at the end of each row under "Waiting for you": Bless (Accept), Send back, Park (Unpark), Comment.
+  // They are drawn again only when what they show changes, so a poll never takes the focus away.
+  function drawActs(d, show) {
+    const bar = $('.row-acts', d);
+    if (!show) {
+      if (bar.dataset.sig) { bar.textContent = ''; delete bar.dataset.sig; closeBubble(d, false); }
+      return;
+    }
+    const k = d.dataset.key;
+    const i = issues.get(k);
+    const o = opened.get(k);
+    const tab = tabOf(o ? o.issue : i || {});
+    const parked = d.dataset.part === 'parked';
+    const noSum = d.dataset.noSummary === '1';
+    const block = writeBlock();
+    const sig = [tab, parked, noSum, !!block].join('|');
+    if (bar.dataset.sig === sig) return;
+    const had = bar.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    bar.dataset.sig = sig;
+    bar.textContent = '';
+    const ta = $('.answer-text', d);
+    const msg = $('.msg', d);
+    const acts = [];
+    if (!noSum) acts.push(['bless', tab === 'output' ? 'Accept' : 'Bless']);
+    acts.push(['send-back', 'Send back'], parked ? ['unpark', 'Unpark'] : ['park', 'Park'], ['comment', 'Comment']);
+    for (const [act, label] of acts) {
+      const b = el('button', { type: 'button', 'data-act': act, text: label });
+      if (act === 'comment') {
+        b.setAttribute('aria-expanded', String(!$('.bubble', d).hidden));
+        b.setAttribute('aria-controls', $('.bubble', d).id);
+        b.addEventListener('click', () => ($('.bubble', d).hidden ? openBubble(d) : closeBubble(d, true)));
+      } else {
+        if (block) b.disabled = true;
+        b.addEventListener('click', () => (act === 'park' || act === 'unpark' ? parkItem(k, act === 'park', msg, bar) : answer(k, act, ta, msg, bar)));
+      }
+      bar.append(b);
+    }
+    const again = had && ($('[data-act="' + had + '"]', bar) || $('[data-act="comment"]', bar));
+    if (again) again.focus();
+  }
+  function openBubble(d, ask) {
+    const bubble = $('.bubble', d);
+    bubble.hidden = false;
+    $('.bubble-ask', bubble).textContent = ask || '';
+    const cb = $('.row-acts [data-act="comment"]', d);
+    if (cb) cb.setAttribute('aria-expanded', 'true');
+    $('.answer-text', bubble).focus();
+  }
+  function closeBubble(d, focusBack) {
+    const bubble = $('.bubble', d);
+    if (bubble.hidden) return;
+    bubble.hidden = true;
+    $('.bubble-ask', bubble).textContent = '';
+    const cb = $('.row-acts [data-act="comment"]', d);
+    if (cb) { cb.setAttribute('aria-expanded', 'false'); if (focusBack) cb.focus(); }
+  }
+  // A button on a folded row reads the issue first, if it is not read yet: the answer needs the body and its ETag.
+  async function ensureRead(k, msg) {
+    if (opened.has(k)) return opened.get(k);
+    const i = issues.get(k);
+    if (!i) return null;
+    msg.textContent = 'Reading the issue…';
+    const r = await gh(repoPath(i._repo) + '/issues/' + i.number, { accept: 'application/vnd.github.full+json' });
+    const o = { etag: r.etag, issue: r.data, repo: i._repo };
+    opened.set(k, o);
+    msg.textContent = '';
+    return o;
+  }
+  // After a row leaves its place, the focus goes to the row that now has that place, so the keyboard stays there.
+  function focusAfter(rowsBefore, d0, hadFocus) {
+    if (!hadFocus) return;
+    const idx = rowsBefore.indexOf(d0);
+    const now = [...qEls.waiting.querySelectorAll('details.item')];
+    const later = rowsBefore.slice(idx + 1).find((x) => now.includes(x) && x !== d0);
+    const t = later ? $('.fold-btn', later) : $(':scope > summary', qEls.waiting);
+    if (t) t.focus({ preventScroll: true });
   }
   async function sha256Hex(s) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s || ''));
@@ -1236,29 +2188,56 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     msg.className = 'msg';
     const block = writeBlock();
     if (block) { msg.textContent = block; return; }
+    const d0 = itemEls.get(k);
     const text = ta.value.trim();
-    if (act !== 'bless' && !text) { msg.textContent = 'Type your text first: it is required for this answer.'; ta.focus(); return; }
-    const o = opened.get(k);
+    if (act === 'bless' && text) act = 'bless-with-changes';
+    // Send back needs a reason: the bubble opens with the cursor in it. Nothing is written.
+    if (act !== 'bless' && !text) {
+      msg.textContent = '';
+      if (d0) openBubble(d0, 'Type the reason for the send back, then press Send back again.');
+      return;
+    }
+    let o;
+    try { o = await ensureRead(k, msg); } catch (e) { msg.textContent = 'Could not read the issue: ' + e.message; handleError(e); return; }
     if (!o) return;
     const n = o.issue.number;
     const rp = repoPath(o.repo);
     const tab = tabOf(o.issue);
+    if ((act === 'bless' || act === 'bless-with-changes') && !extractSummary(o.issue.body_html, tab)) {
+      if (d0) { d0.dataset.noSummary = '1'; drawActs(d0, true); }
+      msg.textContent = 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.';
+      return;
+    }
     const waitLabel = tab === 'output' ? 'se:wait-output' : 'se:wait-input';
     for (const b of buttons.children) b.disabled = true;
     msg.textContent = 'Checking that the issue did not change…';
     // Move the item at once to the queue of its new state; put it back if the write fails.
     const typed = ta.value;
     let written = false;
-    const ov = { remove: waitLabel, add: AFTER[tab][act], done: false };
+    // An answer ends a park: the label goes with the wait label.
+    const ov = { remove: [waitLabel, PARKED], add: [AFTER[tab][act]], done: false };
+    // Collapse the item to its one row, then take the row out. The row after it takes its place on the screen,
+    // so the person does not scroll back up after each answer.
+    const rowsBefore = [...qEls.waiting.querySelectorAll('details.item')];
+    const hadFocus = d0 && d0.contains(document.activeElement);
+    const y0 = d0 ? Math.max(0, d0.getBoundingClientRect().top) : 0;
+    let next = d0 ? (d0.nextElementSibling || d0.closest('.part').nextElementSibling) : null;
+    while (next && (next.hidden || next.classList.contains('q-empty'))) next = next.nextElementSibling;
+    if (d0 && !next) next = qEls.working;
+    if (d0) { d0.open = false; closeBubble(d0, false); }
     overrides.set(k, ov);
     proof.set(k, { ok: true, by: me, via: null, updated: null, comments: [] });
     render();
+    if (next && next.isConnected) window.scrollBy(0, next.getBoundingClientRect().top - y0);
+    focusAfter(rowsBefore, d0, hadFocus);
     const putBack = (note) => {
       overrides.delete(k);
       proof.delete(k);
-      opened.set(k, o);
       render();
+      // The move back folds the row and clears its panel; draw the ticket again, with the person's text.
+      opened.set(k, o);
       drawPanel(k, note, typed);
+      for (const b of buttons.children) b.disabled = !!writeBlock() && b.dataset.act !== 'comment';
       const d = itemEls.get(k);
       if (d) d.open = true;
     };
@@ -1272,10 +2251,14 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       }
       const hash = await sha256Hex(o.issue.body);
       const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
-      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
+      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'design output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
       await gh(rp + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
       written = true;
-      pendingLabels.push({ rp, n, remove: waitLabel, add: AFTER[tab][act] });
+      // The answer is written: the comment text is used up.
+      if (ta.value === typed) ta.value = '';
+      if (msg.textContent.startsWith('Checking')) msg.textContent = '';
+      const parked = baseLabels(issues.get(k) || o.issue).includes(PARKED);
+      pendingLabels.push({ rp, n, remove: parked ? [waitLabel, PARKED] : [waitLabel], add: [AFTER[tab][act]] });
       await retryLabels();
       // The next poll confirms the new state and ends the local move.
       ov.done = true;
@@ -1290,17 +2273,58 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   async function retryLabels() {
     while (pendingLabels.length) {
       const x = pendingLabels[0];
-      try { await gh(x.rp + '/issues/' + x.n + '/labels/' + encodeURIComponent(x.remove), { method: 'DELETE' }); }
-      catch (e) { if (e.status !== 404) throw e; }
-      await gh(x.rp + '/issues/' + x.n + '/labels', { method: 'POST', body: { labels: [x.add] } });
+      while (x.remove.length) {
+        try { await gh(x.rp + '/issues/' + x.n + '/labels/' + encodeURIComponent(x.remove[0]), { method: 'DELETE' }); }
+        catch (e) { if (e.status !== 404) throw e; }
+        x.remove.shift();
+      }
+      if (x.add.length) await gh(x.rp + '/issues/' + x.n + '/labels', { method: 'POST', body: { labels: x.add } });
       pendingLabels.shift();
+    }
+  }
+  // Park and Unpark (CP1.3): one label, se:parked, so phone and desktop agree. No comment: the agents see no change.
+  // The row moves at once; a failed write puts it back with the reason.
+  async function parkItem(k, on, msg, buttons) {
+    const i = issues.get(k);
+    const d0 = itemEls.get(k);
+    if (!i) return;
+    for (const b of buttons.children) if (b.dataset.act !== 'comment') b.disabled = true;
+    // Park folds the row and moves it to "Parked"; the rows below move up. The comment text stays for later.
+    const rowsBefore = [...qEls.waiting.querySelectorAll('details.item')];
+    const hadFocus = d0 && d0.contains(document.activeElement);
+    if (d0) { d0.open = false; closeBubble(d0, false); }
+    const ov = on ? { remove: [], add: [PARKED], done: false } : { remove: [PARKED], add: [], done: false };
+    overrides.set(k, ov);
+    render();
+    focusAfter(rowsBefore, d0, hadFocus && on);
+    const n = i.number;
+    const rp = repoPath(i._repo);
+    try {
+      if (on) await gh(rp + '/issues/' + n + '/labels', { method: 'POST', body: { labels: [PARKED] } });
+      else {
+        try { await gh(rp + '/issues/' + n + '/labels/' + encodeURIComponent(PARKED), { method: 'DELETE' }); }
+        catch (e) { if (e.status !== 404) throw e; }
+      }
+      ov.done = true;
+      // The label changed the issue. The copy the person reads stays the base of an answer while its body is the same.
+      const o = opened.get(k);
+      if (o) {
+        const r = await gh(rp + '/issues/' + n, { accept: 'application/vnd.github.full+json' });
+        if (r.data && r.data.body === o.issue.body) { o.etag = r.etag; o.issue = r.data; }
+      }
+    } catch (e) {
+      overrides.delete(k);
+      render();
+      for (const b of buttons.children) b.disabled = false;
+      msg.textContent = 'Not written: ' + e.message + '.';
+      handleError(e);
     }
   }
 
   // ---------- Dialogs and menu ----------
   const help = $('#help');
   const settings = $('#settings');
-  const CHAPTERS = { token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages', repos: 'several repositories', agents: 'for agents' };
+  const CHAPTERS = { cache: 'the cache', token: 'first use and the token', browser: 'open it in a normal browser', pages: 'serve it with GitHub Pages', queues: 'the queues and the buttons', problems: 'problems and messages', repos: 'several repositories', agents: 'for agents' };
   // The chapter for agents shows the same text as the agent block at the top of the file.
   $('#agents-text').textContent = document.getElementById('for-agents').textContent.trim();
   function showChapter(c) {
@@ -1331,6 +2355,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   function showSettings() {
     $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
+    $('#s-workers').value = String(maxWorkers());
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -1338,6 +2363,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     sel.value = load(KEY.iter) || '';
     settings.showModal();
   }
+  $('#s-clear').addEventListener('click', async () => {
+    await clearCache();
+    settings.close();
+    await start();
+  });
   $('#s-save').addEventListener('click', async () => {
     const list = parseRepos($('#s-repo').value);
     const bad = list.filter((r) => !REPO_RE.test(r));
@@ -1348,6 +2378,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     store(KEY.oldRepo, null);
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
+    store(KEY.workers, String(Math.max(1, Math.floor(Number($('#s-workers').value)) || DEFAULT_WORKERS)));
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
@@ -1358,14 +2389,15 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     const a = b.dataset.action;
     if (a === 'help') showHelp();
     else if (a === 'settings') showSettings();
-    else if (a === 'refresh') start();
+    else if (a === 'refresh') start(true);
     else if (a === 'forget') {
       store(KEY.token, null);
+      clearCache();
       stop(); me = null;
       for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
       issues.clear(); itemEls.clear(); opened.clear(); proof.clear(); repoState.clear();
-      $('#plan-list').textContent = ''; $('#empty').hidden = true; $('#repo-errors').textContent = '';
-      statusEl.dataset.state = 'idle';
+      $('#plan-list').textContent = ''; emptyRepos = []; $('#repo-errors').textContent = '';
+      setConn('idle');
       showHelp('The token is removed from this browser. To make it useless everywhere, revoke it on GitHub.');
     }
   });
@@ -1373,7 +2405,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     if ($('#menu').open && !ev.target.closest('#menu')) $('#menu').open = false;
     const h = ev.target.closest('[data-help]');
     if (h) { if (help.open) showChapter(h.dataset.help); else showHelp('', h.dataset.help); return; }
-    if (ev.target.closest('#empty [data-action="settings"]')) showSettings();
   });
   // Tabs: both views show the same data; switching reads nothing.
   $('#tabs').addEventListener('click', (ev) => {
@@ -1385,25 +2416,72 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
 
+  // ---------- The version star (DEC-U69) ----------
+  // The page shows its version. If cockpit.html in Git has a newer one, the version gets a star; a click downloads
+  // that file. Asked once per start, with its ETag. Any failure leaves the plain version: it is no error.
+  const versionEl = $('#version');
+  versionEl.textContent = 'v' + PAGE_VERSION;
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let k = 0; k < Math.max(x.length, y.length); k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; };
+  let sourceEtag = null;
+  async function checkSource() {
+    try {
+      const r = await gh(repoPath(SOURCE.repo) + '/contents/' + SOURCE.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(SOURCE.ref), { raw: true, etag: sourceEtag });
+      if (r.status === 304) return;
+      sourceEtag = r.etag;
+      const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(r.data || '');
+      if (versionEl.href) URL.revokeObjectURL(versionEl.href);
+      if (m && newer(m[1], PAGE_VERSION)) {
+        versionEl.textContent = 'v' + PAGE_VERSION + ' ★';
+        versionEl.dataset.newer = '1';
+        versionEl.title = 'Version ' + m[1] + ' is in Git (' + SOURCE.repo + ', ' + SOURCE.ref + '). Click to download it.';
+        versionEl.href = URL.createObjectURL(new Blob([r.data], { type: 'text/html' }));
+        versionEl.download = 'cockpit.html';
+      } else {
+        versionEl.textContent = 'v' + PAGE_VERSION;
+        delete versionEl.dataset.newer;
+        versionEl.removeAttribute('href'); versionEl.removeAttribute('download'); versionEl.removeAttribute('title');
+      }
+    } catch (e) { /* offline, no access, or no file: the plain version stays */ }
+  }
+
   // ---------- Start ----------
-  async function start() {
+  async function start(fresh) {
     stop();
+    // "Ready" means: the queues show the data of this start.
+    delete document.body.dataset.ready;
+    setConn('idle');
     if (apiRefused) {
-      statusEl.dataset.state = 'error';
+      setConn('error');
       setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');
       return;
     }
     if (!load(KEY.token) || !repos().length) { showHelp(); return; }
     setBanner('');
+    checkSource();
     try {
-      const u = await gh('/user');
-      me = u.data.login;
-      const block = writeBlock();
-      if (block) setBanner(block, 'login');
-      await fullRead();
+      // From the cache first, if it fits this page version, these repositories and this token.
+      const tag = (await sha256Hex(load(KEY.token))).slice(0, 12);
+      const snap = loadSnap();
+      if (!fresh && snap && snap.v === CACHE_VERSION && snap.repos === repos().join('\n') && snap.tokenTag === tag) {
+        restore(snap);
+        // Drawn at once. Until GitHub confirms it, the lights stay grey: that is the only sign of an old state.
+        render();
+        await revalidate();
+        setLive();
+        schedule();
+        return;
+      }
+      partial = false;
+      try { await fullRead(); } catch (e) { partial = true; throw e; }
       render();
+      saveSoon();
       setLive();
-    } catch (e) { handleError(e); if (e.status === 401) return; }
+    } catch (e) {
+      // What has loaded stays on the page, with the error; never an empty page that looks like "nothing to do".
+      render();
+      handleError(e);
+      if (e.status === 401) return;
+    }
     schedule();
   }
   start();

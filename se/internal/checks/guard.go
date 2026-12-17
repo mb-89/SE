@@ -47,9 +47,9 @@ func tools(x sio.IO) []entry {
 const manualDefault = "allow"
 
 // stepDefaults are the defaults of the step settings the lists name (C04): a hand push of the release branch is
-// refused unless the person allows it (F28).
+// refused unless the person allows it (F28); a test run outside se test is refused (F29.a, CK3.1).
 func stepDefaults() map[string]string {
-	return map[string]string{"step.test.manual": "allow", "step.push-dev.manual": "allow",
+	return map[string]string{"step.test.manual": "refuse", "step.push-dev.manual": "allow",
 		"step.push-release.manual": "refuse"}
 }
 
@@ -891,10 +891,10 @@ func pathRefusal(e entry, p string) *refusal {
 }
 
 // inside gives a file the entry e names: its file, or a file in its folder. A file in a folder entry stands as
-// chat.toml, as the chat layers in .se/sessions/ are named (C04).
+// chat.yaml, as the chat layers in .se/sessions/ are named (C04).
 func inside(e entry) string {
 	if strings.HasSuffix(e.Match, "/") {
-		return path.Clean(e.Match) + "/chat.toml"
+		return path.Clean(e.Match) + "/chat.yaml"
 	}
 	return path.Clean(e.Match)
 }

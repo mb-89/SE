@@ -34,11 +34,16 @@ it, and note it under "Changes at bless". Then start with step 2.
 1. **Design input (7.1).** Write `ch7/i2/packages/<ID>.md`: what the package does, the decisions you take (with
    the reason and what you rejected), the ports and message types it uses, and the list of tests you will write.
    Start with one sentence "Outcome:" (DEC-U53): what the person or an agent can do once the package is built
-   that they cannot do today. Not files, not commands. The Output repeats it and says whether it was reached.
-   Keep it short, BLUF with progressive disclosure: the bottom line and "For the person" first, details after in
-   level-2 sections (the cockpit folds them). The Output section follows the same order. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
+   that they cannot do today. Not files, not commands. The design output repeats it and says whether it was reached.
+   Keep it short, BLUF with progressive disclosure: the bottom line and a heading `## For the person` first,
+   details after in level-2 sections (the cockpit folds them). The design output goes under a heading `## Design output` (DEC-U80), which
+   starts with a heading `### For the person`. Use these exact headings, never a plain "For the person:" line: the
+   cockpit finds the summary only by them. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
    (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
    file, HTTP route), and the request and answer message types with their fields.
+   A package of kind page (DEC-U79) also writes a clickable mockup: one HTML file on obs-html,
+   `ch7/i2/packages/<ID>.mockup.html`, with each state of the page and made-up data. Link it first under
+   "For the person". The person reviews it in a browser; never send screenshots.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
    send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
    cockpit, or sends it back with a note; the integrator passes either on to you.
@@ -46,7 +51,7 @@ it, and note it under "Changes at bless". Then start with step 2.
    line of each into the design input file, under "Red".
 3. **Build (7.2).** Make the tests green. Code goes where the card's `where` says. Go only. `gofmt`, `go vet` and
    `go test ./...` in `se/` pass, the old tests included.
-4. **Output (7.3).** Add "Output" to the same file: what you built, where, how it differs from the design input,
+4. **Design output (7.3).** Add "Design output" to the same file: what you built, where, how it differs from the design input,
    and findings for later packages.
    This is the second review: the person accepts the output in the cockpit or sends it back; with nothing for the
    person, the integrator accepts it. Only an accepted output is merged.
@@ -67,16 +72,29 @@ answers to the design input's questions). Their code may be thrown away, but kee
 - A question or a send-back from the person is answered on the issue through the integrator, never only in the
   chat (DEC-U49): put the answer at the top of the "For the person" list, starting "Answer to your note:".
 
-- Every report that changes the design input or adds the Output gives one short sentence "What changed: ..." for
+- Every report that changes the design input or adds the design output gives one short sentence "What changed: ..." for
   the version list at the top of the issue (DEC-U51). The integrator writes the row.
 
 ## Rules
 
 - No grandfathering (DEC-U52): no list of old exceptions. Old code that breaks a new rule is a finding. A new path
   replaces the old one: port the old behaviour over, then remove the old code.
+- No backwards compatibility (DEC-U66): no migration code, no reader for an old format, no message for an old
+  file. An old project is upgraded by an agent when the person asks.
+- Doors are named by role, never by product: `vcs`, `forge`, `model` (DEC-U67). A template comes before its content (DEC-U65). Doors, the hub and modules are three kinds (DEC-U63). Returned
+  comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
+- Every package file has `estimate_min` in its front matter, also after a send-back. A file without it is refused
+  at hand-back (DEC-U68). Never write an `se:answer` comment: only the person answers.
+- End the design output with `### Time` (DEC-U71): three lines in minutes of your session. **Work:** the package itself.
+  **Overhead:** reading in, merging the base, waiting for tools, reports. **Lost:** failed steps, rework, conflicts,
+  resets, each cause named in a few words. A rough split is fine; leave none out.
+- Your `estimate_min` is your own guess. Do not open the calibration file, `.se/calibration.yaml` (DEC-U72): it
+  biases your judgment. Do not look for measured build times either.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
+  Exception (DEC-U75): when your package is a contract change the integrator started, change `contracts.cue` and its
+  copies as your card says.
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
 - No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A cost budget counts
   instructions (DEC-U38, the Cachegrind helper of the test kit). Only the benchmark measures time.

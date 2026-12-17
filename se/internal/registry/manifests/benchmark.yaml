@@ -8,6 +8,7 @@ commands:
     places:
       session: the agent recommends a run or not; a yes runs it
     request: benchmark/run
+    needs-agent: true # AB6 T1: the typed /se:benchmark needs the agent's judgement or context
   - name: benchmark run
     purpose: run the benchmark on the person's yes
     help: Warns that a run is expensive and asks y/N; runs only after a yes. Each result goes into the history.

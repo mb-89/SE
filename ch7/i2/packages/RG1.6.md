@@ -74,7 +74,7 @@ was refused, since the test gave no terminal), and RG1.4's T4 (its near misses s
 
 Mutation check after green: with the terminal check removed, Y3 fails.
 
-## Output
+## Design output
 
 **Built.**
 

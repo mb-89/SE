@@ -100,11 +100,11 @@ func TestGates(t *testing.T) {
 	}
 }
 
-// C26: the checkpoint of a gate is pushed when a remote exists; a refused push leaves it local with a warning, and
-// se state says "not pushed". The checkpoint of a step that is no gate is not pushed.
-func TestGateCheckpointPushes(t *testing.T) {
+// DEC-U82 (VC2.3): a step commits and never pushes, a gate step neither: the gate's bless pushes (vc.PushGate).
+// se state then says "not pushed". se step done of a gate pushes nothing either.
+func TestStepsNeverPush(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed(modelPath, []byte("format = \"process/1\"\n[[step]]\nid = \"S1\"\nowns = [\"s/\"]\n[[step]]\nid = \"G1\"\nowns = [\"g/\"]\ngate = true\n"))
+	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"]}\n}\n"))
 	if _, err := g.CommitAll("model", false); err != nil {
 		t.Fatal(err)
 	}
@@ -112,24 +112,16 @@ func TestGateCheckpointPushes(t *testing.T) {
 	if err := g.AddRemote("origin", "/remote.git"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("s/a.md", []byte("a\n"))
-	if a := Checkpoint(x, []string{"--step", "S1"}); a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || len(bare.Refs) != 0 {
-		t.Fatalf("no gate: %+v %v", a, bare.Refs)
+	for _, s := range []struct{ id, path string }{{"S1", "s/a.md"}, {"G1", "g/a.md"}} {
+		_ = tree.Seed(s.path, []byte("a\n"))
+		if a := CommitStep(x, s.id); a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || len(a.Warnings) != 0 || len(bare.Refs) != 0 {
+			t.Fatalf("%s: %+v %v", s.id, a, bare.Refs)
+		}
 	}
-	_ = tree.Seed("g/a.md", []byte("a\n"))
-	if a := Checkpoint(x, []string{"--step", "G1"}); a.Kind != cli.Done || !strings.HasSuffix(a.Result, "; pushed to origin") || bare.Refs["work"] == "" {
-		t.Fatalf("gate: %+v %v", a, bare.Refs)
-	}
-	if st, _ := ReadStatus(x); st.Local != "" {
-		t.Fatalf("pushed, yet %q", st.Local)
-	}
-	bare.Refuse("no pushes today")
-	_ = tree.Seed("g/b.md", []byte("b\n"))
-	a := Checkpoint(x, []string{"--step", "G1"})
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "not pushed: the checkpoint stays local (remote: no pushes today)") {
-		t.Fatalf("refused: %+v", a)
+	if a := StepCmd(x, []string{"done", "G1", "--reason", "squashed"}); a.Kind != cli.Done || len(bare.Refs) != 0 {
+		t.Fatalf("step done G1: %+v %v", a, bare.Refs)
 	}
 	if st, _ := ReadStatus(x); !strings.HasPrefix(st.Local, "not pushed") {
-		t.Fatalf("refused, yet %q", st.Local)
+		t.Fatalf("not pushed, yet %q", st.Local)
 	}
 }

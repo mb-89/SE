@@ -30,13 +30,14 @@ func (Real) Package(name string) (string, error) {
 	return "", fmt.Errorf("%s: %w", name, sio.ErrNotFound)
 }
 
-// Program reads the se file next to the running program: RUNME and se are built side by side.
-func (Real) Program() ([]byte, error) {
+// Program reads the program name (se, se-hook) next to the running program: RUNME, se and se-hook are built side
+// by side.
+func (Real) Program(name string) ([]byte, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	return os.ReadFile(filepath.Join(filepath.Dir(self), "se"+map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]))
+	return os.ReadFile(filepath.Join(filepath.Dir(self), name+map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]))
 }
 
 // Fake offers the SE releases and the package versions a test names (C22 fake). With none named it offers SE
@@ -61,8 +62,10 @@ func NewFake(se []string, packages map[string][]string) *Fake {
 
 func (f *Fake) SE() ([]string, error) { return f.Releases, nil }
 
-// Program gives a stub of the se program.
-func (f *Fake) Program() ([]byte, error) { return []byte("#!/bin/sh\n# the se program (fake)\n"), nil }
+// Program gives a stub of the program.
+func (f *Fake) Program(name string) ([]byte, error) {
+	return []byte("#!/bin/sh\n# the " + name + " program (fake)\n"), nil
+}
 
 // Package gives the newest version on offer: the one each SE release requires.
 func (f *Fake) Package(name string) (string, error) {

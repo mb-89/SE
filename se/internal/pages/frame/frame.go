@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -33,12 +34,17 @@ type Note struct {
 type View struct {
 	Note
 	Items []Note
+	// Unlisted are notes of the vault that the contents do not list (PG1.4 V9): obs-html opens a table row of such a
+	// note in place, and a link to one in a floating window.
+	Unlisted []Note
 }
 
 // Page is what SE gives the frame.
 type Page struct {
-	Title string
-	Views []View
+	Title  string
+	Views  []View
+	Layout string            // obs-html's layout of the page; "" is app (F2)
+	Files  map[string]string // more files of the vault by path, such as obs's comment overlay files (PG3.1)
 }
 
 // Runner runs one program sealed, cut off from git and the network (the programs module, C38 and C9).
@@ -171,14 +177,40 @@ func Vault(p Page) (map[string]string, error) {
 			}
 		}
 	}
+	// Unlisted notes after the listed ones, so a refusal names the listed note first.
+	for _, v := range p.Views {
+		for _, n := range v.Unlisted {
+			if err := checkNote(n, seen); err != nil {
+				return nil, err
+			}
+			f, err := noteFile(n)
+			if err != nil {
+				return nil, err
+			}
+			files[n.Slug+".md"] = f
+		}
+	}
+	layout := p.Layout
+	if layout == "" {
+		layout = "app"
+	}
 	fm, err := frontMatter(p.Title, map[string]any{
-		"obsHtml": map[string]any{"layout": "app", "appearance": "system", "cssSnippets": []string{snippetName}},
+		"obsHtml": map[string]any{"layout": layout, "appearance": "system", "cssSnippets": []string{snippetName}},
 	})
 	if err != nil {
 		return nil, err
 	}
 	files["manifest.md"] = fm + "\n" + order.String()
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
+	for name, body := range p.Files {
+		clean := path.Clean(name)
+		_, taken := files[clean]
+		if name == "" || clean != name || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || taken {
+			return nil, refuse("the file %q cannot go into the vault: it leaves the vault or replaces a file of the "+
+				"frame; remedy: give a clean relative path that no view or item uses", name)
+		}
+		files[clean] = body
+	}
 	return files, nil
 }
 

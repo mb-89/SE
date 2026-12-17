@@ -1,7 +1,6 @@
 package state
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -73,7 +72,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 }
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
-// file, or se.toml and commits it with the reason, and logs the write with the file's hash (C04, C06).
+// file, or se.yaml and commits it with the reason, and logs the write with the file's hash (C04, C06).
 func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no settings here", "")
@@ -123,20 +122,15 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if refused != nil {
 		return *refused
 	}
-	data, whole := schema.set(l.data, key, text)
-	if bytes.Equal(data, l.data) {
+	if old, ok := keysOf(l.data)[key]; ok && old == text {
 		return cli.Result("already set; nothing changed")
 	}
-	var warn []cli.Note
-	if whole != "" {
-		warn = append(warn, cli.Note{Cause: p + " was written whole: " + whole + ", so its comments and layout are gone",
-			Remedy: "write the keys of " + p + " as dotted keys, then set them again"})
-	}
+	data := schema.set(l.data, key, text)
 	var trailers sio.Trailers
 	if project {
 		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
 	}
-	return store(x, p, data, trailers, "settings: "+key+" = "+text, source, op, done, warn)
+	return store(x, p, data, trailers, "settings: "+key+" = "+text, source, op, done, nil)
 }
 
 // reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
@@ -174,7 +168,7 @@ func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) 
 	}
 	p := l.path
 	var nw Newer
-	var nt notTOML
+	var nt notYAML
 	var a cli.Answer
 	switch {
 	case errors.As(err, &nw):
@@ -277,7 +271,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	}
 	for _, e := range flat(err) {
 		remedy := "/se-config set <key> <value> sets the layer again"
-		if nt, ok := e.(notTOML); ok {
+		if nt, ok := e.(notYAML); ok {
 			_, remedy = nt.Refusal()
 		}
 		a = a.Warn(e.Error(), remedy)

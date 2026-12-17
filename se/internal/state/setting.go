@@ -10,17 +10,17 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/settings"
 )
 
 const (
-	projectFile    = "se.toml"
-	settingsFormat = "settings/1"
-	owner          = "E2 Session and state"
+	projectFile = settings.ProjectFile // se.yaml (DEC-U13)
+	owner       = "E2 Session and state"
 )
 
 // Value is a setting in force and its scope, the layer it comes from: "chat", "project" or "default" (C04).
@@ -60,7 +60,7 @@ type Layers struct {
 	err    error
 }
 
-// Read reads the layers in force in the chat: the chat layer beats the project layer (se.toml) beats the default.
+// Read reads the layers in force in the chat: the chat layer beats the project layer (se.yaml) beats the default.
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing: what the
 // command must report or log is in Found and Details.
 func Read(x sio.IO, schema Schema, chat string) Layers {
@@ -217,11 +217,11 @@ func chatPath(chat string) string {
 	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
 		return ""
 	}
-	return ".se/sessions/" + chat + ".toml"
+	return ".se/sessions/" + chat + ".yaml"
 }
 
 // layers reads the chat layer (when there is a chat) and the project layer; the first beats the second. A layer
-// in a newer format, or no TOML, has no keys, and err says why.
+// that is no settings YAML has no keys, and err says why.
 func layers(x sio.IO, schema Schema, chat string) ([]layer, error) {
 	var ls []layer
 	var errs []error
@@ -243,18 +243,9 @@ func read(x sio.IO, scope, p string) (layer, error) {
 		return l, err
 	}
 	l.data = b
-	keys, perr := settings(b)
-	if f, ok := keys["format"]; ok {
-		delete(keys, "format")
-		if err := CheckFormat(f, settingsFormat); err != nil {
-			return l, fmt.Errorf("%s: %w", p, err)
-		}
-	}
-	if len(keys) == 0 && perr == nil {
-		return l, nil
-	}
+	keys, perr := settingKeys(b)
 	if perr != nil {
-		return l, notTOML{p, perr}
+		return l, notYAML{p, perr.Error()}
 	}
 	l.keys = keys
 	return l, nil
@@ -312,123 +303,41 @@ func typedConfig(entry string) ([]string, bool) {
 	return nil, false
 }
 
-// notTOML is a layer that is no TOML 1.0: it has no keys.
-type notTOML struct {
-	path string
-	err  error
+// notYAML is a layer that is no settings YAML: it has no keys.
+type notYAML struct {
+	path  string
+	cause string
 }
 
-func (e notTOML) Error() string { return e.path + " is no TOML 1.0 (" + e.err.Error() + ")" }
+func (e notYAML) Error() string { return e.path + " is no settings YAML (" + e.cause + ")" }
 
 // Refusal is the refusal of a change of the layer (C43).
-func (e notTOML) Refusal() (cause, remedy string) {
+func (e notYAML) Refusal() (cause, remedy string) {
 	return e.Error(), "fix " + e.path + ", or undo the change"
 }
 
-// keysOf gives the keys of a settings file, the format line left out; none for a file that is no TOML.
+// keysOf gives the keys of a settings file; none for a file that is no settings YAML.
 func keysOf(b []byte) map[string]string {
-	keys, _ := settings(b)
-	delete(keys, "format")
+	keys, _ := settingKeys(b)
 	return keys
 }
 
-// line is one line of a settings file as SE edits it (set, unset): a table header, a key line with its value
-// text (its comment included), or another line (blank, a comment, the rest of a value over several lines).
-type line struct {
-	table  string // the table the line is in, with a "." at its end; "" at the top
-	header bool
-	key    string // the key as written, of a key line
-	value  string
-}
-
-// scan splits a settings file into its lines. An array or an inline table that goes on over several lines belongs
-// to its key line; the lines after it are other lines.
-func scan(b []byte) []line {
-	var out []line
-	table, open := "", 0
-	for _, l := range strings.Split(string(b), "\n") {
-		t := strings.TrimSpace(l)
-		switch {
-		case open > 0:
-			open += depth(t)
-			out = append(out, line{table: table})
-			continue
-		case strings.HasPrefix(t, "[") && !strings.Contains(t, "="):
-			table = strings.TrimSpace(strings.Trim(t, "[]")) + "."
-			out = append(out, line{table: table, header: true})
-			continue
-		}
-		k, v, ok := strings.Cut(t, "=")
-		if !ok || strings.HasPrefix(t, "#") {
-			out = append(out, line{table: table})
-			continue
-		}
-		v = strings.TrimSpace(v)
-		open = depth(v)
-		out = append(out, line{table: table, key: strings.TrimSpace(k), value: v})
-	}
-	return out
-}
-
-// depth gives how many more brackets and braces the text opens than it closes, strings and comments left out.
-func depth(t string) int {
-	d, quote := 0, rune(0)
-	for i, r := range t {
-		switch {
-		case quote != 0:
-			if r == quote && (quote == '\'' || i == 0 || t[i-1] != '\\') {
-				quote = 0
-			}
-		case r == '"' || r == '\'':
-			quote = r
-		case r == '#':
-			return d
-		case r == '[' || r == '{':
-			d++
-		case r == ']' || r == '}':
-			d--
-		}
-	}
-	return d
-}
-
-// settings reads a settings file (C04: TOML 1.0, with the reader of TOML): each key, dotted with its tables, and
-// its value as text (text). A file that is no TOML gives no keys and the error.
-func settings(b []byte) (map[string]string, error) {
-	m, err := TOML(b)
+// settingKeys reads a settings file (DEC-U13: se.yaml, read by ST1.1's reader): each key, dotted with its maps, and
+// its value as text (text). What cannot be read is the error; what can is kept.
+func settingKeys(b []byte) (map[string]string, error) {
+	entries, probs := settings.ParseProject(b)
 	out := map[string]string{}
-	for k, v := range m {
-		out[k] = text(v)
+	for k, e := range entries {
+		out[k] = text(e.Value)
 	}
-	return out, err
-}
-
-// TOML reads a TOML file (C04, C28 use 5: se.toml and the component manifests have one reader, a TOML 1.0
-// library): each key, dotted with its tables, and its value as the library gives it (string, int64, float64,
-// bool, a time, an array as []any; an array of tables is one value).
-func TOML(b []byte) (map[string]any, error) {
-	var m map[string]any
-	if _, err := toml.Decode(string(b), &m); err != nil {
-		return nil, err
+	if len(probs) > 0 {
+		return out, errors.New(probs[0].Cause)
 	}
-	out := map[string]any{}
-	flatten(out, "", m)
 	return out, nil
 }
 
-// flatten puts each value of the table m in out, under its key dotted with prefix.
-func flatten(out map[string]any, prefix string, m map[string]any) {
-	for k, v := range m {
-		if t, ok := v.(map[string]any); ok {
-			flatten(out, prefix+k+".", t)
-		} else {
-			out[prefix+k] = v
-		}
-	}
-}
-
-// text gives a TOML value as a settings layer keeps it: a string as it is, an array as TOML writes it, any other
-// value in Go's form.
+// text gives a YAML value as a settings layer keeps it: a string as it is, a list as ["a", "b"], any other value
+// in Go's form.
 func text(v any) string {
 	switch v := v.(type) {
 	case string:
@@ -447,100 +356,122 @@ func text(v any) string {
 	return fmt.Sprint(v)
 }
 
-// render writes the keys of a layer as a settings file (C41): the format line, then one dotted key per line.
+// render writes the keys of a layer as a settings file: one dotted key per line, by key.
 func (s Schema) render(keys map[string]string) []byte {
-	var b strings.Builder
-	fmt.Fprintf(&b, "format = %q\n", settingsFormat)
+	var out []byte
 	for _, k := range slices.Sorted(maps.Keys(keys)) {
-		fmt.Fprintf(&b, "%s = %s\n", k, s.value(k, keys[k]))
+		out = s.set(out, k, keys[k])
 	}
-	return []byte(b.String())
+	return out
 }
 
-// value writes the value text of key as TOML: a bool or an int bare, any other value as a string.
-func (s Schema) value(key, text string) string {
+// scalar gives the YAML node of the value text of key, typed as the schema types it.
+func (s Schema) scalar(key, text string) *yaml.Node {
+	n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: text}
 	switch v, _ := s.parse(key, text); v.(type) {
-	case bool, int:
-		return text
+	case bool:
+		n.Tag = "!!bool"
+	case int:
+		n.Tag = "!!int"
 	}
-	return strconv.Quote(text)
+	return n
 }
 
-// set gives the settings file b with key set to text, the rest of the file as it is (edit); whole is "" then. When
-// SE cannot change one line (the key sits in an inline table, or the line does not give the file the value, as
-// with quoted keys), the file is written whole, without its comments and layout, and whole says why.
-func (s Schema) set(b []byte, key, text string) (out []byte, whole string) {
-	want := keysOf(b)
-	want[key] = text
-	out, inline := s.edit(b, key, text)
-	got, err := settings(out)
-	delete(got, "format")
+// set gives the settings file b with key set to text. The key's value changes where it is, nested or dotted, and
+// the comments and the layout stay. A new key goes at the end of the deepest map its key starts with, with the
+// rest of its key dotted.
+func (s Schema) set(b []byte, key, text string) []byte {
+	doc, top := tree(b)
+	m, rest, i := find(top, key)
 	switch {
-	case inline:
-		return s.render(want), key + " sits in an inline table"
-	case err != nil || !maps.Equal(got, want):
-		return s.render(want), "SE cannot change the line of " + key
-	}
-	return out, ""
-}
-
-// edit gives the settings file b with key set to text: the key's line changes, or a new line goes at the end of
-// the key's table (the longest table its key starts with), else after the last key at the top. A file with no
-// format line gets one first. inline is true when the key sits in an inline table.
-func (s Schema) edit(b []byte, key, text string) (out []byte, inline bool) {
-	switch keys, _ := settings(b); {
-	case len(bytes.TrimSpace(b)) == 0:
-		return s.render(map[string]string{key: text}), false
-	case keys["format"] == "":
-		b = append([]byte(fmt.Sprintf("format = %q\n", settingsFormat)), b...)
-	}
-	ls, rows := scan(b), strings.Split(string(b), "\n")
-	at, table := -1, ""
-	for i, l := range ls {
-		full := l.table + l.key
-		switch {
-		case l.key != "" && full == key:
-			k, _, _ := strings.Cut(rows[i], "=")
-			comment := ""
-			if c := strings.Index(l.value, "#"); c >= 0 && depth(l.value[:c]) == 0 && !strings.ContainsAny(l.value[:c], `"'`) {
-				comment = " " + l.value[c:]
-			} else if q, err := strconv.QuotedPrefix(l.value); err == nil && strings.Contains(l.value[len(q):], "#") {
-				comment = " " + strings.TrimSpace(l.value[len(q):])
+	case i >= 0 && m.Content[i+1].Kind == yaml.MappingNode:
+		v := m.Content[i+1]
+		for j := 0; j+1 < len(v.Content); j += 2 {
+			if v.Content[j].Value == "value" { // the long form {value, why, by}
+				v.Content[j+1] = keep(v.Content[j+1], s.scalar(key, text))
 			}
-			rows[i] = strings.TrimRight(k, " ") + " = " + s.value(key, text) + comment
-			return []byte(strings.Join(rows, "\n")), false
-		case l.key != "" && strings.HasPrefix(key, full+"."):
-			return nil, true
-		case l.key != "" && (l.table == "" || strings.HasPrefix(key, l.table)) && len(l.table) >= len(table):
-			at, table = i, l.table
-		case l.header && strings.HasPrefix(key, l.table) && len(l.table) > len(table):
-			at, table = i, l.table
 		}
+	case i >= 0:
+		m.Content[i+1] = keep(m.Content[i+1], s.scalar(key, text))
+	default:
+		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: rest}, s.scalar(key, text))
 	}
-	for at+1 < len(ls) && ls[at+1].key == "" && !ls[at+1].header && strings.TrimSpace(rows[at+1]) != "" &&
-		!strings.HasPrefix(strings.TrimSpace(rows[at+1]), "#") {
-		at++ // the rest of a value over several lines
-	}
-	row := strings.TrimPrefix(key, table) + " = " + s.value(key, text)
-	rows = slices.Insert(rows, at+1, row)
-	return []byte(strings.Join(rows, "\n")), false
+	return encode(doc)
 }
 
-// unset gives the settings file b without key: the key's line goes, the rest of the file stays as it is. A key
-// SE cannot place on one line (an inline table) is dropped from the whole file, written again (render).
+// unset gives the settings file b without key; the rest of the file stays as it is.
 func (s Schema) unset(b []byte, key string) []byte {
-	want := keysOf(b)
-	delete(want, key)
-	ls, rows := scan(b), strings.Split(string(b), "\n")
-	for i, l := range ls {
-		if l.key != "" && l.table+l.key == key {
-			out := []byte(strings.Join(slices.Delete(rows, i, i+1), "\n"))
-			if maps.Equal(keysOf(out), want) {
-				return out
-			}
+	doc, top := tree(b)
+	if m, _, i := find(top, key); i >= 0 {
+		m.Content = slices.Delete(m.Content, i, i+2)
+	}
+	return encode(doc)
+}
+
+// keep gives the new value node n with the comments of the old node.
+func keep(old, n *yaml.Node) *yaml.Node {
+	n.HeadComment, n.LineComment, n.FootComment = old.HeadComment, old.LineComment, old.FootComment
+	return n
+}
+
+// tree gives the document of a settings file and its top map; an empty file or one that is no map gives an empty
+// map.
+func tree(b []byte) (doc, top *yaml.Node) {
+	doc = &yaml.Node{}
+	if yaml.Unmarshal(b, doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 ||
+		doc.Content[0].Kind != yaml.MappingNode {
+		top = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{top}}, top
+	}
+	return doc, doc.Content[0]
+}
+
+// find looks for key in the map m, nested or dotted at any depth (as ST1.1 reads it). It gives the map that holds
+// the key and the key's index there, or the deepest map the key starts with, the rest of the key and -1.
+func find(m *yaml.Node, key string) (*yaml.Node, string, int) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m, key, i
 		}
 	}
-	return s.render(want)
+	deepest, rest := m, key
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		k, v := m.Content[i].Value, m.Content[i+1]
+		if !strings.HasPrefix(key, k+".") || v.Kind != yaml.MappingNode || longForm(v) {
+			continue
+		}
+		mm, r, j := find(v, strings.TrimPrefix(key, k+"."))
+		if j >= 0 {
+			return mm, r, j
+		}
+		if deepest == m {
+			deepest, rest = mm, r
+		}
+	}
+	return deepest, rest, -1
+}
+
+// longForm says whether the map v is the long form of a value {value, why, by}.
+func longForm(v *yaml.Node) bool {
+	for i := 0; i+1 < len(v.Content); i += 2 {
+		if v.Content[i].Value == "value" {
+			return true
+		}
+	}
+	return false
+}
+
+// encode writes the document with an indent of two; an empty map is an empty file.
+func encode(doc *yaml.Node) []byte {
+	if len(doc.Content[0].Content) == 0 && doc.Content[0].HeadComment == "" && doc.HeadComment == "" {
+		return nil
+	}
+	var b bytes.Buffer
+	e := yaml.NewEncoder(&b)
+	e.SetIndent(2)
+	_ = e.Encode(doc)
+	_ = e.Close()
+	return b.Bytes()
 }
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev

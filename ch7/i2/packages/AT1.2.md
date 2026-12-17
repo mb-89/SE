@@ -84,7 +84,7 @@ The first build then failed G1 to G3 with `no "id: Story <n>" in the front matte
 wrong mark. Mutation check after green: with the match by text off in `Merge`, G6 fails six times; with the command
 list not reset after an expect line, G1 fails.
 
-## Output
+## Design output
 
 **Built.**
 
