@@ -5,7 +5,7 @@
 //
 // issue.json: the issue as it will be after the write, in GitHub's issue JSON (title, state, labels, body).
 // comments.json: its comments as GitHub lists them (body, user), the new comment included. Needed for an answered
-// state (se:input-blessed, se:sent-back, se:accepted). "-" reads one of the two from standard input.
+// state (se:input-blessed, se:sent-back, se:output-blessed). "-" reads one of the two from standard input.
 // Exit 0: no problem. Exit 1: problems, one per line on standard output; do not write. Exit 2: bad input.
 // The checks are the code in <script id="item-checks"> of cockpit.html; this file holds none of its own.
 'use strict';
