@@ -31,6 +31,7 @@ func Default() Owners {
 		"cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
 		".se/op.log": "E9 Learning", ".se/bench/": "E9 Learning",
 		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",
+		".se/status.json": "Agent binding",
 	}
 }
 
@@ -38,7 +39,7 @@ func Default() Owners {
 // a .gitignore lists them or not. A path that ends in "/" is a folder.
 func Local() []string {
 	return []string{".se/sessions/", ".se/op.log", ".se/results/",
-		".se/load-ledger", ".se/bench/", "se.local.yaml"}
+		".se/load-ledger", ".se/bench/", ".se/status.json", "se.local.yaml"}
 }
 
 // IsLocal says whether p is one of the Local paths.

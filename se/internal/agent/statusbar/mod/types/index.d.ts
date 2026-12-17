@@ -1,13 +1,13 @@
-// The words file .se/status.json, as .claude/se-status.sh writes it. A value that is not known is absent or "??".
+// The feed .se/status.json, as statusbar.Refresh writes it (statusbar.Feed). A value that is not known is absent.
 export type Status = {
   version?: string // the full SE version, for example 7.2.0
-  newest?: string // the newest SE release, when known
+  update?: boolean // a newer SE is out (install/record): the band shows *
   counts?: Record<string, number | string>
   step?: string // the state text of line 2
 }
 
 declare module 'claude-code' {
   interface PluginState {
-    'se-band': { status: Status; isOpen: boolean }
+    se: { status: Status; isOpen: boolean }
   }
 }

@@ -1,17 +1,19 @@
 // Package plugin generates SE's Claude Code plugin from the registry (AB1.1, DEC-3a): the hooks, the MCP entry
-// `se mcp` beside the harness's own tools (DEC-3d), one skill per session command word and the agent files. Nothing
-// in the plugin is written by hand.
+// `se mcp` beside the harness's own tools (DEC-3d), one skill per session command word, the agent files and the
+// status band's mod (AB5). Nothing in the plugin is written by hand; the mod is SE's embedded source.
 package plugin
 
 import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"se/internal/agent/statusbar"
 	"se/internal/io/localdoor"
 	"se/internal/registry"
 )
@@ -81,9 +83,17 @@ func Generate(in Input) (map[string][]byte, error) {
 			"version":     in.Version,
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
 			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se", "args": []string{"mcp"}}},
+			"types":       "./types/index.d.ts",
 		}),
 		"hooks/hooks.json": hooks,
 	}
+	// The status band (AB5): its mod is the plugin's hooks module, named in hooks.json.
+	_ = fs.WalkDir(statusbar.Mod(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out[p], _ = fs.ReadFile(statusbar.Mod(), p)
+		}
+		return nil
+	})
 	for name, b := range in.Agents {
 		out["agents/"+name] = b
 	}
@@ -130,7 +140,7 @@ type entry struct {
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
 // door's literal loopback URL with a port of the range, a token of 64 hex, a timeout of 2 s (1 s on SessionEnd,
-// whose hooks share 1.5 s); for a command, a command. A failed check gives the error IDInvalid and no file.
+// whose hooks share 1.5 s); for a command, a command. A failed check gives the error IDInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
@@ -171,7 +181,7 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 		}
 		out[h.Event] = append(out[h.Event], group{h.Matcher, []entry{e}})
 	}
-	return jsonFile(map[string]any{"hooks": out}), nil
+	return jsonFile(map[string]any{"hooks": out, "modules": []string{"./register.tsx"}}), nil
 }
 
 // isToken says whether t is 32 bytes as hex.

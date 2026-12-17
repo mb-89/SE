@@ -44,7 +44,8 @@ func localDoor(env map[string]string) hub.Part {
 			if !ok { // not cached: the workspace may register later
 				return bridgehead.Place{}, false
 			}
-			p = bridgehead.Place{Hub: hb, Files: disk(env, top), Notes: stateNotes(top)}
+			fs := disk(env, top)
+			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: fs}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()
@@ -55,7 +56,7 @@ func localDoor(env map[string]string) hub.Part {
 }
 
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route
-// only reads through it (AB1.3).
+// reads through it (AB1.3), and writes the status band's feed (AB5).
 func disk(env map[string]string, top string) sio.Files {
 	h := bridgehead.Home(env)
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: h + "/.se", Home: h},
