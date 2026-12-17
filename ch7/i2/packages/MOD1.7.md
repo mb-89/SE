@@ -73,4 +73,47 @@ you: P1 and P2. Each has a recommendation.
 
 ## Open
 
-- P1, P2 above.
+- None. P1 and P2 were blessed as recommended.
+
+## Red
+
+- The golden `testdata/hooks.golden.json` was written from `plugin.Hooks()` before the move, in its own commit.
+- The live tests generate their own plugin. Without the modules' rows in their `plugin.Input`, the two real Claude
+  Code tests failed: `live_test.go:34: ... the force push ran`, and the log named no sentinel rule.
+- T2 first planted the event `Notification`, which Claude Code does not have; `HooksFile` refused it (H13 holds).
+
+## Design output
+
+### For the person
+
+- Outcome reached. `hooks.json` is built from the `hooks:` of Agent (10 rows) and Process (2 rows); per event it
+  holds today's entries (T1). A new duty is a row in a module's `module.yaml` (T2). The two agent files sit in
+  their modules' folders and reach the plugin byte for byte (T3).
+- On the live path, a real Claude Code session with the generated plugin: `git push -f` and `git push
+  --no-verify` were refused by the sentinel through the door, and a quiet session stayed guarded (PS3.7, HUB1.11).
+
+### What I built
+
+- `manifest/1`: `hooks: [{event, matcher, command, door}]` and `agents: [<file>]`; `resolve.Table` merges them.
+- `se/modules.go` embeds `internal/*/agents/*.md` too.
+- `plugin.Hooks(rows, install)` builds table H from the rows; `plugin.Input.Hooks`; the installer reads the agent
+  files from the modules. `se/internal/install/release/agents/` is gone.
+- Tests: T1 `TestHooksJSONHoldsTodaysRows`, T2 `TestNewDutyNeedsNoPluginChange` (`plugin`), T3
+  `TestAgentFilesFromModules` (`install`).
+
+### How it differs from the design input
+
+- Nothing in the design. The live test rigs build their own plugin, so they pass the rows too.
+
+### Findings
+
+- `TestRealBandShowsTheHubDown` fails on night `4604e1d` too: 40 s after the kill the band does not show the hub
+  down. → mb-89/SE#2731
+- The story cases F10.vd and F10.vg fail with MOD1.6's lists built in; they wait for the person (MOD1.6).
+  → mb-89/SE#2754
+
+### Time
+
+- **Work:** 45 minutes: the golden file, the fields, the rows, the plugin and installer, the tests, this file.
+- **Overhead:** 25 minutes: the full suite, the real tests, the night check of the band test.
+- **Lost:** 10 minutes: the test rigs' own plugin; the band test's failure on night.

@@ -1181,7 +1181,7 @@
    "E2.b18"
   ],
   "claims": [
-   "F10: a module's block list that cannot be read is a critical finding at the session start, said first"
+   "F10: an installed file that cannot be read is a critical finding at the session start, said first"
   ],
   "level": "system",
   "reqs": [
@@ -1211,7 +1211,7 @@
     },
     {
      "file": {
-      "path": "{install}/checks/git.yaml",
+      "path": "{install}/README.md",
       "text": "entry: [yaml\n"
      }
     },
@@ -1229,7 +1229,7 @@
    "exit": 0,
    "stdout_starts": "critical:",
    "stdout_contains": [
-    "checks/git.yaml",
+    "README.md",
     "RUNME setup repair"
    ],
    "files": {
@@ -1237,7 +1237,7 @@
    }
   },
   "status": "ready",
-  "note": "The shell block list of the git module is checks/git.yaml in the installation (C29 notes, CR-13 part 2 #31).",
+  "note": "MOD1.6: the block lists are built into se, so the case breaks another installed file that the lockfile check reads (C25.u3).",
   "wave": 3
  },
  {
@@ -1318,7 +1318,7 @@
    "E2.b18"
   ],
   "claims": [
-   "F10: a module's block list that is missing is a critical finding at the session start, said first"
+   "F10: an installed file that is missing is a critical finding at the session start, said first"
   ],
   "level": "system",
   "reqs": [
@@ -1348,7 +1348,7 @@
     },
     {
      "file": {
-      "path": "{install}/checks/git.yaml",
+      "path": "{install}/README.md",
       "text": null
      }
     },
@@ -1366,7 +1366,7 @@
    "exit": 0,
    "stdout_starts": "critical:",
    "stdout_contains": [
-    "checks/git.yaml",
+    "README.md",
     "RUNME setup repair"
    ],
    "files": {
@@ -1374,7 +1374,7 @@
    }
   },
   "status": "ready",
-  "note": "Each block list is \"present and readable\" (C25.u3); lookback-3 #23.",
+  "note": "Each installed file is \"present and readable\" (C25.u3); lookback-3 #23. MOD1.6: the block lists are built into se.",
   "wave": 3
  },
  {

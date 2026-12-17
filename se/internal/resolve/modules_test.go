@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 	fsys, root := resolve.Builtin()
 	var files []string
 	_ = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
+		if err == nil && !d.IsDir() && path.Base(p) == "module.yaml" { // the modules also bring agent files (MOD1.7)
 			files = append(files, p)
 		}
 		return nil

@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"crypto/rand"
 	"errors"
+	"io/fs"
 	"maps"
 	"path"
 	"slices"
 	"strings"
 
+	"se"
 	"se/internal/agent/plugin"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -38,12 +40,13 @@ func pluginDir(x sio.IO) string {
 // agentDir is the folder of the agent files of a harness that has no plugin of SE (Copilot).
 func agentDir(h string) string { return "/." + h + "/agents/" }
 
-// agents gives SE's agent files (E5) by name: the SE agent and the agents it hands work to.
+// agents gives SE's agent files (E5) by name: the SE agent and the agents it hands work to, each from the folder of
+// its module (agents: in its module.yaml, MOD1.7).
 func agents() map[string][]byte {
-	es, _ := release.ReadDir("release/agents")
+	mods := se.Modules()
 	out := map[string][]byte{}
-	for _, e := range es {
-		out[e.Name()], _ = release.ReadFile("release/agents/" + e.Name())
+	for name, p := range resolve.BuiltinTable().Agents {
+		out[name], _ = fs.ReadFile(mods, p)
 	}
 	return out
 }
@@ -59,7 +62,8 @@ func generated(x sio.IO, version string) (map[string][]byte, error) {
 		return nil, err
 	}
 	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: agents(),
-		Door: plugin.Door{Port: c.Port, Token: c.Token}})
+		Hooks: resolve.BuiltinTable().Hooks,
+		Door:  plugin.Door{Port: c.Port, Token: c.Token}})
 }
 
 // doorPath gives the path of hook.json on the machine of x.

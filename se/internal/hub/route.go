@@ -326,11 +326,15 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 // line read back from the log. An ask is always stamped anew. Encode stamps m in place.
 func (p *port) stamp(m msg.Message, answer bool) ([]byte, error) {
 	s := msg.StampOf(m)
-	if answer && s.At != "" && s.Source != "" && msg.NameOf(m) == "log" {
-		return msg.Encode(m) // a line read back keeps the time and source it was written with (LOG1.2 R3)
+	always, inAnswer := p.b.checker.Keeps(msg.NameOf(m)) // the type's rule is in the catalog (MOD1.10)
+	set := map[string]bool{"at": s.At != "", "source": s.Source != ""}
+	if answer && len(inAnswer) > 0 && !slices.ContainsFunc(inAnswer, func(f string) bool { return !set[f] }) {
+		return msg.Encode(m) // e.g. a log line read back keeps the time and source it was written with (LOG1.2 R3)
 	}
-	s.At = p.b.clock.Now().UTC().Format(stampTime)
-	if msg.NameOf(m) != "settings" {
+	if !slices.Contains(always, "at") {
+		s.At = p.b.clock.Now().UTC().Format(stampTime)
+	}
+	if !slices.Contains(always, "source") {
 		s.Source = p.instance
 	}
 	msg.SetStamp(m, s)

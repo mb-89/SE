@@ -40,4 +40,39 @@ One point needs you: P1.
 
 ## Open
 
-- P1 above.
+- None. P1 was blessed as recommended; the card's outcome in the editor waits for CK6.1 (mb-89/SE#2542).
+
+## Red
+
+- With the type filter and the check both switched off, T1: `work.status: offers benchmark/advice of type
+  answer`, and more names of other types.
+
+## Design output
+
+### For the person
+
+- Outcome reached for the resolver's part; the editor's part waits for CK6.1. For a port, `resolve.Complete` gives
+  only catalog names of its kind and type, and the links to other modules' writers or responders of that type.
+  Each value it gives passes the whole check with that `connect:` set (T3, over every port of the 17 modules).
+- With the type filter alone switched off, T1 still passes: the check refuses a wrong type too. The filter only
+  saves checks.
+
+### What I built
+
+- `se/internal/resolve/complete.go`: `Complete(project, names, modules, "<module>.<port>")`.
+- Tests: T1 `TestCompleteOffersOnlyMatchingTypes`, T2 `TestCompleteOffersLinks`, T3 `TestCompleteValuesPassCheck`.
+
+### How it differs from the design input
+
+- `Complete` takes the project too, so a value is checked with the project's other port changes in force.
+- A reader is offered a family only where it reads one; a writer is offered no family (MOD1.4).
+
+### Findings
+
+- None.
+
+### Time
+
+- **Work:** 25 minutes: the function, the tests, this file.
+- **Overhead:** 10 minutes: the full suite, the report.
+- **Lost:** 5 minutes: the first red run passed, because the check refuses a wrong type by itself.

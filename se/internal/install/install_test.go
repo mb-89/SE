@@ -351,7 +351,7 @@ func TestIdentityNotGiven(t *testing.T) {
 // UN1 T6 (DEC-U83): undo is plain Git. The agent file names the commands that take back a local step, and the one
 // for a pushed commit.
 func TestAgentFileNamesUndo(t *testing.T) {
-	b, err := os.ReadFile("release/agents/se.md")
+	b, err := os.ReadFile("../agent/agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}

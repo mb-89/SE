@@ -1,0 +1,169 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se hook PostToolUse"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se hook PreCompact"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 2,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/hooks/pre.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 2,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se hook SessionEnd"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 1,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se hook SessionStart"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se-hook --harness claude"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/i/bin/se hook Stop"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 2,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "http",
+            "url": "http://127.0.0.1:27190/hook/claude",
+            "timeout": 2,
+            "headers": {
+              "Authorization": "Bearer abababababababababababababababababababababababababababababababab",
+              "X-SE-Package": "$SE_PACKAGE",
+              "X-SE-Role": "$SE_ROLE"
+            },
+            "allowedEnvVars": [
+              "SE_PACKAGE",
+              "SE_ROLE"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    "./register.tsx"
+  ]
+}
