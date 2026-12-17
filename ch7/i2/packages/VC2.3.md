@@ -34,6 +34,7 @@ the last gate; a push that fails shows as a finding and never fails the gate.
 - Changed after send-back: the push moves to the gate verdict with no command, a failed push becomes a finding,
   and `se checkpoint` is removed.
 - Blessed with a change: steps commit and never push; only a gate pushes (DEC-U82).
+- Design implemented: `vc.PushGate` and its derived finding are built, no step pushes, and `se checkpoint` is gone.
 
 ## Changes at bless
 
