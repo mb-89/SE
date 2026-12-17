@@ -2,7 +2,7 @@
  {
   "id": "C42.e4b",
   "source": "C42 error 4",
-  "text": "se checkpoint --step 6.1, where 6.1 is out of date because its input changed but its output still holds -> refused; the remedy names se step done 6.1 --reason",
+  "text": "se 6.1, where 6.1 is out of date because its input changed but its output still holds -> the answer names se step done 6.1 --reason",
   "serves": [
    "C42.e4"
   ],
@@ -32,7 +32,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step kickoff",
+     "cmd": "se kickoff",
      "by": "agent"
     },
     {
@@ -42,7 +42,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step 6.1",
+     "cmd": "se 6.1",
      "by": "agent"
     },
     {
@@ -52,18 +52,20 @@
      }
     },
     {
-     "cmd": "se checkpoint --step kickoff",
+     "cmd": "se kickoff",
      "by": "agent"
     },
     {
-     "cmd": "se checkpoint --step 6.1",
+     "cmd": "se 6.1",
      "by": "agent"
     }
    ]
   },
   "want": {
-   "exit": 2,
-   "remedy": "se step done 6.1 --reason"
+   "exit": 0,
+   "stdout_contains": [
+    "se step done 6.1 --reason"
+   ]
   },
   "status": "ready",
   "wave": 3

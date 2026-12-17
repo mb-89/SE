@@ -161,7 +161,7 @@ With stubs that compile, each test failed for its own reason:
 
 The real tests R-R1 to R-R3 were written after the code and were green at their first run.
 
-## Output
+## Design output
 
 ### For the person
 

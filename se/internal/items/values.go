@@ -202,3 +202,15 @@ func (x *Index) valueFindings(p string, e *Entry, byID map[string]msg.Finding) {
 		byID[id] = f
 	}
 }
+
+// views gives what each item with a value link shows of its values (values.View), by path. The watcher compares
+// the views before and after a burst, so that an item whose shown values changed is sent again (IT2.2).
+func (x *Index) views() map[string]string {
+	out := map[string]string{}
+	for _, e := range x.All() {
+		if slices.ContainsFunc(e.Links, func(t string) bool { return valueName(anchor(t)) != "" }) {
+			out[e.Path] = values.View(x.usesOf(e.Path))
+		}
+	}
+	return out
+}

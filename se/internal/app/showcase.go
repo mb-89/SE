@@ -39,13 +39,14 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	if x.At != nil && folder != name {
 		here = at(x, folder)
 	}
-	args := []string{"--agent", "se", showcasePrompt}
+	agent := install.Agent(found[0])
+	args := []string{"--agent", agent, showcasePrompt}
 	if found[0] == "copilot" {
-		args = []string{"--agent", "se", "-i", showcasePrompt} // copilot takes a first prompt of a session with -i
+		args = []string{"--agent", agent, "-i", showcasePrompt} // copilot takes a first prompt of a session with -i
 	}
 	exit, err := here.Programs.Interactive(found[0], args, t.In, t.Out, t.Err)
 	if err != nil {
-		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent se")
+		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent "+agent)
 	}
 	return cli.Answer{Exit: exit} // the agent had the terminal: its exit code is the command's (C38 use 6)
 }

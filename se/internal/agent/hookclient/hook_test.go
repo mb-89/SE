@@ -85,8 +85,12 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	var seen []string
 	for _, ev := range events(t) {
 		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
-		if code != 0 || out != "" || errs != "" {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and no output", kind(ev), code, out, errs)
+		want := ""
+		if strings.Contains(string(ev), `"compact"`) { // the restated state after a compaction (AB4.3)
+			want = "[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements"
+		}
+		if code != 0 || out != want || errs != "" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", kind(ev), code, out, errs, want)
 		}
 		if k := kind(ev); k == "SessionStart" || k == "PreCompact" || k == "SessionEnd" {
 			v := h.Read("session/events")

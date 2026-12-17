@@ -77,7 +77,7 @@ Mutation checks after green, one at a time:
   cli, items, log, mcp and programs fail with the hub off).
 - M3 `Request` ignores the timeout: S14 fails (`the call hangs with its responder`).
 
-## Output
+## Design output
 
 **Built.**
 

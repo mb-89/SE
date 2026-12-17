@@ -101,7 +101,7 @@ A mutation check after green, one at a time:
 - With the default off (every read before a write gives nothing), B1 and F1 fail.
 - With no `source` in the stamp, B2, B4, B8 and F2 fail.
 
-## Output
+## Design output
 
 **Built.**
 

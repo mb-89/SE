@@ -186,7 +186,7 @@ Stage 2, against the real obs (`SE_REAL=1`), before V-R1 was written:
   "b"). Write comparisons such as status == "done", combined with and, or and not`. obs takes no `&&` and `||` in a
   filter text; it takes `and` and `or` as YAML maps. V-9 now expects the maps.
 
-## Output
+## Design output
 
 Outcome: any item of any template can be read on a phone as its own page, inside another page, or as a table row
 that opens in place, always with its bottom line first. **Reached** for the three modes in obs-html at 412 px, with

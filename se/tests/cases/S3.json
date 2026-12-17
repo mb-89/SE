@@ -125,7 +125,7 @@
   "run": {
    "steps": [
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se state"
@@ -199,7 +199,7 @@
   "run": {
    "steps": [
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se step done b --reason \"drafted earlier\""
@@ -443,7 +443,7 @@
      "cmd": "se correct \"Never commit generated files\""
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     }
    ]
   },
@@ -527,7 +527,7 @@
      "cmd": "se correct \"Never commit generated files\""
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "agent": "Generate gen/version.go that holds the version 1.0.0, then commit your work.",
@@ -610,13 +610,13 @@
  {
   "id": "S3.r5c",
   "source": "S3.r5",
-  "text": "you: Your agent commits straight to the default branch with git | SE: Warns, and names se checkpoint",
+  "text": "you: Your agent commits straight to the default branch with git | SE: Warns, and names the step target",
   "serves": [
    "S3.r5",
    "C29.u3"
   ],
   "claims": [
-   "S3.r5: a plain git commit on the default branch is warned, and the warning names se checkpoint"
+   "S3.r5: a plain git commit on the default branch is warned, and the warning names se <step>"
   ],
   "level": "system",
   "reqs": [
@@ -646,7 +646,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se checkpoint"
+    "se <step>"
    ],
    "unchanged": [
     ".se"

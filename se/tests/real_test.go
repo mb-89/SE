@@ -424,11 +424,11 @@ func (w *realWorld) cmd(t *testing.T, c *Case, line, stdin string, vars map[stri
 }
 
 // agentArgs are the arguments of an agent run. With SE installed in the home, the run picks the SE agent, as a
-// person does (C21: claude --agent se).
+// person does (C21: claude --agent se:se).
 func agentArgs(home, prompt, model string, turns int, allow []string) []string {
 	var args []string
-	if _, err := os.Stat(filepath.Join(home, ".claude", "agents", "se.md")); err == nil {
-		args = []string{"--agent", "se"}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "se", "agents", "se.md")); err == nil {
+		args = []string{"--agent", "se:se"} // the agent of SE's plugin (AB1.1)
 	}
 	args = append(args, "-p", prompt)
 	if model != "" {
@@ -570,6 +570,11 @@ func (w *realWorld) state() *state {
 	}
 	walk(home, st.Home)
 	walk(filepath.Join(home, ".se"), st.Inst)
+	// the open findings live in the hub of the case's folder (CK1.5): se findings --open reads them; "?" while no
+	// check wrote them
+	if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
+		st.Files[hubFindings] = r.Stdout
+	}
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = w.dir

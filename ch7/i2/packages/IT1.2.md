@@ -93,7 +93,7 @@ A mutation check after green, one at a time:
 - A flush per event, not per burst (W3 off): W1 fails, `the index changed before the window`, and W2 fails,
   `burst: 7 changed, 10 read; want 10 and 10`.
 
-## Output
+## Design output
 
 **Built.**
 

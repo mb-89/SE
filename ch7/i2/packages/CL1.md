@@ -78,7 +78,7 @@ wrote nothing and started no wait. Each test failed as below.
   fail. With `_ = time.Now()` planted in `Minute`: `the pure core reads the wall clock: [minute.go:21:39 time.Now]`.
   The test also plants a call under another import name and checks that the scan sees it.
 
-## Output
+## Design output
 
 **Built.**
 

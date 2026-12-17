@@ -53,6 +53,8 @@ type Conn interface {
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()
+	// Bucket opens the key-value bucket name, or makes it (HUB1.5).
+	Bucket(name string) (Bucket, error)
 }
 
 // ErrUnknownToken is Dial's error when the hub refuses the token. Any other error of Dial means no hub answers.

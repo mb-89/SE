@@ -72,7 +72,7 @@ was written, not the time it came due. `Progress` now reports the time each repo
 
 Mutation check after green: with the first report at one minute (the old `cli.Slow` rule), P1, P5 and P6 fail.
 
-## Output
+## Design output
 
 **Built.**
 

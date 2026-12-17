@@ -59,10 +59,10 @@ func TestProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Remove(p)
-	if b, err := (Real{}).Program(); err != nil || string(b) != "the se of this build" {
+	if b, err := (Real{}).Program("se"); err != nil || string(b) != "the se of this build" {
 		t.Fatalf("real %q %v", b, err)
 	}
-	if b, err := NewFake(nil, nil).Program(); err != nil || len(b) == 0 {
+	if b, err := NewFake(nil, nil).Program("se-hook"); err != nil || len(b) == 0 {
 		t.Fatalf("fake %q %v", b, err)
 	}
 }

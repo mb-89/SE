@@ -344,7 +344,8 @@
     "remedy"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -685,7 +686,7 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step a"
+   "cmd": "se a"
   },
   "want": {
    "exit": 0,

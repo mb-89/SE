@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -19,10 +20,20 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 		return err
 	}
 	b, _ := os.ReadFile(Real{Dir: dir}.path(bookFile))
-	a := &auth{admin: newToken(), book: loadBook(b)}
+	a := &auth{admin: newToken(), sys: newToken(), book: loadBook(b), imported: map[string]bool{}}
+	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
+	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
+	store := filepath.Join(dir, jsFolder)
+	if err := os.RemoveAll(store); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(store, 0o700); err != nil {
+		return err
+	}
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
+		JetStream: true, StoreDir: store, JetStreamMaxStore: 0,
 	})
 	if err != nil {
 		return err
@@ -38,12 +49,28 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 		return err
 	}
 	defer nc.Close()
+	stopClaims, err := serveClaims(s, nc, a.sys)
+	if err != nil {
+		return err
+	}
+	defer stopClaims()
+	a.mu.Lock()
+	for ws := range a.book {
+		if err := a.values(ws); err != nil {
+			a.mu.Unlock()
+			return err
+		}
+	}
+	a.mu.Unlock()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
 		a.mu.Lock()
 		reply, changed := a.book.register(m.Data, newToken)
 		var werr error
 		if changed {
 			werr = writePrivate(dir, bookFile, a.book.bytes())
+		}
+		if ws := workspaceOf(m.Data); werr == nil && ws != "" {
+			werr = a.values(ws)
 		}
 		a.mu.Unlock()
 		if werr != nil {
@@ -73,7 +100,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 		case <-done:
 			return nil
 		case <-tick.C:
-			if s.NumClients() > 1 { // the hub's own connection is one
+			if s.NumClients() > ownConns { // the hub's own connections do not count
 				last = time.Now()
 			} else if time.Since(last) >= idle {
 				return nil
@@ -81,6 +108,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}) error {
 		}
 	}
 }
+
+// ownConns is the number of the daemon's own connections: the admin connection and the one to the system account
+// (HUB1.7).
+const ownConns = 2
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).
 func ready(s *server.Server) bool {
@@ -96,10 +127,12 @@ func ready(s *server.Server) bool {
 
 // auth binds a connection to the account of its token; an unknown token is refused.
 type auth struct {
-	srv   *server.Server
-	admin string
-	mu    sync.Mutex
-	book  book
+	srv      *server.Server
+	admin    string
+	sys      string // the token of the daemon's own connection to the system account (HUB1.7)
+	mu       sync.Mutex
+	book     book
+	imported map[string]bool // the workspace accounts that import the claims
 }
 
 func (a *auth) Check(c server.ClientAuthentication) bool {
@@ -110,12 +143,34 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	if t == a.admin {
 		acc, ok = adminAccount, true
 	}
+	if t == a.sys && a.sys != "" {
+		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
+		return true
+	}
 	if !ok {
 		return false
 	}
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
 	c.RegisterUser(&server.User{Username: acc, Account: account})
 	return true
+}
+
+// values turns on JetStream for the account of workspace ws, once. It runs outside the server's auth callback.
+// The caller holds a.mu.
+func (a *auth) values(ws string) error {
+	acc, _ := a.srv.LookupOrRegisterAccount(accountOf(ws))
+	if !a.imported[acc.Name] {
+		if err := importClaims(a.srv, acc); err != nil {
+			return err
+		}
+		a.imported[acc.Name] = true
+	}
+	if acc.JetStreamEnabled() {
+		return nil
+	}
+	// The limits: memory only, no file store (HUB1.5 V2, DEC-U73).
+	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: 0,
+		MaxStreams: -1, MaxConsumers: -1}})
 }
 
 // mustJSON gives v as JSON; v is a plain struct.

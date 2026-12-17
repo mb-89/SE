@@ -49,7 +49,9 @@ func (w *walker) node(v cue.Value, at string) map[string]any {
 			w.refuse(at, "a disjunction of structs")
 			return m
 		}
-		if v.LookupPath(cue.MakePath(cue.AnyString)).Exists() {
+		// An open struct ({...}) allows any field with any value; JSON Schema says the same by default (PS2.6 W10).
+		// A pattern with a value of its own ([string]: int) is outside the subset.
+		if any := v.LookupPath(cue.MakePath(cue.AnyString)); any.Exists() && !openOnly(any) {
 			w.refuse(at, "a pattern constraint on field names")
 		}
 		m["type"] = "object"
@@ -188,4 +190,13 @@ func join(at, name string) string {
 		return name
 	}
 	return at + "." + name
+}
+
+// openOnly tells whether the value for any field name is top (_), as in an open struct.
+func openOnly(any cue.Value) bool {
+	if any.IncompleteKind() != cue.TopKind {
+		return false
+	}
+	op, _ := any.Expr()
+	return op == cue.NoOp
 }

@@ -36,9 +36,10 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
-		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"push":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
-		"mcp":    serveMCP,
+		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
+		"push":        func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
+		"mcp":         serveMCP,
+		"release-run": releaseRun,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
@@ -51,7 +52,6 @@ func commands() map[string]command {
 		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
 		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"checkpoint":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Checkpoint(x, args) },
 		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
 		"correct":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
 		"explain":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
@@ -291,7 +291,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 // report keeps and closes the findings the command met (C05); a failure is a warning.
 func report(x sio.IO, a cli.Answer) cli.Answer {
 	if err := checks.Apply(x, a.Findings); err != nil {
-		a = a.Warn("findings not kept ("+err.Error()+")", "repair or remove .se/findings.json, then run the command again")
+		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
 }
@@ -328,7 +328,7 @@ func usage(x sio.IO, name string) cli.Answer {
 	model, _ := state.Model(x.Files) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
-	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se checkpoint --step " + name)
+	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
 }
 
 // results name the kind of an answer in the op log.
@@ -400,9 +400,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
-	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
-		st, _ := state.ReadStatus(x)
-		return learn.StepLog(x, ev, strings.Join(st.Open, ","))
+	case ev.Kind == "agent-end":
+		return cli.Result("") // the step measures come from the log (LN2.1); the agent's end writes nothing
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}

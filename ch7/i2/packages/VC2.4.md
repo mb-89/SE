@@ -118,7 +118,7 @@ Each test failed on the stub, which answered "not built" for every call:
     records_test.go:285: Decide: {ID: Path: Commit: Note:}, not built; want D-5
 ```
 
-## Output
+## Design output
 
 Outcome: Every decision and late idea is in the project at once, with its reason, and survives a crash.
 **Partly reached.** For the functions it holds: a decision or a change request is one file, committed alone at once on a work

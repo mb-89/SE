@@ -59,7 +59,7 @@
   "run": {
    "steps": [
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se step done c --reason \"drafted earlier\""

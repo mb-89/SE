@@ -81,7 +81,7 @@ no proof. `TestProtocol` counted 13 answers where 12 come.
 Mutation checks after green: with `actor: person` in the call, M1 and M4 fail (17 failure lines with the subtests). With no `enum`
 in the schema, M2 fails.
 
-## Output
+## Design output
 
 **Built.**
 
