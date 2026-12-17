@@ -172,3 +172,119 @@ Door suite (`SE_REAL=1`), with a signed-in Claude Code:
   mod's input. I count it as harness io; the chapter 6 owner may want `project-files` named.
 - **Surfaces not seen.** Desktop app, VS Code and the Claude app need the person's look (the try steps above). S1 and
   S2 change if the band does not show on a surface.
+
+## Red
+
+The tests ran first against stubs: `Render` gave an empty feed, `Refresh` wrote nothing, `Mod` gave nil, the
+generator had no band, and the hook client took the feed's port but did not use it.
+
+- T1 `TestFeedFromExample`: `.se/status.json is not written (refresh: <nil>): not found`.
+- T2 `TestDefaultNotProvided`: `.se/status.json is not written (refresh: <nil>): not found`.
+- T3 `TestNewerMajorRefused`: `a work/state of v 2: <nil>; want a refusal with cause, expectation and remedy`.
+- T4 `TestStepWordsVerbatim`: `feed {V:0 Version: Update:false Counts:map[] Step:}, <nil>; want step "3.2 done, next 3.3; after it: 2 files" and Q 1`.
+- T5 `TestForeignProject`: `feed {V:0 Version: Update:false Counts:map[] Step:}, <nil>`.
+- T6 `TestOutOfDateSteps`: `feed {V:0 Version: Update:false Counts:map[] Step:}, <nil>`.
+- T7 `TestInstallRecord`: `feed {V:0 ...}, <nil>; want version 7.3.1, update, Q 2 only`.
+- T8 `TestWriterFollowsState`: `writes []; want two writes of .se/status.json, Q 1 then Q 2`.
+- T9 `TestNoHub`: `no hub: <nil>; feed  (not found)`.
+- T10 `TestFeedIsLocal`: `owner of .se/status.json: ""; want "Agent binding"` and `.se/status.json is not machine-local`.
+- T11 `TestModEmbedded`: `no mod`.
+- G5 `TestThePluginCarriesTheBand`: `hooks.json modules [] (<nil>); want [./register.tsx]` and `plugin.json types "" (<nil>); want ./types/index.d.ts`.
+- B1 `TestTheBandFeedFollowsTheSession`: `after the session start:  (not found); want the feed with N 2`.
+- B2 `TestNoBandFeedInAForeignProject` came after green, with the SE project check. Without the check it fails:
+  `a foreign project got the feed: {"v":1,"version":"7.2.0","counts":{}}`.
+
+## Design output
+
+### For the person
+
+- **Outcome reached in an SE project with SE installed.** The band shows the real counts, the step words and SE's
+  version from the session start. It follows `work/state` at each prompt. No model tokens, no extra process.
+- **Changed from the design (S8): the band ships inside SE's plugin `se`, not in `.claude/skills/se/` of each
+  project.** Why: a cloud session loads only user-scope plugins (AB5.3), and AB1.1's install puts `se` there.
+  One install route then works on a machine and in the cloud. Rejected: `se init` writes a copy into every project.
+- **Removed (DEC-U52): the hand-written band of this repository.** `.claude/skills/se-band/`, the try plugin
+  `.claude/skills/se/`, `.claude/se-status.sh`, its test and `.claude/settings.json` are gone. The generated plugin
+  replaces them; its skill `status` replaces the try's `/se:status`.
+- **Risk, needs an environment change: until then, a cloud session on this repository shows no band.** The cloud
+  setup script copies the removed folders, so it now copies nothing. Proposed new script (tested here, about
+  30 s with Go): `if [ -f SE/RUNME ]; then (cd SE && sh RUNME setup install) || true; fi`.
+- **Choice: the feed is written only in an SE project (`se.yaml` in the root, DEC-U13).** A foreign repository
+  gets no `.se/` file. So this repository, which has no `se.yaml`, shows `??` in every slot, also the version.
+  Rejected: a feed in every repository, which leaves an untracked SE file in the person's foreign projects.
+- **Finding, seen in a real run: the session start still says "This session shows no SE status bar".** AB1.3's
+  check looks for the old status line (DEC-U4), not for the band. So the agent introduces itself in every
+  session. The package that owns the start report (AB1.3, S9) must change the check.
+
+### What was built
+
+- `se/internal/agent/statusbar/`: `Render(state, record sio.Value) (Feed, error)`, pure; `Refresh(h sio.Hub,
+  fs Files) error`, which reads `work/state` and `install/record` on the port of `agent` and writes the feed;
+  `Mod() fs.FS`, the embedded mod; `File`, `Owner`, `Letters()`.
+- `se/internal/agent/statusbar/mod/`: the band's mod, moved from `.claude/skills/se-band/`. Changes: the plugin
+  name is `se`; `*` and "a newer SE is out" come from `update` of `install/record`, not from a `newest` version.
+  `band.test.tsx` has one new case for `*`; it stays in the source and is not shipped.
+- `se/internal/agent/plugin/plugin.go`: the generated plugin carries `hooks/register.tsx` and `types/index.d.ts`.
+  `hooks.json` names the module (`"modules": ["./register.tsx"]`) beside the shell hooks; `plugin.json` names
+  the types.
+- `se/internal/agent/hookclient/hookclient.go`: `RunWith` takes `feed statusbar.Files`. At `SessionStart` and
+  `UserPromptSubmit`, in an SE project, it calls `statusbar.Refresh`. A failure never changes the hook's answer.
+  `se/cmd/se-hook/main.go` passes its files port.
+- `se/internal/io/files/files.go`: `.se/status.json` is owned by `Agent binding` and is machine-local.
+
+### Differences from the design input
+
+- S1, S2, S3, S5, S7 were replaced by DEC-U61 before this build: one two-line band, no row under the prompt, no
+  hover, no link. So `Feed` is `{v, version, update, counts, step}`, not `{v, row, lines, link}`. The mod draws
+  the layout; Go gives only the values. T7 (detail rows) and T8 (link) of the design are not built; the mod's
+  dashboard holds the meanings, and DEC-U61 has no link.
+- S6: the feed follows `work/state` at each session start and each prompt, through `se-hook`. It does not use
+  `Watch`: the agent instance has no process that lives for the session. The design's T9 became T8: two writes
+  of `work/state`, each followed by a refresh, give two writes of the feed, in order.
+- S8: see "For the person". `Mod()` gives the files to the plugin generator, not to `se init`.
+- S9, the start report (T10, T11): not built. AB1.3 already gives a start notice; its check is the finding above.
+- State text of line 2: the step words as they are; with no step, the iteration; then "; out of date: <steps>".
+  A foreign project reads "foreign project <name>: SE keeps no state here", with no counts.
+
+### Interfaces as built
+
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| Status in | `statusbar.Refresh`, in `se-hook` | Hub port of `agent`, `Read("work/state")` | - | `#State` of kind `status`; a newer major version is refused (Q5) and the feed says "SE is older than the status: update se" |
+| Version in | `statusbar.Refresh` | Hub port of `agent`, `Read("install/record")` | - | `#Item` fields `version`, `update`; not provided: the version of the running binary |
+| Feed out | `statusbar.Refresh` | File `.se/status.json` in an SE project, through the files port | - | JSON `{v: 1, version?: string, update?: bool, counts: {Q..C?: int}, step?: string}`; a value not known is absent |
+| Drawing | Claude Code, the mod of plugin `se` | `$.fs.read('.se/status.json')` every 2 s; `ui.render` of `AbovePrompt` | the feed | the two-line band; `[+]` opens the dashboard |
+| Mod files | the plugin generator (AB1.1) | Go: `statusbar.Mod() fs.FS` | - | `hooks/register.tsx`, `types/index.d.ts` |
+
+### Commands and results
+
+- `cd se && test -z "$(gofmt -l .)" && go vet ./... && go test ./...`: all pass, after the merge of the base.
+- `SE_REAL=1 go test ./internal/agent/plugin/`: `claude plugin validate` passes (warnings: README, licence,
+  icon) and `claude plugin test` runs the 7 band cases on the generated plugin, all pass (Claude Code 2.1.351).
+- The built `se-hook` in a scratch SE project, with `SE_HUB_OFF=1`: a `SessionStart` wrote
+  `{"v":1,"version":"7.2.0","counts":{}}`. In a scratch foreign repository, a prompt wrote nothing.
+- `RUNME setup install` with a scratch home: 27 s; `claude plugin list` shows `se@skills-dir`, user scope, loaded,
+  with 10 skills, `status` among them.
+- One `claude -p` run in that scratch home did not load the hooks module: "hooks modules are turned off for
+  installed plugins in this process: this wake's flag fetch has not answered the rollout switch". This is the
+  harness's rollout switch in a fresh config folder, not the plugin. AB5.3 saw a module load at user scope.
+
+### Findings for later packages
+
+- AB1.3 (S9): `start.BarShows` must say yes where the plugin `se` loads, so the start notice goes away there.
+- WQ1.1: no process runs `work/state`'s writer yet, so the counts stay `??` in practice.
+- `ch5/i2/spikes/status-bar/try-real.sh` still names `.claude/skills/se-band`. It is a spike, so I left it.
+- The integrator: the cloud environment's setup script needs the line under "For the person".
+
+### Open
+
+- None that blocks. The removal of this repository's band waits on the setup script change above.
+
+### Time
+
+- **Work:** 75 minutes: tests, the statusbar package, the plugin and hook client wiring, the door test, the real
+  checks.
+- **Overhead:** 35 minutes: reading the design, the issue, AB1.1, AB5.2, AB5.3 and the contracts; the base merge;
+  this section and the report.
+- **Lost:** 8 minutes: an interactive `git checkout -p` that hung and had to be stopped; a package-level variable
+  that SE's global state test refused; a merge conflict in the files table.
