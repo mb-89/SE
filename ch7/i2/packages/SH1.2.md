@@ -72,7 +72,7 @@ Mutation checks after green, one at a time:
   PowerShell call is then refused as the old shell.
 - Unreadable input fails closed (exit 2): T4 fails (`empty input: exit 2`, `broken input: exit 2`).
 
-## Output
+## Design output
 
 **Built.** `se/internal/guard/shell/`:
 

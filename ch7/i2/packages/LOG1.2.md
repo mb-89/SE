@@ -75,7 +75,7 @@ Then `TestNoGlobalState` (cmd/se) refused a field table at package level; it is 
 
 A mutation check after green: with the hub rule of R3 off, R-1 fails on the times (`want the times of the lines`).
 
-## Output
+## Design output
 
 **Built.**
 

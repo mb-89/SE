@@ -106,7 +106,7 @@ Run against a stub `model.go` with the types and empty functions, so each test c
 - M-8: `model_test.go:233: second workspace gave 0 uses: []`
 - M-9: `model_test.go:252: installed uses = []`
 
-## Output
+## Design output
 
 Outcome: SE's process is written once: a step or gate is defined once and used everywhere with its own parameters.
 **Reached** for SE's installed process and for any process files given to `Load`. A project's own CUE files are

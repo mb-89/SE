@@ -61,7 +61,7 @@ The tests ran first against a stub: `Check`, `CheckFile` and `Changed` gave no f
 
 Mutation check after green: with the whole body read as the output (the input half not cut off), T4 fails.
 
-## Output
+## Design output
 
 **Built.**
 

@@ -98,7 +98,7 @@ message without them.
 A mutation check after green: with the doubled backslashes before a quote cut to one, T8 fails
 (`["x" "\\\"" "y"] gave the line C:\Go\bin\go.exe x "\\"" y, which Windows reads as [... "\\\" y"]`).
 
-## Output
+## Design output
 
 **Built.**
 

@@ -82,7 +82,7 @@ test ./internal/settings -update` (PC1's one-setting fixture), and T7 `private.l
 
 A mutation check after green: the reason rule for guards off fails T5; the session layer off fails four tests.
 
-## Output
+## Design output
 
 **Built.** In `se/internal/settings/`:
 

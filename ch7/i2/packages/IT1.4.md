@@ -64,7 +64,7 @@ file name, and keeps `[[c]]` as a link to no item.
 A mutation check after green: with the reverse map built only once (not again in `derive`), K2 fails:
 `links to docs/sub/c.md after the put: [{docs/a.md C-id ...} ...]; want the two of docs/b.md`.
 
-## Output
+## Design output
 
 **Built.**
 

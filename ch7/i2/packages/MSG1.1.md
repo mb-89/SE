@@ -65,7 +65,7 @@ The tests ran first against stubs: the 15 struct types, `Check` returning nil, `
 A mutation check after green: a required `package` in `Session` and a renamed `reason` in `Verdict` each made T3
 fail with both field lists.
 
-## Output
+## Design output
 
 **Built.** `se/internal/msg/`:
 
