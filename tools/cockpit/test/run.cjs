@@ -59,7 +59,7 @@ async function open(browser, fake, o = {}) {
 async function ready(page) { await page.waitForSelector('body[data-ready="1"]', { timeout: 5000 }); }
 async function count(page, q) { return Number(await page.textContent('[data-queue="' + q + '"] .count')); }
 async function items(page, q) { return page.$$eval('[data-queue="' + q + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item))); }
-async function polls(page) { return Number(await page.getAttribute('#status', 'data-polls')); }
+async function polls(page) { return Number(await page.getAttribute('body', 'data-polls')); }
 // Types into the comment bubble of a row (CP1.5); opens the bubble first.
 async function comment(page, n, text) {
   if (!(await page.isVisible('[data-item="' + n + '"] .bubble'))) await page.click('[data-item="' + n + '"] > summary button[data-act="comment"]');
@@ -447,17 +447,20 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   for (const c of ['token', 'browser', 'pages', 'queues', 'problems', 'repos', 'cache', 'agents']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
 });
 
-test('T20 a repository without SE packages says so and links to the settings', async (b, fake) => {
+test('T20 a repository without SE packages turns its light yellow; no banner (CP1.6)', async (b, fake) => {
   fake.add({ number: 1, title: 'An ordinary issue', labels: ['bug'] });
   const { page } = await open(b, fake);
   await ready(page);
-  const t = await page.textContent('#empty');
-  assert(t.includes('No SE packages in acme/proj. Is this the right repository?'), 'line: ' + t);
-  await page.click('#empty [data-action="settings"]');
-  await page.waitForSelector('#settings[open]');
+  const light = '#where .conn[data-repo="acme/proj"]';
+  await until(async () => (await page.getAttribute(light, 'data-state')) === 'empty', 3000, 'yellow light');
+  eq(await page.$('#empty'), null, 'no yellow banner about no packages');
+  eq((await page.textContent('#banner')).trim(), '', 'no banner');
+  assert((await page.getAttribute(light, 'title')).includes('No SE packages in acme/proj. Is this the right repository?'), 'the light says why: ' + await page.getAttribute(light, 'title'));
+  const col = await page.$eval(light, (c) => getComputedStyle(c, '::before').backgroundColor);
+  const warn = await page.evaluate(() => { const x = document.createElement('i'); x.style.color = 'var(--warn)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; });
+  eq(col, warn, 'the light is yellow');
   seedStates(fake);
-  await page.click('#settings [data-action="close"]');
-  await until(async () => !(await page.isVisible('#empty')), 3000, 'line goes once packages exist');
+  await until(async () => (await page.getAttribute(light, 'data-state')) === 'ok', 3000, 'light green once packages exist');
 });
 
 test('T21 several repositories: one queue, each row names its repository; a failed one stops only itself', async (b, fake) => {
@@ -528,7 +531,7 @@ test('T23 default poll every 10 s; several repositories are polled in turn, even
   {
     const { page, ctx } = await open(b, fake, { hash: '#api=' + fake.url });
     await ready(page);
-    eq(await page.getAttribute('#status', 'data-interval-ms'), '10000', 'default 10 s');
+    eq(await page.getAttribute('body', 'data-interval-ms'), '10000', 'default 10 s');
     await page.click('#menu > summary');
     await page.click('#menu [data-action="settings"]');
     eq(await page.inputValue('#s-interval'), '10', 'settings show 10');
@@ -885,10 +888,10 @@ test('T36 a reload draws the saved state at once; the marks stay grey until each
   eq(JSON.stringify(await items(page, 'waiting')), '[4,1,7]', 'queues from the saved state');
   eq(fake.log.slice(n0).filter((r) => r.path.endsWith('/issues')).length <= 2, true, 'drawn before GitHub answered');
   // The marks are the only sign of an old state: grey until confirmed; no banner, no text.
-  eq(await page.getAttribute('#status', 'data-state'), 'idle', 'grey while checking');
+  eq(await page.getAttribute('body', 'data-conn'), 'idle', 'grey while checking');
   eq(JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))), '["checking","checking"]', 'repository marks grey');
   eq((await page.textContent('#banner')).trim(), '', 'no banner');
-  await page.waitForSelector('#status[data-state="live"]', { timeout: 5000 });
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
   await until(async () => JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'marks green');
   fake.delayMs = 0;
   const reqs = fake.log.slice(n0).filter((r) => r.path.endsWith('/issues'));
@@ -1024,7 +1027,7 @@ test('T40 the connection mark comes first; the queues fill page by page and item
   };
   const { page } = await open(b, fake, { poll: 60000 });
   const t0 = Date.now();
-  await page.waitForSelector('#status[data-state="live"]', { timeout: 600 });
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 600 });
   await page.waitForSelector('#where .conn[data-repo="acme/proj"][data-state="ok"]', { timeout: 600 });
   eq((await page.$$('[data-item]')).length, 0, 'connection mark before any item');
   eq(await page.textContent('[data-queue="waiting"] .count'), '0', 'count 0 before the first page');
@@ -1436,7 +1439,8 @@ test('T53 offline: the saved state shows with the reason; nothing is lost', asyn
   await ctx.route(fake.url + '/**', (r) => r.abort('internetdisconnected'));
   await page.reload();
   await ready(page);
-  await until(async () => (await page.getAttribute('#status', 'data-state')) === 'offline', 5000, 'offline mark');
+  await until(async () => (await page.getAttribute('body', 'data-conn')) === 'offline', 5000, 'offline state');
+  await until(async () => (await page.getAttribute('#where .conn', 'data-state')) === 'warn', 3000, 'the light turns yellow when offline');
   eq(JSON.stringify(await items(page, 'waiting')), JSON.stringify(before.w), 'waiting from the saved state');
   eq(JSON.stringify(await items(page, 'buffer')), JSON.stringify(before.b), 'buffer from the saved state');
   eq(JSON.stringify(await page.$$eval('[data-part="parked"] [data-item]', (e) => e.map((x) => Number(x.dataset.item)))), '[4]', 'parked from the saved state');
@@ -1581,6 +1585,61 @@ test('T61 an open item: the design input and the design output are each one fold
   await page.focus(gi7 + ' > summary');
   await page.keyboard.press('Enter');
   eq(await page.$eval(gi7, (d) => d.open), true, 'Enter opens the input group');
+});
+
+// ---------- CP1.6: folded groups and one status light ----------
+test('T62 every heading of the queues folds and opens on a click: Parked, Design inputs, Design outputs (CP1.6)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 9, title: 'Parked one', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
+  const { page } = await open(b, fake);
+  await ready(page);
+  const heads = [['waiting', 'input', 'Design inputs: bless the plan', 4], ['waiting', 'output', 'Design outputs: accept the result', 7], ['waiting', 'parked', 'Parked', 9], ['buffer', 'ready', 'Ready to design', 1]];
+  for (const [q, pt, name, n] of heads) {
+    const g = '[data-queue="' + q + '"] details.part[data-part="' + pt + '"]';
+    assert(await page.$(g), name + ' is a fold group');
+    eq((await page.textContent(g + ' > summary.part-head')).trim(), name, name + ' heading');
+    eq(await page.$eval(g, (d) => d.open), true, name + ' open at the start');
+    await page.click(g + ' > summary');
+    eq(await page.$eval(g, (d) => d.open), false, name + ': a click folds it');
+    assert(!(await page.isVisible('[data-item="' + n + '"]')), name + ': its rows hide');
+  }
+  // A poll keeps a folded group folded; the fold is not stored.
+  const p0 = await polls(page);
+  await until(async () => (await polls(page)) >= p0 + 2, 3000, 'two polls');
+  eq(await page.$eval('details.part[data-part="parked"]', (d) => d.open), false, 'a poll keeps the group folded');
+  const g = '[data-queue="waiting"] details.part[data-part="input"]';
+  await page.focus(g + ' > summary');
+  await page.keyboard.press('Enter');
+  eq(await page.$eval(g, (d) => d.open), true, 'Enter opens a group');
+  assert(await page.isVisible('[data-item="4"]'), 'its rows show again');
+  // The Plan: each repository heading folds too.
+  await page.click('#tabs [data-tab="plan"]');
+  const pg = '#plan details.plan-repo[data-plan-repo="acme/proj"]';
+  assert(await page.$(pg), 'plan group is a fold');
+  eq(await page.$eval(pg, (d) => d.open), true, 'plan group open');
+  await page.click(pg + ' > summary');
+  eq(await page.$eval(pg, (d) => d.open), false, 'a click folds the plan group');
+});
+
+test('T63 no "SE cockpit" status bar: one status light per repository and chapter, no second one (CP1.6)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ repo: 'acme/obs', number: 1, title: 'OB1', labels: ['se:package', 'se:iter-5'] });
+  const { page, ctx } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
+  await ready(page);
+  eq(await page.$('#status'), null, 'no round mark for the whole page');
+  eq(await page.$('header h1'), null, 'no "SE cockpit" title in the bar');
+  assert(!(await page.textContent('header')).includes('SE cockpit'), 'the bar does not say SE cockpit');
+  await until(async () => JSON.stringify(await page.$$eval('header [data-state]', (cs) => cs.map((c) => c.dataset.repo))) === '["acme/proj","acme/obs"]', 3000, 'one light per repository, no other');
+  eq(await page.$$eval('header .conn', (cs) => cs.every((c) => c.dataset.state === 'ok')), true, 'all green');
+  // The state of the connection shows in the lights: offline turns each light yellow.
+  await ctx.route(fake.url + '/**', (r) => r.abort('internetdisconnected'));
+  await until(async () => JSON.stringify(await page.$$eval('header .conn', (cs) => cs.map((c) => c.dataset.state))) === '["warn","warn"]', 5000, 'lights yellow when offline');
+  await ctx.unroute(fake.url + '/**');
+  await until(async () => JSON.stringify(await page.$$eval('header .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'lights green again');
+  // One repository: its light names the chapter (the iteration).
+  const one = await open(b, fake);
+  await ready(one.page);
+  assert((await one.page.textContent('header .conn')).includes('acme/proj · iteration'), 'the light names repository and chapter');
 });
 
 (async () => {

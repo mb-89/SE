@@ -25,7 +25,8 @@
   `se:package`. It keeps no data of its own: the issues are the only shared state between agents and the person.
 - It shows three queues: "Waiting for you" (items the person must answer), "Being worked on" (items an agent holds
   now) and "Buffer" (items a free worker can start now). Below them are two folded lists, "Blocked" and "Problems",
-  each with its count. A "Plan" view lists every open package that is not done.
+  each with its count. A "Plan" view lists every open package that is not done. Each heading of the page folds on
+  a click. The page has one status light per repository; it is yellow when the repository has no `se:package` issue.
 - It never shows done work. A closed issue and an `se:accepted` issue are done: the cockpit does not show, count or
   check them.
 - When the person answers, the cockpit writes one answer comment on the issue, then changes one state label.
@@ -301,14 +302,13 @@ header .where { color: var(--muted); font-size: 14px; overflow: hidden; text-ove
 header .spacer { flex: 1; }
 header .version { color: var(--muted); font-size: 14px; text-decoration: none; white-space: nowrap; }
 header .version[data-newer] { color: var(--accent); text-decoration: underline; cursor: pointer; }
-#status { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
-#status[data-state="live"] { background: var(--ok); }
-#status[data-state="paused"], #status[data-state="offline"] { background: var(--warn); }
-#status[data-state="error"] { background: var(--bad); }
 .conn { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; }
 .conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .conn[data-state="ok"]::before { background: var(--ok); }
 .conn[data-state="error"]::before { background: var(--bad); }
+/* One light per repository and chapter (CP1.6): yellow when the repository has no SE packages, or when GitHub asks
+   the page to wait or cannot be reached. */
+.conn[data-state="empty"]::before, .conn[data-state="warn"]::before { background: var(--warn); }
 #menu { position: relative; }
 #menu > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
 #menu > summary::-webkit-details-marker { display: none; }
@@ -336,7 +336,12 @@ details.queue .sep { color: var(--muted); font-weight: normal; }
 .reply { border-top: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
 .reply-meta { margin: 2px 0; color: var(--muted); }
 .answer-quote { white-space: pre-wrap; margin: 4px 0 8px; padding-left: 10px; border-left: 3px solid var(--muted); }
-.part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); }
+/* Every heading folds (CP1.6): each part of a queue is a fold group with its heading as the summary. */
+.part-head { margin: 0; padding: 8px 14px 4px; font-weight: 600; border-top: 1px solid var(--line); cursor: pointer; }
+details.part > summary.part-head { list-style: none; display: flex; gap: 8px; align-items: baseline; }
+details.part > summary.part-head::-webkit-details-marker { display: none; }
+details.part > summary.part-head::before { content: '\25B8' / ''; color: var(--muted); }
+details.part[open] > summary.part-head::before { content: '\25BE' / ''; }
 details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
 details.item { border-bottom: 1px solid var(--line); }
 details.item:last-child { border-bottom: 0; }
@@ -388,8 +393,7 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 #tabs { display: flex; gap: 4px; max-width: 980px; margin: 0 auto; padding: 8px 16px 0; border-bottom: 1px solid var(--line); }
 #tabs button { font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 6px 12px; cursor: pointer; }
 #tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-#empty { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 8px; }
-#empty button, #banner button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+#banner button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
 #plan-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 10px; }
 #plan-filters label { display: inline-flex; gap: 4px; align-items: center; }
 .plan-list { border: 1px solid var(--line); border-radius: 8px; }
@@ -405,7 +409,8 @@ code { font-size: 14px; overflow-wrap: anywhere; background: var(--panel); paddi
 details.item .repo { color: var(--muted); font-size: 14px; white-space: nowrap; }
 .repo-error { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--bad); border-radius: 6px; }
 .repo-error button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
-section.plan-repo h3 { font-size: 16px; margin: 16px 0 6px; overflow-wrap: anywhere; }
+details.plan-repo > summary { cursor: pointer; margin: 16px 0 6px; padding: 0 10px; }
+details.plan-repo > summary h3 { display: inline; font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 #agents-text { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--panel); padding: 10px; border-radius: 6px; }
 nav.chapters { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 nav.chapters button { text-align: left; }
@@ -473,10 +478,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 }
 </style>
 </head>
-<body>
+<body data-conn="idle" data-polls="0">
 <header>
-  <span id="status" data-state="idle" data-polls="0" title="Connection"></span>
-  <h1>SE cockpit</h1>
   <a id="version" class="version"></a>
   <span class="where" id="where"></span>
   <span class="spacer"></span>
@@ -497,7 +500,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 <main>
   <div id="banner" role="status"></div>
   <div id="repo-errors"></div>
-  <p id="empty" hidden><span id="empty-text"></span> <button type="button" data-action="settings">Open the settings</button></p>
   <div id="view-queues">
     <div id="queues"></div>
     <details id="blocked-list" class="side-list"><summary>Blocked <span class="count">0</span></summary><ul id="blocked"></ul></details>
@@ -606,17 +608,21 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <section data-chapter-body="queues" hidden>
     <h3>4. The queues, the plan and the buttons</h3>
     <ul>
-      <li><b>The marks at the top:</b> the round mark goes green when GitHub accepts the token, within about a
-          second. Each repository has its own mark: green when it answered, red on an error, grey while the page
-          asks. On a reload, the saved state shows at once; the marks stay grey until GitHub has confirmed it.
+      <li><b>The lights at the top:</b> one light per repository and chapter, and no other. Green: GitHub
+          answered. Grey: the page asks. Red: an error. Yellow: the repository has no SE packages, or GitHub asked
+          the page to wait, or the page cannot reach GitHub. Point at a light to read why. On a reload, the saved
+          state shows at once; the lights stay grey until GitHub has confirmed it.
           Then the queues fill one item at a time: first "Waiting for you", then "Being worked on", then the
           Buffer. An empty queue shows its count 0 and nothing else.</li>
       <li><b>The head of a queue:</b> its count and one time pill, for example "12 · 3 h 20 min". The time is in
           minutes, hours and minutes, or days and hours.</li>
-      <li><b>The version</b> next to the title: the version of this file. A star (★) means a newer cockpit is in
+      <li><b>The version</b> at the left of the lights: the version of this file. A star (★) means a newer cockpit is in
           Git; click the version to download it, then open the new file.</li>
       <li><b>An error part-way:</b> what has loaded stays, the error shows at the top, and the bottom line says
           "Not read yet: n". The next poll reads the rest.</li>
+      <li><b>Every heading folds:</b> click a heading to fold or open it: a queue, a group in a queue (for example
+          "Parked"), Blocked, Problems, and a repository in the Plan. The groups in the queues are open at each
+          start; the page stores nothing about a fold.</li>
       <li><b>Waiting for you:</b> "Design inputs: bless the plan" holds what an agent wants to build. "Design outputs: accept the result"
           holds finished work. In an open item, the design input and the design output are each one fold group;
           the design input of a finished item, which you blessed before, is folded below the design output. "Parked" holds what you set aside. Its count is what the agents wait for, parked items included;
@@ -685,8 +691,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           token does not cover it. Only that repository stops; the others still work (chapter 6).</li>
       <li><b>owner/name: GitHub refused the access (403):</b> the token covers the repository, but without
           "Issues: Read and write". Only that repository stops.</li>
-      <li><b>No SE packages in owner/name:</b> the repository has no issue with the label <code>se:package</code>.
-          Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
+      <li><b>A yellow light, "No SE packages in owner/name":</b> the repository has no issue with the label
+          <code>se:package</code>. Most often the repository setting is wrong. Open <b>Settings</b> in the menu.</li>
       <li><b>The API address was refused:</b> the page address had a test setting. Open the plain file.</li>
       <li><b>Problems</b> (the folded list below the queues; click its heading to open it) names the issue and what is wrong:
         <ul>
@@ -727,7 +733,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
        title, the front matter of the body), the answer comments and the replies after them, the dependency links, and
        the ETag of each request. Only the fields the page uses are kept, so it stays small.</p>
     <ul>
-      <li>On a reload, the page shows the saved state at once. The marks stay grey until GitHub has confirmed it.
+      <li>On a reload, the page shows the saved state at once. The lights stay grey until GitHub has confirmed it.
           Then it asks each repository once, with its ETag. Nothing changed: GitHub answers 304, which costs no
           rate.</li>
       <li>On a change, the page reads only the changed issues, and their comments and links.</li>
@@ -831,7 +837,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
-  const PAGE_VERSION = '1.5';
+  const PAGE_VERSION = '1.6';
   const SOURCE = { repo: 'mb-89/SE', ref: 'claude/happy-tesla-va0d5i-night', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -887,7 +893,11 @@ var SEChecks = (function () {
     for (const c of kids) if (c != null) e.append(c);
     return e;
   };
-  const statusEl = $('#status');
+  // The connection state of the whole page (idle, live, paused, offline, error) is on <body data-conn>. It shows only
+  // in the light of each repository (CP1.6): the page has no second light.
+  const statusEl = document.body;
+  function setConn(state) { if (statusEl.dataset.conn === state) return; statusEl.dataset.conn = state; drawWhere(); }
+  let emptyRepos = [];
   const banner = $('#banner');
   // Three collapsible queues, each in parts. A part with a heading hides while it is empty. classify() names the part.
   // The head of a queue: its name, its count and one time pill (DEC-U69).
@@ -910,8 +920,9 @@ var SEChecks = (function () {
     sep.hidden = true;
     d.append(el('summary', {}, q.name + ' ', el('span', { class: 'count', text: '0' }), sep, el('span', { class: 'qtime' })));
     for (const pt of q.parts) {
-      const box = el('div', { class: 'part', 'data-part': pt.id });
-      if (pt.head) box.append(el('p', { class: 'part-head', text: pt.head }));
+      // A part with a heading is a fold group, open at each start (CP1.6). The draw never opens or folds it.
+      const box = el(pt.head ? 'details' : 'div', { class: 'part', 'data-part': pt.id });
+      if (pt.head) { box.open = true; box.append(el('summary', { class: 'part-head', text: pt.head })); }
       box.append(el('div', { class: 'items' }));
       d.append(box);
     }
@@ -1216,7 +1227,7 @@ var SEChecks = (function () {
   function schedule(ms) { if (timer) clearTimeout(timer); if (!apiRefused) timer = setTimeout(poll, ms != null ? ms : tickMs()); }
   function setLive() {
     if (banner.dataset.kind === 'paused' || banner.dataset.kind === 'offline') setBanner('');
-    statusEl.dataset.state = 'live';
+    setConn('live');
     info();
   }
   function setBanner(text, kind, chapter) {
@@ -1225,7 +1236,7 @@ var SEChecks = (function () {
     if (text && chapter) banner.append(' ', el('button', { type: 'button', 'data-help': chapter, text: 'Help: ' + CHAPTERS[chapter] }));
   }
   function handleError(e) {
-    if (e.status === 401) { statusEl.dataset.state = 'error'; stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.', 'token'); return; }
+    if (e.status === 401) { setConn('error'); stop(); showHelp('GitHub refused the token (401). Make a new one, or check the repository.', 'token'); return; }
     if (e.status === 403 || e.status === 429) {
       const h = e.headers;
       let wait = 60;
@@ -1234,21 +1245,21 @@ var SEChecks = (function () {
       else if (h && h.get('X-RateLimit-Remaining') === '0') wait = Math.max(1, Number(h.get('X-RateLimit-Reset')) - Math.floor(Date.now() / 1000));
       if (h && (ra || h.get('X-RateLimit-Remaining') === '0')) {
         pausedUntil = Date.now() + wait * 1000;
-        statusEl.dataset.state = 'paused';
+        setConn('paused');
         setBanner('GitHub asked the page to wait. Polling is paused for ' + wait + ' s (' + e.message + ').', 'paused');
         return;
       }
-      statusEl.dataset.state = 'error';
+      setConn('error');
       setBanner('GitHub refused the request (403): ' + e.message + '. Check the token\'s permissions in the help.', 'error');
       return;
     }
-    if (e.status === 404) { statusEl.dataset.state = 'error'; setBanner('Not found on GitHub: ' + e.message + '.', 'error', 'problems'); return; }
+    if (e.status === 404) { setConn('error'); setBanner('Not found on GitHub: ' + e.message + '.', 'error', 'problems'); return; }
     if (e.status === -1) {
-      statusEl.dataset.state = 'offline';
+      setConn('offline');
       setBanner('No connection to GitHub (' + e.message.replace(/^network: /, '') + '). The page tries again.', 'offline', 'browser');
       return;
     }
-    statusEl.dataset.state = 'error';
+    setConn('error');
     setBanner('GitHub answered ' + e.status + ': ' + e.message, 'error');
   }
   function stop() { if (timer) clearTimeout(timer); timer = null; }
@@ -1320,7 +1331,7 @@ var SEChecks = (function () {
     const workers = maxWorkers();
     for (const q of QUEUES) {
       for (const pt of q.parts) {
-        const partEl = $('[data-part="' + pt.id + '"]', qEls[q.id]);
+        const partEl = $('.part[data-part="' + pt.id + '"]', qEls[q.id]);
         const box = $('.items', partEl);
         const plist = buckets[q.id].filter(([, c]) => c.part === pt.id);
         const rows = [];
@@ -1394,7 +1405,7 @@ var SEChecks = (function () {
     pl.textContent = '';
     for (const [iss, why] of problems) pl.append(el('li', { 'data-problem-item': String(iss.number), 'data-key': iss._key }, link(iss), ' ' + iss.title + ': ' + why + '.'));
     renderPlan();
-    // One line per repository that failed, and one per repository without SE packages.
+    // One line per repository that failed. A repository without SE packages only turns its light yellow.
     const errs = $('#repo-errors');
     errs.textContent = '';
     const empty = [];
@@ -1403,9 +1414,8 @@ var SEChecks = (function () {
       if (st.error) errs.append(el('p', { class: 'repo-error', 'data-repo': repo }, el('b', { text: repo }), ': ' + st.error + ' The other repositories still work. ', el('button', { type: 'button', 'data-help': 'repos', text: 'Help: several repositories' })));
       else if (st.read && ![...issues.values()].some((i) => i._repo === repo)) empty.push(repo);
     }
-    const emp = $('#empty');
-    emp.hidden = empty.length === 0;
-    $('#empty-text').textContent = empty.map((r) => 'No SE packages in ' + r + '. Is this the right repository?').join(' ');
+    // A repository without SE packages turns its light yellow (CP1.6); no banner.
+    if (empty.join('\n') !== emptyRepos.join('\n')) { emptyRepos = empty; drawWhere(); }
     // "Ready": the full read of this start is drawn. While it runs, the queues fill item by item.
     if (!loading && !partial) document.body.dataset.ready = '1';
     info();
@@ -1414,16 +1424,24 @@ var SEChecks = (function () {
   let renderTimer = null;
   function renderSoon() { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 0); }
   // The connection mark: green when GitHub answered with the token, before any queue is read.
-  function connected() { if (statusEl.dataset.state === 'idle') statusEl.dataset.state = 'live'; }
-  // One mark per repository: grey while asked, green when GitHub answered, red on an error of that repository.
+  function connected() { if (statusEl.dataset.conn === 'idle') setConn('live'); }
+  // One light per repository and chapter, and no other (CP1.6): grey while asked, green when GitHub answered, red on
+  // an error of that repository or of the whole page, yellow when GitHub asks the page to wait, cannot be reached, or
+  // the repository has no SE packages.
   function drawWhere() {
     const list = repos();
     const w = $('#where');
+    if (!w) return;
     w.textContent = '';
+    const page = statusEl.dataset.conn;
     for (const repo of list) {
       const st = rs(repo);
       const it = list.length === 1 ? currentIter(repo) : undefined;
-      w.append(el('span', { class: 'conn', 'data-repo': repo, 'data-state': st.error ? 'error' : st.conn || 'checking', title: st.error ? repo + ': ' + st.error : repo },
+      const empty = !st.error && emptyRepos.includes(repo);
+      const state = st.error || page === 'error' ? 'error' : page === 'paused' || page === 'offline' ? 'warn' : empty ? 'empty' : st.conn || 'checking';
+      const title = st.error ? repo + ': ' + st.error : page === 'paused' ? repo + ': GitHub asked the page to wait.'
+        : page === 'offline' ? repo + ': no connection to GitHub.' : empty ? 'No SE packages in ' + repo + '. Is this the right repository?' : repo;
+      w.append(el('span', { class: 'conn', 'data-repo': repo, 'data-state': state, title, 'aria-label': title },
         repo + (it === undefined ? '' : it != null ? ' · iteration ' + it : ' · all iterations')));
     }
   }
@@ -1499,6 +1517,8 @@ var SEChecks = (function () {
     const blocked = (i.issue_dependencies_summary && i.issue_dependencies_summary.blocked_by) || 0;
     return blocked > 0 ? ['blocked', 'blocked (' + blocked + ' open)'] : ['ready', 'ready'];
   }
+  // The Plan's repository groups fold (CP1.6). The page keeps the fold only while it is open; it stores nothing.
+  const planFolded = new Set();
   function renderPlan() {
     const show = new Set([...document.querySelectorAll('#plan-filters input')].filter((x) => x.checked).map((x) => x.value));
     const list = $('#plan-list');
@@ -1509,8 +1529,10 @@ var SEChecks = (function () {
       const rows = [];
       // Done work never shows: a closed issue or an accepted one (CP1.4).
       for (const i of issues.values()) if (i._repo === repo && inIter(i, it) && planState(i)[0] !== 'done') rows.push({ i, id: packageId(i) });
-      const group = el('section', { class: 'plan-repo', 'data-plan-repo': repo });
-      group.append(el('h3', { text: repo + (it != null ? ' · iteration ' + it : '') + ' · ' + rows.length + (rows.length === 1 ? ' package' : ' packages') }));
+      const group = el('details', { class: 'plan-repo', 'data-plan-repo': repo });
+      group.open = !planFolded.has(repo);
+      group.addEventListener('toggle', () => { if (group.open) planFolded.delete(repo); else planFolded.add(repo); });
+      group.append(el('summary', {}, el('h3', { text: repo + (it != null ? ' · iteration ' + it : '') + ' · ' + rows.length + (rows.length === 1 ? ' package' : ' packages') })));
       const box = el('div', { class: 'plan-list' });
       group.append(box);
       list.append(group);
@@ -1736,7 +1758,7 @@ var SEChecks = (function () {
   // ETag. A start draws it at once, then asks each repository with If-None-Match. A 304 keeps the saved data and
   // costs no rate; only what changed is read again. Only the fields the page uses are saved, to keep it small.
   // A new page version, another repository list or another token makes it unfit; "Clear cache" deletes it.
-  const CACHE_VERSION = 'cp1-13';
+  const CACHE_VERSION = 'cp1-16';
   const CACHE_KEY = 'se-cockpit.cache';
   // The older IndexedDB cache is not used any more; its data goes.
   try { indexedDB.deleteDatabase('se-cockpit'); } catch (e) { /* not there */ }
@@ -2374,8 +2396,8 @@ var SEChecks = (function () {
       stop(); me = null;
       for (const q of QUEUES) $('.items', qEls[q.id]).textContent = '';
       issues.clear(); itemEls.clear(); opened.clear(); proof.clear(); repoState.clear();
-      $('#plan-list').textContent = ''; $('#empty').hidden = true; $('#repo-errors').textContent = '';
-      statusEl.dataset.state = 'idle';
+      $('#plan-list').textContent = ''; emptyRepos = []; $('#repo-errors').textContent = '';
+      setConn('idle');
       showHelp('The token is removed from this browser. To make it useless everywhere, revoke it on GitHub.');
     }
   });
@@ -2383,7 +2405,6 @@ var SEChecks = (function () {
     if ($('#menu').open && !ev.target.closest('#menu')) $('#menu').open = false;
     const h = ev.target.closest('[data-help]');
     if (h) { if (help.open) showChapter(h.dataset.help); else showHelp('', h.dataset.help); return; }
-    if (ev.target.closest('#empty [data-action="settings"]')) showSettings();
   });
   // Tabs: both views show the same data; switching reads nothing.
   $('#tabs').addEventListener('click', (ev) => {
@@ -2428,9 +2449,9 @@ var SEChecks = (function () {
     stop();
     // "Ready" means: the queues show the data of this start.
     delete document.body.dataset.ready;
-    statusEl.dataset.state = 'idle';
+    setConn('idle');
     if (apiRefused) {
-      statusEl.dataset.state = 'error';
+      setConn('error');
       setBanner('The API address in the page link was refused: only GitHub or a local test server is allowed. Nothing was sent.', 'error');
       return;
     }
@@ -2443,7 +2464,7 @@ var SEChecks = (function () {
       const snap = loadSnap();
       if (!fresh && snap && snap.v === CACHE_VERSION && snap.repos === repos().join('\n') && snap.tokenTag === tag) {
         restore(snap);
-        // Drawn at once. Until GitHub confirms it, the marks stay grey: that is the only sign of an old state.
+        // Drawn at once. Until GitHub confirms it, the lights stay grey: that is the only sign of an old state.
         render();
         await revalidate();
         setLive();
