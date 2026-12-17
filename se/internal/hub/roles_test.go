@@ -13,7 +13,11 @@ func TestOutsideThingsNamedByRole(t *testing.T) {
 	var ports struct {
 		Outside map[string]any `yaml:"outside"`
 	}
-	if err := yaml.Unmarshal(Embedded().Ports, &ports); err != nil {
+	c, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(c.Ports, &ports); err != nil {
 		t.Fatal(err)
 	}
 	for _, old := range []string{"git", "git-host", "github"} {

@@ -3,6 +3,7 @@ package boundary
 import (
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -79,7 +80,7 @@ func TestPlantedGitCallIsAnError(t *testing.T) {
 		t.Errorf("id %q", f.ID)
 	}
 	f.Type, f.V = "finding", 1
-	if err := f.Check(); err != nil {
+	if err := kit.Check(t, &f); err != nil {
 		t.Errorf("the finding breaks its type: %v", err)
 	}
 	for _, s := range []string{f.Cause, f.Expectation, f.Remedy} {

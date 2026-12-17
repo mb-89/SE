@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -203,8 +204,9 @@ func TestFindingsMeetTheType(t *testing.T) {
 		t.Fatalf("findings %q; want 5", rules(fs))
 	}
 	ids := map[string]bool{}
+	check := kit.Checker(t) // the rules of #Finding are CUE's: the bus checks each finding (MSG1.4)
 	for _, f := range fs {
-		if err := f.Check(); err != nil {
+		if err := check(&f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		if f.Type != "finding" || f.V != msg.Version("finding") || f.Link == "" {

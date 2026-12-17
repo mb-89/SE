@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"se/internal/filter"
 	sio "se/internal/io"
+	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/registry"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
 // command `se <name>`, with -h. A command sends its request on the hub as the instance shell and prints the answer.
-// The command line runs the tools without a request itself: status and the side tools (contracts.json
+// The command line runs the tools without a request itself: status and the side tools (contracts.cue
 // not_commands).
 type Line struct {
 	// Tools is the registry the commands come from.
@@ -524,10 +524,13 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if l.Hub == nil {
 		return refuse(stderr, noHub("status"))
 	}
-	var sel filter.Filter
+	var sel filter.Node
 	if strings.TrimSpace(f) != "" {
 		var err error
-		if sel, err = filter.ParseShort(f, shortKind); err != nil {
+		if sel, err = filter.BoxWith(f, shortKind); err == nil {
+			err = filter.Check(sel)
+		}
+		if err != nil {
 			return refuse(stderr, badFilter(f, err))
 		}
 	}
@@ -548,7 +551,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if s == nil {
 		s = &msg.State{Values: map[string]any{}}
 	}
-	if sel.Empty() {
+	if sel == nil {
 		fmt.Fprintln(stdout, summary(s))
 	} else {
 		fmt.Fprint(stdout, counts(s, sel, f))
@@ -603,22 +606,33 @@ func kinds() []kind {
 	}
 }
 
-// countRow is one count as a row of the filter: kind: <letter>, count: <n>, and its letter and words as text.
+// countRow is one count as a record of the filter: kind: <letter>, count: <n> (a number, or null when not
+// known), and its letter and words as se.text.
 type countRow struct {
 	k kind
 	n string
 }
 
-func (r countRow) Haystack() string { return r.k.letter + " " + r.k.what }
-func (r countRow) Detail() string   { return r.k.more }
-func (r countRow) Field(name string) (string, bool) {
-	switch strings.ToLower(name) {
+func (r countRow) Property(name string) (any, bool) {
+	switch name {
 	case "kind":
 		return r.k.letter, true
 	case "count":
-		return r.n, true
+		if x, err := strconv.Atoi(r.n); err == nil {
+			return x, true
+		}
+		return nil, true
 	}
-	return "", false
+	return nil, false
+}
+func (r countRow) File(string) (any, bool) { return nil, false }
+func (r countRow) Resolve(string) string   { return "" }
+func (r countRow) LinksOf(string) []string { return nil }
+func (r countRow) SE(name string) (any, bool) {
+	if name == "text" {
+		return strings.ToLower(r.k.letter + " " + r.k.what), true
+	}
+	return nil, false
 }
 
 // shortKind reads one letter of the seven, in either case, as kind: <letter> (AB5.2).
@@ -633,11 +647,12 @@ func shortKind(w string) (string, string, bool) {
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
 // what it counts, and where to look. work/state holds no items yet, so a count above 0, or not known, says that its
 // items are not known yet.
-func counts(s *msg.State, sel filter.Filter, f string) string {
+func counts(s *msg.State, sel filter.Node, f string) string {
 	var b strings.Builder
+	run := filter.NewRunner(sel)
 	for _, k := range kinds() {
 		n := at(s, k.letter)
-		if !sel.Match(countRow{k, n}) {
+		if ok, _ := run.Match(countRow{k, n}); !ok {
 			continue
 		}
 		cell := "??"
@@ -661,13 +676,16 @@ func counts(s *msg.State, sel filter.Filter, f string) string {
 
 // badFilter is the refusal of a filter that cannot be read.
 func badFilter(f string, err error) *msg.Refusal {
-	cause := "the filter " + f + " cannot be read: " + err.Error()
-	if errors.Is(err, filter.ErrIncomplete) {
-		cause = "the filter " + f + " is not complete"
+	r := &msg.Refusal{Cause: "the filter " + f + " cannot be read: " + err.Error(),
+		Expectation: "a filter in SE's filter language (DEC-U5, IF4.e): the short form (words, name: value, and, or, " +
+			"not, brackets, * and /patterns/) or a Bases statement",
+		Remedy: "close every quote, bracket and /pattern/; for one count, give its letter, for example se status S"}
+	var fe *filter.Error
+	if errors.As(err, &fe) {
+		r.Cause = "the filter " + f + " cannot be read: " + strings.SplitN(fe.Error(), ";", 2)[0]
+		r.Remedy = fe.Remedy + "; for one count, give its letter, for example se status S"
 	}
-	return &msg.Refusal{Cause: cause,
-		Expectation: "a filter in SE's filter language (DEC-U5): words, name: value, and, or, not, brackets, * and /patterns/",
-		Remedy:      "close every quote, bracket and /pattern/; for one count, give its letter, for example se status S"}
+	return r
 }
 
 // Show gives an answer as the shell prints it; the MCP tools give the same text.
@@ -687,7 +705,7 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Origin)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
 		if a.By != "" {
 			s += ", " + a.By
 		}

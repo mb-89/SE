@@ -4,12 +4,15 @@
 package frame
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
-	"os"
+	"maps"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,8 +21,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	sio "se/internal/io"
-	"se/internal/io/clock"
-	"se/internal/io/programs"
 )
 
 // Note is one note of the vault: a view or an item.
@@ -55,23 +56,20 @@ type Runner interface {
 // Clock gives the time.
 type Clock interface{ Now() time.Time }
 
-// Frame builds pages.
+// Frame builds pages. It reaches the files, the programs and the clock through doors that a main builds (AT1.5
+// B9): the frame is no door.
 type Frame struct {
 	// Programs gives a runner whose programs get env ("NAME=value") on top of their environment.
 	Programs func(env []string) Runner
-	Clock    Clock
-	Style    string // a style folder: a checkout of obs-html-style-generic (DEC-U40)
-	Temp     string // the folder for the temporary vault; "" is the system's
+	// Files is the files door: it reads the style folder and the page, and writes the temporary vault in Temp.
+	Files sio.Files
+	Clock Clock
+	Style string // a style folder: a checkout of obs-html-style-generic (DEC-U40)
+	Temp  string // the folder for the temporary vault: an absolute path in the temp folder of Files
 }
 
-// Real is the frame on this machine's programs and clock, with the style folder style.
-func Real(style string) Frame {
-	return Frame{
-		Programs: func(env []string) Runner { return programs.Real{Env: append(os.Environ(), env...)} },
-		Clock:    clock.Real{},
-		Style:    style,
-	}
-}
+// writer is the element that writes the vault and removes a failed page.
+const writer = "PG1 Pages"
 
 // StyleBranch is the branch of obs-html-style-generic whose checkout a page uses (DEC-U40).
 const StyleBranch = "claude/se-ui-provisional"
@@ -214,10 +212,10 @@ func Vault(p Page) (map[string]string, error) {
 	return files, nil
 }
 
-// CheckStyle refuses a folder that is no style folder: it must hold style.css and assets.json (F4).
-func CheckStyle(dir string) error {
+// CheckStyle refuses a folder that is no style folder: it must hold the files style.css and assets.json (F4).
+func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
-		if st, err := os.Stat(filepath.Join(dir, f)); err != nil || st.IsDir() {
+		if _, err := files.Read(filepath.Join(dir, f)); err != nil {
 			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
 				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, StyleBranch, StyleBranch)
 		}
@@ -229,34 +227,34 @@ func CheckStyle(dir string) error {
 // runs obs-document and obs-html sealed with the clock's time as the build time, and refuses a page that loads
 // from outside its file (F4 to F11). On a failure no page stays at out.
 func (f Frame) Build(p Page, out string) (err error) {
-	if err := CheckStyle(f.Style); err != nil {
+	if err := CheckStyle(f.Files, f.Style); err != nil {
 		return err
 	}
 	files, err := Vault(p)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.MkdirTemp(f.Temp, "se-page-")
-	if err != nil {
+	var name [8]byte
+	if _, err := rand.Read(name[:]); err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmp)
+	tmp := filepath.Join(f.Temp, "se-page-"+hex.EncodeToString(name[:]))
+	root := filepath.Join(tmp, "vault")
+	doc := filepath.Join(tmp, "document.json")
+	written := []string{doc}
+	defer func() { f.remove(tmp, written) }()
 	defer func() {
 		if err != nil {
-			_ = os.Remove(out)
+			_ = f.Files.Remove(out, writer)
 		}
 	}()
-	root := filepath.Join(tmp, "vault")
 	for name, body := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return err
-		}
-		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		written = append(written, path)
+		if err := f.Files.Write(path, []byte(body), writer); err != nil {
 			return err
 		}
 	}
-	doc := filepath.Join(tmp, "document.json")
 	r := f.Programs([]string{"SOURCE_DATE_EPOCH=" + strconv.FormatInt(f.Clock.Now().Unix(), 10)})
 	if err := run(r, "obs-document", "--source", filepath.Join(root, "manifest.md"), "--document", doc); err != nil {
 		return err
@@ -264,7 +262,7 @@ func (f Frame) Build(p Page, out string) (err error) {
 	if err := run(r, "obs-html", doc, out, "--style", f.Style); err != nil {
 		return err
 	}
-	b, err := os.ReadFile(out)
+	b, err := f.Files.Read(out)
 	if err != nil {
 		return fmt.Errorf("obs-html wrote no page at %s: %w", out, err)
 	}
@@ -273,6 +271,22 @@ func (f Frame) Build(p Page, out string) (err error) {
 			strings.Join(loads, "; "))
 	}
 	return nil
+}
+
+// remove removes the temporary vault: the files written, then their folders from the deepest up, then tmp.
+func (f Frame) remove(tmp string, written []string) {
+	dirs := map[string]bool{}
+	for _, p := range written {
+		_ = f.Files.Remove(p, writer)
+		for d := filepath.Dir(p); len(d) > len(tmp); d = filepath.Dir(d) {
+			dirs[d] = true
+		}
+	}
+	deep := slices.Collect(maps.Keys(dirs))
+	slices.SortFunc(deep, func(a, b string) int { return len(b) - len(a) })
+	for _, d := range append(deep, tmp) {
+		_ = f.Files.Remove(d, writer)
+	}
 }
 
 func run(r Runner, name string, args ...string) error {

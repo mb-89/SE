@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
 // T is the part of a test that the kit uses. *testing.T and *testing.B fit it.
@@ -50,6 +51,9 @@ func Sends(t T, sent any, fixture string) {
 		return
 	}
 	m, err := msg.Decode(data)
+	if err == nil {
+		err = checkBytes(data)
+	}
 	if err != nil {
 		t.Errorf("kit: the element sends a message that its readers refuse: %v", err)
 		return
@@ -197,4 +201,51 @@ func inSomeFixture(t T, name, f string) bool {
 		}
 	}
 	return false
+}
+
+// Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
+// gives the first refusal, or nil. It compiles the contracts once per call.
+func Check(t T, ms ...msg.Message) error {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatalf("kit: %v", err)
+		return err
+	}
+	for _, m := range ms {
+		b, err := msg.Encode(m)
+		if err == nil {
+			err = c.Check(b)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkBytes checks one encoded message against the contracts.
+func checkBytes(data []byte) error {
+	c, err := contract.New()
+	if err != nil {
+		return err
+	}
+	return c.Check(data)
+}
+
+// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that
+// checks many messages.
+func Checker(t T) func(msg.Message) error {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatalf("kit: %v", err)
+	}
+	return func(m msg.Message) error {
+		b, err := msg.Encode(m)
+		if err != nil {
+			return err
+		}
+		return c.Check(b)
+	}
 }

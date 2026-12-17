@@ -1,10 +1,14 @@
 package vcs
 
 import (
+	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
+
+	sio "se/internal/io"
 )
 
 // AddWorktree: see sio.VersionControl. Git itself refuses only a folder that is not empty; the module refuses any
@@ -140,4 +144,113 @@ func (f *Fake) WorktreeHooksPath(dir string) (string, error) {
 		return w.hooks, nil
 	}
 	return f.config["core.hooksPath"], nil
+}
+
+// MergeInto: see sio.VersionControl. git merge-tree computes the merged tree with no checkout; commit-tree and
+// update-ref (with the old id) make the merge commit and move into.
+func (r *Real) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
+	wt, err := r.git("", "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", nil, err
+	}
+	for _, l := range strings.Split(wt, "\n") {
+		if strings.TrimSpace(l) == "branch refs/heads/"+into {
+			return "", nil, fmt.Errorf("fatal: %s is checked out", into)
+		}
+	}
+	t, err := r.git("", "rev-parse", "--verify", "-q", branch+"^{commit}")
+	if err != nil {
+		return "", nil, fmt.Errorf("merge: %s - not something we can merge", branch)
+	}
+	theirs := strings.TrimSpace(t)
+	o, err := r.git("", "rev-parse", "--verify", "-q", "refs/heads/"+into)
+	if err != nil { // a missing into starts at the tip of branch
+		if _, err := r.git("", "update-ref", "refs/heads/"+into, theirs, ""); err != nil {
+			return "", nil, err
+		}
+		return theirs, nil, nil
+	}
+	ours := strings.TrimSpace(o)
+	if _, err := r.git("", "merge-base", "--is-ancestor", theirs, ours); err == nil {
+		return ours, nil, nil // into holds branch already
+	}
+	out, err := r.git("", "merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", ours, theirs)
+	parts := names(out)
+	if err != nil {
+		if len(parts) > 1 { // exit 1: the tree, then the conflicting paths
+			return "", parts[1:], nil
+		}
+		return "", nil, err
+	}
+	if len(parts) != 1 {
+		return "", nil, fmt.Errorf("git merge-tree gave %q", out)
+	}
+	c, err := r.git(Message(message, trailers), "commit-tree", strings.TrimSpace(parts[0]), "-p", ours, "-p", theirs, "-F", "-")
+	if err != nil {
+		return "", nil, err
+	}
+	id := strings.TrimSpace(c)
+	if _, err := r.git("", "update-ref", "refs/heads/"+into, id, ours); err != nil {
+		return "", nil, err
+	}
+	return id, nil, nil
+}
+
+// MergeInto: see sio.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
+func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
+	if !f.repo {
+		return "", nil, ErrNoRepo
+	}
+	if into == f.head || f.inWorktree(into) {
+		return "", nil, fmt.Errorf("fatal: %s is checked out", into)
+	}
+	theirs, err := f.resolve(branch)
+	if err != nil {
+		return "", nil, fmt.Errorf("merge: %s - not something we can merge", branch)
+	}
+	ours, ok := f.refs[into]
+	if !ok {
+		f.refs[into] = theirs
+		return theirs, nil, nil
+	}
+	a, b := f.ancestors(ours), f.ancestors(theirs)
+	if a[theirs] {
+		return ours, nil, nil
+	}
+	base := ""
+	for c := range a {
+		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
+			base = c
+		}
+	}
+	o, t, bt := f.treeOf(ours), f.treeOf(theirs), f.treeOf(base)
+	tree := maps.Clone(o)
+	var conflicts []string
+	for _, p := range diff(bt, t) {
+		x, inO := o[p]
+		y, inT := t[p]
+		z, inB := bt[p]
+		switch {
+		case inO == inB && bytes.Equal(x, z):
+			if inT {
+				tree[p] = y
+			} else {
+				delete(tree, p)
+			}
+		case inO != inT || !bytes.Equal(x, y):
+			conflicts = append(conflicts, p)
+		}
+	}
+	if len(conflicts) > 0 {
+		return "", conflicts, nil
+	}
+	head, had := f.refs[f.head]
+	id := f.add([]string{ours, theirs}, Message(message, trailers), tree, nil)
+	if had {
+		f.refs[f.head] = head
+	} else {
+		delete(f.refs, f.head)
+	}
+	f.refs[into] = id
+	return id, nil, nil
 }

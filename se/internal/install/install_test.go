@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -73,13 +74,7 @@ func TestRepair(t *testing.T) {
 	if a, _ := run(x, "", "repair"); a.Result != "nothing to repair" {
 		t.Errorf("repair of a sound installation: %+v", a)
 	}
-	_ = x.Files.Write("/h/.claude/settings.json", []byte("{}"), files.Installer)
-	if v := Verify(x); len(v) != 1 || v[0] != "the shell door is not registered in claude" {
-		t.Fatalf("verify: %q", v)
-	}
-	if a, _ := run(x, "", "repair"); a.Result != "repaired: the registration in claude" || len(Verify(x)) > 0 {
-		t.Errorf("repair: %+v %q", a, Verify(x))
-	}
+	// A changed plugin file: TestRepairWritesThePluginAgain (plugin_test.go).
 }
 
 // A package that was on the machine before SE stays on it at a removal of the component (F17).
@@ -152,7 +147,7 @@ func TestWindowsRemoveByHand(t *testing.T) {
 func TestProgram(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
-	want, _ := x.Releases.Program()
+	want, _ := x.Releases.Program("se")
 	if b, err := x.Files.Read("/h/.se/bin/se"); err != nil || !bytes.Equal(b, want) {
 		t.Fatalf("bin/se %q %v", b, err)
 	}
@@ -172,14 +167,14 @@ func TestProgram(t *testing.T) {
 	}
 }
 
-// The se program and the hook scripts are executable on disk, also after a repair (the harness runs them).
+// The programs and the hook scripts are executable on disk, also after a repair (the harness runs them).
 func TestExecutable(t *testing.T) {
 	x, _ := machine(t)
 	home := t.TempDir()
 	x.Home, x.Install = home, home+"/.se"
 	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Default(), Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
-		for _, p := range []string{"bin/se", "hooks/pre.sh"} {
+		for _, p := range []string{"bin/se", "bin/se-hook", "hooks/pre.sh"} {
 			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {
 				t.Errorf("%s: %s does not run (%v %+v)", when, p, err, r)
 			}
@@ -194,29 +189,24 @@ func TestExecutable(t *testing.T) {
 	check("repair")
 }
 
-// CR-13 #814: Claude Code gets the hooks and no MCP entry; an entry of an older SE goes.
-func TestClaudeHasNoMCPEntry(t *testing.T) {
-	x, _ := machine(t)
-	_ = x.Files.Write("/h/.claude.json", []byte(`{"mcpServers": {"se": {"command": "old"}, "mine": {"command": "x"}}}`), files.Installer)
-	run(x, "", "install")
-	b, _ := x.Files.Read("/h/.claude.json")
-	if strings.Contains(string(b), `"se"`) || !strings.Contains(string(b), `"mine"`) {
-		t.Fatalf("~/.claude.json: %s", b)
-	}
-}
-
-// E5 (CR-13 #826): the installer writes every agent file of SE, the prose reviewer included, and removes them all.
+// E5 (CR-13 #826): the installer writes every agent file of SE, the prose reviewer included, and removes them all:
+// for Claude Code in SE's plugin (AB1.1), for Copilot in its agents folder.
 func TestAgentFiles(t *testing.T) {
 	x, _ := machine(t)
+	x.Programs.(*programs.Fake).TeachProgram("copilot", func([]string, string) sio.Result { return sio.Result{} })
 	run(x, "", "install")
-	for _, f := range []string{"se.md", "se-prose-review.md"} {
-		if b, err := x.Files.Read("/h/.claude/agents/" + f); err != nil || !strings.Contains(string(b), "name: "+strings.TrimSuffix(f, ".md")+"\n") {
-			t.Errorf("%s after install: %v %q", f, err, b)
+	for _, dir := range []string{"/h/.claude/skills/se/agents/", "/h/.copilot/agents/"} {
+		for _, f := range []string{"se.md", "se-prose-review.md"} {
+			if b, err := x.Files.Read(dir + f); err != nil || !strings.Contains(string(b), "name: "+strings.TrimSuffix(f, ".md")+"\n") {
+				t.Errorf("%s%s after install: %v %q", dir, f, err, b)
+			}
 		}
 	}
 	run(x, "y\n", "remove", "--all")
-	if _, err := x.Files.Read("/h/.claude/agents/se-prose-review.md"); err == nil {
-		t.Error("se-prose-review.md after remove --all")
+	for _, p := range []string{"/h/.claude/skills/se/agents/se-prose-review.md", "/h/.copilot/agents/se-prose-review.md"} {
+		if _, err := x.Files.Read(p); err == nil {
+			t.Errorf("%s after remove --all", p)
+		}
 	}
 }
 
@@ -257,7 +247,7 @@ func TestNoHarness(t *testing.T) {
 	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
 		t.Fatalf("lock %+v", l)
 	}
-	if _, err := x.Files.Read("/h/.claude/settings.json"); err == nil {
+	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {
 		t.Fatal("registered in claude")
 	}
 	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "..; no harness); tested on: linux") {
@@ -306,7 +296,7 @@ func TestSessionGetsTheTerminal(t *testing.T) {
 	if code != 4 || !strings.HasSuffix(all, "installed for claude\nsession: <terminal>\n") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, all, stderr.String())
 	}
-	if len(p.Interactives) != 1 || p.Interactives[0] != "claude --agent se" {
+	if len(p.Interactives) != 1 || p.Interactives[0] != "claude --agent se:se" {
 		t.Fatalf("interactive runs: %q", p.Interactives)
 	}
 }
@@ -354,5 +344,19 @@ func TestIdentityNotGiven(t *testing.T) {
 			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0] != want || len(g.Global) != 0 {
 		t.Fatalf("%+v %v", a, g.Global)
+	}
+}
+
+// UN1 T6 (DEC-U83): undo is plain Git. The agent file names the commands that take back a local step, and the one
+// for a pushed commit.
+func TestAgentFileNamesUndo(t *testing.T) {
+	b, err := os.ReadFile("release/agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []string{"git reflog -5", "git switch -", "git reset --keep HEAD@{1}", "git revert"} {
+		if !strings.Contains(string(b), "`"+c) {
+			t.Errorf("the agent file does not name %s", c)
+		}
 	}
 }

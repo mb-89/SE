@@ -121,11 +121,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stopped(err, "run the release suite")
 	}
 	settings, found := state.OffDefault(x, schema)
-	open, err := checks.Open(x)
+	o, err := checks.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")
 	}
-	for _, f := range open { // the tests that did not run now: their findings replace the open ones (C32 error 2)
+	for _, f := range o.Findings { // the tests that did not run now: their findings replace the open ones (C32 error 2)
 		if f.Rule == testsel.NotRunRule {
 			found = append(found, api.Closed(f.Rule, f.Path))
 		}
@@ -133,10 +133,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
 		return cli.Fail("cannot keep the findings of the settings ("+err.Error()+")", "se push release again")
 	}
-	if open, err = checks.Open(x); err != nil {
+	if o, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
-	open = slices.DeleteFunc(open, func(f checks.Finding) bool {
+	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})

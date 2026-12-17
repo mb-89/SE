@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // T5 of RG1.4 (card): the agent's near-miss argument name and value are corrected, and the tool's text starts with

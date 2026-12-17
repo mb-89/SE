@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 const host = "acme/app"
@@ -46,7 +46,7 @@ func TestIssuesFieldReport(t *testing.T) {
 	if !ok {
 		t.Fatalf("host/issues answers an item (guarantee #Item), got %T", got[0])
 	}
-	if err := item.Check(); err != nil {
+	if err := kit.Check(t, item); err != nil {
 		t.Fatal(err)
 	}
 	if item.Path != "issues/12" || item.Template != "issue" || item.Body != "field report of WP-12" ||
@@ -164,7 +164,7 @@ func TestIssuesSetLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := got[0].(*msg.Item)
-	if err := item.Check(); err != nil {
+	if err := kit.Check(t, item); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(item.Fields["labels"])

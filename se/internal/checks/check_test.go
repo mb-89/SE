@@ -62,15 +62,19 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(findingsPath, []byte(`{"format": "findings/1", "findings": [`+
-		`{"rule": "des-004", "path": "ch6/contracts.json", "line": 1, "severity": "error", "cause": "c", "remedy": "r"},`+
-		`{"rule": "se-002", "path": "docs/raid.md", "severity": "error", "cause": "c", "remedy": "r"},`+
-		`{"rule": "tst-002", "path": "x/y.py", "severity": "error", "cause": "c", "remedy": "r"}]}`))
-	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+		Hub: kvHub(t)}
+	if err := Apply(x, []Finding{
+		{Rule: "des-004", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "se-002", Path: "docs/raid.md", Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "tst-002", Path: "x/y.py", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
+		t.Fatal(err)
+	}
 	if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	open, _ := Open(x)
+	o, _ := Open(x)
+	open := o.Findings
 	if len(open) != 1 || open[0].Path != "x/y.py" {
 		t.Fatalf("open: %+v", open)
 	}
@@ -84,7 +88,7 @@ func TestCheckRelativePaths(t *testing.T) {
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
-	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6"}
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6", Hub: kvHub(t)}
 	for _, p := range []string{"contracts.json", "./contracts.json", "../ch6/contracts.json", "/r/ch6/contracts.json"} {
 		if a := Check(x, []string{p}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "1 finding\nch6/contracts.json:1: des-004") {
 			t.Errorf("%s: %+v", p, a)
@@ -108,7 +112,7 @@ func TestCheckRelativePaths(t *testing.T) {
 	if a := Check(x, []string{"contracts.json"}); a.Kind != cli.Done || a.Result != "0 findings" {
 		t.Errorf("a gone file with findings: %+v", a)
 	}
-	if open, _ := Open(x); len(open) != 0 {
+	if open, _ := Open(x); len(open.Findings) != 0 {
 		t.Errorf("open: %+v", open)
 	}
 }

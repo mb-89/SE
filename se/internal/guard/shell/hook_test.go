@@ -126,7 +126,7 @@ func TestTheAction(t *testing.T) {
 	if a.Tool != "bash" || len(a.Args) != 1 || a.Args[0] != "git push --force origin main" || a.Actor != "agent" || a.Via != "hook" {
 		t.Errorf("Action: %+v", a)
 	}
-	if err := a.Check(); err != nil {
+	if err := kit.Check(t, a); err != nil {
 		t.Errorf("the action breaks its type: %v", err)
 	}
 	kit.Sends(t, a, "action/a-force-push-by-the-agent.yaml")

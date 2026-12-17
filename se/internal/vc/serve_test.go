@@ -52,7 +52,7 @@ func TestReadTheRemotes(t *testing.T) {
 	if !ok {
 		t.Fatalf("vc/read answers an item (guarantee #Item), got %T", got)
 	}
-	if err := item.Check(); err != nil {
+	if err := kit.Check(t, item); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(item.Fields)
@@ -196,7 +196,7 @@ func TestReadOps(t *testing.T) {
 			t.Fatalf("%s: %v", op, err)
 		}
 		item := got.(*msg.Item)
-		if _, ok := item.Fields[key]; !ok || item.Check() != nil {
+		if _, ok := item.Fields[key]; !ok || kit.Check(t, item) != nil {
 			t.Fatalf("%s: %+v", op, item)
 		}
 	}

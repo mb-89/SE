@@ -2,7 +2,6 @@ package msg
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"testing"
 )
@@ -39,20 +38,15 @@ wires:
   process.guard: guard/check
   checks.guard: guard/check
 `
-	tinyNames = `{
-  "types": {},
-  "values": {"findings/checks": {"type": "finding"}},
-  "requests": {"guard/check": {"asks": "action", "answers": "verdict"}}
-}`
 )
 
+// tinyNameTable gives the names of the small layout.
 func tinyNameTable(t *testing.T) Names {
 	t.Helper()
-	n, err := ParseNames([]byte(tinyNames))
-	if err != nil {
-		t.Fatal(err)
+	return Names{
+		"findings/checks": {Kind: KindValue, Type: "finding"},
+		"guard/check":     {Kind: KindRequest, Type: "action", Answers: "verdict"},
 	}
-	return n
 }
 
 // faults loads the layout and gives the faults it is refused with; it fails when the error is not a refusal.
@@ -87,42 +81,6 @@ func refusedWith(t *testing.T, ports, wiring string, kind FaultKind, at string) 
 func TestTinyWiringLoads(t *testing.T) {
 	if fs := faults(t, tinyPorts, tinyWiring); len(fs) != 0 {
 		t.Fatalf("the tiny layout is refused: %v", fs)
-	}
-}
-
-// W1
-func TestRealWiringLoads(t *testing.T) {
-	read := func(f string) []byte {
-		b, err := os.ReadFile(contractsDir + f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
-	names, err := ParseNames(read("contracts.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(names) != 59 {
-		t.Errorf("%d names, want 20 values and 39 requests", len(names))
-	}
-	w, err := LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(w.Instances()); got != 16 {
-		t.Errorf("%d instances, want 16", got)
-	}
-	for n := range names {
-		if _, ok := w.Lead(n); !ok {
-			t.Errorf("name %s has no writer or responder", n)
-		}
-	}
-	if lead, _ := w.Lead("guard/check"); lead != (PortRef{"process", "guard"}) {
-		t.Errorf("guard/check is answered by %v, want process.guard", lead)
-	}
-	if lead, _ := w.Lead("settings/effective"); lead != (PortRef{"settings", "effective"}) {
-		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
 	}
 }
 

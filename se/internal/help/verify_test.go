@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // kinds holds one question for each kind of question F8.g names, asked as the shell asks: a name, not a sentence.

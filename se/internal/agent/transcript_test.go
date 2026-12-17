@@ -34,7 +34,7 @@ func read(t *testing.T, lines []string) ([]Entry, []Skip) {
 
 // mark is a log line of the session at the time hh:mm:ss of the fixture's day, in step (empty: no step).
 func mark(clock, step string) *msg.Log {
-	return &msg.Log{Stamp: msg.Stamp{At: "2026-01-01T" + clock + ".000Z", Source: "work"}, Session: "s-1",
+	return &msg.Log{At: "2026-01-01T" + clock + ".000Z", Source: "work", Session: "s-1",
 		Kind: "operation", Text: "a line", Step: step}
 }
 

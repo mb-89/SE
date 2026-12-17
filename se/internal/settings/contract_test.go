@@ -11,10 +11,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of the instance settings for ST1.1 (verification.md: install/record C1-C2, registry/manifests C4-C5,
@@ -134,7 +134,7 @@ func TestContractWritesExampleASessionSetting(t *testing.T) {
 	x.h.Given("registry/manifests", "item/registry-finding-no-example.yaml")
 	ss := x.write(t)
 	s := find(t, ss, "finding.no-example")
-	if s.Value != "warn" || s.Origin != "session" || s.By != "person" {
+	if s.Value != "warn" || s.Source != "session" || s.By != "person" {
 		t.Errorf("then: %+v; want warn, session, by person", s)
 	}
 	invariant(t, ss)
@@ -179,11 +179,11 @@ func invariant(t *testing.T, ss []*msg.Settings) {
 			t.Errorf("two settings with the key %s", s.Key)
 		}
 		seen[s.Key] = true
-		if err := s.Check(); err != nil {
+		if err := kit.Check(t, s); err != nil {
 			t.Errorf("%s: %v", s.Key, err)
 		}
-		if len(s.Key) > 6 && s.Key[:6] == "guard." && s.Origin != "default" && s.Why == "" {
-			t.Errorf("%s is %v from %s with no why", s.Key, s.Value, s.Origin)
+		if len(s.Key) > 6 && s.Key[:6] == "guard." && s.Source != "default" && s.Why == "" {
+			t.Errorf("%s is %v from %s with no why", s.Key, s.Value, s.Source)
 		}
 	}
 }
@@ -195,7 +195,7 @@ func comparable(t *testing.T, m msg.Message) []byte {
 		t.Fatalf("the default holds a %T", m)
 	}
 	c := *s
-	c.Stamp = msg.Stamp{}
+	c.Type, c.V, c.At = "", 0, "" // the stamp, but source: a settings message keeps it for its origin
 	b, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)

@@ -74,8 +74,7 @@ func NewWith(port sio.HubPort, store Store, saved []msg.Message) *Learn {
 	l := &Learn{port: port, store: store, open: map[string]*msg.Note{}}
 	for _, m := range saved {
 		if n, ok := m.(*msg.Note); ok && n.ID != "" {
-			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path,
-				Disposition: n.Disposition}
+			l.open[n.ID] = &msg.Note{ID: n.ID, Session: n.Session, Step: n.Step, Path: n.Path}
 		}
 	}
 	return l

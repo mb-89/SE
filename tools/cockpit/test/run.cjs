@@ -59,7 +59,12 @@ async function open(browser, fake, o = {}) {
 async function ready(page) { await page.waitForSelector('body[data-ready="1"]', { timeout: 5000 }); }
 async function count(page, q) { return Number(await page.textContent('[data-queue="' + q + '"] .count')); }
 async function items(page, q) { return page.$$eval('[data-queue="' + q + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item))); }
-async function polls(page) { return Number(await page.getAttribute('#status', 'data-polls')); }
+async function polls(page) { return Number(await page.getAttribute('body', 'data-polls')); }
+// Types into the comment bubble of a row (CP1.5); opens the bubble first.
+async function comment(page, n, text) {
+  if (!(await page.isVisible('[data-item="' + n + '"] .bubble'))) await page.click('[data-item="' + n + '"] > summary button[data-act="comment"]');
+  await page.fill('[data-item="' + n + '"] .bubble .answer-text', text);
+}
 async function openItem(page, n) {
   await page.click('[data-item="' + n + '"] > summary');
   await page.waitForSelector('[data-item="' + n + '"] .panel[data-loaded="1"]', { timeout: 5000 });
@@ -148,7 +153,7 @@ test('T4 a waiting item shows exactly its summary, the link and two buttons', as
   assert(s4.includes('one thing') && s4.includes('Risk'), 'input summary shown');
   assert(!s4.includes('Technical text'), 'nothing beyond the summary');
   eq(await page.getAttribute('[data-item="4"] a.full', 'href'), 'https://github.com/acme/proj/issues/4', 'link to the issue');
-  eq(JSON.stringify(await page.$$eval('[data-item="4"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["bless","park","send-back"]', 'one bless button, park and send back');
+  eq(JSON.stringify(await page.$$eval('[data-item="4"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["bless","send-back","park","comment"]', 'one bless button, send back, park and comment');
   assert((await page.textContent('[data-item="4"] button[data-act="bless"]')).includes('Bless'), 'input says Bless');
   await openItem(page, 7);
   const s7 = await page.textContent('[data-item="7"] .summary');
@@ -156,7 +161,7 @@ test('T4 a waiting item shows exactly its summary, the link and two buttons', as
   assert((await page.textContent('[data-item="7"] button[data-act="bless"]')).includes('Accept'), 'output says Accept');
   await openItem(page, 13);
   assert((await page.textContent('[data-item="13"] .summary')).includes('No summary'), 'no summary said');
-  eq(JSON.stringify(await page.$$eval('[data-item="13"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["park","send-back"]', 'no bless: park and send back');
+  eq(JSON.stringify(await page.$$eval('[data-item="13"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["send-back","park","comment"]', 'no bless: send back, park and comment');
 });
 
 test('T5 bless writes one comment with hash, then the labels; text required', async (b, fake) => {
@@ -165,9 +170,9 @@ test('T5 bless writes one comment with hash, then the labels; text required', as
   await ready(page);
   await openItem(page, 4);
   await page.click('[data-item="4"] button[data-act="send-back"]');
-  assert((await page.textContent('[data-item="4"] .msg')).includes('text'), 'send back without text refused');
+  assert((await page.textContent('[data-item="4"] .bubble')).includes('reason'), 'send back without text asks for the reason');
   eq(fake.issues.get(4).comments.length, 0, 'nothing written for an empty send back');
-  await page.fill('[data-item="4"] .answer-text', 'Rename the button.');
+  await comment(page, 4, 'Rename the button.');
   await page.click('[data-item="4"] button[data-act="bless"]');
   await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 5000, 'label set');
   const cs = fake.issues.get(4).comments;
@@ -395,7 +400,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Accepted by the integrator', 'Blocked', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'comment bubble', 'Comment', 'also when the row is folded', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Blocked', 'Problems', 'folded', 'never shows', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels', 'has no estimate_min'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -442,17 +447,20 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   for (const c of ['token', 'browser', 'pages', 'queues', 'problems', 'repos', 'cache', 'agents']) { await page.click('#help [data-chapter="' + c + '"]'); await phoneCheck(page, 'help ' + c); }
 });
 
-test('T20 a repository without SE packages says so and links to the settings', async (b, fake) => {
+test('T20 a repository without SE packages turns its light yellow; no banner (CP1.6)', async (b, fake) => {
   fake.add({ number: 1, title: 'An ordinary issue', labels: ['bug'] });
   const { page } = await open(b, fake);
   await ready(page);
-  const t = await page.textContent('#empty');
-  assert(t.includes('No SE packages in acme/proj. Is this the right repository?'), 'line: ' + t);
-  await page.click('#empty [data-action="settings"]');
-  await page.waitForSelector('#settings[open]');
+  const light = '#where .conn[data-repo="acme/proj"]';
+  await until(async () => (await page.getAttribute(light, 'data-state')) === 'empty', 3000, 'yellow light');
+  eq(await page.$('#empty'), null, 'no yellow banner about no packages');
+  eq((await page.textContent('#banner')).trim(), '', 'no banner');
+  assert((await page.getAttribute(light, 'title')).includes('No SE packages in acme/proj. Is this the right repository?'), 'the light says why: ' + await page.getAttribute(light, 'title'));
+  const col = await page.$eval(light, (c) => getComputedStyle(c, '::before').backgroundColor);
+  const warn = await page.evaluate(() => { const x = document.createElement('i'); x.style.color = 'var(--warn)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; });
+  eq(col, warn, 'the light is yellow');
   seedStates(fake);
-  await page.click('#settings [data-action="close"]');
-  await until(async () => !(await page.isVisible('#empty')), 3000, 'line goes once packages exist');
+  await until(async () => (await page.getAttribute(light, 'data-state')) === 'ok', 3000, 'light green once packages exist');
 });
 
 test('T21 several repositories: one queue, each row names its repository; a failed one stops only itself', async (b, fake) => {
@@ -523,7 +531,7 @@ test('T23 default poll every 10 s; several repositories are polled in turn, even
   {
     const { page, ctx } = await open(b, fake, { hash: '#api=' + fake.url });
     await ready(page);
-    eq(await page.getAttribute('#status', 'data-interval-ms'), '10000', 'default 10 s');
+    eq(await page.getAttribute('body', 'data-interval-ms'), '10000', 'default 10 s');
     await page.click('#menu > summary');
     await page.click('#menu [data-action="settings"]');
     eq(await page.inputValue('#s-interval'), '10', 'settings show 10');
@@ -578,7 +586,7 @@ test('T24 an answer moves the item at once, before any poll; a failed write puts
   await until(async () => (await items(page, 'waiting')).includes(40), 5000, 'new item shown');
   await openItem(page, 40);
   fake.failWrite = { status: 500, body: { message: 'Server Error' } };
-  await page.fill('[data-item="40"] .answer-text', 'Not like this.');
+  await comment(page, 40, 'Not like this.');
   await page.click('[data-item="40"] button[data-act="send-back"]');
   await until(async () => (await items(page, 'waiting')).includes(40) && (await page.textContent('[data-item="40"] .msg')).includes('Server Error'), 5000, 'back in waiting with the error');
   assert(await page.$('[data-item="40"] button[data-act="send-back"]'), 'buttons shown again');
@@ -678,19 +686,19 @@ test('T28 one bless button: text in the box makes it a bless with changes', asyn
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
   await openItem(page, 7);
-  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Park","Send back"]', 'output: Accept, Park and Send back');
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back","Park","Comment"]', 'output: Accept, Send back, Park and Comment');
   await page.click('[data-item="7"] button[data-act="bless"]');
   await until(() => fake.issues.get(7).comments.length === 1, 5000, 'accepted');
   eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]).act, 'bless', 'empty box: plain bless');
   await openItem(page, 4);
-  await page.fill('[data-item="4"] .answer-text', '  Use the short name.  ');
+  await comment(page, 4, '  Use the short name.  ');
   await page.click('[data-item="4"] button[data-act="bless"]');
   await until(() => fake.issues.get(4).comments.length === 1, 5000, 'blessed');
   const c = fake.issues.get(4).comments[0].body;
   eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(c)[1]).act, 'bless-with-changes', 'text: bless with changes');
   assert(c.includes('Use the short name.'), 'text written');
   const help = await page.textContent('#help [data-chapter-body="queues"]');
-  assert(!help.includes('Bless with changes</b>') && help.includes('changes box'), 'help explains the one button');
+  assert(!help.includes('Bless with changes</b>') && help.includes('comment bubble'), 'help explains the one button');
 });
 
 test('T29 design outputs are apart from design inputs: their own part, the design output first', async (b, fake) => {
@@ -880,10 +888,10 @@ test('T36 a reload draws the saved state at once; the marks stay grey until each
   eq(JSON.stringify(await items(page, 'waiting')), '[4,1,7]', 'queues from the saved state');
   eq(fake.log.slice(n0).filter((r) => r.path.endsWith('/issues')).length <= 2, true, 'drawn before GitHub answered');
   // The marks are the only sign of an old state: grey until confirmed; no banner, no text.
-  eq(await page.getAttribute('#status', 'data-state'), 'idle', 'grey while checking');
+  eq(await page.getAttribute('body', 'data-conn'), 'idle', 'grey while checking');
   eq(JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))), '["checking","checking"]', 'repository marks grey');
   eq((await page.textContent('#banner')).trim(), '', 'no banner');
-  await page.waitForSelector('#status[data-state="live"]', { timeout: 5000 });
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
   await until(async () => JSON.stringify(await page.$$eval('#where .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'marks green');
   fake.delayMs = 0;
   const reqs = fake.log.slice(n0).filter((r) => r.path.endsWith('/issues'));
@@ -920,7 +928,7 @@ test('T37 an answer collapses the item to its row and removes it; the next row t
   await openItem(page, 5);
   // The person reads down to the buttons: the row's top is above the screen.
   await page.$eval('[data-item="5"] button[data-act="send-back"]', (x) => x.scrollIntoView({ block: 'end' }));
-  await page.fill('[data-item="5"] .answer-text', 'Not clear.\nWhat is the outcome?');
+  await comment(page, 5, 'Not clear.\nWhat is the outcome?');
   const y0 = Math.max(0, await page.$eval('[data-item="5"]', (x) => x.getBoundingClientRect().top));
   await page.click('[data-item="5"] button[data-act="send-back"]');
   await until(async () => !(await items(page, 'waiting')).includes(5), 1000, 'left the waiting queue at once');
@@ -1019,7 +1027,7 @@ test('T40 the connection mark comes first; the queues fill page by page and item
   };
   const { page } = await open(b, fake, { poll: 60000 });
   const t0 = Date.now();
-  await page.waitForSelector('#status[data-state="live"]', { timeout: 600 });
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 600 });
   await page.waitForSelector('#where .conn[data-repo="acme/proj"][data-state="ok"]', { timeout: 600 });
   eq((await page.$$('[data-item]')).length, 0, 'connection mark before any item');
   eq(await page.textContent('[data-queue="waiting"] .count'), '0', 'count 0 before the first page');
@@ -1161,7 +1169,7 @@ test('T44 park: a waiting item goes to Parked by a label, and back; no comment; 
   eq(await count(page, 'waiting'), 3, 'the agents still wait for a parked item');
   await openItem(page, 1);
   const acts = await page.$$eval('[data-item="1"] .buttons button', (bs) => bs.map((x) => x.dataset.act));
-  eq(JSON.stringify(acts), '["bless","park","send-back"]', 'Park next to Bless and Send back');
+  eq(JSON.stringify(acts), '["bless","send-back","park","comment"]', 'Park next to Bless and Send back');
   const n0 = fake.log.length;
   await page.click('[data-item="1"] button[data-act="park"]');
   await until(async () => JSON.stringify(await part('parked')) === '[1,3]', 3000, 'parked at once');
@@ -1174,12 +1182,12 @@ test('T44 park: a waiting item goes to Parked by a label, and back; no comment; 
   eq(JSON.stringify(await part('parked')), '[1,3]', 'stays parked after the poll');
   await openItem(page, 3);
   const acts3 = await page.$$eval('[data-item="3"] .buttons button', (bs) => bs.map((x) => x.dataset.act));
-  eq(JSON.stringify(acts3), '["bless","unpark","send-back"]', 'Unpark on a parked item');
+  eq(JSON.stringify(acts3), '["bless","send-back","unpark","comment"]', 'Unpark on a parked item');
   await page.click('[data-item="3"] button[data-act="unpark"]');
   await until(async () => JSON.stringify(await part('input')) === '[3]', 3000, 'back in its part');
   await until(() => !fake.issues.get(3).labels.includes('se:parked'), 3000, 'label removed');
-  // An answer to a parked item removes the park label too. It is still open, now with Unpark.
-  eq(await page.$eval('[data-item="1"]', (d) => d.open), true, 'still open after the move');
+  // An answer to a parked item removes the park label too. Park folds the row (CP1.5); it now has Unpark.
+  eq(await page.$eval('[data-item="1"]', (d) => d.open), false, 'folded after the move');
   await until(async () => (await page.$$eval('[data-item="1"] .buttons button', (bs) => bs.map((x) => x.dataset.act))).includes('unpark'), 3000, 'buttons drawn again');
   await page.click('[data-item="1"] button[data-act="bless"]');
   await until(() => fake.issues.get(1).labels.includes('se:input-blessed') && !fake.issues.get(1).labels.includes('se:parked'), 3000, 'blessed and unparked');
@@ -1318,30 +1326,64 @@ test('T49 the calibration comes from .se/calibration.yaml in Git; nothing measur
   assert(!/^[^#]*\d/m.test(text), 'no number outside the comments');
 });
 
-test('T50 integrator accepts: no problem; shown once, one line each with Send back, under "Accepted by the integrator"', async (b, fake) => {
+test('T50 nothing done shows: an accept by the integrator or the person, and a closed issue, never show (CP1.4)', async (b, fake) => {
   fake.add({ number: 1, title: 'AA1 By the integrator', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: INTEGRATOR, user: { login: 'se-bot', type: 'User' } }] });
   fake.add({ number: 2, title: 'AA2 By the person', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: answer('output', 'bless', OUT_EST(20)) }] });
-  fake.add({ number: 3, title: 'AA3 Also the integrator', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: INTEGRATOR, user: { login: 'se-bot', type: 'User' } }] });
-  const { page } = await open(b, fake, { poll: 200 });
+  fake.add({ number: 3, title: 'AA3 Closed', state: 'closed', labels: ['se:package', 'se:iter-2'] });
+  fake.add({ number: 4, title: 'AA4 Ready', labels: ['se:package', 'se:iter-2'] });
+  const { page } = await open(b, fake, { poll: 150 });
   await ready(page);
-  const part = async () => page.$$eval('[data-queue="waiting"] [data-part="integrator"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
-  await until(async () => JSON.stringify(await part()) === '[1,3]', 5000, 'integrator accepts listed: ' + JSON.stringify(await part()));
-  eq((await page.textContent('[data-queue="waiting"] [data-part="integrator"] .part-head')).trim(), 'Accepted by the integrator', 'the part head');
-  eq(await count(page, 'waiting'), 0, 'not counted: nobody waits for them');
+  await until(async () => (await polls(page)) >= 3, 5000, 'polls');
+  eq(await page.$('[data-part="integrator"]'), null, 'no "Accepted by the integrator" list');
+  assert(!(await page.textContent('#view-queues')).includes('Accepted by the integrator'), 'the words do not show');
+  for (const n of [1, 2, 3]) eq(await page.$('[data-item="' + n + '"]'), null, '#' + n + ' not in a queue');
+  eq(JSON.stringify(await items(page, 'buffer')), '[4]', 'only the open work');
+  eq(await count(page, 'waiting'), 0, 'nothing waits');
   eq((await page.textContent('#problems')).trim(), '', 'no problem');
-  await openItem(page, 1);
-  const acts = await page.$$eval('[data-item="1"] .buttons button', (bs) => bs.map((x) => x.dataset.act));
-  eq(JSON.stringify(acts), '["send-back"]', 'Send back only');
-  await page.fill('[data-item="1"] .answer-text', 'The output misses the help chapter.');
-  await page.click('[data-item="1"] button[data-act="send-back"]');
-  await until(() => fake.issues.get(1).labels.includes('se:sent-back') && !fake.issues.get(1).labels.includes('se:accepted'), 3000, 'sent back');
-  const c = fake.issues.get(1).comments.slice(-1)[0].body;
-  assert(c.startsWith('<!-- se:answer ') && c.includes('"tab":"output"') && c.includes('"act":"send-back"'), 'one answer comment: ' + c.slice(0, 80));
-  // Seen once: the next start does not show #3 again.
+  assert(!fake.log.some((r) => r.path.endsWith('/issues/comments')), 'no read of comments for accepted items');
+  await page.click('#tabs [data-tab="plan"]');
+  eq(JSON.stringify(await planRows(page)), '[4]', 'the plan shows no done item');
+  assert(/· 1 package$/.test((await page.textContent('#plan .plan-repo h3')).trim()), 'the plan counts no done item: ' + await page.textContent('#plan .plan-repo h3'));
+  assert(!/Done/.test(await page.innerText('main')), 'no Done count on the screen');
+});
+
+test('T56 Blocked and Problems: own lists with a count, folded at each start, opened with a click (CP1.4)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 13, title: 'Two states', labels: ['se:package', 'se:iter-2', 'se:design', 'se:build'] });
+  fake.add({ number: 14, title: 'Also blocked', blocked_by: 2 });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  const fold = async (id) => page.$eval('#' + id, (d) => ({ tag: d.tagName, open: d.open, count: d.querySelector(':scope > summary .count').textContent.trim(), head: d.querySelector(':scope > summary').textContent.trim() }));
+  await until(async () => (await fold('blocked-list')).count === '2', 5000, 'blocked count 2');
+  let bl = await fold('blocked-list'), pr = await fold('problems-list');
+  eq(bl.tag, 'DETAILS', 'Blocked is a fold');
+  eq(pr.tag, 'DETAILS', 'Problems is a fold');
+  assert(bl.head.startsWith('Blocked'), 'Blocked heading: ' + bl.head);
+  assert(pr.head.startsWith('Problems'), 'Problems heading: ' + pr.head);
+  eq(pr.count, '1', 'problems count');
+  eq(bl.open, false, 'Blocked starts folded');
+  eq(pr.open, false, 'Problems starts folded');
+  eq(await page.isVisible('#blocked-list [data-blocked-item="2"]'), false, 'a blocked row is hidden while folded');
+  eq(await page.isVisible('#problems [data-problem-item="13"]'), false, 'a problem row is hidden while folded');
+  await page.click('#blocked-list > summary');
+  await page.click('#problems-list > summary');
+  await page.waitForSelector('#blocked-list [data-blocked-item="2"]', { state: 'visible' });
+  eq(JSON.stringify(await page.$$eval('#blocked-list [data-blocked-item]', (e) => e.map((x) => Number(x.dataset.blockedItem)))), '[2,14]', 'the blocked items, in plan order');
+  assert((await page.textContent('#blocked-list [data-blocked-item="2"]')).includes('Blocked one'), 'a row names its item');
+  eq(await page.getAttribute('#blocked-list [data-blocked-item="2"] a', 'href'), 'https://github.com/acme/proj/issues/2', 'a row links to its issue');
+  assert(await page.isVisible('#problems [data-problem-item="13"]'), 'the problem row shows when open');
+  // A poll keeps them open; the next start folds them again: the page stores nothing about the fold.
+  const p0 = await polls(page);
+  await until(async () => (await polls(page)) >= p0 + 2, 5000, 'polls');
+  eq((await fold('blocked-list')).open, true, 'a poll keeps Blocked open');
+  eq((await fold('problems-list')).open, true, 'a poll keeps Problems open');
+  const keys = await page.evaluate(() => Object.keys(localStorage).join(' '));
+  assert(!/fold|blocked|problem|open/i.test(keys), 'nothing stored about the fold: ' + keys);
   await page.reload();
   await ready(page);
-  await new Promise((r) => setTimeout(r, 400));
-  eq(JSON.stringify(await part()), '[]', 'shown once');
+  eq((await fold('blocked-list')).open, false, 'Blocked folded after a new start');
+  eq((await fold('problems-list')).open, false, 'Problems folded after a new start');
+  eq((await fold('blocked-list')).count, '2', 'count shown while folded');
 });
 
 test('T51 done is out of sight: no closed issue is read; no Done count', async (b, fake) => {
@@ -1397,11 +1439,207 @@ test('T53 offline: the saved state shows with the reason; nothing is lost', asyn
   await ctx.route(fake.url + '/**', (r) => r.abort('internetdisconnected'));
   await page.reload();
   await ready(page);
-  await until(async () => (await page.getAttribute('#status', 'data-state')) === 'offline', 5000, 'offline mark');
+  await until(async () => (await page.getAttribute('body', 'data-conn')) === 'offline', 5000, 'offline state');
+  await until(async () => (await page.getAttribute('#where .conn', 'data-state')) === 'warn', 3000, 'the light turns yellow when offline');
   eq(JSON.stringify(await items(page, 'waiting')), JSON.stringify(before.w), 'waiting from the saved state');
   eq(JSON.stringify(await items(page, 'buffer')), JSON.stringify(before.b), 'buffer from the saved state');
   eq(JSON.stringify(await page.$$eval('[data-part="parked"] [data-item]', (e) => e.map((x) => Number(x.dataset.item)))), '[4]', 'parked from the saved state');
   assert((await page.textContent('#banner')).includes('No connection'), 'says why');
+});
+
+// ---------- CP1.5: answer buttons on every row ----------
+const rowActs = (page, n) => page.$$eval('[data-item="' + n + '"] > summary button[data-act]', (bs) => bs.filter((x) => x.offsetParent).map((x) => x.dataset.act));
+test('T57 every row under "Waiting for you" shows Bless, Send back, Park and Comment, also folded (CP1.5)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 14, title: 'Parked input', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
+  const { page } = await open(b, fake);
+  await ready(page);
+  await until(async () => (await items(page, 'waiting')).length === 3, 5000, 'three waiting rows');
+  eq(await page.$eval('[data-item="4"]', (d) => d.open), false, 'the row is folded');
+  eq(JSON.stringify(await rowActs(page, 4)), '["bless","send-back","park","comment"]', 'four buttons on the folded input row');
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] > summary button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back","Park","Comment"]', 'output row says Accept');
+  eq(JSON.stringify(await rowActs(page, 14)), '["bless","send-back","unpark","comment"]', 'a parked row has Unpark');
+  for (const n of [1, 3, 5, 6, 8]) eq(JSON.stringify(await rowActs(page, n)), '[]', 'no buttons on row ' + n + ' outside "Waiting for you"');
+  // The fold keeps the disclosure pattern: a button with aria-expanded and aria-controls.
+  const fb = '[data-item="4"] > summary button.fold-btn';
+  eq(await page.getAttribute(fb, 'aria-expanded'), 'false', 'fold button says folded');
+  const ctl = await page.getAttribute(fb, 'aria-controls');
+  assert(ctl && await page.$('#' + ctl + '.panel'), 'aria-controls names the panel');
+  await page.focus(fb);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-item="4"] .panel[data-loaded="1"]');
+  eq(await page.getAttribute(fb, 'aria-expanded'), 'true', 'Enter opens; aria-expanded follows');
+  eq(JSON.stringify(await rowActs(page, 4)), '["bless","send-back","park","comment"]', 'the same four buttons when open');
+  eq(await page.$$eval('[data-item="4"] .panel button[data-act], [data-item="4"] .panel textarea', (x) => x.length), 0, 'no second set in the panel');
+  await page.keyboard.press(' ');
+  await until(async () => !(await page.$eval('[data-item="4"]', (d) => d.open)), 3000, 'Space folds');
+});
+
+test('T58 Bless on a folded row writes the answer, folds the row and removes it; the rows below move up (CP1.5)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 First', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 2, title: 'AA2 Second', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 3, title: 'AA3 Third', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => JSON.stringify(await items(page, 'waiting')) === '[1,2,3]', 5000, 'three rows');
+  const y2 = await page.$eval('[data-item="2"]', (d) => d.getBoundingClientRect().top);
+  await page.click('[data-item="1"] > summary button[data-act="bless"]');
+  await until(async () => JSON.stringify(await items(page, 'waiting')) === '[2,3]', 3000, 'row 1 leaves at once');
+  const y1 = await page.$eval('[data-item="2"]', (d) => d.getBoundingClientRect().top);
+  assert(y1 < y2, 'row 2 moves up: ' + y2 + ' -> ' + y1);
+  await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'label set');
+  const j = JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(1).comments[0].body)[1]);
+  eq(j.act, 'bless', 'a plain bless'); eq(j.body_sha256, sha256(INPUT_BODY), 'hash of the body read');
+  eq(await page.$eval('[data-item="1"]', (d) => d.open), false, 'folded in its new queue');
+  // With text in the bubble, Bless is a bless with changes; the text goes in the comment.
+  await page.click('[data-item="2"] > summary button[data-act="comment"]');
+  await page.keyboard.type('Use the short name.');
+  await page.click('[data-item="2"] > summary button[data-act="bless"]');
+  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'label set on 2');
+  const c2 = fake.issues.get(2).comments[0].body;
+  eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(c2)[1]).act, 'bless-with-changes', 'bless with changes');
+  assert(c2.includes('Use the short name.'), 'the bubble text in the comment');
+  eq(JSON.stringify(await items(page, 'waiting')), '[3]', 'only row 3 waits');
+  assert(!(await page.isVisible('[data-item="2"] .bubble')), 'the bubble closes with the answer');
+  // Park folds the row and moves it to "Parked".
+  await page.click('[data-item="3"] > summary button[data-act="park"]');
+  await until(async () => JSON.stringify(await page.$$eval('[data-part="parked"] [data-item]', (e) => e.map((x) => Number(x.dataset.item)))) === '[3]', 3000, 'parked');
+  await until(() => fake.issues.get(3).labels.includes('se:parked'), 3000, 'park label');
+  eq(await page.$eval('[data-item="3"]', (d) => d.open), false, 'parked row folded');
+});
+
+test('T59 Comment opens a bubble at the right of the row with the cursor in it; Escape closes it (CP1.5)', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  await page.setViewportSize({ width: 1500, height: 800 });
+  const cb = '[data-item="4"] > summary button[data-act="comment"]';
+  await page.waitForSelector(cb);
+  eq(await page.getAttribute(cb, 'aria-expanded'), 'false', 'bubble closed');
+  await page.focus('[data-item="4"] > summary button[data-act="park"]');
+  await page.keyboard.press('Tab');
+  eq(await page.evaluate(() => document.activeElement.dataset.act), 'comment', 'Tab reaches Comment');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-item="4"] .bubble textarea', { state: 'visible' });
+  eq(await page.evaluate(() => document.activeElement.matches('[data-item="4"] .bubble textarea')), true, 'the cursor is in the bubble');
+  eq(await page.getAttribute(cb, 'aria-expanded'), 'true', 'Comment says open');
+  eq(await page.$eval('[data-item="4"]', (d) => d.open), false, 'the row stays folded');
+  await page.keyboard.type('A note');
+  eq(await page.$eval('[data-item="4"]', (d) => d.open), false, 'typing a space does not open the row');
+  const row = await page.$eval('[data-queue="waiting"]', (d) => d.getBoundingClientRect());
+  const bub = await page.$eval('[data-item="4"] .bubble', (d) => d.getBoundingClientRect());
+  assert(bub.left >= row.right - 1, 'bubble at the right of the row on a wide screen: ' + bub.left + ' vs ' + row.right);
+  await page.keyboard.press('Escape');
+  assert(!(await page.isVisible('[data-item="4"] .bubble')), 'Escape closes the bubble');
+  eq(await page.evaluate(() => document.activeElement.dataset.act), 'comment', 'focus back on Comment');
+  await page.keyboard.press(' ');
+  await page.waitForSelector('[data-item="4"] .bubble textarea', { state: 'visible' });
+  eq(await page.inputValue('[data-item="4"] .bubble textarea'), 'A note', 'Space opens it again; the text stays');
+  // A narrow screen: the bubble is under the row.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const r2 = await page.$eval('[data-item="4"] > summary .fold-btn', (d) => d.getBoundingClientRect());
+  const b2 = await page.$eval('[data-item="4"] .bubble', (d) => d.getBoundingClientRect());
+  assert(b2.top >= r2.bottom - 1 && b2.right <= 390, 'bubble under the row on a narrow screen');
+  eq(await page.evaluate(() => document.documentElement.scrollWidth <= 390), true, 'no side scroll');
+});
+
+test('T60 Send back with no text writes nothing, opens the bubble and asks for the reason (CP1.5)', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  await page.click('[data-item="4"] > summary button[data-act="send-back"]');
+  await page.waitForSelector('[data-item="4"] .bubble textarea', { state: 'visible' });
+  eq(await page.evaluate(() => document.activeElement.matches('[data-item="4"] .bubble textarea')), true, 'cursor in the bubble');
+  assert(/reason/i.test(await page.textContent('[data-item="4"] .bubble')), 'asks for the reason');
+  await new Promise((r) => setTimeout(r, 300));
+  eq(fake.issues.get(4).comments.length, 0, 'nothing written');
+  eq(JSON.stringify(await items(page, 'waiting')).includes('4'), true, 'row 4 still waits');
+  await page.keyboard.type('Not clear.');
+  await page.click('[data-item="4"] > summary button[data-act="send-back"]');
+  await until(() => fake.issues.get(4).labels.includes('se:sent-back'), 5000, 'sent back');
+  assert(fake.issues.get(4).comments[0].body.includes('Not clear.'), 'the reason in the comment');
+  await until(async () => !(await items(page, 'waiting')).includes(4), 3000, 'row removed from waiting');
+});
+
+test('T61 an open item: the design input and the design output are each one fold group (CP1.5)', async (b, fake) => {
+  seedStates(fake);
+  const { page } = await open(b, fake);
+  await ready(page);
+  await openItem(page, 4);
+  const gi = '[data-item="4"] .ticket > details.group[data-group="input"]';
+  eq(await page.$eval(gi, (d) => d.open), true, 'input group open on a design input');
+  eq((await page.textContent(gi + ' > summary')).trim(), 'Design input', 'its name');
+  assert(await page.$(gi + ' details.fold[data-section="Bottom line"]') || await page.$(gi + ' [data-section="Bottom line"]'), 'its sections inside it');
+  await page.click(gi + ' > summary');
+  eq(await page.$eval(gi, (d) => d.open), false, 'a click folds the input group');
+  assert(!(await page.isVisible('[data-item="4"] .ticket >> text=What you get')), 'its text hides');
+  await openItem(page, 7);
+  const go = '[data-item="7"] .ticket > details.group[data-group="output"]';
+  const gi7 = '[data-item="7"] .ticket > details.group[data-group="input"]';
+  eq(await page.$eval(go, (d) => d.open), true, 'output group open');
+  eq(await page.$eval(gi7, (d) => d.open), false, 'input group folded on a design output');
+  eq((await page.textContent(go + ' > summary')).trim(), 'Design output', 'output group name');
+  assert(await page.$(go + ' details.fold[data-section="Details"]'), 'output sections fold inside it');
+  await page.click(go + ' > summary');
+  eq(await page.$eval(go, (d) => d.open), false, 'a click folds the output group');
+  await page.focus(gi7 + ' > summary');
+  await page.keyboard.press('Enter');
+  eq(await page.$eval(gi7, (d) => d.open), true, 'Enter opens the input group');
+});
+
+// ---------- CP1.6: folded groups and one status light ----------
+test('T62 every heading of the queues folds and opens on a click: Parked, Design inputs, Design outputs (CP1.6)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 9, title: 'Parked one', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
+  const { page } = await open(b, fake);
+  await ready(page);
+  const heads = [['waiting', 'input', 'Design inputs: bless the plan', 4], ['waiting', 'output', 'Design outputs: accept the result', 7], ['waiting', 'parked', 'Parked', 9], ['buffer', 'ready', 'Ready to design', 1]];
+  for (const [q, pt, name, n] of heads) {
+    const g = '[data-queue="' + q + '"] details.part[data-part="' + pt + '"]';
+    assert(await page.$(g), name + ' is a fold group');
+    eq((await page.textContent(g + ' > summary.part-head')).trim(), name, name + ' heading');
+    eq(await page.$eval(g, (d) => d.open), true, name + ' open at the start');
+    await page.click(g + ' > summary');
+    eq(await page.$eval(g, (d) => d.open), false, name + ': a click folds it');
+    assert(!(await page.isVisible('[data-item="' + n + '"]')), name + ': its rows hide');
+  }
+  // A poll keeps a folded group folded; the fold is not stored.
+  const p0 = await polls(page);
+  await until(async () => (await polls(page)) >= p0 + 2, 3000, 'two polls');
+  eq(await page.$eval('details.part[data-part="parked"]', (d) => d.open), false, 'a poll keeps the group folded');
+  const g = '[data-queue="waiting"] details.part[data-part="input"]';
+  await page.focus(g + ' > summary');
+  await page.keyboard.press('Enter');
+  eq(await page.$eval(g, (d) => d.open), true, 'Enter opens a group');
+  assert(await page.isVisible('[data-item="4"]'), 'its rows show again');
+  // The Plan: each repository heading folds too.
+  await page.click('#tabs [data-tab="plan"]');
+  const pg = '#plan details.plan-repo[data-plan-repo="acme/proj"]';
+  assert(await page.$(pg), 'plan group is a fold');
+  eq(await page.$eval(pg, (d) => d.open), true, 'plan group open');
+  await page.click(pg + ' > summary');
+  eq(await page.$eval(pg, (d) => d.open), false, 'a click folds the plan group');
+});
+
+test('T63 no "SE cockpit" status bar: one status light per repository and chapter, no second one (CP1.6)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ repo: 'acme/obs', number: 1, title: 'OB1', labels: ['se:package', 'se:iter-5'] });
+  const { page, ctx } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
+  await ready(page);
+  eq(await page.$('#status'), null, 'no round mark for the whole page');
+  eq(await page.$('header h1'), null, 'no "SE cockpit" title in the bar');
+  assert(!(await page.textContent('header')).includes('SE cockpit'), 'the bar does not say SE cockpit');
+  await until(async () => JSON.stringify(await page.$$eval('header [data-state]', (cs) => cs.map((c) => c.dataset.repo))) === '["acme/proj","acme/obs"]', 3000, 'one light per repository, no other');
+  eq(await page.$$eval('header .conn', (cs) => cs.every((c) => c.dataset.state === 'ok')), true, 'all green');
+  // The state of the connection shows in the lights: offline turns each light yellow.
+  await ctx.route(fake.url + '/**', (r) => r.abort('internetdisconnected'));
+  await until(async () => JSON.stringify(await page.$$eval('header .conn', (cs) => cs.map((c) => c.dataset.state))) === '["warn","warn"]', 5000, 'lights yellow when offline');
+  await ctx.unroute(fake.url + '/**');
+  await until(async () => JSON.stringify(await page.$$eval('header .conn', (cs) => cs.map((c) => c.dataset.state))) === '["ok","ok"]', 5000, 'lights green again');
+  // One repository: its light names the chapter (the iteration).
+  const one = await open(b, fake);
+  await ready(one.page);
+  assert((await one.page.textContent('header .conn')).includes('acme/proj · iteration'), 'the light names repository and chapter');
 });
 
 (async () => {

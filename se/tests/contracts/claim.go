@@ -148,7 +148,7 @@ func Unknown(cs []Case, c Claims) []string {
 	return out
 }
 
-// Hub is the package of the real hub; a contract test uses the fake hub (se/internal/hub/fakehub).
+// Hub is the package of the real hub; a contract test uses the fake hub (se/internal/testkit/fakehub).
 const Hub = "se/internal/hub"
 
 // Elements gives the Go package of each instance of the wiring that has one: se/internal/<instance>.

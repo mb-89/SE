@@ -111,3 +111,15 @@ None: the person blessed the design input with no change text.
 - **Work:** 30 minutes: tests, the rename, contracts, the package file.
 - **Overhead:** 15 minutes: reading the brief and the records, installing cue and gopls, merging, running the suite.
 - **Lost:** 5 minutes: a sed rule renamed fields `x.git.` too, which I had to revert.
+
+## Port to night
+
+- The rename is done again on night's code: every import of `se/internal/io/git`, every `IO.Git` and every `Git:`
+  field of the doors now say `vcs` and `VCS`. That includes files night added after this package, such as
+  `app/release.go`, `app/work.go` and `settings/components.go`.
+- Night's door table `boundary.DoorOutside` (B5) follows: the door `vcs` leads to `vcs`; the doors `forge` and
+  `releases` lead to `forge`. Its test uses the new names.
+- `se/internal/msg/contracts.cue` is a copy of `ch6/i2/contracts/contracts.cue` (MSG1.4). It is copied again. The
+  generated Go types do not change. The `contracts.json` copies stay deleted, as on night.
+- `TestOutsideThingsNamedByRole` reads the ports through night's `hub.Embedded()`, which now also gives an error.
+- The paths of VC1.1, VC1.2, VC3.1 and VC3.2 in `ch6/i2/packages.yaml` name `io/vcs` and `io/forge` again.

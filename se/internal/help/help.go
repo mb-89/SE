@@ -182,14 +182,12 @@ func Answer(es []Entry, question string) *msg.Answer {
 		}
 	}
 	if lines := append(inTopic, inText...); len(lines) > 0 {
-		return &msg.Answer{Stamp: stamp(), Lines: lines,
+		return &msg.Answer{Lines: lines,
 			Text: fmt.Sprintf("no exact help entry for %q; %d entries match", q, len(lines))}
 	}
-	return &msg.Answer{Stamp: stamp(),
+	return &msg.Answer{
 		Text: fmt.Sprintf("no help entry for %q; se help lists the commands, se help <word> searches the entries", q)}
 }
-
-func stamp() msg.Stamp { return msg.Stamp{Type: "answer", V: msg.Version("answer")} }
 
 func matching(es []Entry, ok func(Entry) bool) []Entry {
 	var out []Entry
@@ -207,7 +205,7 @@ func one(es []Entry) *msg.Answer {
 	for _, e := range es {
 		paras = append(paras, e.Text+way(e))
 	}
-	return &msg.Answer{Stamp: stamp(), Text: strings.Join(paras, "\n\n"), Link: "se help " + es[0].Topic}
+	return &msg.Answer{Text: strings.Join(paras, "\n\n"), Link: "se help " + es[0].Topic}
 }
 
 // way says how to reach what an entry describes: the command in its places, the value of a key, the entries it sees.
@@ -259,7 +257,7 @@ func general(es []Entry) *msg.Answer {
 			lines = append(lines, e.Topic+": "+p)
 		}
 	}
-	return &msg.Answer{Stamp: stamp(), Lines: lines,
+	return &msg.Answer{Lines: lines,
 		Text: "se help <words> searches the help of every command, setting, guard, term and topic; in a session, " +
 			"/se:help <question>. Help names the command that does what you ask, and runs nothing. The commands:"}
 }

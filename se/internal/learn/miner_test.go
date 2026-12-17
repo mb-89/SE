@@ -103,7 +103,7 @@ func TestRetroReport(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	asked := out.String()
-	if !strings.HasPrefix(asked, "retro 1: most time: no step logged; ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
+	if !strings.HasPrefix(asked, "retro 1: most time: no step measured; ") || !strings.Contains(asked, ", 2 tool proposals, 0 rules to switch off; accept each?\n") ||
 		!strings.Contains(asked, "proposal: go vet ./... -> git status -> Read (3 times). Accept? [y/N]") ||
 		strings.Count(asked, "[y/N]") != 2 {
 		t.Fatalf("asked %q", asked)

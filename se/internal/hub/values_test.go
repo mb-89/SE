@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
 // The value suite of HUB1.5: values live in one bucket per workspace in the hub's memory. It runs on the fake
@@ -50,19 +51,23 @@ func bucketOf(t *testing.T, b *Bus) Bucket {
 // otherDefaults gives the embedded contracts with another default of work/state.
 func otherDefaults(t *testing.T) Contracts {
 	t.Helper()
-	c := Embedded()
-	old := []byte(`"Q": "?"`)
-	if !bytes.Contains(c.Names, old) {
-		t.Fatalf("contracts.json has no %s in the default of work/state", old)
+	c := embedded(t)
+	old := `values: {Q: "?", N: "?"`
+	if !strings.Contains(msg.ContractsCUE, old) {
+		t.Fatalf("contracts.cue has no %s in the default of work/state", old)
 	}
-	c.Names = bytes.Replace(c.Names, old, []byte(`"Q": "!"`), 1)
+	ck, err := contract.Compile(strings.Replace(msg.ContractsCUE, old, `values: {Q: 0, N: "?"`, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Checker = ck
 	return c
 }
 
 func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	t.Run("a value outlives its writer", func(t *testing.T) {
 		x := newMachine(t)
-		writer := openOn(t, x, "ws-one", Embedded())
+		writer := openOn(t, x, "ws-one", embedded(t))
 		if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
 			t.Fatal(err)
 		}
@@ -70,18 +75,18 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err == nil {
 			t.Error("a closed bus writes")
 		}
-		reader := openOn(t, x, "ws-one", Embedded())
+		reader := openOn(t, x, "ws-one", embedded(t))
 		v, err := portOf(t, reader, "agent").Read("work/state")
 		if err != nil || !v.Provided || len(v.Messages) != 1 {
 			t.Fatalf("after the writer closed: %+v %v; want the written value, provided", v, err)
 		}
-		if s := v.Messages[0].Stamped(); s.Source != "work" || s.At == "" {
+		if s := msg.StampOf(v.Messages[0]); s.Source != "work" || s.At == "" {
 			t.Errorf("the value keeps its writer's stamp: %+v", s)
 		}
 	})
 	t.Run("a read without a writer gives the default from the bucket", func(t *testing.T) {
 		x := newMachine(t)
-		b := openOn(t, x, "ws-one", Embedded())
+		b := openOn(t, x, "ws-one", embedded(t))
 		raw, _, err := bucketOf(t, b).Get("work/state")
 		if err != nil || !bytes.HasPrefix(raw, []byte(`{"default":`)) {
 			t.Fatalf("the seed entry of work/state: %s %v", raw, err)
@@ -89,7 +94,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("a watch sees each write once", func(t *testing.T) {
 		x := newMachine(t)
-		b := openOn(t, x, "ws-one", Embedded())
+		b := openOn(t, x, "ws-one", embedded(t))
 		work := portOf(t, b, "work")
 		before := one(t, "state/se-status.yaml").(*msg.State)
 		before.Values["W"] = 0
@@ -121,8 +126,8 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) >= 2 }); err != nil {
 			t.Fatalf("the watcher got %v, want [1 2]", got)
 		}
-		openOn(t, x, "ws-one", Embedded()) // a second open seeds nothing
-		time.Sleep(20 * time.Millisecond)  // a third delivery would come now on the real hub
+		openOn(t, x, "ws-one", embedded(t)) // a second open seeds nothing
+		time.Sleep(20 * time.Millisecond)   // a third delivery would come now on the real hub
 		mu.Lock()
 		defer mu.Unlock()
 		if !slices.Equal(got, []float64{1, 2}) {
@@ -131,7 +136,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("the bus seeds the bucket once", func(t *testing.T) {
 		x := newMachine(t)
-		b := openOn(t, x, "ws-one", Embedded())
+		b := openOn(t, x, "ws-one", embedded(t))
 		bk := bucketOf(t, b)
 		keys, err := bk.Keys()
 		if err != nil {
@@ -151,7 +156,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		_, rev, _ := bk.Get("work/state")
 		_, seedRev, _ := bk.Get(seedKey)
-		openOn(t, x, "ws-one", Embedded())
+		openOn(t, x, "ws-one", embedded(t))
 		_, rev2, _ := bk.Get("work/state")
 		_, seedRev2, _ := bk.Get(seedKey)
 		if rev2 != rev || seedRev2 != seedRev {
@@ -160,7 +165,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("a changed contract resets the values", func(t *testing.T) {
 		x := newMachine(t)
-		b := openOn(t, x, "ws-one", Embedded())
+		b := openOn(t, x, "ws-one", embedded(t))
 		if err := portOf(t, b, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +174,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		newer := openOn(t, x, "ws-one", otherDefaults(t))
 		v, err := portOf(t, newer, "agent").Read("work/state")
-		if err != nil || v.Provided || len(v.Messages) != 1 || v.Messages[0].(*msg.State).Values["Q"] != "!" {
+		if err != nil || v.Provided || len(v.Messages) != 1 || v.Messages[0].(*msg.State).Values["Q"] != 0.0 {
 			t.Fatalf("work/state after a contract change: %+v %v; want the new default, not provided", v, err)
 		}
 		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, ErrNoKey) {
@@ -178,8 +183,8 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("workspaces keep their own values", func(t *testing.T) {
 		x := newMachine(t)
-		one_ := openOn(t, x, "ws-one", Embedded())
-		two := openOn(t, x, "ws-two", Embedded())
+		one_ := openOn(t, x, "ws-one", embedded(t))
+		two := openOn(t, x, "ws-two", embedded(t))
 		if err := portOf(t, one_, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +198,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 func restartSuite(t *testing.T, newMachine func(t *testing.T) machine, dir func(x machine) string) {
 	t.Run("a stopped hub starts at the defaults", func(t *testing.T) {
 		x := newMachine(t)
-		b := openOn(t, x, "ws-one", Embedded())
+		b := openOn(t, x, "ws-one", embedded(t))
 		s := one(t, "state/se-status.yaml").(*msg.State)
 		s.Values["mark"] = "kept-only-in-memory-41"
 		if err := portOf(t, b, "work").Write("work/state", s); err != nil {
@@ -207,7 +212,7 @@ func restartSuite(t *testing.T, newMachine func(t *testing.T) machine, dir func(
 		}); err != nil {
 			t.Fatal("the killed hub still answers")
 		}
-		again := openOn(t, x, "ws-one", Embedded())
+		again := openOn(t, x, "ws-one", embedded(t))
 		if v, err := portOf(t, again, "agent").Read("work/state"); err != nil || v.Provided {
 			t.Errorf("after a hub restart: %+v %v; want the default, not provided", v, err)
 		}
@@ -244,7 +249,7 @@ func TestValuesFake(t *testing.T) {
 
 func TestValuesStatic(t *testing.T) {
 	valueSuite(t, func(t *testing.T) machine {
-		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic()}
+		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic(clock.Real{})}
 	})
 }
 
