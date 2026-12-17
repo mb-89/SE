@@ -6,177 +6,208 @@ kind: audit
 serves: [DEC-U88]
 in: []
 where: [ch7/i2/packages/MOD1.md, se/internal/module/testdata/echo/]
-estimate_min: 75
+estimate_min: 90
 ---
 # MOD1 Modules bring everything
 
-Outcome: an agent adds a new module to SE by writing one folder, and SE takes it in from that folder alone,
-with no change to the hub, the core or any shared file.
+Outcome: an agent adds a new module to SE by writing one folder and one line under `components` in `se.yaml`.
+SE then takes the module in, with no change to the core or to any shared file.
 
-Bottom line: the search finds 14 places that break DEC-U88, grouped into 11 move cards (MOD1.1 to MOD1.11).
-One new file per module, `module.yaml`, takes every part the shared files hold today. A resolver replaces
-`wiring.yaml`: each module declares the standard names it reads, writes, answers and calls, and the hub binds them
-from a table at start. The table also removes HUB1.6's 50 ms lookup per name. The test module `echo` (MOD1.12)
-is the acceptance test of the whole group.
+Bottom line: the core is four parts: the hub, the configuration, the catalog and the resolver. Everything else is
+an optional module. The search finds 17 places that break DEC-U88; 14 move cards fix them (MOD1.1 to MOD1.14).
+Each module declares its ports in its own `module.yaml`. Each port has a local name and a default standard name
+from the catalog. The resolver checks the whole wiring before it starts anything. A `reload` action applies a
+changed `se.yaml` only when the new wiring passes the check. The `echo` test module (MOD1.15) is the acceptance
+test of the group.
 
 ## For the person
 
-1. **The list.** 14 places break the rule; each has one move card (section "The places"). You bless the list. The
-   largest move is the command line: `se` imports each module's Go package today (MOD1.8, 240 min).
-2. **No wiring file.** Each module names the standard names it reads, writes, answers and calls in its own
-   `module.yaml`. The hub builds the binding table at start from these declarations. Rejected: local port names
-   plus a default name per port. That gives two names per port, and no module needs to attach elsewhere today.
-3. **Fast registration.** The hub decides who answers each name from the table, before any module starts. A
-   module's endpoint is checked by one map lookup. HUB1.6's `$SRV.INFO` gather (up to 50 ms per name) goes.
-4. **`se.yaml` changes little.** Its `components:` list (ST1.6) already names the modules a project takes in. It
-   becomes the only list: the hub routes a workspace only to the modules its `se.yaml` names. No new section.
-5. **Where it does not work.** A project cannot choose between two modules that write one name, except by taking
-   in only one. Two copies of one module under different names are not possible. Both have no case today.
-6. **Core and modules.** I propose the core is: the hub, the doors, the registry, the command line, the agent
-   binding, the settings resolver and the installer. Everything else is a module, Log and Items included. A core
-   call to a missing module gets "no module answers <name>" and goes on. Please confirm or move parts.
+1. **Answer to your note:** all 12 points are in this rework (section "Changes at send-back"). One point needed my
+   reading. "The resolver takes in the one installed module that writes a needed name" (point 6) and "components
+   is the only list" (point 5) together mean this: the candidates are only the modules under `components`. A
+   needed name with no writer among them is an error that names the modules that could write it. The resolver
+   never adds a module that the list does not name.
+2. **Answer to AB1.5's open point** (→ mb-89/SE#2670): no, `se/cmd/se/door.go` is not allowed. The hook door and
+   the agent binding are optional modules now, so a core program must not name them. The hook door becomes its own
+   module program, which the resolver starts from `components` (MOD1.12). Cost: about one more hop of 0.1 ms per
+   hook call. Rejected: an import list in `se` main, which is a shared file that lists modules.
+3. **Ports have two names.** A port has a local name in its module and a default standard name. The local name is
+   needed because `se.yaml` must say which port an override or a direct link changes.
+4. **`se.yaml` per module.** Each entry under `components` holds the version, the config values (`config:`) and the
+   port changes (`connect:`). Today's top-level settings keys move under their module. Rejected: flat keys, because
+   they do not say which module a key belongs to.
+5. **Fast.** The resolver works from the declarations, before any module starts: one map lookup per name and no
+   network lookup. HUB1.6's gather of up to 50 ms per name goes (→ mb-89/SE#2651).
+6. **Risk.** MOD1.9 (the command line becomes a module program, 240 min) and MOD1.11 (installer outside, 180 min)
+   are the largest moves. They touch every story command and the install.
+
+## Changes at send-back
+
+| # | The person's point | What changed here |
+|---|---|---|
+| 1 | One catalog of names and types in the core | `contracts.cue` becomes the catalog (D1). The rejected per-module contract fragments are gone. A new name or type is a core change. |
+| 2 | Core: hub, configuration, catalog, resolver | D2. The command line, MCP, hook, page and language-server doors and the agent binding are optional modules. |
+| 3 | Registry merges into the resolver | D3; card MOD1.3. The command line module reads the commands from the resolver's value. |
+| 4 | Installer outside, a separate script | Card MOD1.11. |
+| 5 | `components` is the only module list | D4. |
+| 6 | Dependencies on names | D5. |
+| 7 | Two writers: an error | D6, error `resolve.writer.two`. |
+| 8 | Overrides in `se.yaml`, language-server completion | D7, D8; card MOD1.14 (→ mb-89/SE#2542). |
+| 9 | Direct links by module name, with an info finding | D9. |
+| 10 | Check first, then act | D10. |
+| 11 | Reload is an action | D11, the action `reload`. |
+| 12 | Units: not now | D12. |
 
 ## Decisions
 
 | ID | Decision | Reason | Rejected |
 |---|---|---|---|
-| D1 | One file per module, `module.yaml` (format `module/1`), in the module's folder. It holds the manifest of today (commands, parameters, guards, help) and adds names, owned paths, formats, rules, hooks and the contract fragment's file name. | One place to read a module. The manifest format (MF1.1) is the start, so the loader and its refusals stay. | One file per part (`ports.yaml`, `rules.yaml`, ...) in the module folder: five files to find again, against the person's "not 5 places". |
-| D2 | A module declares standard names, not local ports: `reads`, `writes`, `answers`, `calls`. | Today every port in `wiring.yaml` binds to exactly one standard name, so the local name adds nothing. | quackitect's local names with a wiring file (`src/q/wiring.go`): it keeps the shared file the rule removes. Local names with a default name per port (the person's first form): two names per port and no use for the second. |
-| D3 | A name family: `findings/*`. A writer writes `findings/<its module>`; a reader reads the family and gets every member present. | Today `agent`, `pages` and `work` read a list of four names, one per writer module. That list names modules. | One name with many writers: breaks "a value has one writer" (DEC-U16). |
-| D4 | A read is required or optional. A core part's reads and calls are always optional: a missing writer reads as the contract's default ("?"), a missing responder gives a refusal at once. | DEC-U88: the core never relies on a module being present. quackitect's `BuiltIn` mark is the same idea for an unwired in-port. | Refuse the hub start when a name has no writer: one missing module would stop every project. |
-| D5 | The resolver runs in the hub per workspace: at register, and again when the workspace's `se.yaml` components change. It is a pure function from declarations to a table. | Different workspaces on one hub take in different modules. A pure function is tested in memory. | One resolve per hub: projects would share one module set. |
-| D6 | The resolver refuses, with cause, expectation and remedy: two writers of one name, two responders of one request, a required read or call with no module, a declared name that no contract defines, a type mismatch. Only the modules concerned do not start; the others run. | The rules of today's wiring check (MSG1 D1), now per module. | Refuse the whole workspace: one bad module would stop all work. |
-| D7 | The installer copies each module's `module.yaml` and contract fragment into the install record (`components/<name>/`). The hub and the registry read declarations from there. | The hub knows every declaration before any module process starts, with no handshake. | Read declarations from each module's hello: the table exists only after every module started, and routing waits for it. |
-| D8 | A module's hello names must equal its declaration (the check `supervise.go` does today against the record's `names`). | The table and the running module cannot drift. | No check: a module could serve an undeclared name. |
-| D9 | One request responder is enforced by NATS permissions: in a workspace account, only the hub's user may subscribe to request subjects. | It refuses a second responder in another process with no lookup. HUB1.6's card test still holds. | `$SRV.INFO` lookup before each `Answer` (HUB1.6 M4): up to 50 ms per name. |
-| D10 | Contracts split: the core `contracts.cue` keeps the 15 message types and the names the core writes or answers. Each module brings `contracts.cue` in its folder, same CUE package `msg`. The hub unifies them once at start. | A module's request is a module's part. CUE unifies files of one package with no code. | Keep one shared file: every new request changes a shared file. |
-| D11 | A standard name is a shared word, not a module name. `vc/read`, `items/get`, `log/append`, `benchmark/run` name a role or a topic: fine. Names that list writers (`findings/checks` read beside `findings/items`) are not. | The issue asked this. Only D3's case reads like a list of modules. | Rename every name to a neutral word: much churn, no gain. |
+| D1 | The catalog is today's `contracts.cue`, in the core. Each name holds its meaning (`does`) and its message type. A module's examples (`given`, `when`, `writes`) and the story `commands` move to the module that answers or writes the name. | Point 1. The examples tell how one module behaves, so they are the module's part. | Keep the examples in the catalog: the catalog would change with each module. |
+| D2 | The core is the hub, the configuration (`se.yaml`, module defaults, overrides), the catalog and the resolver. They are one program, `se-hub`. | Point 2. One program keeps the core's start fast. | The core as four programs: three more processes and no gain. |
+| D3 | The resolver reads each module's `module.yaml`. It writes the merged result as the value `registry/manifests`. The registry package goes. | Point 3. | Keep the registry as its own part: two parts would read the same files. |
+| D4 | Only the modules under `components` in `se.yaml` are candidates. An installed module that the list does not name is never started for the project. | Point 5. | Add an installed writer by itself: a second, hidden list. |
+| D5 | A module declares the names it needs (its inputs and calls). It names no other module. Each needed name must have exactly one writer, or one responder, among the candidates. A port can be `optional: true`, and then no writer is fine. | Point 6. Optional ports keep "the core never relies on a module" for the doors (DEC-U88). | Dependencies on module names: the same coupling the rule removes. |
+| D6 | Two candidates that write one name: the resolver stops with `resolve.writer.two` and loads nothing. The error names both modules and the name. Its remedy: remove one from `components`, or move one with `connect:`. | Point 7; error shape of ER1 (→ mb-89/SE#2719). | Let the project choose a winner: the person said no. |
+| D7 | `se.yaml` shape: `components: {<module>: {version, optional, dev, config: {<key>: <value>}, connect: {<port>: <standard name or link>}}}`. `config` overrides the module's defaults. `connect` overrides the standard name of one port. | Point 8. The module entry is the one place for everything about that module in the project. | Flat settings keys (today): they do not name the module. A separate `wiring:` section: a wiring file inside `se.yaml`. |
+| D8 | The language server completes `connect:` values with the catalog's names whose type matches the port's type, and with `<module>.<port>` links of that type. | Point 8. | Complete every name: most would fail the type check. |
+| D9 | A direct link is `<module>.<port>` in `connect:`. The resolver finds the module by name among the candidates, or stops with `resolve.link.unknown`. Each direct link gives the info finding `resolve.link.direct`: "prefer a standard name". | Point 9. | Links to modules outside `components`: breaks D4. |
+| D10 | The resolver has two steps. `check` is a pure function from `se.yaml`, the catalog and the declarations to a plan or a list of errors. `apply` starts the plan. At start, an error loads no module and shows every error. | Point 10. A pure check runs in memory in tests. | Start module by module and stop at the first error: a half-started system. |
+| D11 | The action `reload` (catalog request `system/reload`, answered by the resolver) reads `se.yaml` again and runs `check`. On success it stops the old system and applies the new plan. On failure the running system stays, and the answer carries the errors. A change of `se.yaml` alone does nothing. | Point 11. The command line module offers `se reload`, the agent module offers the tool. | Watch `se.yaml`: a half-typed file would restart the system. |
+| D12 | A connection is checked by the message type only. | Point 12. | Units: not now. |
+| D13 | A family name: the catalog defines `findings/*` with type `finding`. Each writer writes `findings/<its module>`. A reader of the family gets every member that is present. | Today three readers list four writer names. The family keeps "one writer per name" and names no module in a reader. | One name with four writers: breaks D6. |
+| D14 | A module's `module.yaml` (format `module/1`) holds its commands, parameters with defaults, guard rules, help, error IDs, owned paths with formats, hook duties, outside things, and its ports (`<local>: {dir, type, name, optional}`). | One file to read per module. `manifest/1` (MF1.1) is the start, so its loader and refusals stay. | One file per part: five places again. |
+| D15 | Access: in a workspace account only the hub's user subscribes to request subjects. A second responder in another process cannot attach. | No lookup per name, and HUB1.6's card test still holds. | HUB1.6 M4, a `$SRV.INFO` lookup before each answer: up to 50 ms per name. |
 
-## The wiring: solution and cost
+## The wiring: how it works and its cost
 
-**How it works.** At register, the hub reads the workspace's `se.yaml` components and the core parts. For each, it
-takes the declaration from the install record (D7). It builds two maps: name to writer or responder, and name to
-readers or callers. It applies D6's checks. It sets the account permissions (D9). Then routing reads the maps.
+**Check.** The resolver reads `se.yaml`, takes the `components` entries and reads each module's `module.yaml` from
+its install folder. For each port it takes the standard name: the `connect:` value if one is set, else the default.
+It builds two maps: name to writer or responder, and name to readers or callers. Then it checks every rule of D5,
+D6 and D9, and that each port's type matches the catalog's type for its name. It collects every error and does not
+stop at the first.
 
-**Cost.** About 20 modules with about 20 names each give 400 entries. Building the maps is a few thousand map
-operations: well under 1 ms. The CUE unify of the fragments (D10) is the largest part. I guess 20 to 50 ms once per
-hub start, not per workspace and not per name. The binding check at `Answer` is one map lookup. This replaces up to
-50 ms per name in HUB1.6.
+**Apply.** It starts the modules of the plan, sets the account access (D15) and writes `registry/manifests`.
 
-**What changes in `se.yaml`.** Nothing in its form. `components:` (ST1.6) already lists each module with its pin,
-`optional` and `dev`. Two meanings change:
+**Cost.** About 25 modules with about 20 ports each give 500 entries. The maps and checks are a few thousand map
+operations: well under 1 ms. The catalog is compiled once per hub start; I guess 20 to 50 ms. Each `Answer` does
+one map lookup. This replaces up to 50 ms per name in HUB1.6.
 
-- It is the full list. A module that is installed but not named is not routed for this workspace.
-- `optional: true` now also means: a missing optional module gives no finding. A missing required module gives one.
-
-The core parts are never in the list. `se new` writes the list from the project template (DEC-U65), not from core
-code.
+**What changes in `se.yaml`.** Each module entry grows `config:` and `connect:`. Top-level settings keys move under
+their module (MOD1.13). The core's own settings stay top level.
 
 **Where it does not work.**
 
-- Two modules that write one name: the project takes in one. No per-project choice of writer exists.
-- Two instances of one module with different names (for example two version-control modules for two remotes): not
-  possible without local port names. No case today.
-- A module that must attach to a name other than its default changes its own `module.yaml`. The project cannot
-  override it. An override in `se.yaml` would bring back a wiring file under another name.
-- Message types stay shared: a module cannot bring a new message type, only names over the 15 types. A new type is
-  a core change (a contract change, DEC-U75).
+- Two modules that write one name cannot both be candidates unless one is moved with `connect:`.
+- Two copies of one module, for example one version-control module per remote: `components` holds each module
+  once. No case today.
+- A module cannot bring a new name or message type. Both are core changes (point 1).
+- A direct link skips the catalog's meaning: the type still has to match, but nothing says that the two ports mean
+  the same thing. The info finding is the only guard.
 
 ## The places
 
-Each row is one place found by the search. "Card" is the move card in the next section.
+Each row is one place found by the search, on the merged night branch. "Card" is the move card below.
 
 | # | Place | What it holds | Generic mechanism | Card |
 |---|---|---|---|---|
-| P1 | `se/internal/hub/contracts/wiring.yaml`, its copy `ch6/i2/contracts/wiring.yaml`; read by `hub/route.go` (`Embedded`, `Port`), `hub/fakehub`, `tests/contracts/gen.go` | The 16 instances and every binding of a port to a name. | Declarations in `module.yaml` (D2), resolver (D5, D6). | MOD1.2 |
-| P2 | `se/internal/hub/contracts/ports.yaml`, its copy in `ch6/i2/contracts/` | The ports, `io` and `proof` of every instance; the `outside` table with `readers: [process]`. | `reads`/`writes`/`answers`/`calls`, `io` and `proof` in `module.yaml`. Each door declares its outside thing. | MOD1.2 |
-| P3 | `se/internal/registry/manifests/*.yaml` (7 files), embedded by `registry/manifest.go` (`Builtin`); the hint in `app.go` and `app/mcp.go` names that folder | Each module's commands, parameters, guards, help. | `module.yaml` in the module folder (D1); the registry reads the install record (D7). | MOD1.3 |
-| P4 | `ch6/i2/contracts/contracts.cue` and its copy `se/internal/msg/contracts.cue` | Every module's names, examples and the `commands` each story reaches. | Core file plus a fragment per module (D10). | MOD1.4 |
-| P5 | `findings/checks`, `findings/items`, `findings/process`, `findings/install`, read as a list by `agent`, `pages`, `work` | Readers that list each writer module. | Family `findings/*` (D3). | MOD1.4 |
-| P6 | `se/process/guards/` (`programs.yaml`) | Shared block lists in `blocklist/2`. PS3.1's send-back moves them. | `rules:` in `module.yaml` (or `rules/` in the module folder); the guard gathers from the install record. | MOD1.6 |
-| P7 | `se/internal/install/release/checks/{files,git,harness,programs}.yaml` and `checks/blocklist.go` `shellModules()` | The door block lists in one installer folder, and a Go list of their names. | Each door brings its rules; the guard reads every installed rules file. | MOD1.6 |
-| P8 | `se/internal/checks/formats.json` | The format of every module's stored files. | `owns: [{path, format, local}]` in `module.yaml`. | MOD1.5 |
-| P9 | `se/internal/io/files/files.go` `Default()`, `Local()`, `Installer`; `settings.Owner` | Which element owns each path; which paths are machine-local. | The same `owns:` entries; the files door gets the merged table from `registry/manifests`. | MOD1.5 |
-| P10 | `se/internal/items/item.go` `Owners()`, `remedy()`, `owner()` (`case "learn", "benchmark", "process"`, `case "pages"`) | Items names three writer modules, their paths and remedies. | Items checks the caller against the merged `owns:` table; the remedy comes from the owner's entry. | MOD1.5 |
-| P11 | `se/internal/agent/plugin/plugin.go` `Hooks()` (table H of AB1.1); `install/release/agents/se-prose-review.md` | Which program answers each hook duty; an agent file of the prose check. | `hooks:` in `module.yaml` (event, matcher, the name the duty calls); a module brings its agent files. The generator gathers both. | MOD1.7 |
-| P12 | `se/internal/app/app.go` `commands()`, `old.go`, `work.go`, `release.go`, `showcase.go`; imports of `checks`, `learn`, `land`, `state`, `testsel`, `guidance`, `install` | The command line calls module functions by name and compiles them in. | Every command comes from a manifest (RG1.2) and calls its request through the hub. | MOD1.8 |
-| P13 | Instance names in module code: `release.Instance = "checks"`, `app/work.go` `workInstance`, `learn/retro.go` `Port("learn")`, `hookclient`, `typed`, `mcp`, `cli/line.go` | Code that opens the port of a wiring instance, one of them another module's. | A module opens its port by its own `module.yaml` name, read from its embedded file. | MOD1.9 |
-| P14 | `se/internal/hub/route.go` `stamp`: `NameOf(m) == "log"`, `!= "settings"` | Two module rules (keep a read-back line's stamp; keep the origin of a settings message) inside the hub. | A field in the type's contract, for example `keeps: [source]`. The hub reads the field. | MOD1.10 |
+| P1 | `se/internal/hub/contracts/wiring.yaml`, its copy in `ch6/i2/contracts/`; read by `hub/route.go`, `hub/fakehub`, `tests/contracts/gen.go`, `tools/benchmark` | Every instance and every binding of a port to a name. | Ports in `module.yaml`, the resolver (D5 to D10). | MOD1.2 |
+| P2 | `se/internal/hub/contracts/ports.yaml`, its copy in `ch6/i2/contracts/` | The ports, `io` and `proof` of every instance; the `outside` table with `readers: [process]`. | Ports, outside things and proofs in `module.yaml` (D14). | MOD1.2 |
+| P3 | `se/internal/registry/` with `manifests/*.yaml` (9 files) embedded by `manifest.go` | Each module's commands, parameters, guards, help. | `module.yaml` in the module folder; the resolver reads it (D3). | MOD1.3 |
+| P4 | `ch6/i2/contracts/contracts.cue` and `se/internal/msg/contracts.cue` | The catalog, plus each module's examples and story commands. | The catalog stays core; the examples move to their modules (D1). | MOD1.4 |
+| P5 | `findings/checks`, `findings/items`, `findings/process`, `findings/install`, read as a list by `agent`, `pages`, `work` | Readers that list each writer module. | The family `findings/*` (D13). | MOD1.4 |
+| P6 | `se/process/guards/programs.yaml` | Shared block lists. | Guard rules in `module.yaml`; the guard module reads them from `registry/manifests`. | MOD1.6 |
+| P7 | `se/internal/install/release/checks/*.yaml` and `checks/blocklist.go` `shellModules()` | The door block lists in one installer folder and a Go list of their names. | Each door brings its rules. | MOD1.6 |
+| P8 | `se/internal/checks/formats.json` | The format of every module's stored files. | `owns:` in `module.yaml`. | MOD1.5 |
+| P9 | `se/internal/io/files/files.go` `Default()`, `Local()`, `Installer`; `settings.Owner` | Which element owns each path; which paths are machine-local. | The merged `owns:` entries. | MOD1.5 |
+| P10 | `se/internal/items/item.go` `Owners()`, `remedy()`, `owner()` | Items names learn, benchmark, process and pages, their paths and remedies. | Items checks the caller against the merged `owns:`. | MOD1.5 |
+| P11 | `se/internal/agent/plugin/plugin.go` `Hooks()` (table H); `install/release/agents/se-prose-review.md` | Which program answers each hook duty; the prose check's agent file. | Hook duties and agent files in the module that owns them. | MOD1.7 |
+| P12 | `se/internal/app/` (`commands()`, `old.go`, `work.go`, `release.go`, `showcase.go`) and `se/cmd/se/main.go` | The command line calls module functions and compiles them in; `se hub` lives in the same program. | The command line is a module program that calls requests; the core program is `se-hub` (D2). | MOD1.9 |
+| P13 | Instance names in code: `release.Instance = "checks"`, `app/work.go`, `learn/retro.go` `Port("learn")`, `hookclient`, `typed`, `mcp`, `cli/line.go` | Code that opens a wiring instance's port, once as another module. | A module opens its port by its own declared name. | MOD1.8 |
+| P14 | `se/internal/hub/route.go` `stamp`: `NameOf(m) == "log"`, `!= "settings"` | Two module rules in the hub. | A field of the type in the catalog, for example `keeps: [source]`. | MOD1.10 |
+| P15 | `se/internal/checks/boundary/imports.go` `DoorOutside()`, `NoDoor()`; `git.go` `GitDoors()` | The boundary check names every door and its outside things. | Each door declares its outside things in `module.yaml`; the check reads `registry/manifests`. | MOD1.5 |
+| P16 | `se/cmd/se/door.go` (AB1.5, not yet merged) | The `se` program names the local door and the agent's hook route. | The hook door as its own module program (D2, answer 2). | MOD1.12 |
+| P17 | `se/internal/install/`, `se/cmd/runme`, `hub/supervise.go` reading `components.json` | The installer is part of SE's code; the hub reads its record. | The installer is a script outside the system; the resolver reads only installed module folders. | MOD1.11 |
 
-Also in the plan, `ch6/i2/packages.yaml`:
+Also in the plan, `ch6/i2/packages.yaml`: the line `shared: [se/internal/registry/manifests/, se/process/guards/,
+se.yaml]`; the `where` of MF1.2, SH1.1 and PS3.4; MSG1.6's "wire them"; HUB1.4's text "elements inside the hub
+process". → new card: MOD1.1 (integrator).
 
-- Line `shared: [se/internal/registry/manifests/, se/process/guards/, se.yaml]` makes shared folders the registration
-  points.
-- `where` of MF1.2, SH1.1 and PS3.4 points into shared folders. MSG1.6 says "wire them" in `wiring.yaml`.
-- HUB1.4's card text still says the elements run inside the hub process (replaced by DEC-U46).
-
-These are the plan, not code; card MOD1.11 is for the integrator.
-
-Checked and fine: `cmd/se/main.go` builds the IO with every door (doors are not modules). `settings/components.go`
-reads the module list from `se.yaml` (that is the list the rule allows). `hub/supervise.go` starts what the install
-record names, with no module name in code. The cockpit frame (`pages/frame`) lists no module.
+Checked and fine: `settings/components.go` reads `components` from `se.yaml` (the list the rule allows). The cockpit
+frame (`pages/frame`) lists no module.
 
 ## Move cards
 
-| Card | Title | Do | Test | estimate_min |
-|---|---|---|---|---|
-| MOD1.1 | Module declaration file | Define `module/1` from `manifest/1` plus `reads`, `writes`, `answers`, `calls`, `io`, `proof`, `owns`, `rules`, `hooks`, `contracts`; load it with today's refusals. | Every field loads; an unknown field and a name in two lists are refused. | 120 |
-| MOD1.2 | Resolver replaces the wiring | Build the name table per workspace from the declarations of the `se.yaml` components and the core; enforce D6 and D9; delete `wiring.yaml`, `ports.yaml` and their copies. | Two writers, two responders and an unmet required read are refused; an optional read gets its default; registration does no network lookup. | 240 |
-| MOD1.3 | Manifests into module folders | Move each manifest to its module folder as `module.yaml`; the installer copies it into the install record; the registry reads it from there. | `registry/manifests/` is gone; `se help` and `se mcp` list the same commands as before. | 90 |
-| MOD1.4 | Contract fragments | Split `contracts.cue` into core and one fragment per module; make `findings/*` a family; the hub unifies once at start. | Every seeded bad message gives the same refusal as today; a reader of `findings/*` gets each present writer. | 180 |
-| MOD1.5 | Owned paths from the modules | Replace `formats.json`, `files.Default`, `files.Local` and `items.Owners` with the merged `owns:` entries. | Each path has the same owner, format and local flag as today; a writer outside its paths is refused with its own remedy. | 120 |
-| MOD1.6 | Rules from the module folders | Move the block lists of `se/process/guards/` and `install/release/checks/` into the module and door folders; delete `shellModules()`. Coordinate with PS3.1. | Each blocked command of today is still blocked; a module's new rule needs no file outside its folder. | 90 |
-| MOD1.7 | Hook duties from the modules | Build table H from the `hooks:` entries; each module brings its agent files. | `hooks.json` holds today's rows; a module's new hook duty appears with no change to `plugin.go`. | 90 |
-| MOD1.8 | Command line without module code | Route each command in `commands()` and `old.go` through its manifest and request; remove the module imports of `app`. | `go list -deps se/cmd/se` names no module package; every story command still answers. | 240 |
-| MOD1.9 | A module's own identity | Each module opens its port by its own declared name; release code stops using `checks`. | No module code names another module's instance. | 60 |
-| MOD1.10 | Type rules out of the hub | Move the `log` and `settings` stamp rules into a contract field. | A read-back log line keeps its stamp; `route.go` names no message type. | 30 |
-| MOD1.11 | Plan points into module folders | Integrator: remove `shared:`, fix `where` of MF1.2, SH1.1, PS3.4, MSG1.6 and HUB1.4's text. | `verify65.py` passes; no card's `where` is a shared folder. | 30 |
-| MOD1.12 | Test module | Add the `echo` module (section below) and the acceptance test. | See "Tests". | 90 |
+| Card | Title | Do | Test | estimate_min | Issue |
+|---|---|---|---|---|---|
+| MOD1.1 | Plan points into module folders | Integrator: remove `shared:`; fix `where` of MF1.2, SH1.1, PS3.4, MSG1.6 and HUB1.4's text. | `verify65.py` passes; no card's `where` is a shared folder. | 30 | → new card: Plan points into module folders |
+| MOD1.2 | Resolver replaces the wiring | Build `check` and `apply` (D5 to D10, D15); delete `wiring.yaml`, `ports.yaml` and their copies. | Two writers, an unknown link and a missing needed name each stop the start and load nothing; a direct link gives its info finding; no network lookup. | 240 | → new card: Resolver replaces the wiring; → mb-89/SE#2651 |
+| MOD1.3 | Registry into the resolver | Move each manifest to its module folder as `module.yaml` (D14); the resolver writes `registry/manifests`; delete `se/internal/registry/`. | `se help` lists the same commands as before; `registry/manifests/` is gone. | 120 | → new card: Registry into the resolver; → mb-89/SE#2449 |
+| MOD1.4 | Catalog only | Keep names and types in the catalog; move examples and story commands to their modules; add the family `findings/*`. A contract change (DEC-U75). | Every seeded bad message gives the same refusal as today; a reader of `findings/*` gets each writer present. | 150 | → new card: Catalog only; → mb-89/SE#2648 |
+| MOD1.5 | Owned paths and outside things from the modules | Replace `formats.json`, `files.Default`, `files.Local`, `items.Owners`, `DoorOutside`, `NoDoor`, `GitDoors` with `module.yaml` entries. | Each path keeps its owner, format and local flag; each door keeps its outside things. | 150 | → new card: Owned paths from the modules |
+| MOD1.6 | Guard rules from the modules | Move the block lists of `se/process/guards/` and `install/release/checks/` into their modules; delete `shellModules()`. | Each blocked command of today is still blocked. | 90 | → mb-89/SE#2437 (SH1.1); → new card: Guard rules from the modules |
+| MOD1.7 | Hook duties from the modules | Build table H from `hooks:` entries; each module brings its agent files. | `hooks.json` holds today's rows; a new duty needs no change to `plugin.go`. | 90 | → mb-89/SE#2544 |
+| MOD1.8 | A module's own name | Each module opens its port by its declared name; release code stops using `checks`. | No module code names another module's instance. | 60 | → new card: A module's own name |
+| MOD1.9 | Command line as a module | Split `se-hub` (core) from `se` (command line module); each command calls its request; remove the module imports of `app`. | `go list -deps` of `se-hub` names no module package; every story command still answers. | 240 | → mb-89/SE#2466 |
+| MOD1.10 | Type rules out of the hub | Move the `log` and `settings` stamp rules into a catalog field. | A read-back log line keeps its stamp; `route.go` names no type. | 30 | → new card: Type rules out of the hub |
+| MOD1.11 | Installer outside the system | Move `se/internal/install/` and `cmd/runme` to a separate script; the core reads only installed module folders. | A project starts from installed folders with no installer code in `se-hub`. | 180 | → mb-89/SE#2624 |
+| MOD1.12 | Hook door as a module | The hook door serves its loopback route in its own module program; delete `door.go`. | A hook call passes the guard with no part named in `se-hub`. | 90 | → mb-89/SE#2670 |
+| MOD1.13 | Module entries in `se.yaml` | Read `config:` and `connect:` under each component; move top-level module keys under their module. | `cfg get` gives each value from its new place; a key of a module that is not a candidate gives an error. | 120 | → mb-89/SE#2495 |
+| MOD1.14 | Completion of `connect:` | The language server offers catalog names and links whose type matches the port. | A `connect:` value of the wrong type is not offered. | 60 | → mb-89/SE#2542 |
+| MOD1.15 | Test module | Add the `echo` module and the acceptance test. | See "Tests". | 90 | → no issue: part of MOD1 |
 
-Order: MOD1.1 first; then MOD1.3, MOD1.4, MOD1.5, MOD1.6, MOD1.7 in any order; MOD1.2 after MOD1.4; MOD1.8 after
-RG1.2; MOD1.12 last. HUB1.6's send-back should wait for MOD1.2, which removes the gather.
+Order: MOD1.1 first; MOD1.3 and MOD1.4 before MOD1.2; MOD1.5, MOD1.6, MOD1.7, MOD1.8, MOD1.10 in any order;
+MOD1.9 and MOD1.12 after MOD1.2; MOD1.13 after MOD1.2; MOD1.15 last. HUB1.6's send-back waits for MOD1.2.
 
 ## The test module
 
-`echo` lives in `se/internal/module/testdata/echo/` and nothing outside it names it. It holds:
+`echo` lives in `se/internal/module/testdata/echo/`, and nothing outside it names it. `module.yaml` holds:
 
-- `module.yaml`:
-  - one command `echo` with places shell, session and tool, request `echo/say`;
-  - one parameter `echo.prefix` (text, default `>`);
-  - one guard rule: the command `echo --loud` is refused, with cause, expectation and remedy;
-  - `answers: [echo/say]`, `writes: [echo/last]`, `reads: [settings/effective]`, `calls: [log/append]` (optional);
-  - `owns: [{path: .se/echo/, format: echo/1, local: true}]`;
-  - one help topic `echo`.
-- `contracts.cue`: `echo/say` (request, answer) and `echo/last` (value of type `state`), with one example each.
-- `main.go`: the module program; it runs `module.Run` with its declared names.
+- the command `echo` (places shell, session, tool), which calls the port `say`;
+- the parameter `prefix` (text, default `>`);
+- one guard rule: `echo --loud` is refused, with ID, cause, expectation and remedy;
+- ports: `say` (answer, request type, default name `echo/say`), `last` (out, type `state`, default name
+  `echo/last`), `settings` (in, default `settings/effective`), `log` (call, default `log/append`, optional);
+- `owns: [{path: .se/echo/, format: echo/1, local: true}]`;
+- one help topic and one error ID `echo.loud`.
+
+The test catalog adds `echo/say` and `echo/last`, because a new name is a core change (D1).
 
 ## Interfaces
 
 | Way | Who calls | Through | Messages |
 |---|---|---|---|
-| Declaration | the installer, then the hub and the registry | file `module.yaml` and `contracts.cue` in the module folder, copied to `components/<name>/` of the install record | `module/1` fields of D1 |
-| Module list | the person or an agent | `se.yaml` `components:` (ST1.6) | `{<name>: {version, optional, dev}}` |
-| Resolve | the hub, at workspace register and on a `se.yaml` change | Go call in `se/internal/hub/` | in: declarations; out: the name table, or `msg.Refusal` per refused module (cause, expectation, remedy) |
-| Name table to readers | settings, help, the guard, the files door | value `registry/manifests` (existing) | `item` per module, now with `owns`, `rules`, `hooks` |
-| Start | the hub supervisor | `hub.hello` (existing) | `Hello{protocol, module, version, names, pid}`; names must equal the declaration |
+| Declaration | the resolver | file `module.yaml` in the installed module folder | `module/1` (D14) |
+| Project wiring | the person or an agent | `se.yaml`, `components.<module>.config` and `.connect` | `{version, optional, dev, config, connect}` |
+| Check at start | `se-hub` | Go call `resolve.Check(se.yaml, catalog, declarations)` | a plan, or errors `{id, description, remedy}` (ER1) |
+| Reload | the person (`se reload`), an agent (MCP tool), a page | catalog request `system/reload` | ask: `request` with no fields; answer: `answer` with the new plan's modules, or the errors |
+| Merged declarations | modules that need them (command line, guard, files, items, help) | value `registry/manifests` | one `item` per module |
+| Completion | the editor | language server, `connect:` values | catalog names and `<module>.<port>` links of the port's type |
 
 ## Tests
 
-- T1 `TestResolverRefusesTwoWriters`: two declarations write `echo/last`; the second module is refused, the first runs.
-- T2 `TestResolverOptionalRead`: no Log module; `echo` starts, `log/append` gets "no module answers".
-- T3 `TestResolverRequiredRead`: a module requires the name `x/y`, which no module writes; only that module is refused.
-- T4 `TestRegistrationNoLookup`: `Answer` on the real in-process hub sends no `$SRV.INFO` request.
-- T5 `TestFindingsFamily`: two writers of `findings/a` and `findings/b`; a reader of `findings/*` gets both.
-- T6 `TestEchoFromItsFolder` (acceptance): install `echo` from its folder alone into a fake install record; add it
-  to `se.yaml`; the hub starts it; `se echo hi` answers; `se cfg get echo.prefix` gives `>`; `se echo --loud` is
-  refused by the guard; `echo/last` is read; `se help echo` shows the topic.
-- T7 `TestNoModuleNamedInCore`: a source scan of the core packages finds no module name from the install record.
+- T1 `TestCheckTwoWriters`: two candidates write `echo/last`; `resolve.writer.two`; nothing is loaded.
+- T2 `TestCheckMissingWriter`: a needed name has no candidate writer; the error names the installed modules that
+  write it.
+- T3 `TestCheckOptionalPort`: no log module; `echo` loads, and its `log` call gets "no module answers".
+- T4 `TestConnectOverride`: `connect: {last: echo/other}` moves the port; a reader of `echo/other` gets it.
+- T5 `TestDirectLink`: `connect: {settings: cfg.effective}` links by module name and gives `resolve.link.direct`;
+  an unknown module gives `resolve.link.unknown`.
+- T6 `TestTypeMismatch`: a `connect:` to a name of another type is an error.
+- T7 `TestReloadKeepsOld`: a reload with a broken `se.yaml` leaves the old system running and answers the errors.
+- T8 `TestNoLookup`: `Answer` on the in-process hub sends no `$SRV.INFO` request.
+- T9 `TestEchoFromItsFolder` (acceptance): `echo` is installed from its folder and named in `components`. The hub
+  starts it. `se echo hi` answers, `se cfg get echo.prefix` gives `>`, `se echo --loud` is refused, and `se help
+  echo` shows the topic.
+- T10 `TestCoreNamesNoModule`: a source scan of the core packages finds no module name.
 
-Each move card brings its own tests; MOD1 itself writes T6 and T7. They stay red until MOD1.1 to MOD1.10 are
-merged, so MOD1.12 is the last card.
+T1 to T8 belong to MOD1.2. MOD1 itself writes T9 and T10; they stay red until the move cards are merged.
 
 ## Open
 
-- Q1 (for the person, item 6 above): which parts are core. The choice decides which reads must be optional.
-- Q2: `contracts.cue` in `ch6/i2/` is a chapter 6 file. The brief forbids changing it; MOD1.4 needs a contract change
-  card from the integrator (DEC-U75).
+- Q1 Point 5 and point 6 read together: my reading is in item 1 of "For the person". → mb-89/SE#2678
+- Q2 Top-level settings keys under their module (D7) change every project's `se.yaml`. DEC-U66 says no migration
+  code; an agent moves the keys when the person asks. → new card: Module entries in `se.yaml` (MOD1.13)
+- Q3 The catalog is a chapter 6 file. The brief forbids changing it outside a contract change. MOD1.4 needs the
+  integrator to start it as one (DEC-U75). → new card: Catalog only (MOD1.4)
+- Q4 ER1 gives every error ID its shape. The resolver's IDs (`resolve.writer.two`, `resolve.link.unknown`,
+  `resolve.link.direct`, `resolve.name.missing`, `resolve.type.mismatch`) follow it. → mb-89/SE#2719
