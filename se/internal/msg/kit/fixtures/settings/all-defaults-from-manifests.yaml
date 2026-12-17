@@ -96,3 +96,9 @@
   type: settings
   v: 1
   value: ~/.se/private.local
+- by: se
+  key: release.branch
+  source: default
+  type: settings
+  v: 1
+  value: release

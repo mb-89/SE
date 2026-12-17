@@ -49,6 +49,7 @@ wires:
   pages.results: results/tests
   work.results: results/tests
   checks.release: release/status
+  checks.phase: release/status
   agent.release: release/status
   shell.release: release/status
   pages.release: release/status
