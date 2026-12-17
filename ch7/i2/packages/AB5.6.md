@@ -60,3 +60,19 @@ writer is all each count needs.
 ## Open
 
 - The three choices above. → mb-89/SE#2734
+
+## Evidence after a closer look (not built)
+
+I started the build on the proposals and stopped before any code. The two hosts are not small:
+
+- **N.** `Learn` takes the saved `notes/open` at its start, but no saved value exists across processes (the values
+  are in memory, DEC-U73). The open notes live as files in the state folder behind the Log element's `notes/local`
+  (LOG1.3), which has no list operation, and some notes move to the notes artifact (AB7). A host in `se mcp` would
+  have to run the Log store, add a list operation and read the artifact: three elements, not a host.
+- **S.** `trace.Refresh` needs the items of the tree. They come from the items index (`items.Start`, IT1.1) with
+  its cache folder, `vc/read` and `log/append`, and stay fresh through the watcher (IT1.2). A host would start the
+  whole index in `se mcp`.
+- Both are the live start of modules, which MOD1 (mb-89/SE#2678) plans. Temporary hosts would be removed again then.
+
+Proposal now: Q, N and S stay `?` until their modules run live. AB5.6 becomes a check card after WQ5.1
+(mb-89/SE#2592), the notes module's live start and the items index's live start. → mb-89/SE#2734, mb-89/SE#2678
