@@ -1,6 +1,6 @@
 // finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
 // (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the 17 old rules, and the writer of findings/checks.
+// of the rules of levels(), and the writer of findings/checks.
 package checks
 
 import (
@@ -69,6 +69,7 @@ func expectations() map[string]string {
 		"se-007":  "the tests run when a check needs their results",
 		"se-008":  "SE's own machinery (its hooks and installed files) is in force",
 		"se-009":  "the suite of the OS door passes on this machine",
+		"ids-001": "each ID names one item of the project",
 	}
 }
 

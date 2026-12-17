@@ -277,6 +277,7 @@ func fileRules() []rule {
 		{id: "tst-003", reads: isCode, find: staleSuite},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
 		{id: "tst-002", reads: contracts, find: untested, tree: true},
+		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 	}
 }
 
@@ -295,7 +296,7 @@ const FailRule = "se-006"
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error",
+		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
 }
