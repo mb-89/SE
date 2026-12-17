@@ -13,6 +13,7 @@ package guard
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -166,11 +167,14 @@ func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 			v.Override = override(v.Guard)
 			out = append(out, v)
 		}
-		cs, err := shell.Commands(strings.Join(a.Args, " "), program(a.Tool) == "pwsh")
+		rs, err := shell.Runs(strings.Join(a.Args, " "), program(a.Tool) == "pwsh")
 		if err != nil {
 			return out // the rule shell.unparsed refuses the line
 		}
-		commands = cs
+		commands = nil
+		for _, r := range rs {
+			commands = append(commands, gitConfig(r))
+		}
 	}
 	seen := map[string]bool{}
 	for _, c := range commands {
@@ -265,6 +269,37 @@ func Match(m string, args []string) bool {
 	}
 	return true
 }
+
+// gitConfig gives the words of r, with git's settings from the variables in force as -c options after git: each
+// GIT_CONFIG_KEY_<n> and each key of GIT_CONFIG_PARAMETERS (ported from the old guard, PS3.7).
+func gitConfig(r shell.Run) []string {
+	if len(r.Words) == 0 || program(r.Words[0]) != "git" {
+		return r.Words
+	}
+	var keys []string
+	for n, v := range r.Vars {
+		switch {
+		case strings.HasPrefix(n, "GIT_CONFIG_KEY_"):
+			keys = append(keys, v)
+		case n == "GIT_CONFIG_PARAMETERS":
+			for _, m := range gitParams.FindAllStringSubmatch(v, -1) {
+				keys = append(keys, m[1])
+			}
+		}
+	}
+	if len(keys) == 0 {
+		return r.Words
+	}
+	slices.Sort(keys)
+	out := []string{r.Words[0]}
+	for _, k := range keys {
+		out = append(out, "-c", k+"=")
+	}
+	return append(out, r.Words[1:]...)
+}
+
+// gitParams finds the keys of GIT_CONFIG_PARAMETERS: 'key'='value' pairs.
+var gitParams = regexp.MustCompile(`'([^'=]+)'=`)
 
 // special says whether a word of a match is no plain word: an option, `*` or `+*`.
 func special(w string) bool { return strings.HasPrefix(w, "-") || w == "*" || w == "+*" }

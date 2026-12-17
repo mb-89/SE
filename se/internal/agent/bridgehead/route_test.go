@@ -1,0 +1,195 @@
+package bridgehead
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/io/localdoor"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
+)
+
+// barHeaders gives the headers of a hook from the terminal with SE's status line: the bar path of AB1.3.
+func barHeaders() http.Header {
+	h := http.Header{}
+	h.Set(EntrypointHeader, "cli")
+	h.Set(RoleHeader, "$SE_ROLE") // an unset variable that the harness did not expand
+	return h
+}
+
+// answerOf decodes a route's answer, failing t unless it is a JSON object.
+func answerOf(t *testing.T, what string, b []byte) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("%s: answer %q is no JSON object: %v", what, b, err)
+	}
+	return m
+}
+
+// H-2 (card): AB1.2's recorded session through the route gives the same guard/check asks, verdicts and
+// session/events as T1: each answer passes, and the compaction's start carries the restated state.
+func TestRecordedSessionSameVerdicts(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Script(
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[]}`), Reply: reply(allow())},
+	)
+	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) {
+		return Place{Hub: h.Hub(), Files: barWorld()}, cwd == "/work/proj"
+	}}
+	var seen []string
+	for _, ev := range events(t) {
+		got := b.Route("claude", ev, barHeaders().Get)
+		want := `{}`
+		if strings.Contains(string(ev), `"compact"`) {
+			want = `{"hookSpecificOutput":{"additionalContext":"[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements","hookEventName":"SessionStart"}}`
+		}
+		if string(got) != want {
+			t.Errorf("%s: %s; want %s", kind(ev), got, want)
+		}
+		if k := kind(ev); k == "SessionStart" || k == "PreCompact" || k == "SessionEnd" {
+			v := h.Read("session/events")
+			if !v.Provided || len(v.Messages) != 1 {
+				t.Fatalf("%s: session/events %+v; want one message", k, v)
+			}
+			s := v.Messages[0].(*msg.Session)
+			if s.Role != "main" {
+				t.Errorf("%s: role %q; want main for an unexpanded $SE_ROLE", k, s.Role)
+			}
+			seen = append(seen, s.Event)
+		}
+	}
+	if got := strings.Join(seen, " "); got != "start compaction resume end" {
+		t.Errorf("session/events read %q; want start compaction resume end", got)
+	}
+	h.Done()
+}
+
+// H-3: an event that no filter catches gives {} and no hub call; so do a harness SE does not read and a body that
+// is no hook event.
+func TestDefaultIsPass(t *testing.T) {
+	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) {
+		t.Fatal("the route looked up a workspace for an event that no filter catches")
+		return Place{}, false
+	}}
+	for _, c := range []struct{ harness, body string }{
+		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Stop"}`},
+		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{}}`},
+		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Notification"}`},
+		{"claude", `{"hook_event_name":`},
+		{"copilot", `{"toolName":"bash","toolArgs":"{}"}`},
+	} {
+		if got := b.Route(c.harness, []byte(c.body), http.Header{}.Get); string(got) != `{}` {
+			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
+		}
+	}
+	for _, ev := range []string{"Stop", "PostToolUse", "Notification", "PermissionRequest"} {
+		if Caught(ev) {
+			t.Errorf("the filter table catches %s", ev)
+		}
+	}
+	for _, ev := range []string{"PreToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
+		if !Caught(ev) {
+			t.Errorf("the filter table does not catch %s", ev)
+		}
+	}
+}
+
+// H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer.
+func TestUnknownCwdPasses(t *testing.T) {
+	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{}, false }}
+	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
+		t.Errorf("unknown cwd: %s; want {}", got)
+	}
+	b.At = func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }
+	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
+		t.Errorf("no hub: %s; want {}, with no critical text (DEC-U84)", got)
+	}
+}
+
+// A refusing verdict is a deny with its reason; a worker's role comes from its header.
+func TestRefusalIsADeny(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(v)})
+	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
+	a := answerOf(t, "a refusal", b.Route("claude", pre("Bash", map[string]any{"command": "git push --force origin main"}), barHeaders().Get))
+	spec, _ := a["hookSpecificOutput"].(map[string]any)
+	reason, _ := spec["permissionDecisionReason"].(string)
+	if spec["hookEventName"] != "PreToolUse" || spec["permissionDecision"] != "deny" || !strings.Contains(reason, v.Cause) ||
+		!strings.Contains(reason, v.Remedy) {
+		t.Errorf("a refusal: %v; want a deny with cause and remedy", a)
+	}
+	h.Done()
+
+	w := fakehub.New(t, Instance)
+	hd := barHeaders()
+	hd.Set(RoleHeader, "worker")
+	hd.Set(PackageHeader, "AB1.5")
+	b.At = func(string) (Place, bool) { return Place{Hub: w.Hub(), Files: barWorld()}, true }
+	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), hd.Get)
+	if v := w.Read("session/events"); !v.Provided || v.Messages[0].(*msg.Session).Role != "worker" || v.Messages[0].(*msg.Session).Package != "AB1.5" {
+		t.Errorf("a worker's end: %+v; want role worker and package AB1.5", v)
+	}
+}
+
+// The command answer of AB1.2 in its HTTP form: a block, a context and a plain context.
+func TestHTTPForm(t *testing.T) {
+	for _, c := range []struct {
+		event     string
+		code      int
+		out, errs string
+		want      string
+	}{
+		{"PreToolUse", 0, "", "", `{}`},
+		{"UserPromptExpansion", 0, `{"decision":"block","reason":"done"}` + "\n", "", `{"decision":"block","reason":"done"}`},
+		{"UserPromptSubmit", 2, "", "no\n", `{"decision":"block","reason":"no"}`},
+		{"SessionStart", 0, "plain", "", `{"hookSpecificOutput":{"additionalContext":"plain","hookEventName":"SessionStart"}}`},
+		{"PreToolUse", 2, "", "a force push; remedy: push a branch\n", `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"a force push; remedy: push a branch"}}`},
+	} {
+		if got := string(httpForm(c.event, c.code, c.out, c.errs)); got != c.want {
+			t.Errorf("%s exit %d: %s; want %s", c.event, c.code, got, c.want)
+		}
+	}
+}
+
+// R-2 (card, normal tier): one PreToolUse through the local door and the route to an allowing guard/check costs
+// under 5 ms, counted in instructions (DEC-U38). The socket and the harness are not counted; the forwarder's own
+// cost is R-2 of se-hook (SE_REAL=1).
+func TestRouteCost(t *testing.T) {
+	const budget, n = 5 * time.Millisecond, 200
+	h := allowingBus(t)
+	tok := strings.Repeat("ab", 32)
+	d := localdoor.New(localdoor.Config{Port: 27190, Token: tok})
+	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: h, Files: barWorld()}, true }}
+	d.Handle("hook", b.Route)
+	ev := pre("Bash", map[string]any{"command": "git status"})
+	call := func() string {
+		r := httptest.NewRequest(http.MethodPost, "/hook/claude", bytes.NewReader(ev))
+		r.Host = "127.0.0.1:27190"
+		r.Header.Set("Authorization", "Bearer "+tok)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		d.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	for range n {
+		if got := call(); got != `{}` {
+			t.Fatalf("a PreToolUse: %s; want {}", got)
+		}
+	}
+	cost.AtMost(t, "200 calls", n*budget, func() {
+		for range n {
+			call()
+		}
+	})
+}

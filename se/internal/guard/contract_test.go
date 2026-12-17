@@ -160,7 +160,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Switches on the default: %v", err)
 	}
-	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "warn",
+	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "block",
 		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
 		if s := sw["guard."+g]; s == nil || s.Value != want {
 			t.Errorf("guard.%s in the default: %+v; want %s", g, s, want)

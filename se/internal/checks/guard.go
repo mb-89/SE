@@ -47,10 +47,9 @@ func tools(x sio.IO) []entry {
 const manualDefault = "allow"
 
 // stepDefaults are the defaults of the step settings the lists name (C04): a hand push of the release branch is
-// refused unless the person allows it (F28); a test run outside se test is refused (F29.a, CK3.1).
+// refused unless the person allows it (F28). A test run outside se test is the sentinel rule tests.direct (PS3.7).
 func stepDefaults() map[string]string {
-	return map[string]string{"step.test.manual": "refuse", "step.push-dev.manual": "allow",
-		"step.push-release.manual": "refuse"}
+	return map[string]string{"step.push-dev.manual": "allow", "step.push-release.manual": "refuse"}
 }
 
 // releaseBranch is the key of E8's release branch (C04, C32); the guard reads it to find a hand push of it.

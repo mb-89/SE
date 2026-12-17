@@ -186,9 +186,10 @@ sentinel:
 }
 
 // V9: a rule at warn lets the action through and tells the agent why, with one finding line in the log.
-// git.no-verify ships at warn, so that a push stays possible when it must.
+// git.no-verify ships at block (PS3.7, the person); a project lowers it to warn, so that a push stays possible.
 func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h := served(t, "")
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
 	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||

@@ -10,13 +10,26 @@ import (
 	"se/internal/registry"
 )
 
+// token is the door's token of the tests: 64 hex.
+var token = strings.Repeat("0f", 32)
+
+// generate gives the plugin of in, failing t on an error.
+func generate(t *testing.T, in Input) map[string][]byte {
+	t.Helper()
+	out, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func input(t *testing.T) Input {
 	t.Helper()
 	reg, err := registry.Default()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se",
+	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Door: Door{Port: 27190, Token: token},
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 
@@ -35,7 +48,7 @@ func sessionWords(t *testing.T) []string {
 // G1 (card, IF1.g): the plugin is generated from the registry, with the MCP entry and the agent files.
 func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	in := input(t)
-	out := Generate(in)
+	out := generate(t, in)
 	var manifest struct {
 		Name, Version, Description string
 		MCPServers                 map[string]struct {
@@ -77,29 +90,34 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 	}
 }
 
-// G2: hooks.json holds exactly the rows of table H, each command under the installation.
+// G2: hooks.json holds exactly the rows of table H: the SessionStart forwarder and the old programs as command
+// hooks, the rest as HTTP hooks to the local door with the token, a timeout, and the role and package headers.
 func TestTheHookTable(t *testing.T) {
-	out := Generate(input(t))
+	out := generate(t, input(t))
 	var got struct {
 		Hooks map[string][]struct {
 			Matcher string `json:"matcher"`
-			Hooks   []struct{ Type, Command string }
+			Hooks   []struct {
+				Type, Command, URL string
+				Timeout            int
+				Headers            map[string]string
+				AllowedEnvVars     []string `json:"allowedEnvVars"`
+			}
 		} `json:"hooks"`
 	}
 	if err := json.Unmarshal(out["hooks/hooks.json"], &got); err != nil {
 		t.Fatalf("hooks.json: %v", err)
 	}
-	const se, client, pre = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook", "/h/.se/hooks/pre.sh"
-	prompts := "Skill|CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__.*"
+	const se, fwd, pre, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "/h/.se/hooks/pre.sh", "http://127.0.0.1:27190/hook/claude"
 	want := map[string][]string{
-		"SessionStart":        {"|" + se + "SessionStart", "|" + client},
-		"UserPromptExpansion": {"|" + client},
-		"UserPromptSubmit":    {"|" + client},
-		"PreToolUse":          {"|" + pre, prompts + "|" + client},
-		"PostToolUse":         {"|" + se + "PostToolUse"},
-		"PreCompact":          {"|" + se + "PreCompact", "|" + client},
-		"Stop":                {"|" + se + "Stop"},
-		"SessionEnd":          {"|" + se + "SessionEnd", "|" + client},
+		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
+		"UserPromptExpansion": {"|http " + url},
+		"UserPromptSubmit":    {"|http " + url},
+		"PreToolUse":          {"|command " + pre, "|http " + url}, // T4 (PS3.7): every tool posts
+		"PostToolUse":         {"|command " + se + "PostToolUse"},
+		"PreCompact":          {"|command " + se + "PreCompact", "|http " + url},
+		"Stop":                {"|command " + se + "Stop"},
+		"SessionEnd":          {"|command " + se + "SessionEnd", "|http " + url},
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))
@@ -108,10 +126,23 @@ func TestTheHookTable(t *testing.T) {
 		var have []string
 		for _, r := range rows {
 			for _, h := range r.Hooks {
-				if h.Type != "command" {
+				switch h.Type {
+				case "command":
+					have = append(have, r.Matcher+"|command "+h.Command)
+				case "http":
+					have = append(have, r.Matcher+"|http "+h.URL)
+					wait := 2
+					if ev == "SessionEnd" {
+						wait = 1
+					}
+					if h.Timeout != wait || h.Headers["Authorization"] != "Bearer "+token ||
+						h.Headers["X-SE-Role"] != "$SE_ROLE" || h.Headers["X-SE-Package"] != "$SE_PACKAGE" ||
+						!slices.Equal(h.AllowedEnvVars, []string{"SE_PACKAGE", "SE_ROLE"}) {
+						t.Errorf("%s: %+v; want timeout %d, the token and the role and package headers", ev, h, wait)
+					}
+				default:
 					t.Errorf("%s: type %q", ev, h.Type)
 				}
-				have = append(have, r.Matcher+"|"+h.Command)
 			}
 		}
 		if !slices.Equal(have, want[ev]) {
@@ -120,11 +151,42 @@ func TestTheHookTable(t *testing.T) {
 	}
 }
 
+// H-8 (card): each bad entry is refused with plugin.hook.invalid, and no file is given to write.
+func TestHooksFileChecked(t *testing.T) {
+	good := Door{Port: 27190, Token: token}
+	for _, c := range []struct {
+		what string
+		rows []Hook
+		door Door
+	}{
+		{"an HTTP SessionStart", []Hook{{Event: "SessionStart", HTTP: true}}, good},
+		{"an HTTP Setup", []Hook{{Event: "Setup", HTTP: true}}, good},
+		{"an unknown event", []Hook{{Event: "PreToolUsed", HTTP: true}}, good},
+		{"an unknown command event", []Hook{{Event: "Nope", Command: "/h/.se/bin/se-hook"}}, good},
+		{"a command hook with no command", []Hook{{Event: "Stop"}}, good},
+		{"no port", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Token: token}},
+		{"a port out of the range", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 8080, Token: token}},
+		{"a short token", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 27190, Token: "0f"}},
+		{"a variable in the token", []Hook{{Event: "PreToolUse", HTTP: true}}, Door{Port: 27190, Token: "$SE_TOKEN" + token[9:]}},
+		{"a bad matcher", []Hook{{Event: "PreToolUse", Matcher: "(", HTTP: true}}, good},
+	} {
+		b, err := HooksFile(c.rows, c.door)
+		if err == nil || b != nil || !strings.Contains(err.Error(), IDInvalid) {
+			t.Errorf("%s: %q, %v; want no file and the error %s", c.what, b, err, IDInvalid)
+		}
+	}
+	in := input(t)
+	in.Door.Port = 0
+	if out, err := Generate(in); err == nil || out != nil {
+		t.Errorf("Generate with no port: %d files, %v; want none and an error", len(out), err)
+	}
+}
+
 // G3: the plugin is generated whole: the same input gives the same bytes, and a changed purpose changes its skill
 // and nothing else.
 func TestEveryFileIsGenerated(t *testing.T) {
 	in := input(t)
-	a, b := Generate(in), Generate(in)
+	a, b := generate(t, in), generate(t, in)
 	if _, ok := a["skills/cfg/SKILL.md"]; !ok {
 		t.Fatalf("no skills/cfg/SKILL.md among %d files", len(a))
 	}
@@ -137,7 +199,7 @@ func TestEveryFileIsGenerated(t *testing.T) {
 	}
 	in.Tools = slices.Clone(in.Tools)
 	in.Tools[i].Purpose = "a changed purpose"
-	c := Generate(in)
+	c := generate(t, in)
 	for p := range a {
 		if changed := string(a[p]) != string(c[p]); changed != (p == "skills/cfg/SKILL.md") {
 			t.Errorf("%s changed: %v", p, changed)
@@ -150,7 +212,7 @@ func TestEveryFileIsGenerated(t *testing.T) {
 
 // G4: the skill tells the agent which MCP tool to call, with the typed arguments.
 func TestSkillBody(t *testing.T) {
-	b := string(Generate(input(t))["skills/cfg/SKILL.md"])
+	b := string(generate(t, input(t))["skills/cfg/SKILL.md"])
 	for _, want := range []string{"name: cfg\n", "se_cfg_get", "se_cfg_set", "$ARGUMENTS"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("skills/cfg/SKILL.md has no %q:\n%s", want, b)

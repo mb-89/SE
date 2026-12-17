@@ -9,3 +9,5 @@ tools/made.json
 
 # Go test binaries (go test -c)
 *.test
+/se/se
+/se/se.exe

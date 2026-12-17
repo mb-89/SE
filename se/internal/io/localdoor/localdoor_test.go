@@ -1,0 +1,223 @@
+package localdoor
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"se/internal/msg"
+)
+
+// door gives a door on port 27190 with the token t and one route "hook" that echoes the name and the role header.
+func door(t *testing.T) *Door {
+	t.Helper()
+	d := New(Config{Port: 27190, Token: strings.Repeat("ab", 32)})
+	d.Handle("hook", func(name string, body []byte, h func(string) string) []byte {
+		return []byte(`{"name":"` + name + `","role":"` + h("X-SE-Role") + `"}`)
+	})
+	return d
+}
+
+// postTo sends body to the door d through an in-memory recorder: no socket.
+func postTo(d *Door, path, host, token, kind, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Host = host
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if kind != "" {
+		r.Header.Set("Content-Type", kind)
+	}
+	r.Header.Set("X-SE-Role", "worker")
+	w := httptest.NewRecorder()
+	d.ServeHTTP(w, r)
+	return w
+}
+
+// H-4 (door part): a wrong token 401, a wrong Host 421, a form body 415, an unknown route 404; a good post reaches
+// its route with the name and the headers.
+func TestRefusals(t *testing.T) {
+	d, tok, host := door(t), strings.Repeat("ab", 32), "127.0.0.1:27190"
+	for _, c := range []struct {
+		what, path, host, token, kind, body string
+		code                                int
+	}{
+		{"no token", "/hook/claude", host, "", "application/json", "{}", 401},
+		{"wrong token", "/hook/claude", host, strings.Repeat("cd", 32), "application/json", "{}", 401},
+		{"wrong Host", "/hook/claude", "evil.example:27190", tok, "application/json", "{}", 421},
+		{"Host on another port", "/hook/claude", "127.0.0.1:1", tok, "application/json", "{}", 421},
+		{"form body", "/hook/claude", host, tok, "application/x-www-form-urlencoded", "a=b", 415},
+		{"unknown route", "/lsp/x", host, tok, "application/json", "{}", 404},
+		{"a body over the limit", "/hook/claude", host, tok, "application/json", `"` + strings.Repeat("x", MaxBody) + `"`, 413},
+	} {
+		if w := postTo(d, c.path, c.host, c.token, c.kind, c.body); w.Code != c.code {
+			t.Errorf("%s: HTTP %d; want %d", c.what, w.Code, c.code)
+		}
+	}
+	w := postTo(d, "/hook/claude", host, tok, "application/json; charset=utf-8", "{}")
+	if w.Code != 200 || w.Body.String() != `{"name":"claude","role":"worker"}` || w.Header().Get("Content-Type") != "application/json" {
+		t.Errorf("a good post: HTTP %d, %q, %q", w.Code, w.Body.String(), w.Header().Get("Content-Type"))
+	}
+	r := httptest.NewRequest(http.MethodGet, "/hook/claude", nil)
+	r.Host = host
+	r.Header.Set("Authorization", "Bearer "+tok)
+	g := httptest.NewRecorder()
+	d.ServeHTTP(g, r)
+	if g.Code != 405 {
+		t.Errorf("GET: HTTP %d; want 405", g.Code)
+	}
+}
+
+// H-5: the start in the range comes from the user name; the walk goes round the range; a full range gives
+// hub.port.none.
+func TestPortChoice(t *testing.T) {
+	a, b := StartAt("alice"), StartAt("bob")
+	for _, p := range []int{a, b} {
+		if p < First || p > Last {
+			t.Fatalf("start %d is out of %d..%d", p, First, Last)
+		}
+	}
+	if a == b {
+		t.Errorf("alice and bob start at one port %d", a)
+	}
+	if StartAt("alice") != a {
+		t.Error("the start of one user changes")
+	}
+	if p, err := Choose("alice", func(int) bool { return false }); err != nil || p != a {
+		t.Errorf("all free: %d, %v; want %d", p, err, a)
+	}
+	taken := map[int]bool{}
+	for p := a; p <= Last; p++ {
+		taken[p] = true
+	}
+	if p, err := Choose("alice", func(p int) bool { return taken[p] }); a != First && (err != nil || p != First) {
+		t.Errorf("the top of the range taken: %d, %v; want the walk round to %d", p, err, First)
+	}
+	_, err := Choose("alice", func(int) bool { return true })
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID != IDNone || r.Remedy == "" {
+		t.Errorf("a full range: %v; want the refusal %s with a remedy", err, IDNone)
+	}
+	if Last-First+1 != 32 || First != 27183 {
+		t.Errorf("the range %d..%d", First, Last)
+	}
+}
+
+// memFiles is an in-memory store of files for the door's config.
+type memFiles map[string][]byte
+
+func (m memFiles) read(p string) ([]byte, error) {
+	if b, ok := m[p]; ok {
+		return b, nil
+	}
+	return nil, errors.New("no file " + p)
+}
+
+func (m memFiles) write(p string, b []byte) error { m[p] = b; return nil }
+
+// stubListener is a listener that accepts nothing and names the port it got.
+type stubListener struct {
+	port   int
+	closed chan struct{}
+}
+
+func (l *stubListener) Accept() (net.Conn, error) { <-l.closed; return nil, net.ErrClosed }
+func (l *stubListener) Close() error {
+	select {
+	case <-l.closed:
+	default:
+		close(l.closed)
+	}
+	return nil
+}
+func (l *stubListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: l.port} }
+
+// H-6: a taken port: Open gives no error, the door stays closed, and the refusal hub.port.taken names its remedy.
+func TestPortTaken(t *testing.T) {
+	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes()}
+	var got []*msg.Refusal
+	var addr string
+	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h",
+		Read: fs.read, Write: fs.write, Rand: bytes.NewReader(make([]byte, 64)),
+		Listen: func(a string) (net.Listener, error) { addr = a; return nil, errors.New("address already in use") },
+		Refuse: func(r *msg.Refusal) { got = append(got, r) }})
+	if err != nil {
+		t.Fatalf("Open: %v; want the hub to run on", err)
+	}
+	stop()
+	if addr != "127.0.0.1:27190" {
+		t.Errorf("listened on %q; want the loopback address and the port of hook.json", addr)
+	}
+	if len(got) != 1 || got[0].ID != IDTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
+		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, IDTaken)
+	}
+}
+
+// H-7: with SE_HUB_DIR the door takes a random port and writes hook.json in that folder, with a new token; the
+// person's hook.json stays as it is.
+func TestHubDirIsolated(t *testing.T) {
+	person := Config{Port: 27190, Token: "the-persons"}.Bytes()
+	fs := memFiles{"/cfg/se/hook.json": person}
+	l := &stubListener{port: 40001, closed: make(chan struct{})}
+	var addr string
+	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg", "SE_HUB_DIR": "/run/x"}, GOOS: "linux",
+		Home: "/h", Read: fs.read, Write: fs.write, Rand: bytes.NewReader(bytes.Repeat([]byte{7}, 64)),
+		Listen: func(a string) (net.Listener, error) { addr = a; return l, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if addr != "127.0.0.1:0" {
+		t.Errorf("listened on %q; want a random loopback port", addr)
+	}
+	c, err := Decode(fs["/run/x/hook.json"])
+	if err != nil || c.Port != 40001 || len(c.Token) != 64 {
+		t.Errorf("hook.json in SE_HUB_DIR: %+v, %v; want port 40001 and a 64 hex token", c, err)
+	}
+	if !bytes.Equal(fs["/cfg/se/hook.json"], person) {
+		t.Error("the person's hook.json changed")
+	}
+}
+
+// The config folder of each system, and SE_HUB_DIR first.
+func TestConfigPath(t *testing.T) {
+	for _, c := range []struct {
+		env        map[string]string
+		goos, want string
+	}{
+		{map[string]string{}, "linux", "/h/.config/se/hook.json"},
+		{map[string]string{"XDG_CONFIG_HOME": "/x"}, "linux", "/x/se/hook.json"},
+		{map[string]string{}, "darwin", "/h/Library/Application Support/se/hook.json"},
+		{map[string]string{"APPDATA": `C:\Users\u\AppData\Roaming`}, "windows", `C:\Users\u\AppData\Roaming/se/hook.json`},
+		{map[string]string{}, "windows", "/h/AppData/Roaming/se/hook.json"},
+		{map[string]string{"SE_HUB_DIR": "/run/x"}, "linux", "/run/x/hook.json"},
+	} {
+		if got := ConfigPath(c.env, c.goos, "/h"); got != c.want {
+			t.Errorf("%s %v: %q; want %q", c.goos, c.env, got, c.want)
+		}
+	}
+}
+
+// A broken hook.json is an error with an ID; a good one reads back.
+func TestDecode(t *testing.T) {
+	var r *msg.Refusal
+	if _, err := Decode([]byte(`{"port":"x"}`)); !errors.As(err, &r) || r.ID != IDConfig {
+		t.Errorf("broken: %v; want %s", err, IDConfig)
+	}
+	if _, err := Decode([]byte(`{"port":27190}`)); !errors.As(err, &r) || r.ID != IDConfig {
+		t.Errorf("no token: %v; want %s", err, IDConfig)
+	}
+	c := Config{Port: 27190, Token: "t"}
+	if got, err := Decode(c.Bytes()); err != nil || got != c {
+		t.Errorf("round trip: %+v, %v", got, err)
+	}
+	var m map[string]any
+	if json.Unmarshal(c.Bytes(), &m) != nil || len(m) != 2 {
+		t.Errorf("hook.json: %s", c.Bytes())
+	}
+}

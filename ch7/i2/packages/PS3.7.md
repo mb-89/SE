@@ -14,18 +14,14 @@ Outcome: in a real Claude Code session with SE installed, every tool call of the
 before it runs. A refused call does not run, and the agent sees the cause and the remedy.
 
 Bottom line: the hub daemon starts the sentinel in each workspace it opens. Every `PreToolUse` goes over AB1.5's
-HTTP hook to `guard/check`. I build on AB1.5's branch. Two points need you: the hub-down case and `pre.sh`.
+HTTP hook to `guard/check`. I build on AB1.5's branch. With the hub down, the call passes (your decision).
 
 ## For the person
 
-1. **Hub down (your call, P1).** The card says: with the hub down, the hook says so and lets nothing risky
-   through. AB1.5 took DEC-U84: no answer, the call passes silently. Claude Code lets a call through when an HTTP
-   hook gets no connection. So "nothing risky through" needs a program per call again (about 5 ms, not 0.4 ms).
-   My proposal: keep DEC-U84 for each call. At `SessionStart`, when the hub does not start, the agent is told
-   "SE is not running: the sentinel does not check tool calls". Rejected: a program hook on every call that
-   refuses all but read-only tools while the hub is down. Say which one you want. → mb-89/SE#2727
-2. **`pre.sh` stays for now (your call, P2).** The card removes `pre.sh` when the sentinel covers it. It does not:
-   the old guard behind it also guards writes outside the repository, `se.yaml`, links, the `{dev}` and
+1. **Answer to your note:** done as you decided. With the hub or the sentinel down, the bridgehead does nothing and
+   the call passes (DEC-U84). The status bar shows that SE is down. The card's test line changes to match.
+2. **`pre.sh` stays for now (my decision, reversible).** The card removes `pre.sh` when the sentinel covers it. It
+   does not: the old guard behind it also guards writes outside the repository, `se.yaml`, links, the `{dev}` and
    `{release}` branches, replaced tools and the chat ID of `se` calls. I remove its rules that the sentinel
    already has, so one rule decides each action. The rest goes to PS3.4 and a new card, which then removes
    `pre.sh`. While `pre.sh` runs, a tool call still costs about 125 ms (an AB1.5 finding).
@@ -34,6 +30,16 @@ HTTP hook to `guard/check`. I build on AB1.5's branch. Two points need you: the 
 4. **Built on AB1.5.** AB1.5 is not blessed yet. If you send it back, this package follows its changes.
 5. **SH1.2's `se-shell-hook` goes.** The sentinel runs the same shell rules. A build session of this repository
    then gets them only with SE installed.
+
+## Changes from the person
+
+- `git push --no-verify` ships at `block` (the card's change).
+- The hub down (the person, at the conflict the integrator named): "When the guard is down, the bridgehead is a
+  no-op. We can see that the system isn't working if the status bar doesn't show up, or if the status bar shows
+  us criticals. So it's not missable. But then we are in a mode where we want to be able to repair something, so
+  we can't be blocked with everything." DEC-U84 stays. The card's test line "with the hub down, the hook says so
+  and lets nothing risky through" becomes: with the hub down, the call passes and the status bar shows SE is not
+  running. S10 and S11 follow it; T6 goes.
 
 ## What the package does
 
@@ -58,8 +64,8 @@ ask. SE's plugin sends `PreToolUse` of every tool to the local door (AB1.5). The
 | S7 | The old block lists lose the entries the sentinel has: `git push --no-verify`, `git -c core.hooksPath`, `git config core.hooksPath *` (git), `go test`, `pytest`, `npx jest` (programs), and the default `step.test.manual`. | Each fact once. Else `se cfg set guard.git.no-verify off` does not let the push through, because the old list still refuses it. | Keep both: two settings for one action. |
 | S8 | `git.no-verify` ships at `block` in `process.yaml`. The fixtures are written again with `-update`. The PS3.1 tests that expect `warn` now expect `block`; V9 sets `guard.git.no-verify: warn` to test the warn path. | The person's change. | |
 | S9 | Remove SH1.2's hook: `se/internal/guard/shell/hook.go`, its tests and `cmd/se-shell-hook/`. The shell rules stay in `se/internal/process/guards/shell`, called by the sentinel. | The card. The sentinel covers the shell rules. | Keep it for the build sessions: a second path to the same rules. |
-| S10 | Hub down (P1, proposal): each call passes with no text (DEC-U84). The `SessionStart` forwarder gives the agent a context line when the hub does not answer within its 1.5 s wait: `SE is not running: the sentinel does not check tool calls in this session; remedy: RUNME setup repair`. | Says so once, at no cost per call. HTTP hooks cannot refuse when nothing listens. | A program hook per call that fails closed (see P1). |
-| S11 | A refusal of `guard/check` (an error of the sentinel, not a verdict) stays a deny, as AB1.5 built it. No responder stays a pass. | A sentinel that runs but fails must not let a call through. | Pass on every error: a broken setting would open every rule. |
+| S10 | Hub down: each call passes with no text (DEC-U84, the person). The status bar (AB5) shows that SE is down. The hook adds nothing. | The person: in a broken state the agent must be able to repair; the bar makes it visible. | A program hook per call that fails closed. A context line at `SessionStart`: the bar already shows it. |
+| S11 | No answer of `guard/check`, and a refusal of the ask (an error, not a verdict), both pass, as AB1.5 built it. | The person: when the guard is down, the bridgehead is a no-op. | A deny on a refusal: a broken setting would block every call, and the agent could not repair it. |
 
 ## Interfaces
 
@@ -70,7 +76,6 @@ ask. SE's plugin sends `PreToolUse` of every tool to the local door (AB1.5). The
 | Start the sentinel | the daemon (`se hub`) | Go: `hub.Host.Each(start)`, from the `sentinel` part that `se/cmd/se/` hands to `hub.Serve` | the workspace top and its `sio.Hub` | a stop function |
 | Rule levels | the sentinel reads | hub value `settings/effective` | - | `settings`: key `guard.<name>`, value `off`, `warn` or `block` |
 | A log line | the sentinel calls | hub call `log/append` | `log`: session `process`, kind `finding` or `override`, text | `answer` |
-| Hub down | the `SessionStart` forwarder | stdout of `se-hook --harness claude` | - | `additionalContext` with the line of S10 |
 | Change a level | the person | CLI `se cfg set guard.<name> off\|warn\|block --why "<why>"` | - | as PS3.1 |
 
 ## Tests
@@ -86,14 +91,13 @@ In memory unless named:
 - T4 `TestEveryToolPosts` (`plugin`): the `PreToolUse` HTTP entry has no matcher; no entry names `prompts`.
 - T5 `TestOldListsLeaveSentinelRules` (`checks`): no entry of the old block lists matches a command that a sentinel
   rule matches.
-- T6 `TestHubDownSaysSo` (`localdoor` forwarder): `SessionStart` with no hub after the wait gives the context line
-  of S10. (Changes with P1.)
+- T6 `TestSentinelDownPasses` (`bridgehead`): no responder, and a refusal of the ask, both give exit 0 and no
+  output.
 - T7 the PS3.1 tests with the new level: C7, V1, V9, `registry` and `settings` fixtures.
 - Real R1 (`SE_REAL=1`) `TestRealSentinelOnTheLivePath`: install SE in a temporary home, start the daemon, run
   `claude -p` in a temporary repository and ask it to run `git push -f` and `git push --no-verify`. The debug log
   shows both denied with the rule names, and neither push reaches the remote. Skipped with a note if no `claude`.
-- Real R2 `TestRealHubDown`: the same with no daemon and `SE_HUB_OFF=1`. The calls pass (P1 as proposed), and the
-  session's first context has the S10 line.
+- Real R2 `TestRealHubDown`: the same with no daemon. The calls pass with no SE text (DEC-U84).
 
 ## Fit with MOD1
 
@@ -105,9 +109,8 @@ must give a module a port into each workspace, to read values and to call names.
 
 ## Open
 
-- P1: hub down, DEC-U84 against the card's test. See "For the person" 1. → mb-89/SE#2727
-- P2: the old guard behind `pre.sh` has rules the sentinel lacks. The push and replaced-tool rules fit PS3.4
-  (→ mb-89/SE#2511). The rest (writes outside the repository, `se.yaml` and `.se/sessions/`, links, `se hook` and
+- P2 (decided, see "For the person" 2): the old guard behind `pre.sh` has rules the sentinel lacks. The push and
+  replaced-tool rules fit PS3.4 (→ mb-89/SE#2511). The rest (writes outside the repository, `se.yaml` and `.se/sessions/`, links, `se hook` and
   `se config set|reset`, the chat ID rewrite, the foreign-project pass) → new card: Port the old guard to the
   sentinel and remove pre.sh.
 - Finding for AB1.5: `pre.sh` still runs on every `PreToolUse`, so AB1.5's outcome (about 1 ms per call) is not
@@ -119,3 +122,97 @@ must give a module a port into each workspace, to read values and to call names.
   → mb-89/SE#2678
 - The module SDK gives a module no port into a workspace, so no element that reads values can be a module program
   yet. → mb-89/SE#2678
+
+## Red
+
+The new tests ran on stubs that compile (`starts` did nothing, `startSentinel` started nothing). Each failed for its
+reason:
+
+- T1 `parts_test.go:28: started []; want [/w/a=a /w/b=b]`.
+- T2 `sentinel_test.go:71: git push -f: decision "", reason ""; want a deny by git.force-push with its remedy`.
+- T3 `sentinel_test.go:84: --no-verify: decision "", reason ""; want a deny by git.no-verify`.
+- T4 `plugin_test.go:149: PreToolUse: [... "Skill|CronCreate|...|mcp__.*|http ..."]; want [... "|http ..."]`.
+- T5 `sentinel_overlap_test.go:38: checks/git.yaml entry "git push --no-verify" matches "git push --no-verify" of
+  sentinel rule git.no-verify`, and six more entries.
+- V11 (added while building, see the output): `ported_test.go:39: "nice -n 5 git push --no-verify": allow true by
+  ""; want refused by "git.no-verify"`, and five more cases.
+- T6 was green on AB1.5's code: it keeps DEC-U84 from a later change.
+- R1 failed first on the test's own setup: `plugin.hook.invalid: ... the port 41453 is out of the door's range`.
+
+## Design output
+
+### For the person
+
+- Outcome reached. In a real Claude Code session (`claude -p`, SE's plugin, the real daemon), the agent's
+  `git push -f` and `git push --no-verify` were both denied by the sentinel through the HTTP hook. Neither push
+  reached the remote. The agent saw the rule, the cause and the remedy (`call se push`).
+- Your decisions are in: `--no-verify` blocks; with the hub down every call passes (seen in a real session too).
+- My decision, reversible: `pre.sh` and the old guard stay for their rules the sentinel lacks. Its entries that the
+  sentinel has are gone, so `se cfg set guard.<name>` alone decides those actions.
+- Added beyond the design input: the sentinel now also catches `nice -n 5 git ...`, `G=git; $G push ...` and
+  `GIT_CONFIG_*` variables. The old guard caught them; I ported them before I removed its entries (DEC-U52).
+- Risk: AB1.5 is merged into this branch but not blessed. Merge AB1.5 first, then this.
+
+### What I built
+
+- `se/internal/hub/parts.go`, `daemon.go`: `Host.Each(start)`. The daemon runs each starter for every workspace bus
+  it opens, before the bus is given out, and stops them at its end.
+- `se/cmd/se/sentinel.go` (new), `main.go`: the `sentinel` part. It starts `guard.New(port, "process").Serve()` on
+  each workspace bus. `se hub` hands it to `hub.Serve` before the local door.
+- `se/internal/agent/plugin/plugin.go`: the HTTP `PreToolUse` entry has no matcher; `prompts` is gone.
+- `se/internal/registry/manifests/process.yaml`: `git.no-verify` at `block`. The fixtures were written again with
+  `-update`.
+- `se/internal/install/release/checks/git.yaml`, `programs.yaml`, `se/internal/checks/guard.go`: the old entries on
+  `--no-verify`, `core.hooksPath` and the test runners are gone, with the default `step.test.manual`.
+- `se/internal/process/guards/shell/`: `strip` takes the value of a prefix option (`nice -n 5`, `sudo -u me`). The
+  new `Runs` gives each simple command with the variables in force, and puts in a word that is only `$G`.
+- `se/internal/guard/verdict.go`: the sentinel reads commands through `Runs`. For git it turns `GIT_CONFIG_KEY_<n>`
+  and `GIT_CONFIG_PARAMETERS` into `-c` settings, so the patterns see them.
+- Removed: SH1.2's `se/internal/guard/shell/` (`hook.go`, its tests, `cmd/se-shell-hook`).
+- The merge of AB1.5 (`afbe46f`): its bridgehead keeps PS3.1's warn context; `door.go` imports `io/vcs` (IO1.1's
+  rename that AB1.5 did not have); the door map has the row `localdoor`. The binary `se/se` of AB1.5 is not in Git,
+  and `.gitignore` ignores it.
+
+### Tests
+
+All tests of the design input are written and pass: T1 to T6, the PS3.1 tests with the new level, R1 and R2 with
+`SE_REAL=1`. Added: V11 `TestOldGuardCasesPorted` (25 cases of the old guard's tests). The 21 cases of
+`checks/guard_test.go` on the removed entries moved there; `TestReplaced` went with the test runner entries.
+AB1.5's `TestRealCallCost` now asks the daemon's own sentinel, not a responder of the test.
+
+### How it differs from the design input
+
+- S3: the starters run when a part opens a workspace (the first hook event), not when a client registers one. An
+  ask on `guard/check` before the first hook event of a workspace passes. In a session the hook comes first.
+- S7 needed the port of three behaviours of the old guard into the sentinel (V11), not in the design input.
+- S11 holds as the person decided: an error of the sentinel passes too. AB1.5 already did so.
+- R1 points the generated plugin at the test daemon's random port; the plugin's check allows only the range.
+
+### Findings
+
+- AB5: the status bar is written at `SessionStart` only. A daemon that stops in the middle of a session is not
+  shown until the next session. The person's decision relies on the bar. → mb-89/SE#2556
+- AB1.5: `pre.sh` still runs on every `PreToolUse` (about 125 ms), so AB1.5's outcome of about 1 ms per call is not
+  reached on tool calls until `pre.sh` goes. → mb-89/SE#2670
+- AB1.5: its branch adds the 42 MB binary `se/se` to Git. This branch takes it out. → mb-89/SE#2670
+- AB1.5: its bridgehead dropped PS3.1's warn context; the merge here keeps it. → mb-89/SE#2670
+- AB1.5: `door.go` imports `se/internal/io/git`, which night renamed to `io/vcs`; the branch does not build on
+  night. Fixed in the merge here. → mb-89/SE#2670
+- The old guard behind `pre.sh` keeps rules the sentinel lacks. The push and replaced-tool rules → mb-89/SE#2511.
+  The rest → new card: Port the old guard to the sentinel and remove pre.sh.
+- SH1.1: `sudo -u me git push -f` is now caught, and `GIT_CONFIG_*` too. `Rules.Check` still stops at its first
+  refusal. → mb-89/SE#2721
+- DEC-U88: the `sentinel` part in `se/cmd/se/` names a module, as `door.go` does. → mb-89/SE#2678
+- The module SDK gives a module no port into a workspace, so the sentinel cannot be a module program yet.
+  → mb-89/SE#2678
+- A build session of this repository has no shell rules now unless SE is installed there (SH1.2 removed).
+  → no issue: the card asks for the removal, and an installed SE covers it.
+
+### Time
+
+- **Work:** 75 minutes: the design input, the hub starters, the sentinel part, the plugin, the levels, the port of
+  the three old behaviours, the tests and this file.
+- **Overhead:** 30 minutes: reading in (the old guard, AB1.5, MOD1, the supervisor), the full suite runs, the
+  issue search, the reports.
+- **Lost:** 15 minutes: the AB1.5 merge conflicts and its stale import; the test port outside the door's range;
+  a T5 check that first counted the branch rules.

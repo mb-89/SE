@@ -1,15 +1,14 @@
 package testsel
 
 import (
-	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -70,17 +69,10 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	}
 }
 
-// S-2 (the card, F29.a): a direct test command of the agent is refused and names se test; the PS3.1 entry of the
-// guard loads and matches the same commands.
+// S-2 (the card, F29.a): a direct test command of the agent is refused and names se test. Only the sentinel rule
+// tests.direct of the Checks manifest decides it (PS3.1, PS3.7): its patterns match the commands, and its verdict
+// is tested in se/internal/guard (V1, V11).
 func TestDirectTestCommandRefused(t *testing.T) {
-	x, _, _, _ := goWorld(t)
-	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		a := checks.Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Chat: "c1", Args: string(args)})
-		if a.Kind != cli.Refusal || a.Note.Remedy != "se test" || !strings.Contains(a.Note.Cause, "outside SE's test tool") {
-			t.Errorf("%s: %+v", line, a)
-		}
-	}
 	fsys, root := registry.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
 	ms, err := registry.Load(fsys, root)
 	if err != nil {
@@ -105,6 +97,11 @@ func TestDirectTestCommandRefused(t *testing.T) {
 	}
 	if !slices.Equal(patterns, []string{"go test", "pytest", "npx jest"}) {
 		t.Errorf("patterns %q", patterns)
+	}
+	for _, line := range []string{"go test ./...", "pytest -q", "npx jest"} {
+		if !slices.ContainsFunc(patterns, func(p string) bool { return guard.Match(p, strings.Fields(line)) }) {
+			t.Errorf("%s: no pattern of tests.direct matches", line)
+		}
 	}
 }
 

@@ -6,22 +6,11 @@
 # GIT_CONFIG_* variables). {dev} is the dev branch (the default branch) and {release} the release branch
 # (release.branch, C04): the entry matches only when the command writes that branch. In a cause or a remedy, {args}
 # stands for the words of the command after those of the match.
+# The rules on --no-verify and core.hooksPath are sentinel rules of the process manifest (PS3.7).
 format: "blocklist/1"
 module: "git"
 
 entry:
-  - match: "git push --no-verify"
-    do: "refuse"
-    cause: "--no-verify skips the push checks (A8)"
-    remedy: "se push dev"
-  - match: "git -c core.hooksPath"
-    do: "refuse"
-    cause: "core.hooksPath set for one command skips the push checks (A8)"
-    remedy: "se push dev"
-  - match: "git config core.hooksPath *"
-    do: "refuse"
-    cause: "git config core.hooksPath skips the push checks (A8)"
-    remedy: "se push dev"
   - match: "git push {release}"
     do: "step.push-release.manual"
     cause: "push to release by hand"

@@ -4,11 +4,15 @@
 package plugin
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
+	"se/internal/io/localdoor"
 	"se/internal/registry"
 )
 
@@ -22,39 +26,55 @@ type Input struct {
 	Version string            // SE's version
 	Install string            // SE's installed folder
 	Agents  map[string][]byte // the release's agent files, by file name
+	Door    Door              // the local door the HTTP hooks post to (AB1.5)
+}
+
+// Door is the port and token of SE's local door (localdoor.Config, H3).
+type Door struct {
+	Port  int
+	Token string
 }
 
 // Hook is one row of the hook table: on Event, for the tools that Matcher names ("" for all), Claude Code runs
-// Command.
-type Hook struct{ Event, Matcher, Command string }
+// Command, or with HTTP posts the event to the local door (AB1.5).
+type Hook struct {
+	Event, Matcher, Command string
+	HTTP                    bool
+}
 
-// prompts are the tools that send a prompt: AB6's sender check runs on them (SP7 finding 1). Every tool goes to
-// se-hook once a guard/check responder runs (PS3).
-const prompts = "Skill|CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__.*"
+// IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
+const IDInvalid = "plugin.hook.invalid"
 
-// Hooks gives the hook table H of AB1.1. se-hook (AB1.2) takes the duties that a built package moved to it; the
-// old `se hook` keeps the others until their packages move them.
+// Hooks gives the hook table H of AB1.1 and AB1.5. The events of the bridgehead go to the local door as HTTP hooks;
+// SessionStart has no HTTP hook in Claude Code (SP13), so the thin forwarder se-hook posts it. The old `se hook`
+// and pre.sh keep their duties until their packages move them: pre.sh runs the old guard's rules that the sentinel
+// does not have yet (PS3.7).
 func Hooks(install string) []Hook {
-	old := func(ev string) string { return install + "/bin/se hook " + ev }
-	client := install + "/bin/se-hook"
+	old := func(ev string) Hook { return Hook{Event: ev, Command: install + "/bin/se hook " + ev} }
+	door := func(ev, matcher string) Hook { return Hook{Event: ev, Matcher: matcher, HTTP: true} }
 	return []Hook{
-		{"SessionStart", "", old("SessionStart")},
-		{"SessionStart", "", client},
-		{"UserPromptExpansion", "", client},
-		{"UserPromptSubmit", "", client},
-		{"PreToolUse", "", install + "/hooks/pre.sh"},
-		{"PreToolUse", prompts, client},
-		{"PostToolUse", "", old("PostToolUse")},
-		{"PreCompact", "", old("PreCompact")},
-		{"PreCompact", "", client},
-		{"Stop", "", old("Stop")},
-		{"SessionEnd", "", old("SessionEnd")},
-		{"SessionEnd", "", client},
+		old("SessionStart"),
+		{Event: "SessionStart", Command: install + "/bin/se-hook --harness claude"},
+		door("UserPromptExpansion", ""),
+		door("UserPromptSubmit", ""),
+		{Event: "PreToolUse", Command: install + "/hooks/pre.sh"},
+		door("PreToolUse", ""), // every tool: the sentinel answers guard/check in the daemon (PS3.7)
+		old("PostToolUse"),
+		old("PreCompact"),
+		door("PreCompact", ""),
+		old("Stop"),
+		old("SessionEnd"),
+		door("SessionEnd", ""),
 	}
 }
 
-// Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes.
-func Generate(in Input) map[string][]byte {
+// Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
+// hook entry that fails the check gives the error and no files (H13).
+func Generate(in Input) (map[string][]byte, error) {
+	hooks, err := HooksFile(Hooks(in.Install), in.Door)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string][]byte{
 		".claude-plugin/plugin.json": jsonFile(map[string]any{
 			"name":        Name,
@@ -62,7 +82,7 @@ func Generate(in Input) map[string][]byte {
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
 			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se", "args": []string{"mcp"}}},
 		}),
-		"hooks/hooks.json": hooksFile(Hooks(in.Install)),
+		"hooks/hooks.json": hooks,
 	}
 	for name, b := range in.Agents {
 		out["agents/"+name] = b
@@ -77,24 +97,87 @@ func Generate(in Input) map[string][]byte {
 	for w, ts := range words {
 		out["skills/"+w+"/SKILL.md"] = skill(w, ts)
 	}
-	return out
+	return out, nil
 }
 
-// hooksFile gives hooks.json: per event, one entry per row, in the table's order.
-func hooksFile(table []Hook) []byte {
-	type command struct {
-		Type    string `json:"type"`
-		Command string `json:"command"`
+// events gives the hook events of Claude Code that SE may name.
+func events() []string {
+	return []string{"SessionStart", "Setup", "UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse",
+		"PreCompact", "Stop", "SessionEnd"}
+}
+
+// httpEvents gives the events that take an HTTP hook (SP13: SessionStart and Setup take only command hooks).
+func httpEvents() []string {
+	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PreCompact", "Stop",
+		"SessionEnd"}
+}
+
+// headerVars gives the variables the HTTP hooks send as headers (bridgehead's RoleHeader and PackageHeader).
+func headerVars() map[string]string {
+	return map[string]string{"X-SE-Role": "SE_ROLE", "X-SE-Package": "SE_PACKAGE"}
+}
+
+// entry is one hook of hooks.json.
+type entry struct {
+	Type           string            `json:"type"`
+	Command        string            `json:"command,omitempty"`
+	URL            string            `json:"url,omitempty"`
+	Timeout        int               `json:"timeout,omitempty"`
+	Headers        map[string]string `json:"headers,omitempty"`
+	AllowedEnvVars []string          `json:"allowedEnvVars,omitempty"`
+}
+
+// HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
+// from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout of 2 s (1 s on SessionEnd,
+// whose hooks share 1.5 s); for a command, a command. A failed check gives the error IDInvalid and no file.
+func HooksFile(table []Hook, d Door) ([]byte, error) {
+	type group struct {
+		Matcher string  `json:"matcher,omitempty"`
+		Hooks   []entry `json:"hooks"`
 	}
-	type entry struct {
-		Matcher string    `json:"matcher,omitempty"`
-		Hooks   []command `json:"hooks"`
+	bad := func(h Hook, why string) error {
+		return fmt.Errorf("%s: the hook entry %s %q is refused: %s; remedy: fix the hook table of the plugin "+
+			"(se/internal/agent/plugin) or run RUNME setup install --new-port", IDInvalid, h.Event, h.Matcher, why)
 	}
-	events := map[string][]entry{}
+	out := map[string][]group{}
 	for _, h := range table {
-		events[h.Event] = append(events[h.Event], entry{h.Matcher, []command{{"command", h.Command}}})
+		if !slices.Contains(events(), h.Event) {
+			return nil, bad(h, "no hook event of Claude Code")
+		}
+		if _, err := regexp.Compile(h.Matcher); err != nil {
+			return nil, bad(h, "the matcher is no regular expression")
+		}
+		e := entry{Type: "command", Command: h.Command}
+		if h.HTTP {
+			switch {
+			case !slices.Contains(httpEvents(), h.Event):
+				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
+			case d.Port < localdoor.First || d.Port > localdoor.Last:
+				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")
+			case !isToken(d.Token):
+				return nil, bad(h, "the token is no 64 hex")
+			}
+			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: 2,
+				Headers: map[string]string{"Authorization": "Bearer " + d.Token}, AllowedEnvVars: []string{"SE_PACKAGE", "SE_ROLE"}}
+			for hd, v := range headerVars() {
+				e.Headers[hd] = "$" + v
+			}
+			if h.Event == "SessionEnd" {
+				e.Timeout = 1
+			}
+		} else if strings.TrimSpace(h.Command) == "" {
+			return nil, bad(h, "a command hook with no command")
+		}
+		out[h.Event] = append(out[h.Event], group{h.Matcher, []entry{e}})
 	}
-	return jsonFile(map[string]any{"hooks": events})
+	return jsonFile(map[string]any{"hooks": out}), nil
+}
+
+// isToken says whether t is 32 bytes as hex.
+func isToken(t string) bool {
+	b, err := hex.DecodeString(t)
+	return err == nil && len(b) == 32
 }
 
 // skill gives the SKILL.md of the session command word w: its commands' purposes, the MCP tool of each and what the

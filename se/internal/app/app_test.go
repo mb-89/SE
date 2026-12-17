@@ -527,7 +527,7 @@ func TestNoRepositoryIsForeign(t *testing.T) {
 			t.Errorf("%s: se mode %q", name, out)
 		}
 		before := tree.Snapshot()
-		for _, line := range []string{"echo x > /etc/x", "git push --no-verify"} {
+		for _, line := range []string{"echo x > /etc/x", "se config set a b"} { // --no-verify is a sentinel rule (PS3.7)
 			ev := `{"session_id": "c1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "` + line + `"}}`
 			code, out, errs := run(x, ev, "hook", "PreToolUse")
 			switch {

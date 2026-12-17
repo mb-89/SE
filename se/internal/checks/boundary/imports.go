@@ -215,18 +215,19 @@ func importFinding(p string, h hit) msg.Finding {
 // DoorOutside maps each door folder of se/internal/io/ to the outside things of ports.yaml it leads to (B5).
 func DoorOutside() map[string][]string {
 	return map[string][]string{
-		"browser":  {"browser"},
-		"clock":    {"clock"},                                              // the system clock
-		"files":    {"project-files", "se-yaml"},                           // the working tree and se.yaml
-		"vcs":      {"vcs"},                                                // Git, in SE's process or one Git process
-		"harness":  {"harness"},                                            // the agent harness: hooks and transcripts
-		"logfile":  {"state-folder"},                                       // the session logs
-		"statedir": {"state-folder"},                                       // the machine state of a workspace
-		"watch":    {"project-files"},                                      // changes of the working tree
-		"osdoor":   {"installation"},                                       // the system's packages and the installed tools
-		"releases": {"forge"},                                              // SE's releases on the forge
-		"forge":    {"forge"},                                              // issues and pull requests on the forge
-		"programs": {"go", "git-cliff", "obs", "terminal", "installation"}, // the listed programs, the terminal, se itself
+		"browser":   {"browser"},
+		"clock":     {"clock"},                                              // the system clock
+		"files":     {"project-files", "se-yaml"},                           // the working tree and se.yaml
+		"vcs":       {"vcs"},                                                // Git, in SE's process or one Git process
+		"harness":   {"harness"},                                            // the agent harness: hooks and transcripts
+		"localdoor": {"harness"},                                            // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)
+		"logfile":   {"state-folder"},                                       // the session logs
+		"statedir":  {"state-folder"},                                       // the machine state of a workspace
+		"watch":     {"project-files"},                                      // changes of the working tree
+		"osdoor":    {"installation"},                                       // the system's packages and the installed tools
+		"releases":  {"forge"},                                              // SE's releases on the forge
+		"forge":     {"forge"},                                              // issues and pull requests on the forge
+		"programs":  {"go", "git-cliff", "obs", "terminal", "installation"}, // the listed programs, the terminal, se itself
 	}
 }
 

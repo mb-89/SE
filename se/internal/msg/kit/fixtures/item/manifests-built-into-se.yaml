@@ -469,7 +469,7 @@
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
       - kind: guard
-        text: A push that skips its checks can bring an error to the shared branch. It goes through with a warning, so that a push stays possible when it must.
+        text: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
         topic: guard.git.no-verify
       - kind: guard
         text: Another hooks folder skips the tracked hooks and the pre-push checks.
@@ -533,8 +533,8 @@
         name: git.force-push
         remedy: call se push
       - expectation: every push runs the pre-push checks
-        help: A push that skips its checks can bring an error to the shared branch. It goes through with a warning, so that a push stays possible when it must.
-        level: warn
+        help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
+        level: block
         match:
           - cause: --no-verify skips the pre-push checks
             pattern: git push --no-verify
@@ -600,7 +600,7 @@
         match: []
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
-  hash: 5e197dd64547
+  hash: a5ab138459ab
   path: se/internal/registry/manifests/process.yaml
   template: manifest/1
   type: item

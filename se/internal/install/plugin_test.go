@@ -1,6 +1,7 @@
 package install
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/localdoor"
 	"se/internal/io/releases"
 	"se/internal/registry"
 )
@@ -26,7 +28,90 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 	for _, n := range []string{"se.md", "se-prose-review.md"} {
 		files[n], _ = release.ReadFile("release/agents/" + n)
 	}
-	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: files})
+	b, err := x.Files.Read(hookConfig)
+	if err != nil {
+		t.Fatalf("hook.json: %v", err)
+	}
+	c, err := localdoor.Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: files,
+		Door: plugin.Door{Port: c.Port, Token: c.Token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// hookConfig is where the door's port and token live on the test machine (H3).
+const hookConfig = "/h/.config/se/hook.json"
+
+// H-9: the install leaves the person's settings.json byte for byte, writes hook.json with a port of the range and
+// a token, and puts that port and token in SE's plugin hooks file.
+func TestPersonSettingsUntouched(t *testing.T) {
+	x, _ := machine(t)
+	o := &modeOS{OS: x.OS, modes: map[string]uint32{}}
+	x.OS = o
+	mine := []byte(`{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"mine"}]}]}, "x": 1}` + "\n")
+	if err := x.Files.Write("/h/.claude/settings.json", mine, files.Installer); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if b, _ := x.Files.Read("/h/.claude/settings.json"); string(b) != string(mine) {
+		t.Errorf("settings.json changed: %s", b)
+	}
+	b, err := x.Files.Read(hookConfig)
+	if err != nil {
+		t.Fatalf("hook.json: %v", err)
+	}
+	c, err := localdoor.Decode(b)
+	if err != nil || c.Port < localdoor.First || c.Port > localdoor.Last || len(c.Token) != 64 {
+		t.Errorf("hook.json: %+v, %v", c, err)
+	}
+	for _, p := range []string{hookConfig, claudePlugin + "hooks/hooks.json"} {
+		if m := o.modes[p]; m != 0o600 {
+			t.Errorf("%s mode %o; want 600: it holds the token", p, m)
+		}
+	}
+	hooks, _ := x.Files.Read(claudePlugin + "hooks/hooks.json")
+	if !strings.Contains(string(hooks), fmt.Sprintf("http://127.0.0.1:%d/hook/claude", c.Port)) || !strings.Contains(string(hooks), c.Token) {
+		t.Errorf("hooks.json has no URL of port %d or no token: %s", c.Port, hooks)
+	}
+	// A second install keeps the port and the token; --new-port takes another port and a new token.
+	run(x, "y\n", "install")
+	if b2, _ := x.Files.Read(hookConfig); string(b2) != string(b) {
+		t.Errorf("a second install changed hook.json: %s", b2)
+	}
+	if a, _ := run(x, "y\n", "install", "--new-port"); a.Kind != cli.Done {
+		t.Fatalf("install --new-port: %+v", a)
+	}
+	b3, _ := x.Files.Read(hookConfig)
+	if c3, err := localdoor.Decode(b3); err != nil || c3.Port == c.Port || c3.Token == c.Token {
+		t.Errorf("--new-port: %+v, %v; want another port than %d and a new token", c3, err, c.Port)
+	}
+	if v := Verify(x); len(v) > 0 {
+		t.Errorf("verify after --new-port: %q", v)
+	}
+}
+
+// H-7 (install part): with SE_HUB_DIR set, the install writes no harness file and no hook.json.
+func TestHubDirWritesNoHarnessFile(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"SE_HUB_DIR": "/run/x"}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if got := filesBelow(t, x, claudePlugin); len(got) > 0 {
+		t.Errorf("plugin files %q with SE_HUB_DIR; want none", got)
+	}
+	for _, p := range []string{hookConfig, "/run/x/hook.json"} {
+		if _, err := x.Files.Read(p); err == nil {
+			t.Errorf("%s is written with SE_HUB_DIR; the daemon writes its own", p)
+		}
+	}
 }
 
 // filesBelow gives the paths of the files below dir, relative to it, as the files port lists them.
@@ -152,3 +237,11 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 		t.Fatalf("verify with a missing file: %q", v)
 	}
 }
+
+// modeOS records the file modes that the install sets.
+type modeOS struct {
+	sio.OS
+	modes map[string]uint32
+}
+
+func (o *modeOS) Mode(p string, m uint32) error { o.modes[p] = m; return o.OS.Mode(p, m) }

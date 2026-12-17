@@ -17,6 +17,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -79,7 +80,8 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
-		Hub: h,
+		Hub:     h,
+		Answers: localdoor.Answers,
 	}
 }
 
@@ -128,7 +130,7 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record); err != nil {
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record, sentinel(), localDoor(env)); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns

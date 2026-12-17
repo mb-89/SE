@@ -190,6 +190,7 @@ type setup struct {
 	source   string // the package manager: apt or winget
 	name     string // the Git identity given on the command line (--git-name, --git-email)
 	email    string
+	newPort  bool // --new-port: the local door takes another port (AB1.5)
 }
 
 // Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21).
@@ -211,7 +212,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	case "install", "upgrade":
 		version, only, err := s.installArgs(rest)
 		if err != nil {
-			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [<component>]")
+			return cli.Refuse(err.Error(), "RUNME setup install [--version <release>] [--git-name <name> --git-email <email>] [--new-port] [<component>]")
 		}
 		return s.install(version, only, verb == "install")
 	case "list":
@@ -239,6 +240,8 @@ func (s *setup) installArgs(args []string) (version, only string, err error) {
 			s.name, i = args[i+1], i+1
 		case args[i] == "--git-email" && i+1 < len(args):
 			s.email, i = args[i+1], i+1
+		case args[i] == "--new-port":
+			s.newPort = true
 		case !strings.HasPrefix(args[i], "-") && only == "":
 			only = args[i]
 		default:
@@ -359,6 +362,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	saved, warn := s.identity()
 	if saved != "" {
 		lines = append(lines, saved)
+	}
+	if isolated(s.x) { // a test or development SE takes no harness of the person (H4)
+		found = nil
+	} else if slices.Contains(found, "claude") {
+		if err := ensureDoor(s.x, s.newPort); err != nil {
+			return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", "RUNME setup install --new-port")
+		}
 	}
 	for _, h := range found {
 		if err := register(s.x, h, s.l.SE); err != nil {
@@ -511,6 +521,11 @@ func (s *setup) repair() cli.Answer {
 	}
 	for _, h := range s.l.Harnesses {
 		if !registered(s.x, h, s.l.SE) {
+			if h == "claude" {
+				if err := ensureDoor(s.x, false); err != nil {
+					return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", repair)
+				}
+			}
 			if err := register(s.x, h, s.l.SE); err != nil {
 				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}

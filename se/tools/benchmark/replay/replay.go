@@ -19,7 +19,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/agent/hookclient"
+	"se/internal/agent/bridgehead"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -308,7 +308,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), o.BusClock, "replay", c, hub.Options{Wait: hookclient.Wait})
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), o.BusClock, "replay", c, hub.Options{Wait: bridgehead.Wait})
 	if err != nil {
 		return nil, err
 	}
@@ -352,27 +352,35 @@ func Run(rec *Recording, o Options) (*Report, error) {
 			ev = sio.Event{Kind: "unknown"}
 		}
 		start := o.Clock.Now()
-		code, out, errs := hookclient.Run(raw, nil, h, noFiles{})
+		code, out, errs := bridgehead.Run(raw, nil, h, noFiles{})
 		d := o.Clock.Now().Sub(start)
 		durations[ev.Kind] = append(durations[ev.Kind], d)
 		if d > Budget {
 			r.Slow = append(r.Slow, Slow{Event: i + 1, Kind: ev.Kind, MS: ms(d)})
 		}
-		a, ok := hookclient.Action(ev)
+		a, ok := bridgehead.Action(ev)
 		if !ok {
 			continue
 		}
 		c := &call{n: len(calls) + 1, id: toolUse(ev.Raw), tool: ev.Name, key: Key(a)}
-		switch {
-		case code == 2:
+		if code == 2 {
 			c.today = refuser(errs)
 			r.Refused.Today++
-		case strings.Contains(out, "critical"):
-			r.Unguarded = true
 		}
+		_ = out
 		calls = append(calls, c)
 	}
 	r.ToolCalls = len(calls)
+	// The bridgehead passes a call silently when no guard answers (DEC-U84): one ask of guard/check of the replay's
+	// own tells whether any guard answered.
+	if ap, err := b.Port(bridgehead.Instance); err != nil {
+		r.Unguarded = true
+	} else if len(calls) > 0 {
+		if _, err := ap.Call(bridgehead.GuardName, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook",
+			Tool: "replay-probe", Args: []string{}, Paths: []string{}}); err != nil {
+			r.Unguarded = true
+		}
+	}
 	for k, ds := range durations {
 		r.Times[k] = times(ds)
 	}

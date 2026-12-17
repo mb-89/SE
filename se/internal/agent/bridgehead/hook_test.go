@@ -1,4 +1,4 @@
-package hookclient
+package bridgehead
 
 import (
 	"bytes"
@@ -138,38 +138,6 @@ func TestAWarningReachesTheAgent(t *testing.T) {
 	h.Done()
 }
 
-// critical fails t unless the answer passes with a critical finding that names the remedy, as JSON context of a
-// tool event.
-func critical(t *testing.T, what string, code int, out, errs string, tool bool) {
-	t.Helper()
-	text := out
-	if tool {
-		var a struct {
-			Spec struct {
-				Context string `json:"additionalContext"`
-			} `json:"hookSpecificOutput"`
-		}
-		if err := json.Unmarshal([]byte(out), &a); err != nil {
-			t.Errorf("%s: stdout %q is no hook JSON: %v", what, out, err)
-		}
-		text = a.Spec.Context
-	}
-	if code != 0 || errs != "" || !strings.Contains(text, "critical") || !strings.Contains(text, "remedy") {
-		t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and a critical finding with its remedy", what, code, out, errs)
-	}
-}
-
-// T3 (hub off, HUB1.3): with no responder of guard/check the call passes with a critical finding.
-func TestNoResponderPasses(t *testing.T) {
-	h, _ := static(t, Wait)
-	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), h, barWorld())
-	critical(t, "no responder", code, out, errs, true)
-	start := []byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`)
-	if code, out, errs := Run(start, withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
-		t.Errorf("SessionStart on the static router: exit %d, stdout %q, stderr %q; want a silent write", code, out, errs)
-	}
-}
-
 // failing is a hub that cannot open a port.
 type failing struct{}
 
@@ -177,47 +145,6 @@ func (failing) Port(string) (sio.HubPort, error) {
 	return nil, errors.New("no hub answers at 127.0.0.1:4222")
 }
 func (failing) Close() {}
-
-// T4: with no hub, a tool call and a session start pass with a critical finding.
-func TestNoHubPasses(t *testing.T) {
-	code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), failing{}, barWorld())
-	critical(t, "no hub, PreToolUse", code, out, errs, true)
-	code, out, errs = Run([]byte(`{"session_id":"s-1","hook_event_name":"SessionStart","source":"startup"}`), withBar(nil), failing{}, barWorld())
-	critical(t, "no hub, SessionStart", code, out, errs, false)
-	if code, out, errs := Run([]byte(`{"hook_event_name":`), withBar(nil), failing{}, barWorld()); code != 0 || out != "" || errs != "" {
-		t.Errorf("broken input: exit %d, stdout %q, stderr %q; want exit 0 and no output", code, out, errs)
-	}
-}
-
-// T5: a responder that hangs: the client passes after the wait. The wait is the bus's option; the test only
-// stops a client that would hang with the responder.
-func TestASlowResponderPasses(t *testing.T) {
-	h, b := static(t, 50*time.Millisecond)
-	p, err := b.Port("process") // the responder of guard/check in wiring.yaml
-	if err != nil {
-		t.Fatal(err)
-	}
-	release := make(chan struct{})
-	defer close(release)
-	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { <-release; return []msg.Message{allow()}, nil }); err != nil {
-		t.Fatal(err)
-	}
-	type ran struct {
-		code      int
-		out, errs string
-	}
-	done := make(chan ran, 1)
-	go func() {
-		code, out, errs := Run(pre("Bash", map[string]any{"command": "git status"}), withBar(nil), h, barWorld())
-		done <- ran{code, out, errs}
-	}()
-	select {
-	case r := <-done:
-		critical(t, "a slow responder", r.code, r.out, r.errs, true)
-	case <-time.After(10 * time.Second): // hang safety: the responder answers only at the end of the test
-		t.Fatal("the client still waits for a responder that hangs; want a pass after the bus's wait")
-	}
-}
 
 // T6: the session message of each session event and the role from the environment.
 func TestTheSessionMessage(t *testing.T) {
@@ -324,4 +251,19 @@ func allowingBus(t *testing.T) sio.Hub {
 		t.Fatal(err)
 	}
 	return h
+}
+
+// T6 (PS3.7, the person): with the sentinel down the bridgehead does nothing. No responder of guard/check, and a
+// refusal of the ask, both let the call pass with no output.
+func TestSentinelDownPasses(t *testing.T) {
+	h, _ := static(t, Wait)
+	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
+		t.Errorf("no responder: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
+	f := fakehub.New(t, Instance)
+	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
+	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), f.Hub(), barWorld()); code != 0 || out != "" || errs != "" {
+		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
+	}
+	f.Done()
 }
