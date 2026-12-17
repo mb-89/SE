@@ -57,5 +57,5 @@ Learn per SE workspace, with the Log element's notes store, so this runs live. T
 
 ## Open
 
-- P1: `notes/local` op `list` and the value `notes/mirror`, a contract change. → mb-89/SE#2662
+- P1: `notes/local` op `list`, `notes/artifact` op `refresh` and the value `notes/mirror`: a contract change. → mb-89/SE#2662
 - AB5.6's N comes from this package. → mb-89/SE#2734
