@@ -644,7 +644,9 @@ package contracts
 	default:   #Empty // no advice: the benchmark is not installed
 	examples: "advice at the release of 0.4.0": {
 		given: "release/status": {type: "state", v: 1, kind: "release", values: {phase: "waiting for the person", passes: ["suite"], fails: []}}
-		then: {text: #Text, needs_person: true}
+		// BM1.2: the earlier runs; with none of this model the advice is run
+		calls: [{name: "items/query", ask: {args: template: "benchmark-run"}, reply: answer: {}}]
+		then: {text: =~"^Run", needs_person: true}
 	}
 }
 
@@ -1105,13 +1107,27 @@ package contracts
 	}
 	examples: "se benchmark run --no-ask": {
 		from: {story: "story-09-develop-and-release-se", line: "se benchmark run --no-ask"}
-		calls: [{name: "session/start", ask: {args: role: "worker"}, reply: answer: {event: "start", session: "b-1", role: "worker", harness: "claude-code"}}]
+		// BM1.2: the earlier runs of the model, then per task one session with SE and one without, then the record
+		calls: [
+			{name: "items/query", ask: {args: template: "benchmark-run"}, reply: answer: {}},
+			{name: "session/start", ask: {args: {role: "worker", se: "on"}}, reply: answer: {event: "start", session: "b-1", role: "worker", harness: "claude-code"}},
+			{name: "session/start", ask: {args: {role: "worker", se: "off"}}, reply: answer: {event: "start", session: "b-2", role: "worker", harness: "claude-code"}},
+			{name: "items/put", ask: {source: "benchmark", args: template: "benchmark-run"}, reply: answer: {path: "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md", template: "benchmark-run", hash: "b1", fields: {}, body: ""}},
+		]
 		ask: {args: no_ask: true, actor: "person", proof: "typed command"}
+		answer: text: =~"tools/benchmark/history/"
 	}
 	examples: "/se:benchmark": {
 		from: {story: "story-09-develop-and-release-se", line: "/se:benchmark"}
-		calls: [{name: "session/start", ask: {args: role: "worker"}, reply: answer: {event: "start", session: "b-1", role: "worker", harness: "claude-code"}}]
+		// BM1.2: the earlier runs of the model, then per task one session with SE and one without, then the record
+		calls: [
+			{name: "items/query", ask: {args: template: "benchmark-run"}, reply: answer: {}},
+			{name: "session/start", ask: {args: {role: "worker", se: "on"}}, reply: answer: {event: "start", session: "b-1", role: "worker", harness: "claude-code"}},
+			{name: "session/start", ask: {args: {role: "worker", se: "off"}}, reply: answer: {event: "start", session: "b-2", role: "worker", harness: "claude-code"}},
+			{name: "items/put", ask: {source: "benchmark", args: template: "benchmark-run"}, reply: answer: {path: "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md", template: "benchmark-run", hash: "b1", fields: {}, body: ""}},
+		]
 		ask: {args: no_ask: true, actor: "agent", session: "s-41"}
+		answer: text: =~"tools/benchmark/history/"
 	}
 }
 
@@ -1341,7 +1357,8 @@ package contracts
 	asks:      "request"
 	answers:   "session"
 	does:      "starts an agent session through the best adapter (ACP, headless command line, a ticket for a person)"
-	assume:    args: close({role: "main" | "worker", package?: #Text})
+	// se: the benchmark's arm (BM1.2): "off" starts a plain agent with SE switched off, the same harness and settings
+	assume:    args: close({role: "main" | "worker", package?: #Text, se?: "on" | "off"})
 	guarantee: #Session & {event: "start"}
 	examples: "a worker for WP-12": {
 		outside: harness: "ACP"
