@@ -133,7 +133,12 @@
       - kind: rule
         see:
           - release
-        text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+        text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
+        topic: boundary.import
+      - kind: rule
+        see:
+          - release
+        text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
       - kind: rule
         see:
@@ -299,7 +304,7 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
-  hash: 9cbebbda4870
+  hash: 6118ac1f44ca
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item

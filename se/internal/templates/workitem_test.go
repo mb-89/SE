@@ -2,7 +2,6 @@ package templates
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,10 +10,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/errors"
 	"gopkg.in/yaml.v3"
-
-	"se/internal/checks/designinput"
 )
 
 // The work item templates (PS2.6). The tests get them only through Load (W11), and the fixtures are copies in
@@ -57,70 +53,29 @@ func errorsOf(t *testing.T, set *Set, name string, item map[string]any) []string
 			out = append(out, e)
 		}
 	}
-	walk(tm.Value.Unify(v), tm.Value, nil, add)
+	walk(tm.Value.Unify(v), tm.Value, nil, func(p []string, m string, _ cue.Value) { add(p, m) })
 	sort.Strings(out)
 	return out
 }
 
-// walk lists every error in v, field by field. CUE's Validate stops at the first conflict, so a missing required
-// field or a field that is not allowed would hide behind it.
-func walk(v, tmpl cue.Value, at []string, add func([]string, string)) {
-	if v.Validate(cue.Concrete(true)) == nil {
-		return
-	}
-	if k := v.IncompleteKind(); k == cue.StructKind || k == cue.BottomKind {
-		it, err := v.Fields(cue.Optional(true))
-		if err == nil {
-			for it.Next() {
-				p := append(append([]string{}, at...), it.Selector().Unquoted())
-				// The closedness of the template, asked of CUE: the unified value has lost it at a conflict.
-				if !tmpl.Allows(it.Selector()) {
-					add(p, "field not allowed")
-					continue
-				}
-				switch it.Selector().ConstraintType() {
-				case cue.OptionalConstraint:
-					continue
-				case cue.RequiredConstraint:
-					add(p, "field is required but not present")
-					continue
-				}
-				walk(it.Value(), field(tmpl, it.Selector()), p, add)
-			}
-			return
-		}
-	}
-	for _, e := range errors.Errors(v.Validate(cue.Concrete(true))) {
-		format, args := e.Msg()
-		p := e.Path()
-		if len(p) == 0 {
-			p = at
-		}
-		for i := range p {
-			p[i] = strings.Trim(p[i], `"`)
-		}
-		add(p, fmt.Sprintf(format, args...))
-	}
-}
-
-// field gives the template's field for a selector, whether the template marks it required, optional or neither.
-func field(tmpl cue.Value, sel cue.Selector) cue.Value {
-	for _, s := range []cue.Selector{sel, sel.Required(), sel.Optional()} {
-		if f := tmpl.LookupPath(cue.MakePath(s)); f.Exists() {
-			return f
-		}
-	}
-	return tmpl.LookupPath(cue.MakePath(sel))
-}
-
-// itemOf gives the item value of a Markdown file: its front matter fields and its body as parts.
+// itemOf gives the item value of a Markdown file: its front matter fields, through JSON as the index keeps them,
+// and its body as parts.
 func itemOf(name string, data []byte) map[string]any {
-	it := designinput.Parse(name, data)
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	v := map[string]any{}
-	for k, x := range it.Fields {
-		v[k] = x
+	body := text
+	if rest, ok := strings.CutPrefix(text, "---\n"); ok {
+		if end := strings.Index(rest, "\n---\n"); end >= 0 {
+			var front map[string]any
+			if yaml.Unmarshal([]byte(rest[:end]), &front) == nil {
+				if b, err := json.Marshal(front); err == nil {
+					_ = json.Unmarshal(b, &v)
+				}
+			}
+			body = rest[end+5:]
+		}
 	}
-	v["body"] = Parts(it.Body)
+	v["body"] = Parts(body)
 	return v
 }
 

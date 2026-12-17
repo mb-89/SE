@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"se/internal/cli"
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // slowHub is a hub whose calls take a time of the fake clock.

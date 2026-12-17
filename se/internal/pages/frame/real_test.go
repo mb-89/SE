@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/programs"
 )
 
 // The real suite meets obs, obs-html and the style (SE_REAL=1). It needs obs-html of the branch
@@ -34,10 +35,13 @@ func realFrame(t *testing.T) Frame {
 	if style == "" {
 		t.Fatalf("SE_OBS_STYLE is not set; remedy: %s", install)
 	}
-	f := Real(style)
-	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	f.Temp = t.TempDir()
-	return f
+	return Frame{ // the doors as a main builds them (AT1.5 B9)
+		Programs: func(env []string) Runner { return programs.Real{Env: append(os.Environ(), env...)} },
+		Files:    tempFiles(),
+		Clock:    clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
+		Style:    style,
+		Temp:     t.TempDir(),
+	}
 }
 
 // T12, the card's test: a page with two views opens offline in one file.

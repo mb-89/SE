@@ -3,7 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +37,7 @@ func publishWorld(t *testing.T, seYAML string) (sio.IO, *issues.Fake) {
 		}
 	}
 	type remoter interface{ AddRemote(name, url string) error }
-	if err := x.Git.(remoter).AddRemote("origin", "git@github.com:acme/app.git"); err != nil {
+	if err := x.VCS.(remoter).AddRemote("origin", "git@github.com:acme/app.git"); err != nil {
 		t.Fatal(err)
 	}
 	b, err := hub.Open(hub.NewFake(x.Clock), x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})

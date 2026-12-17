@@ -52,9 +52,12 @@ it, and note it under "Changes at bless". Then start with step 2.
 3. **Build (7.2).** Make the tests green. Code goes where the card's `where` says. Go only. `gofmt`, `go vet` and
    `go test ./...` in `se/` pass, the old tests included.
 4. **Design output (7.3).** Add "Design output" to the same file: what you built, where, how it differs from the design input,
-   and findings for later packages.
-   This is the second review: the person accepts the output in the cockpit or sends it back; with nothing for the
-   person, the integrator accepts it. Only an accepted output is merged.
+   and its findings.
+   No finding or open point dangles: after each one, name the issue it goes to ("→ mb-89/SE#123"). Search the
+   open issues first; if none fits, write "→ new card: <title>", and the integrator makes the card before posting.
+   A point that needs nothing says "→ no issue: <reason>".
+   This is the second review: the person blesses the output in the cockpit or sends it back; with nothing for the
+   person, the integrator blesses it. Only a blessed output is merged.
 5. **Before you report.** Other packages merge while you work. Run `git fetch origin claude/happy-tesla-va0d5i-night
    && git merge FETCH_HEAD`, then `gofmt`, `go vet` and `go test ./...` in `se/` again (with `SE_REAL=1` where you
    touched a door). A test of yours must not depend on which fixtures or files other packages add.
@@ -119,6 +122,6 @@ cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` wit
 - package ID, branch and last commit;
 - `go test ./...` result in `se/`, and the red reasons you saw;
 - what you guessed or decided without a person, and how sure you are (high, medium, low);
-- open points and findings for later packages;
+- open points and findings, each with its issue;
 - your judgement: was this package right to build without a person? Would more or less autonomy fit packages
   like it?

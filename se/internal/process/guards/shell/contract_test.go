@@ -3,10 +3,10 @@ package shell
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The reader of install/record, restored for PS3.1: guard/check calls FromInstall (cleanup1 had removed it while

@@ -9,15 +9,15 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
 // world is a repository on the git fake with one commit on main, and a programs fake that keeps each run with
 // its folder and its environment.
 type world struct {
-	g     *git.Fake
+	g     *vcs.Fake
 	repo  string
 	state string
 	runs  []string            // "<folder>: <command line>", in order
@@ -34,7 +34,7 @@ func newWorld(t *testing.T, tracked map[string]string) *world {
 			t.Fatal(err)
 		}
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", true); err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func (w *world) programs(dir string, env []string) sio.Programs {
 func (w *world) dir() string { return Folder(w.state, "work/one") }
 
 func (w *world) options() Options {
-	return Options{Git: w.g, Identity: w.g, Repo: w.repo, Dir: w.dir(), Branch: "work/one", Base: "main",
+	return Options{VCS: w.g, Identity: w.g, Repo: w.repo, Dir: w.dir(), Branch: "work/one", Base: "main",
 		Env: []string{"HOME=/home/dev", "PATH=/usr/bin"}, Programs: w.programs}
 }
 

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The in-memory tests of CK4.1. The real suite (real_test.go) runs Vale itself.

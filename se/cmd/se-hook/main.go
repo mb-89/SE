@@ -3,7 +3,6 @@
 package main
 
 import (
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,9 +15,10 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
+	"se/internal/io/vcs"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	top := git.Top(dir)
+	top := vcs.Top(dir)
 	h := seHub(env, top)
 	code, out, errs := hookclient.RunWith(in, env, h, disk(env, top), stateNotes(top))
 	h.Close()
@@ -63,16 +63,14 @@ func seHub(env map[string]string, top string) *hub.Lazy {
 		if hub.Off(env) {
 			return hub.OpenSE(nil, clock.Real{}, env, top, c, o)
 		}
-		m, err := hub.ForSE(env, runtime.GOOS)
+		doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}
+		m, err := hub.ForSE(hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), env, doors)
 		if err != nil {
 			return nil, err
 		}
-		m.Exe = filepath.Join(filepath.Dir(m.Exe), "se")
+		m.Exe = filepath.Join(filepath.Dir(m.Exe), "se") // the process door refuses to start a missing program
 		if runtime.GOOS == "windows" {
 			m.Exe += ".exe"
-		}
-		if _, err := os.Stat(m.Exe); err != nil {
-			return nil, errors.New("no se program beside se-hook at " + m.Exe + " to start the hub")
 		}
 		return hub.OpenSE(m, clock.Real{}, env, top, c, o)
 	})

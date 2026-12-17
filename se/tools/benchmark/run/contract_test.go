@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of the instance benchmark for BM1.2 (verification.md: benchmark/advice 3, benchmark/history 4,

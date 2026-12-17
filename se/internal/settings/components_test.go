@@ -9,7 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
@@ -18,7 +18,7 @@ import (
 type world struct {
 	t    *testing.T
 	tree *files.Fake
-	g    *git.Fake
+	g    *vcs.Fake
 	x    sio.IO
 }
 
@@ -27,14 +27,14 @@ const root = "/w/app"
 func newWorld(t *testing.T, seYAML string) *world {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: root, Home: "/w"})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	for _, r := range [][2]string{{"origin", "/srv/a/app.git"}, {"alpha", "/srv/b/app.git"}} {
 		if err := g.AddRemote(r[0], r[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, Git: g}}
+	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
 	w.write(ProjectFile, seYAML)
 	return w
 }

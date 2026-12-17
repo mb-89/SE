@@ -16,16 +16,17 @@ import (
 // ReviewDir is the folder of the snapshot files at the project top. SE keeps it out of Git (D16, DEC-U55).
 const ReviewDir = "review/"
 
-// Excluder is the Git door's Exclude: it adds a pattern to .git/info/exclude once; a pattern there already is kept.
+// Excluder is the version control door's Exclude: it adds a pattern to .git/info/exclude once; a pattern there
+// already is kept.
 type Excluder interface{ Exclude(pattern string) error }
 
 // Doors are what the snapshot mechanism reaches through the hub: the frame's sealed build, the files door to read
-// a File page and to write the declared output, the Git door, and the clock.
+// a File page and to write the declared output, the version control door, and the clock.
 type Doors struct {
 	Build func(p frame.Page) ([]byte, error)
 	Read  func(path string) ([]byte, error)
 	Write func(path string, data []byte) error
-	Git   Excluder
+	VCS   Excluder
 	Clock interface{ Now() time.Time }
 }
 
@@ -103,7 +104,7 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 			Remedy: "embed the resource or remove it from the page"}
 	}
 	path := ReviewDir + name + "-" + m.ID + ".html"
-	if err := d.Git.Exclude(ReviewDir); err != nil {
+	if err := d.VCS.Exclude(ReviewDir); err != nil {
 		return Result{}, err
 	}
 	if err := d.Write(path, page); err != nil {

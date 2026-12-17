@@ -11,7 +11,8 @@ package templates
 	title!: string & !=""
 	// Where the item is in its life.
 	status: "draft" | "review" | "done" | *"draft"
-	// The template version this item was frozen on (F44.b).
+	// The template of this item: its name ("requirement"), or name@version once work on it started and froze the
+	// version (F44.b). SE checks the item against it (PS2.2).
 	template?: string
 	// Free tags that pick guidance (DEC-6e).
 	tags?: [...string]

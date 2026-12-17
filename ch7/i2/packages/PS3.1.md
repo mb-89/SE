@@ -181,6 +181,22 @@ Findings, each with its issue:
 - `contracts.cue` names the fixture `item/registry-guards.yaml`, which does not exist. → mb-89/SE#2509
 - The records of CK3.1, SH1.1 and prelim PS3 still name `se/process/guards/`. They are records; not changed. → no issue: records stay as written
 
+### Port to night
+
+Night at 2ead0d0 (TL1.2, PS2.2, IO1.1) was merged in with `git merge`.
+
+- Conflict `se/internal/testsel/affected_test.go`: the imports. Night's `se/internal/io/vcs` (IO1.1 renamed the Git
+  port) is kept; PS3.1's `se/internal/registry` is added.
+- Conflict `item/manifests-built-into-se.yaml`: night's file was taken and written again with
+  `go test ./internal/registry -update`. The result is PS3.1's file with night's new help texts (`boundary.import`,
+  the port name `io/vcs`) and a new hash.
+- IO1.1 moved `se/internal/hub/fakehub` to `se/internal/testkit/fakehub`. The imports in the tests of
+  `internal/guard` and `internal/process/guards/shell` follow.
+- PS2.2's removal of `designoutput` touches no PS3.1 file.
+- Cleanup: the test binary `se/internal/items/items.test` is removed from Git, and `.gitignore` ignores `*.test`.
+- Checks: gofmt, `go vet` (Linux and Windows), `go test -count=1 ./...` pass; `verify65.py` gives errors 0 (with
+  `cue` v0.13.2; the latest `cue` refuses the old alias syntax in `contracts.cue`).
+
 ### Time
 
 - **Work:** 55 minutes: the manifest field, the sentinel, the door, the tests and this file.

@@ -16,11 +16,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 	"se/internal/tools"
 )
 
@@ -38,8 +38,8 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
 	}
-	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic()))
+	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
 	for _, g := range opened {
 		_ = g.Close()
 	}
@@ -49,22 +49,22 @@ func main() {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub.Static) sio.IO {
-	top := git.Top(dir)
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static) sio.IO {
+	top := vcs.Top(dir)
 	home := env["HOME"]
 	if home == "" {
 		home = env["USERPROFILE"]
 	}
 	install := home + "/.se"
 	copyDir := seCopy()
-	vc := &git.Real{Dir: top}
+	vc := &vcs.Real{Dir: top}
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
-		Git:      vc,
-		Identity: git.RealIdentity{},
+		VCS:      vc,
+		Identity: vcs.RealIdentity{},
 		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},
@@ -86,12 +86,9 @@ func modules(dir string, env map[string]string, opened *[]*git.Real, static *hub
 // seCopy gives the folder of the copy of SE that runs: the folder above the folder of this program (TL1.1 L3). Its
 // tools/ holds the side tools, whatever the current folder is.
 func seCopy() string {
-	exe, err := os.Executable()
+	exe, err := programs.Process{}.Installed()
 	if err != nil {
 		return ""
-	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
 	}
 	return tools.CopyOf(exe)
 }
@@ -108,7 +105,7 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			return hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 		}
-		m, err := hub.ForSE(env, runtime.GOOS)
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
 		if err != nil {
 			return nil, err
 		}
@@ -131,7 +128,7 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record); err != nil {
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
@@ -139,4 +136,15 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// hubDir is the hub's runtime folder on this machine.
+func hubDir(env map[string]string) string {
+	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// hubDoors are the real doors of the hub (DEC-U63).
+func hubDoors() hub.Doors {
+	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
 }

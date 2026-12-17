@@ -6,3 +6,6 @@ __pycache__/
 
 # the card writer's run log (tools/cards.py --go)
 tools/made.json
+
+# Go test binaries (go test -c)
+*.test

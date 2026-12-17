@@ -3,10 +3,10 @@ package help
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // sessionSetting is the fixture of example "a session setting" of settings/effective.

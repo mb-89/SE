@@ -30,7 +30,7 @@ const (
 
 // pushes gives the last push-to-dev number, from the `SE-Push-Dev:` trailers of HEAD's history (C18).
 func pushes(x sio.IO) (int, error) {
-	log, err := x.Git.Log("HEAD")
+	log, err := x.VCS.Log("HEAD")
 	n := 0
 	for _, c := range log {
 		if v, err := strconv.Atoi(c.Trailers.Get("SE-Push-Dev")); err == nil && v > n {
@@ -258,24 +258,24 @@ func measures(x sio.IO, since time.Time) []retro.StepMeasure {
 // not on the default branch and the date of the last one, and asks (CR-13 #833): yes deletes it, no or no answer
 // (an agent's call) keeps it. It gives "removed: branch <name>" and "kept: branch <name> (...)" lines.
 func cleanup(x sio.IO, t cli.Term) ([]string, error) {
-	def, _, err := x.Git.DefaultBranch()
+	def, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return nil, err
 	}
-	cur, _ := x.Git.Branch()
-	bs, err := x.Git.Branches()
+	cur, _ := x.VCS.Branch()
+	bs, err := x.VCS.Branches()
 	var out []string
 	for _, b := range bs {
 		if b == def || b == cur {
 			continue
 		}
-		left, e := x.Git.Unpushed(def, b)
+		left, e := x.VCS.Unpushed(def, b)
 		if e != nil {
 			err = errors.Join(err, e)
 			continue
 		}
 		if len(left) == 0 {
-			if e = x.Git.BranchDelete(b); e == nil {
+			if e = x.VCS.BranchDelete(b); e == nil {
 				out = append(out, "removed: branch "+b)
 			}
 			err = errors.Join(err, e)
@@ -283,7 +283,7 @@ func cleanup(x sio.IO, t cli.Term) ([]string, error) {
 		}
 		ahead := count(len(left), "commit", "commits") + " not on " + def
 		last := "unknown"
-		if l, e := x.Git.Log(b); e == nil && len(l) > 0 {
+		if l, e := x.VCS.Log(b); e == nil && len(l) > 0 {
 			last = l[0].Date.UTC().Format(time.DateOnly)
 		}
 		fmt.Fprintf(t.Out, "branch %s: %s, last commit %s\n", b, ahead, last)
@@ -291,7 +291,7 @@ func cleanup(x sio.IO, t cli.Term) ([]string, error) {
 			out = append(out, "kept: branch "+b+" ("+ahead+")")
 			continue
 		}
-		if e = x.Git.BranchDelete(b); e == nil {
+		if e = x.VCS.BranchDelete(b); e == nil {
 			out = append(out, "removed: branch "+b+" ("+ahead+")")
 		}
 		err = errors.Join(err, e)
@@ -413,7 +413,7 @@ func refusals(x sio.IO, since time.Time) ([][]string, error) {
 // lastRetro is the time of the last retro: the date of the newest commit that changed a report in docs/retros/;
 // the zero time when there is none.
 func lastRetro(x sio.IO) time.Time {
-	log, _ := x.Git.Log("HEAD") // a repository with no commit has no retro
+	log, _ := x.VCS.Log("HEAD") // a repository with no commit has no retro
 	for _, c := range log {
 		if slices.ContainsFunc(c.Files, func(f string) bool { return strings.HasPrefix(f, retrosDir+"/") }) {
 			return c.Date

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of programs/run for its caller, the instance checks (verification.md, CK3.1: programs/run 2).

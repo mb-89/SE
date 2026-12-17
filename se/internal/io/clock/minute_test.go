@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	. "se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // minuteSuite is the contract suite of clock/minute (verification.md, CL1: 3 tests). It runs on the fake clock

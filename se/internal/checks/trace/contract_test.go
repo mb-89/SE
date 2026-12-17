@@ -3,9 +3,9 @@ package trace
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of trace/current for its writer, the instance checks (verification.md, CK2.1: 4).

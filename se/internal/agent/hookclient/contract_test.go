@@ -3,8 +3,8 @@ package hookclient
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of the instance agent for AB1.2 (verification.md: session/events 3).

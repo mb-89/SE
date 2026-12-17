@@ -232,7 +232,7 @@ func TestRealHubLock(t *testing.T) {
 	}
 	end := time.Now().Add(3 * time.Second)
 	for {
-		if _, err := (Real{Dir: dir}).Standing(); err == nil {
+		if _, err := (Real{Dir: dir, Doors: realDoors()}).Standing(); err == nil {
 			break
 		}
 		if time.Now().After(end) {

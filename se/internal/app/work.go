@@ -55,7 +55,7 @@ func publish(x sio.IO, newPlanHost planHost) func(msg.Message) ([]msg.Message, e
 		if err != nil {
 			return nil, err
 		}
-		p := &issues.Publisher{Deps: issues.Deps{Files: x.Files, VC: x.Git, Clock: x.Clock, Host: h},
+		p := &issues.Publisher{Deps: issues.Deps{Files: x.Files, VC: x.VCS, Clock: x.Clock, Host: h},
 			Repos: planRepos(x.Files)}
 		return p.Ask(ask)
 	}
@@ -64,7 +64,7 @@ func publish(x sio.IO, newPlanHost planHost) func(msg.Message) ([]msg.Message, e
 // serveWork starts the Work queue's answers on the hub of x. It gives the requests it answers and the stop. With no
 // hub, it answers none.
 func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err error) {
-	if x.Hub == nil || x.Files == nil || x.Git == nil || x.Clock == nil {
+	if x.Hub == nil || x.Files == nil || x.VCS == nil || x.Clock == nil {
 		return nil, func() {}, nil
 	}
 	p, err := x.Hub.Port(workInstance)

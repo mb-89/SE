@@ -190,7 +190,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		settings = state.Read(x, schema, ev.Chat)
 		v, _ := settings.Get(releaseBranch)
 		release, _ := v.Value.(string)
-		for _, h := range onBranch(x.Git, rd.hits, release) {
+		for _, h := range onBranch(x.VCS, rd.hits, release) {
 			do := h.Do
 			if strings.HasPrefix(do, "step.") {
 				v, _ := settings.Get(do)

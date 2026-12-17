@@ -1,7 +1,7 @@
 package clock_test
 
 import (
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"testing"
 	"time"
 

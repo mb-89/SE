@@ -1,10 +1,9 @@
 package data
 
 import (
-	"fmt"
-	"net/url"
 	"path"
 
+	"se/internal/io/browser"
 	"se/internal/pages/frame"
 )
 
@@ -77,7 +76,7 @@ func Open(l *List, d OpenDoors, ask Ask, name string) (Opened, error) {
 		if err := d.Claims.Claim(key); err != nil {
 			return Opened{}, err
 		}
-		link = fmt.Sprintf("http://127.0.0.1:%d/%s.html?se-page=%s", s.Port, name, url.QueryEscape(s.Token))
+		link = browser.FileLink(s.Port, name, s.Token)
 	default:
 		content, err := p.Content(ask)
 		if err != nil {
@@ -99,8 +98,7 @@ func Open(l *List, d OpenDoors, ask Ask, name string) (Opened, error) {
 		if err := d.Claims.Claim(key); err != nil {
 			return Opened{}, err
 		}
-		t := url.QueryEscape(s.Token)
-		link = fmt.Sprintf("http://127.0.0.1:%d/%s.html?obs-live=%s&obs-answers=%s", s.Port, name, t, t)
+		link = browser.LiveLink(s.Port, name, s.Token)
 	}
 	if err := d.Browser.Open(link); err != nil {
 		return Opened{}, err

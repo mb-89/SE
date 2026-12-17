@@ -67,8 +67,39 @@ func TestToolWithoutSourceExit3(t *testing.T) {
 		Copy: "/opt/se", CopyFiles: src}
 	code, out, errs := run(x, "", "tool", "call-listener", "stop")
 	_, help, _ := run(x, "", "tool", "call-listener", "stop", "-h")
-	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: tool call-listener stop: not built yet") ||
+	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: tool call-listener stop: tool-not-built: not built yet") ||
 		!strings.Contains(errs, "tools/call-listener/") {
 		t.Errorf("%d %q %q; want the help, then not built yet naming tools/call-listener/, exit 3", code, out, errs)
+	}
+}
+
+// panicHarness is a harness that fails the test on any use: no session, no agent.
+type panicHarness struct{ sio.Harness }
+
+// E-1 (TL1.2, card, F62.b): a side tool runs with no session and no agent. The environment names no chat, and the
+// harness and the hub fail on any use. se tool call-listener reaches its program with its arguments and passes its
+// exit code.
+func TestRunsWithNoSessionNoAgent(t *testing.T) {
+	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	_ = src.Seed("tools/call-listener/go.mod", []byte("module call-listener\n"))
+	_ = src.Seed("tools/call-listener/main.go", []byte("package main\n\nfunc main() {}\n"))
+	p := programs.NewFake()
+	p.Tools = "/opt/se/.build/tools"
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if len(args) > 2 && args[2] == "env" {
+			return sio.Result{Stdout: "go1.24.7\nlinux\namd64\n"}
+		}
+		return sio.Result{}
+	})
+	p.TeachTool("call-listener", func(args []string, _ string) sio.Result {
+		return sio.Result{Exit: 5, Stdout: "call-listener got " + strings.Join(args, "|") + "\n"}
+	})
+	h := &failingHub{}
+	x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Default()}), Programs: p, Harness: panicHarness{},
+		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{},
+		Dir: "/tmp/elsewhere", Hub: h, Copy: "/opt/se", CopyFiles: src}
+	code, out, errs := run(x, "", "tool", "call-listener", "start", "a b")
+	if code != 5 || out != "call-listener got start|a b\n" || h.uses != 0 {
+		t.Errorf("%d %q %q, hub used %d times; want the tool's output and exit 5, no hub", code, out, errs, h.uses)
 	}
 }

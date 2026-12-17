@@ -23,10 +23,10 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/tests/sandbox"
 )
 
@@ -307,8 +307,8 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 	}
 	return sio.IO{
 		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir()}},
-		Git:      &git.Real{Dir: w.dir, Env: identity},
-		Identity: git.RealIdentity{Env: identity},
+		VCS:      &vcs.Real{Dir: w.dir, Env: identity},
+		Identity: vcs.RealIdentity{Env: identity},
 		Programs: programs.Real{Dir: w.dir, Env: w.env(c, nil)},
 		Harness:  harness.Real{},
 		Clock:    clock.Real{},

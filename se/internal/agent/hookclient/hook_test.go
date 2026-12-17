@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/fakehub"
 )
 
 // events gives the recorded session of testdata/session.jsonl, one event per line.
@@ -58,7 +58,7 @@ func pre(tool string, in map[string]any) []byte {
 // static gives a hub on a static router of its own (HUB1.3) with the wait w; no responder lives on it.
 func static(t *testing.T, w time.Duration) (sio.Hub, *hub.Bus) {
 	t.Helper()
-	b, err := hub.OpenStatic(hub.NewStatic(), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
 		fakehub.Contracts(t), hub.Options{Wait: w})
 	if err != nil {
 		t.Fatal(err)

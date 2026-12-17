@@ -11,10 +11,10 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.2: the se commands generated from the registry.
@@ -498,6 +498,14 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	}
 	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
 		t.Errorf("the first words of the shell commands: %v", names)
+	}
+}
+
+// E-5 (TL1.2, DEC-U81): the refusal line gives the refusal's ID first.
+func TestRefusedLineWithID(t *testing.T) {
+	got := cli.RefusedLine(&msg.Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"})
+	if got != "se: refused: tool-no-go: c; expected: e; remedy: r" {
+		t.Errorf("%q; want the ID after se: refused:", got)
 	}
 }
 

@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"sort"
 	"strings"

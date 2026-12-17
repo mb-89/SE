@@ -5,7 +5,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // T5 (ST1.9 D5): the hash of an I/O module's last real pass is in .se/io-suites.yaml; another hash is stale, the
@@ -15,13 +15,13 @@ func TestIOStaleYAML(t *testing.T) {
 		t.Fatalf("path %s", ioSuitesPath)
 	}
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g}
+	x := sio.IO{Files: tree, VCS: g}
 	h, _ := moduleHash(x, "gitio")
 	for text, stale := range map[string]bool{
 		"format: io-suites/1\nsuite:\n  gitio:\n    hash: " + h + "\n":                                                        false,

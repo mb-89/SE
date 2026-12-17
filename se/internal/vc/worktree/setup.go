@@ -18,7 +18,7 @@ import (
 
 // Options are what Setup needs.
 type Options struct {
-	Git      sio.VersionControl // the repository's port, on its main checkout
+	VCS      sio.VersionControl // the repository's port, on its main checkout
 	Identity sio.Identity       // the identity door: Setup reads it and never sets it (VC1 D4)
 	Repo     string             // the folder of the main checkout
 	Dir      string             // the folder of the new worktree: Folder(state, Branch)
@@ -54,7 +54,7 @@ func refuse(cause, expectation, remedy string) *msg.Refusal {
 // Setup makes the worktree ready in one step. It checks everything it can before it changes anything; a step
 // that fails after the worktree is made removes the worktree and its branch again (W8).
 func Setup(o Options) (Ready, error) {
-	if o.Git == nil || o.Identity == nil || o.Programs == nil || o.Branch == "" || o.Base == "" || o.Dir == "" || o.Repo == "" {
+	if o.VCS == nil || o.Identity == nil || o.Programs == nil || o.Branch == "" || o.Base == "" || o.Dir == "" || o.Repo == "" {
 		return Ready{}, refuse("the worktree setup is missing an option", "a port, the repository, the folder, the branch and the base",
 			"give each option of worktree.Options")
 	}
@@ -71,7 +71,7 @@ func Setup(o Options) (Ready, error) {
 			"a Git name and email set by the person; SE never makes one up",
 			`run git config --global user.name "<your name>" and git config --global user.email "<your email>", then start again`)
 	}
-	branches, err := o.Git.Branches()
+	branches, err := o.VCS.Branches()
 	if err != nil {
 		return Ready{}, err
 	}
@@ -79,24 +79,24 @@ func Setup(o Options) (Ready, error) {
 		return Ready{}, refuse("the branch "+o.Branch+" is there already", "a new branch for each worker: it may hold another worker's state",
 			"give a new branch name, or remove the old worktree and its branch first")
 	}
-	tracked, err := o.Git.Files(o.Base)
+	tracked, err := o.VCS.Files(o.Base)
 	if err != nil {
 		return Ready{}, refuse("the base "+o.Base+" cannot be read: "+err.Error(), "a base ref the repository has",
 			"give a branch, tag or commit of the repository")
 	}
 	steps := deps(tracked)
 
-	if err := o.Git.AddWorktree(o.Dir, o.Branch, o.Base); err != nil {
+	if err := o.VCS.AddWorktree(o.Dir, o.Branch, o.Base); err != nil {
 		return Ready{}, refuse("the worktree cannot be made: "+err.Error(), "a folder and a branch that are not there yet",
 			"remove the folder "+o.Dir+", or give a new branch name")
 	}
 	r := Ready{Dir: o.Dir, Branch: o.Branch, Env: Environment(o.Env, o.Venv)}
 	r.Steps = append(r.Steps, fmt.Sprintf("worktree %s on %s from %s", o.Dir, o.Branch, o.Base))
 	undo := func(err error) (Ready, error) {
-		if e := o.Git.RemoveWorktree(o.Dir); e != nil {
+		if e := o.VCS.RemoveWorktree(o.Dir); e != nil {
 			return Ready{}, errors.Join(err, fmt.Errorf("the worktree %s is left: %w", o.Dir, e))
 		}
-		if e := o.Git.BranchDelete(o.Branch); e != nil {
+		if e := o.VCS.BranchDelete(o.Branch); e != nil {
 			return Ready{}, errors.Join(err, fmt.Errorf("the branch %s is left: %w", o.Branch, e))
 		}
 		return Ready{}, err
@@ -107,7 +107,7 @@ func Setup(o Options) (Ready, error) {
 		hooks = filepath.Join(o.Dir, ".githooks")
 		what = "hooks: " + hooks
 	}
-	if err := o.Git.WorktreeHooks(o.Dir, hooks); err != nil {
+	if err := o.VCS.WorktreeHooks(o.Dir, hooks); err != nil {
 		return undo(refuse("the worktree's hooks cannot be set: "+err.Error(), "the project's own hooks, for this worktree only",
 			"check that Git can write the repository's settings"))
 	}
