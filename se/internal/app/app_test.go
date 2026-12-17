@@ -294,7 +294,7 @@ func TestNewerFormatsRefused(t *testing.T) {
 	}
 	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: kickoff: #Step & {colour: \"red\"}\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	for _, args := range [][]string{{"state"}, {"checkpoint", "--step", "kickoff"}} {
+	for _, args := range [][]string{{"state"}} {
 		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "process/steps.cue cannot be read") {
 			t.Errorf("%v: %d %q", args, code, errs)
 		}
@@ -342,7 +342,7 @@ func TestStepTarget(t *testing.T) {
 	checkpoint := func(step, p, text string) {
 		t.Helper()
 		_ = tree.Seed(p, []byte(text))
-		if code, out, errs := run(x, "", "checkpoint", "--step", step); code != 0 {
+		if code, out, errs := run(x, "", step); code != 0 {
 			t.Fatalf("checkpoint %s: %d %q %q", step, code, out, errs)
 		}
 	}
@@ -519,7 +519,6 @@ func TestNoRepositoryIsForeign(t *testing.T) {
 // with no name, which makes this repository an SE project; with no repository they name se new <name>.
 func TestForeignWritersNameSeNew(t *testing.T) {
 	calls := [][]string{
-		{"checkpoint", "--step", "kickoff"},
 		{"step", "done", "kickoff", "--reason", "squashed"},
 		{"push", "dev"},
 		{"push", "release"},

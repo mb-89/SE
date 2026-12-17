@@ -34,11 +34,11 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
-	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
 		t.Fatalf("only local files: %+v", a)
 	}
 	seed("ch6/goals.md", "# Goals\n")
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -77,7 +77,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 		}
 		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
 			t.Errorf("%s: %+v", c.name, a)
 		}
 		if a := StepCmd(x, []string{"done", "kickoff", "--reason", "r"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
@@ -103,11 +103,11 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
 	_ = tree.Seed("se.yaml", []byte("rule.des-004.on: false\n"))
-	if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.yaml") {
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se.yaml") {
 		t.Fatalf("se.yaml: %+v", a)
 	}
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -134,7 +134,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go", ".gitignore", "process/notes.txt"} {
 		_ = tree.Seed(p, []byte("x\n"))
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal ||
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
 			!strings.HasPrefix(a.Note.Cause, p+" is outside the owned paths of step kickoff; its owner is ") {
 			t.Fatalf("%s: %+v", p, a)
 		}
@@ -142,7 +142,7 @@ func TestCheckpointRefusesOtherElementPaths(t *testing.T) {
 	}
 	_ = tree.Seed(".se/corrections.yaml", []byte("x\n"))
 	_ = tree.Seed("docs/decisions/0001.md", []byte("x\n"))
-	a := Checkpoint(x, []string{"--step", "kickoff"})
+	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -165,7 +165,7 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	for _, p := range []string{"cli/main.go", "checks/a.go"} {
 		_ = tree.Seed(p, []byte("x\n"))
-		if a := Checkpoint(x, []string{"--step", "kickoff"}); a.Kind != cli.Refusal ||
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal ||
 			a.Note.Cause != p+" is outside the owned paths of step kickoff; its owner is no step" {
 			t.Errorf("%s: %+v", p, a)
 		}

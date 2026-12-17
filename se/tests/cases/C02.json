@@ -2,7 +2,7 @@
  {
   "id": "C02.u3c",
   "source": "C02 use 3",
-  "text": "se checkpoint --step kickoff, with the change request that se change add wrote -> committed with the step's output",
+  "text": "se kickoff, with the change request that se change add wrote -> committed with the step's output",
   "serves": [
    "C02.u3"
   ],
@@ -36,7 +36,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step kickoff",
+     "cmd": "se kickoff",
      "by": "agent"
     }
    ]
@@ -86,7 +86,7 @@
    "exit": 0,
    "stdout_contains": [
     "git checkout -b <name>",
-    "se checkpoint --step kickoff"
+    "se kickoff"
    ]
   },
   "status": "ready",
