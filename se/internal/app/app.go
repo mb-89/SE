@@ -169,6 +169,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (se/internal/registry/manifests)").Write(cmd, stdout, stderr)
 	}
+	if args[0] == "next" { // WQ1.2: the shell runs the Work module for its one ask
+		answered, stop, err := serveNext(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se next again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
 		line.Terminal = x.Programs.Terminal

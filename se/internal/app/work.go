@@ -9,11 +9,14 @@ import (
 	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/settings"
+	"se/internal/state"
+	"se/internal/vc"
+	"se/internal/work"
 )
 
 // The answers of the Work queue that `se mcp` runs on the machine's hub, so the agent's tools reach them (IS1.1,
-// after the send-back). Today one: plan/publish. The Work queue module takes them over when it runs in the hub
-// (DEC-U46); then this file goes.
+// after the send-back): plan/publish, and next/get with the Work module's writer of work/state (WQ1.2). The Work
+// queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
 
 // workInstance is the instance of wiring.yaml that answers plan/publish.
 const workInstance = "work"
@@ -75,7 +78,88 @@ func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err err
 	if err != nil {
 		return nil, nil, err
 	}
-	return []string{"plan/publish"}, s, nil
+	n, stopNext, err := serveNext(x)
+	if err != nil {
+		s()
+		return nil, nil, err
+	}
+	return append([]string{"plan/publish"}, n...), func() { stopNext(); s() }, nil
+}
+
+// serveNext runs the Work module on the hub of x (WQ1.2): its writer of work/state and its answer to next/get. Until
+// the elements run in the hub, it also hosts what the module reads: vc/read over the Git door, and steps/resolved
+// from the project's process model. It gives the requests it answers and the stop. With no hub, it answers none.
+func serveNext(x sio.IO) (answered []string, stop func(), err error) {
+	if x.Hub == nil || x.Files == nil || x.VCS == nil {
+		return nil, func() {}, nil
+	}
+	var stops []func()
+	stop = func() {
+		for i := len(stops) - 1; i >= 0; i-- {
+			stops[i]()
+		}
+	}
+	fail := func(err error) ([]string, func(), error) { stop(); return nil, nil, err }
+	vcPort, err := x.Hub.Port("vc")
+	if err != nil {
+		return fail(err)
+	}
+	s, err := vcPort.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
+		data, err := msg.Encode(ask)
+		if err != nil {
+			return nil, err
+		}
+		m, err := vc.Serve(x.VCS, data)
+		if err != nil {
+			return nil, err
+		}
+		return []msg.Message{m}, nil
+	})
+	if err != nil {
+		return fail(err)
+	}
+	stops = append(stops, s)
+	if err := writeSteps(x); err != nil {
+		return fail(err)
+	}
+	p, err := x.Hub.Port(workInstance)
+	if err != nil {
+		return fail(err)
+	}
+	m := &work.Module{Port: p, Files: x.Files}
+	if s, err = m.Run(); err != nil {
+		return fail(err)
+	}
+	stops = append(stops, s)
+	if s, err = m.Serve(); err != nil {
+		return fail(err)
+	}
+	stops = append(stops, s)
+	return []string{work.NextName}, stop, nil
+}
+
+// writeSteps writes steps/resolved from the project's process model, as the Process element will (PS1.1): the
+// static definition of each step. A model SE cannot read writes nothing: next/get then names steps/resolved.
+func writeSteps(x sio.IO) error {
+	model, err := state.Model(x.Files)
+	if err != nil {
+		return nil
+	}
+	ms := []msg.Message{}
+	for _, s := range model {
+		m := &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
+			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
+			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash}
+		if s.Gate {
+			m.Kind, m.State = "gate", "not ready"
+		}
+		ms = append(ms, m)
+	}
+	p, err := x.Hub.Port("process")
+	if err != nil {
+		return err
+	}
+	return p.Write("steps/resolved", ms...)
 }
 
 // answeredBy gives the Answered function of the command line for the requests given.

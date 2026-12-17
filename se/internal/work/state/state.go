@@ -41,6 +41,14 @@ func (s Step) ownerOf(p string) string {
 	return ""
 }
 
+// Git is what the derivation needs of version control: the log, a file at a ref and the changed paths. The Git
+// door gives it, and so does the Work module's reader of vc/read.
+type Git interface {
+	Log(ref string) ([]sio.Commit, error)
+	Show(ref, path string) ([]byte, error)
+	Changed(base string) ([]string, error)
+}
+
 // Early is a step that is done before one of its inputs.
 type Early struct{ Step, Input string }
 
@@ -62,7 +70,7 @@ type States struct {
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
 // checkpoints: a foreign project, where SE starts from nothing (F13). An uncommitted edit counts as a change (W4).
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
-func Read(steps []Step, g sio.VersionControl, f sio.Files) (States, error) {
+func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
@@ -185,7 +193,7 @@ func repeatable(steps []Step, id string) bool {
 // Holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
 // paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
 // changed, when the commit has it.
-func Holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
+func Holds(g Git, log []sio.Commit, s Step) bool {
 	seen := map[string]bool{}
 	has := func(p string) bool {
 		if seen[p] {
