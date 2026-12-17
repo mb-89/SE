@@ -110,6 +110,9 @@
         text: the level of the finding that Vale, the prose checker, does not run
         topic: finding.prose.vale
       - kind: parameter
+        text: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        topic: checks.background
+      - kind: parameter
         text: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
         topic: tests.background
       - kind: parameter
@@ -291,6 +294,13 @@
           - warn
           - error
           - critical
+      - default: "on"
+        help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        key: checks.background
+        type: text
+        values:
+          - "off"
+          - "on"
       - default: "off"
         help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
         key: tests.background
@@ -321,7 +331,7 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
-  hash: 20e1c8e56e43
+  hash: 5eae62554ea8
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item

@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -27,7 +28,9 @@ import (
 // checks.settings).
 const (
 	BackgroundKey = "tests.background"
-	QuietKey      = "tests.quiet"
+	// ChecksKey is the setting of background checks (CK3.3 L6): on by default, so the band's counts show.
+	ChecksKey = "checks.background"
+	QuietKey  = "tests.quiet"
 	// DefaultQuiet is the quiet time when the setting is missing or out of its range.
 	DefaultQuiet = 5 * time.Minute
 	MinuteName   = "clock/minute"
@@ -38,19 +41,20 @@ const (
 
 // Mode is what the project settings allow: on or off, the quiet time, and a note when a session value was ignored.
 type Mode struct {
-	On    bool
-	Quiet time.Duration
-	Note  string
+	On     bool // tests.background: open tests run when quiet
+	Checks bool // checks.background: the checks run when quiet (CK3.3 L6)
+	Quiet  time.Duration
+	Note   string
 }
 
 // ReadMode reads tests.background and tests.quiet from a value of settings/effective. Only a project or a default
 // source counts (F29.d names the project settings); a session value is ignored with a note.
 func ReadMode(settings sio.Value) Mode {
-	m := Mode{Quiet: DefaultQuiet}
+	m := Mode{Quiet: DefaultQuiet, Checks: true}
 	var notes []string
 	for _, x := range settings.Messages {
 		s, ok := x.(*msg.Settings)
-		if !ok || s.Key != BackgroundKey && s.Key != QuietKey {
+		if !ok || s.Key != BackgroundKey && s.Key != QuietKey && s.Key != ChecksKey {
 			continue
 		}
 		if s.Source == "session" {
@@ -60,6 +64,8 @@ func ReadMode(settings sio.Value) Mode {
 		switch s.Key {
 		case BackgroundKey:
 			m.On = fmt.Sprint(s.Value) == "on"
+		case ChecksKey:
+			m.Checks = fmt.Sprint(s.Value) != "off"
 		case QuietKey:
 			if n, err := strconv.Atoi(fmt.Sprint(s.Value)); err == nil && n >= 1 && n <= 120 {
 				m.Quiet = time.Duration(n) * time.Minute
@@ -83,7 +89,7 @@ func modeOf(x sio.IO, v sio.Value) Mode {
 	}
 	project, _ := settings.ParseProject(data)
 	var ms []msg.Message
-	for _, k := range []string{BackgroundKey, QuietKey} {
+	for _, k := range []string{BackgroundKey, QuietKey, ChecksKey} {
 		if e, ok := project[k]; ok {
 			ms = append(ms, &msg.Settings{Type: "settings", V: 1, Key: k, Value: e.Value, Source: "project", By: e.By, Why: e.Why})
 		}
@@ -112,15 +118,27 @@ type touch struct {
 // Background is the element of background runs. It keeps in memory the changed files it has seen and, per test,
 // the state of the inputs at its last start.
 type Background struct {
+	// Check runs `se <args>` and waits for its end: the background checks (CK3.3). nil: no checks run.
+	Check   func(args []string) error
 	x       sio.IO
 	mu      sync.Mutex
 	seen    map[string]touch
 	started map[string]string
+
+	// The background checks (CK3.3 L3 to L5): the changed files as the checks see them, the hash of each file at
+	// its last check, whether the first check of the whole tree is done and what it started on, and a run that goes.
+	cseen    map[string]touch
+	checked  map[string]string
+	first    bool
+	firstKey string
+	checking bool
+	runs     sync.WaitGroup
 }
 
 // NewBackground gives the element on the I/O modules x (Git, Files, Programs, Clock).
 func NewBackground(x sio.IO) *Background {
-	return &Background{x: x, seen: map[string]touch{}, started: map[string]string{}}
+	return &Background{x: x, seen: map[string]touch{}, started: map[string]string{}, cseen: map[string]touch{},
+		checked: map[string]string{}}
 }
 
 // Minute is one look, at a turn of the minute. It gives the test ids it started, and the findings of a run that did
@@ -128,15 +146,18 @@ func NewBackground(x sio.IO) *Background {
 func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !m.On {
-		clear(b.seen)
-		return nil, nil
-	}
 	changed, err := b.x.VCS.Changed("HEAD")
 	if err != nil {
 		return nil, nil // no repository or no commit: nothing is open
 	}
 	now := b.x.Clock.Now()
+	if m.Checks && b.Check != nil {
+		b.checks(changed, now, m.Quiet)
+	}
+	if !m.On {
+		clear(b.seen)
+		return nil, nil
+	}
 	var quiet, busy []string
 	for p := range b.seen {
 		if !slices.Contains(changed, p) {
@@ -235,4 +256,92 @@ func (b *Background) Start(p sio.HubPort, report func([]api.Finding)) (func(), e
 			report(fs)
 		}
 	})
+}
+
+// checks is the checks' part of a look (CK3.3 L3 to L5). The first check runs `se check --all` once every changed
+// file is quiet, once for one commit and one state of the changed files. After it, the quiet files changed since their
+// last check get `se check <paths>`. One run at a time: while a run goes, a look starts nothing. Nothing runs while
+// a file is busy: the person's rule.
+func (b *Background) checks(changed []string, now time.Time, quiet time.Duration) {
+	for p := range b.cseen {
+		if !slices.Contains(changed, p) {
+			delete(b.cseen, p)
+		}
+	}
+	all, due := true, map[string]string{}
+	for _, p := range changed {
+		h := b.hash(p)
+		t, ok := b.cseen[p]
+		if !ok || t.hash != h {
+			t = touch{hash: h, at: now}
+			b.cseen[p] = t
+		}
+		switch {
+		case now.Sub(t.at) < quiet:
+			all = false
+		case b.checked[p] != h:
+			due[p] = h
+		}
+	}
+	if b.checking {
+		return
+	}
+	if !b.first {
+		key := b.head() + " " + b.checkState()
+		if !all || key == b.firstKey {
+			return
+		}
+		b.firstKey = key
+		snap := map[string]string{}
+		for p, t := range b.cseen {
+			snap[p] = t.hash
+		}
+		b.run([]string{"check", "--all"}, snap, true)
+		return
+	}
+	if len(due) == 0 {
+		return
+	}
+	ps := slices.Sorted(maps.Keys(due))
+	b.run(append([]string{"check"}, ps...), due, false)
+}
+
+// run starts one check run and notes, at its end, the hashes it checked; a failed run notes nothing, so the next
+// quiet minute tries again. It is called with b.mu held.
+func (b *Background) run(args []string, hashes map[string]string, whole bool) {
+	b.checking = true
+	b.runs.Add(1)
+	go func() {
+		defer b.runs.Done()
+		err := b.Check(args)
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.checking = false
+		if err != nil {
+			return
+		}
+		maps.Copy(b.checked, hashes)
+		b.first = b.first || whole
+	}()
+}
+
+// wait waits for the check runs the element started (tests).
+func (b *Background) wait() { b.runs.Wait() }
+
+// head gives the head commit, or "" with none.
+func (b *Background) head() string {
+	log, err := b.x.VCS.Log("HEAD")
+	if err != nil || len(log) == 0 {
+		return ""
+	}
+	return log[0].ID
+}
+
+// checkState is one hash of the changed files the checks see, with their hashes.
+func (b *Background) checkState() string {
+	h := sha256.New()
+	for _, p := range slices.Sorted(maps.Keys(b.cseen)) {
+		fmt.Fprintf(h, "%s %s\n", p, b.cseen[p].hash)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

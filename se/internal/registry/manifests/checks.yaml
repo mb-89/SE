@@ -65,6 +65,11 @@ parameters:
     default: critical
     values: ["off", info, warn, error, critical]
     help: the level of the finding that Vale, the prose checker, does not run
+  - key: checks.background
+    type: text
+    default: "on"
+    values: ["off", "on"]
+    help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
   - key: tests.background
     type: text
     default: "off"
