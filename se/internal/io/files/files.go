@@ -76,7 +76,7 @@ const (
 func (r Rules) where(p string) (string, area, error) {
 	q := clean(p)
 	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
-	if !path.IsAbs(q) {
+	if !abs(q) {
 		if q == ".." || strings.HasPrefix(q, "../") {
 			return "", 0, out
 		}
@@ -129,7 +129,7 @@ func (r Rules) under(q, root string) (string, bool) {
 // within says whether the absolute path p is in the temp folder or in one of dirs (sio.Files.Within).
 func (r Rules) within(p string, dirs []string) bool {
 	q := clean(p)
-	if !path.IsAbs(q) {
+	if !abs(q) {
 		return false
 	}
 	q = r.realPath(q)
@@ -139,6 +139,13 @@ func (r Rules) within(p string, dirs []string) bool {
 		}
 	}
 	return false
+}
+
+// abs says whether the cleaned path q is absolute: it starts with / or, on Windows, with a drive letter (C:/). On
+// any system: SE's paths come from the person's machine (CI1.1: a Windows install path read as a project path).
+func abs(q string) bool {
+	return path.IsAbs(q) || len(q) >= 3 && q[1] == ':' && q[2] == '/' &&
+		(q[0] >= 'a' && q[0] <= 'z' || q[0] >= 'A' && q[0] <= 'Z')
 }
 
 // clean cleans a path with "/" for every separator.

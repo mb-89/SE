@@ -1,0 +1,45 @@
+# CI1.1: SE's install and hub hand-over tests on a Windows runner, for each push to night (and the branch that
+# builds this job). A running se.exe cannot be replaced on Windows (HUB1.12): the install moves it aside, and the
+# daemon hands over to the new build (HUB1.10). The result shows on the commit as the check windows-install.
+name: windows-install
+
+on:
+  push:
+    branches: [claude/happy-tesla-va0d5i-night, claude/happy-tesla-va0d5i-night-ms1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: se
+    steps:
+      # The tests compare files byte for byte: no CRLF from the checkout.
+      - name: Line ends as in the repository
+        working-directory: .
+        run: git config --global core.autocrlf false
+      # The temp folder by its long name: the runner's default is an 8.3 short name (RUNNER~1), which the files
+      # door does not match against the long name of the same folder (new card: the files door and 8.3 short paths).
+      - name: The temp folder by its long name
+        working-directory: .
+        run: echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV" && echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: Git identity for the tests' repositories
+        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
+      - name: The install and the file swap (unit tests)
+        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
+      - name: Install over a running hub (HUB1.10, HUB1.12)
+        if: ${{ !cancelled() }}
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/
