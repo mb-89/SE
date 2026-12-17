@@ -64,7 +64,7 @@ func TestContractLogAppendWithinAssume(t *testing.T) {
 		t.Fatalf("log/append asks %+v; want one", as)
 	}
 	l := as[0].(*msg.Log)
-	if err := l.Check(); err != nil || l.Session != "replay-s-41" || l.Kind != "operation" || !strings.Contains(l.Text, "replay of s-41") {
+	if err := kit.Check(t, l); err != nil || l.Session != "replay-s-41" || l.Kind != "operation" || !strings.Contains(l.Text, "replay of s-41") {
 		t.Errorf("the log/append ask %+v (%v); want an operation of session replay-s-41 that names the replay", l, err)
 	}
 }
@@ -93,7 +93,7 @@ func TestContractLogReadWithinAssume(t *testing.T) {
 			t.Errorf("log/read args hold %q; assume allows session and filter only", k)
 		}
 	}
-	if err := r.Check(); err != nil || r.Args["session"] != "s-41" || r.Kind != "log/read" {
+	if err := kit.Check(t, r); err != nil || r.Args["session"] != "s-41" || r.Kind != "log/read" {
 		t.Errorf("the log/read ask %+v (%v); want a request of kind log/read for session s-41", r, err)
 	}
 }

@@ -62,7 +62,13 @@
       "v": 1,
       "via": "hook"
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the action message breaks its type: field \"act\" is empty or missing",
+      "expectation": "act: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of action so that act is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "action: act unknown word",
@@ -450,7 +456,13 @@
       "v": 1,
       "via": "hook"
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the action message breaks its type: field \"proof\" is \"\"",
+      "expectation": "proof: one of [\"page button\" \"shell prompt\" \"typed command\"], as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of action so that proof is one of [\"page button\" \"shell prompt\" \"typed command\"]",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "action: proof unknown word",
@@ -815,7 +827,13 @@
       "type": "answer",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the answer message breaks its type: field \"choices\" is null or missing",
+      "expectation": "choices: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of answer so that choices is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "answer: choices empty entry",
@@ -893,7 +911,13 @@
       "type": "answer",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the answer message breaks its type: field \"lines\" is null or missing",
+      "expectation": "lines: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of answer so that lines is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "answer: lines empty entry",
@@ -977,7 +1001,13 @@
       "type": "answer",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the answer message breaks its type: field \"link\" is empty or missing",
+      "expectation": "link: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of answer so that link is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "answer: link unknown word",
@@ -1018,7 +1048,13 @@
       "type": "answer",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the answer message breaks its type: field \"needs_person\" is missing",
+      "expectation": "needs_person: a value of kind bool, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of answer so that needs_person is a value of kind bool",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "answer: source missing",
@@ -1100,7 +1136,13 @@
       "type": "answer",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the answer message breaks its type: field \"text\" is missing",
+      "expectation": "text: a value of kind string, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of answer so that text is a value of kind string",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "answer: text empty",
@@ -1469,10 +1511,11 @@
     },
     "refusal": {
       "cause": "the finding message breaks its type: field \"line\" is -1",
-      "expectation": "line: a number of at least 0, as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of finding so that line is a number of at least 0",
+      "expectation": "line: a number above 0, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of finding so that line is a number above 0",
       "link": "ch6/i2/contracts/contracts.cue"
-    }
+    },
+    "changed": "the words of the expectation come from contracts.cue, not from check.go: line is int \u0026 \u003e0 there; check.go checked at least 0"
   },
   {
     "case": "finding: line zero",
@@ -1492,7 +1535,13 @@
       "type": "finding",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the finding message breaks its type: field \"line\" is 0",
+      "expectation": "line: a number above 0, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of finding so that line is a number above 0",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "finding: link missing",
@@ -1600,7 +1649,13 @@
       "type": "finding",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the finding message breaks its type: field \"path\" is empty or missing",
+      "expectation": "path: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of finding so that path is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "finding: path unknown word",
@@ -1930,7 +1985,13 @@
       "type": "finding",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the finding message breaks its type: field \"step\" is empty or missing",
+      "expectation": "step: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of finding so that step is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "finding: step unknown word",
@@ -2048,7 +2109,13 @@
       "type": "item",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the item message breaks its type: field \"body\" is missing",
+      "expectation": "body: a value of kind string, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of item so that body is a value of kind string",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "item: body empty",
@@ -2670,7 +2737,13 @@
       "type": "log",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the log message breaks its type: field \"step\" is empty or missing",
+      "expectation": "step: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of log so that step is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "log: step unknown word",
@@ -2888,7 +2961,13 @@
       "type": "note",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the note message breaks its type: field \"disposition\" is \"\"",
+      "expectation": "disposition: one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"], as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of note so that disposition is one of [\"applied\" \"dropped\" \"backlogged\" \"open point\"]",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "note: disposition unknown word",
@@ -3003,7 +3082,13 @@
       "type": "note",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the note message breaks its type: field \"op\" is \"\"",
+      "expectation": "op: one of [\"keep\" \"return\" \"delete\"], as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of note so that op is one of [\"keep\" \"return\" \"delete\"]",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "note: op unknown word",
@@ -3058,7 +3143,13 @@
       "type": "note",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the note message breaks its type: field \"path\" is empty or missing",
+      "expectation": "path: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of note so that path is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "note: path unknown word",
@@ -3218,7 +3309,13 @@
       "type": "note",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the note message breaks its type: field \"step\" is empty or missing",
+      "expectation": "step: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of note so that step is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "note: step unknown word",
@@ -3433,7 +3530,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"branch\" is empty or missing",
+      "expectation": "branch: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that branch is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: branch unknown word",
@@ -3503,7 +3606,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"green_points\" is null or missing",
+      "expectation": "green_points: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that green_points is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: green_points empty entry",
@@ -3773,7 +3882,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"output_hash\" is empty or missing",
+      "expectation": "output_hash: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that output_hash is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: output_hash unknown word",
@@ -3847,7 +3962,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"reviewer\" is empty or missing",
+      "expectation": "reviewer: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that reviewer is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: reviewer unknown word",
@@ -3921,7 +4042,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"since\" is empty or missing",
+      "expectation": "since: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that since is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: since unknown word",
@@ -4158,7 +4285,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"stream\" is empty or missing",
+      "expectation": "stream: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that stream is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: stream unknown word",
@@ -4228,7 +4361,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"sync_points\" is null or missing",
+      "expectation": "sync_points: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that sync_points is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: sync_points empty entry",
@@ -4330,7 +4469,13 @@
       "type": "package",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the package message breaks its type: field \"taker\" is empty or missing",
+      "expectation": "taker: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of package so that taker is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "package: taker unknown word",
@@ -4646,7 +4791,13 @@
       "type": "request",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the request message breaks its type: field \"proof\" is \"\"",
+      "expectation": "proof: one of [\"page button\" \"shell prompt\" \"typed command\"], as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of request so that proof is one of [\"page button\" \"shell prompt\" \"typed command\"]",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "request: proof unknown word",
@@ -4704,7 +4855,13 @@
       "type": "request",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the request message breaks its type: field \"session\" is empty or missing",
+      "expectation": "session: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of request so that session is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "request: session unknown word",
@@ -4858,7 +5015,13 @@
       "type": "result",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the result message breaks its type: field \"duration\" is missing",
+      "expectation": "duration: a value of kind number, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of result so that duration is a value of kind number",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "result: duration negative",
@@ -4926,7 +5089,13 @@
       "type": "result",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the result message breaks its type: field \"green_points\" is null or missing",
+      "expectation": "green_points: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of result so that green_points is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "result: green_points empty entry",
@@ -5039,7 +5208,13 @@
       "type": "result",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the result message breaks its type: field \"pass\" is missing",
+      "expectation": "pass: a value of kind bool, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of result so that pass is a value of kind bool",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "result: source missing",
@@ -5350,7 +5525,13 @@
       "type": "session",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the session message breaks its type: field \"package\" is empty or missing",
+      "expectation": "package: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of session so that package is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "session: package unknown word",
@@ -5762,7 +5943,13 @@
       "was": 1,
       "why": "w"
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the settings message breaks its type: field \"value\" is missing",
+      "expectation": "value: a value of kind _, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of settings so that value is a value of kind _",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "settings: value empty",
@@ -5865,7 +6052,13 @@
       "was": 1,
       "why": ""
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the settings message breaks its type: field \"why\" is empty or missing",
+      "expectation": "why: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of settings so that why is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "settings: why unknown word",
@@ -6263,7 +6456,13 @@
       "type": "step",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the step message breaks its type: field \"changes\" is null or missing",
+      "expectation": "changes: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that changes is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "step: changes empty entry",
@@ -6389,7 +6588,13 @@
       "type": "step",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the step message breaks its type: field \"fixes\" is null or missing",
+      "expectation": "fixes: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that fixes is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "step: fixes empty entry",
@@ -7338,11 +7543,12 @@
       "v": 1
     },
     "refusal": {
-      "cause": "the step message breaks its type: field \"templates\" has an empty version",
-      "expectation": "templates: a map of template versions that are not empty, as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of step so that templates is a map of template versions that are not empty",
+      "cause": "the step message breaks its type: field \"templates\" has an empty entry",
+      "expectation": "templates: a map of texts that are not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that templates is a map of texts that are not empty",
       "link": "ch6/i2/contracts/contracts.cue"
-    }
+    },
+    "changed": "the words of the expectation come from contracts.cue, not from check.go: templates is a map of texts there"
   },
   {
     "case": "step: tools missing",
@@ -8122,7 +8328,13 @@
       "type": "verdict",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the verdict message breaks its type: field \"allow\" is missing",
+      "expectation": "allow: a value of kind bool, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of verdict so that allow is a value of kind bool",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "verdict: at missing",
@@ -8325,7 +8537,13 @@
       "type": "verdict",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the verdict message breaks its type: field \"guard\" is empty or missing",
+      "expectation": "guard: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of verdict so that guard is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "verdict: guard unknown word",
@@ -8375,7 +8593,13 @@
       "type": "verdict",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the verdict message breaks its type: field \"override\" is empty or missing",
+      "expectation": "override: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of verdict so that override is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "verdict: override unknown word",
@@ -8408,7 +8632,13 @@
       "type": "verdict",
       "v": 1
     },
-    "refusal": null
+    "refusal": {
+      "cause": "the verdict message breaks its type: field \"reason\" is missing",
+      "expectation": "reason: a value of kind string, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of verdict so that reason is a value of kind string",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
   },
   {
     "case": "verdict: reason empty",
@@ -8574,10 +8804,11 @@
     },
     "refusal": {
       "cause": "the finding message breaks its type: field \"line\" is -1",
-      "expectation": "line: a number of at least 0, as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of finding so that line is a number of at least 0",
+      "expectation": "line: a number above 0, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of finding so that line is a number above 0",
       "link": "ch6/i2/contracts/contracts.cue"
-    }
+    },
+    "changed": "the words of the expectation come from contracts.cue, not from check.go: line is int \u0026 \u003e0 there; check.go checked at least 0"
   },
   {
     "case": "step: a gate in a step's state",

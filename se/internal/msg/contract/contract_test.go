@@ -1,0 +1,215 @@
+package contract_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/msg"
+	"se/internal/msg/contract"
+	"se/internal/msg/kit"
+	"se/internal/testkit/cost"
+)
+
+// checker compiles the contracts once per test.
+func checker(t *testing.T) *contract.Checker {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func refusalOf(t *testing.T, err error) *msg.Refusal {
+	t.Helper()
+	var r *msg.Refusal
+	if !errors.As(err, &r) {
+		t.Fatalf("want a *msg.Refusal, got %v", err)
+	}
+	return r
+}
+
+// K-1 (the card): each seeded bad message gives the refusal of the golden table. The table was written from
+// check.go before it went (MSG1.4 C9); a row whose refusal CUE words or decides otherwise says why in "changed".
+func TestSameRefusalAsToday(t *testing.T) {
+	c := checker(t)
+	b, err := os.ReadFile("testdata/refusals.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Case    string          `json:"case"`
+		Message json.RawMessage `json:"message"`
+		Refusal *msg.Refusal    `json:"refusal"`
+	}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		t.Fatal(err)
+	}
+	refused := 0
+	for _, r := range rows {
+		err := c.Check(r.Message)
+		if r.Refusal == nil {
+			if err != nil {
+				t.Errorf("%s: want no refusal, got %v", r.Case, err)
+			}
+			continue
+		}
+		refused++
+		got := refusalOf(t, err)
+		if !strings.HasPrefix(got.ID, "msg.rule.") {
+			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
+		}
+		got.ID = ""
+		if !reflect.DeepEqual(got, r.Refusal) {
+			t.Errorf("%s:\n got  %+v\n want %+v", r.Case, got, r.Refusal)
+		}
+	}
+	if refused < 150 {
+		t.Errorf("only %d seeded bad messages; the table lost rows", refused)
+	}
+}
+
+// K-2: every recorded fixture of the kit passes; a verdict that allows needs no cause.
+func TestGoodMessagesPass(t *testing.T) {
+	c := checker(t)
+	n := 0
+	for _, f := range kit.Fixtures() {
+		for _, m := range kit.Load(t, f) {
+			b, err := msg.Encode(m)
+			if err != nil {
+				t.Fatalf("%s: %v", f, err)
+			}
+			if err := c.Check(b); err != nil {
+				t.Errorf("%s: %v", f, err)
+			}
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatal("no fixtures")
+	}
+	if err := c.Check([]byte(`{"type":"verdict","v":1,"allow":true,"cause":"","expectation":"","remedy":"","reason":""}`)); err != nil {
+		t.Errorf("an allowing verdict: %v", err)
+	}
+}
+
+// K-3: a field the type lacks is refused with its name.
+func TestUnknownFieldRefused(t *testing.T) {
+	c := checker(t)
+	r := refusalOf(t, c.Check([]byte(`{"type":"note","v":1,"id":"n1","session":"s1","colour":"red"}`)))
+	if r.ID != contract.IDField || !strings.Contains(r.Cause, `"colour"`) {
+		t.Errorf("%+v", r)
+	}
+	r = refusalOf(t, c.Check([]byte(`{"type":"mood","v":1}`)))
+	if r.ID != contract.IDFrame {
+		t.Errorf("an unknown type: %+v", r)
+	}
+}
+
+// K-4 (C12): one check costs at most its budget in instructions; the compile is counted apart.
+func TestCheckCost(t *testing.T) {
+	c := checker(t)
+	good := []byte(`{"type":"finding","v":1,"id":"f1","rule":"r","severity":"error","cause":"c","expectation":"e",` +
+		`"remedy":"r","link":"l"}`)
+	cost.AtMost(t, "one check of a good finding", time.Millisecond, func() {
+		if err := c.Check(good); err != nil {
+			t.Error(err)
+		}
+	})
+	cost.AtMost(t, "one compile of the contracts", 100*time.Millisecond, func() {
+		if _, err := contract.New(); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// K-7: the names, kinds, types and defaults read from the compiled CUE are those of the contracts.json that SE
+// read before (golden table written from it before it went).
+func TestNamesFromCUE(t *testing.T) {
+	c := checker(t)
+	b, err := os.ReadFile("testdata/names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]struct {
+		Kind, Type, Answers string
+		Default             json.RawMessage
+	}
+	if err := json.Unmarshal(b, &want); err != nil {
+		t.Fatal(err)
+	}
+	names, err := c.Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := c.Defaults()
+	if len(names) != len(want) {
+		t.Errorf("%d names, want %d", len(names), len(want))
+	}
+	for n, w := range want {
+		got := names[n]
+		if got.Kind != w.Kind || got.Type != w.Type || got.Answers != w.Answers {
+			t.Errorf("%s: %+v, want %+v", n, got, w)
+		}
+		if !jsonEqual(defaults[n], w.Default) {
+			t.Errorf("%s: default %s, want %s", n, defaults[n], w.Default)
+		}
+	}
+}
+
+func jsonEqual(a, b json.RawMessage) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return len(a) == len(b)
+	}
+	var x, y any
+	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
+}
+
+// A broken copy of the contracts gives an error with its ID, not a panic.
+func TestBrokenContractsRefused(t *testing.T) {
+	_, err := contract.Compile("package msg\n#types: {")
+	if r := refusalOf(t, err); r.ID != contract.IDCompile {
+		t.Errorf("%+v", r)
+	}
+}
+
+// W1 of MSG1.3, moved here: the real wiring loads with the names of the compiled contracts.
+func TestRealWiringLoads(t *testing.T) {
+	read := func(f string) []byte {
+		b, err := os.ReadFile("../../../../ch6/i2/contracts/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	names, err := checker(t).Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 58 {
+		t.Errorf("%d names, want 20 values and 38 requests", len(names))
+	}
+	w, err := msg.LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(w.Instances()); got != 16 {
+		t.Errorf("%d instances, want 16", got)
+	}
+	for n := range names {
+		if _, ok := w.Lead(n); !ok {
+			t.Errorf("name %s has no writer or responder", n)
+		}
+	}
+	if lead, _ := w.Lead("guard/check"); lead != (msg.PortRef{Instance: "process", Port: "guard"}) {
+		t.Errorf("guard/check is answered by %v, want process.guard", lead)
+	}
+	if lead, _ := w.Lead("settings/effective"); lead != (msg.PortRef{Instance: "settings", Port: "effective"}) {
+		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"se/internal/hub/fakehub"
 	"slices"
 	"sort"
 	"strings"
@@ -149,7 +150,7 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 	_, d := builtinManifests(t)
 	for _, l := range lines {
 		if slices.Equal(l.words, []string{"-h"}) {
-			continue // the command line's own help: it lists the commands (contracts.json: registry/manifests)
+			continue // the command line's own help: it lists the commands (contracts.cue: registry/manifests)
 		}
 		name, rest := d.command(l.words)
 		if name == "" {
@@ -238,7 +239,7 @@ type contractRequests map[string]struct{ Commands []string }
 
 func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	t.Helper()
-	cb, err := os.ReadFile(contractsDir + "contracts.json")
+	cb, err := fakehub.Contracts(t).Checker.Export()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +262,7 @@ func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	return c.Requests, w.Wires
 }
 
-// S3: each command that contracts.json lists for a request is declared, with that request.
+// S3: each command that contracts.cue lists for a request is declared, with that request.
 func TestContractCommandsAreDeclared(t *testing.T) {
 	reqs, _ := readContracts(t)
 	_, d := builtinManifests(t)

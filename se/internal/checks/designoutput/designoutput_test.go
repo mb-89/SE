@@ -130,9 +130,10 @@ func TestFindingsMeetTheType(t *testing.T) {
 		t.Fatalf("got %d findings, want 2: %+v", len(fs), fs)
 	}
 	want := strings.Count(page[:strings.Index(page, Heading)], "\n") + 1
+	check := kit.Checker(t)
 	for i := range fs {
 		f := fs[i]
-		if err := f.Check(); err != nil {
+		if err := check(&f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		if f.Line != want || f.Severity != "error" || f.Link != "se help "+RuleSection {

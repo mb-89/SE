@@ -108,7 +108,7 @@ func (h Hook) call(t registry.Tool, args map[string]any, session string) (string
 	if err != nil {
 		return "", err
 	}
-	ms, err := p.Call(t.Request, &msg.Request{Stamp: msg.Stamp{Type: "request", V: msg.Version("request")},
+	ms, err := p.Call(t.Request, &msg.Request{Type: "request", V: msg.Version("request"),
 		Kind: t.Request, Args: args, Actor: "person", Proof: Proof, Session: session})
 	if err != nil {
 		return "", err

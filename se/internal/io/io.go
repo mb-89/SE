@@ -432,7 +432,7 @@ type Hub interface {
 	Close()
 }
 
-// HubPort is one element instance's port on the hub. It works by standard name (contracts.json); the wiring decides
+// HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.
 type HubPort interface {
 	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
@@ -454,11 +454,11 @@ type Value struct {
 	Name string
 	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
 	Messages []msg.Message
-	// Provided is false while no writer answers: Messages then hold the default of contracts.json.
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
 	Provided bool
 	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
 	Unknown bool
-	// Fixture names the recorded fixture of a default (contracts.json `default.fixture`). Messages hold it when the
+	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
 }

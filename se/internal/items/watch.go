@@ -17,7 +17,7 @@ import (
 	"se/internal/msg"
 )
 
-// ChangedName is the value of the items that changed on disk (contracts.json).
+// ChangedName is the value of the items that changed on disk (contracts.cue).
 const ChangedName = "items/changed"
 
 // Window is the time from the first event of a burst to its read. It groups an editor's save and a checkout into

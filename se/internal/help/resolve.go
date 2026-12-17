@@ -112,7 +112,7 @@ func names(ss []*msg.Settings, ts *templates.Set) ([]string, map[string]bool) {
 
 // closest answers an unknown key or field, what, with the closest names.
 func closest(what string, near []string) *msg.Answer {
-	return &msg.Answer{Stamp: stamp(), Lines: near,
+	return &msg.Answer{Lines: near,
 		Text: "no " + what + "; the closest follow (se help <name> resolves one)"}
 }
 
@@ -130,7 +130,7 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 			lines = append(lines, e.Text)
 		}
 	}
-	return &msg.Answer{Stamp: stamp(), Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, label(s.Origin)),
+	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, label(s.Source)),
 		Link: "se help " + s.Key, Lines: lines}
 }
 
@@ -148,7 +148,7 @@ func field(t *templates.Template, path string) *msg.Answer {
 	if src == "" {
 		src = t.Name
 	}
-	return &msg.Answer{Stamp: stamp(),
+	return &msg.Answer{
 		Text: fmt.Sprintf("%s.%s: %s, source: template", strings.ToLower(t.Name), path, oneLine(v)),
 		Link: "se help " + strings.ToLower(src) + " template"}
 }
