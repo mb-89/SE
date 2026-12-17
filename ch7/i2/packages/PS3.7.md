@@ -22,13 +22,19 @@ HTTP hook to `guard/check`. I build on AB1.5's branch. With the hub down, the ca
    the call passes (DEC-U84). The status bar shows that SE is down. The card's test line changes to match.
 2. **`pre.sh` stays for now (my decision, reversible).** The card removes `pre.sh` when the sentinel covers it. It
    does not: the old guard behind it also guards writes outside the repository, `se.yaml`, links, the `{dev}` and
-   `{release}` branches, replaced tools and the chat ID of `se` calls. Its rules go to PS3.4 and a new card, which
+   `{release}` branches, replaced tools and the chat ID of `se` calls. Its rules go to PS3.4 and PS3.8 (mb-89/SE#2730), which
    then removes `pre.sh`. While `pre.sh` runs, a tool call still costs about 125 ms (an AB1.5 finding).
 3. **Your change is in:** `git push --no-verify` ships at `block`. A project lowers it with
    `se cfg set guard.git.no-verify warn` (or `off`); this works once `pre.sh` goes (see the design output).
 4. **Built on AB1.5.** AB1.5 is not blessed yet. If you send it back, this package follows its changes.
 5. **SH1.2's `se-shell-hook` goes.** The sentinel runs the same shell rules. A build session of this repository
    then gets them only with SE installed.
+
+## Changes at bless
+
+The integrator blessed the design input (mb-89/SE#2727). P1 as the person decided, with one addition: keep the
+`SessionStart` notice "SE is not running: the sentinel does not check tool calls". P2 as proposed; its card is
+PS3.8, mb-89/SE#2730.
 
 ## Changes from the person
 
@@ -110,8 +116,7 @@ must give a module a port into each workspace, to read values and to call names.
 
 - P2 (decided, see "For the person" 2): the old guard behind `pre.sh` has rules the sentinel lacks. The push and
   replaced-tool rules fit PS3.4 (→ mb-89/SE#2511). The rest (writes outside the repository, `se.yaml` and `.se/sessions/`, links, `se hook` and
-  `se config set|reset`, the chat ID rewrite, the foreign-project pass) → new card: Port the old guard to the
-  sentinel and remove pre.sh.
+  `se config set|reset`, the chat ID rewrite, the foreign-project pass) → mb-89/SE#2730 (PS3.8).
 - Finding for AB1.5: `pre.sh` still runs on every `PreToolUse`, so AB1.5's outcome (about 1 ms per call) is not
   reached on tool calls. → mb-89/SE#2670
 - Finding for AB1.5: its branch adds the 42 MB binary `se/se` to Git. → mb-89/SE#2670
@@ -146,6 +151,8 @@ reason:
   `git push -f` and `git push --no-verify` were both denied by the sentinel through the HTTP hook. Neither push
   reached the remote. The agent saw the rule, the cause and the remedy (`call se push`).
 - Your decisions are in: `--no-verify` blocks; with the hub down every call passes (seen in a real session too).
+  At bless the integrator kept one notice: when no hub answers at `SessionStart`, the agent reads "SE is not
+  running: the sentinel does not check tool calls in this session; remedy: RUNME setup repair".
 - My decision, reversible: `pre.sh` and the old guard stay, with all their entries. Three story cases (F29.v,
   F29.vb, Q5.vb) test them through `se hook PreToolUse`, and I may not change a story. So in an installed SE,
   `se cfg set guard.git.no-verify warn` does not yet let the push through: the old guard still refuses it.
@@ -166,6 +173,8 @@ reason:
   new `Runs` gives each simple command with the variables in force, and puts in a word that is only `$G`.
 - `se/internal/guard/verdict.go`: the sentinel reads commands through `Runs`. For git it turns `GIT_CONFIG_KEY_<n>`
   and `GIT_CONFIG_PARAMETERS` into `-c` settings, so the patterns see them.
+- `se/internal/io/localdoor/forward.go`: a `SessionStart` that gets no answer after the hub start gives the agent
+  the notice `NotRunning`. With `SE_HUB_OFF=1` (the hub off on purpose) it stays silent.
 - Removed: SH1.2's `se/internal/guard/shell/` (`hook.go`, its tests, `cmd/se-shell-hook`).
 - The merge of AB1.5 (`afbe46f`): its bridgehead keeps PS3.1's warn context; `door.go` imports `io/vcs` (IO1.1's
   rename that AB1.5 did not have); the door map has the row `localdoor`. The binary `se/se` of AB1.5 is not in Git,
@@ -186,6 +195,8 @@ AB1.5's `TestRealCallCost` now asks the daemon's own sentinel, not a responder o
   test the refusals through the old `se hook PreToolUse`. A story is not mine to change, so the old entries are
   back. The port of `nice -n`, `$G` and `GIT_CONFIG_*` into the sentinel (V11) stays: it makes the sentinel as
   strict as the old guard, so the old entries can go later.
+- S10: the `SessionStart` notice is back, as the integrator asked at bless (test T6b `TestHubDownSaysSo`). AB1.5's
+  `TestStartWaitsForTheHub` now expects the notice from a hub that never answers.
 - S11 holds as the person decided: an error of the sentinel passes too. AB1.5 already did so.
 - R1 points the generated plugin at the test daemon's random port; the plugin's check allows only the range.
 
@@ -200,9 +211,9 @@ AB1.5's `TestRealCallCost` now asks the daemon's own sentinel, not a responder o
 - The story cases F29.v, F29.vb (RF.json) and Q5.vb (RQ.json) test `--no-verify` and `go test` through the old
   `se hook PreToolUse` and the setting `step.test.manual`. While they stand, the old entries stay, and
   `guard.git.no-verify` and `guard.tests.direct` cannot be lowered in a real session. The card that removes `pre.sh`
-  must move these cases to the sentinel. → new card: Port the old guard to the sentinel and remove pre.sh
+  must move these cases to the sentinel. → mb-89/SE#2730 (PS3.8)
 - The old guard behind `pre.sh` keeps rules the sentinel lacks. The push and replaced-tool rules → mb-89/SE#2511.
-  The rest → new card: Port the old guard to the sentinel and remove pre.sh.
+  The rest → mb-89/SE#2730 (PS3.8).
 - SH1.1: `sudo -u me git push -f` is now caught, and `GIT_CONFIG_*` too. `Rules.Check` still stops at its first
   refusal. → mb-89/SE#2721
 - DEC-U88: the `sentinel` part in `se/cmd/se/` names a module, as `door.go` does. → mb-89/SE#2678
