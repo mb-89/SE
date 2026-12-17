@@ -1,3 +1,5 @@
 __pycache__/
 .build/
-/.se/
+/.se/*
+# The estimate calibration lives in Git (DEC-U72); the rest of .se/ is local state.
+!/.se/calibration.yaml
