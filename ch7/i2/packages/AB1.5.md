@@ -87,4 +87,4 @@ In memory, unless named. The HTTP handler runs on `httptest`-style in-memory pip
 - Finding for AB1.1: the plugin's hooks file is now SE's only hook source; AB1.1 must keep H13's check.
 - Finding for MSG1.4: with no CUE in `se-hook`, its red budget test goes; the choice it asked of the person is moot.
 - Not checked: whether Claude Code takes `type: http` in a plugin hooks file. R-1 checks it. If not, H12 falls back
-  to `~/.claude/settings.local.json`-style user settings with H13's check, and the output says so.
+  to `~/.claude/settings.json`, with H13's check, and the design output says so.
