@@ -2,7 +2,6 @@ package main
 
 import (
 	"sync"
-	"time"
 
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -41,7 +40,7 @@ func forgeOf(env map[string]string, top string) (issues.Host, string, bool) {
 		if !ok {
 			return nil, "", false
 		}
-		f, err := forge.New(env, time.Now)
+		f, err := forge.New(env, x.Clock.Now)
 		if err != nil {
 			return nil, "", false // no token: Q stays "?" (WQ5.1 P2)
 		}
