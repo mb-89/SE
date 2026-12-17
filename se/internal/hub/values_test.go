@@ -92,7 +92,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("the seed entry of work/state: %s %v", raw, err)
 		}
 	})
-	t.Run("a watch sees each write once", func(t *testing.T) {
+	t.Run("a watch sees the writes after it in order, the last one always", func(t *testing.T) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
 		work := portOf(t, b, "work")
@@ -123,15 +123,16 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 				t.Fatal(err)
 			}
 		}
-		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) >= 2 }); err != nil {
-			t.Fatalf("the watcher got %v, want [1 2]", got)
+		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) > 0 && got[len(got)-1] == 2 }); err != nil {
+			t.Fatalf("the watcher got %v, want the last write 2", got)
 		}
 		openOn(t, x, "ws-one", embedded(t)) // a second open seeds nothing
 		time.Sleep(20 * time.Millisecond)   // a third delivery would come now on the real hub
 		mu.Lock()
 		defer mu.Unlock()
-		if !slices.Equal(got, []float64{1, 2}) {
-			t.Errorf("the watcher got %v, want [1 2]: each write once, in order, none before the watch", got)
+		// Two quick writes may reach a real watcher as one (HUB1.13): [1 2] or [2], never 0, never out of order.
+		if !slices.Equal(got, []float64{1, 2}) && !slices.Equal(got, []float64{2}) {
+			t.Errorf("the watcher got %v, want [1 2] or [2]: in order, the last one, none before the watch", got)
 		}
 	})
 	t.Run("the bus seeds the bucket once", func(t *testing.T) {
