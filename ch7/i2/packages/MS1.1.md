@@ -81,8 +81,8 @@ shows SE's version. The counts and the project name still need a writer of `work
 
 ### Findings
 
-1. No live module runs `work/state`'s `Writer`. WQ1.1 built it; WQ1.2 runs it in the Work module (built on its own
-   branch, not merged in night). Until then, every count on the band is `??`. → mb-89/SE#2577
+1. At first no live module ran `work/state`'s `Writer`. WQ1.2, now merged in night, runs it inside `se mcp`; the
+   band's step words come from it. → no issue: closed by the merge of WQ1.2 (mb-89/SE#2577).
 2. `work/state` has no project name, so `se status` and the band cannot name the project. → mb-89/SE#2724
 3. `se new` with no name is refused by the command line ("se new needs <name>"), though `state.New` supports it
    (CR-8 H2). With a name it says "not built yet". An agent cannot make an existing repository an SE project with
