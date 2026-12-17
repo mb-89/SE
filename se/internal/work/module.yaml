@@ -68,9 +68,7 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Work queue"
-io: ["forge"]
-outside:
-  forge: {what: "the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)"}
+io: [] # the forge is the version control module's: Work reads and writes issues through host/issues (MSG1.9)
 ports:
   packages: {port: out package, name: work/packages}
   plan: {port: out package, name: plan/schedule}

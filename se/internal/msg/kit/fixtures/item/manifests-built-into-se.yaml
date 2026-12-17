@@ -1974,6 +1974,8 @@
       - vcs
       - forge
     outside:
+      forge:
+        what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'
       vcs:
         what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'
     parameters: []
@@ -1996,7 +1998,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: db6ddbf2a31d
+  hash: e67f99ed2261
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2079,11 +2081,6 @@
           - status
         text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
         topic: status bar
-    io:
-      - forge
-    outside:
-      forge:
-        what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'
     owns:
       - path: .gitignore
       - local: true
@@ -2234,7 +2231,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: b7e4665d0bd5
+  hash: ab98b5e6dc51
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

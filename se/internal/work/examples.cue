@@ -189,7 +189,7 @@ package msg
 #requests: "plan/publish": {
 	commands: ["plan publish"]
 	examples: "a dry run": {
-		outside: forge: {issues: "in step with the plan"}
+		calls: [{name: "host/issues", ask: {args: {op: "read", number: 12}}, reply: answer: {path: "issues/12", template: "", hash: "h12", fields: {state: "open"}, body: "in step with the plan"}}]
 		ask:    {args: {}, actor: "agent", session: "s-41"}
 		answer: {text: =~"^Dry run, nothing written", needs_person: false}
 	}

@@ -7,6 +7,7 @@ title: "Version control"
 io: ["vcs", "forge"]
 outside:
   vcs: {what: "version control, Git today: in SE's process where it can, else one Git process (Q21, DEC-U67)"}
+  forge: {what: "the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)"}
 ports:
   read: {port: answer request item, name: vc/read}
   write: {port: answer request answer, name: vc/write}
