@@ -167,27 +167,34 @@ func Paths(x sio.IO, chat string, ps []string) (found []Finding, read int, err e
 
 // paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1).
 func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read int, err error) {
+	// One read of the tree per run (CK1.6): built before the first file when a tree rule reads one of the paths.
+	t := newTreeIndex(x, tree && slices.ContainsFunc(ps, readByTreeRule))
 	for _, p := range ps {
 		var fs, more []Finding
 		ok, prosed := false, isProse(p)
 		if prosed {
-			fs, err = prose(x, chat, p)
+			fs, err = prose(x, chat, p, t)
 		}
 		if err == nil {
-			more, ok, err = checkFile(x, chat, p, tree)
+			more, ok, err = checkFile(x, chat, p, tree, t)
 		}
 		switch {
 		case errors.Is(err, sio.ErrNotFound):
 			err = nil
 			continue
 		case err != nil:
-			return nil, read, err
+			return nil, read, errors.Join(err, t.flush())
 		case ok || prosed:
 			read++
 		}
 		found = append(found, append(fs, more...)...)
 	}
-	return found, read, nil
+	return found, read, t.flush()
+}
+
+// readByTreeRule says whether a rule that reads the whole tree reads p.
+func readByTreeRule(p string) bool {
+	return slices.ContainsFunc(fileRules(), func(r rule) bool { return r.tree && r.reads(p) })
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
@@ -231,11 +238,11 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 // finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
 // of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
-func prose(x sio.IO, chat, p string) ([]Finding, error) {
-	b, err := x.Files.Read(p)
+func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
+	b, err := t.read(p)
 	if err != nil {
 		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-			err = cmp.Or(keep(x, p, nil, nil), err) // a deleted file has no findings
+			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
@@ -248,7 +255,7 @@ func prose(x sio.IO, chat, p string) ([]Finding, error) {
 		}
 	}
 	if state.Mode(x) == "SE" {
-		if err := errors.Join(keep(x, p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
+		if err := errors.Join(t.keep(p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
@@ -261,7 +268,9 @@ type rule struct {
 	id    string
 	reads func(p string) bool
 	find  func(x sio.IO, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool
+	// tree marks a rule that reads the whole tree: its findTree reads the run's tree index (CK1.6).
+	tree     bool
+	findTree func(x sio.IO, t *treeIndex, p string, b []byte) []Finding
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -275,8 +284,8 @@ func fileRules() []rule {
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
 		{id: "tst-003", reads: isCode, find: staleSuite},
-		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
+		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, findTree: untraced, tree: true},
+		{id: "tst-002", reads: contracts, findTree: untested, tree: true},
 	}
 }
 
@@ -331,7 +340,7 @@ func Settings() map[string]any {
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
 // findings of these rules: they are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, err error) {
+func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules() {
@@ -343,9 +352,9 @@ func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, e
 		return nil, false, nil
 	}
 	in := state.Read(x, Settings(), chat) // the settings, read once
-	b, err := x.Files.Read(p)
+	b, err := t.read(p)
 	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
-		err = cmp.Or(keep(x, p, ids, nil), err)
+		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
 	if err != nil {
 		return nil, true, err
@@ -355,13 +364,19 @@ func checkFile(x sio.IO, chat, p string, tree bool) (found []Finding, ok bool, e
 		if !on {
 			continue
 		}
-		for _, f := range r.find(x, p, b) {
+		var fs []Finding
+		if r.findTree != nil {
+			fs = r.findTree(x, t, p, b)
+		} else {
+			fs = r.find(x, p, b)
+		}
+		for _, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
 	}
 	if state.Mode(x) == "SE" {
-		err = errors.Join(keep(x, p, ids, found), apply(x, chat, in.Found()))
+		err = errors.Join(t.keep(p, ids, found), apply(x, chat, in.Found()))
 	}
 	return found, true, err
 }

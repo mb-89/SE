@@ -296,15 +296,20 @@ func keep(x sio.IO, p string, ids []string, found []Finding) error {
 		return err
 	}
 	return change(x, func(set []msg.Finding) ([]msg.Finding, bool, error) {
-		kept := []msg.Finding{}
-		for _, o := range set {
-			if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
-				kept = append(kept, o)
-			}
-		}
-		out := append(kept, shaped...)
+		out := replace(set, p, ids, shaped)
 		return out, !slices.EqualFunc(set, out, same), nil
 	})
+}
+
+// replace gives set with shaped in place of its findings of path p by the rules ids (nil: every rule).
+func replace(set []msg.Finding, p string, ids []string, shaped []msg.Finding) []msg.Finding {
+	kept := []msg.Finding{}
+	for _, o := range set {
+		if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
+			kept = append(kept, o)
+		}
+	}
+	return append(kept, shaped...)
 }
 
 // same says whether two findings are the same entry of the set.
