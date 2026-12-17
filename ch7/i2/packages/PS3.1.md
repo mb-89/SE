@@ -118,14 +118,15 @@ sentinel does not compile against that field, so they had no separate red run.
 - O1 (DEC-U88, a contract change): the wire names still say guard: the standard name `guard/check`, the verdict
   field `guard`, the setting key `guard.<name>`, the help kind `guard`. Renaming them to sentinel changes
   `contracts.cue` and the chapter 6 examples. Integrator: start it as a contract change, or keep the names?
+  → mb-89/SE#2509
 - O2 (DEC-U88): the sentinel calls the shell rules of SH1.1 by their Go package. These rules are code, not
   patterns. Both are parts of the process element today, so no other module is named. A module that needs a rule
-  in code has no generic way in yet.
+  in code has no generic way in yet. → mb-89/SE#2678
 - O3 (DEC-U88): `Match` knows git's own options (`-C`, `-c`, `--git-dir`). The pattern syntax has no way to say
-  "skip the global options of this program". A module could bring them in a later format.
+  "skip the global options of this program". A module could bring them in a later format. → mb-89/SE#2678
 - O4 (DEC-U88, before this package): all built-in manifests sit in one folder, `se/internal/registry/manifests/`,
   embedded by the registry. That folder is a shared place that lists modules. The sentinel reads it through
-  `registry.Builtin`. It goes when modules register their manifests themselves.
+  `registry.Builtin`. It goes when modules register their manifests themselves. → mb-89/SE#2678
 
 ## Design output
 
@@ -167,18 +168,18 @@ How it differs from the send-back text:
 - The rule `no-example` of Checks has no pattern: the push check enforces it. A rule without `match` is allowed.
 - One verdict per action: when two rules warn, the agent sees the first; the log has a line for each.
 
-Findings for later packages:
+Findings, each with its issue:
 
 - AB4 and the other doors (MCP, ACP, page): only the hook door shows a warning. `mcp/server.go` drops an allowed
-  verdict. Each door should pass the reason of a warning to its actor.
+  verdict. Each door should pass the reason of a warning to its actor. → mb-89/SE#2720
 - SH1.1: `Rules.Check` stops at its first refusal. With that rule off or at warn, the other shell rules of the line
-  are not checked.
-- SH1.1: `strip` keeps the value of an option of `sudo`, so `sudo -u me git push -f` is not found.
-- `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_PARAMETERS` set `core.hooksPath` too; `Commands` strips them.
+  are not checked. → mb-89/SE#2721
+- SH1.1: `strip` keeps the value of an option of `sudo`, so `sudo -u me git push -f` is not found. → mb-89/SE#2721
+- `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_PARAMETERS` set `core.hooksPath` too; `Commands` strips them. → mb-89/SE#2721
 - The fixture `verdict/a-force-push-refused.yaml` names `guard.force-push`; the contract example names
-  `git.force-push`. A finding for MSG1.
-- `contracts.cue` names the fixture `item/registry-guards.yaml`, which does not exist.
-- The records of CK3.1, SH1.1 and prelim PS3 still name `se/process/guards/`. They are records; not changed.
+  `git.force-push`. A finding for MSG1. → mb-89/SE#2509
+- `contracts.cue` names the fixture `item/registry-guards.yaml`, which does not exist. → mb-89/SE#2509
+- The records of CK3.1, SH1.1 and prelim PS3 still name `se/process/guards/`. They are records; not changed. → no issue: records stay as written
 
 ### Time
 
