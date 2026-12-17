@@ -59,6 +59,8 @@ type Manifest struct {
 	// Code are the package folders of the module, from se/ (MOD1.8): the scan checks that they open only its port.
 	Code []string `yaml:"code,omitempty" json:"code,omitempty"`
 	Door *Door    `yaml:"door,omitempty" json:"door,omitempty"`
+	// Blocklist is a door's shell block list (C29, MOD1.6): the commands or paths the guard refuses or warns of.
+	Blocklist *Blocklist `yaml:"blocklist,omitempty" json:"blocklist,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
@@ -81,6 +83,21 @@ type Own struct {
 	Items  bool   `yaml:"items,omitempty" json:"items,omitempty"`
 	// Remedy is the remedy of a refused items/put of the module outside its items paths (one per module).
 	Remedy string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
+}
+
+// Blocklist is a shell block list (blocklist/1, C29): its module, as the guard's findings name it, and its entries.
+type Blocklist struct {
+	Module string       `yaml:"module" json:"module"`
+	Entry  []BlockEntry `yaml:"entry" json:"entry"`
+}
+
+// BlockEntry is one entry of a block list: the command or path it matches, what it does (refuse, warn, or the
+// setting step.<id>.manual that decides), cause and remedy. The form of a match is in se/internal/io/vcs/module.yaml.
+type BlockEntry struct {
+	Match  string `yaml:"match" json:"match"`
+	Do     string `yaml:"do" json:"do"`
+	Cause  string `yaml:"cause" json:"cause"`
+	Remedy string `yaml:"remedy" json:"remedy"`
 }
 
 // Door is what a door folder of se/internal/io/ declares (MOD1.5): the outside things it leads to, and its files

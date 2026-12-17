@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"se/internal/cli"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -16,9 +15,9 @@ import (
 	"se/internal/resolve"
 )
 
-// door gives an SE project at /w/proj on the branch work, with SE installed at /se: the lists of the release, but
-// those the test names (nil: the list is missing).
-func door(t *testing.T, lists map[string]*string) sio.IO {
+// door gives an SE project at /w/proj on the branch work, with SE installed at /se; the block lists are built in
+// (MOD1.6).
+func door(t *testing.T, _ map[string]*string) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -29,19 +28,6 @@ func door(t *testing.T, lists map[string]*string) sio.IO {
 	}
 	_ = g.CheckoutNew("work")
 	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {}}`))
-	for _, m := range shellModules() {
-		b, err := install.File(sio.IO{}, "checks/"+m+".yaml")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if l, ok := lists[m]; ok {
-			if l == nil {
-				continue
-			}
-			b = []byte(*l)
-		}
-		_ = tree.Seed("/se/checks/"+m+".yaml", b)
-	}
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
 }
@@ -52,36 +38,21 @@ func call(x sio.IO, line string) cli.Answer {
 	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Chat: "c1", Args: string(args)})
 }
 
-// C29 use 1, error 2 (CR-11 K3, K10): the door has no rules of its own; it applies the installed lists. An edit of a
-// list changes what it does; a missing or unreadable list blocks nothing and gives the critical finding se-008.
-func TestDoorAppliesInstalledLists(t *testing.T) {
-	edited := "format: blocklist/1\nmodule: git\nentry:\n  - match: git stash\n    do: refuse\n" +
-		"    cause: no stash here\n    remedy: commit it\n"
-	x := door(t, map[string]*string{"git": &edited})
-	if a := call(x, "git push --no-verify origin work"); a.Kind != cli.Done {
-		t.Errorf("an entry taken out of the list still refuses: %+v", a)
-	}
-	if a := call(x, "git stash"); a.Kind != cli.Refusal || a.Note.Cause != "no stash here" || a.Note.Remedy != "commit it" {
-		t.Errorf("an entry added to the list: %+v", a)
-	}
-	bad := "entry: [yaml\n"
-	x = door(t, map[string]*string{"programs": nil, "git": &bad})
-	a := call(x, "go test ./...")
-	if a.Kind != cli.Done || len(a.Warnings) > 0 {
-		t.Errorf("a missing list blocks: %+v", a)
-	}
-	var found []string
-	for _, f := range a.Findings {
-		if f.Rule == "se-008" && f.Severity == "critical" {
-			found = append(found, f.Cause)
-		}
-	}
-	if len(found) != 2 || !strings.Contains(strings.Join(found, " "), "checks/programs.yaml") ||
-		!strings.Contains(strings.Join(found, " "), "checks/git.yaml") {
-		t.Errorf("se-008: %+v", a.Findings)
+// C29 use 1 (CR-11 K3, MOD1.6): the door has no rules of its own; it applies the doors' block lists, built into se
+// from their module.yaml. A list built in cannot go missing, so the door gives no se-008 for one, even with no
+// installed checks/ folder.
+func TestDoorAppliesTheDoorsLists(t *testing.T) {
+	x := door(t, nil)
+	if a := call(x, "git push --no-verify origin work"); a.Kind != cli.Refusal {
+		t.Errorf("the version control door's entry does not refuse: %+v", a)
 	}
 	if a := call(x, "se hook prompt"); a.Kind != cli.Refusal {
-		t.Errorf("the other lists still apply: %+v", a)
+		t.Errorf("the harness door's entry does not refuse: %+v", a)
+	}
+	for _, f := range call(x, "go test ./...").Findings {
+		if f.Rule == "se-008" {
+			t.Errorf("a finding se-008 with the lists built in: %+v", f)
+		}
 	}
 }
 

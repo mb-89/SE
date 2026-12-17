@@ -828,6 +828,17 @@
   v: 1
 - body: ""
   fields:
+    blocklist:
+      entry:
+        - cause: only se config changes the settings (C04)
+          do: refuse
+          match: se.yaml
+          remedy: tell the person to type /se-config set <key> <value>
+        - cause: only se config changes the settings (C04)
+          do: refuse
+          match: .se/sessions/
+          remedy: tell the person to type /se-config set <key> <value>
+      module: files
     commands: []
     door:
       leads:
@@ -838,7 +849,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 6e31d6bc700a
+  hash: 3bd1acf6ce24
   path: se/internal/io/files/module.yaml
   template: manifest/1
   type: item
@@ -860,6 +871,21 @@
   v: 1
 - body: ""
   fields:
+    blocklist:
+      entry:
+        - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
+          do: refuse
+          match: se hook
+          remedy: run the se command itself (se --list)
+        - cause: 'only the person changes settings: type /se-config set {args}'
+          do: refuse
+          match: se config set
+          remedy: /se-config set {args}
+        - cause: 'only the person changes settings: type /se-config reset {args}'
+          do: refuse
+          match: se config reset
+          remedy: /se-config reset {args}
+      module: harness
     commands: []
     door:
       leads:
@@ -868,7 +894,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: cd7193fcb136
+  hash: b15d91052a6a
   path: se/internal/io/harness/module.yaml
   template: manifest/1
   type: item
@@ -923,6 +949,21 @@
   v: 1
 - body: ""
   fields:
+    blocklist:
+      entry:
+        - cause: 'go test by hand: a test run outside SE''s test tool, which runs only the affected tests'
+          do: step.test.manual
+          match: go test
+          remedy: se test
+        - cause: 'pytest by hand: a test run outside SE''s test tool, which runs only the affected tests'
+          do: step.test.manual
+          match: pytest
+          remedy: se test
+        - cause: 'npx jest by hand: a test run outside SE''s test tool, which runs only the affected tests'
+          do: step.test.manual
+          match: npx jest
+          remedy: se test
+      module: programs
     code:
       - internal/io/programs
     commands: []
@@ -963,7 +1004,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: 287d243c2dd8
+  hash: 3665e24a0690
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1000,6 +1041,81 @@
   v: 1
 - body: ""
   fields:
+    blocklist:
+      entry:
+        - cause: --no-verify skips the push checks (A8)
+          do: refuse
+          match: git push --no-verify
+          remedy: se push dev
+        - cause: core.hooksPath set for one command skips the push checks (A8)
+          do: refuse
+          match: git -c core.hooksPath
+          remedy: se push dev
+        - cause: git config core.hooksPath skips the push checks (A8)
+          do: refuse
+          match: git config core.hooksPath *
+          remedy: se push dev
+        - cause: push to release by hand
+          do: step.push-release.manual
+          match: git push {release}
+          remedy: se push release
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git push {dev}
+          remedy: se push dev
+        - cause: commit on dev by hand
+          do: step.push-dev.manual
+          match: git commit {dev}
+          remedy: commit on a work branch (se <step> commits the output of a step); then se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git merge {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git pull {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git rebase {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git cherry-pick {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git revert {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git am {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git reset {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git branch {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git update-ref {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git checkout {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git switch {dev}
+          remedy: se push dev
+        - cause: push to dev by hand
+          do: step.push-dev.manual
+          match: git fetch {dev}
+          remedy: se push dev
+      module: git
     commands: []
     door:
       leads:
@@ -1008,7 +1124,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 57fa56509bc6
+  hash: cf87c98412ec
   path: se/internal/io/vcs/module.yaml
   template: manifest/1
   type: item
