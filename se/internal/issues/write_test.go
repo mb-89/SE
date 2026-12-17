@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -659,7 +660,7 @@ func TestPublishAnswers(t *testing.T) {
 		t.Fatalf("dry: %v, %d writes, %+v", err, w.writes(), a)
 	}
 	a, err = issues.Publish(w.deps(), map[string]any{"cut": cut, "write": true}, nil)
-	if err != nil || !strings.Contains(a.Text, "8 created") || a.Check() != nil {
+	if err != nil || !strings.Contains(a.Text, "8 created") || kit.Check(t, a) != nil {
 		t.Fatalf("write: %v, %+v", err, a)
 	}
 	_, err = issues.Publish(w.deps(), map[string]any{"cut": "ch6/i9/none.yaml"}, nil)

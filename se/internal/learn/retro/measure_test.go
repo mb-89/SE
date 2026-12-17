@@ -80,7 +80,7 @@ func TestRecordedSessionGivesMeasures(t *testing.T) {
 // M-T2: a step that comes back counts two runs, with their times added.
 func TestStepComingBackCountsTwoRuns(t *testing.T) {
 	line := func(at, step, text string) *msg.Log {
-		return &msg.Log{Stamp: msg.Stamp{At: at}, Session: "s-41", Kind: "operation", Text: text, Step: step}
+		return &msg.Log{At: at, Session: "s-41", Kind: "operation", Text: text, Step: step}
 	}
 	ms := Measure([]*msg.Log{
 		line("2026-12-14T09:00:00.000Z", "3.1", "se status"),
@@ -106,8 +106,8 @@ func TestNoTokenLineTokensUnknown(t *testing.T) {
 	}
 	zero := 0
 	ms := Measure([]*msg.Log{
-		{Stamp: msg.Stamp{At: "2026-12-14T09:00:00.000Z"}, Session: "s-41", Kind: "operation", Text: "se status", Step: "3.1"},
-		{Stamp: msg.Stamp{At: "2026-12-14T09:01:00.000Z"}, Session: "s-41", Kind: "operation", Text: "tokens of step 3.1",
+		{At: "2026-12-14T09:00:00.000Z", Session: "s-41", Kind: "operation", Text: "se status", Step: "3.1"},
+		{At: "2026-12-14T09:01:00.000Z", Session: "s-41", Kind: "operation", Text: "tokens of step 3.1",
 			Step: "3.1", Tokens: &zero},
 	})
 	if len(ms) != 1 || ms[0].Tokens != 0 {
@@ -136,7 +136,7 @@ func TestSessionsSinceATime(t *testing.T) {
 		&msg.Session{Event: "end", Session: "s-40", Role: "main", Harness: "claude-code"},
 		&msg.Session{Event: "end", Session: "s-41", Role: "main", Harness: "claude-code"},
 		&msg.Session{Event: "start", Session: "w-12", Role: "worker", Package: "WP-12", Harness: "claude-code"})
-	early := []*msg.Log{{Stamp: msg.Stamp{At: "2026-12-14T08:00:00.000Z", Source: "log"}, Session: "s-40",
+	early := []*msg.Log{{At: "2026-12-14T08:00:00.000Z", Source: "log", Session: "s-40",
 		Kind: "operation", Text: "se status", Step: "2.1"}}
 	h.Script(logRead(t, "s-40", early), logRead(t, "s-41", recorded(t)))
 	ms, err := Sessions(h.Port(), time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))

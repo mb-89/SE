@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/hub"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -97,7 +96,7 @@ func TestReservedMatchesTheContracts(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal(hub.Embedded().Names, &doc); err != nil {
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	n := 0

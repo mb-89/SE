@@ -1,6 +1,7 @@
 package land
 
 import (
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func fakeHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }

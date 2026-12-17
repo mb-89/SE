@@ -48,14 +48,14 @@ type port struct {
 
 func newPort() *port {
 	return &port{items: map[string]*msg.Item{}, written: map[string][]msg.Message{},
-		release: sio.Value{Name: ReleaseName, Messages: []msg.Message{&msg.State{Stamp: msg.Stamp{Type: "state", V: 1},
+		release: sio.Value{Name: ReleaseName, Messages: []msg.Message{&msg.State{Type: "state", V: 1,
 			Kind: "release", Values: map[string]any{}}}}}
 }
 
 // waiting makes the release wait for the person.
 func (p *port) waiting() {
 	p.release = sio.Value{Name: ReleaseName, Provided: true, Messages: []msg.Message{&msg.State{
-		Stamp: msg.Stamp{Type: "state", V: 1}, Kind: "release", Values: map[string]any{"phase": "waiting for the person"}}}}
+		Type: "state", V: 1, Kind: "release", Values: map[string]any{"phase": "waiting for the person"}}}}
 }
 
 func (p *port) Write(name string, ms ...msg.Message) error {
@@ -97,13 +97,13 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 		var fields map[string]any
 		_ = json.Unmarshal(f, &fields)
 		body, _ := r.Args["body"].(string)
-		it := &msg.Item{Stamp: msg.Stamp{Type: "item", V: 1}, Path: path, Template: r.Args["template"].(string),
+		it := &msg.Item{Type: "item", V: 1, Path: path, Template: r.Args["template"].(string),
 			Hash: "h", Fields: fields, Body: body}
 		p.items[path] = it
 		return []msg.Message{it}, nil
 	case "session/start":
 		p.sessions++
-		return []msg.Message{&msg.Session{Stamp: msg.Stamp{Type: "session", V: 1}, Event: "start",
+		return []msg.Message{&msg.Session{Type: "session", V: 1, Event: "start",
 			Session: fmt.Sprintf("b-%d", p.sessions), Role: "worker", Harness: "claude-code"}}, nil
 	case "log/append":
 		return []msg.Message{&msg.Answer{}}, nil
@@ -165,7 +165,7 @@ func bench(p *port, model string) (*Benchmark, *outcomes, fstest.MapFS) {
 
 // request gives a request of kind with args from the person.
 func request(kind string, args map[string]any) *msg.Request {
-	return &msg.Request{Stamp: msg.Stamp{Type: "request", V: 1}, Kind: kind, Args: args, Actor: "person",
+	return &msg.Request{Type: "request", V: 1, Kind: kind, Args: args, Actor: "person",
 		Proof: "typed command"}
 }
 

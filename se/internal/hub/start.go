@@ -219,3 +219,13 @@ func Dir(env map[string]string, goos string, cache func() (string, error), temp 
 	}
 	return filepath.Join(temp, "se", "run")
 }
+
+// IDNoContracts is the ID of the refusal of a bus opened without compiled contracts (DEC-U81).
+const IDNoContracts = "hub.contracts.none"
+
+// refusedID is refused with the ID of the error (DEC-U81).
+func refusedID(id, cause, expectation, remedy string) *msg.Refusal {
+	r := refused(cause, expectation, remedy)
+	r.ID = id
+	return r
+}

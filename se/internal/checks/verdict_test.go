@@ -23,7 +23,7 @@ func TestDevRefusesOnErrorPassesOnWarning(t *testing.T) {
 	if v := Judge("4f2a1c", "dev", []msg.Finding{aFinding("a", "critical", 1)}); v.Allow {
 		t.Errorf("dev with a critical finding: %+v; want refused", v)
 	}
-	if v := Judge("4f2a1c", "dev", []msg.Finding{aFinding("a", "warning", 1)}); !v.Allow || v.Check() != nil {
+	if v := Judge("4f2a1c", "dev", []msg.Finding{aFinding("a", "warning", 1)}); !v.Allow || kit.Check(t, v) != nil {
 		t.Errorf("dev with a warning: %+v; want allowed", v)
 	}
 }
@@ -31,7 +31,7 @@ func TestDevRefusesOnErrorPassesOnWarning(t *testing.T) {
 // V-2, the card: release refuses on a warning.
 func TestReleaseRefusesOnWarning(t *testing.T) {
 	v := Judge("4f2a1c", "release", []msg.Finding{aFinding("a", "warning", 1)})
-	if v.Allow || v.Cause == "" || v.Expectation == "" || v.Remedy == "" || v.Check() != nil {
+	if v.Allow || v.Cause == "" || v.Expectation == "" || v.Remedy == "" || kit.Check(t, v) != nil {
 		t.Errorf("release with a warning: %+v; want refused with Q5", v)
 	}
 	if v := Judge("4f2a1c", "release", nil); !v.Allow {
@@ -58,8 +58,8 @@ func TestLevelFromSettings(t *testing.T) {
 	}{{"warn", true, false}, {"warning", true, false}, {"off", true, true}, {"error", false, false}, {"", false, false}} {
 		var settings sio.Value
 		if c.value != "" {
-			settings.Messages = []msg.Message{&msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1},
-				Key: "finding." + RuleLinksMissing, Value: c.value, Origin: "session", By: "person"}}
+			settings.Messages = []msg.Message{&msg.Settings{Type: "settings", V: 1,
+				Key: "finding." + RuleLinksMissing, Value: c.value, Source: "session", By: "person"}}
 		}
 		for target, want := range map[string]bool{"dev": c.dev, "release": c.relea} {
 			v := NewVerdicts().judge("4f2a1c", target, items, settings)
@@ -106,8 +106,8 @@ func TestVerdictReused(t *testing.T) {
 	if v := e.judge("4f2a1c", "dev", changed, sio.Value{}); v.Allow || e.runs != 3 {
 		t.Errorf("a changed item: %+v after %d runs; want a new refusal", v, e.runs)
 	}
-	off := sio.Value{Messages: []msg.Message{&msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1},
-		Key: "finding." + RuleLinksMissing, Value: "off", Origin: "session", By: "person"}}}
+	off := sio.Value{Messages: []msg.Message{&msg.Settings{Type: "settings", V: 1,
+		Key: "finding." + RuleLinksMissing, Value: "off", Source: "session", By: "person"}}}
 	if v := e.judge("4f2a1c", "dev", changed, off); !v.Allow || e.runs != 4 {
 		t.Errorf("a changed setting: %+v after %d runs; want a new verdict that allows", v, e.runs)
 	}
@@ -124,7 +124,7 @@ func TestLinkRule(t *testing.T) {
 		if links != nil {
 			fields["links"] = links
 		}
-		return &msg.Item{Stamp: msg.Stamp{Type: "item", V: 1}, Path: p, Template: "requirement/1", Hash: p,
+		return &msg.Item{Type: "item", V: 1, Path: p, Template: "requirement/1", Hash: p,
 			Fields: fields, Body: body}
 	}
 	items := []msg.Message{
@@ -137,7 +137,7 @@ func TestLinkRule(t *testing.T) {
 	got := map[string]msg.Finding{}
 	for _, f := range fs {
 		got[f.ID] = f
-		if err := f.Check(); err != nil || f.Severity != "error" || f.Rule != RuleLinksMissing ||
+		if err := kit.Check(t, &f); err != nil || f.Severity != "error" || f.Rule != RuleLinksMissing ||
 			f.Link != "se help links.missing" {
 			t.Errorf("finding %s is not in the shape: %v %+v", f.ID, err, f)
 		}

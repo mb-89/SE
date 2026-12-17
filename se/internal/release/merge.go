@@ -84,7 +84,7 @@ func (s Starter) Ask(p sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 		return nil, refusal("release.no-start", "the release could not start: "+err.Error(),
 			"SE starts the release merge in the background", "run se release again; if it fails again, run se release-run")
 	}
-	return []msg.Message{&msg.Answer{Stamp: msg.Stamp{Type: "answer", V: msg.Version("answer")},
+	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"),
 		Text: "release started; see release/status"}}, nil
 }
 
@@ -115,7 +115,7 @@ func Branch(p sio.HubPort) string {
 	}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
-		if !ok || s.Key != BranchKey || (s.Origin != "project" && s.Origin != "default") {
+		if !ok || s.Key != BranchKey || (s.Source != "project" && s.Source != "default") {
 			continue
 		}
 		if b, ok := s.Value.(string); ok && b != "" {
@@ -131,7 +131,7 @@ func write(p sio.HubPort, phase string, passes, fails []string) error {
 	if phase != "" {
 		values["phase"] = phase
 	}
-	return p.Write(StatusName, &msg.State{Stamp: msg.Stamp{Type: "state", V: msg.Version("state")}, Kind: "release",
+	return p.Write(StatusName, &msg.State{Type: "state", V: msg.Version("state"), Kind: "release",
 		Values: values})
 }
 

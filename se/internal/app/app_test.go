@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"
@@ -57,7 +58,7 @@ func findingsOf(x sio.IO) string {
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }

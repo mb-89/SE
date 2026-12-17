@@ -36,7 +36,7 @@ func HelpLink(rule string) string { return "se help " + rule }
 // New gives a finding in the one shape, with its id and link.
 func New(rule, severity, p string, line int, part, cause, expectation, remedy string) msg.Finding {
 	return msg.Finding{
-		Stamp:       msg.Stamp{Type: "finding", V: msg.Version("finding")},
+		Type: "finding", V: msg.Version("finding"),
 		ID:          ID(rule, p, line, part),
 		Rule:        rule,
 		Severity:    severity,
@@ -124,19 +124,13 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	return out, nil
 }
 
-// Publish writes fs as the value findings/checks. A finding out of the shape, or two with one id, are refused with
-// Q5, and nothing is written.
+// Publish writes fs as the value findings/checks. Two findings with one id are refused with Q5, and nothing is
+// written. A finding out of the shape is refused by its readers, which check it with CUE (MSG1.4).
 func Publish(port sio.HubPort, fs []msg.Finding) error {
 	seen := map[string]bool{}
 	ms := make([]msg.Message, 0, len(fs))
 	for i := range fs {
 		f := fs[i]
-		if err := f.Check(); err != nil {
-			return &msg.Refusal{
-				Cause:       "the finding " + f.ID + " is not in the one shape: " + err.Error(),
-				Expectation: "every finding has a severity, a cause, an expectation, a remedy and a link (Q5)",
-				Remedy:      "build the finding with checks.New"}
-		}
 		if seen[f.ID] {
 			return &msg.Refusal{
 				Cause:       "two findings have the id " + f.ID,

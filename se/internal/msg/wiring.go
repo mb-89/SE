@@ -6,7 +6,6 @@ package msg
 // quackitect's (src/q/wiring.go).
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -71,28 +70,6 @@ type Name struct {
 
 // Names are the standard names by name.
 type Names map[string]Name
-
-// ParseNames reads the standard names from contracts.json: its `values` and its `requests`.
-func ParseNames(contractsJSON []byte) (Names, error) {
-	var doc struct {
-		Values   map[string]struct{ Type string }          `json:"values"`
-		Requests map[string]struct{ Asks, Answers string } `json:"requests"`
-	}
-	if err := json.Unmarshal(contractsJSON, &doc); err != nil {
-		return nil, fmt.Errorf("contracts.json: %w", err)
-	}
-	out := Names{}
-	for n, v := range doc.Values {
-		out[n] = Name{Kind: KindValue, Type: v.Type}
-	}
-	for n, r := range doc.Requests {
-		if _, twice := out[n]; twice {
-			return nil, fmt.Errorf("contracts.json: %s is a value and a request", n)
-		}
-		out[n] = Name{Kind: KindRequest, Type: r.Asks, Answers: r.Answers}
-	}
-	return out, nil
-}
 
 // PortRef names a port: `<instance>.<port>`.
 type PortRef struct{ Instance, Port string }

@@ -29,7 +29,7 @@ func write(t *testing.T, h *fakehub.Hub, w Writer) *msg.State {
 	if !ok {
 		t.Fatalf("work/state holds a %T", v.Messages[0])
 	}
-	if err := s.Check(); err != nil {
+	if err := kit.Check(t, s); err != nil {
 		t.Errorf("the invariant: %v", err)
 	}
 	if sent == nil || !reflect.DeepEqual(values(t, sent), values(t, s)) {

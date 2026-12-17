@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"
@@ -211,7 +213,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 	if it.Path != "se/internal/registry/testdata/sample.yaml" || it.Template != registry.Template || len(it.Hash) != 12 {
 		t.Errorf("path %q, template %q, hash %q", it.Path, it.Template, it.Hash)
 	}
-	if err := it.Check(); err != nil {
+	if err := kit.Check(t, it); err != nil {
 		t.Errorf("the item breaks a rule of its type: %v", err)
 	}
 	if it.Fields["element"] != "sample" {
@@ -255,7 +257,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 	}
 }
 
-// M6: each manifest names an element of ports.yaml and only requests of contracts.json that list the command.
+// M6: each manifest names an element of ports.yaml and only requests of contracts.cue that list the command.
 func TestManifestsMatchContracts(t *testing.T) {
 	pb, err := os.ReadFile(contractsDir + "ports.yaml")
 	if err != nil {
@@ -265,7 +267,7 @@ func TestManifestsMatchContracts(t *testing.T) {
 	if err := yaml.Unmarshal(pb, &ports); err != nil {
 		t.Fatal(err)
 	}
-	cb, err := os.ReadFile(contractsDir + "contracts.json")
+	cb, err := fakehub.Contracts(t).Checker.Export()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +292,7 @@ func TestManifestsMatchContracts(t *testing.T) {
 			}
 			r, ok := contracts.Requests[c.Request]
 			if !ok || !slices.Contains(r.Commands, c.Name) {
-				t.Errorf("%s: command %q: request %q does not list it in contracts.json", m.Path(), c.Name, c.Request)
+				t.Errorf("%s: command %q: request %q does not list it in contracts.cue", m.Path(), c.Name, c.Request)
 			}
 		}
 	}

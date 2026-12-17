@@ -157,7 +157,7 @@ func TestGapLineIsAFinding(t *testing.T) {
 		e.At != "2026-12-14T09:00:03.000Z" {
 		t.Errorf("the gap line: %+v", e)
 	}
-	if err := e.Check(); err != nil {
+	if err := kit.Check(t, e); err != nil {
 		t.Errorf("the gap line is no log message: %v", err)
 	}
 }

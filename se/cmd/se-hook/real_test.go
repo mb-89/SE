@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func newRealRig(t *testing.T) *realRig {
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote")
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
 		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
-	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), hub.Embedded(), hub.Options{})
+	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

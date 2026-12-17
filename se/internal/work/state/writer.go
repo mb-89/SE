@@ -106,7 +106,7 @@ func (w Writer) Write() (*msg.State, error) {
 			v["steps"] = st.Of
 		}
 	}
-	m := &msg.State{Stamp: msg.Stamp{Type: "state", V: msg.Version("state")}, Kind: "status", Values: v}
+	m := &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: v}
 	if err := w.Port.Write(Name, m); err != nil {
 		return nil, err
 	}
@@ -135,9 +135,9 @@ func Queue(v sio.Value) (any, error) {
 func newer(v sio.Value) error {
 	for _, m := range v.Messages {
 		name := msg.NameOf(m)
-		if s, ok := m.(interface{ Stamped() *msg.Stamp }); ok && s.Stamped().V > msg.Version(name) {
+		if s := msg.StampOf(m); s.V > msg.Version(name) {
 			return &msg.Refusal{
-				Cause:       fmt.Sprintf("%s holds a %s message of version %d; this SE reads version %d", v.Name, name, s.Stamped().V, msg.Version(name)),
+				Cause:       fmt.Sprintf("%s holds a %s message of version %d; this SE reads version %d", v.Name, name, s.V, msg.Version(name)),
 				Expectation: fmt.Sprintf("a %s message of version %d", name, msg.Version(name)),
 				Remedy:      "update se, so that the Work queue reads the newer messages",
 			}

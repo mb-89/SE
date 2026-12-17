@@ -124,7 +124,7 @@ func (b *Benchmark) Serve() (stop func(), err error) {
 func (b *Benchmark) Advice() (stop func(), err error) {
 	return b.port.Watch(ReleaseName, func(sio.Value) {
 		if err := b.Advise(); err != nil {
-			_, _ = b.port.Call("log/append", &msg.Log{Stamp: msg.Stamp{Type: "log", V: msg.Version("log")},
+			_, _ = b.port.Call("log/append", &msg.Log{Type: "log", V: msg.Version("log"),
 				Session: Instance, Kind: "finding", Text: "benchmark/advice: " + err.Error()})
 		}
 	})
@@ -278,7 +278,7 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 	rec := record{Version: b.o.Version, Model: b.o.Model, Harness: harness, Settings: b.o.Settings, Suite: hash,
 		Baseline: len(same) == 0, At: at, Status: "unreleased", Tasks: rows}
 	p := HistoryDir + b.o.Version + "-" + slug(b.o.Model) + "-" + hash[:8] + ".md"
-	put := &msg.Request{Stamp: msg.Stamp{Type: "request", V: msg.Version("request")}, Kind: "items/put",
+	put := &msg.Request{Type: "request", V: msg.Version("request"), Kind: "items/put",
 		Actor: "agent", Args: map[string]any{"path": p, "template": Template, "fields": rec.fields(),
 			"body": "One benchmark run (BM1.2). SE's history of runs owns these numbers.\n"}}
 	ms, err := b.port.Call("items/put", put)
@@ -303,7 +303,7 @@ func (b *Benchmark) run() (*msg.Answer, error) {
 
 // start starts the session of task t in arm a. Both arms send the same ask but for se (F55.b).
 func (b *Benchmark) start(t Task, a string) (*msg.Session, error) {
-	ask := &msg.Request{Stamp: msg.Stamp{Type: "request", V: msg.Version("request")}, Kind: "session/start",
+	ask := &msg.Request{Type: "request", V: msg.Version("request"), Kind: "session/start",
 		Actor: "agent", Args: map[string]any{"role": "worker", "package": t.ID, "se": a}}
 	ms, err := b.port.Call("session/start", ask)
 	if err != nil {
@@ -433,8 +433,8 @@ func (b *Benchmark) records(filter ...string) ([]record, error) {
 	if len(filter) > 0 && filter[0] != "" {
 		args["filter"] = filter[0]
 	}
-	ms, err := b.port.Call("items/query", &msg.Request{Stamp: msg.Stamp{Type: "request",
-		V: msg.Version("request")}, Kind: "items/query", Actor: "agent", Args: args})
+	ms, err := b.port.Call("items/query", &msg.Request{Type: "request",
+		V: msg.Version("request"), Kind: "items/query", Actor: "agent", Args: args})
 	if err != nil {
 		return nil, err
 	}
@@ -565,6 +565,6 @@ func (b *Benchmark) Advise() error {
 		text = fmt.Sprintf("%s the benchmark on %s: %d lines of SE's code outside tests changed since the last "+
 			"run (%s on %s), %s.", verb, b.o.Version, n, same[0].Version, b.o.Model, rule)
 	}
-	return b.port.Write(AdviceName, &msg.Answer{Stamp: msg.Stamp{Type: "answer", V: msg.Version("answer")},
+	return b.port.Write(AdviceName, &msg.Answer{Type: "answer", V: msg.Version("answer"),
 		Text: text, NeedsPerson: true})
 }

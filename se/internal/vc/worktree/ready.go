@@ -161,12 +161,8 @@ func findings(f facts) ([]msg.Finding, error) {
 	}
 	var out []msg.Finding
 	for _, g := range got {
-		m := msg.Finding{Stamp: msg.Stamp{Type: "finding", V: msg.Version("finding")}, ID: g.ID, Rule: g.Rule,
+		m := msg.Finding{Type: "finding", V: msg.Version("finding"), ID: g.ID, Rule: g.Rule,
 			Severity: g.Severity, Path: g.Path, Cause: g.Cause, Expectation: g.Expectation, Remedy: g.Remedy, Link: g.Link}
-		if err := m.Check(); err != nil {
-			return nil, refusal("worktree.check.rules", "a finding of the readiness check breaks its type: "+err.Error(),
-				"each finding as #Finding in contracts.cue defines it", "fix se/internal/vc/worktree/ready.cue")
-		}
 		out = append(out, m)
 	}
 	return out, nil

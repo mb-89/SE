@@ -234,7 +234,7 @@ func rank(level string) int {
 // Judge gives the verdict on the findings fs of tree for target (C5). A refusal with one blocking finding carries
 // that finding's cause, expectation and remedy; with more, it names the first three by level and id.
 func Judge(tree, target string, fs []msg.Finding) *msg.Verdict {
-	out := &msg.Verdict{Stamp: msg.Stamp{Type: "verdict", V: msg.Version("verdict")}, Allow: true}
+	out := &msg.Verdict{Type: "verdict", V: msg.Version("verdict"), Allow: true}
 	levels := blocks(target)
 	var stop []msg.Finding
 	count := map[string]int{}

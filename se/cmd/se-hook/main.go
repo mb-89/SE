@@ -56,8 +56,12 @@ func disk(env map[string]string, top string) sio.Files {
 func seHub(env map[string]string, top string) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		o := hub.Options{Wait: hookclient.Wait}
+		c, err := hub.Embedded() // the full contracts, as in every program of SE (MSG1.4)
+		if err != nil {
+			return nil, err
+		}
 		if hub.Off(env) {
-			return hub.OpenSE(nil, clock.Real{}, env, top, hub.Embedded(), o)
+			return hub.OpenSE(nil, clock.Real{}, env, top, c, o)
 		}
 		doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}
 		m, err := hub.ForSE(hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir()), env, doors)
@@ -68,7 +72,7 @@ func seHub(env map[string]string, top string) *hub.Lazy {
 		if runtime.GOOS == "windows" {
 			m.Exe += ".exe"
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, hub.Embedded(), o)
+		return hub.OpenSE(m, clock.Real{}, env, top, c, o)
 	})
 }
 

@@ -199,7 +199,7 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 // importFinding gives the error finding of a break.
 func importFinding(p string, h hit) msg.Finding {
 	return msg.Finding{
-		Stamp:       msg.Stamp{Type: "finding", V: 1},
+		Type: "finding", V: 1,
 		ID:          fmt.Sprintf("%s@%s:%d", ImportRule, p, h.line), // CK1.1, checks.ID
 		Rule:        ImportRule,
 		Severity:    "error",
@@ -262,7 +262,7 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	var out []msg.Finding
 	add := func(p, cause, remedy string) {
 		out = append(out, msg.Finding{
-			Stamp:       msg.Stamp{Type: "finding", V: 1},
+			Type: "finding", V: 1,
 			ID:          ImportRule + "@" + p + "#" + cause, // CK1.1
 			Rule:        ImportRule,
 			Severity:    "error",

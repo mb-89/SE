@@ -18,12 +18,12 @@ func state(step string, out []string, q any) *msg.State {
 	if out != nil {
 		v["out_of_date"] = out
 	}
-	return &msg.State{Stamp: msg.Stamp{Type: "state", V: 1}, Kind: "status", Values: v}
+	return &msg.State{Type: "state", V: 1, Kind: "status", Values: v}
 }
 
 // finding gives an open finding of rule and severity at path and line.
 func finding(id, rule, severity, path string, line int) *msg.Finding {
-	return &msg.Finding{Stamp: msg.Stamp{Type: "finding", V: 1}, ID: id, Rule: rule, Severity: severity, Path: path,
+	return &msg.Finding{Type: "finding", V: 1, ID: id, Rule: rule, Severity: severity, Path: path,
 		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help " + rule}
 }
 
@@ -75,8 +75,8 @@ func TestNoSettings(t *testing.T) {
 	h := fakehub.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", nil, 0))
 	h.GivenMessages("settings/effective",
-		&msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1}, Key: "finding.no-example", Value: "warn", Origin: "session", By: "person"},
-		&msg.Settings{Stamp: msg.Stamp{Type: "settings", V: 1}, Key: "rule.links.level", Value: "warning", Origin: "project", By: "person"})
+		&msg.Settings{Type: "settings", V: 1, Key: "finding.no-example", Value: "warn", Source: "session", By: "person"},
+		&msg.Settings{Type: "settings", V: 1, Key: "rule.links.level", Value: "warning", Source: "project", By: "person"})
 	got := strings.Join(restate(t, h, "compact", ""), "\n")
 	for _, s := range []string{"finding.no-example", "rule.links.level", "warn", "setting"} {
 		if strings.Contains(got, s) {

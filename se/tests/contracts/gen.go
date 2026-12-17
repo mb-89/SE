@@ -1,5 +1,5 @@
 // Package contracts generates the contract tests that each element owes the others (AT1.4), from the contracts
-// themselves: contracts.json, ports.yaml and wiring.yaml of ch6/i2/contracts. It ports the rules of
+// themselves: contracts.cue, ports.yaml and wiring.yaml of ch6/i2/contracts. It ports the rules of
 // ch6/i2/contracts63.py, which it replaces: per port direction (responder, caller, writer, reader) a fixed rule
 // gives the cases, and a reader port that relies on a field no example carries gives one failing case (Q11.c).
 //
@@ -20,6 +20,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"se/internal/msg"
+	"se/internal/msg/contract"
 	"se/tests/cases/casegen"
 )
 
@@ -100,7 +101,7 @@ type Source struct {
 // Load reads the contracts from the repository.
 func Load(r Reader) (Source, error) {
 	var b [3][]byte
-	for i, f := range []string{"contracts.json", "ports.yaml", "wiring.yaml"} {
+	for i, f := range []string{"contracts.cue", "ports.yaml", "wiring.yaml"} {
 		x, err := r.Read(ContractsDir + "/" + f)
 		if err != nil {
 			return Source{}, fmt.Errorf("%s/%s: %w", ContractsDir, f, err)
@@ -110,10 +111,18 @@ func Load(r Reader) (Source, error) {
 	return Parse(b[0], b[1], b[2])
 }
 
-// Parse reads the contracts from contracts.json, ports.yaml and wiring.yaml. The wiring is MSG1's: a fault of it
-// is an error here too.
-func Parse(contractsJSON, portsYAML, wiringYAML []byte) (Source, error) {
-	names, err := msg.ParseNames(contractsJSON)
+// Parse reads the contracts from contracts.cue (compiled with CUE, as SE does: MSG1.4), ports.yaml and
+// wiring.yaml. The wiring is MSG1's: a fault of it is an error here too.
+func Parse(contractsCUE, portsYAML, wiringYAML []byte) (Source, error) {
+	c, err := contract.Compile(string(contractsCUE))
+	if err != nil {
+		return Source{}, err
+	}
+	names, err := c.Names()
+	if err != nil {
+		return Source{}, err
+	}
+	contractsJSON, err := c.Export()
 	if err != nil {
 		return Source{}, err
 	}
@@ -126,7 +135,7 @@ func Parse(contractsJSON, portsYAML, wiringYAML []byte) (Source, error) {
 		Requests map[string]Contract `json:"requests"`
 	}
 	if err := json.Unmarshal(contractsJSON, &doc); err != nil {
-		return Source{}, fmt.Errorf("contracts.json: %w", err)
+		return Source{}, fmt.Errorf("the export of contracts.cue: %w", err)
 	}
 	s := Source{Contracts: map[string]Contract{}, Instances: map[string]Instance{}, Wiring: w}
 	for n, c := range doc.Values {

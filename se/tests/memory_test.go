@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"
@@ -63,7 +64,7 @@ func newMemory(t *testing.T) *memory {
 	m.releases = releases.NewFake(nil, nil)
 	machine := hub.NewFake(m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", hub.Embedded(), hub.Options{})
+		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(m.hub.Close)
 	return m

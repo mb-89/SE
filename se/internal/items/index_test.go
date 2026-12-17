@@ -54,7 +54,7 @@ func newWorldWith(t *testing.T, owners files.Owners) *world {
 	g := git.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	b, err := hub.Open(hub.NewFake(c), c, "test", hub.Embedded(), hub.Options{Wait: 5 * time.Second})
+	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

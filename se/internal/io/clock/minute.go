@@ -23,7 +23,7 @@ func Minute(t time.Time) string { return t.UTC().Format("2006-01-02T15:04Z") }
 // Message gives the clock/minute message for t.
 func Message(t time.Time) *msg.State {
 	return &msg.State{
-		Stamp:  msg.Stamp{Type: "state", V: 1},
+		Type: "state", V: 1,
 		Kind:   "clock",
 		Values: map[string]any{"minute": Minute(t)},
 	}
@@ -34,9 +34,6 @@ func Check(m msg.Message) error {
 	s, ok := m.(*msg.State)
 	if !ok {
 		return fmt.Errorf("clock/minute holds a state, not a %T", m)
-	}
-	if err := s.Check(); err != nil {
-		return err
 	}
 	if s.Kind != "clock" {
 		return fmt.Errorf("clock/minute holds kind clock, not %q", s.Kind)

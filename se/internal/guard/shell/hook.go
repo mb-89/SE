@@ -51,7 +51,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 	if json.Unmarshal([]byte(ev.Args), &in) != nil || strings.TrimSpace(in.Command) == "" {
 		return nil, false
 	}
-	return &msg.Action{Stamp: msg.Stamp{Type: "action", V: 1}, Actor: "agent", Via: "hook", Tool: tool,
+	return &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: tool,
 		Args: []string{in.Command}, Paths: []string{}}, true
 }
 
