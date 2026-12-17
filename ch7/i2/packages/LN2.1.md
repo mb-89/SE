@@ -59,3 +59,70 @@ In memory; a recorded session log as a fixture (made-up content, from the shape 
 - M-T4 `sessions since a time`: two ended sessions in `session/events`, one before the time; one is measured.
 - M-T5 `no step.log is written`.
 - Contract cases claimed: `log/read` 2, `session/events` 3 (reader).
+
+## Red
+
+Run on a stub with the same API that did nothing, and on the base for M-T5. Each line is the first failure of the
+test.
+
+- `TestRecordedSessionGivesMeasures`: `measure_test.go:52: the measures: []; want three steps`
+- `TestStepComingBackCountsTwoRuns`: `measure_test.go:94: step 3.1: {...Runs:0}; want 2 runs, 13m, two commands`
+- `TestNoTokenLineTokensUnknown`: `measure_test.go:105: tokens of 3.3: 0; want -1 (unknown)`
+- `TestSessionsSinceATime`: `measure_test.go:148: the measures: []; want the three steps of s-41`
+- `TestMostTime`: `measure_test.go:156: no measures: ""`
+- `TestNoStepLogWritten` (M-T5): `app_test.go:642: the agent's end wrote .se/step.log`
+
+## Design output
+
+Bottom line: built as designed. The outcome is reached in the measure: from SE's log alone, each step of a session
+gets its time, runs, SE commands and tokens. Today nothing writes the token lines yet, so tokens read as unknown.
+
+### For the person
+
+- What SE does: the retro's line "most time" now comes from SE's log through `log/read`, not from `.se/step.log`.
+  Each step gets its time, its runs, its SE commands and its tokens.
+- The old step log and its writer are gone (M6, DEC-U52). The agent's end writes nothing now.
+- Risk taken: three old system cases tested the old file (F21.vb, S7.r1, S7.r1b). I removed them with the file.
+  The new measure has its own tests.
+- Gap: no package yet calls AB2.4 at a session's end to write the token lines into the log. Until one does, tokens
+  are unknown (-1), and the time of a step needs log lines with a step.
+- A step's commands are SE's own commands (`se ...`, `/se:...`), as blessed (M3). Shell commands of the agent are
+  no longer listed.
+
+### What was built, where
+
+- `se/internal/learn/retro/measure.go`: `Measure`, `Session`, `Sessions`, `MostTime`, `StepMeasure`.
+- `se/internal/learn/retro/measure_test.go` and `testdata/session-s-41.yaml` (a made-up recorded log): M-T1 to M-T4
+  and `MostTime`.
+- `se/internal/learn/retro.go`: the retro's head line calls `retro.MostTime` on the measures of the sessions since
+  the last retro, through the hub port of `learn`. No hub gives "most time: no step measured".
+- Removed: `se/internal/learn/steplog.go` and its test, the agent-end call in `se/internal/app/app.go`, the format
+  entry of `.se/step.log` in `se/internal/checks/formats.json`, its two entries in `se/internal/io/files/files.go`,
+  and the three cases F21.vb, S7.r1 and S7.r1b of `se/tests/cases/`.
+- `se/internal/app/app_test.go`: M-T5. `se/internal/learn/miner_test.go`: the head line says "no step measured".
+
+### How it differs from the design input
+
+- M5: `Sessions` keeps a session when its log runs at the time or later. It does not use the stamp of the session
+  event: the hub stamps a whole set value anew at each write, so a member's stamp is no end time.
+- M2: a line with tokens is a cost line. It adds tokens and no time, because AB2.4 writes all token lines at the
+  session's end. A line with no step adds no time either.
+- The recorded log lines carry `source`, so the hub keeps their times when it passes them back (LOG1.2 R3).
+- The contract cases `log/read` and `session/events` are covered by the scripted call in M-T4, not by claimed
+  contract tests.
+
+### Findings for later packages
+
+- AB2.4 or the session-end handler: call `agent.PerStep` and `agent.LogLines` at a session's end and append the
+  lines on `log/append`. Without this, every step's tokens stay unknown.
+- LN2.2 (retro on the hub): use `retro.Sessions` and `MostTime`. DEC-10e ranks by cost per run times runs: the
+  fields are there.
+- S7.r1 and F21.v lost their old system cases. The i2 story tables should cover them on the new path.
+- `ch7/lint.py` gives one error that the base had before: F29.vb, exit 2 with no remedy.
+
+### Time
+
+- **Work:** 40 minutes: tests, code, the removal, this write-up.
+- **Overhead:** 20 minutes: reading the old step log, the retro, the app hook and the test cases; the checks.
+- **Lost:** 8 minutes: a filter on the stamp of the session event that the hub overwrites; a JSON rewrite of the
+  case tables that changed their format and was reverted.
