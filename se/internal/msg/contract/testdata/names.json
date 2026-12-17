@@ -36,31 +36,7 @@
     "Answers": "",
     "Default": {}
   },
-  "findings/checks": {
-    "Kind": "value",
-    "Type": "finding",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
-  },
-  "findings/install": {
-    "Kind": "value",
-    "Type": "finding",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
-  },
-  "findings/items": {
-    "Kind": "value",
-    "Type": "finding",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
-  },
-  "findings/process": {
+  "findings/*": {
     "Kind": "value",
     "Type": "finding",
     "Answers": "",

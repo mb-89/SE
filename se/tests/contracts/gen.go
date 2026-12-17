@@ -1,5 +1,5 @@
 // Package contracts generates the contract tests that each element owes the others (AT1.4), from the contracts
-// themselves: contracts.cue, ports.yaml and wiring.yaml of ch6/i2/contracts. It ports the rules of
+// themselves: the catalog, each module's examples.cue, and ports.yaml and wiring.yaml of the hub. It ports the rules of
 // ch6/i2/contracts63.py, which it replaces: per port direction (responder, caller, writer, reader) a fixed rule
 // gives the cases, and a reader port that relies on a field no example carries gives one failing case (Q11.c).
 //
@@ -13,25 +13,32 @@ package contracts
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/tests/cases/casegen"
 )
 
-// The places of the sources and of the table, from the root of the repository.
+// The places of the sources and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
+// the catalog, each module's examples.cue, and the wiring of the hub. ch6/i2/contracts keeps the chapter 6 record.
 const (
-	ContractsDir = "ch6/i2/contracts"
+	ContractsDir = "se/internal/hub/contracts"
 	ContractsMD  = "ch6/i2/contracts.md"
 	TablePath    = "se/tests/contracts/cases.json"
-	// ContractsSource is the source each case of the table names.
-	ContractsSource = ContractsDir + "/contracts.cue"
+	// ContractsSource is the source each case of the table names: the catalog.
+	ContractsSource = "se/internal/msg/contracts.cue"
 )
+
+// exampleDirs are the folders, from the root of the repository, whose subfolders hold the examples.cue files: the
+// patterns of contract.ExamplePatterns.
+func exampleDirs() []string { return []string{"se/internal", "se/internal/io", "se/tools"} }
 
 // Reader reads the sources; files.Real and files.Fake fit it.
 type Reader interface {
@@ -73,6 +80,7 @@ type Example struct {
 	Refuses bool     `json:"refuses"`
 	Writes  []string `json:"writes"`
 	Fields  []string `json:"fields"`
+	Member  string   `json:"member"` // a family's example: the member its writer writes (MOD1 D13)
 }
 
 // Contract is the contract of one standard name.
@@ -101,20 +109,41 @@ type Source struct {
 // Load reads the contracts from the repository.
 func Load(r Reader) (Source, error) {
 	var b [3][]byte
-	for i, f := range []string{"contracts.cue", "ports.yaml", "wiring.yaml"} {
-		x, err := r.Read(ContractsDir + "/" + f)
+	for i, f := range []string{ContractsSource, ContractsDir + "/ports.yaml", ContractsDir + "/wiring.yaml"} {
+		x, err := r.Read(f)
 		if err != nil {
-			return Source{}, fmt.Errorf("%s/%s: %w", ContractsDir, f, err)
+			return Source{}, fmt.Errorf("%s: %w", f, err)
 		}
 		b[i] = x
 	}
-	return Parse(b[0], b[1], b[2])
+	var ex []contract.File
+	for _, d := range exampleDirs() {
+		es, err := r.List(d)
+		if err != nil {
+			return Source{}, fmt.Errorf("%s: %w", d, err)
+		}
+		for _, e := range es {
+			if strings.Contains(e, ".") {
+				continue // a file, not a module folder
+			}
+			p := d + "/" + e + "/examples.cue"
+			x, err := r.Read(p)
+			if errors.Is(err, sio.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return Source{}, fmt.Errorf("%s: %w", p, err)
+			}
+			ex = append(ex, contract.File{Name: strings.TrimPrefix(p, "se/"), Src: string(x)})
+		}
+	}
+	return Parse(b[0], b[1], b[2], ex...)
 }
 
 // Parse reads the contracts from contracts.cue (compiled with CUE, as SE does: MSG1.4), ports.yaml and
 // wiring.yaml. The wiring is MSG1's: a fault of it is an error here too.
-func Parse(contractsCUE, portsYAML, wiringYAML []byte) (Source, error) {
-	c, err := contract.Compile(string(contractsCUE))
+func Parse(contractsCUE, portsYAML, wiringYAML []byte, examples ...contract.File) (Source, error) {
+	c, err := contract.CompileWith(string(contractsCUE), examples)
 	if err != nil {
 		return Source{}, err
 	}
@@ -146,6 +175,13 @@ func Parse(contractsCUE, portsYAML, wiringYAML []byte) (Source, error) {
 		c.Kind = msg.KindRequest
 		s.Contracts[n] = c
 	}
+	for n, c := range doc.Values {
+		if msg.IsFamily(n) {
+			for _, m := range w.Members(n) {
+				s.Contracts[m] = member(c, m)
+			}
+		}
+	}
 	var ports map[string]yaml.Node
 	if err := yaml.Unmarshal(portsYAML, &ports); err != nil {
 		return Source{}, fmt.Errorf("ports.yaml: %w", err)
@@ -160,6 +196,20 @@ func Parse(contractsCUE, portsYAML, wiringYAML []byte) (Source, error) {
 		s.Instances[i] = x
 	}
 	return s, nil
+}
+
+// member gives the contract of a member of a family: the family's contract with the examples of that member. Its
+// writer owes the cases of the member; a reader of the family owes the cases of the family (MOD1 D13).
+func member(c Contract, m string) Contract {
+	ex := keyed[Example]{Vals: map[string]Example{}}
+	for _, k := range c.Examples.Keys {
+		if e := c.Examples.Vals[k]; e.Member == m {
+			ex.Keys = append(ex.Keys, k)
+			ex.Vals[k] = e
+		}
+	}
+	c.Examples = ex
+	return c
 }
 
 // Case is one generated contract test. Always marks a check the kit makes on every message (it is listed, but it

@@ -56,7 +56,7 @@ func Compile(src string) (*Checker, error) {
 		return nil, &msg.Refusal{ID: IDCompile,
 			Cause:       "the contracts SE is built with do not compile: " + err.Error(),
 			Expectation: "contracts.cue compiles with the CUE of this se",
-			Remedy:      "fix ch6/i2/contracts/contracts.cue, copy it to se/internal/msg and run go generate ./internal/msg",
+			Remedy:      "fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg",
 			Link:        msg.Contracts}
 	}
 	return &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types"))}, nil

@@ -66,6 +66,52 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 
 // The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
+	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
+	t.Run("a reader of a family gets each writer present", func(t *testing.T) {
+		b, _ := openBus(t, newMachine, Options{})
+		agent := portOf(t, b, "agent")
+		var mu sync.Mutex
+		var seen []int
+		stop, err := agent.Watch("findings/*", func(v sio.Value) {
+			mu.Lock()
+			defer mu.Unlock()
+			seen = append(seen, len(v.Messages))
+		})
+		if err != nil {
+			t.Fatalf("Watch: %v", err)
+		}
+		defer stop()
+		write := func(inst, fixture string) {
+			t.Helper()
+			if err := portOf(t, b, inst).Write("findings/"+inst, one(t, fixture)); err != nil {
+				t.Fatalf("%s writes findings/%s: %v", inst, inst, err)
+			}
+		}
+		write("checks", "finding/a-link-that-names-no-item.yaml")
+		write("items", "finding/bad-yaml-in-f12.yaml")
+		v, err := agent.Read("findings/*")
+		if err != nil || !v.Provided || v.Unknown || len(v.Messages) != 2 {
+			t.Fatalf("findings/* after two writers: %+v %v; want both, provided", v, err)
+		}
+		write("process", "finding/an-output-of-step-6.3-is-missing.yaml")
+		if v, err = agent.Read("findings/*"); err != nil || len(v.Messages) != 3 {
+			t.Errorf("findings/* after a third writer: %d messages %v; want 3", len(v.Messages), err)
+		}
+		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(seen) > 0 && seen[len(seen)-1] == 3 }); err != nil {
+			mu.Lock()
+			t.Errorf("the watch of findings/* saw %v; want the last with 3", seen)
+			mu.Unlock()
+		}
+		if err := portOf(t, b, "checks").Write("findings/*", one(t, "finding/i2-w1.yaml")); err == nil {
+			t.Error("a writer wrote the family; want a refusal")
+		}
+		if v, err := portOf(t, b, "agent").Read("findings/checks"); err != nil || len(v.Messages) != 1 {
+			t.Errorf("a reader of the family reads one member: %+v %v", v, err)
+		}
+		if _, err := portOf(t, b, "shell").Read("findings/checks"); err == nil {
+			t.Error("shell, no reader of the family, read a member; want a refusal")
+		}
+	})
 	t.Run("a value reads its default before the first write", func(t *testing.T) {
 		loaded := ""
 		b, _ := openBus(t, newMachine, Options{Fixtures: func(p string) ([]msg.Message, error) {
@@ -83,8 +129,8 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if s, ok := v.Messages[0].(*msg.State); !ok || s.Kind != "status" || s.Values["Q"] != "?" {
 			t.Errorf("work/state default: %#v", v.Messages[0])
 		}
-		if v, err = agent.Read("findings/checks"); err != nil || v.Provided || !v.Unknown || len(v.Messages) != 0 {
-			t.Errorf("findings/checks before a write: %+v %v; want unknown, not provided", v, err)
+		if v, err = agent.Read("findings/*"); err != nil || v.Provided || !v.Unknown || len(v.Messages) != 0 {
+			t.Errorf("findings/* before a write: %+v %v; want unknown, not provided", v, err)
 		}
 		if v, err = portOf(t, b, "work").Read("items/changed"); err != nil || v.Provided || v.Unknown || len(v.Messages) != 0 {
 			t.Errorf("items/changed before a write: %+v %v; want empty, not provided", v, err)
@@ -409,15 +455,31 @@ func TestWorkspace(t *testing.T) {
 	}
 }
 
+// The embedded wiring files are the source (MOD1.4 P1); the chapter 6 copies are the record of chapter 6.
 func TestEmbeddedContractsEqual(t *testing.T) {
 	e := embedded(t)
 	for name, got := range map[string][]byte{"ports.yaml": e.Ports, "wiring.yaml": e.Wiring} {
-		want, err := os.ReadFile(filepath.Join("..", "..", "..", "ch6", "i2", "contracts", name))
+		want, err := os.ReadFile(filepath.Join("contracts", name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(got) == 0 || string(got) != string(want) {
-			t.Errorf("internal/hub/contracts/%s differs from ch6/i2/contracts/%s: copy it again", name, name)
+			t.Errorf("the embedded %s differs from internal/hub/contracts/%s", name, name)
+		}
+	}
+}
+
+// T4 of MOD1.4: a writer binds a member of one word; findings/x y is no member of findings/*, and a writer may
+// not bind the family itself.
+func TestOpenRefusesABadMember(t *testing.T) {
+	for _, bad := range []string{"findings/x y", "findings/*"} {
+		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		c := embedded(t)
+		c.Wiring = []byte(strings.Replace(string(c.Wiring), "checks.findings: findings/checks", "checks.findings: "+bad, 1))
+		_, err := Open(f, f.clock, "ws-one", c, Options{})
+		var w *msg.WiringRefused
+		if !errors.As(err, &w) || !strings.Contains(err.Error(), "checks.findings") {
+			t.Errorf("a writer bound to %q: %v; want a *msg.WiringRefused that names checks.findings", bad, err)
 		}
 	}
 }

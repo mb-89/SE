@@ -109,7 +109,7 @@ names no module. The value `registry/manifests` keeps its readers; its live writ
 ### Findings
 
 - `se help <question>` answers "not built yet" on both builds: no element answers `help/ask` in the shell, though
-  EX1.1 built the element. → new card: se help in the shell answers "not built yet"
+  EX1.1 built the element. → mb-89/SE#2653
 - `ch6/i2/packages.yaml` still names the old folder. Chapter 6 is not changed. → no issue: MOD1.1 owns the record
 
 ### Time

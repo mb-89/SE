@@ -21,10 +21,8 @@ var rule string
 // The hub values the restate reads, through the agent instance's ports status and findings (D2).
 const stateName = "work/state"
 
-// findingNames gives the findings values of the agent's port findings.
-func findingNames() []string {
-	return []string{"findings/checks", "findings/items", "findings/process", "findings/install"}
-}
+// findingNames gives the findings value of the agent's port findings: the family, every writer present (MOD1 D13).
+func findingNames() []string { return []string{"findings/*"} }
 
 // Restate gives the lines of SE's state for the session start after a compaction (source compact) or a resume
 // (source resume), for the package pkg (SE_PACKAGE, may be empty). An error is a port error only.

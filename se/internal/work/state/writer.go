@@ -11,9 +11,8 @@ import (
 const Name = "work/state"
 
 // findingNames are the values whose open findings make I, W, E and C.
-func findingNames() []string {
-	return []string{"findings/checks", "findings/items", "findings/process", "findings/install"}
-}
+// It is the family findings/*: every writer present (MOD1 D13).
+func findingNames() []string { return []string{"findings/*"} }
 
 // Writer writes work/state: the seven counts of the status bar from the values it reads, the step in work, each
 // step's state and the out-of-date steps (W7). A count with no source is "?".

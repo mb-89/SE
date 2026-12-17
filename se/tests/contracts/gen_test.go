@@ -8,6 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/msg"
 )
 
 // repo is the repository, from se/tests/contracts.
@@ -23,7 +24,8 @@ func load(t *testing.T) Source {
 }
 
 // A-1: the generated list equals the list of contracts63.py, line for line ("Contract tests per instance" of
-// ch6/i2/contracts.md, which the script wrote).
+// ch6/i2/contracts.md, which the script wrote). MOD1.4: a reader of the family findings/* owes the cases of the
+// family in place of those of its four members; the list compares the rest, and TestFamilyReaderCases those.
 func TestListEqualsContracts63(t *testing.T) {
 	s := load(t)
 	md, err := repo.Read(ContractsMD)
@@ -35,6 +37,12 @@ func TestListEqualsContracts63(t *testing.T) {
 		t.Fatalf("%s has no section %q", ContractsMD, sectionHead)
 	}
 	got := Markdown(s, Generate(s))
+	readers := map[string]bool{}
+	for _, p := range s.Wiring.Followers("findings/*") {
+		readers[p.Instance] = true
+	}
+	want = without(want, func(inst, name string) bool { return readers[inst] && msg.Family(name) == "findings/*" })
+	got = without(got, func(inst, name string) bool { return name == "findings/*" })
 	wl, gl := strings.Split(want, "\n"), strings.Split(got, "\n")
 	bad := 0
 	for i := 0; i < len(wl) || i < len(gl); i++ {
@@ -60,6 +68,74 @@ func TestListEqualsContracts63(t *testing.T) {
 	}
 	if n < 500 {
 		t.Errorf("%d contract test cases; contracts.md counts 558", n)
+	}
+}
+
+// without gives the list md without the cases of the names drop selects. An instance that loses cases loses the
+// count in its heading too.
+func without(md string, drop func(inst, name string) bool) string {
+	var out []string
+	inst, skip := "", false
+	heads := map[int]string{} // index in out -> instance, for the headings
+	dropped := map[string]bool{}
+	for _, l := range strings.Split(md, "\n") {
+		switch {
+		case strings.HasPrefix(l, "### "):
+			inst, _, _ = strings.Cut(strings.TrimPrefix(l, "### "), " ")
+			skip = false
+			heads[len(out)] = inst
+		case strings.HasPrefix(l, "- `"):
+			name := strings.TrimSuffix(strings.TrimPrefix(l, "- `"), "`")
+			skip = drop(inst, name)
+			if skip {
+				dropped[inst] = true
+				continue
+			}
+		case strings.HasPrefix(l, "  ") && skip:
+			continue
+		default:
+			skip = false
+		}
+		out = append(out, l)
+	}
+	for i, in := range heads {
+		if dropped[in] {
+			h, _, _ := strings.Cut(out[i], ": ")
+			out[i] = h
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// T4 of MOD1.4 (the card, the generator's half): each reader of findings/* owes the family's cases: its default,
+// each writer's example, and the newer major version. Each writer owes the cases of its own member only.
+func TestFamilyReaderCases(t *testing.T) {
+	s := load(t)
+	got := map[string][]string{}
+	for _, c := range Generate(s) {
+		if !c.Always && msg.Family(c.Name) == "findings/*" || c.Name == "findings/*" {
+			got[c.Instance+" "+c.Name] = append(got[c.Instance+" "+c.Name], c.Text)
+		}
+	}
+	reads := []string{
+		"Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+		`Reads example "a link that names no item" (MSG1 ` + "`Expects`)",
+		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
+		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
+		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",
+		"Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+	}
+	for _, r := range []string{"agent", "pages", "work"} {
+		if g := got[r+" findings/*"]; strings.Join(g, "\n") != strings.Join(reads, "\n") {
+			t.Errorf("%s reads findings/*: %q\nwant %q", r, g, reads)
+		}
+	}
+	for w, ex := range map[string]string{"checks": "a link that names no item", "items": "bad YAML in F12",
+		"process": "an output of step 6.3 is missing", "install": "the project needs SE 0.10"} {
+		g := got[w+" findings/"+w]
+		if len(g) != 2 || !strings.Contains(g[0], `"`+ex+`"`) {
+			t.Errorf("%s writes findings/%s: %q; want its own example and the default", w, w, g)
+		}
 	}
 }
 

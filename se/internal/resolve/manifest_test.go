@@ -17,7 +17,7 @@ import (
 	"se/internal/resolve"
 )
 
-const contractsDir = "../../../ch6/i2/contracts/"
+const contractsDir = "../hub/contracts/" // the source of the wiring (MOD1.4 P1)
 
 // minimal is the smallest manifest that loads. The tests change it to break one rule at a time.
 const minimal = `template: manifest/1
@@ -267,7 +267,7 @@ func TestManifestsMatchContracts(t *testing.T) {
 	if err := yaml.Unmarshal(pb, &ports); err != nil {
 		t.Fatal(err)
 	}
-	cb, err := fakehub.Contracts(t).Checker.Export()
+	cb, err := fakehub.ContractsJSON(t), error(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
