@@ -4,6 +4,7 @@ package plan
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -15,6 +16,9 @@ import (
 type Plan struct {
 	Packages []msg.Package
 	Blockers map[string][]string
+	// Problems are the cockpit's item problems of each open package that has some (WQ5.1): its two checks that need
+	// no comments, two state labels and no estimate_min.
+	Problems map[string][]string
 }
 
 // stateLabels are the cockpit's state labels, in its order (cockpit.html, item-checks: STATES).
@@ -50,7 +54,7 @@ func StateLabel(labels []string) string {
 func packageState(label string) string {
 	return map[string]string{"se:design": "taken", "se:wait-input": "input waiting", "se:input-blessed": "input blessed",
 		"se:build": "taken", "se:wait-output": "output waiting", "se:sent-back": "sent back",
-		"se:output-blessed": "output waiting"}[label]
+		"se:output-blessed": "taken"}[label] // blessed, open: the integrator merges it; nothing waits for the person
 }
 
 // Read reads the plan of iteration iter in repo: the issues with the labels se:package and se:iter-<iter>. Each
@@ -58,11 +62,19 @@ func packageState(label string) string {
 // issue counts as merged when it was completed, and is left out when it was not planned. A package with no state
 // label is planned while one of its blockers is open, else ready. Blockers are read only for issues that have some.
 func Read(h issues.Host, repo string, iter int) (Plan, error) {
-	list, err := h.List(repo, []string{"se:package", fmt.Sprintf("se:iter-%d", iter)})
+	return read(h, repo, []string{"se:package", fmt.Sprintf("se:iter-%d", iter)})
+}
+
+// ReadAll reads the plan of every iteration in repo: the issues with the label se:package (WQ5.1).
+func ReadAll(h issues.Host, repo string) (Plan, error) { return read(h, repo, []string{"se:package"}) }
+
+// read reads the package issues with the labels.
+func read(h issues.Host, repo string, labels []string) (Plan, error) {
+	list, err := h.List(repo, labels)
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Blockers: map[string][]string{}}
+	p := Plan{Blockers: map[string][]string{}, Problems: map[string][]string{}}
 	for _, i := range list {
 		if i.State == "closed" && i.StateReason != "completed" {
 			continue // not planned, a duplicate: no package of the plan
@@ -84,6 +96,9 @@ func Read(h issues.Host, repo string, iter int) (Plan, error) {
 				open = open || b.State == "open"
 			}
 		}
+		if ps := problems(i); len(ps) > 0 {
+			p.Problems[id] = ps
+		}
 		label := StateLabel(i.Labels)
 		switch {
 		case i.State == "closed":
@@ -98,4 +113,37 @@ func Read(h issues.Host, repo string, iter int) (Plan, error) {
 		p.Packages = append(p.Packages, k)
 	}
 	return p, nil
+}
+
+// estimate is the cockpit's estimateOf: estimate_min in the front matter of a body.
+var (
+	frontMatter = regexp.MustCompile(`^---\s*\n([\s\S]*?)\n---`)
+	estimateMin = regexp.MustCompile(`(?m)^estimate_min:\s*(\d+(?:\.\d+)?)\s*$`)
+)
+
+// problems gives the cockpit's problems of an open issue that need no comments (item-checks: problems(issue, null)):
+// two state labels, or no estimate_min in the front matter (a blessed output needs none). A closed issue has none.
+func problems(i issues.Issue) []string {
+	if i.State == "closed" {
+		return nil
+	}
+	var states []string
+	for _, l := range i.Labels {
+		if n, ok := oldNames()[l]; ok {
+			l = n
+		}
+		if slices.Contains(stateLabels(), l) && !slices.Contains(states, l) {
+			states = append(states, l)
+		}
+	}
+	if len(states) > 1 {
+		return []string{"two state labels: " + strings.Join(states, ", ")}
+	}
+	if len(states) == 1 && states[0] == "se:output-blessed" {
+		return nil
+	}
+	if fm := frontMatter.FindStringSubmatch(i.Body); fm == nil || !estimateMin.MatchString(fm[1]) {
+		return []string{"has no estimate_min in its front matter"}
+	}
+	return nil
 }

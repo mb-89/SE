@@ -119,6 +119,7 @@ The tests ran first against a stub reader (no packages, no state label):
 - R5 (`since` from `updated_at`) is not built: `Issue` has no `updated_at` yet, and WQ5.1 needs the age only as an
   extra. → mb-89/SE#2592
 - A closed issue that was completed with no state label counts as merged, like one with `se:output-blessed`.
+- Changed by WQ5.1: an open `se:output-blessed` package is `taken` (the integrator merges it), not `output waiting`.
 
 ### Findings
 
