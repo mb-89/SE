@@ -13,9 +13,9 @@ in: {
 	known: bool
 	// state: the work/state message; its values hold the step, the out-of-date steps and Q
 	state?: values: {
-		step?: string
+		step?:        string
 		out_of_date?: [...string]
-		Q?: _
+		Q?:           _
 		...
 	}
 	findings: *[] | [...{
@@ -37,7 +37,7 @@ in: {
 
 // #more joins the first n of xs with sep and counts the rest.
 #more: {
-	xs: [...string]
+	xs:  [...string]
 	n:   int
 	sep: string
 	out: [
@@ -53,7 +53,11 @@ _open: [for f in in.findings if _rank[f.severity] != _|_ {
 	rule: f.rule
 	where: [
 		if f.path != _|_ if f.line != _|_ if f.line > 0 {"\(f.path):\(f.line)"},
-		if f.path != _|_ {f.path},
+		if f.path != _|_ {
+			// TODO(cue-fix): under the old semantics the embedding below closed the
+			// enclosing struct when the comprehension fired; it no longer does.
+			f.path...
+		},
 		"",
 	][0]
 }]
@@ -66,21 +70,59 @@ _sorted: list.Sort(_open, {
 
 _head: "[SE] state after " + {compact: "compaction", resume: "resume"}[in.source]
 _tail: [
-	if in.package != "" {"package " + (#cut & {s: in.package, n: 40}).out},
+	if in.package != "" {"package " + (#cut & {
+		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+		// if the value is a closed struct, or closes a nested struct at a path which
+		// the enclosing struct also declares.
+		s: in.package...
+		n: 40
+	}).out},
 	if !in.known {"not known"},
 	if !in.known {"remedy: run se once in the project to start SE's elements"},
 ]
 
 _step: string | *""
-if in.state != _|_ if in.state.values.step != _|_ {_step: in.state.values.step}
+if in.state != _|_ if in.state.values.step != _|_ {
+	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+	// if the value is a closed struct, or closes a nested struct at a path which
+	// the enclosing struct also declares.
+	_step: in.state.values.step...
+}
 _ood: [...string] | *[]
-if in.state != _|_ if in.state.values.out_of_date != _|_ {_ood: in.state.values.out_of_date}
+if in.state != _|_ if in.state.values.out_of_date != _|_ {
+	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+	// if the value is a closed struct, or closes a nested struct at a path which
+	// the enclosing struct also declares.
+	_ood: in.state.values.out_of_date...
+}
 _where: [
-	if _step != "" {"step: " + (#cut & {s: _step, n: 120}).out},
-	if len(_ood) > 0 {"out of date: " + (#more & {xs: [for o in _ood {(#cut & {s: o, n: 20}).out}], n: 5, sep: ", "}).out},
+	if _step != "" {"step: " + (#cut & {
+		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+		// if the value is a closed struct, or closes a nested struct at a path which
+		// the enclosing struct also declares.
+		s: _step...
+		n: 120
+	}).out},
+	if len(_ood) > 0 {"out of date: " + (#more & {
+		xs: [for o in _ood {
+			// TODO(cue-fix): under the old semantics the embedding below closed the
+			// enclosing struct when the comprehension fired; it no longer does.
+			(#cut & {
+				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+				// if the value is a closed struct, or closes a nested struct at a path which
+				// the enclosing struct also declares.
+				s: o...
+				n: 20
+			}).out...
+		}], n: 5, sep: ", "
+	}).out},
 ]
 
-_q: [if in.state != _|_ if in.state.values.Q != _|_ if (in.state.values.Q & int) != _|_ if in.state.values.Q > 0 {in.state.values.Q}]
+_q: [if in.state != _|_ if in.state.values.Q != _|_ if (in.state.values.Q & int) != _|_ if in.state.values.Q > 0 {
+	// TODO(cue-fix): under the old semantics the embedding below closed the
+	// enclosing struct when the comprehension fired; it no longer does.
+	in.state.values.Q...
+}]
 
 out: lines: [
 	_head + [if len(_tail) > 0 {": " + strings.Join(_tail, "; ")}, ""][0],
@@ -88,8 +130,24 @@ out: lines: [
 	for q in _q {"waiting for you: \(q) " + [if q == 1 {"item"}, "items"][0]},
 	if len(_sorted) > 0 {"open: " + (#more & {
 		xs: [for f in _sorted {
-			"\([for k, v in _rank if v == f.rank {k}][0]) " + (#cut & {s: f.rule, n: 40}).out +
-			[if f.where != "" {" " + (#cut & {s: f.where, n: 60}).out}, ""][0]
+			"\([for k, v in _rank if v == f.rank {
+				// TODO(cue-fix): under the old semantics the embedding below closed the
+				// enclosing struct when the comprehension fired; it no longer does.
+				k...
+			}][0]) " + (#cut & {
+				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+				// if the value is a closed struct, or closes a nested struct at a path which
+				// the enclosing struct also declares.
+				s: f.rule...
+				n: 40
+			}).out +
+				[if f.where != "" {" " + (#cut & {
+					// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+					// if the value is a closed struct, or closes a nested struct at a path which
+					// the enclosing struct also declares.
+					s: f.where...
+					n: 60
+				}).out}, ""][0]
 		}]
 		n:   3
 		sep: "; "

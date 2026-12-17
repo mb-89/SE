@@ -7,13 +7,19 @@ type Stamp struct {
 
 	V int `json:"v"`
 
-	At string `json:"at,omitempty"`
+	At string `json:"at,omitzero"`
 
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitzero"`
 }
 
 type Session struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Event string `json:"event"`
 
@@ -21,27 +27,21 @@ type Session struct {
 
 	Role string `json:"role"`
 
-	Package string `json:"package,omitempty"`
+	Package string `json:"package,omitzero"`
 
 	Harness string `json:"harness"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
 }
 
 type Action struct {
 	Type string `json:"type"`
 
-	Actor string `json:"actor"`
-
 	V int `json:"v"`
 
-	At string `json:"at,omitempty"`
+	At string `json:"at,omitzero"`
 
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitzero"`
+
+	Actor string `json:"actor"`
 
 	Via string `json:"via"`
 
@@ -51,13 +51,19 @@ type Action struct {
 
 	Paths []string `json:"paths"`
 
-	Act string `json:"act,omitempty"`
+	Act string `json:"act,omitzero"`
 
-	Proof string `json:"proof,omitempty"`
+	Proof string `json:"proof,omitzero"`
 }
 
 type Verdict struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Allow bool `json:"allow"`
 
@@ -69,19 +75,19 @@ type Verdict struct {
 
 	Reason string `json:"reason"`
 
-	Guard string `json:"guard,omitempty"`
+	Guard string `json:"guard,omitzero"`
 
-	Override string `json:"override,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Override string `json:"override,omitzero"`
 }
 
 type Request struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Kind string `json:"kind"`
 
@@ -89,39 +95,39 @@ type Request struct {
 
 	Actor string `json:"actor"`
 
-	Proof string `json:"proof,omitempty"`
+	Proof string `json:"proof,omitzero"`
 
-	Session string `json:"session,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Session string `json:"session,omitzero"`
 }
 
 type Answer struct {
 	Type string `json:"type"`
 
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
+
 	Text string `json:"text"`
 
 	NeedsPerson bool `json:"needs_person"`
 
-	Link string `json:"link,omitempty"`
+	Link string `json:"link,omitzero"`
 
-	Choices []string `json:"choices,omitempty"`
+	Choices []string `json:"choices,omitzero"`
 
-	Lines []string `json:"lines,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Lines []string `json:"lines,omitzero"`
 }
 
 type Finding struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	ID string `json:"id"`
 
@@ -129,11 +135,11 @@ type Finding struct {
 
 	Severity string `json:"severity"`
 
-	Path string `json:"path,omitempty"`
+	Path string `json:"path,omitzero"`
 
-	Line int `json:"line,omitempty"`
+	Line int `json:"line,omitzero"`
 
-	Step string `json:"step,omitempty"`
+	Step string `json:"step,omitzero"`
 
 	Cause string `json:"cause"`
 
@@ -142,16 +148,16 @@ type Finding struct {
 	Remedy string `json:"remedy"`
 
 	Link string `json:"link"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
 }
 
 type Item struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Path string `json:"path"`
 
@@ -163,24 +169,18 @@ type Item struct {
 	Fields map[string]any/* CUE top */ `json:"fields"`
 
 	Body string `json:"body"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
 }
 
 type State struct {
 	Type string `json:"type"`
 
-	Kind string `json:"kind"`
-
 	V int `json:"v"`
 
-	At string `json:"at,omitempty"`
+	At string `json:"at,omitzero"`
 
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitzero"`
+
+	Kind string `json:"kind"`
 
 	Values map[string]any/* CUE top */ `json:"values"`
 }
@@ -188,25 +188,31 @@ type State struct {
 type Settings struct {
 	Type string `json:"type"`
 
-	Key string `json:"key"`
-
 	V int `json:"v"`
 
-	At string `json:"at,omitempty"`
-
-	Value any/* CUE top */ `json:"value"`
+	At string `json:"at,omitzero"`
 
 	Source string `json:"source"`
 
+	Key string `json:"key"`
+
+	Value any/* CUE top */ `json:"value"`
+
 	By string `json:"by"`
 
-	Why string `json:"why,omitempty"`
+	Why string `json:"why,omitzero"`
 
-	Was any/* CUE top */ `json:"was,omitempty"`
+	Was any/* CUE top */ `json:"was,omitzero"`
 }
 
 type Step struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	ID string `json:"id"`
 
@@ -214,13 +220,13 @@ type Step struct {
 
 	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
 	// its gate state here until PS5.1. The rule per kind is in #types.
-	State string `json:"state,omitempty"`
+	State string `json:"state,omitzero"`
 
-	Inputs []string `json:"inputs,omitempty"`
+	Inputs []string `json:"inputs,omitzero"`
 
-	Owns []string `json:"owns,omitempty"`
+	Owns []string `json:"owns,omitzero"`
 
-	DefHash string `json:"def_hash,omitempty"`
+	DefHash string `json:"def_hash,omitzero"`
 
 	Guidance []string `json:"guidance"`
 
@@ -230,21 +236,21 @@ type Step struct {
 
 	Templates map[string]string `json:"templates"`
 
-	OpenPoints *int `json:"open_points,omitempty"`
+	OpenPoints *int `json:"open_points,omitzero"`
 
-	Changes []string `json:"changes,omitempty"`
+	Changes []string `json:"changes,omitzero"`
 
-	Fixes []string `json:"fixes,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Fixes []string `json:"fixes,omitzero"`
 }
 
 type Trace struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Links map[string][]string `json:"links"`
 
@@ -253,16 +259,16 @@ type Trace struct {
 	Suspects map[string][]string `json:"suspects"`
 
 	Clipped []string `json:"clipped"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
 }
 
 type Result struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Test string `json:"test"`
 
@@ -272,49 +278,49 @@ type Result struct {
 
 	Duration float64 `json:"duration"`
 
-	GreenPoints []string `json:"green_points,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	GreenPoints []string `json:"green_points,omitzero"`
 }
 
 type Package struct {
 	Type string `json:"type"`
 
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
+
 	ID string `json:"id"`
 
 	State string `json:"state"`
 
-	Taker string `json:"taker,omitempty"`
+	Taker string `json:"taker,omitzero"`
 
 	Issue string `json:"issue"`
 
-	Branch string `json:"branch,omitempty"`
+	Branch string `json:"branch,omitzero"`
 
-	OutputHash string `json:"output_hash,omitempty"`
+	OutputHash string `json:"output_hash,omitzero"`
 
-	Since string `json:"since,omitempty"`
+	Since string `json:"since,omitzero"`
 
-	Stream string `json:"stream,omitempty"`
+	Stream string `json:"stream,omitzero"`
 
-	Reviewer string `json:"reviewer,omitempty"`
+	Reviewer string `json:"reviewer,omitzero"`
 
-	SyncPoints []string `json:"sync_points,omitempty"`
+	SyncPoints []string `json:"sync_points,omitzero"`
 
-	GreenPoints []string `json:"green_points,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	GreenPoints []string `json:"green_points,omitzero"`
 }
 
 type Log struct {
 	Type string `json:"type"`
+
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
 
 	Session string `json:"session"`
 
@@ -322,43 +328,37 @@ type Log struct {
 
 	Text string `json:"text"`
 
-	Step string `json:"step,omitempty"`
+	Step string `json:"step,omitzero"`
 
-	Tokens *int `json:"tokens,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Tokens *int `json:"tokens,omitzero"`
 }
 
 type Note struct {
 	Type string `json:"type"`
 
+	V int `json:"v"`
+
+	At string `json:"at,omitzero"`
+
+	Source string `json:"source,omitzero"`
+
 	ID string `json:"id"`
 
 	Session string `json:"session"`
 
-	Step string `json:"step,omitempty"`
+	Step string `json:"step,omitzero"`
 
-	Path string `json:"path,omitempty"`
+	Path string `json:"path,omitzero"`
 
-	Text string `json:"text,omitempty"`
+	Text string `json:"text,omitzero"`
 
-	Disposition string `json:"disposition,omitempty"`
+	Disposition string `json:"disposition,omitzero"`
 
-	Op string `json:"op,omitempty"`
-
-	V int `json:"v"`
-
-	At string `json:"at,omitempty"`
-
-	Source string `json:"source,omitempty"`
+	Op string `json:"op,omitzero"`
 }
 
 type Refusal struct {
-	ID string `json:"id,omitempty"`
+	ID string `json:"id,omitzero"`
 
 	Cause string `json:"cause"`
 
@@ -366,7 +366,7 @@ type Refusal struct {
 
 	Remedy string `json:"remedy"`
 
-	Link string `json:"link,omitempty"`
+	Link string `json:"link,omitzero"`
 
-	Detail map[string]any/* CUE top */ `json:"detail,omitempty"`
+	Detail map[string]any/* CUE top */ `json:"detail,omitzero"`
 }

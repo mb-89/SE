@@ -21,6 +21,7 @@ package templates
 // #Requirement is an item that states what SE must do.
 #Requirement: {
 	@extends(Item)
+
 	// A requirement ID starts with F, Q, C or IF.
 	id: =~"^(F|Q|C|IF)[0-9]+"
 	// How the requirement is verified.

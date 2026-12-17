@@ -5,6 +5,7 @@ package templates
 // #Card is a work package as the plan cuts it, with its group's values filled in.
 #Card: {
 	@extends(Item)
+
 	// The kind of work.
 	kind!: "spike" | "enabler" | "feature" | "port" | "tool" | "page" | "content"
 	// The requirement facets and decisions it delivers.
@@ -51,6 +52,7 @@ package templates
 // #DesignInput is the design input of a work package, with its design output once it is built.
 #DesignInput: {
 	@extends(Item)
+
 	// The group of the package.
 	group?: string
 	// The requirement facets and decisions it delivers.

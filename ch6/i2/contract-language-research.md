@@ -70,7 +70,7 @@ those messages. One language gives one place for a field's rule. The examples be
 
 ## 4. The two samples
 
-The samples were checked with `cue vet` and `cue export` (CUE v0.13.2). A first part holds the shared definitions.
+The samples were checked with `cue vet` and `cue export` (CUE v0.13.2), and again with `cue vet` at CUE v0.18.1 after its `cue fix` (MSG1.7: an embedded definition is opened with `...`). A first part holds the shared definitions.
 Only the types the samples use are shown.
 
 ```cue
@@ -80,7 +80,7 @@ package contracts
 #Stamp: {type: string, v: 1, at?: string, source?: string}
 
 #Request: {
-	#Stamp
+	#Stamp...
 	type:     "request"
 	kind:     string
 	args: {...}
@@ -90,7 +90,7 @@ package contracts
 }
 
 #Answer: {
-	#Stamp
+	#Stamp...
 	type:         "answer"
 	text:         string
 	needs_person: bool
@@ -99,7 +99,7 @@ package contracts
 }
 
 #Settings: {
-	#Stamp
+	#Stamp...
 	type:   "settings"
 	key:    string & !=""
 	value:  _
