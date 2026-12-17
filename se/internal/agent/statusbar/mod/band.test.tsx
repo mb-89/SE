@@ -16,7 +16,8 @@ const BAND = {
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
 // start raises session.start with the words file given (undefined: no file), as the engine does.
-const start = async ($: any, on: any, file?: string) => {
+const start = async ($: any, on: any, file?: string, now = 0) => {
+  on('clock.now', () => ({ value: now }))
   on('fs.read', () => {
     if (file === undefined) throw new Error('ENOENT: no such file or directory')
     return { value: file }
@@ -98,3 +99,30 @@ test('a newer SE is out (install/record update): * after the major version, and 
   expect(await ui.find({ type: 'Text', text: 'SE 7.2.0, a newer SE is out' })).toBeDefined()
   await ui.unmount()
 })
+
+// AB5.4: the daemon writes the feed with its time (beat) every 5 s. A beat older than 15 s: the hub does not run.
+const NOW = 1_800_000_000_000
+const fed = (beat?: number) =>
+  JSON.stringify({ v: 1, version: '7.2.0', step: 'iteration 2', counts: { Q: 3, C: 0 }, ...(beat === undefined ? {} : { beat }) })
+
+test('a beat older than 15 s: C!! in red and the hub down on line 2, on every surface', async ($, on) => {
+  await start($, on, fed(NOW - 20_000), NOW)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect(await ui.find({ type: 'Text', text: 'C!!' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^SE hub not running/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'iteration 2' })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+for (const [what, beat] of [['a fresh beat', NOW - 2_000], ['no beat', undefined]] as const) {
+  test(`${what}: the counts and the state as written`, async ($, on) => {
+    await start($, on, fed(beat), NOW)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect(await ui.find({ type: 'Text', text: 'C00' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'C!!' })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: 'iteration 2' })).toBeDefined()
+    await ui.unmount()
+  })
+}

@@ -25,11 +25,11 @@ type Host struct {
 	Workspace func(top string) (sio.Hub, bool)
 	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
 	Touch func()
-	// Session marks a hook of the agent session id: open for any hook, closed (open false) for its SessionEnd. While a
-	// session is open, the hub does not stop idle (HUB1.11).
-	Session func(id string, open bool)
 	// Refuse keeps an error the daemon runs on with, such as a taken port (DEC-U81), in RefusalsFile.
 	Refuse func(*msg.Refusal)
+	// Session tells the daemon that the harness session id is open (true) or ended (false). While a session is open,
+	// the daemon does not stop idle (HUB1.11).
+	Session func(id string, open bool)
 	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).
 	// A part that answers a name in every workspace, such as the sentinel, starts its responder so. The stop that
 	// start gives runs when the daemon ends.
@@ -55,6 +55,7 @@ type partHost struct {
 	buses    map[string]*Bus
 	refusals []*msg.Refusal
 	starts   starts
+	sessions sessions
 }
 
 // workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
@@ -168,4 +169,41 @@ func (s *starts) stop() {
 			stops[i]()
 		}
 	}
+}
+
+// SessionLimit is how long an open session holds the hub with no event of it (HUB1.11): a session that ended with
+// no SessionEnd lets the hub go after it.
+const SessionLimit = 12 * time.Hour
+
+// sessions are the open sessions of the harness that the parts told the daemon of, each with the time of its last
+// event (HUB1.11).
+type sessions struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+}
+
+// seen notes an event of the session id at now: open (true) keeps it open, false ends it.
+func (s *sessions) seen(id string, open bool, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.last == nil {
+		s.last = map[string]time.Time{}
+	}
+	if !open {
+		delete(s.last, id)
+		return
+	}
+	s.last[id] = now
+}
+
+// live says whether a session is open at now: one with an event within SessionLimit. Older ones are dropped.
+func (s *sessions) live(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, t := range s.last {
+		if now.Sub(t) >= SessionLimit {
+			delete(s.last, id)
+		}
+	}
+	return len(s.last) > 0
 }

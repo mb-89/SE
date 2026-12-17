@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"se/internal/agent/bridgehead"
+	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -45,7 +46,7 @@ func localDoor(env map[string]string) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: fs}
+			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}}}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()

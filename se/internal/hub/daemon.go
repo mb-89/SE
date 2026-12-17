@@ -133,10 +133,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
 	ph := &partHost{write: func(name string, b []byte) error { return files.Write(name, b, owner) }, s: s, a: a,
 		register: register, buses: map[string]*Bus{}}
-	var sessions openSessions // the agent sessions that started and did not end (HUB1.11)
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) }, Refuse: ph.refuse,
-		Session: func(id string, open bool) { sessions.mark(id, open, c.Now()) },
-		Each:    ph.starts.each}
+		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
 	defer ph.close()
 	_ = files.Remove(RefusalsFile, owner) // the refusals of an earlier daemon are gone with it
 	for _, p := range parts {
@@ -158,7 +156,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
 			}
-			w.hold(c.Now(), &sessions)
+			if ph.sessions.live(c.Now()) { // an open session of the harness holds the hub (HUB1.11)
+				w.last = c.Now()
+			}
 			if w.done(c.Now(), users(s)) {
 				return nil
 			}

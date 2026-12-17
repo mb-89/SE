@@ -159,3 +159,27 @@ func TestPublishRefusesABrokenFinding(t *testing.T) {
 		}
 	}
 }
+
+// MS1.1: two pairs of findings with one rule and one cause, on two lines, give four ids. The second of each pair
+// gets a part from a hash; the two parts must differ, or the set is refused (live: doc-003 in board-export/work.md).
+func TestShapeAllKeepsEachIDOnce(t *testing.T) {
+	cause := "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100)."
+	var fs []Finding
+	for _, line := range []int{10, 10, 20, 20} {
+		fs = append(fs, Finding{Rule: "doc-003", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
+	}
+	out, err := ShapeAll(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, f := range out {
+		if seen[f.ID] {
+			t.Errorf("the id %s twice in %d findings", f.ID, len(out))
+		}
+		seen[f.ID] = true
+	}
+	if len(out) != 4 {
+		t.Errorf("%d findings; want 4", len(out))
+	}
+}

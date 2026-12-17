@@ -3,9 +3,9 @@ package bridgehead
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -195,19 +195,25 @@ func TestRouteCost(t *testing.T) {
 	})
 }
 
-// HUB1.11: each caught hook of a session marks it open for the daemon, its SessionEnd closes it; a hook of no
-// session and an event the filter does not catch mark nothing.
-func TestRouteMarksTheSession(t *testing.T) {
-	var marks []string
-	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true },
-		Session: func(id string, open bool) { marks = append(marks, fmt.Sprint(id, " ", open)) }}
-	none := func(string) string { return "" }
-	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionStart","source":"startup"}`), none)
-	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"go"}`), none)
-	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), none)
-	b.Route("claude", []byte(`{"cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"go"}`), none)
-	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"Notification"}`), none)
-	if want := []string{"s-1 true", "s-1 true", "s-1 false"}; fmt.Sprint(marks) != fmt.Sprint(want) {
-		t.Errorf("marks %v; want %v", marks, want)
+// T2 (HUB1.11): the route tells the daemon of each session: SessionStart and any later event open it or keep it
+// open, SessionEnd ends it. An event with no session_id tells nothing.
+func TestRouteTellsTheSessions(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(allow())})
+	var told []string
+	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true },
+		Session: func(id string, open bool) {
+			told = append(told, id+map[bool]string{true: " open", false: " end"}[open])
+		}}
+	for _, ev := range []string{
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionStart","source":"startup"}`,
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}`,
+		`{"cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"hi"}`,
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`,
+	} {
+		b.Route("claude", []byte(ev), barHeaders().Get)
+	}
+	if want := []string{"s-1 open", "s-1 open", "s-1 end"}; !slices.Equal(told, want) {
+		t.Errorf("told %q; want %q", told, want)
 	}
 }

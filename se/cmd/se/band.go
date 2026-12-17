@@ -1,0 +1,59 @@
+package main
+
+import (
+	"time"
+
+	"se/internal/agent/statusbar"
+	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/settings"
+)
+
+// Beat is how often the band part writes the feed of each open workspace (AB5.4). The band shows the hub as down
+// when the feed's beat is three beats old.
+const Beat = 5 * time.Second
+
+// band is the part of the daemon that keeps the status band's feed fresh in each workspace the daemon opens
+// (AB5.4): at once, then every Beat. Each write carries the daemon's time, so the band sees when the daemon stops.
+// The program hands it to hub.Serve; the hub names neither the part nor the band (DEC-U88).
+func band(env map[string]string) hub.Part {
+	return func(h hub.Host) (func(), error) {
+		h.Each(beater(clock.Real{}, func(top string) (statusbar.Files, bool) {
+			fs := disk(env, top)
+			_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
+			return fs, err == nil
+		}))
+		return func() {}, nil
+	}
+}
+
+// beater gives the starter of the band part: for the workspace at top it writes the feed through files(top) on
+// the clock c, until its stop. A tick where files says the folder is no SE project writes nothing.
+func beater(c sio.Clock, files func(top string) (statusbar.Files, bool)) func(top string, h sio.Hub) func() {
+	return func(top string, h sio.Hub) func() {
+		done := make(chan struct{})
+		stopped := func() bool {
+			select {
+			case <-done:
+				return true
+			default:
+				return false
+			}
+		}
+		go func() {
+			for !stopped() {
+				next := c.After(Beat) // asked before the write: the next beat is due 5 s after this one
+				if fs, ok := files(top); ok {
+					// A failed write leaves the beat old: the band then shows the hub as down.
+					_ = (&statusbar.Writer{Files: fs, Clock: c}).Refresh(h)
+				}
+				select {
+				case <-done:
+				case <-next:
+				}
+			}
+		}()
+		return func() { close(done) }
+	}
+}
