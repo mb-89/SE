@@ -55,6 +55,10 @@ type Conn interface {
 	Close()
 	// Bucket opens the key-value bucket name, or makes it (HUB1.5).
 	Bucket(name string) (Bucket, error)
+	// Serve serves spec as a micro service of the connection's account until stop or Close (HUB1.6 M8).
+	Serve(spec ServiceSpec) (stop func(), err error)
+	// Gather asks $SRV.<kind> (INFO or STATS) and gives each service's answer (M9).
+	Gather(kind string) ([][]byte, error)
 }
 
 // ErrUnknownToken is Dial's error when the hub refuses the token. Any other error of Dial means no hub answers.

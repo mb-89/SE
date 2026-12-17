@@ -103,7 +103,7 @@ func (f *Fake) Spawn() error {
 	defer f.mu.Unlock()
 	f.spawns++
 	h := &fakeHub{url: fmt.Sprintf("fake://hub/%d", f.spawns), admin: newToken(), alive: true,
-		book: loadBook(f.disk), subs: map[string][]*fakeSub{}}
+		book: loadBook(f.disk), subs: map[string][]*fakeSub{}, now: f.clock.Now, services: map[string]*memServices{}}
 	h.subs[adminAccount+" "+registerSubject] = []*fakeSub{{fn: func(ask []byte) []byte {
 		reply, changed := h.book.register(ask, newToken)
 		if changed {
@@ -161,6 +161,21 @@ type fakeHub struct {
 	book    book
 	subs    map[string][]*fakeSub // account and subject -> subscriptions
 	buckets memBuckets            // account and bucket name -> bucket
+	// services are the micro services of each account (HUB1.6); now times their requests
+	services map[string]*memServices
+	now      func() time.Time
+}
+
+// servicesOf gives the micro services of account.
+func (h *fakeHub) servicesOf(account string) *memServices {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.services[account]
+	if s == nil {
+		s = &memServices{now: h.now}
+		h.services[account] = s
+	}
+	return s
 }
 
 type fakeSub struct {
@@ -241,8 +256,25 @@ func (c *fakeConn) Flush() error {
 	return err
 }
 
-// Close ends the connection and removes its subscriptions, as the real hub does.
+// Serve serves spec in the account of the connection (HUB1.6).
+func (c *fakeConn) Serve(spec ServiceSpec) (func(), error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	return c.hub.servicesOf(c.account).serve(c, c.Subscribe, spec)
+}
+
+// Gather gives the answers of the account's services at once: the fake hub knows them all.
+func (c *fakeConn) Gather(kind string) ([][]byte, error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	return c.hub.servicesOf(c.account).gather(kind), nil
+}
+
+// Close ends the connection and removes its subscriptions and its services, as the real hub does.
 func (c *fakeConn) Close() {
+	c.hub.servicesOf(c.account).drop(func(s *memService) bool { return s.owner == c })
 	c.hub.mu.Lock()
 	defer c.hub.mu.Unlock()
 	c.closed = true
