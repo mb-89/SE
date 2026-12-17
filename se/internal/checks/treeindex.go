@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/vc"
 )
 
 // treeIndex is what the tree rules read of the whole tree, made once per check run (CK1.6): the tree's paths, the
@@ -21,6 +22,11 @@ type treeIndex struct {
 	kept   []keptFile        // the findings the run keeps, written once at its end (flush)
 	// formats are the stored formats of the modules' owns: (MOD1.5, C41): path -> format, read once per run
 	formats map[string]string
+	// dups are the IDs that two files hold (VC2.5 ids-001), found once per run
+	dups     []vc.Duplicate
+	dupsRead bool
+	head     []string // the committed tree, read once per run
+	headRead bool
 }
 
 // keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
@@ -46,7 +52,7 @@ func (t *treeIndex) build() {
 	}
 	t.built = true
 	t.bytes, t.ids, t.served = map[string][]byte{}, map[string]bool{}, map[string]bool{}
-	tree, _ := Tree(t.x.VCS)
+	tree, _ := Tree(headOnce{t.x.VCS, t})
 	for _, p := range tree {
 		md := path.Ext(p) == ".md"
 		if !md && !isCode(p) {
@@ -119,4 +125,26 @@ func (t *treeIndex) flush() error {
 		}
 		return out, !slices.EqualFunc(set, out, same), nil
 	})
+}
+
+// headOnce is the version control port that reads the committed tree once per run (CK1.6): the index and
+// ids-001 share it.
+type headOnce struct {
+	sio.VersionControl
+	t *treeIndex
+}
+
+func (h headOnce) Files(rev string) ([]string, error) {
+	if rev != "HEAD" {
+		return h.VersionControl.Files(rev)
+	}
+	if !h.t.headRead {
+		h.t.headRead = true
+		var err error
+		if h.t.head, err = h.VersionControl.Files(rev); err != nil {
+			h.t.headRead = false
+			return nil, err
+		}
+	}
+	return h.t.head, nil
 }
