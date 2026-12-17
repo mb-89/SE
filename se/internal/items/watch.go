@@ -243,9 +243,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		}
 		w.seen[e.Path] = e.Hash
 		b.Changed = append(b.Changed, e.Path)
-		if e.Template != "" { // #Item needs a template (Open 2)
-			items = append(items, answer(e))
-		}
+		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
 	if len(apply) > 0 || len(b.Gone) > 0 {
@@ -333,7 +331,7 @@ func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
 			continue
 		}
 		e, ok := w.x.Get(p)
-		if !ok || e.Template == "" { // #Item needs a template (Open 2)
+		if !ok {
 			continue
 		}
 		b.Shown = append(b.Shown, p)

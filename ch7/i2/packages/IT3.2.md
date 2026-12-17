@@ -19,6 +19,7 @@ the short form or in Bases, and gets them from the warm index within 100 ms at 5
 | v1 | First design. |
 | v2 | The person's answer on "downstream": the trace fields are `se.downstreamOf` and `se.upstreamOf`; a new DEC-U5 example. |
 | v3 | Blessed with a note on file times; built. Output added. |
+| v4 | Changed after send-back: every Markdown file is found by `items/query`, with or without front matter or template. `#Item` allows an empty template. |
 
 ## For the person
 
@@ -161,19 +162,19 @@ version before it reaches the query. It guards a later change. Q-9 was added in 
 - Q-8 `a search: 0 items, not built; want 50`, `a link query: 0 items, not built; want 50000`,
   `a state query: 0 items, not built; want 5000`
 
-## Output
+## Design output
 
 Outcome: a page, a check, the work queue or an agent's tool asks Items for "the items that match this filter", in
-the short form or in Bases, and gets them from the warm index within 100 ms at 50,000 items. **Reached**, with one
-limit: a file with no template matches, but it is not in the hub's answer (see "For the person" 2).
+the short form or in Bases, and gets them from the warm index within 100 ms at 50,000 items. **Reached**, with no
+limit: every Markdown file of the index is in the answer, with or without front matter.
 
 ### For the person
 
 1. **Built as blessed.** `items/query` answers the items that a filter matches, sorted by path, for every module
    that the wiring lets ask. `se.downstreamOf: CR-4` gives everything downstream of CR-4.
-2. **One deviation: a file with no template is not in the hub's answer.** The contract's `#Item` needs a template,
-   and the hub refuses an item without one. In Go (`items.Query`) such a file still matches. A plain note without
-   front matter is not found through `items/query`.
+2. **The deviation is gone (your send-back).** No front matter and no template are needed. A plain note is found
+   by an empty filter and by `file.name`, `file.*` and `se.*` filters. It has no properties. A template in the ask
+   still narrows to that template's items. `#Item` now allows an empty template.
 3. **`se status` takes the new filter.** `se status S` works as before, and `se status count >= 2` works now. The old
    filter package is deleted. A bad filter now names its column: "column 1: this bracket is not closed".
 4. **Fast enough with room:** at 50,000 items a search, a link query and a state query each count 105 to 193
@@ -189,14 +190,20 @@ limit: a file with no template matches, but it is not in the hub's answer (see "
   backlinks, `se.text`, the trace), the trace kept per index generation, and the responder of `items/query`.
 - `se/internal/items/item.go`: the `Server` answers `items/query` next to `items/get` and `items/put`.
 - `se/internal/items/index.go`: the index keeps its paths in order per generation, for the queries.
+- `ch6/i2/contracts/contracts.cue` and `se/internal/msg/check.go` (v4): `#Item.template` may be empty.
+- `se/internal/items/watch.go` (v4): `items/changed` also carries files with no template.
 - `se/internal/cli/line.go`: `se status` runs the new filter. `se/internal/filter/` is deleted (DEC-U52).
 - Tests: `filter/run_test.go` (R1 to R5), `items/query_test.go` (Q-1 to Q-9), two new cases in
   `cli/line_test.go` (`kind == "S"`, `count >= 2`).
 
 ### How it differs from the design input
 
-- **Q-9 added, and the hub's answer leaves out files with no template.** The first green run of Q-3 failed. The hub
-  refused the answer: `the item message breaks its type: field "template" is empty or missing`.
+- **`#Item` allows an empty template (v4, after send-back).** In v3 the hub refused an item with no template, so
+  the answer left out such files. Now `template` in `contracts.cue` is `string`, not `#Text`, and `msg.Item.Check`
+  accepts "". The answer of `items/query` and the value `items/changed` hold every file of the index. Q-9
+  (`TestPlainNoteFound`) shows it: an empty filter, `file.name`, `file.basename`, `file.inFolder` with `se.text`,
+  and a bare word find the plain note; `template: note` leaves it out. Red before the fix:
+  `query_test.go:144: map[filter:file.name: plain]: []; want [notes/plain.md]`.
 - **A `LinkHolder` interface and a `Runner`.** The first count of the link query was 475 million instructions, over
   the budget of 472 million. Most of it was memory: each item made 13 allocations. Now `file.hasLink` reads the
   reverse map of IT1.4 through a set built once per query. A `Runner` keeps the literals and the resolved links
@@ -208,9 +215,13 @@ limit: a file with no template matches, but it is not in the hub's answer (see "
 
 ### Findings for later packages
 
-- **DI1.1 (design input check).** It asks `items/query` for every design input. The preliminary design inputs have
-  no template, so the hub's answer leaves them out. DI1.1 must read them another way, or they must get a template
-  (PS2.x).
+- **DI1.1 (design input check).** The preliminary design inputs have no template. They are now in `items/changed`
+  and in the answer of `items/query`. An ask with `template: design-input` still leaves them out. DI1.1 asks with
+  no template and keeps the items that `designinput.Applies` accepts, or filters `file.folder: design-input`.
+- **IT1.2 Open 2 is half answered.** A file with no template is now in `items/changed`. A deleted item is still not
+  in it: `#Item` has no form for "gone".
+- **Readers of `#Item`.** An item can now come with `template: ""`. A reader that picks a template by name (pages,
+  forms) must treat "" as "no template", not as an error.
 - **PG5 (cockpit frame), ST1.2 (`cfg get`).** Use `filter.BoxWith` and `filter.NewRunner` for any list that is
   not items. A row gives its fields through `filter.Record`; see `countRow` in `se/internal/cli/line.go`.
 - **IF4.e end test (PG5).** Q-3 shows the same items for three asking modules and three forms of one filter. The
@@ -229,9 +240,16 @@ where both sides added fields to `Index`. Both were kept. PS2.6 is not in night 
 are clean; `go test ./...` passes in 64 packages, none failed. No door touched, so no `SE_REAL=1` run. Coverage of
 `items/filter`: 72.6% of statements.
 
+v4: a clean merge of `claude/happy-tesla-va0d5i-night`. PS2.6 is in night now, so the heading is `## Design
+output`. After the fix: `gofmt -l .` gives nothing; both `go vet` runs are clean; `go test ./...` has no failed
+package; `verify65.py` gives errors 0.
+
 ### Time
 
 - **Work:** 31 minutes. Design input 12, the v2 answer 4, tests, evaluator, query, `se status` port and output 15.
 - **Overhead:** 24 minutes. Reading in 15, merges and full test runs 6, reports 3.
 - **Lost:** 5 minutes. Test helper names that clashed with existing tests, the rework for the template refusal and
   the instruction budget, and one failed scripted edit.
+- **v4 (send-back):** work 4 minutes (red test, contract and code fix, output text); overhead 5 minutes (reading
+  in, merge, full checks, report); lost 1 minute (a Bases `and` and `file.name` with no extension in the first
+  test).

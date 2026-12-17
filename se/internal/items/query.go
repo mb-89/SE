@@ -271,7 +271,7 @@ func (t *trace) of(p string, down bool) []any {
 }
 
 // query answers items/query: the args, the filter, then one item per match, as items/get gives it. A file with no
-// template matches in Query, but is left out of the answer: #Item needs a template.
+// front matter or no template is an item too: it has no properties, but file.* and se.* (IT3.2).
 func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 	if err := args(r, nil, []string{"template", "filter"}); err != nil {
 		return nil, err
@@ -300,9 +300,6 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 	}
 	out := make([]msg.Message, 0, len(es))
 	for _, e := range es {
-		if e.Template == "" {
-			continue // #Item needs a template: a file without one is no item on the hub
-		}
 		out = append(out, s.x.derived(e))
 	}
 	return out, nil

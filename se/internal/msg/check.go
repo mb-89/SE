@@ -136,8 +136,7 @@ func (m *Finding) Check() error {
 
 func (m *Item) Check() error {
 	c := &checker{typ: "item"}
-	c.text("path", m.Path)
-	c.text("template", m.Template)
+	c.text("path", m.Path) // the template may be empty: a file that names none is an item too (IT3.2)
 	c.text("hash", m.Hash)
 	c.given("fields", m.Fields == nil)
 	return c.err()

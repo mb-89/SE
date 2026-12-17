@@ -104,7 +104,7 @@ func TestOneFilterSameItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md"}
+	want := []string{"docs/requirements/IF4.md", "docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
 	for _, caller := range []string{"pages", "work", "checks"} {
 		for _, f := range []string{short, stored, filter.String(yn)} {
 			got := answerPaths(t)(s.hub.AskAs(caller, QueryName, ask(map[string]any{"filter": f})))
@@ -116,16 +116,41 @@ func TestOneFilterSameItems(t *testing.T) {
 	s.noCalls()
 }
 
-// Q-9: a file with no template matches in Query, but the hub answer leaves it out: #Item needs a template.
-func TestNoTemplateNotOnTheHub(t *testing.T) {
+// Q-9: a file with no front matter is an item like any other: an empty filter and a file.name filter find it through
+// the hub; a filter on file.* and se.* fields matches it; a template in the ask still leaves it out.
+func TestPlainNoteFound(t *testing.T) {
 	s := newServer(t, requirements(), nil)
-	es, err := Query(s.x, "", "doors")
-	if got := pathsOf(es); err != nil || !slices.Equal(got, []string{"notes/n1.md", "notes/plain.md"}) {
-		t.Errorf("Query: %v %v", got, err)
-	}
-	got := answerPaths(t)(s.hub.AskAs("pages", QueryName, ask(map[string]any{"filter": "doors"})))
-	if !slices.Equal(got, []string{"notes/n1.md"}) {
-		t.Errorf("the hub answer: %v; want only the item with a template", got)
+	for _, c := range []struct {
+		args map[string]any
+		want []string
+	}{
+		{map[string]any{}, []string{"docs/design/IT3.md", "docs/requirements/F11.md", "docs/requirements/IF4.md",
+			"docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}},
+		{map[string]any{"filter": ""}, nil}, // the same as no filter
+		{map[string]any{"filter": `file.basename == "plain"`}, []string{"notes/plain.md"}},
+		{map[string]any{"filter": "file.name: plain"}, []string{"notes/plain.md"}},
+		{map[string]any{"filter": `file.name == "plain.md"`}, []string{"notes/plain.md"}},
+		{map[string]any{"filter": `file.inFolder("notes") && se.text.contains("doors")`},
+			[]string{"notes/n1.md", "notes/plain.md"}},
+		{map[string]any{"filter": "doors"}, []string{"notes/n1.md", "notes/plain.md"}},
+		{map[string]any{"template": "note"}, []string{"notes/n1.md"}},
+	} {
+		want := c.want
+		if want == nil {
+			want = []string{"docs/design/IT3.md", "docs/requirements/F11.md", "docs/requirements/IF4.md",
+				"docs/requirements/Q21.md", "notes/n1.md", "notes/plain.md"}
+		}
+		ms, err := s.hub.AskAs("pages", QueryName, ask(c.args))
+		if got := answerPaths(t)(ms, err); !slices.Equal(got, want) {
+			t.Errorf("%v: %v; want %v", c.args, got, want)
+		}
+		for _, m := range ms {
+			if it, ok := m.(*msg.Item); ok && it.Path == "notes/plain.md" {
+				if it.Template != "" || len(it.Fields) != 0 || it.Body == "" {
+					t.Errorf("the plain note: %+v; want no template, no fields, its body", it)
+				}
+			}
+		}
 	}
 	s.noCalls()
 }
