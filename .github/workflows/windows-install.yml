@@ -39,6 +39,7 @@ jobs:
       - name: The install and the file swap (unit tests)
         run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
       - name: Install over a running hub (HUB1.10, HUB1.12)
+        if: ${{ !cancelled() }}
         env:
           SE_REAL: "1"
         run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/

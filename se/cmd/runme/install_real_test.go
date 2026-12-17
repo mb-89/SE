@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -24,8 +23,8 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 		t.Skip("the real install and daemon: SE_REAL=1")
 	}
 	tmp := t.TempDir()
-	exe := ""
-	if runtime.GOOS == "windows" {
+	exe := "" // .exe on Windows, as the test binary's own name ends (only the OS door asks the OS)
+	if strings.HasSuffix(os.Args[0], ".exe") {
 		exe = ".exe"
 	}
 	a, b, home, run, proj := filepath.Join(tmp, "a"), filepath.Join(tmp, "b"), filepath.Join(tmp, "home"),
@@ -96,7 +95,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 	if err != nil || !strings.Contains(out, "another build") {
 		t.Fatalf("the install over the running hub: %v\n%s", err, out)
 	}
-	if runtime.GOOS == "windows" { // HUB1.12: the running se.exe cannot be replaced; it moves aside
+	if exe == ".exe" { // HUB1.12 on Windows: the running se.exe cannot be replaced; it moves aside
 		if _, err := os.Stat(se + ".old"); err != nil {
 			t.Errorf("no %s.old after the install over the running hub: %v", se, err)
 		}
