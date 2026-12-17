@@ -317,6 +317,7 @@ groups:
     review: agent
     packages:
       SP12: {title: Local ACP spike, kind: spike, serves: [DEC-3c, DEC-3e], in: [], do: "Run ACP locally and in a project thread; check hooks under ACP.", out: spike note, where: [ch5/i2/spikes/acp-local/], test: "each held or failed: a local run, a run in a project thread, the harness hooks firing under ACP (Gate 5 GN5-3)", refs: ["ch5/i2/spikes/acp.md: the cloud spike this repeats on the person's machine"]}
+      SP13: {title: HTTP hook spike, kind: spike, serves: [DEC-U84, IF1.b, DEC-3b], in: [], do: "Check if an HTTP hook can be the bridgehead of each harness.", out: spike note, where: [ch5/i2/spikes/http-hook/], test: "each held or failed per harness: an HTTP hook reaches a local server; with no server the call passes; the cost per call; the answer shapes it carries back"}
 
   SP11:
     title: Push time on a managed machine
