@@ -64,3 +64,42 @@ help:
     kind: term
     text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
     see: [status]
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Work queue"
+io: ["forge"]
+outside:
+  forge: {what: "the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)"}
+ports:
+  packages: {port: out package, name: work/packages}
+  plan: {port: out package, name: plan/schedule}
+  status: {port: out state, name: work/state}
+  queue: {port: in package, name: work/packages}
+  items: {port: in item, name: items/changed}
+  settings: {port: in settings, name: settings/effective}
+  steps: {port: in step, name: steps/resolved}
+  gates: {port: in step, name: steps/gates}
+  findings: {port: in finding, name: "findings/*"}
+  trace: {port: in trace, name: trace/current}
+  results: {port: in result, name: results/tests}
+  notes: {port: in note, name: notes/open}
+  sessions: {port: in session, name: session/events}
+  clock: {port: in state, name: clock/minute}
+  next: {port: answer request answer, name: next/get}
+  push: {port: answer request verdict, name: push/package}
+  bless: {port: answer request verdict, name: work/bless}
+  send-back: {port: answer request answer, name: work/send-back}
+  backlog: {port: answer request verdict, name: work/backlog}
+  unbacklog: {port: answer request answer, name: work/unbacklog}
+  plan-bless: {port: answer request verdict, name: plan/bless}
+  publish: {port: answer request answer, name: plan/publish}
+  verdict: {port: call request verdict, name: checks/verdict}
+  guard: {port: call action verdict, name: guard/check}
+  start: {port: call request session, name: session/start}
+  collect: {port: call request answer, name: notes/collect}
+  query: {port: call request item, name: items/query}
+  vc-read: {port: call request item, name: vc/read}
+  vc-write: {port: call request answer, name: vc/write}
+  issues: {port: call request item, name: host/issues}
+  log: {port: call log answer, name: log/append}

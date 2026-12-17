@@ -8,7 +8,7 @@ import (
 
 // modules holds each element's module.yaml. The pattern names no module.
 //
-//go:embed internal/*/module.yaml tools/*/module.yaml
+//go:embed internal/*/module.yaml internal/io/*/module.yaml tools/*/module.yaml
 var modules embed.FS
 
 // Modules gives the module files, at their paths below the module root se/.

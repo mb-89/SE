@@ -31,7 +31,7 @@ const (
 	LogName      = "log/append"
 )
 
-// Instance is the instance of wiring.yaml that answers guard/check.
+// Instance is the module of the wiring that answers guard/check.
 const Instance = "process"
 
 // Pattern is one match pattern of the combined list: the rule it belongs to, the command it matches and the cause

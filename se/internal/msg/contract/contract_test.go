@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/kit"
+	"se/internal/resolve"
 	"se/internal/testkit/cost"
 )
 
@@ -179,15 +180,9 @@ func TestBrokenContractsRefused(t *testing.T) {
 	}
 }
 
-// W1 of MSG1.3, moved here: the real wiring loads with the names of the compiled contracts.
+// W1 of MSG1.3, moved here: the real wiring, the plan of the built-in modules, loads with the names of the
+// compiled contracts.
 func TestRealWiringLoads(t *testing.T) {
-	read := func(f string) []byte {
-		b, err := os.ReadFile("../../hub/contracts/" + f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
 	names, err := checker(t).Names()
 	if err != nil {
 		t.Fatal(err)
@@ -195,10 +190,11 @@ func TestRealWiringLoads(t *testing.T) {
 	if len(names) != 56 {
 		t.Errorf("%d names, want 17 values (one the family findings/*) and 39 requests", len(names))
 	}
-	w, err := msg.LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
-	if err != nil {
-		t.Fatal(err)
+	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
+	if len(errs) > 0 {
+		t.Fatal(&resolve.Refused{Errors: errs})
 	}
+	w := plan.Wiring
 	if got := len(w.Instances()); got != 17 {
 		t.Errorf("%d instances, want 17", got)
 	}

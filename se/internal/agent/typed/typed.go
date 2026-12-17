@@ -15,7 +15,7 @@ import (
 	"se/internal/resolve"
 )
 
-// instance is the hook client's instance in wiring.yaml.
+// instance is the hook client's instance in the wiring.
 const instance = "agent"
 
 // prefix starts the name of each of SE's typed commands: the plugin se.

@@ -20,7 +20,7 @@ import (
 // after the send-back): plan/publish, and next/get with the Work module's writer of work/state (WQ1.2). The Work
 // queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
 
-// workInstance is the instance of wiring.yaml that answers plan/publish.
+// workInstance is the module of the wiring that answers plan/publish.
 const workInstance = "work"
 
 // realPlanHost is the forge door of plan/publish: GitHub's REST API, with the token of GH_TOKEN.

@@ -12,7 +12,7 @@ import (
 	"se/internal/msg"
 )
 
-// The names of the instance checks in wiring.yaml.
+// The names of the instance checks in the wiring.
 const (
 	Instance     = "checks"
 	StartName    = "release/start"

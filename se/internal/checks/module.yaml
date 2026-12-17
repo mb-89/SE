@@ -145,3 +145,29 @@ help:
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
     see: [release]
+
+# The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
+# changes it with components.se.connect.<element>.<port>.
+title: "Checks"
+note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
+io: ["editor"]
+outside:
+  editor: {what: "the editor, through SE's language server (8b)"}
+ports:
+  findings: {port: out finding, name: findings/checks}
+  trace: {port: out trace, name: trace/current}
+  results: {port: out result, name: results/tests}
+  release: {port: out state, name: release/status}
+  phase: {port: in state, name: release/status}
+  items: {port: in item, name: items/changed}
+  settings: {port: in settings, name: settings/effective}
+  clock: {port: in state, name: clock/minute}
+  verdict: {port: answer request verdict, name: checks/verdict}
+  start: {port: answer request answer, name: release/start}
+  confirm: {port: answer request verdict, name: release/confirm}
+  guard: {port: call action verdict, name: guard/check}
+  query: {port: call request item, name: items/query}
+  vc-read: {port: call request item, name: vc/read}
+  vc-write: {port: call request answer, name: vc/write}
+  run: {port: call request answer, name: programs/run}
+  log: {port: call log answer, name: log/append}

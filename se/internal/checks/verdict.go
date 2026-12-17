@@ -17,7 +17,7 @@ import (
 	"se/internal/msg"
 )
 
-// The names the verdict answers and reads (wiring.yaml: checks.verdict, checks.items, checks.settings).
+// The names the verdict answers and reads (the wiring: checks.verdict, checks.items, checks.settings).
 const (
 	VerdictName  = "checks/verdict"
 	ItemsName    = "items/changed"

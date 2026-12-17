@@ -12,7 +12,7 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
-// The instance of the background element in wiring.yaml (checks.settings, checks.clock).
+// The instance of the background element in the wiring (checks.settings, checks.clock).
 const instance = "checks"
 
 // sessionSetting is the fixture of example "a session setting" of settings/effective.

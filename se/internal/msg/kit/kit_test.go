@@ -182,7 +182,7 @@ func TestExpectsPassesAReader(t *testing.T) {
 			t.Errorf("%s: the reader got %d messages, the fixture has %d", p, got, len(ms))
 		}
 	}
-	// A reader of findings that relies on the fields of the agent's port in ports.yaml.
+	// A reader of findings that relies on the fields of the agent's port in its module.yaml.
 	p := one(t, "finding")
 	passes(t, run(func(k T) {
 		Expects(k, func(msg.Message) error { return nil }, p,

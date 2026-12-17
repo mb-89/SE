@@ -4,7 +4,58 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
+
+// LoadWiring builds the wiring of the small layouts of these tests, written as the old ports.yaml and wiring.yaml:
+// each wire becomes the names of its port's declaration. A wire of no declared port fails the test.
+func LoadWiring(portsYAML, wiringYAML []byte, names Names) (*Wiring, error) {
+	var ports map[string]struct {
+		Ports map[string]yaml.Node `yaml:"ports"`
+	}
+	var wiring struct {
+		Instances []string             `yaml:"instances"`
+		Wires     map[string]yaml.Node `yaml:"wires"`
+	}
+	if err := yaml.Unmarshal(portsYAML, &ports); err != nil {
+		return nil, err
+	}
+	if err := yaml.Unmarshal(wiringYAML, &wiring); err != nil {
+		return nil, err
+	}
+	var decls []Decl
+	for _, inst := range wiring.Instances {
+		d := Decl{Instance: inst}
+		for name, node := range ports[inst].Ports {
+			pd := PortDecl{Name: name}
+			if node.Kind == yaml.MappingNode {
+				var m struct {
+					Port   string   `yaml:"port"`
+					Relies []string `yaml:"relies"`
+				}
+				if err := node.Decode(&m); err != nil {
+					return nil, err
+				}
+				pd.Spec, pd.Relies = m.Port, m.Relies
+			} else if err := node.Decode(&pd.Spec); err != nil {
+				return nil, err
+			}
+			if w, ok := wiring.Wires[inst+"."+name]; ok {
+				if w.Kind == yaml.SequenceNode {
+					_ = w.Decode(&pd.Names)
+				} else {
+					var one string
+					_ = w.Decode(&one)
+					pd.Names = []string{one}
+				}
+			}
+			d.Ports = append(d.Ports, pd)
+		}
+		decls = append(decls, d)
+	}
+	return BuildWiring(decls, names)
+}
 
 // The small layout of these tests: a writer of findings, two readers, a guard responder and a caller.
 const (
@@ -136,22 +187,12 @@ func TestRemovedComponentRefused(t *testing.T) {
 	}
 }
 
-// W6
+// W6. MOD1.2: a port is declared in its module, so a wire to no port or to a module that is not loaded cannot be
+// written; a connect: to one is the resolver's resolve.link.unknown.
 func TestUnknownPortNameOrType(t *testing.T) {
-	t.Run("no such port", func(t *testing.T) {
-		refusedWith(t, tinyPorts, tinyWiring+"  work.nothing: findings/checks\n", NoSuch, "work.nothing")
-	})
 	t.Run("no such name", func(t *testing.T) {
 		wiring := strings.Replace(tinyWiring, "pages.findings: findings/checks", "pages.findings: findings/chekcs", 1)
 		refusedWith(t, tinyPorts, wiring, NoSuch, "pages.findings")
-	})
-	t.Run("instance not loaded", func(t *testing.T) {
-		wiring := strings.Replace(tinyWiring, "[checks, pages, work, process]", "[checks, pages, process]", 1)
-		refusedWith(t, tinyPorts, wiring, NoSuch, "work.findings")
-	})
-	t.Run("instance without ports", func(t *testing.T) {
-		wiring := strings.Replace(tinyWiring, "[checks, pages, work, process]", "[checks, pages, work, process, ghost]", 1)
-		refusedWith(t, tinyPorts, wiring, NoSuch, "ghost")
 	})
 	t.Run("type msg does not know", func(t *testing.T) {
 		ports := strings.Replace(tinyPorts, "    findings: in finding", "    findings: in findng", 1)
@@ -175,7 +216,7 @@ func TestWireTwiceRefused(t *testing.T) {
 func TestAllFaultsAtOnce(t *testing.T) {
 	ports := strings.Replace(tinyPorts, "guard: answer action verdict", "guard: answer action answer", 1)
 	wiring := strings.Replace(tinyWiring, "  work.findings: [findings/checks]\n", "", 1)
-	wiring += "  pages.nothing: findings/checks\n"
+	wiring = strings.Replace(wiring, "pages.findings: findings/checks", "pages.findings: findings/chekcs", 1)
 	_, err := LoadWiring([]byte(ports), []byte(wiring), tinyNameTable(t))
 	var r *WiringRefused
 	if !errors.As(err, &r) {
@@ -196,7 +237,7 @@ func TestAllFaultsAtOnce(t *testing.T) {
 
 // W9
 func TestOutPortWritesOneName(t *testing.T) {
-	wiring := strings.Replace(tinyWiring, "checks.findings: findings/checks", "checks.findings: [findings/checks]", 1)
+	wiring := strings.Replace(tinyWiring, "checks.findings: findings/checks", "checks.findings: [findings/checks, findings/x]", 1)
 	refusedWith(t, tinyPorts, wiring, Mismatch, "checks.findings")
 }
 

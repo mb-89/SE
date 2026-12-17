@@ -1,5 +1,5 @@
 // Package contracts generates the contract tests that each element owes the others (AT1.4), from the contracts
-// themselves: the catalog, each module's examples.cue, and ports.yaml and wiring.yaml of the hub. It ports the rules of
+// themselves: the catalog, each module's examples.cue, and the modules' ports in module.yaml. It ports the rules of
 // ch6/i2/contracts63.py, which it replaces: per port direction (responder, caller, writer, reader) a fixed rule
 // gives the cases, and a reader port that relies on a field no example carries gives one failing case (Q11.c).
 //
@@ -18,20 +18,18 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/contract"
+	"se/internal/resolve"
 	"se/tests/cases/casegen"
 )
 
 // The places of the sources and of the table, from the root of the repository. The sources are in se/ (MOD1.4):
 // the catalog, each module's examples.cue, and the wiring of the hub. ch6/i2/contracts keeps the chapter 6 record.
 const (
-	ContractsDir = "se/internal/hub/contracts"
-	ContractsMD  = "ch6/i2/contracts.md"
-	TablePath    = "se/tests/contracts/cases.json"
+	ContractsMD = "ch6/i2/contracts.md"
+	TablePath   = "se/tests/contracts/cases.json"
 	// ContractsSource is the source each case of the table names: the catalog.
 	ContractsSource = "se/internal/msg/contracts.cue"
 )
@@ -93,10 +91,10 @@ type Contract struct {
 	Errors   keyed[Example] `json:"errors"`
 }
 
-// Instance is an instance of ports.yaml: its element and the proofs it sends for a reserved act.
+// Instance is a module of the plan: its title and the proofs it sends for a reserved act.
 type Instance struct {
-	Element string   `yaml:"element"`
-	Proof   []string `yaml:"proof"`
+	Element string
+	Proof   []string
 }
 
 // Source is the loaded contracts: the contract of each name, the instances and the wiring.
@@ -108,15 +106,11 @@ type Source struct {
 
 // Load reads the contracts from the repository.
 func Load(r Reader) (Source, error) {
-	var b [3][]byte
-	for i, f := range []string{ContractsSource, ContractsDir + "/ports.yaml", ContractsDir + "/wiring.yaml"} {
-		x, err := r.Read(f)
-		if err != nil {
-			return Source{}, fmt.Errorf("%s: %w", f, err)
-		}
-		b[i] = x
+	catalog, err := r.Read(ContractsSource)
+	if err != nil {
+		return Source{}, fmt.Errorf("%s: %w", ContractsSource, err)
 	}
-	var ex []contract.File
+	var ex, mods []contract.File
 	for _, d := range exampleDirs() {
 		es, err := r.List(d)
 		if err != nil {
@@ -126,23 +120,32 @@ func Load(r Reader) (Source, error) {
 			if strings.Contains(e, ".") {
 				continue // a file, not a module folder
 			}
-			p := d + "/" + e + "/examples.cue"
-			x, err := r.Read(p)
-			if errors.Is(err, sio.ErrNotFound) {
-				continue
+			for _, f := range []struct {
+				name string
+				to   *[]contract.File
+			}{{"examples.cue", &ex}, {"module.yaml", &mods}} {
+				p := d + "/" + e + "/" + f.name
+				x, err := r.Read(p)
+				if errors.Is(err, sio.ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					return Source{}, fmt.Errorf("%s: %w", p, err)
+				}
+				*f.to = append(*f.to, contract.File{Name: p, Src: string(x)})
 			}
-			if err != nil {
-				return Source{}, fmt.Errorf("%s: %w", p, err)
-			}
-			ex = append(ex, contract.File{Name: strings.TrimPrefix(p, "se/"), Src: string(x)})
 		}
 	}
-	return Parse(b[0], b[1], b[2], ex...)
+	for i := range ex {
+		ex[i].Name = strings.TrimPrefix(ex[i].Name, "se/")
+	}
+	return Parse(catalog, mods, ex...)
 }
 
-// Parse reads the contracts from contracts.cue (compiled with CUE, as SE does: MSG1.4), ports.yaml and
-// wiring.yaml. The wiring is MSG1's: a fault of it is an error here too.
-func Parse(contractsCUE, portsYAML, wiringYAML []byte, examples ...contract.File) (Source, error) {
+// Parse reads the contracts from the catalog and the examples (compiled with CUE, as SE does: MSG1.4) and the
+// wiring from the modules' module.yaml, checked by the resolver for a project with no port changes (MOD1.2). An
+// error of the check is an error here too.
+func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.File) (Source, error) {
 	c, err := contract.CompileWith(string(contractsCUE), examples)
 	if err != nil {
 		return Source{}, err
@@ -155,10 +158,19 @@ func Parse(contractsCUE, portsYAML, wiringYAML []byte, examples ...contract.File
 	if err != nil {
 		return Source{}, err
 	}
-	w, err := msg.LoadWiring(portsYAML, wiringYAML, names)
-	if err != nil {
-		return Source{}, err
+	var ms []*resolve.Manifest
+	for _, f := range modules {
+		m, err := resolve.Parse(f.Name, []byte(f.Src))
+		if err != nil {
+			return Source{}, err
+		}
+		ms = append(ms, m)
 	}
+	plan, errs := resolve.Check(resolve.Project{}, names, ms)
+	if len(errs) > 0 {
+		return Source{}, &resolve.Refused{Errors: errs}
+	}
+	w := plan.Wiring
 	var doc struct {
 		Values   map[string]Contract `json:"values"`
 		Requests map[string]Contract `json:"requests"`
@@ -182,18 +194,8 @@ func Parse(contractsCUE, portsYAML, wiringYAML []byte, examples ...contract.File
 			}
 		}
 	}
-	var ports map[string]yaml.Node
-	if err := yaml.Unmarshal(portsYAML, &ports); err != nil {
-		return Source{}, fmt.Errorf("ports.yaml: %w", err)
-	}
-	for _, i := range w.Instances() {
-		var x Instance
-		if n, ok := ports[i]; ok {
-			if err := n.Decode(&x); err != nil {
-				return Source{}, fmt.Errorf("ports.yaml %s: %w", i, err)
-			}
-		}
-		s.Instances[i] = x
+	for _, m := range plan.Modules {
+		s.Instances[m.Element] = Instance{Element: m.Title, Proof: m.Proof}
 	}
 	return s, nil
 }
@@ -231,7 +233,7 @@ type binding struct {
 }
 
 // bindings gives the ports bound to a name: the writer or responder, then the readers or callers in the order of
-// wiring.yaml.
+// the declarations.
 func bindings(w *msg.Wiring, name string) []binding {
 	var out []binding
 	if p, ok := w.Lead(name); ok {
@@ -268,7 +270,7 @@ func writes(e Example) string {
 }
 
 // Generate gives the contract tests of every instance of the wiring, by the rules of contracts63.py: per instance
-// in the order of wiring.yaml, per name in sorted order, per binding the rule of its direction.
+// in the order of the plan, per name in sorted order, per binding the rule of its direction.
 func Generate(s Source) []Case {
 	per := map[string]map[string][]Case{} // instance -> name -> cases
 	names := make([]string, 0, len(s.Contracts))

@@ -479,13 +479,11 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := msg.LoadWiring(c.Ports, c.Wiring, names)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_ = names
+	w := c.Wiring
 	for _, tl := range tools(t).In(resolve.PlaceTool) {
 		if !slices.ContainsFunc(w.Followers(tl.Request), func(p msg.PortRef) bool { return p.Instance == mcp.Instance }) {
-			t.Errorf("%s sends %s, which the instance %s does not call (wiring.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
+			t.Errorf("%s sends %s, which the instance %s does not call (its module.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
 		}
 	}
 }

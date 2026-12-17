@@ -23,7 +23,7 @@ import (
 	"se/internal/msg"
 )
 
-// The names of the hub and the instance in wiring.yaml.
+// The names of the hub and the instance in the wiring.
 const (
 	Instance    = "benchmark"
 	RunName     = "benchmark/run"

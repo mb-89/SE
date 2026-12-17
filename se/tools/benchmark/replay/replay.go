@@ -29,7 +29,7 @@ import (
 	"se/internal/msg"
 )
 
-// Instance is the element instance of the benchmark in wiring.yaml.
+// Instance is the element instance of the benchmark in the wiring.
 const Instance = "benchmark"
 
 // Format is the format of the report.

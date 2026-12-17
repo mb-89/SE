@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // ImportRule is the rule of the findings of the import check (AT1.5).
@@ -22,10 +23,7 @@ const ImportRule = "boundary.import"
 
 // The folders of the rules (AT1.5 B3, B4), from the module's top. Only a door touches the outside world
 // (DEC-U63); the hub is no door. Test support meets the world on purpose and is never in a shipped program.
-const (
-	DoorFolder = "internal/io/"
-	portsFile  = "internal/hub/contracts/ports.yaml"
-)
+const DoorFolder = "internal/io/"
 
 // testSupport are the folders of test support (B4).
 func testSupport() []string { return []string{"tests/", "internal/testkit/"} }
@@ -212,7 +210,7 @@ func importFinding(p string, h hit) msg.Finding {
 	}
 }
 
-// DoorOutside maps each door folder of se/internal/io/ to the outside things of ports.yaml it leads to (B5).
+// DoorOutside maps each door folder of se/internal/io/ to the outside things of the modules it leads to (B5).
 func DoorOutside() map[string][]string {
 	return map[string][]string{
 		"browser":   {"browser"},
@@ -231,7 +229,7 @@ func DoorOutside() map[string][]string {
 	}
 }
 
-// NoDoor gives the outside things of ports.yaml that no door leads to, each with its reason (B5).
+// NoDoor gives the outside things of the modules that no door leads to, each with its reason (B5).
 func NoDoor() map[string]string {
 	return map[string]string{
 		"editor": "the editor talks to SE's language server, which is not built",
@@ -241,20 +239,30 @@ func NoDoor() map[string]string {
 }
 
 // Doors gives an error finding for each break of the door map (B5) of the module at fsys: a door folder with no
-// row, a row with no folder, an outside thing that ports.yaml does not name, and an outside thing with no door
+// row, a row with no folder, an outside thing that no module names, and an outside thing with no door
 // and no reason.
 func Doors(fsys fs.FS) ([]msg.Finding, error) { return doors(fsys, DoorOutside(), NoDoor()) }
 
 func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]msg.Finding, error) {
-	b, err := fs.ReadFile(fsys, portsFile)
-	if err != nil {
-		return nil, err
-	}
-	var ports struct {
-		Outside map[string]any `yaml:"outside"`
-	}
-	if err := yaml.Unmarshal(b, &ports); err != nil {
-		return nil, fmt.Errorf("%s: %w", portsFile, err)
+	// the outside things: those of every module's module.yaml (MOD1.2)
+	var ports struct{ Outside map[string]any }
+	ports.Outside = map[string]any{}
+	where := map[string]string{} // an outside thing -> the module.yaml that names it
+	for _, f := range resolve.Files(fsys) {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return nil, err
+		}
+		var m struct {
+			Outside map[string]any `yaml:"outside"`
+		}
+		if err := yaml.Unmarshal(b, &m); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		for k, v := range m.Outside {
+			ports.Outside[k] = v
+			where[k] = f
+		}
 	}
 	es, err := fs.ReadDir(fsys, strings.TrimSuffix(DoorFolder, "/"))
 	if err != nil {
@@ -269,7 +277,7 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 			Severity:    "error",
 			Path:        p,
 			Cause:       cause,
-			Expectation: "each door leads to outside things of ports.yaml, and each outside thing has a door or a reason (AT1.5 B5)",
+			Expectation: "each door leads to outside things of the modules, and each outside thing has a door or a reason (AT1.5 B5)",
 			Remedy:      remedy,
 			Link:        "se help " + ImportRule,
 		})
@@ -293,19 +301,19 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 		for _, thing := range table[door] {
 			reached[thing] = true
 			if _, ok := ports.Outside[thing]; !ok {
-				add(DoorFolder+door, "the door "+door+" leads to "+thing+", which "+portsFile+" does not name",
-					"name the outside thing in ports.yaml, or fix the row in "+here)
+				add(DoorFolder+door, "the door "+door+" leads to "+thing+", which no module names",
+					"name the outside thing in the outside: of its module's module.yaml, or fix the row in "+here)
 			}
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(noDoor)) {
 		if _, ok := ports.Outside[thing]; !ok {
-			add(portsFile, "NoDoor() names "+thing+", which "+portsFile+" does not name", "remove it in "+here)
+			add(here, "NoDoor() names "+thing+", which no module names", "remove it in "+here)
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(ports.Outside)) {
 		if _, ok := noDoor[thing]; !reached[thing] && !ok {
-			add(portsFile, "the outside thing "+thing+" has no door", "give it a door in se/"+DoorFolder+
+			add(where[thing], "the outside thing "+thing+" has no door", "give it a door in se/"+DoorFolder+
 				" and a row in DoorOutside(), or its reason in NoDoor() of "+here)
 		}
 	}

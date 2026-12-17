@@ -41,7 +41,7 @@ type Line struct {
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
-// instance is the shell's instance in wiring.yaml.
+// instance is the shell's instance in the wiring.
 const instance = "shell"
 
 // Flags of the line itself, not of a manifest.
@@ -507,6 +507,14 @@ func refuse(stderr io.Writer, err error) int {
 // RefusedLine gives an error as the refusal line: se: refused: <cause>; expected: <expectation>; remedy: <remedy>.
 // An error that is no *msg.Refusal is its cause.
 func RefusedLine(err error) string {
+	var all *resolve.Refused
+	if errors.As(err, &all) { // a refused start: every error of the wiring, one line each (MOD1.2)
+		lines := make([]string, 0, len(all.Errors))
+		for _, e := range all.Errors {
+			lines = append(lines, "se: refused: "+line(e))
+		}
+		return strings.Join(lines, "\n")
+	}
 	var r *msg.Refusal
 	if !errors.As(err, &r) {
 		r = &msg.Refusal{Cause: err.Error(), Expectation: "the command runs", Remedy: "run it again; if it fails again, report it"}
