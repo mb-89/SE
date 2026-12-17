@@ -170,6 +170,21 @@ func put(x sio.IO, l *lock, name string) error {
 	return nil
 }
 
+// rebuilt gives the files of SE whose release content differs from the lock: another build of the same release.
+func rebuilt(x sio.IO, l lock) ([]string, error) {
+	var out []string
+	for _, p := range owned("se") {
+		b, err := content(x, p)
+		if err != nil {
+			return nil, err
+		}
+		if l.Files[p] != sum(b) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 // drop removes the files of a component from the installation and the lock.
 func drop(x sio.IO, l *lock, name string) error {
 	for _, p := range owned(name) {
@@ -351,6 +366,16 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		lines = append(lines, a.Result)
 		if err := put(s.x, &s.l, p); err != nil {
 			return cli.Fail("cannot write the files of "+p+" ("+err.Error()+")", again)
+		}
+	}
+	if !moveSE && target == s.l.SE {
+		changed, err := rebuilt(s.x, s.l)
+		if err != nil {
+			return cli.Fail("cannot read SE's programs ("+err.Error()+")", again)
+		}
+		if len(changed) > 0 { // another build of the installed release, such as another branch (MS1.4 R1)
+			moveSE = true
+			lines = append(lines, "se "+target+": another build; replaced "+strings.Join(changed, ", "))
 		}
 	}
 	if moveSE {
