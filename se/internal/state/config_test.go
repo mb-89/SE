@@ -105,38 +105,73 @@ func TestConfigCaller(t *testing.T) {
 	}
 }
 
-// C25 use 1: a session start answers first the line that names SE and its documentation (F2), then the mode and
-// the state, with exit 0 (finding 20: never a hook error).
-func TestStartSaysModeAndState(t *testing.T) {
+// startEvent gives a session start of the source, as Claude Code sends it.
+func startEvent(source string) sio.Event {
+	return sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start",
+		Raw: []byte(`{"session_id":"c1","hook_event_name":"SessionStart","source":"` + source + `"}`)}
+}
+
+// AB5.5 (DEC-U4, DEC-U61): a new or resumed session gets no start report in the agent's context: no identity, no
+// mode, no state. SE's status band shows them. The start still logs, with exit 0 (finding 20: never a hook error).
+func TestStartAddsNoReport(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if Identity != "SE 7.2.0, a systematic engineering agent. Docs: "+Docs {
-		t.Fatalf("identity %q", Identity)
+	for _, src := range []string{"startup", "resume"} {
+		a := Start(x, schema, startEvent(src))
+		if a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
+			t.Errorf("%s: got %+v; want done with no text", src, a)
+		}
 	}
-	if a.Kind != cli.Done || a.Result != Identity+"\nmode: SE\nno steps done; out of date: kickoff, 6.1-6.3; next: kickoff" || len(a.Warnings) > 0 {
-		t.Fatalf("got %+v", a)
+	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "session start") {
+		t.Errorf("op log %q; want the session start logged", b)
 	}
 }
 
-// Finding 16 of the wave 3 review (F13, F14): in a foreign project the session start gives no state and no warning,
-// and nothing is written in the repository. The pilots: it names SE, its documentation and the next step, se new.
+// AB5.5 (F6): after a compaction or a clear the agent lost its context, so the start gives the state and the next
+// step again, with no identity line.
+func TestStartRestatesAfterCompactAndClear(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	for _, src := range []string{"compact", "clear"} {
+		a := Start(x, schema, startEvent(src))
+		if a.Kind != cli.Done || a.Result != "no steps done; out of date: kickoff, 6.1-6.3; next: kickoff" {
+			t.Errorf("%s: got %+v; want the state line only", src, a)
+		}
+	}
+}
+
+// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode
+// and the next step, with no identity line (the band shows SE), and nothing is written in the repository.
 func TestStartInAForeignProject(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	tree.Delete("se.yaml")
-	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	want := Identity + "\nmode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
+	a := Start(x, schema, startEvent("startup"))
+	want := "mode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
 	if a.Kind != cli.Done || a.Result != want || len(a.Warnings) > 0 {
 		t.Fatalf("got %+v, want %q", a, want)
 	}
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
 	}
-	// With no repository the guard does not fire either; se new <name> makes a project in a new folder.
 	x.VCS = vcs.NewFake(tree)
-	want = Identity + "\nmode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project in a new folder)"
-	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); a.Result != want {
+	want = "mode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project in a new folder)"
+	if a := Start(x, schema, startEvent("startup")); a.Result != want {
 		t.Fatalf("no repository: %+v", a)
+	}
+}
+
+// AB5.5: where SE cannot run, the start says so: the critical line of a broken installation, with its remedy.
+func TestStartSaysWhenSECannotRun(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	x.Install, tree.Install = "/h/.se", "/h/.se"
+	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {"bin/se": "00"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	a := Start(x, schema, startEvent("startup"))
+	want := "critical: installed SE differs from its lockfile (bin/se); remedy: RUNME setup repair"
+	if a.Kind != cli.Done || a.Result != want {
+		t.Fatalf("got %q; want %q", a.Result, want)
 	}
 }
 
@@ -349,5 +384,16 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 	}
 	if b, _ := tree.Read(".se/sessions/c1.yaml"); !strings.Contains(string(b), "learn.retro_every: 9") {
 		t.Fatalf("chat file: %s", b)
+	}
+}
+
+// AB5.5: the project's name and iteration (WQ1.6) are no "project settings changed" line: the band and se status
+// show them. Another project setting still is.
+func TestStartLeavesOutTheProjectsName(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  iteration: 2\n"))
+	s := NewSchema(schema, map[string]any{"project.name": "", "project.iteration": 0})
+	if a := Start(x, s, startEvent("startup")); a.Result != "" {
+		t.Errorf("got %q; want no text", a.Result)
 	}
 }

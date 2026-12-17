@@ -76,3 +76,17 @@ func workState(t *testing.T, x sio.IO) map[string]any {
 	}
 	return v.Messages[0].(*msg.State).Values
 }
+
+// AB5.5 (found on the live path): the settings schema of the session start knows every parameter of the built-in
+// manifests, so a project setting such as project.name (WQ1.6) is no "no setting" line at the start.
+func TestSchemaKnowsTheManifestParameters(t *testing.T) {
+	s := schema()
+	for _, k := range []string{"project.name", "project.iteration", "plan.repos"} {
+		if _, ok := s[k]; !ok {
+			t.Errorf("the settings schema has no %s; want every parameter of the built-in manifests", k)
+		}
+	}
+	if s["project.iteration"] != 0 {
+		t.Errorf("project.iteration default %v (%T); want the int 0 of the manifest", s["project.iteration"], s["project.iteration"])
+	}
+}

@@ -196,11 +196,9 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "kickoff"
-   ],
    "stdout_not_contains": [
-    "retro due"
+    "retro due",
+    "a systematic engineering agent"
    ]
   },
   "status": "ready",

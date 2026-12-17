@@ -41,15 +41,12 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "a systematic engineering agent",
-    "Docs: ",
-    "kickoff"
-   ],
    "unchanged": [
     ".se"
    ],
-   "stdout_starts": "SE "
+   "stdout_not_contains": [
+    "a systematic engineering agent"
+   ]
   },
   "status": "ready",
   "wave": 1

@@ -293,24 +293,18 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 	return in.Tell(cli.Result(fmt.Sprintf("%s = %v (%s)", key, v.Value, v.Scope)))
 }
 
-// Docs is where SE's documentation is (F2).
-const Docs = "https://github.com/mb-89/SE"
-
-// Identity is the line that names SE and its documentation, the first line of the session start (C25 use 1, F2).
-const Identity = "SE " + Version + identityTail
-
-// identityTail is the identity line after the version: the session start names the installed release (C01).
-const identityTail = ", a systematic engineering agent. Docs: " + Docs
-
-// Start is the session start (C25): the line that names SE, the mode, the state and the next step (C03), the last handover note (F6), the
-// project settings that differ from their defaults, each with the date and the reason of the commit that set it
-// (C33, F36), and a due retro (E9, F7). In an SE project it logs the SE version and the harness (C06). In a foreign project it says the
-// mode and what SE does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the
-// project's own rules (F13, F14).
+// Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
+// new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
+// SE cannot run, with its remedy; the state and the next step after a compaction or a clear, when the agent lost
+// them (F6); the last handover note (F6); the project settings that differ from their defaults, each with the date
+// and the reason of the commit that set it (C33, F36); a due retro (E9, F7); and the upgrades on offer (C21 use 9).
+// In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
+// does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the project's own rules
+// (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
 	if Mode(x) != "SE" {
-		lines := append(shell, "SE "+installedVersion(x)+identityTail)
+		lines := shell
 		if !InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
 				"next: se new <name> (starts an SE project in a new folder)")
@@ -321,13 +315,14 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		return cli.Result(strings.Join(lines, "\n"))
 	}
 	lines, own := machinery(x)
-	lines = append(append(lines, shell...), "SE "+installedVersion(x)+identityTail, "mode: SE")
+	lines = append(lines, shell...)
 	st, err := ReadStatus(x)
-	if st.Model != nil {
+	restate := lost(ev)
+	if st.Model != nil && restate {
 		lines = append(lines, st.Lines()...)
 	}
 	handover, herr := LastHandover(x.Files)
-	if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
+	if handover != "" && (st.Model == nil || !restate || handover != handoverBody(st)) { // a note that only repeats the state is left out
 		lines = append(lines, "last handover ("+handoverPath+"):", handover)
 	}
 	in := Read(x, schema, ev.Chat)
@@ -338,7 +333,10 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
 	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
-	if items := changedSettings(x, schema.entries([]layer{project})); len(items) > 0 {
+	items := slices.DeleteFunc(changedSettings(x, schema.entries([]layer{project})), func(i string) bool {
+		return strings.HasPrefix(i, "project.") // the project's name and iteration: the band and se status show them (AB5.5)
+	})
+	if len(items) > 0 {
 		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
 	}
 	every, _ := in.Get("learn.retro_every")
@@ -359,6 +357,16 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
 	}
 	return a
+}
+
+// lost says whether the agent lost its context at this start: a compaction or a clear (F6). A new or resumed
+// session has it, or reads the band.
+func lost(ev sio.Event) bool {
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	return m.Source == "compact" || m.Source == "clear"
 }
 
 // agentShell puts the installed se on the PATH of the agent's shell (C25; the pilots' se calls failed with exit
@@ -388,14 +396,6 @@ func harnessVersion(x sio.IO, dialect string) string {
 		return f[0]
 	}
 	return ""
-}
-
-// installedVersion gives the installed SE release (C01), or the version of this build with no installation.
-func installedVersion(x sio.IO) string {
-	if v := install.Installed(x); v != "" {
-		return v
-	}
-	return Version
 }
 
 // machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each

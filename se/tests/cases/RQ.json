@@ -342,14 +342,14 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "SE 7.2.0",
-    "next: b"
-   ],
    "stdout_not_contains": [
     "refused",
-    "migrat"
-   ]
+    "migrat",
+    "a systematic engineering agent"
+   ],
+   "files": {
+    "{install}/apm.lock": "\"se\": \"7.2.0\""
+   }
   },
   "status": "ready",
   "wave": 3
@@ -433,14 +433,14 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "SE 7.1.0",
-    "next: b"
-   ],
    "stdout_not_contains": [
     "refused",
-    "migrat"
-   ]
+    "migrat",
+    "a systematic engineering agent"
+   ],
+   "files": {
+    "{install}/apm.lock": "\"se\": \"7.1.0\""
+   }
   },
   "status": "ready",
   "wave": 3
@@ -921,12 +921,10 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "kickoff"
-   ],
    "stdout_not_contains": [
     "critical",
-    "se-008"
+    "se-008",
+    "a systematic engineering agent"
    ]
   },
   "status": "ready",

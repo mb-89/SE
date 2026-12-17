@@ -1162,10 +1162,10 @@
   },
   "want": {
    "exit": 0,
-   "stdout_starts": "SE ",
    "stdout_not_contains": [
     "se-008",
-    "critical"
+    "critical",
+    "a systematic engineering agent"
    ]
   },
   "status": "ready",
@@ -5187,14 +5187,12 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "kickoff"
-   ],
    "files": {
     "{hub}/findings/checks": "se-009"
    },
    "stdout_not_contains": [
-    "critical"
+    "critical",
+    "a systematic engineering agent"
    ]
   },
   "status": "ready",
@@ -5247,12 +5245,12 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "kickoff"
-   ],
    "files": {
     "{hub}/findings/checks": "C44.u7"
-   }
+   },
+   "stdout_not_contains": [
+    "a systematic engineering agent"
+   ]
   },
   "status": "ready",
   "note": "The fake fails the package install; the suite case of os.packages.install is C44.u7.",
