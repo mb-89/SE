@@ -1,0 +1,191 @@
+package statusbar
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
+	"strings"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/releases"
+	"se/internal/msg"
+	"se/internal/testkit/fakehub"
+)
+
+// tape is the files port of a test: the rules of the real one (files.Fake) and the writes in their order.
+type tape struct {
+	*files.Fake
+	writes []string
+}
+
+func (t *tape) Write(p string, data []byte, by string) error {
+	if err := t.Fake.Write(p, data, by); err != nil {
+		return err
+	}
+	t.writes = append(t.writes, p+" "+string(data))
+	return nil
+}
+
+func newTape() *tape { return &tape{Fake: files.NewFake(files.Rules{Owners: files.Default()})} }
+
+// feed refreshes once on h and gives the feed that was written.
+func feed(t *testing.T, h *fakehub.Hub) (Feed, error) {
+	t.Helper()
+	fs := newTape()
+	err := Refresh(h.Hub(), fs)
+	b, rerr := fs.Read(File)
+	if rerr != nil {
+		t.Fatalf("%s is not written (refresh: %v): %v", File, err, rerr)
+	}
+	var f Feed
+	if jerr := json.Unmarshal(b, &f); jerr != nil {
+		t.Fatalf("%s: %v: %s", File, jerr, b)
+	}
+	return f, err
+}
+
+func state(values map[string]any) *msg.State {
+	return &msg.State{Type: "state", V: 1, Kind: "status", Values: values}
+}
+
+// T1 (contract work/state, "Reads example 'se status'"): the example gives the counts, the step words and SE's
+// version.
+func TestFeedFromExample(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Given("work/state", "state/se-status.yaml") // project brake-test-rig, iteration 2, step 6.3, Q0 N2 S0 I1 W1 E0 C0
+	f, err := feed(t, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int{"Q": 0, "N": 2, "S": 0, "I": 1, "W": 1, "E": 0, "C": 0}
+	if f.V != 1 || f.Version != releases.This || f.Update || !maps.Equal(f.Counts, want) || f.Step != "6.3" {
+		t.Errorf("feed %+v; want v 1, version %s, counts %v, step 6.3", f, releases.This, want)
+	}
+}
+
+// T2 (contract work/state, "Reads the default"): no writer answers; every count is not known, so none is in the
+// feed (the band shows ??), and nothing fails.
+func TestDefaultNotProvided(t *testing.T) {
+	f, err := feed(t, fakehub.New(t, Instance))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Counts) != 0 || f.Step != "" || f.Version != releases.This {
+		t.Errorf("the default: %+v; want no counts, no step, version %s", f, releases.This)
+	}
+}
+
+// T3 (contract work/state, "Refuses a newer major version"): the example with v 2 is refused with cause,
+// expectation and remedy (Q5); the band then says that SE is older than the status, and shows no count.
+func TestNewerMajorRefused(t *testing.T) {
+	s := state(map[string]any{"Q": 3, "N": 2, "S": 4, "I": 2, "W": 1, "E": 0, "C": 0, "step": "3.2"})
+	s.V = 2
+	f, err := Render(sio.Value{Name: "work/state", Messages: []msg.Message{s}, Provided: true}, sio.Value{Name: "install/record"})
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.Cause == "" || r.Expectation == "" || !strings.Contains(r.Remedy, "update se") {
+		t.Fatalf("a work/state of v 2: %v; want a refusal with cause, expectation and remedy", err)
+	}
+	if len(f.Counts) != 0 || !strings.Contains(f.Step, "SE is older than the status") {
+		t.Errorf("feed %+v; want no counts and a step that says SE is older", f)
+	}
+}
+
+// T4: the step words of work/state are the band's state text, unchanged.
+func TestStepWordsVerbatim(t *testing.T) {
+	const words = "3.2 done, next 3.3; after it: 2 files"
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": 1, "step": words})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != words || f.Counts["Q"] != 1 {
+		t.Errorf("feed %+v, %v; want step %q and Q 1", f, err, words)
+	}
+}
+
+// T5: a foreign project: the state text names it, and no count shows, since SE keeps no state there.
+func TestForeignProject(t *testing.T) {
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": "?", "foreign": "their-app"})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "foreign project their-app: SE keeps no state here" || len(f.Counts) != 0 {
+		t.Errorf("feed %+v, %v", f, err)
+	}
+}
+
+// T6: out-of-date steps follow the step words.
+func TestOutOfDateSteps(t *testing.T) {
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"step": "3.2", "out_of_date": []any{"2.4", "3.1"}})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "3.2; out of date: 2.4, 3.1" {
+		t.Errorf("feed %+v, %v", f, err)
+	}
+}
+
+// T7: the version and whether a newer SE is out come from install/record; "?" counts stay out of the feed.
+func TestInstallRecord(t *testing.T) {
+	rec := &msg.Item{Type: "item", V: 1, Path: "install/record", Template: "install-record/1",
+		Fields: map[string]any{"version": "7.3.1", "update": true, "components": map[string]any{}}}
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": 2, "N": "?"})}, Provided: true},
+		sio.Value{Name: "install/record", Messages: []msg.Message{rec}, Provided: true})
+	if err != nil || f.Version != "7.3.1" || !f.Update || !maps.Equal(f.Counts, map[string]int{"Q": 2}) {
+		t.Errorf("feed %+v, %v; want version 7.3.1, update, Q 2 only", f, err)
+	}
+}
+
+// T8 (T9 of the design): two writes of work/state, each followed by a refresh, give two writes of the feed, in
+// order, each with its counts. No clock.
+func TestWriterFollowsState(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	fs := newTape()
+	for _, q := range []int{1, 2} {
+		h.GivenMessages("work/state", state(map[string]any{"Q": q}))
+		if err := Refresh(h.Hub(), fs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(fs.writes) != 2 || !strings.Contains(fs.writes[0], `"Q":1`) || !strings.Contains(fs.writes[1], `"Q":2`) ||
+		!strings.HasPrefix(fs.writes[0], File+" ") {
+		t.Errorf("writes %q; want two writes of %s, Q 1 then Q 2", fs.writes, File)
+	}
+}
+
+// T9: with no hub, the feed still names SE's version, so the band shows from the session start.
+func TestNoHub(t *testing.T) {
+	fs := newTape()
+	err := Refresh(nil, fs)
+	b, rerr := fs.Read(File)
+	if err == nil || rerr != nil || !strings.Contains(string(b), `"version":"`+releases.This+`"`) || !strings.Contains(string(b), `"counts":{}`) {
+		t.Errorf("no hub: %v; feed %s (%v)", err, b, rerr)
+	}
+}
+
+// T10: the feed is SE's own machine-local file: the agent binding owns it, and Git never holds it.
+func TestFeedIsLocal(t *testing.T) {
+	if o := files.Default().Owner(File); o != Owner {
+		t.Errorf("owner of %s: %q; want %q", File, o, Owner)
+	}
+	if !files.IsLocal(File) {
+		t.Errorf("%s is not machine-local", File)
+	}
+}
+
+// T11 (T12 of the design): the mod is embedded: the hooks module and its types, and it reads File.
+func TestModEmbedded(t *testing.T) {
+	m := Mod()
+	if m == nil {
+		t.Fatal("no mod")
+	}
+	var got []string
+	_ = fs.WalkDir(m, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			got = append(got, p)
+		}
+		return nil
+	})
+	if strings.Join(got, " ") != "hooks/register.tsx types/index.d.ts" {
+		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
+	}
+	b, _ := fs.ReadFile(m, "hooks/register.tsx")
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("register.tsx has no %q", want)
+		}
+	}
+}

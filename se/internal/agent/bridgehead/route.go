@@ -1,0 +1,116 @@
+package bridgehead
+
+import (
+	"encoding/json"
+	"strings"
+
+	"se/internal/agent/start"
+	"se/internal/agent/statusbar"
+	"se/internal/agent/typed"
+	sio "se/internal/io"
+)
+
+// The headers of a hook that carry the harness's variables (H5 and H10): the role and package of a session that
+// SE started, and the entry point of Claude Code. Claude Code's HTTP hooks fill them from allowedEnvVars; the
+// forwarder fills them from its environment.
+const (
+	RoleHeader       = "X-SE-Role"
+	PackageHeader    = "X-SE-Package"
+	EntrypointHeader = "X-SE-Entrypoint"
+)
+
+// headerVars maps each header to the variable it carries.
+func headerVars() map[string]string {
+	return map[string]string{RoleHeader: "SE_ROLE", PackageHeader: "SE_PACKAGE", EntrypointHeader: "CLAUDE_CODE_ENTRYPOINT"}
+}
+
+// filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
+// once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
+// session/events; the prompt events go to the typed commands (AB6).
+func filters() map[string]bool {
+	return map[string]bool{"PreToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
+		"UserPromptSubmit": true, "UserPromptExpansion": true}
+}
+
+// Caught says whether the filter table catches the hook event.
+func Caught(event string) bool { return filters()[event] }
+
+// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes and
+// the files port of the status band's feed (AB5; nil: no feed is written).
+type Place struct {
+	Hub   sio.Hub
+	Files start.Reader
+	Notes typed.Notes
+	Feed  statusbar.Files
+}
+
+// Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
+type Bridge struct {
+	Env map[string]string // the daemon's environment: the home folder and the harness's config folder
+	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
+	At func(cwd string) (Place, bool)
+}
+
+// pass gives the default answer: the call goes on.
+func pass() []byte { return []byte(`{}`) }
+
+// Route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
+// Only Claude Code's dialect is read today; another harness passes.
+func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
+	if harness != "claude" {
+		return pass()
+	}
+	var m struct {
+		Hook string `json:"hook_event_name"`
+		Cwd  string `json:"cwd"`
+	}
+	if json.Unmarshal(body, &m) != nil || !Caught(m.Hook) {
+		return pass()
+	}
+	p, ok := b.At(m.Cwd)
+	if !ok {
+		return pass()
+	}
+	env := map[string]string{}
+	for k, v := range b.Env {
+		env[k] = v
+	}
+	for hd, v := range headerVars() {
+		delete(env, v)
+		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
+			env[v] = s
+		}
+	}
+	code, out, errs := RunWith(body, env, p.Hub, p.Files, p.Notes, p.Feed)
+	return httpForm(m.Hook, code, out, errs)
+}
+
+// httpForm gives the HTTP answer of a command answer (exit code, standard output, standard error): a refusal (exit
+// 2) is a deny on PreToolUse and a block on any other event; JSON output stays; plain output is added context.
+func httpForm(event string, code int, out, errs string) []byte {
+	out, errs = strings.TrimSpace(out), strings.TrimSpace(errs)
+	var v any
+	switch {
+	case code == 2 && event == "PreToolUse":
+		v = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": event,
+			"permissionDecision": "deny", "permissionDecisionReason": errs}}
+	case code == 2:
+		v = map[string]any{"decision": "block", "reason": errs}
+	case out == "":
+		return pass()
+	case json.Valid([]byte(out)):
+		return []byte(out)
+	default:
+		v = map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": event, "additionalContext": out}}
+	}
+	return []byte(strings.TrimSpace(encode(v)))
+}
+
+// encode gives v as JSON with no HTML escapes.
+func encode(v any) string {
+	var b strings.Builder
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(v)
+	return b.String()
+}

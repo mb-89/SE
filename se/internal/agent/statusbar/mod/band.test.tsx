@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 const BAND = {
-  plugin: 'se-band',
+  plugin: 'se',
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
@@ -38,7 +38,7 @@ test('with no words file, the band shows ?? in every slot, on every surface', as
   }
 })
 
-test('the words the SessionStart hook wrote without se: the major version, the rest ??', async ($, on) => {
+test('a feed with the version only: the major version, the rest ??', async ($, on) => {
   await start($, on, '{ "version": "7.2.0", "counts": {} }')
   const ui = await $.ui.mount({ ...BAND, surface: 'mobile' })
   // Line 1 keeps every slot: five cells for SE<major><*>, a space, then the seven counts.
@@ -87,5 +87,14 @@ test('[+] opens the dashboard with the slash command for each count', async ($, 
   expect(await ui.find({ type: 'Text', text: '/se:status' })).toBeDefined()
   const band = await ui.find({ type: 'Box', key: 'se-band' })
   expect(JSON.stringify(band).split('"STATE"').length - 1).toBe(1)
+  await ui.unmount()
+})
+
+test('a newer SE is out (install/record update): * after the major version, and the dashboard says so', async ($, on) => {
+  await start($, on, '{ "v": 1, "version": "7.2.0", "update": true, "counts": {"Q": 0} }')
+  const ui = await $.ui.mount({ ...BAND, surface: 'vscode' })
+  expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7*  Q00 N?? S?? I?? W?? E?? C??')
+  await ui.press({ key: 'more' })
+  expect(await ui.find({ type: 'Text', text: 'SE 7.2.0, a newer SE is out' })).toBeDefined()
   await ui.unmount()
 })

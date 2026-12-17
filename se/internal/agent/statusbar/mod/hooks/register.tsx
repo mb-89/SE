@@ -2,16 +2,17 @@
 //   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                        [+]
 //   line 2  STATE <state text>
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
-// It reads .se/status.json, which .claude/se-status.sh writes at session start. With no file, it draws ?? in every
-// slot, so the band shows from session start. Nothing opens on hover; no badge; no row under the prompt.
+// It reads the feed .se/status.json, which SE's hook client writes at the session start and at each prompt, from
+// work/state and install/record (statusbar.Refresh). With no feed, it draws ?? in every slot, so the band shows from
+// the session start. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Status } from '../types'
 
 const FILE = '.se/status.json'
-const status = atom({ plugin: 'se-band', key: 'status' } as const, {} as Status)
-const isOpen = atom({ plugin: 'se-band', key: 'isOpen' } as const, false)
+const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
+const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
 // The same words as `se status <letter>` (kinds() in se/internal/cli/line.go).
@@ -31,13 +32,7 @@ const two = (v: unknown) =>
   typeof v === 'number' ? (v >= 99 ? '99' : String(Math.max(0, Math.floor(v))).padStart(2, '0')) : '??'
 const live = (v: unknown) => typeof v === 'number' && v > 0
 
-const parts = (v?: string) => (v ?? '').split('.').map(n => parseInt(n, 10) || 0)
-const newer = (s: Status) => {
-  if (!s.version || !s.newest) return false
-  const a = parts(s.newest), b = parts(s.version)
-  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
-  return false
-}
+const newer = (s: Status) => s.update === true
 const major = (s: Status) => (s.version && /^\d+/.test(s.version) ? s.version.split('.')[0] : '??')
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
 const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
@@ -92,7 +87,7 @@ export const register: Register = on => {
       </Box>
     )
     const version = s.version
-      ? `SE ${s.version}${s.newest ? `, newest ${s.newest}` : ''}`
+      ? `SE ${s.version}${newer(s) ? ', a newer SE is out' : ''}`
       : 'SE version not known'
 
     return (

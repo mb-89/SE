@@ -1,0 +1,164 @@
+// Package statusbar is SE's status band (AB5, DEC-U61). Its Go part renders the values work/state and
+// install/record into the feed .se/status.json. The band's mod draws the feed above the prompt; it ships as data in
+// SE's generated plugin (AB1.1), so it costs no model tokens and no process.
+package statusbar
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"math"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/io/releases"
+	"se/internal/msg"
+)
+
+// Instance is the element instance of the band in wiring.yaml.
+const Instance = "agent"
+
+// Owner is the element that writes the feed (files.Default).
+const Owner = "Agent binding"
+
+// File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
+const File = ".se/status.json"
+
+// The values the band reads.
+const (
+	StateName  = "work/state"
+	RecordName = "install/record"
+)
+
+// Letters gives the seven counts of the band, in their order (DEC-U17).
+func Letters() []string { return []string{"Q", "N", "S", "I", "W", "E", "C"} }
+
+// Feed is the content of File. A value that is not known is absent: the band shows ?? for it.
+type Feed struct {
+	V       int            `json:"v"`
+	Version string         `json:"version,omitempty"` // the full SE version
+	Update  bool           `json:"update,omitempty"`  // a newer SE is out: the band shows *
+	Counts  map[string]int `json:"counts"`            // the known counts, by letter
+	Step    string         `json:"step,omitempty"`    // the state text of line 2
+}
+
+// Files is the write part of the files port.
+type Files interface {
+	Write(p string, data []byte, by string) error
+}
+
+// Render gives the feed of the values work/state and install/record. A work/state of a newer major version is
+// refused (Q5); the feed then says so and shows no count.
+func Render(state, record sio.Value) (Feed, error) {
+	f := Feed{V: 1, Version: releases.This, Counts: map[string]int{}}
+	if record.Provided {
+		for _, m := range record.Messages {
+			if it, ok := m.(*msg.Item); ok {
+				if v, ok := it.Fields["version"].(string); ok && v != "" {
+					f.Version = v
+				}
+				f.Update, _ = it.Fields["update"].(bool)
+			}
+		}
+	}
+	var s *msg.State
+	for _, m := range state.Messages {
+		if st, ok := m.(*msg.State); ok {
+			s = st
+		}
+	}
+	if s == nil || !state.Provided {
+		return f, nil
+	}
+	if s.V > msg.Version("state") {
+		f.Step = "SE is older than the status: update se"
+		return f, &msg.Refusal{
+			Cause:       fmt.Sprintf("%s holds a state message of version %d; this SE reads version %d", StateName, s.V, msg.Version("state")),
+			Expectation: fmt.Sprintf("a state message of version %d", msg.Version("state")),
+			Remedy:      "update se, so that the status band reads the newer status",
+		}
+	}
+	if name, ok := s.Values["foreign"].(string); ok && name != "" {
+		f.Step = "foreign project " + name + ": SE keeps no state here"
+		return f, nil
+	}
+	for _, k := range Letters() {
+		if n, ok := count(s.Values[k]); ok {
+			f.Counts[k] = n
+		}
+	}
+	if step, ok := s.Values["step"]; ok {
+		f.Step = fmt.Sprint(step)
+	} else if it, ok := s.Values["iteration"]; ok {
+		f.Step = fmt.Sprint("iteration ", it)
+	}
+	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
+		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")
+	}
+	return f, nil
+}
+
+// Refresh reads work/state and install/record on h and writes the feed to fs. With no hub, or a value it cannot
+// read, the feed still holds SE's version, so the band shows from the session start; the error says what failed.
+func Refresh(h sio.Hub, fs Files) error {
+	var state, record sio.Value
+	var errs []error
+	if h == nil {
+		errs = append(errs, errors.New("no hub"))
+	} else if p, err := h.Port(Instance); err != nil {
+		errs = append(errs, err)
+	} else {
+		if state, err = p.Read(StateName); err != nil {
+			errs = append(errs, err)
+		}
+		if record, err = p.Read(RecordName); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	f, err := Render(state, record)
+	errs = append(errs, err)
+	b, _ := json.Marshal(f)
+	if err := fs.Write(File, b, Owner); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// count gives a count of work/state as a number; "?" or anything else is not known.
+func count(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, n >= 0
+	case int64:
+		return int(n), n >= 0
+	case float64:
+		return int(n), n >= 0 && n == math.Trunc(n)
+	}
+	return 0, false
+}
+
+// texts gives a list value as texts.
+func texts(v any) []string {
+	var out []string
+	switch l := v.(type) {
+	case []string:
+		out = l
+	case []any:
+		for _, x := range l {
+			out = append(out, fmt.Sprint(x))
+		}
+	}
+	return out
+}
+
+//go:embed mod/hooks mod/types
+var mod embed.FS
+
+// Mod gives the band's mod as it ships in the plugin: the hooks module and its types. The mod's own test
+// (mod/band.test.tsx) stays in the source; the door suite runs it.
+func Mod() fs.FS {
+	sub, _ := fs.Sub(mod, "mod")
+	return sub
+}

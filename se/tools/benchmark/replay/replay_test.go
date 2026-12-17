@@ -27,7 +27,7 @@ var at = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 // (ToolSearch) and toolu_3 (mcp__se__se_ping), among eleven other hook events.
 func events(t *testing.T) []byte {
 	t.Helper()
-	b, err := os.ReadFile("../../../internal/agent/hookclient/testdata/session.jsonl")
+	b, err := os.ReadFile("../../../internal/agent/bridgehead/testdata/session.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}

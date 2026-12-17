@@ -440,6 +440,9 @@ type IO struct {
 	CopyFiles Files
 	// Hub is the machine's hub (HUB1.2): each element instance opens its port on it. nil where the caller hands none.
 	Hub Hub
+	// Answers says whether something listens on a loopback port (the local door's port choice, AB1.5). nil: no
+	// port answers, as on a test machine.
+	Answers func(port int) bool
 }
 
 // Path gives a path as the call names it: a relative path is taken from the working folder Dir (C17, C29).

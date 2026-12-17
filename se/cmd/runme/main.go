@@ -10,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -62,5 +63,6 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
+		Answers:  localdoor.Answers,
 	}
 }
