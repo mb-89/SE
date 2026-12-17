@@ -29,14 +29,19 @@ func (p Process) Installed() (string, error) {
 
 func (Process) Pid() int { return os.Getpid() }
 
-// Stamp gives the size and the change time of this program's file, which a new install changes (HUB1.10); "" when
-// the file is gone or cannot be read.
+// Stamp gives the stamp of this program's file (StampOf).
 func (p Process) Stamp() string {
 	exe, err := p.Exe()
 	if err != nil {
 		return ""
 	}
-	fi, err := os.Stat(exe)
+	return StampOf(exe)
+}
+
+// StampOf gives the size and the change time of the file at path, which a new install changes (HUB1.10); "" when
+// the file is gone or cannot be read.
+func StampOf(path string) string {
+	fi, err := os.Stat(path)
 	if err != nil {
 		return ""
 	}

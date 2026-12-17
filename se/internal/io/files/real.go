@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -169,7 +170,7 @@ func (r Real) replace(full string, data []byte) error {
 		err = os.Chmod(f.Name(), fmode)
 	}
 	if err == nil {
-		err = os.Rename(f.Name(), full)
+		err = swap(f.Name(), full, os.Rename)
 	}
 	if err != nil {
 		_ = os.Remove(f.Name())
@@ -393,3 +394,26 @@ func (r Real) List(dir string) ([]string, error) {
 // Folder gives the folder dir of this machine as a read-only file system, for a reader that takes an fs.FS (such
 // as the benchmark's recording folder).
 func Folder(dir string) fs.FS { return os.DirFS(dir) }
+
+// asideMax is how many old files swap tries for a file in use: <name>.old, then .old1 to .old9.
+const asideMax = 10
+
+// swap renames tmp over full. Where full is in use and cannot be replaced, as a running program on Windows (HUB1.12),
+// it first moves full aside to the first of <name>.old, <name>.old1, ... that it can take, then renames tmp in. The
+// program that runs keeps its image under the old name; a later swap replaces that file once it no longer runs.
+func swap(tmp, full string, rename func(from, to string) error) error {
+	err := rename(tmp, full)
+	if err == nil || !errors.Is(err, fs.ErrPermission) {
+		return err
+	}
+	for i := range asideMax {
+		aside := full + ".old"
+		if i > 0 {
+			aside += strconv.Itoa(i)
+		}
+		if rename(full, aside) == nil {
+			return rename(tmp, full)
+		}
+	}
+	return err
+}
