@@ -290,7 +290,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 // report keeps and closes the findings the command met (C05); a failure is a warning.
 func report(x sio.IO, a cli.Answer) cli.Answer {
 	if err := checks.Apply(x, a.Findings); err != nil {
-		a = a.Warn("findings not kept ("+err.Error()+")", "repair or remove .se/findings.json, then run the command again")
+		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
 }

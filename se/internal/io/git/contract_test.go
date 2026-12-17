@@ -409,7 +409,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json"} {
+		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/results/a.json"} {
 			r.write(p, "x\n")
 		}
 		u, err := r.g.Untracked()
