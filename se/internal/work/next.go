@@ -20,6 +20,8 @@ type Answer struct {
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
+	// Foreign is the folder of a foreign project (no se.yaml, DEC-U13): SE keeps no state there (WQ1.7).
+	Foreign string
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -144,6 +146,9 @@ func cycle(steps []state.Step) []string {
 func (a Answer) Text() string {
 	var lines []string
 	switch {
+	case a.Foreign != "":
+		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
+			"remedy: add se.yaml at the top of the repository to make it an SE project")
 	case len(a.Broken) > 0:
 		for _, f := range a.Broken {
 			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
