@@ -102,7 +102,7 @@ func Shape(f Finding) (msg.Finding, error) {
 }
 
 // ShapeAll shapes old findings and keeps each id once: a second finding at the same place gets the part of a hash
-// of its cause. Closed findings are left out.
+// of its line, its cause and a counter. Closed findings are left out.
 func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	var out []msg.Finding
 	seen := map[string]bool{}
@@ -114,8 +114,8 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 		if err != nil {
 			return nil, err
 		}
-		if seen[s.ID] {
-			sum := sha256.Sum256([]byte(f.Cause))
+		for n := 0; seen[s.ID]; n++ { // the line and a counter keep two seconds with one cause apart (MS1.1)
+			sum := sha256.Sum256([]byte(fmt.Sprintf("%d\x00%d\x00%s", f.Line, n, f.Cause)))
 			s.ID = ID(s.Rule, s.Path, 0, hex.EncodeToString(sum[:4]))
 		}
 		seen[s.ID] = true

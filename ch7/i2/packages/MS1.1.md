@@ -82,6 +82,29 @@ shows SE's version. The counts and the project name still need a writer of `work
 - Live, after the install and with `se mcp` running: `se status` prints `SE, iteration 2: Q ? N ? S ? I ? W ? E ?
   C ?`; the feed holds `"step":"iteration 2; out of date: kickoff, 6.1, 6.2, 6.3, notes"`.
 
+### Live check on night 0fa14360 (the integrator's question)
+
+- **Outcome not reached.** In a real session, the plugin starts `se mcp`, which runs the Work module, so
+  `se status` names the project: `SE: Q ? N ? S ? I ? W ? E ? C ?`. With no `se mcp` (a plain shell, no session),
+  nothing writes `work/state`, and `se status` says "no element writes work/state yet". The integrator saw that
+  case.
+- **I, W, E, C are real once a check has run in the daemon's life.** With `se mcp` running, `se check --changed`
+  wrote `findings/checks`, and `se status` then printed `SE: Q ? N ? S ? I 0 W 1118 E 0 C 0` (1118 prose
+  warnings in the changed files). At the start of a session no check runs, and the values are in memory only
+  (DEC-U73), so a new daemon starts with `?` again.
+- **A bug stopped even that, now fixed.** `se check --changed` failed with "two findings have the id
+  doc-003@board-export/work.md#d26a0e34", and nothing was kept. `checks.ShapeAll` gave a second finding at one place
+  a part from the hash of its cause only. Two such second findings with one cause, on two lines, then got the same
+  id. The hash now covers the line and a counter (`se/internal/checks/finding.go`, test
+  `TestShapeAllKeepsEachIDOnce`, red first with the live id).
+- Who owns each missing count:
+  - Q: `work/packages` has no code. → mb-89/SE#2592 (WQ5.1 The person's queue)
+  - N: `notes/open`; the notes module is built but no program starts it. → mb-89/SE#2734 (AB5.6)
+  - S: `trace/current`; the trace is built but its input, the items index, does not run live. → mb-89/SE#2734 (AB5.6)
+  - I, W, E, C at the session start: no background check runs, and the values do not outlive the daemon.
+    → mb-89/SE#2530 (CK3.3 background runs)
+  - All need modules that the hub starts. → mb-89/SE#2678 (MOD1)
+
 ### What was built
 
 - `se.yaml` (two comment lines at first; WQ1.6 adds the project's name and iteration), `.gitignore` (`se.local.yaml`), `se/tests/project_test.go` (P1, P2).
