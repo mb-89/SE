@@ -2,6 +2,7 @@ package vc
 
 import (
 	"errors"
+	"io"
 	"path"
 	"slices"
 	"strconv"
@@ -23,21 +24,14 @@ const (
 	changePfx    = "CR-"
 )
 
-// Claims is what the records need of the hub's claims (DEC-U46): a resource is free at zero claims, and a claim
-// dies with its claimer. Claim answers false when another claimer holds the resource.
-type Claims interface {
-	Claim(resource string) (bool, error)
-	Release(resource string)
-}
-
-// Workspace is what each call gets: the project, its ports, the hub's claims and the owner the files are written as.
-// The package keeps none of it between calls (R1, DEC-U46: no state in a module).
+// Workspace is what each call gets: the project's ports and the owner the files are written as. The package keeps
+// none of it between calls (R1, DEC-U46: no state in a module); the process keeps the IDs it gave, in IDs (U4).
 type Workspace struct {
-	Project string // the project's name: it scopes the claims, record:<project>:<id>
-	Files   sio.Files
-	VCS     sio.VersionControl
-	Claims  Claims // nil: no hub; the number is not claimed
-	By      string // the owner of docs/decisions/ and docs/changes/: the caller
+	Files sio.Files
+	VCS   sio.VersionControl
+	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
+	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
+	By    string    // the owner of the files written: docs/decisions/, docs/changes/, se.yaml for a new prefix
 }
 
 // Option is one option of a decision; WhyNot says why a rejected option was not chosen.
@@ -87,7 +81,7 @@ type changeFile struct {
 	Closed   string `yaml:"closed,omitempty"`
 }
 
-// Decide records the decision d as the next D-<n> and commits it at once, alone (R2, R6). A decision with no title,
+// Decide records the decision d under a new ID D-<body> and commits it at once, alone (R2, R6). A decision with no title,
 // fewer than two options, no reason, or a choice that no option names is refused before anything is written (R8).
 func Decide(w Workspace, d Decision) (Recorded, error) {
 	d.Title, d.Choice, d.Reason = strings.TrimSpace(d.Title), strings.TrimSpace(d.Choice), strings.TrimSpace(d.Reason)
@@ -111,7 +105,7 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 	if d.Replaces != "" {
 		if _, err := w.Files.Read(recordPath(d.Replaces)); err != nil || !strings.HasPrefix(d.Replaces, decisionPfx) {
 			return Recorded{}, refuse("the decision replaces "+d.Replaces+", which is no decision of the project",
-				"replaces names an earlier decision", "name an existing D-<n>, or leave replaces out")
+				"replaces names an earlier decision", "name an existing decision D-<id>, or leave replaces out")
 		}
 	}
 	f := decisionFile{Template: "decision", Title: d.Title, Choice: d.Choice, Reason: d.Reason, By: d.By,
@@ -125,7 +119,7 @@ func Decide(w Workspace, d Decision) (Recorded, error) {
 	})
 }
 
-// Request records the late idea cr as the next CR-<n>, state open, and commits it at once, alone (R3, R6). The
+// Request records the late idea cr under a new ID CR-<body>, state open, and commits it at once, alone (R3, R6). The
 // current work goes on: no other file changes.
 func Request(w Workspace, cr ChangeRequest) (Recorded, error) {
 	title := strings.TrimSpace(cr.Title)
@@ -150,7 +144,7 @@ func Close(w Workspace, id, reason string) (Recorded, error) {
 			"a decision stays as it was decided, so its reason stays readable",
 			"record a new decision whose replaces names "+id)
 	case !strings.HasPrefix(id, changePfx):
-		return Recorded{}, refuse(id+" is no change request", "Close takes a CR-<n>", "name a change request")
+		return Recorded{}, refuse(id+" is no change request", "Close takes a CR-<id>", "name a change request")
 	case reason == "":
 		return Recorded{}, refuse("closing "+id+" gives no reason", "a closed change request keeps why it was dropped",
 			"say why the idea is dropped")
@@ -158,7 +152,7 @@ func Close(w Workspace, id, reason string) (Recorded, error) {
 	p := recordPath(id)
 	b, err := w.Files.Read(p)
 	if err != nil {
-		return Recorded{}, refuse("no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<n>",
+		return Recorded{}, refuse("no change request "+id+" ("+firstLine(err)+")", "Close takes an existing CR-<id>",
 			"name a change request of "+changesDir)
 	}
 	var f changeFile
@@ -192,61 +186,15 @@ func ReadDecision(w Workspace, id string) (Decision, error) {
 	return d, nil
 }
 
-// record takes the next free number of the prefix, claims it on the hub, writes and commits the record that build
-// gives for the id, and releases the claim (R5).
+// record takes a new ID of the prefix from the ID service (VC2.5, DEC-U85), then writes and commits the record that
+// build gives for the id.
 func record(w Workspace, prefix string, build func(id string) (head any, body, message string)) (Recorded, error) {
-	n, err := highest(w, prefix)
+	ids, err := Take(w, strings.TrimSuffix(prefix, "-"), 1, "")
 	if err != nil {
 		return Recorded{}, err
 	}
-	var id string
-	for tries := 0; id == ""; tries++ {
-		n++
-		cand := prefix + strconv.Itoa(n)
-		if w.Claims == nil {
-			id = cand
-			break
-		}
-		res := "record:" + w.Project + ":" + cand
-		ok, err := w.Claims.Claim(res)
-		if err != nil {
-			return Recorded{}, refuse("the number "+cand+" cannot be claimed on the hub: "+firstLine(err),
-				"a record claims its number before it is written", "start the hub, then record again")
-		}
-		if ok {
-			id = cand
-			defer w.Claims.Release(res)
-		} else if tries > 1000 {
-			return Recorded{}, refuse("no free number after "+cand, "a record finds a free number",
-				"release the hub's record claims, then record again")
-		}
-	}
-	head, body, message := build(id)
-	return commitRecord(w, id, head, body, message)
-}
-
-// highest gives the highest number of the prefix among the records in the working tree and at HEAD.
-func highest(w Workspace, prefix string) (int, error) {
-	dir := path.Dir(recordPath(prefix + "0"))
-	names, err := w.Files.List(dir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return 0, refuse(dir+" cannot be listed: "+firstLine(err), "the records are files of "+dir, "check the folder")
-	}
-	if at, err := w.VCS.Files("HEAD"); err == nil { // a repository with no commit has none at HEAD
-		for _, p := range at {
-			if path.Dir(p) == dir {
-				names = append(names, path.Base(p))
-			}
-		}
-	}
-	top := 0
-	for _, name := range names {
-		num, ok := strings.CutPrefix(strings.TrimSuffix(path.Base(name), ".md"), prefix)
-		if k, err := strconv.Atoi(num); ok && err == nil && strings.HasSuffix(name, ".md") && k > top {
-			top = k
-		}
-	}
-	return top, nil
+	head, body, message := build(ids[0])
+	return commitRecord(w, ids[0], head, body, message)
 }
 
 // commitRecord writes the record and commits its path alone, with the trailer SE-Record (R6). Off a work branch the
