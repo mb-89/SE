@@ -7105,7 +7105,7 @@
  },
  {
   "id": "CT.checks.clock/minute.1",
-  "source": "ch6/i2/contracts/contracts.cue",
+  "source": "se/internal/msg/contracts.cue",
   "text": "checks clock/minute: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
   "serves": [
    "Q11.b"
@@ -7129,7 +7129,7 @@
  },
  {
   "id": "CT.checks.clock/minute.2",
-  "source": "ch6/i2/contracts/contracts.cue",
+  "source": "se/internal/msg/contracts.cue",
   "text": "checks clock/minute: Reads example \"09:12\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
@@ -7153,7 +7153,7 @@
  },
  {
   "id": "CT.checks.clock/minute.3",
-  "source": "ch6/i2/contracts/contracts.cue",
+  "source": "se/internal/msg/contracts.cue",
   "text": "checks clock/minute: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
   "serves": [
    "Q11.b"
