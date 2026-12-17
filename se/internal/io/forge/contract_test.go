@@ -38,6 +38,7 @@ type hub struct {
 var (
 	oneIssue  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)$`)
 	allIssues = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues$`)
+	oneLabel  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)/labels/(.+)$`)
 )
 
 func newHub(t *testing.T, f *issues.Fake) *hub {
@@ -90,6 +91,17 @@ func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out any
+	if m := oneLabel.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodDelete {
+		n, _ := strconv.Atoi(m[2])
+		if err := h.fake.RemoveLabel(m[1], n, m[3]); err != nil {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"Label does not exist"}`))
+			return
+		}
+		h.count()
+		_, _ = w.Write([]byte(`[]`))
+		return
+	}
 	if m := oneIssue.FindStringSubmatch(r.URL.Path); m != nil {
 		n, _ := strconv.Atoi(m[2])
 		if n < 1 || n > len(h.fake.All(m[1])) {
@@ -220,7 +232,7 @@ func TestWriteOnce(t *testing.T) {
 		if _, err := o.Read(repo, 12); err != nil {
 			t.Fatal(err)
 		}
-		i, err := o.Write(repo, 12, "plan of WP-12, with its field report")
+		i, err := o.Write(repo, 12, "plan of WP-12, with its field report", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,7 +240,7 @@ func TestWriteOnce(t *testing.T) {
 			t.Fatalf("answer %q, host %q", i.Body, f.Now(repo, 12).Body)
 		}
 		f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "the person's edit" })
-		_, err = o.Write(repo, 12, "the worker's second write")
+		_, err = o.Write(repo, 12, "the worker's second write", "")
 		var c *issues.Changed
 		if !errors.As(err, &c) || c.Ref != repo+"#12" {
 			t.Fatalf("want Changed for %s#12, got %v", repo, err)
@@ -247,7 +259,7 @@ func TestWriteOnceIgnoresLabels(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.Edit(repo, 12, func(i *issues.Issue) { i.Labels = append(i.Labels, "se:build") })
-		if _, err := o.Write(repo, 12, "new body"); err != nil {
+		if _, err := o.Write(repo, 12, "new body", ""); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -257,7 +269,7 @@ func TestWriteOnceIgnoresLabels(t *testing.T) {
 func TestWriteWithNoReadBefore(t *testing.T) {
 	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
 		o := &issues.Once{Host: host}
-		if _, err := o.Write(repo, 12, "field report of WP-12"); err != nil {
+		if _, err := o.Write(repo, 12, "field report of WP-12", ""); err != nil {
 			t.Fatal(err)
 		}
 		if f.Now(repo, 12).Body != "field report of WP-12" {
@@ -270,17 +282,56 @@ func TestWriteWithNoReadBefore(t *testing.T) {
 func TestWriteRefusesALongBody(t *testing.T) {
 	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
 		o := &issues.Once{Host: host}
-		if _, err := o.Write(repo, 12, strings.Repeat("ä", issues.Limit)); err != nil {
+		if _, err := o.Write(repo, 12, strings.Repeat("ä", issues.Limit), ""); err != nil {
 			t.Fatal(err)
 		}
 		n := len(f.Writes())
-		_, err := o.Write(repo, 12, strings.Repeat("a", issues.Limit+1))
+		_, err := o.Write(repo, 12, strings.Repeat("a", issues.Limit+1), "")
 		var long *issues.TooLong
 		if !errors.As(err, &long) || long.Chars != issues.Limit+1 {
 			t.Fatalf("want TooLong with %d, got %v", issues.Limit+1, err)
 		}
 		if len(f.Writes()) != n {
 			t.Fatalf("a refused write wrote: %v", f.Writes()[n:])
+		}
+	})
+}
+
+// H11 (MSG1.6 D5): RemoveLabel removes one label and keeps the others.
+func TestRemoveLabel(t *testing.T) {
+	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
+		if err := host.RemoveLabel(repo, 12, "se:iter-2"); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(f.Now(repo, 12).Labels, ","); got != "se:package" {
+			t.Fatalf("labels %q", got)
+		}
+	})
+}
+
+// H12 (MSG1.6 D4): a write that names the hash it read is refused when the body changed, also through a new Once
+// (a hub restart keeps no hash); with the hash of the body on the forge it writes.
+func TestWriteWithHashAfterRestart(t *testing.T) {
+	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
+		read, err := (&issues.Once{Host: host}).Read(repo, 12)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "the person's edit" })
+		restarted := &issues.Once{Host: host}
+		_, err = restarted.Write(repo, 12, "field report", issues.Hash(read.Body))
+		var c *issues.Changed
+		if !errors.As(err, &c) {
+			t.Fatalf("want Changed, got %v", err)
+		}
+		if f.Now(repo, 12).Body != "the person's edit" {
+			t.Fatalf("a refused write wrote: %q", f.Now(repo, 12).Body)
+		}
+		if _, err := (&issues.Once{Host: host}).Write(repo, 12, "field report", issues.Hash("the person's edit")); err != nil {
+			t.Fatal(err)
+		}
+		if f.Now(repo, 12).Body != "field report" {
+			t.Fatalf("body %q", f.Now(repo, 12).Body)
 		}
 	})
 }

@@ -140,6 +140,8 @@ wires:
   pages.backlog: work/backlog
   work.plan-bless: plan/bless
   pages.plan-bless: plan/bless
+  work.publish: plan/publish
+  agent.publish: plan/publish
   work.unbacklog: work/unbacklog
   pages.unbacklog: work/unbacklog
   process.verdict: gate/verdict

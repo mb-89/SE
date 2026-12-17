@@ -2,6 +2,7 @@ package issues
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -40,8 +41,10 @@ func (o *Once) Read(repo string, number int) (Issue, error) {
 }
 
 // Write replaces the body of the issue, once; see Once. A body above Limit characters is refused before any call.
-// Only the body is compared: a label or a comment of another writer does not block the write.
-func (o *Once) Write(repo string, number int, body string) (Issue, error) {
+// Only the body is compared: a label or a comment of another writer does not block the write. hash is the hash of
+// the body the caller read (MSG1.6 D4); it holds across a restart, which empties Once. With hash "", the hash of
+// the last read through this Once counts, if there is one.
+func (o *Once) Write(repo string, number int, body, hash string) (Issue, error) {
 	if n := chars(body); n > Limit {
 		return Issue{}, &TooLong{Chars: n}
 	}
@@ -49,10 +52,12 @@ func (o *Once) Write(repo string, number int, body string) (Issue, error) {
 	if err != nil {
 		return Issue{}, err
 	}
-	o.mu.Lock()
-	last, read := o.seen[now.Ref()]
-	o.mu.Unlock()
-	if read && last != Hash(now.Body) {
+	if hash == "" {
+		o.mu.Lock()
+		hash = o.seen[now.Ref()]
+		o.mu.Unlock()
+	}
+	if hash != "" && hash != Hash(now.Body) {
 		return Issue{}, &Changed{Ref: now.Ref()}
 	}
 	i, err := o.Host.Update(repo, number, Change{Body: body})
@@ -60,6 +65,55 @@ func (o *Once) Write(repo string, number int, body string) (Issue, error) {
 		return Issue{}, err
 	}
 	o.keep(i)
+	return i, nil
+}
+
+// Label removes the labels remove the issue has and adds the labels add it lacks (MSG1.6 D3, D5). It gives the
+// issue after the change. A body change does not block it.
+func (o *Once) Label(repo string, number int, add, remove []string) (Issue, error) {
+	i, err := o.Host.Get(repo, number)
+	if err != nil {
+		return Issue{}, err
+	}
+	var kept []string
+	for _, l := range i.Labels {
+		if !slices.Contains(remove, l) {
+			kept = append(kept, l)
+			continue
+		}
+		if err := o.Host.RemoveLabel(repo, number, l); err != nil {
+			return Issue{}, err
+		}
+	}
+	var added []string
+	for _, l := range add {
+		if !slices.Contains(kept, l) && !slices.Contains(added, l) {
+			added = append(added, l)
+		}
+	}
+	if len(added) > 0 {
+		if err := o.Host.AddLabels(repo, number, added); err != nil {
+			return Issue{}, err
+		}
+	}
+	i.Labels = append(kept, added...)
+	return i, nil
+}
+
+// Comment adds a comment to the issue and gives the issue after it (MSG1.6 D6). A comment above Limit characters
+// is refused before any call. A body change does not block it.
+func (o *Once) Comment(repo string, number int, body string) (Issue, error) {
+	if n := chars(body); n > Limit {
+		return Issue{}, &TooLong{Chars: n}
+	}
+	i, err := o.Host.Get(repo, number)
+	if err != nil {
+		return Issue{}, err
+	}
+	if err := o.Host.Comment(repo, number, body); err != nil {
+		return Issue{}, err
+	}
+	i.Comments++
 	return i, nil
 }
 
