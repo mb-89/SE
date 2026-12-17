@@ -73,3 +73,72 @@ In memory: fake hub, fake notes store, fake forge, PC1's check with made-up priv
 
 1. **Who runs `Check` at hand-in** is the gate of WQ4.2 (`se push`). If that gate is built first, it calls
    `Check`; else the check runs with the other checks on the changed files.
+
+## Red
+
+Run on a stub with the same API that did nothing. Each line is the first failure of the test.
+
+- `TestEveryNoteAccountedFor`: `report_test.go:49: the findings []; want one learn.report-incomplete naming n-5`
+- `TestLearningsInFormat`: `report_test.go:67: a learning with no owner gives []; want one naming owner`
+- `TestNoReportForEmptySession`: `report_test.go:93: Draft with no notes gives a report; want none`
+- `TestPrivateTermNeverLeaves`: `report_test.go:193: fakehub: the scripted call 1, items/put, did not happen`
+- `TestIssueGetsReportOnce`: `report_test.go:207: fakehub: the scripted call 1, items/put, did not happen`
+- `TestNoForgeFileAlone`: `report_test.go:244: fakehub: the scripted call 1, items/put, did not happen`
+- `TestReportedNotesDeleted`: `report_test.go:262: File of a report that misses a note: [], <nil>; want one finding`
+- `TestNoArtifactsStillDeletesLocal`: `report_test.go:292: fakehub: the scripted call 1, items/put, did not happen`
+
+## Design output
+
+Bottom line: built as designed. The outcome is reached for the report itself: SE drafts it, checks that every note
+has an entry, scrubs it and files it. The call at the end of a worker comes with LN1.4.
+
+### For the person
+
+- What SE does: for a done worker, SE drafts `docs/findings/field-report-<package>.md` with one empty entry per
+  open note. The agent fills each entry.
+- An entry is a learning (wrong, fix, owner, place, state done or proposed) or a closed note (disposition and
+  reason). SE refuses a report with a missing note, an empty field or a wrong state.
+- A report that passes is scrubbed by the private check, written, added to the package issue once, and its notes
+  are deleted.
+- A session with no notes writes nothing and calls nothing.
+- No choice was taken beyond the blessed design input.
+
+### What was built, where
+
+- `se/internal/learn/notes/report.go`: `Draft`, `Check` (rule `learn.report-incomplete`), `Report.Render` and
+  `Parse` (the file the agent fills), `Reporter.File` (private check, `items/put`, `host/issues`, delete), and
+  `Learn.Close` (removes notes from `notes/open`).
+- `se/internal/learn/notes/report_test.go`: L-T1 to L-T7, and one test for a session with no artifact tools.
+
+### How it differs from the design input
+
+- The file format: front matter `{package, notes}`, then one section `## <note id>` with one `key: value` line
+  per field. The draft holds no note text: a raw note never goes into a file. The agent reads the text with
+  `notes/list`.
+- On the issue, the report is the last section under `## Field report`. A second run replaces that section; an
+  equal body is not written (L-T5).
+- PC1 is a Go library, not a door: `Reporter` calls `private.List.Check` with kind `field-report` before it
+  writes.
+- Issue number 0 means no forge (L-T6). The caller (LN1.4) gives the number.
+- A refusal "no artifacts here" from `notes/artifact` does not stop the local delete. Any other refusal stops
+  the report before `notes/open` changes.
+- The contract case of `items/put` is covered by the scripted call in L-T4 to L-T7 (path, template, fields).
+
+### Findings for later packages
+
+- LN1.4: call `Draft` from `notes/collect` with a package, and `Reporter.File` when the agent hands the report
+  in. The person's change at LN1.4's bless replaces the disposition "open point": `Dispositions()` and the
+  `OpenPoint` skip in `close` change there.
+- WQ4.2 (`se push`): run `Check` on the field report at hand-in (Open 1 of the design input still holds).
+- PS2.6 or ST1.6: the template `finding` must allow the fields `package` and `notes`.
+
+### Open
+
+1. **Who runs `Check` at hand-in** is the gate of WQ4.2 (`se push`). If that gate is built first, it calls
+   `Check`; else the check runs with the other checks on the changed files.
+
+### Time
+
+- **Work:** 35 minutes: tests, code, this write-up.
+- **Overhead:** 25 minutes: reading the brief, records, contracts, fake hub and the private check; the full checks.
+- **Lost:** 6 minutes: one test panicked on an empty slice in the red run; a package-level variable failed the global state test.
