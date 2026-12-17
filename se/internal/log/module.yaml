@@ -11,3 +11,6 @@ ports:
   append: {port: answer log answer, name: log/append}
   read: {port: answer request log, name: log/read}
   notes-local: {port: answer note note, name: notes/local}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/log]

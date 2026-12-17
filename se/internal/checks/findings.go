@@ -17,10 +17,10 @@ import (
 )
 
 // owner is the element of the checks in the old element list (files.Default, settings).
-const owner = "checks"
+const owner = ModuleName
 
 // Instance is the element instance of the checks in the wiring: the one writer of findings/checks.
-const Instance = "checks"
+const Instance = ModuleName
 
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).

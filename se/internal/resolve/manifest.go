@@ -56,7 +56,9 @@ type Manifest struct {
 	Ports   map[string]Port    `yaml:"ports,omitempty" json:"ports,omitempty"`
 	// What the module stores and where it leads (MOD1.5): its owned paths, and for a door its outside things.
 	Owns []Own `yaml:"owns,omitempty" json:"owns,omitempty"`
-	Door *Door `yaml:"door,omitempty" json:"door,omitempty"`
+	// Code are the package folders of the module, from se/ (MOD1.8): the scan checks that they open only its port.
+	Code []string `yaml:"code,omitempty" json:"code,omitempty"`
+	Door *Door    `yaml:"door,omitempty" json:"door,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file

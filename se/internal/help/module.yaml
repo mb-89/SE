@@ -26,3 +26,6 @@ ports:
   settings: {port: in settings, name: settings/effective}
   ask: {port: answer request answer, name: help/ask}
   query: {port: call request item, name: items/query}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/help]

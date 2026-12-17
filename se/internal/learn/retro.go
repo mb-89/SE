@@ -242,7 +242,7 @@ func measures(x sio.IO, since time.Time) []retro.StepMeasure {
 	if x.Hub == nil {
 		return nil
 	}
-	p, err := x.Hub.Port("learn")
+	p, err := x.Hub.Port(ModuleName)
 	if err != nil {
 		return nil
 	}

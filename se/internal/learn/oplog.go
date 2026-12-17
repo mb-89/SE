@@ -19,7 +19,7 @@ const (
 	opLogPath   = ".se/op.log"
 	opLogFormat = "op-log/1"
 	formatLine  = "# format: "
-	owner       = "learn"
+	owner       = ModuleName
 )
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape.
@@ -59,7 +59,7 @@ const unwrittenRule = "se-003"
 
 // gapSource and gapOperation name a gap line: the log was not written before it (C06 error 1).
 const (
-	gapSource    = "learn"
+	gapSource    = ModuleName
 	gapOperation = "op-log gap"
 )
 

@@ -49,3 +49,6 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: "registry/", format: component/1}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/cli]

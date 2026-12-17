@@ -180,3 +180,6 @@ owns:
   - {path: ".se/results/", format: results/1, local: true}
   - {path: "cliff.toml"}
   - {path: "modules.yaml", format: modules/1}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/checks, internal/release, internal/testsel]

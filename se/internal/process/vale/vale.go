@@ -19,6 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process"
 )
 
 // Module and Version name the Vale that SE uses: `go install Module@Version` builds it, with no C compiler
@@ -41,7 +42,7 @@ const (
 )
 
 // by is the element that writes the run's files (in the temp folder, which no element owns).
-const by = "checks"
+const by = process.ModuleName
 
 // Port is what the check needs of the hub: it reads settings/effective and calls programs/run.
 type Port interface {
