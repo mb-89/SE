@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // state gives a work/state with the step, the out-of-date steps and Q.

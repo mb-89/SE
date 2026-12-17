@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
 	"testing"

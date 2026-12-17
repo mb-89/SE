@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of CK5.1 as the instance checks: release/start refuses a newer ask; the reader of

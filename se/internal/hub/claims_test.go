@@ -138,7 +138,7 @@ func TestClaimsFake(t *testing.T) {
 
 func TestClaimsStatic(t *testing.T) {
 	claimsSuite(t, func(t *testing.T) claimsMachine {
-		r := NewStatic()
+		r := NewStatic(clock.Real{})
 		return claimsMachine{dial: func(*testing.T, string) Conn { return r.Conn() }}
 	})
 }
@@ -202,7 +202,7 @@ func TestRealClientFollowsARestartedHub(t *testing.T) {
 	mustClaim(t, c, "module:log:1.2.0", 1)
 	first, _ := r.Standing()
 	restartReal(t, x)
-	other, _, err := Start(Real{Dir: r.Dir, Exe: r.Exe, Env: r.Env}, x.c, "ws-two") // a new hub on a new port
+	other, _, err := Start(Real{Dir: r.Dir, Exe: r.Exe, Env: r.Env, Doors: r.Doors}, x.c, "ws-two") // a new hub on a new port
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,6 @@
 package module
 
 import (
-	"os"
 	"strings"
 	"time"
 
@@ -11,15 +10,17 @@ import (
 	"se/internal/io/osdoor"
 )
 
-// Main is the main of a real module program: Run on the real machine. It gives the exit code.
+// Main is the main of a real module program: Run on the real machine, whose environment and process id come
+// through the OS door (AT1.5). It gives the exit code.
 func Main(names []string, handle Handler) int {
+	p := osdoor.Real{}
 	env := map[string]string{}
-	for _, kv := range os.Environ() {
+	for _, kv := range p.Environ() {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			env[k] = v
 		}
 	}
-	return Run(Sys{Env: env, TryLock: osdoor.Real{}.TryLock, Dial: dial, Pid: os.Getpid()}, names, handle)
+	return Run(Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}, names, handle)
 }
 
 // dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are

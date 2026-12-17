@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of LN1.2 (design input S-1 to S-9 and the caller side of notes/artifact). Learn runs with the shared

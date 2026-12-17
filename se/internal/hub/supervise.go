@@ -73,9 +73,7 @@ func ModuleAccount(module, version string) string {
 }
 
 // Proc is a started module process.
-type Proc interface {
-	Kill()
-}
+type Proc = sio.Proc
 
 // Procs is the port that starts module programs (S17): os/exec in the door, goroutines in the fake.
 type Procs interface {

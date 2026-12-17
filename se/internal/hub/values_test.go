@@ -249,7 +249,7 @@ func TestValuesFake(t *testing.T) {
 
 func TestValuesStatic(t *testing.T) {
 	valueSuite(t, func(t *testing.T) machine {
-		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic()}
+		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic(clock.Real{})}
 	})
 }
 

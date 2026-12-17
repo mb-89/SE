@@ -1,7 +1,7 @@
 package checks
 
 import (
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"

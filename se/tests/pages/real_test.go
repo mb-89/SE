@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"se/internal/io/files"
 	"strings"
 	"testing"
 	"time"
@@ -118,7 +119,11 @@ func TestRealFramePage(t *testing.T) {
 	if _, err := exec.LookPath("obs-html"); err != nil || style == "" {
 		t.Fatal("obs-html and SE_OBS_STYLE are needed, as for PG1.1's real suite (se/internal/pages/frame/real_test.go)")
 	}
-	f := frame.Real(style)
+	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
+		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
+		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},
+		Style:    style,
+	}
 	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	f.Temp = t.TempDir()
 	out := filepath.Join(t.TempDir(), "page.html")

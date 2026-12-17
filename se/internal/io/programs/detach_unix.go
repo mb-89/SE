@@ -1,6 +1,6 @@
 //go:build !windows
 
-package hub
+package programs
 
 import (
 	"os/exec"
@@ -17,11 +17,8 @@ func detached(run *exec.Cmd) *exec.Cmd {
 	return run
 }
 
-// modesHold says whether file modes guard the hub's files on this system.
-const modesHold = true
-
-// leadsSession says whether the process pid leads a process group and a session of its own (the door suite).
-func leadsSession(pid int) (bool, error) {
+// LeadsSession says whether the process pid leads a process group and a session of its own (the door suite).
+func LeadsSession(pid int) (bool, error) {
 	group, err := syscall.Getpgid(pid)
 	if err != nil {
 		return false, err

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 const host = "acme/app"

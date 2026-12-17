@@ -50,7 +50,7 @@ func TestElementSuitesHubOff(t *testing.T) {
 	var pkgs []string
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		f := strings.Fields(line)
-		if len(f) > 1 && f[0] != "se/internal/hub/fakehub" && slices.Contains(f[1:], "se/internal/hub/fakehub") {
+		if len(f) > 1 && f[0] != "se/internal/testkit/fakehub" && slices.Contains(f[1:], "se/internal/testkit/fakehub") {
 			pkgs = append(pkgs, f[0])
 		}
 	}

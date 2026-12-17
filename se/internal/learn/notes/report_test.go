@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/private"
+	"se/internal/testkit/fakehub"
 )
 
 // The notes of a worker in the report tests: the ids and sessions only, as notes/open holds them.

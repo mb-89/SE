@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The element tests of CK5.1 (ch7/i2/packages/CK5.1.md, M-1 to M-7). Each runs in memory: the Git fake, the

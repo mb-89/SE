@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"se/internal/io/files"
+	"se/internal/io/programs"
 	"strings"
 	"sync"
 	"testing"
@@ -39,7 +41,11 @@ func realPage(t *testing.T) string {
 	if style == "" {
 		t.Fatal("SE_OBS_STYLE is not set; see the frame's real suite")
 	}
-	f := frame.Real(style)
+	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
+		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
+		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},
+		Style:    style,
+	}
 	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	f.Temp = t.TempDir()
 	out := filepath.Join(t.TempDir(), "WP-12.html")

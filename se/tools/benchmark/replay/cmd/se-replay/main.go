@@ -11,6 +11,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/logfile"
 	"se/internal/io/osdoor"
@@ -30,7 +31,7 @@ func main() {
 	} else {
 		fmt.Fprintln(os.Stderr, "warning: the replay's log line stays in memory: "+err.Error())
 	}
-	os.Exit(replay.Command(os.DirFS(os.Args[1]), o, os.Stdout, os.Stderr))
+	os.Exit(replay.Command(files.Folder(os.Args[1]), o, os.Stdout, os.Stderr))
 }
 
 // store gives the log store of the project around the working folder (LOG1 D1).

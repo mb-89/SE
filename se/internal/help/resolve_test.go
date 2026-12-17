@@ -7,9 +7,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/templates"
+	"se/internal/testkit/fakehub"
 )
 
 // setting is one effective setting as ST1.1 writes it.

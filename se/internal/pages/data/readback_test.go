@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
+	"se/internal/testkit/fakehub"
 )
 
 // returned is a snapshot that came back with two comments and a reply, saved by obs-html into its island.

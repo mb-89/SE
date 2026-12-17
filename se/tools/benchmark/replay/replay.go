@@ -308,7 +308,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := hub.OpenStatic(hub.NewStatic(), o.BusClock, "replay", c, hub.Options{Wait: hookclient.Wait})
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), o.BusClock, "replay", c, hub.Options{Wait: hookclient.Wait})
 	if err != nil {
 		return nil, err
 	}

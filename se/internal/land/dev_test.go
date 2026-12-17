@@ -1,7 +1,7 @@
 package land
 
 import (
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"

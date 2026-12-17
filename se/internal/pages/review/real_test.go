@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/pages/frame"
 )
 
@@ -29,10 +31,13 @@ func realFrame(t *testing.T) frame.Frame {
 	if style == "" {
 		t.Fatal("SE_OBS_STYLE is not set; remedy: check out obs-html-style-generic as the frame's real suite says")
 	}
-	f := frame.Real(style)
-	f.Clock = clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	f.Temp = t.TempDir()
-	return f
+	return frame.Frame{ // the doors as a main builds them (AT1.5 B9)
+		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
+		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},
+		Clock:    clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
+		Style:    style,
+		Temp:     t.TempDir(),
+	}
 }
 
 // queuePage has the chapters and the row the fixtures name.
