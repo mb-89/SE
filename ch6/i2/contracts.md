@@ -35,7 +35,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
 - step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.
 - answer: `lines` holds a list, one line per entry (se help gate).
-- Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, iteration, step); item.fields of the manifests and the install record.
+- Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
 - items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.

@@ -19,8 +19,8 @@ nor the band shows one, even when a `work/state` still carries it. In this repos
 ## For the person
 
 - Done as you decided. `project.name` stays.
-- One point for the chapter 6 owner: `contracts.cue` still allows `iteration?` in `work/state`, and its example
-  "se status" holds `iteration: 2`. I may not change it; the code ignores the field (finding 1).
+- The contract follows (the integrator authorized it for this field, DEC-U75): `contracts.cue` has no `iteration?`
+  in `work/state`, its example "se status" and the fixture `state/se-status.yaml` have no `iteration`.
 
 ## Interfaces
 
@@ -53,8 +53,10 @@ No new way in or out. Removed: the setting `project.iteration` (work manifest), 
 
 ### Findings
 
-1. `contracts.cue` keeps `iteration?: int` in `work/state` and `iteration: 2` in its example "se status" (and the
-   fixture `state/se-status.yaml`). → new card: Remove iteration from the work/state contract
+1. Done in this card after the integrator's word: `contracts.cue` (field, example, shape text), `contracts.md`,
+   the copy `se/internal/msg/contracts.cue` (types generated again, no change), and the fixture. The `values` of
+   `work/state` stay an open struct, so a writer could still add an unknown key. → no issue: closing it is a
+   wider contract change that no card asks for.
 2. The plan tools (`se plan publish`, `se/internal/issues/`) still use "iteration" for the cut folders `ch6/i<n>/`.
    That is the plan's folder, not SE's status. → no issue: outside the card.
 

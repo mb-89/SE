@@ -62,7 +62,7 @@ func TestContractWritesSeStatus(t *testing.T) {
 	s := write(t, h, Writer{States: func() (States, error) { return states, nil }, Project: "brake-test-rig"})
 	got := values(t, s)
 	for k, want := range map[string]any{"Q": 3.0, "N": 2.0, "S": 4.0, "I": 2.0, "W": 1.0, "E": 0.0, "C": 0.0,
-		"project": "brake-test-rig", "step": "3.2"} { // the example's iteration 2 is gone (WQ1.8): SE names no iteration
+		"project": "brake-test-rig", "step": "3.2"} {
 		if got[k] != want {
 			t.Errorf("values.%s = %v, want %v", k, got[k], want)
 		}
