@@ -9,9 +9,9 @@ import (
 
 // checker records the check runs of the element; with hold, each run waits until release.
 type checker struct {
-	mu   sync.Mutex
-	runs [][]string
-	at   []int
+	mu      sync.Mutex
+	runs    [][]string
+	at      []int
 	now     func() int
 	hold    chan struct{}
 	started chan struct{} // with hold: one signal per run, once it is recorded

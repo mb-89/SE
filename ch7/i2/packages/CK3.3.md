@@ -220,10 +220,11 @@ tested on the fake hub. No process starts elements yet; HUB1.4 starts it.
 ### Findings for later packages
 
 - HUB1.4: start `testsel.NewBackground(x).Start(port, report)` on the `checks` port of each workspace, and send the
-  reported findings to `findings/checks`.
+  reported findings to `findings/checks`. → no issue: the rework's `checks` daemon part does this.
 - `contracts63.py` gives the error "outside thing 'git-host' has 2 owning I/O modules: ['work', 'vc']" on the base
-  too. It also needs `cue` v0.13.2, which this container did not have.
+  too. It also needs `cue` v0.13.2, which this container did not have. → mb-89/SE#2767 (MSG1.9; cue is v0.18.1 now)
 - `ReadMode` checks the range of `tests.quiet` itself. The settings resolver has no range for an int parameter.
+  → mb-89/SE#2656 (ST1.8 gives int ranges)
 
 ### Time
 
