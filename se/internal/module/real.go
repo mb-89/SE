@@ -1,0 +1,64 @@
+package module
+
+import (
+	"os"
+	"strings"
+	"time"
+
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/micro"
+
+	"se/internal/io/osdoor"
+)
+
+// Main is the main of a real module program: Run on the real machine. It gives the exit code.
+func Main(names []string, handle Handler) int {
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return Run(Sys{Env: env, TryLock: osdoor.Real{}.TryLock, Dial: dial, Pid: os.Getpid()}, names, handle)
+}
+
+// dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are
+// the endpoints of one micro service (S9).
+func dial(url, token, service, version string) (Endpoints, error) {
+	closed := make(chan struct{})
+	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second),
+		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))
+	if err != nil {
+		return nil, err
+	}
+	srv, err := micro.AddService(nc, micro.Config{Name: service, Version: version})
+	if err != nil {
+		nc.Close()
+		return nil, err
+	}
+	return &natsEnds{nc: nc, srv: srv, closed: closed}, nil
+}
+
+// natsEnds is Endpoints over a NATS connection and its micro service.
+type natsEnds struct {
+	nc     *nats.Conn
+	srv    micro.Service
+	closed chan struct{}
+}
+
+func (e *natsEnds) Add(name, subject string, fn func(subject string, data []byte) []byte) error {
+	return e.srv.AddEndpoint(name, micro.HandlerFunc(func(r micro.Request) {
+		if b := fn(r.Subject(), r.Data()); b != nil {
+			_ = r.Respond(b)
+		}
+	}), micro.WithEndpointSubject(subject))
+}
+
+func (e *natsEnds) Publish(subject string, data []byte) error {
+	if err := e.nc.Publish(subject, data); err != nil {
+		return err
+	}
+	return e.nc.Flush()
+}
+
+func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
