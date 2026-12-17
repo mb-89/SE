@@ -89,7 +89,7 @@ All functions were stubs that returned `not implemented` (`Start`, `Join`, `Dir`
 A mutation check after green: with the hub's token check off (an unknown token joins a common account), the card's
 test fails on both machines with `unknown token: joined`.
 
-## Output
+## Design output
 
 **Built.** `se/internal/hub/`:
 

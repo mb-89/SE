@@ -71,7 +71,7 @@ Before the report, the night branch brought `statedir` (IT1.1), which took the s
 The merge conflicted in `logfile.go`. The notes door moved onto `statedir` (N2). D7 became S7 in the `statedir`
 suite; it was written after the build, so it has no red of its own.
 
-## Output
+## Design output
 
 **Built.**
 

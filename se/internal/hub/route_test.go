@@ -22,9 +22,9 @@ func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*B
 	var b *Bus
 	var err error
 	if x.static != nil {
-		b, err = OpenStatic(x.static, x.c, "ws-one", Embedded(), o)
+		b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
 	} else {
-		b, err = Open(x.m, x.c, "ws-one", Embedded(), o)
+		b, err = Open(x.m, x.c, "ws-one", embedded(t), o)
 	}
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -250,7 +250,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := v.Messages[0].Stamped()
+		s := msg.StampOf(v.Messages[0])
 		at, perr := time.Parse(time.RFC3339Nano, s.At)
 		if s.Source != "work" || perr != nil || at.Sub(x.c.Now()).Abs() > 5*time.Second || !strings.HasSuffix(s.At, "Z") {
 			t.Errorf("the stamp: %+v (%v), clock %v", s, perr, x.c.Now())
@@ -262,7 +262,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if st := v.Messages[0].(*msg.Settings); st.Origin != "session" || st.At == "" {
+		if st := v.Messages[0].(*msg.Settings); st.Source != "session" || st.At == "" {
 			t.Errorf("a settings message keeps its origin in source and gets a time: %#v", st)
 		}
 	})
@@ -277,7 +277,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatal(err)
 		}
 		defer stop()
-		line := &msg.Log{Stamp: msg.Stamp{At: "2020-01-02T03:04:05.006Z", Source: "guard"}, Session: "s-41",
+		line := &msg.Log{At: "2020-01-02T03:04:05.006Z", Source: "guard", Session: "s-41",
 			Kind: "operation", Text: "push dev"}
 		stopRead, err := portOf(t, b, "log").Answer("log/read", func(msg.Message) ([]msg.Message, error) {
 			l := *line
@@ -291,10 +291,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil || len(a) != 2 {
 			t.Fatalf("log/read: %v %v", a, err)
 		}
-		if s := a[0].Stamped(); s.At != line.At || s.Source != "guard" {
+		if s := msg.StampOf(a[0]); s.At != line.At || s.Source != "guard" {
 			t.Errorf("a log line in an answer: %+v; want its own time and source", s)
 		}
-		if s := a[1].Stamped(); s.At == "" || s.Source != "log" {
+		if s := msg.StampOf(a[1]); s.At == "" || s.Source != "log" {
 			t.Errorf("a log line with no time in an answer: %+v; want the hub's stamp", s)
 		}
 		forged := *line
@@ -410,8 +410,8 @@ func TestWorkspace(t *testing.T) {
 }
 
 func TestEmbeddedContractsEqual(t *testing.T) {
-	e := Embedded()
-	for name, got := range map[string][]byte{"contracts.json": e.Names, "ports.yaml": e.Ports, "wiring.yaml": e.Wiring} {
+	e := embedded(t)
+	for name, got := range map[string][]byte{"ports.yaml": e.Ports, "wiring.yaml": e.Wiring} {
 		want, err := os.ReadFile(filepath.Join("..", "..", "..", "ch6", "i2", "contracts", name))
 		if err != nil {
 			t.Fatal(err)
@@ -424,7 +424,7 @@ func TestEmbeddedContractsEqual(t *testing.T) {
 
 func TestOpenRefusesBadWiring(t *testing.T) {
 	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	c := Embedded()
+	c := embedded(t)
 	c.Wiring = []byte(strings.Replace(string(c.Wiring), "  process.guard: guard/check\n", "", 1))
 	_, err := Open(f, f.clock, "ws-one", c, Options{})
 	var w *msg.WiringRefused
@@ -443,7 +443,7 @@ func TestLazyHub(t *testing.T) {
 	l := NewLazy(func() (*Bus, error) {
 		opens++
 		var err error
-		bus, err = Open(f, f.clock, "ws-one", Embedded(), Options{})
+		bus, err = Open(f, f.clock, "ws-one", embedded(t), Options{})
 		return bus, err
 	})
 	if opens != 0 || f.Spawns() != 0 {
@@ -473,7 +473,7 @@ func TestLazyHub(t *testing.T) {
 func TestOpenSE(t *testing.T) {
 	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	starter, err := OpenSE(f, f.clock, nil, top, Embedded(), Options{})
+	starter, err := OpenSE(f, f.clock, nil, top, embedded(t), Options{})
 	if err != nil {
 		t.Fatalf("OpenSE of se: %v", err)
 	}
@@ -486,7 +486,7 @@ func TestOpenSE(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{TokenEnv: token, WorkspaceEnv: Workspace(top)}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", Embedded(), Options{})
+	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
 	if err != nil {
 		t.Fatalf("OpenSE of a child: %v", err)
 	}
@@ -500,9 +500,9 @@ func TestOpenSE(t *testing.T) {
 	if v, err := portOf(t, child, "agent").Read("work/state"); err != nil || !v.Provided {
 		t.Errorf("the child reads the starter's value: %+v %v", v, err)
 	}
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, Embedded(), Options{})
+	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, embedded(t), Options{})
 	refusal(t, err, WorkspaceEnv)
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, Embedded(), Options{})
+	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, embedded(t), Options{})
 	refusal(t, err, TokenEnv)
 }
 
@@ -510,7 +510,7 @@ func TestOpenSE(t *testing.T) {
 func TestBusChildEnv(t *testing.T) {
 	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 	top := "/home/p/brake-rig"
-	b, err := Open(f, f.clock, Workspace(top), Embedded(), Options{})
+	b, err := Open(f, f.clock, Workspace(top), embedded(t), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestBusChildEnv(t *testing.T) {
 	if env[TokenEnv] == "" || env[WorkspaceEnv] != Workspace(top) || len(env) != 2 {
 		t.Fatalf("the starter's child env: %v", env)
 	}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", Embedded(), Options{})
+	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,7 +527,7 @@ func TestBusChildEnv(t *testing.T) {
 	if got := child.ChildEnv(); got[TokenEnv] != env[TokenEnv] || got[WorkspaceEnv] != env[WorkspaceEnv] {
 		t.Errorf("a child passes on %v; want %v", got, env)
 	}
-	l := NewLazy(func() (*Bus, error) { return Open(f, f.clock, Workspace(top), Embedded(), Options{}) })
+	l := NewLazy(func() (*Bus, error) { return Open(f, f.clock, Workspace(top), embedded(t), Options{}) })
 	defer l.Close()
 	if got := l.ChildEnv(); got != nil {
 		t.Errorf("a lazy hub before its first port: %v", got)
@@ -537,5 +537,32 @@ func TestBusChildEnv(t *testing.T) {
 	}
 	if got := l.ChildEnv(); got[TokenEnv] != env[TokenEnv] {
 		t.Errorf("a lazy hub after its first port: %v", got)
+	}
+}
+
+// K-8 (MSG1.4): the bus checks each message it receives with the contracts: an answer and an ask that break a
+// rule of their type are refused, with the rule's ID.
+func TestReceiverRefusesABadMessage(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.clock, kill: f.Kill} }, Options{})
+	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+		return []msg.Message{&msg.Verdict{Allow: false, Cause: "", Expectation: "e", Remedy: "r"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	_, err = portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID != "msg.rule.text" || !strings.Contains(r.Cause, `"cause"`) {
+		t.Errorf("an answer with an empty cause: %v", err)
+	}
+	raw, err := b.Raw("guard/check", []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"","args":[],"paths":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "msg.rule.text") ||
+		!strings.Contains(string(raw), `\"tool\"`) {
+		t.Errorf("an ask with an empty tool: %s", raw)
 	}
 }

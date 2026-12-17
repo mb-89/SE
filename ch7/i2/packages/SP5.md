@@ -84,7 +84,7 @@ The tests ran first against stubs (`Read` and `Render` return "not built"). Fail
 - `TestBrowserCopiesCarryAllChanges`: `island_test.go:119: saved-in-place.html: open testdata/browser/saved-in-place.html: no such file or directory` (no browser run yet)
 - `TestRefusesWhatFromCoreRefuses` passed against the stub, because the stub refuses every page. It is not red for its own reason; `TestReadsAllChanges` guards it, because a reader that refuses all fails there.
 
-## Output
+## Design output
 
 The note is `ch5/i2/spikes/pages/README.md`. The code is the Go module `pagespike` beside it, with no code in `se/`
 (D8). `go test ./...` there gives six tests, all green. The last test reads the two copies the browser saved.

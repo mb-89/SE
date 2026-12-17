@@ -1,8 +1,6 @@
 package data
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -138,29 +136,4 @@ func TestUnknownPageIsRefused(t *testing.T) {
 	w := newWorld(t)
 	_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "nosuch")
 	refusal(t, err, "nosuch")
-}
-
-// D8: the file server answers its one file with the token, and 404 to anything else.
-func TestFileServerServesOneFile(t *testing.T) {
-	h := FileServer("cockpit", "k1", func() ([]byte, error) { return []byte(cockpitHTML), nil })
-	for _, c := range []struct {
-		method, target string
-		code           int
-	}{
-		{"GET", "/cockpit.html?se-page=k1", 200},
-		{"GET", "/cockpit.html", 404},
-		{"GET", "/cockpit.html?se-page=k2", 404},
-		{"GET", "/other.html?se-page=k1", 404},
-		{"POST", "/cockpit.html?se-page=k1", 404},
-	} {
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(c.method, c.target, nil))
-		if rec.Code != c.code {
-			t.Errorf("%s %s: %d; want %d", c.method, c.target, rec.Code, c.code)
-		}
-		if c.code == 200 && (rec.Body.String() != cockpitHTML || rec.Header().Get("Content-Type") != "text/html; charset=utf-8") {
-			t.Errorf("%s %s: %q %q; want the file as HTML", c.method, c.target, rec.Header(), rec.Body)
-		}
-	}
-	_ = http.StatusOK
 }

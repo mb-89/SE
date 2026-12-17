@@ -31,7 +31,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json", ".se/results/t.json"} {
+	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
 	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {

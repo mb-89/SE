@@ -37,9 +37,9 @@ func TestLauncherErrorsHaveIDs(t *testing.T) {
 		"tool-not-built": func(r *rig) string { return "nothing" },
 		"tool-no-go": func(r *rig) string {
 			r.programs.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "go: not found"} })
-			return "undo"
+			return "demo"
 		},
-		"tool-build-failed": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "undo" },
+		"tool-build-failed": func(r *rig) string { r.broken = "main.go:3: syntax error"; return "demo" },
 	}
 	for id, set := range cases {
 		r := newRig(t)

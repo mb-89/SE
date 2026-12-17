@@ -157,6 +157,12 @@ listener (TL2.1).
 
 - None.
 
+### Port to night
+
+- Night removed `se tool undo` (DEC-U83). E-1 now runs `se tool call-listener start`, and E-3 builds the tool `demo`.
+- Night already had `id?` in `#Refusal` and `Refusal.ID` in the generated Go types (MSG1.4). The port keeps
+  night's `contracts.cue` and drops `types.go` and the `contracts.json` copy.
+
 ### Time
 
 - **Work:** 35 minutes (second design input, tests, code, output).

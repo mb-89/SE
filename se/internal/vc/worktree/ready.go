@@ -3,7 +3,6 @@ package worktree
 import (
 	_ "embed"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -118,7 +117,7 @@ func Check(o CheckOptions) ([]msg.Finding, error) {
 		return nil, port("the files of "+o.Branch, err)
 	}
 	f.Hooks.Tracked = slices.ContainsFunc(tracked, func(p string) bool { return strings.HasPrefix(p, ".githooks/") })
-	f.Hooks.Own, f.Hooks.None = filepath.Join(o.Dir, ".githooks"), os.DevNull
+	f.Hooks.Own, f.Hooks.None = filepath.Join(o.Dir, ".githooks"), devNull
 	for _, s := range deps(tracked) {
 		program, args, extra := ask(s.marker)
 		dir := filepath.Join(o.Dir, filepath.FromSlash(s.folder))
@@ -162,12 +161,8 @@ func findings(f facts) ([]msg.Finding, error) {
 	}
 	var out []msg.Finding
 	for _, g := range got {
-		m := msg.Finding{Stamp: msg.Stamp{Type: "finding", V: msg.Version("finding")}, ID: g.ID, Rule: g.Rule,
+		m := msg.Finding{Type: "finding", V: msg.Version("finding"), ID: g.ID, Rule: g.Rule,
 			Severity: g.Severity, Path: g.Path, Cause: g.Cause, Expectation: g.Expectation, Remedy: g.Remedy, Link: g.Link}
-		if err := m.Check(); err != nil {
-			return nil, refusal("worktree.check.rules", "a finding of the readiness check breaks its type: "+err.Error(),
-				"each finding as #Finding in contracts.cue defines it", "fix se/internal/vc/worktree/ready.cue")
-		}
 		out = append(out, m)
 	}
 	return out, nil

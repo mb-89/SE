@@ -118,7 +118,7 @@ no error, and `Folder` gave "". Each test failed as below.
 - W-8 `TestFolderOutsideRepository`: `Folder ""; want "/home/dev/.local/state/se/project/worktrees/work-one"`.
 - D-2 (`SE_REAL=1`): `ready in ""; want ""`.
 
-## Output
+## Design output
 
 Outcome: A worker gets a clean, ready workspace in one step, or a clear stop that says what to fix.
 

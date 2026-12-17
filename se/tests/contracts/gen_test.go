@@ -157,7 +157,7 @@ const claimOne = `package settings
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
+	"se/internal/testkit/fakehub"
 )
 
 // TestRead reads.
@@ -254,7 +254,7 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if f := ImportFaults(ok, elems); len(f) != 0 {
 		t.Errorf("stand-ins only: %v", f)
 	}
-	badSrc := strings.Replace(claimOne, `"se/internal/hub/fakehub"`, `"se/internal/hub/fakehub"
+	badSrc := strings.Replace(claimOne, `"se/internal/testkit/fakehub"`, `"se/internal/hub/fakehub"
 	"se/internal/items"
 	"se/internal/hub"`, 1)
 	bad := claims(t, map[string]string{"se/internal/settings/read_test.go": badSrc})

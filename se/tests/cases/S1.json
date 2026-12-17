@@ -616,7 +616,7 @@
     "kickoff"
    ],
    "files": {
-    ".se/findings.json": "se-009"
+    "{hub}/findings/checks": "se-009"
    }
   },
   "status": "ready",
@@ -727,7 +727,7 @@
     "kickoff"
    ],
    "files_not_contains": {
-    ".se/findings.json": "se-009"
+    "{hub}/findings/checks": "se-009"
    }
   },
   "status": "ready",

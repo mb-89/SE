@@ -160,7 +160,7 @@ Stage 2, the frame built, the program list not yet changed:
 - T12: `the page lacks Cockpit`. obs-html packs the chapters, so the text is not in the bytes. T12 now reads each
   chapter with `obs-html --print-chapter`.
 
-## Output
+## Design output
 
 **Built.**
 

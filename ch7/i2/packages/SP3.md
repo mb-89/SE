@@ -89,7 +89,7 @@ one line naming the operation taken back, or "not a repository, nothing done". O
 
 The suite of `se/` stays green and unchanged.
 
-## Output
+## Design output
 
 Bottom line: the claim failed as stated and held with a repair step. The note recommends keeping only Git. The
 note is `ch5/i2/spikes/jj/note.md`.

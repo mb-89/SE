@@ -1,0 +1,30 @@
+# items/changed, given by checks/verdict example "the merged tree of WP-12": a plan and two requirements whose links
+# all name an item.
+- type: item
+  v: 1
+  path: docs/plan.md
+  template: plan/1
+  hash: 9b1e44
+  fields:
+    id: plan
+    title: Plan
+  body: "WP-12 builds [[F12]] and [[F13]]."
+- type: item
+  v: 1
+  path: docs/requirements/F12.md
+  template: requirement/1
+  hash: 3f2a9c
+  fields:
+    id: F12
+    title: Cold start
+  body: "The rig starts within 30 s at -20 °C."
+- type: item
+  v: 1
+  path: docs/requirements/F13.md
+  template: requirement/1
+  hash: 7c40d1
+  fields:
+    id: F13
+    title: Warm start
+    links: [F12]
+  body: "The rig starts within 5 s after a cold start."

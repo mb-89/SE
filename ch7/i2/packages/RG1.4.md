@@ -67,7 +67,7 @@ The tests ran first against stubs: `Correct` gave the word with no correction, `
 
 Mutation check after green: with no near readings (only the letter case), T1, T4 and T5 fail (12 failure lines).
 
-## Output
+## Design output
 
 **Built.**
 

@@ -3,6 +3,7 @@ package runner
 import (
 	"errors"
 	"fmt"
+	"se/internal/testkit/fakehub"
 	"strings"
 	"testing"
 	"time"
@@ -34,8 +35,8 @@ func world(files map[string]string) *State {
 // and log/append with no log element.
 func noResponder(t *testing.T) error {
 	t.Helper()
-	b, err := hub.OpenStatic(hub.NewStatic(), clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), "ws-at11",
-		hub.Embedded(), hub.Options{})
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), "ws-at11",
+		fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatalf("OpenStatic: %v", err)
 	}

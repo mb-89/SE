@@ -456,7 +456,7 @@ func cueFindings(errs []cueerrors.Error) []msg.Finding {
 
 // finding gives a finding in the Q5 shape.
 func finding(rule, p string, line int, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{Stamp: msg.Stamp{Type: "finding", V: msg.Version("finding")},
+	return msg.Finding{Type: "finding", V: msg.Version("finding"),
 		ID: fmt.Sprintf("%s@%s#%d", rule, p, line), Rule: rule, Severity: "error", Path: p, Line: line,
 		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }

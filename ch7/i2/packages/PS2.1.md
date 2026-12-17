@@ -126,7 +126,7 @@ Run against a stub `derive.go` with the API and empty bodies (`go test ./interna
 - T-10 `TestBadParentNamed`: `unknown parent: []`, `cycle: []`, `child of a bad parent: []`.
 - T-11 `TestEmbeddedDefaultLoads`: `template Item not in the set []`.
 
-## Output
+## Design output
 
 Outcome: A template builds on another template, so a change in the parent reaches all its children. **Reached.** A
 child names its parent with `@extends(Parent)`; a change in `#Item` changes the merged value and the version of

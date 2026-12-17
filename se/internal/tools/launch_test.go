@@ -19,7 +19,7 @@ import (
 
 const copyDir = "/opt/se"
 
-// rig is SE's copy in memory: the source of the tools undo and call-listener, a fake go and the fake Programs door.
+// rig is SE's copy in memory: the source of the tools demo and call-listener, a fake go and the fake Programs door.
 type rig struct {
 	l        Launcher
 	files    *files.Fake
@@ -35,7 +35,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{version: "go1.24.7"}
 	r.files = files.NewFake(files.Rules{Owners: files.Owners{Cache: Owner}})
-	for _, name := range []string{"undo", "call-listener"} {
+	for _, name := range []string{"demo", "call-listener"} {
 		for p, b := range map[string]string{"go.mod": "module " + name + "\n\ngo 1.24\n",
 			"main.go": "package main\n\nfunc main() {}\n", "sub/x.go": "package sub\n"} {
 			if err := r.files.Seed("tools/"+name+"/"+p, []byte(b)); err != nil {
@@ -46,7 +46,7 @@ func newRig(t *testing.T) *rig {
 	r.programs = programs.NewFake()
 	r.programs.Tools = copyDir + "/.build/tools"
 	r.programs.TeachProgram("go", r.goProgram)
-	for _, name := range []string{"undo", "call-listener"} {
+	for _, name := range []string{"demo", "call-listener"} {
 		r.programs.TeachTool(name, func(args []string, _ string) sio.Result {
 			return sio.Result{Exit: r.exit, Stdout: name + ":" + strings.Join(args, "|")}
 		})
@@ -101,17 +101,17 @@ func (r *rig) cached() []string {
 	return out
 }
 
-const buildLine = "se tool: building undo (first call after a change)\n"
+const buildLine = "se tool: building demo (first call after a change)\n"
 
 // T1 (F62.c, the card's test): the first call builds the tool and runs it; the second runs it with no build.
 func TestFirstCallBuildsSecondDoesNot(t *testing.T) {
 	r := newRig(t)
-	code, out, errs, err := r.launch(t, "undo")
-	if b, n := r.counts(); err != nil || code != 0 || out != "undo:" || errs != buildLine || b != 1 || n != 1 {
+	code, out, errs, err := r.launch(t, "demo")
+	if b, n := r.counts(); err != nil || code != 0 || out != "demo:" || errs != buildLine || b != 1 || n != 1 {
 		t.Fatalf("first call: %d %q %q %v; %d builds, %d runs; want the build line, 1 build, 1 run", code, out, errs, err, b, n)
 	}
-	code, out, errs, err = r.launch(t, "undo")
-	if b, n := r.counts(); err != nil || code != 0 || out != "undo:" || errs != "" || b != 1 || n != 2 {
+	code, out, errs, err = r.launch(t, "demo")
+	if b, n := r.counts(); err != nil || code != 0 || out != "demo:" || errs != "" || b != 1 || n != 2 {
 		t.Fatalf("second call: %d %q %q %v; %d builds, %d runs; want no build line, no build, 1 more run", code, out, errs, err, b, n)
 	}
 	if r.programs.ToolLines[0] != r.programs.ToolLines[1] || r.builds[0] != strings.Fields(r.programs.ToolLines[0])[0] {
@@ -122,12 +122,12 @@ func TestFirstCallBuildsSecondDoesNot(t *testing.T) {
 // T2: a changed file of the tool's source builds once more; the call after that builds nothing.
 func TestChangedSourceRebuildsOnce(t *testing.T) {
 	r := newRig(t)
-	if _, _, _, err := r.launch(t, "undo"); err != nil {
+	if _, _, _, err := r.launch(t, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	_ = r.files.Seed("tools/undo/sub/x.go", []byte("package sub\n\nconst X = 1\n"))
+	_ = r.files.Seed("tools/demo/sub/x.go", []byte("package sub\n\nconst X = 1\n"))
 	for i, want := range []int{2, 2} {
-		_, _, errs, err := r.launch(t, "undo")
+		_, _, errs, err := r.launch(t, "demo")
 		if b, _ := r.counts(); err != nil || b != want || (i == 0) != (errs == buildLine) {
 			t.Fatalf("call %d after the change: %q %v, %d builds; want %d", i+1, errs, err, b, want)
 		}
@@ -136,8 +136,8 @@ func TestChangedSourceRebuildsOnce(t *testing.T) {
 		t.Errorf("the changed source built to the same place %q", r.builds[0])
 	}
 	_ = r.files.Seed("tools/call-listener/main.go", []byte("package main\n\nfunc main() { println() }\n"))
-	if _, _, _, err := r.launch(t, "undo"); err != nil || len(r.builds) != 2 {
-		t.Errorf("a change of another tool rebuilt undo: %v, %d builds", err, len(r.builds))
+	if _, _, _, err := r.launch(t, "demo"); err != nil || len(r.builds) != 2 {
+		t.Errorf("a change of another tool rebuilt demo: %v, %d builds", err, len(r.builds))
 	}
 }
 
@@ -168,7 +168,7 @@ func refusal(t *testing.T, err error) *msg.Refusal {
 func TestNoGoRefused(t *testing.T) {
 	r := newRig(t)
 	r.programs.Missing("go")
-	code, _, _, err := r.launch(t, "undo")
+	code, _, _, err := r.launch(t, "demo")
 	if f := refusal(t, err); !strings.Contains(f.Remedy, "RUNME setup install") || !strings.Contains(f.Cause, "Go") {
 		t.Errorf("refusal %+v; want Go named and the remedy RUNME setup install", f)
 	}
@@ -187,7 +187,7 @@ func TestBuildErrorRefused(t *testing.T) {
 	}
 	r.broken = strings.Join(lines, "\n") + "\n"
 	for call := 1; call <= 2; call++ {
-		_, _, errs, err := r.launch(t, "undo")
+		_, _, errs, err := r.launch(t, "demo")
 		f := refusal(t, err)
 		text := f.Cause + "\n" + f.Expectation + "\n" + f.Remedy
 		if !strings.Contains(text, "error 1") || !strings.Contains(text, "error 5") || strings.Contains(text, "error 6") {
@@ -199,7 +199,7 @@ func TestBuildErrorRefused(t *testing.T) {
 		}
 	}
 	r.broken = ""
-	if code, _, _, err := r.launch(t, "undo"); err != nil || code != 0 || len(r.programs.ToolLines) != 1 {
+	if code, _, _, err := r.launch(t, "demo"); err != nil || code != 0 || len(r.programs.ToolLines) != 1 {
 		t.Errorf("after the fix: %d %v; want the tool built and run", code, err)
 	}
 }
@@ -256,7 +256,7 @@ func TestTwoCallsBuildOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = r.l.Launch("undo", nil, nil, nil, nil)
+			_, errs[i] = r.l.Launch("demo", nil, nil, nil, nil)
 		}()
 	}
 	wg.Wait()
@@ -268,11 +268,11 @@ func TestTwoCallsBuildOnce(t *testing.T) {
 // T9 (L4): the program is under <copy>/.build/tools/<name>/<key>/, and the key changes with the Go version.
 func TestCacheInsideInstallation(t *testing.T) {
 	r := newRig(t)
-	if _, _, _, err := r.launch(t, "undo"); err != nil {
+	if _, _, _, err := r.launch(t, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	r.version = "go1.25.1"
-	if _, _, _, err := r.launch(t, "undo"); err != nil {
+	if _, _, _, err := r.launch(t, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.builds) != 2 || r.builds[0] == r.builds[1] {
@@ -280,8 +280,8 @@ func TestCacheInsideInstallation(t *testing.T) {
 	}
 	for _, b := range r.builds {
 		dir, file := path.Split(b)
-		if !strings.HasPrefix(dir, copyDir+"/.build/tools/undo/") || file != "undo" || strings.Count(dir, "/") != 7 {
-			t.Errorf("built to %q; want %s/.build/tools/undo/<key>/undo", b, copyDir)
+		if !strings.HasPrefix(dir, copyDir+"/.build/tools/demo/") || file != "demo" || strings.Count(dir, "/") != 7 {
+			t.Errorf("built to %q; want %s/.build/tools/demo/<key>/demo", b, copyDir)
 		}
 	}
 }
@@ -299,11 +299,11 @@ func TestCopyOfProgram(t *testing.T) {
 // the reference machine.
 func TestLaunchCost(t *testing.T) {
 	r := newRig(t)
-	if _, _, _, err := r.launch(t, "undo"); err != nil {
+	if _, _, _, err := r.launch(t, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	cost.AtMost(t, "second call", 5*time.Millisecond, func() {
-		if _, err := r.l.Launch("undo", nil, nil, nil, nil); err != nil {
+		if _, err := r.l.Launch("demo", nil, nil, nil, nil); err != nil {
 			panic(err)
 		}
 	})

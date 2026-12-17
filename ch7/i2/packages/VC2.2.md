@@ -157,7 +157,7 @@ because the stub found no checkpoint and gave no words:
   refs/tags/v9.9.9:…]` and `contract_test.go:485: a branch the remote lacks: <nil>, want ErrNotFound`.
 - R-9 and R-10 were written with the change to `Resume`; they were not seen red.
 
-## Output
+## Design output
 
 Outcome: A new session, on any machine, starts where the work stopped, without you explaining it again.
 Reached for the report: `vc.Resume` names the last checkpoint, what follows it and a newer checkpoint on the
