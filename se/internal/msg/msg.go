@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -89,7 +90,7 @@ func NameOf(m Message) string {
 	return ""
 }
 
-// Fields gives each JSON field of the type of m and whether it is optional (omitempty). A field of an
+// Fields gives each JSON field of the type of m and whether it is optional (omitempty or omitzero). A field of an
 // embedded struct is shadowed by a field of the same name further out, as in encoding/json.
 func Fields(m Message) map[string]bool {
 	out := map[string]bool{}
@@ -104,7 +105,7 @@ func Fields(m Message) map[string]bool {
 			if _, seen := out[tag[0]]; seen && !outer {
 				continue
 			}
-			out[tag[0]] = len(tag) > 1 && tag[1] == "omitempty"
+			out[tag[0]] = optional(f.Tag.Get("json"))
 		}
 		for i := 0; i < t.NumField(); i++ {
 			if f := t.Field(i); f.Anonymous {
@@ -241,13 +242,13 @@ func body(data []byte, name string, m Message) error {
 	return nil
 }
 
-// fillRequired sets each nil slice or map of v that is not optional (no omitempty) to an empty one, so that it
+// fillRequired sets each nil slice or map of v that is not optional (no omitempty or omitzero) to an empty one, so that it
 // encodes as [] or {} and not as null.
 func fillRequired(v reflect.Value) {
 	t := v.Type()
 	for i := 0; i < t.NumField(); i++ {
 		f, fv := t.Field(i), v.Field(i)
-		if strings.Contains(f.Tag.Get("json"), "omitempty") {
+		if optional(f.Tag.Get("json")) {
 			continue
 		}
 		switch fv.Kind() {
@@ -273,4 +274,11 @@ func (r *Refusal) Error() string {
 		s += " See " + r.Link + "."
 	}
 	return s
+}
+
+// optional says whether a json tag marks its field optional: omitempty, or omitzero, which the generator of CUE v0.18
+// writes (MSG1.7).
+func optional(tag string) bool {
+	opts := strings.Split(tag, ",")[1:]
+	return slices.Contains(opts, "omitempty") || slices.Contains(opts, "omitzero")
 }

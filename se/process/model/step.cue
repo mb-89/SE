@@ -30,13 +30,13 @@ package model
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({
 	suppliers: [string, ...string]
-	inputs: [string, ...string]
-	process: [string, ...string]
-	outputs: [string, ...string]
+	inputs:    [string, ...string]
+	process:   [string, ...string]
+	outputs:   [string, ...string]
 	customers: [string, ...string]
-	enablers: [string, ...string]
-	why: [string, ...string]
-	skip?: [string, ...string]
+	enablers:  [string, ...string]
+	why:       [string, ...string]
+	skip?:     [string, ...string]
 })
 
 // #Step is a step with no parameters: a use sets its fields itself.
@@ -51,4 +51,9 @@ uses: [string]: #StepDef
 // Each input names a use, or is a path (it holds a "/"). An unknown input is an undefined field of _useIDs, reported at
 // its use (PS1.3 C9).
 _useIDs: close({for id, _ in uses {(id): true}})
-uses: [ID=string]: _inputs: {for i in uses[ID].inputs if !(i =~ "/") {(i): _useIDs[i]}}
+uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
+	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
+	// if the value is a closed struct, or closes a nested struct at a path which
+	// the enclosing struct also declares.
+	(i): _useIDs[i]...
+}}

@@ -7,10 +7,10 @@ uses: [=~"^4\\."]: tags: "chapter-4": true
 uses: {
 	"4.0": #Kickoff & {with: chapter: 4}
 	"4.1": #Step & {
-		name: "Function structure"
+		name:   "Function structure"
 		inputs: ["4.0", "2.2", "2.3", "3.2", "3.3", "3.4"]
-		owns: ["ch4/function-structure/"]
-		tags: {"function-structure": true}
+		owns:   ["ch4/function-structure/"]
+		tags:   {"function-structure": true}
 		model: {
 			suppliers: [
 				"Chapter 3: requirements",
@@ -58,10 +58,10 @@ uses: {
 		}
 	}
 	"4.2": #Step & {
-		name: "Decision criteria"
+		name:   "Decision criteria"
 		inputs: ["4.0", "1.1", "1.5", "1.6", "3.2", "3.3", "3.4"]
-		owns: ["ch4/decision-criteria/"]
-		tags: {"decision-model": true, prioritization: true}
+		owns:   ["ch4/decision-criteria/"]
+		tags:   {"decision-model": true, prioritization: true}
 		model: {
 			suppliers: [
 				"Chapter 1: goal system, value propositions",
@@ -104,10 +104,10 @@ uses: {
 		}
 	}
 	"4.3": #Step & {
-		name: "Option search"
+		name:   "Option search"
 		inputs: ["4.1", "4.2"]
-		owns: ["ch4/option-search/"]
-		tags: {"option-finders": true}
+		owns:   ["ch4/option-search/"]
+		tags:   {"option-finders": true}
 		model: {
 			suppliers: [
 				"4.1: clusters and typed flows",
@@ -163,10 +163,10 @@ uses: {
 		}
 	}
 	"4.4": #Step & {
-		name: "Morphological box"
+		name:   "Morphological box"
 		inputs: ["4.1", "4.3", "3.2", "3.3"]
-		owns: ["ch4/morphological-box/"]
-		tags: {"morphological-box": true}
+		owns:   ["ch4/morphological-box/"]
+		tags:   {"morphological-box": true}
 		model: {
 			suppliers: [
 				"4.1: clusters, flows, function DSM",
