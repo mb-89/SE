@@ -63,8 +63,8 @@ No design input was written for this card; the worker wrote this short one with 
 |---|---|---|
 | 50181148368 | a099187c | unit tests: CRLF from the checkout, and the drive path bug |
 | 50181602314 | 3a2576b2 | unit tests pass with three skipped; the real install fails: the drive path bug |
-| 50183119821 | e.g. the files fix | the install passes the drive path; programs with no `.exe` |
-| 50183921348 | latest | as above; the real test: "no hub after se status" |
+| 50183119821 | 6f5afc3f | the install passes the drive path; programs with no `.exe` |
+| 50183921348 | 1f615ee8 | as above; the real test: "no hub after se status" |
 
 ### Findings
 
