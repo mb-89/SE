@@ -31,6 +31,23 @@ slows the agent.
 6. Risk taken: while SE is down, another process can listen on the port and read events and the token. The daemon
    reports a taken port at its start; `se install` then picks a new one.
 
+## Changes at bless
+
+The person blessed this design input with these changes. They replace the rows they name.
+
+- HTTP hooks on Claude Code are the main way. The thin forwarder is only for Claude Code's `SessionStart` (no HTTP
+  hook there) and for Copilot (its blocking hooks take only `https://` or an environment variable). H10, H15 hold.
+- The loopback port belongs to a door module on the hub: the local door, package `se/internal/localdoor`. It owns
+  SE's local ports: the port choice, `hook.json`, the token, the `Host` and body checks. A module registers a route
+  on it by name. The hook route `/hook/<harness>` is the first; an editor's language server may come later. This
+  replaces the "daemon serves HTTP" part of H1, H2, H3, H6 and H7: the door does it, the daemon starts the door.
+- The part that decides before an action is the sentinel. PS3.1 renames it and is not merged. This package does not
+  depend on it: the filter table sends `PreToolUse` to the name `guard/check` that the contracts have today. With no
+  answer from that name, the call passes with no text (H8, H10).
+- DEC-U88: the filter table and the hook route live in the agent module (`se/internal/agent/bridgehead`), not in
+  the hub. The hub names neither the door nor the agent: `se hub` hands its parts to `hub.Serve`. No shared file
+  lists modules. The place that hands the parts over is an open point.
+
 ## Decisions
 
 | # | Decision | Reason | Rejected |
