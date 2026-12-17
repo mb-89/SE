@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/agent/plugin"
+	"se/internal/agent/start"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -245,3 +246,19 @@ type modeOS struct {
 }
 
 func (o *modeOS) Mode(p string, m uint32) error { o.modes[p] = m; return o.OS.Mode(p, m) }
+
+// MS1.3 B4: the start notice's check sees the band of the plugin that the install writes, so a session with the
+// installed plugin gets no "no SE status bar" notice.
+func TestInstalledBandIsSeenAtStart(t *testing.T) {
+	x, _ := machine(t)
+	env := map[string]string{"HOME": "/h", "CLAUDE_CODE_ENTRYPOINT": "remote"}
+	if start.BarShows("claude", env, x.Files) {
+		t.Fatal("before the install: BarShows = true; want false")
+	}
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	if !start.BarShows("claude", env, x.Files) {
+		t.Errorf("after the install: BarShows = false; want true: the plugin se with the band's module is in %s", claudePlugin)
+	}
+}
