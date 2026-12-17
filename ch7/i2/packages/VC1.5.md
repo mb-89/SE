@@ -31,7 +31,7 @@ check (`moved()`) uses it. This is a contract change of the `vc/read` op list.
 | H1 | `vc/read` op `head` {ref?} answers an item with `fields.head`: `{id, date, author, message, trailers}`, no `files`. No ref means `HEAD`. A ref with no commit is a refusal `vc.ref.unknown` with its remedy. | One commit, the fields of a `log` entry the callers use. | Files too: the minute check does not need them. |
 | H2 | The VCS port: `Head(ref string) (sio.Commit, error)`. The Git door runs `git log -1 --format=... <ref> --` with no `--name-only`; the fake gives its newest commit. | The smallest Git call. | `rev-parse` only: the date and trailers are wanted by other callers. |
 | H3 | `work.Module.moved()` calls `HubGit.Head("HEAD")`. | The card. | |
-| H4 | The cost test counts instructions (DEC-U38): the minute check on a fake repository of 10 and of 10 000 commits costs the same within 5 %. | "its time stays in budget", measured as the standard says. | A wall-clock benchmark. |
+| H4 | The cost test counts instructions (DEC-U38). The minute check costs the same within 5 % on a fake repository of 10 and of 10 000 commits. | "its time stays in budget", measured as the standard says. | A wall-clock benchmark. |
 
 ## Interfaces
 
