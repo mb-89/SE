@@ -43,13 +43,14 @@ func beater(c sio.Clock, files func(top string) (statusbar.Files, bool)) func(to
 		}
 		go func() {
 			for !stopped() {
+				next := c.After(Beat) // asked before the write: the next beat is due 5 s after this one
 				if fs, ok := files(top); ok {
 					// A failed write leaves the beat old: the band then shows the hub as down.
 					_ = (&statusbar.Writer{Files: fs, Clock: c}).Refresh(h)
 				}
 				select {
 				case <-done:
-				case <-c.After(Beat):
+				case <-next:
 				}
 			}
 		}()

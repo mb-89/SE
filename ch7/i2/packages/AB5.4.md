@@ -155,4 +155,5 @@ T1 to T4 and R1 pass, with the AB5 tests. Added: T2b `TestBandPartSkipsAForeignP
 
 - **Work:** 50 minutes: the design input, the beat, the band part, the mod, the tests and this file.
 - **Overhead:** 20 minutes: reading the mod API, the merges of night, the full suite runs, the reports.
-- **Lost:** 10 minutes: a mod test that registered a hook twice; a ticker race between its stop and its tick.
+- **Lost:** 15 minutes: a mod test that registered a hook twice; two ticker races (its stop against its tick, and
+  a wait asked after the write), the second seen only under the full suite's load.
