@@ -17,7 +17,8 @@ import (
 
 // The thin hook forwarder (AB1.5 H10, DEC-U84): it posts a hook event as it is to the local door and gives the
 // daemon's answer. It holds no rule, no contract and no hub client. With no answer it gives nothing: the call
-// passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3).
+// passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3). A
+// SessionStart that still has no answer tells the agent that SE is not running (PS3.7).
 
 // wait is how long the forwarder waits for the daemon (H10).
 const wait = 2 * time.Second
@@ -58,6 +59,12 @@ func Forward(w World, in []byte) string {
 		}
 	}
 	if err != nil {
+		// SE is installed, but no daemon answers: say so once. With the hub off on purpose (HUB1.3) it says nothing.
+		if isStart(in) && !errors.Is(err, errNoConfig) && w.Env["SE_HUB_OFF"] != "1" {
+			b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{
+				"hookEventName": "SessionStart", "additionalContext": NotRunning}})
+			return string(b) + "\n"
+		}
 		return ""
 	}
 	answer = bytes.TrimSpace(answer)
@@ -66,6 +73,9 @@ func Forward(w World, in []byte) string {
 	}
 	return string(answer) + "\n"
 }
+
+// NotRunning is the notice of a SessionStart that no daemon answers (PS3.7): every call passes (DEC-U84).
+const NotRunning = "SE is not running: the sentinel does not check tool calls in this session; remedy: RUNME setup repair"
 
 // errNoConfig: there is no hook.json, so no daemon can answer: SE is not installed for a harness.
 var errNoConfig = errors.New("no hook.json")

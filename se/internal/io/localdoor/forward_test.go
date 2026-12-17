@@ -58,7 +58,6 @@ func TestNoDaemonPasses(t *testing.T) {
 		{"no hook.json, PreToolUse", &rig{}, preToolEv, 0},
 		{"no hook.json, SessionStart", &rig{}, startEv, 0},
 		{"refused, PreToolUse", &rig{config: cfg, err: errors.New("connect: connection refused")}, preToolEv, 0},
-		{"refused, SessionStart", &rig{config: cfg, err: errors.New("connect: connection refused")}, startEv, 1},
 		{"an empty pass", &rig{config: cfg, answer: []byte(`{}`)}, preToolEv, 0},
 		{"a broken hook.json", &rig{config: []byte(`{`)}, preToolEv, 0},
 	} {
@@ -104,7 +103,20 @@ func TestStartWaitsForTheHub(t *testing.T) {
 		t.Errorf("hub off: stdout %q, %d starts, %d posts; want none, no start, one post", out, r.spawned, r.posts)
 	}
 	r = &rig{config: r.config, err: errors.New("connect: connection refused")}
-	if out := r.run("claude", startEv, nil); out != "" || r.posts != 1+Tries {
-		t.Errorf("a hub that never answers: stdout %q, %d posts; want none and %d", out, r.posts, 1+Tries)
+	if out := r.run("claude", startEv, nil); !strings.Contains(out, NotRunning) || r.posts != 1+Tries {
+		t.Errorf("a hub that never answers: stdout %q, %d posts; want the notice (PS3.7) and %d", out, r.posts, 1+Tries)
+	}
+}
+
+// T6b (PS3.7, the integrator at bless): a SessionStart that gets no answer, after the hub was started, tells the
+// agent once that SE is not running and the sentinel does not check tool calls. Every call still passes (DEC-U84).
+func TestHubDownSaysSo(t *testing.T) {
+	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes(), err: errors.New("connect: connection refused")}
+	out := r.run("claude", startEv, nil)
+	if r.spawned != 1 || !strings.Contains(out, `"hookEventName":"SessionStart"`) || !strings.Contains(out, NotRunning) {
+		t.Errorf("SessionStart with no hub: stdout %q, %d hub starts; want one start and the notice", out, r.spawned)
+	}
+	if out := r.run("claude", preToolEv, nil); out != "" {
+		t.Errorf("PreToolUse with no hub: stdout %q; want a silent pass", out)
 	}
 }
