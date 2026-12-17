@@ -1,14 +1,16 @@
 // Package plugin generates SE's Claude Code plugin from the registry (AB1.1, DEC-3a): the hooks, the MCP entry
-// `se mcp` beside the harness's own tools (DEC-3d), one skill per session command word and the agent files. Nothing
-// in the plugin is written by hand.
+// `se mcp` beside the harness's own tools (DEC-3d), one skill per session command word, the agent files and the
+// status band's mod (AB5). Nothing in the plugin is written by hand; the mod is SE's embedded source.
 package plugin
 
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
+	"se/internal/agent/statusbar"
 	"se/internal/registry"
 )
 
@@ -61,9 +63,17 @@ func Generate(in Input) map[string][]byte {
 			"version":     in.Version,
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
 			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se", "args": []string{"mcp"}}},
+			"types":       "./types/index.d.ts",
 		}),
 		"hooks/hooks.json": hooksFile(Hooks(in.Install)),
 	}
+	// The status band (AB5): its mod is the plugin's hooks module, named in hooks.json.
+	_ = fs.WalkDir(statusbar.Mod(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out[p], _ = fs.ReadFile(statusbar.Mod(), p)
+		}
+		return nil
+	})
 	for name, b := range in.Agents {
 		out["agents/"+name] = b
 	}
@@ -80,7 +90,8 @@ func Generate(in Input) map[string][]byte {
 	return out
 }
 
-// hooksFile gives hooks.json: per event, one entry per row, in the table's order.
+// hooksFile gives hooks.json: per event, one entry per row, in the table's order, and the band's mod as the
+// hooks module.
 func hooksFile(table []Hook) []byte {
 	type command struct {
 		Type    string `json:"type"`
@@ -94,7 +105,7 @@ func hooksFile(table []Hook) []byte {
 	for _, h := range table {
 		events[h.Event] = append(events[h.Event], entry{h.Matcher, []command{{"command", h.Command}}})
 	}
-	return jsonFile(map[string]any{"hooks": events})
+	return jsonFile(map[string]any{"hooks": events, "modules": []string{"./register.tsx"}})
 }
 
 // skill gives the SKILL.md of the session command word w: its commands' purposes, the MCP tool of each and what the

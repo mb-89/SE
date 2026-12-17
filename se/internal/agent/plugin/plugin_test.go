@@ -2,11 +2,13 @@ package plugin
 
 import (
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
+	"se/internal/agent/statusbar"
 	"se/internal/registry"
 )
 
@@ -155,5 +157,31 @@ func TestSkillBody(t *testing.T) {
 		if !strings.Contains(b, want) {
 			t.Errorf("skills/cfg/SKILL.md has no %q:\n%s", want, b)
 		}
+	}
+}
+
+// G5 (AB5): the plugin carries the status band: the band's mod as its hooks module, its types, and the skill
+// status that the band's dashboard names. The mod reads the feed that the hook client writes.
+func TestThePluginCarriesTheBand(t *testing.T) {
+	out := Generate(input(t))
+	var hooks struct {
+		Modules []string `json:"modules"`
+	}
+	if err := json.Unmarshal(out["hooks/hooks.json"], &hooks); err != nil || !slices.Equal(hooks.Modules, []string{"./register.tsx"}) {
+		t.Errorf("hooks.json modules %v (%v); want [./register.tsx]", hooks.Modules, err)
+	}
+	var manifest struct{ Types string }
+	if err := json.Unmarshal(out[".claude-plugin/plugin.json"], &manifest); err != nil || manifest.Types != "./types/index.d.ts" {
+		t.Errorf("plugin.json types %q (%v); want ./types/index.d.ts", manifest.Types, err)
+	}
+	m := statusbar.Mod()
+	for _, p := range []string{"hooks/register.tsx", "types/index.d.ts"} {
+		want, err := fs.ReadFile(m, p)
+		if err != nil || len(want) == 0 || string(out[p]) != string(want) {
+			t.Errorf("%s: %d bytes; want the embedded mod's file (%v)", p, len(out[p]), err)
+		}
+	}
+	if _, ok := out["skills/status/SKILL.md"]; !ok {
+		t.Error("no skills/status/SKILL.md: the band's dashboard names /se:status")
 	}
 }

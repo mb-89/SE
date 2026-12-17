@@ -35,7 +35,8 @@ func main() {
 	}
 	top := git.Top(dir)
 	h := seHub(env, top)
-	code, out, errs := hookclient.RunWith(in, env, h, disk(env, top), stateNotes(top))
+	fs := disk(env, top)
+	code, out, errs := hookclient.RunWith(in, env, h, fs, stateNotes(top), fs)
 	h.Close()
 	os.Stdout.WriteString(out)
 	os.Stderr.WriteString(errs)
@@ -43,7 +44,7 @@ func main() {
 }
 
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se), as se has
-// it (cmd/se). The client only reads through it.
+// it (cmd/se). The client reads through it, and writes the status band's feed (AB5).
 func disk(env map[string]string, top string) sio.Files {
 	h := hookclient.Home(env)
 	return files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: h + "/.se", Home: h},
