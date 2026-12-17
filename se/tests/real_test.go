@@ -570,6 +570,11 @@ func (w *realWorld) state() *state {
 	}
 	walk(home, st.Home)
 	walk(filepath.Join(home, ".se"), st.Inst)
+	// the open findings live in the hub of the case's folder (CK1.5): se findings --open reads them; "?" while no
+	// check wrote them
+	if r := w.se(&Case{Extra: map[string]string{}}, nil, "", []string{"findings", "--open"}); !strings.HasPrefix(r.Stdout, "? open") {
+		st.Files[hubFindings] = r.Stdout
+	}
 	git := func(args ...string) (string, bool) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = w.dir

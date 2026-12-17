@@ -45,6 +45,7 @@ func TestHelp(t *testing.T) {
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
+	x.Hub = nil // status reads the hub; this world has none
 	if code, _, errs := run(x, "", "STATUS"); code != 2 || !strings.HasPrefix(errs, "se: corrected: STATUS -> status\n") {
 		t.Errorf("se STATUS: %d %q", code, errs) // status reads the hub; the world in memory has none
 	}

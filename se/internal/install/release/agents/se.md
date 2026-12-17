@@ -45,6 +45,8 @@ How you work:
   so in your answer.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
+- To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,
+  and `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
 - The person's corrections (`se correct`) are rules: they are kept in `.se/corrections.yaml`. Read it before you
   change or commit anything, and follow them.
 - A worker is an agent of your own: start long work, and any worker the person asks for, with the Agent tool in
