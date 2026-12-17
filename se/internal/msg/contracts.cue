@@ -918,6 +918,13 @@ open: []
 
 types: {for t, _ in #types {(t): v: 1}}
 
+// The stamp fields a type keeps when the hub stamps it (MOD1.10). always: on every send; answer: in an answer, when
+// both fields are set (a log line read back keeps the time and source it was written with, LOG1.2 R3).
+keeps: {
+	settings: always: ["source"] // a settings message keeps its origin in source (MSG1.1 open 1)
+	log: answer: ["at", "source"]
+}
+
 requests: {for n, r in #requests {
 	(n): {
 		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
