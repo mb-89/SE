@@ -35,10 +35,7 @@ import (
 	states?:   [...]
 	_states:   [...]
 	if states != _|_ {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		_states: states...
+		_states: states
 	}
 	if states == _|_ {_states: []}
 
@@ -51,17 +48,11 @@ import (
 	_comments: {for c in comments {(c.id): true}}
 	// A reply answers a comment of the set.
 	_answers: {for c in comments if c.inReplyTo != _|_ {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		(c.id): (_comments[c.inReplyTo] & true)...
+		(c.id): (_comments[c.inReplyTo] & true)
 	}}
 	// A state entry names a comment of the set.
 	_stateOf: {for s in _states {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		(s.id): (_comments[s.target] & true)...
+		(s.id): (_comments[s.target] & true)
 	}}
 	// A reviewer decides a target once: a second decision conflicts on the key of reviewer and target.
 	_decided: {
@@ -69,10 +60,7 @@ import (
 			let t = [for k in ["abstract", "chapter", "node", "field", "quote", "prefix", "suffix", "start", "end"]
 			if d.target[k] != _|_ {[k, d.target[k]]}]
 
-			// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-			// if the value is a closed struct, or closes a nested struct at a path which
-			// the enclosing struct also declares.
-			("\(d.reviewer) \(json.Marshal(t))"): d.id...
+			("\(d.reviewer) \(json.Marshal(t))"): d.id
 		}
 	}
 	...

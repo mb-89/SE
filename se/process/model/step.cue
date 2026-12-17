@@ -52,8 +52,5 @@ uses: [string]: #StepDef
 // its use (PS1.3 C9).
 _useIDs: close({for id, _ in uses {(id): true}})
 uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
-	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-	// if the value is a closed struct, or closes a nested struct at a path which
-	// the enclosing struct also declares.
-	(i): _useIDs[i]...
+	(i): _useIDs[i]
 }}

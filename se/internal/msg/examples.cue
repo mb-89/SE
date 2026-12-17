@@ -23,10 +23,7 @@ package msg
 		writes: [string]: _ // a constraint on each value it writes
 		if !#requests[N].reserved {acts: false}
 		if acts {
-			// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-			// if the value is a closed struct, or closes a nested struct at a path which
-			// the enclosing struct also declares.
-			ask: (#requests[N].act & {actor: "person", proof: string})...
+			ask: (#requests[N].act & {actor: "person", proof: string})
 		}
 		if #requests[N].reserved && !acts {ask: matchN(0, [#requests[N].act])}
 	}
@@ -41,10 +38,7 @@ package msg
 		outside_assume: bool // true: the ask breaks `assume`; CUE checks the mark
 		if outside_assume {ask: matchN(0, [#requests[N].assume])}
 		if !outside_assume {
-			// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-			// if the value is a closed struct, or closes a nested struct at a path which
-			// the enclosing struct also declares.
-			ask: #requests[N].assume...
+			ask: #requests[N].assume
 		}
 		reply: close({refused: #Refusal}) | close({answer: #requests[N].guarantee}) // closed: this literal is not in #RequestContract
 		writes: [string]: _
@@ -100,84 +94,36 @@ package msg
 
 requests: {for n, r in #requests {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		commands: r.commands...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		actions: r.actions...
+		commands: r.commands
+		actions: r.actions
 		examples: {for en, e in r.examples {
 			(en): {
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				from: e.from...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				given: e.given...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				outside: e.outside...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				before: e.before...
+				from: e.from
+				given: e.given
+				outside: e.outside
+				before: e.before
 				calls:  [for c in e.calls {name: c.name, reply: c.reply}]
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				ask: e.ask...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				acts: e.acts...
+				ask: e.ask
+				acts: e.acts
 				writes: [for w, _ in e.writes {
-					// TODO(cue-fix): under the old semantics the embedding below closed the
-					// enclosing struct when the comprehension fired; it no longer does.
-					w...
+					w
 				}]
 			}
 		}}
 		errors: {for en, e in r.errors {
 			(en): {
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				from: e.from...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				given: e.given...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				outside: e.outside...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				before: e.before...
+				from: e.from
+				given: e.given
+				outside: e.outside
+				before: e.before
 				calls:  [for c in e.calls {name: c.name, reply: c.reply}]
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				ask: e.ask...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				outside_assume: e.outside_assume...
+				ask: e.ask
+				outside_assume: e.outside_assume
 				refuses: [for k, _ in e.reply {
-					// TODO(cue-fix): under the old semantics the embedding below closed the
-					// enclosing struct when the comprehension fired; it no longer does.
-					k...
+					k
 				}][0] == "refused"
 				writes: [for w, _ in e.writes {
-					// TODO(cue-fix): under the old semantics the embedding below closed the
-					// enclosing struct when the comprehension fired; it no longer does.
-					w...
+					w
 				}]
 			}
 		}}
@@ -186,53 +132,29 @@ requests: {for n, r in #requests {
 
 values: {for n, v in #values {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		commands: v.commands...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		actions: v.actions...
+		commands: v.commands
+		actions: v.actions
 		examples: {for en, e in v.examples {
 			(en): {
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				from: e.from...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				given: e.given...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				outside: e.outside...
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				when:  e.when...
+				from: e.from
+				given: e.given
+				outside: e.outside
+				when:  e.when
 				if e.member != "" {member: e.member}
 				calls: [for c in e.calls {name: c.name, reply: c.reply}]
 				if v.many == "one" {
 					fields: [for f, _ in e.then {
-						// TODO(cue-fix): under the old semantics the embedding below closed the
-						// enclosing struct when the comprehension fired; it no longer does.
-						f...
+						f
 					}]
 				}
 				if v.many == "set" {
 					fields: [for _, r in e.then for f, _ in r {
-						// TODO(cue-fix): under the old semantics the embedding below closed the
-						// enclosing struct when the comprehension fired; it no longer does.
-						f...
+						f
 					}]
 				}
 				if v.many == "list" {
 					fields: [for r in e.then for f, _ in r {
-						// TODO(cue-fix): under the old semantics the embedding below closed the
-						// enclosing struct when the comprehension fired; it no longer does.
-						f...
+						f
 					}]
 				}
 			}
