@@ -279,23 +279,23 @@ func TestFailureKeepsAFinding(t *testing.T) {
 	if code, _, errs := run(x, "", "raid", "add", "issue", "x"); code != 0 || strings.Contains(read(tree, ".se/findings.json"), "se-006") {
 		t.Fatalf("again: %d %q; findings %s", code, errs, read(tree, ".se/findings.json"))
 	}
-	_ = tree.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"6.1\"\nbad\n"))
-	if code, _, errs := run(x, "", "state"); code != 2 || !strings.Contains(errs, "process/model.toml cannot be read (line 4") {
+	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: {\n\t\"6.1\": #Step & {name: \"I\"}\n\tbad: \n}\n"))
+	if code, _, errs := run(x, "", "state"); code != 2 || !strings.Contains(errs, "process/steps.cue cannot be read (line 6") {
 		t.Fatalf("model: %d %q", code, errs)
 	}
 }
 
-// Finding 11 of the wave 2 review (C41 use 2): a newer major is refused by every reader. A process model in
-// process/2 is a refusal (exit 2), not SE's failure; an op log in op-log/2 is not appended to.
+// Finding 11 of the wave 2 review (C41 use 2): a newer major is refused by every reader; an op log in op-log/2 is
+// not appended to. A process in CUE has no format line (ST1.9): a fault in it is a refusal (exit 2), not SE's failure.
 func TestNewerFormatsRefused(t *testing.T) {
 	x, tree := world(t, true)
 	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("process/model.toml", []byte("format = \"process/2\"\n"))
+	_ = tree.Seed("process/steps.cue", []byte("package model\n\nuses: kickoff: #Step & {colour: \"red\"}\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	for _, args := range [][]string{{"state"}, {"checkpoint", "--step", "kickoff"}} {
-		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "process/2 is newer than this SE reads") {
+	for _, args := range [][]string{{"state"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "process/steps.cue cannot be read") {
 			t.Errorf("%v: %d %q", args, code, errs)
 		}
 	}
@@ -342,7 +342,7 @@ func TestStepTarget(t *testing.T) {
 	checkpoint := func(step, p, text string) {
 		t.Helper()
 		_ = tree.Seed(p, []byte(text))
-		if code, out, errs := run(x, "", "checkpoint", "--step", step); code != 0 {
+		if code, out, errs := run(x, "", step); code != 0 {
 			t.Fatalf("checkpoint %s: %d %q %q", step, code, out, errs)
 		}
 	}
@@ -519,7 +519,6 @@ func TestNoRepositoryIsForeign(t *testing.T) {
 // with no name, which makes this repository an SE project; with no repository they name se new <name>.
 func TestForeignWritersNameSeNew(t *testing.T) {
 	calls := [][]string{
-		{"checkpoint", "--step", "kickoff"},
 		{"step", "done", "kickoff", "--reason", "squashed"},
 		{"push", "dev"},
 		{"push", "release"},

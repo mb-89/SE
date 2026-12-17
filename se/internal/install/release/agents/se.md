@@ -19,7 +19,7 @@ When the person gives you a problem or tells you to do something:
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
-- A step: `se <step>` tells you what to write; write it; then `se checkpoint --step <step>` commits it. Then
+- A step: `se <step>` tells you what to write; write it; then `se <step>` again commits it. Then
   `se state` names the next step.
 - In a foreign project (no SE project), the next step is `se new`. To make a project an SE project is the person's
   decision: ask for it. Until the person agrees, follow the project's house rules.
@@ -29,7 +29,7 @@ How you use SE:
   `se help` lists the steps and tools; `se <tool> --help` gives the usage of a tool.
 - Do the work of a step or tool through it: `se new` starts a project (also for a new idea with no repository
   yet), `se explain` says which guidance you follow now and why,
-  `se checkpoint` commits the output of a step (commit a step's output with it, not with `git commit`). Each
+  `se <step>` commits the output of a step once it is written. A step commits and never pushes. Each
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
@@ -45,7 +45,7 @@ How you work:
   so in your answer.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
-- The person's corrections (`se correct`) are rules: they are kept in `.se/corrections.toml`. Read it before you
+- The person's corrections (`se correct`) are rules: they are kept in `.se/corrections.yaml`. Read it before you
   change or commit anything, and follow them.
 - A worker is an agent of your own: start long work, and any worker the person asks for, with the Agent tool in
   the background, also when its work is a single shell command. Stay free to talk: answer the person while it

@@ -45,6 +45,7 @@ type Burst struct {
 	Read    int      // files read from the working tree
 	Changed []string // paths whose bytes changed since the watcher last saw them, sorted
 	Gone    []string // paths that left the index, sorted
+	Shown   []string // items whose file did not change but whose shown values did (IT2.2), sorted
 	Rescan  bool     // events were lost: the burst read every path that differs from the base
 	Err     error    // a vc/read, read or write that failed; the burst did what it could
 }
@@ -246,7 +247,14 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 			items = append(items, answer(e))
 		}
 	}
+	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
+	if len(apply) > 0 || len(b.Gone) > 0 {
+		was = w.x.views()
+	}
 	w.x.apply(apply, b.Gone)
+	if was != nil {
+		items = append(items, w.shown(&b, was)...)
+	}
 	if w.o.Reporter != nil && (len(apply) > 0 || len(b.Gone) > 0) {
 		if err := w.o.Reporter.Index(w.x); err != nil {
 			fail(fmt.Errorf("items: write %s: %w", FindingsName, err))
@@ -312,4 +320,24 @@ func (x *Index) generation() uint64 {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	return x.gen
+}
+
+// shown gives the items whose file the burst did not change but whose shown values it did: a value they use, its
+// guess mark, or an input of a derived value they use (IT2.2, F63.c). Each goes to items/changed again with its
+// derived fields, so that an open page shows the new value. It adds their paths to b.Shown.
+func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
+	var out []msg.Message
+	now := w.x.views()
+	for _, p := range slices.Sorted(mapKeys(now)) {
+		if v, ok := was[p]; !ok || v == now[p] || slices.Contains(b.Changed, p) {
+			continue
+		}
+		e, ok := w.x.Get(p)
+		if !ok || e.Template == "" { // #Item needs a template (Open 2)
+			continue
+		}
+		b.Shown = append(b.Shown, p)
+		out = append(out, w.x.derived(e))
+	}
+	return out
 }

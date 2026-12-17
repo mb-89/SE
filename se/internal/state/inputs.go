@@ -13,7 +13,7 @@ const inputsTrailer = "SE-Inputs"
 
 // Inputs gives the inputs of step s, the owned paths of its input steps, and the hash of their names and contents
 // (C42): the sha256 of one line per file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing".
-// `se checkpoint` commits it as SE-Inputs; the step target compares it (E4).
+// the step's commit (CommitStep) records it as SE-Inputs; the step target compares it (E4).
 func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range model {

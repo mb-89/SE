@@ -58,7 +58,7 @@ carried:
   A26 pages from a cloud session: "SP9 sent back by the person; DEC-U43 answers it: the cockpit is a page on GitHub (CP1)"
   Q21 Git inside SE's process: "SP10 probes it before VC1.1"
   status bar, se status, filter, components, editable mode: "AB5, WQ7.6, IT3, IN1.8 with ST1.6, ST1.7"
-  UN1, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
+  UN1, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener; undo is plain Git (DEC-U83)"
   BM1 serves DEC-U12: "BM1.1"
   se checkpoint in no story: "no command: VC2.1 checkpoints at the end of every step"
   plan milestones become green points: "6.7: the green points are the only milestones; the order has no waves (DEC-U35)"
@@ -352,7 +352,7 @@ groups:
     review: person
     packages:
       IT2.1: {title: Name a value and use it, kind: feature, serves: [F63.a, F63.b, F63.e], in: [IT1.4], do: "Name a value in any item and show it at every linked use.", out: named values, where: [se/internal/items/values/name.go], test: "a value shows in two documents; a link to a missing name is an error"}
-      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], do: "Show a changed value everywhere and mark guesses at each use; keep the old inputs of a derived value so a checkpoint can compare it; an item with a derived value lists inputs from other items as uses, so a change there makes it out of date: check this is not too noisy (IT2.3 findings).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses and makes both items out of date; a guess shows its mark"}
+      IT2.2: {title: Changes and guesses, kind: feature, serves: [F63.c, F63.d], in: [IT2.1], do: "Show a changed value everywhere and mark guesses with ~ at each use; a change does not make other items out of date: the change ripple is a backlog item (the person, at the bless).", out: value updates, where: [se/internal/items/values/change.go], test: "a change reaches both uses; no other item goes out of date; a guess shows ~"}
       IT2.3: {title: Derivations, kind: feature, serves: [C11.a, C11.b, C11.c, C11.d], in: [IT2.1], do: "Compute derivations as CUE expressions over named values; refuse flow; cache with its inputs; the value shape becomes a CUE definition and IT2.1's Go parser goes (IT2.2 finding).", out: derivations, where: [se/internal/items/values/derive.go], test: "a derivation with a condition is refused; a changed input marks a cached result out of date; units are checked (IT2.1 Parse gives float64 and a unit text)"}
 
   IT3:
@@ -377,7 +377,7 @@ groups:
       ST1.7: {title: Editable mode, kind: feature, serves: [F11.j], in: [ST1.6], do: "Install a component from a local path in editable mode, per clone.", out: editable installs, where: [se/internal/settings/editable.go], test: "two clones on one machine, one editable, run different builds"}
       ST1.8: {title: Settings types from CUE, kind: port, serves: [DEC-U57, F11.e], in: [MSG1.4, ST1.5], estimate_min: 90, do: "Take the settings types and defaults from CUE; SE keeps only precedence and source; delete the hand-written types.", out: CUE settings types, where: [se/internal/settings/], test: "every setting resolves with the same value and source as today"}
       ST1.9: {title: Last TOML files to YAML, kind: port, serves: [DEC-U57, DEC-U66], in: [ST1.5], estimate_min: 60, do: "Move process/model.toml, modules.toml, .se/corrections.toml and .se/io-suites.toml to YAML with the one YAML reader; delete the hand-written TOML parsers.", out: no TOML in SE, where: [se/internal/process/, se/internal/state/], test: "no .toml file is read by SE except the release tool's cliff.toml; every value reads the same as before"}
-      DEP2: {title: Dependency check, kind: feature, serves: [DEC-U57], in: [ST1.5, MSG1.4], estimate_min: 60, do: "Fail when nothing uses a dependency or two do the same job; drop gopkg.in/yaml.v3 for CUE's go.yaml.in/yaml/v3; mark fsnotify direct.", out: dependency check, where: [se/internal/checks/deps.go], test: "go mod tidy leaves no change; a seeded unused and a seeded duplicate module are each a finding"}
+      DEP2: {title: Dependency check, kind: feature, serves: [DEC-U57], in: [ST1.5, MSG1.4], estimate_min: 60, do: "Fail when nothing uses a dependency or two do the same job; drop gopkg.in/yaml.v3 for CUE's go.yaml.in/yaml/v3 (the swap touches api.YAML and the two node editors, ST1.9 finding); mark fsnotify direct.", out: dependency check, where: [se/internal/checks/deps.go], test: "go mod tidy leaves no change; a seeded unused and a seeded duplicate module are each a finding"}
 
   # ---------------------------------------------------------------- process
   PS1:
@@ -600,7 +600,7 @@ groups:
     packages:
       PG3.1: {title: Review copy, kind: feature, serves: [F59.a, IF5.a], in: [PG1.1], do: "Export a document as one offline HTML review copy.", out: review copy, where: [se/internal/pages/review/export.go], test: "the copy opens with the network off", names: [pages/snapshot]}
       PG3.2: {title: Comments in the file, kind: feature, serves: [F59.b, DEC-2d], in: [PG3.1], do: "Let a colleague comment in the file with only a browser.", out: in-file comments, where: [se/internal/pages/review/comments/], test: "comments survive a save in a common browser"}
-      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies.", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
+      PG3.3: {title: Comments brought back, kind: feature, serves: [F59.c, F59.d], in: [PG3.2], do: "Put each returned comment at its place, from several copies; comments.Checker.Read gives the whole island, so split it by author before Intake.Take (PG3.2 finding).", out: comment import, where: [se/internal/pages/review/import.go], test: "two copies merge at their places; a lost place names the nearest"}
 
   PG4:
     title: Reserved acts on a page
@@ -817,7 +817,7 @@ groups:
     element: Undo
     review: person
     packages:
-      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Go one step back through Git's reflog; count each use in the Log (DEC-U58), locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged; undo outside a repository says nothing to undo (TL1.1 L-9); the help of tool undo names the reflog, not jj"}
+      UN1: {title: Undo as plain Git, kind: content, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Write one undo line in the version control guidance; remove tool undo and jj (DEC-U83).", out: undo guidance, where: [tools/undo/], test: "se tool undo is no command; the help names no undo and no jj; programs/run refuses jj; the guidance names git switch - and git reset --keep HEAD@{1}"}
 
   CP1:
     title: Cockpit

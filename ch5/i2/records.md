@@ -1311,7 +1311,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
 - **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
 
-### DEC-U58 Undo stays on probation; SE counts its use
+### DEC-U58 Undo stays on probation; SE counts its use (replaced by DEC-U83)
 
 - **Change:** Undo stays in SE, on probation.
   - SE counts each use of undo, per session and per agent, in the Log.
@@ -1616,3 +1616,30 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
 - **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
   kept (DEC-U66).
+
+### DEC-U81 Every error has an ID, a description and a remedy
+
+- **Change:** No error is generic. Every error SE or one of its tools gives has an ID, a description and, where
+  possible, a remedy. The ID is a fixed text that a search of the code finds. The Q5 refusal shape (cause,
+  expectation, remedy) gains this ID. A tool checks what it needs early and fails at once with such an error; an
+  unsupported operating system is one example.
+- **Why:** The person, at TL1.2's send-back: "on failure, tools should throw understandable error messages. we can
+  make that a general rule: no generic error. every error has an ID (so it can be searched in code), a description,
+  a remedy if possible."
+- **Applies to:** the #Refusal contract and every new error; TL1.2 (rework: only the early, clear error, no new
+  system declarations).
+
+### DEC-U82 Steps commit; only gates push
+
+- **Change:** A step commits its work and never pushes. Only a gate pushes.
+- **Why:** The person, at VC2.3's bless: "in general, i dont want steps to push. commit: ok push: no. gates push".
+- **Applies to:** VC2.3 and every step and tool that writes to Git.
+
+### DEC-U83 Undo is plain Git; SE does not count it
+
+- **Change:** SE has no undo tool. An agent takes back a local step with plain Git, as its guidance says. SE does
+  not count the use of undo.
+  - It replaces DEC-U58: no probation, no count and no sunset review. jj still goes.
+- **Why:** The person, at UN1's bless: "ok drop it: A. also: we dont need to log undos." The tool would only wrap
+  two Git commands. With no tool, nothing is on probation, so a count has no use.
+- **Applies to:** UN1 and the agent guidance of version control.
