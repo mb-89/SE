@@ -498,13 +498,6 @@
 - body: ""
   fields:
     commands:
-      - help: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
-        name: tool undo
-        needs:
-          - jj
-        places:
-          shell: undoes the last operation in this working tree
-        purpose: undo the last operation, locally
       - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         name: tool call-listener start
         places:
@@ -519,9 +512,6 @@
     guards: []
     help:
       - kind: command
-        text: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
-        topic: tool undo
-      - kind: command
         text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         topic: tool call-listener start
       - kind: command
@@ -529,12 +519,11 @@
         topic: tool call-listener stop
       - kind: term
         see:
-          - tool undo
           - tool call-listener start
         text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
         topic: side tool
     parameters: []
-  hash: 924231a8164d
+  hash: 9060f3e18ea9
   path: se/internal/registry/manifests/shell.yaml
   template: manifest/1
   type: item

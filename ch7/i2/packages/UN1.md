@@ -1,103 +1,123 @@
 ---
 id: UN1
-title: Undo as a side tool
+title: Undo as plain Git
 group: UN1
 serves: [F4.e, Q19.b, DEC-4d]
 in: [TL1.1]
-where: [tools/undo/]
+where: [se/internal/install/release/agents/se.md, se/internal/registry/manifests/shell.yaml, se/internal/io/programs/run.go]
 estimate_min: 45
 ---
-# UN1 Undo as a side tool
+# UN1 Undo as plain Git
 
-Outcome: An agent takes back its last local Git step with a known, safe command, and SE counts each use per
-session, so the sunset review of DEC-U58 has numbers.
+Outcome: An agent takes back its last local Git step with a known, safe Git command from its guidance. SE has no
+undo tool and no jj.
+
+## Versions
+
+- v1: `se tool undo`, a side tool on Git's reflog that logs each use.
+- v2: no tool; plain Git in the agent guidance, a count in SE's hook (option A), after the person's send-back.
+- v3: v2 without the count (the bless, DEC-U83).
 
 ## For the person
 
-- Answer to your note: you are right. The tool would be a thin wrap of two Git commands. Proposal: drop the tool,
-  keep undo as plain Git, and keep the count of DEC-U58 in SE's hook.
-- The two Git commands: `git switch -` takes back a checkout. `git reset --keep HEAD@{1}` takes back a commit, a
-  merge, a reset or a pull. `--keep` refuses when uncommitted edits are in the way, so nothing is lost.
-- The tool would add only four things. It picks which of the two commands fits. A second call goes one more step
-  back, where `HEAD@{1}` would redo. It refuses a commit already on the remote. It writes the count line.
-- None of these needs a program. The choice of command and the push warning fit in two lines of agent guidance.
-  The count fits in SE's pre-tool hook, which already reads every shell line of the agent.
-- Proposed instead (option A, about 45 minutes): one guidance line for agents, a hook that logs each undo as one
-  Log line, and the removal of `tool undo` and of jj. Rejected: option B, the side tool, about 150 minutes
-  for little more than A gives.
-- Your choice: bless A, or say "B" to build the tool as shown below.
+- Answer to your note: as blessed, there is no undo tool. The agent guidance names the Git commands, and SE does not
+  count undos (DEC-U83).
+- The guidance line, in the agent file that `se install` writes: look at `git reflog -5` first. `git switch -`
+  takes back a checkout. `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a pull. A pushed
+  commit gets `git revert`.
+- `se tool undo` is gone from the command line and its help. jj is gone from the programs SE runs.
 
-## Changes after send-back
+## Changes at bless
 
-- The person asked for the tool's shape and why it is more than a wrap around Git. The shape is below, and it
-  is only a wrap. So option A replaces the tool, and the design of the tool is kept short as option B.
-- Merged the base. Headings follow DEC-U80. Every error has an ID (DEC-U81).
+- The person: "ok drop it: A. also: we dont need to log undos." Option A is built without the count: no hook rule,
+  no Log line, no change in `se/internal/agent/hookclient/`. Tests T1 to T3 of v2 (the count) are dropped.
+- The tool's shape (v2's option B) and its error IDs are dropped with the tool.
 
-## The shape (option B, the tool, rejected)
+## Decisions
 
-The person or agent types one command, with no words after it. A worked example: an agent merged the wrong branch.
+| # | Decision | Reason | Rejected |
+|---|---|---|---|
+| U1 | The guidance line goes into the agent file `se/internal/install/release/agents/se.md`, under "How you work". | It is the one guidance every SE agent reads, and the installer writes it. | A help entry: an agent reads help only when it asks for it. |
+| U2 | `tool undo` leaves `shell.yaml`; the term "side tool" sees only the call listener. The fixture follows by `go test ./internal/registry -update`. | DEC-U83, DEC-U52. | Keep the command as "not built yet". |
+| U3 | `jj` leaves `programs.RunList`; programs/run refuses it like any program not on its list. | DEC-U83: jj still goes. DEC-U57. | Keep it for later. |
+| U4 | Story 15 still has `se tool undo`. Three story tests skip that one line, through one `removed` map per test package, each naming DEC-U83. | A story is not this package's to change (the brief). The smallest step that keeps the tests green. | Change the story; leave the tests red. |
 
-```
-$ git log --oneline -2
-5d1e0aa Merge branch 'feature/x' into main
-9f8e7d6 3.2 requirements
-$ se tool undo
-undone: merge feature/x into main; main is at 9f8e7d6 again. Nothing was pushed.
-$ se tool undo
-undone: commit 9f8e7d6 "3.2 requirements"; main is at 41c2b07 again. Nothing was pushed.
-```
+## Interfaces
 
-The same with plain Git:
+- **Agent:** reads the agent file at session start; runs the Git commands in its own shell. No SE command.
+- **Person or agent, in a shell:** `se tool undo` is no command: `se: refused: se tool needs a command; expected:
+  one of se tool call-listener start, se tool call-listener stop; remedy: se tool -h lists them`, exit 2.
+- **An element to programs/run:** `{program: "jj"}` is refused: `the program "jj" is not one programs/run runs`.
+- **Hub, MCP, NATS, Log:** none.
 
-```
-$ git reset --keep HEAD@{1}      # merge gone; main at 9f8e7d6
-$ git reset --keep HEAD@{1}      # careful: this redoes the merge; HEAD@{2} would go further back
-```
+## Tests
 
-Its errors, each `se: refused: <ID>: <description>; remedy: <remedy>`, exit 2:
+- T4 `TestNoToolUndo` (`se/internal/cli`): no command `tool undo`, no command needs jj, `se tool -h` names neither.
+- T5 `TestRunListHasNoJJ` (`se/internal/io/programs`): programs/run refuses jj; `TestNoShellOnTheLists` wants the
+  list without jj.
+- T6 `TestAgentFileNamesUndo` (`se/internal/install`): the agent file names `git reflog -5`, `git switch -`,
+  `git reset --keep HEAD@{1}` and `git revert`.
 
-| ID | Description | Remedy |
-|---|---|---|
-| `UNDO-WORDS` | `se tool undo` takes no words | run `se tool undo` alone |
-| `UNDO-PUSHED` | the commit to take back is already on the remote | `git revert <commit>` and push it |
-| `UNDO-KIND` | a step of this kind (for example a rebase) is not taken back | `git reflog`, then `git reset --keep <commit>` |
-| `UNDO-GIT` | Git refused the reset or the switch; Git's first line follows | commit or stash the edits, then try again |
+## Red
 
-Outside a repository: `nothing to undo: not a repository`, exit 0.
+- T4: `line_test.go:500: tool undo is a command; want none (DEC-U83)`, `tool undo needs jj; want no jj (DEC-U83)`,
+  `se tool -h names undo or jj: "... tool undo  undo the last operation, locally\n"`.
+- T5: `RunList [go vale git-cliff jj]; want [go vale git-cliff]`; `kit: want a refusal with cause, expectation and
+  remedy (Q5), got no refusal`.
+- T6: `the agent file does not name git switch -`, the same for `git reset --keep HEAD@{1}` and `git revert`.
 
-## Option A in detail (proposed)
+## Design output
 
-- **Guidance (agents):** one line in the agent guidance of version control: "To take back your last local step:
-  `git switch -` after a checkout, else `git reset --keep HEAD@{1}`. Never for a pushed commit: use `git revert`.
-  Look at `git reflog -5` first."
-- **Count (DEC-U58):** the pre-tool hook client (`se/internal/agent/hookclient/`) gets a small rule. On an agent
-  shell line with `git reset --keep`, `git reset --hard`, `git switch -`, `git checkout -` or `git revert`, it
-  adds one Log line: kind `operation`, source `hook`, text `undo: <the git line>`. It never refuses. The hook event
-  carries the session; the guard's `action` message does not, so the guard is the wrong place.
-- **Removal (DEC-U52, DEC-U57):** the command `tool undo` leaves `shell.yaml` and its help; the side-tool term
-  names only the call listener. `jj` leaves the Programs door's list. The fixture `manifests-built-into-se.yaml`
-  follows. The card's `where` becomes `se/internal/agent/hookclient/`.
-- **Risk:** the count sees only undo lines the guard reads. A person's own Git use in a terminal is not counted.
-  DEC-U58 counts agents, so this is enough.
+Outcome: An agent takes back its last local Git step with a known, safe Git command from its guidance. SE has no
+undo tool and no jj. **Reached.**
 
-## Interfaces (option A)
+### For the person
 
-- **Agent, in its shell:** the Git commands above. No SE command.
-- **Harness to SE:** the PreToolUse hook event, as today. The hook client reads the session and the shell line.
-  `guard/check` is asked as before; its verdict does not change.
-- **Hook client to the Log:** `log/append` with a `log` message: `session` (the hook event's session),
-  `kind: operation`, `text: "undo: <line>"`. No new message type, no contract change.
-- **Person:** nothing new. The sunset review counts the `undo:` lines of the Log.
+- The agent file now says: "To take back your last local Git step, look at `git reflog -5` first. Then
+  `git switch -` takes back a checkout, and `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a
+  pull. A pushed commit: `git revert` it."
+- `se tool undo` is no command, and no help names undo or jj. SE does not run jj and does not count undos.
+- Not done here: Story 15 still shows `se tool undo` and jj's operation log. The tests skip that one line until
+  the story changes (see Open).
 
-## Tests (option A)
+### What was built
 
-- T1 `TestUndoLineCounted`: `git reset --keep HEAD@{1}` from an agent passes and gives one Log line with its
-  session.
-- T2 `TestEachUndoFormCounted`: each of the five forms gives one line; `git reset HEAD~1 --soft` gives none.
-- T3 `TestOtherLinesNotCounted`: `git status` and `git log` give no Log line.
-- T4 `TestNoToolUndo`: `se tool undo` is no command; the help names no undo and no jj.
-- T5 `TestRunListHasNoJJ`: `programs/run` refuses `jj`.
+- `se/internal/install/release/agents/se.md`: the two lines above, under "How you work".
+- `se/internal/registry/manifests/shell.yaml`: `tool undo` removed; the term "side tool" sees only
+  `tool call-listener start`. `se/internal/msg/kit/fixtures/item/manifests-built-into-se.yaml` regenerated.
+- `se/internal/io/programs/run.go`: `RunList` is `go`, `vale`, `git-cliff`; the refusal's remedy follows.
+- Tests: T4 in `cli/line_test.go`, T5 in `io/programs/run_test.go`, T6 in `install/install_test.go`.
+- Old tests moved off `tool undo` (DEC-U52): `app/tool_test.go` (T3 and T7 of TL1.1 now use the call listener's
+  start and stop), `cli/line_test.go` (L3), `tools/launch_test.go` (its fake tool is now `demo`).
+  `run_test.go`'s missing-program case uses `vale`.
+
+`gofmt -l`, `go vet ./...` (also `GOOS=windows`) and `go test ./...` in `se/` pass. `ch6/i2/verify65.py`: errors 0.
+
+### How it differs from the design input
+
+- The card's `where` is `tools/undo/`; nothing is there now. The front matter names the files changed.
+- U4 (the story exception) was not in the design input. Three story tests needed it: `TestStoryCommandsRunWithHelp`
+  (`cli`), `TestStoryToolsAreRegisteredOnce` and `TestStoryCommandsAreInOneManifest` (`registry`).
+
+### Findings for later packages
+
+- Story 15 (`stories/story-15-share-for-review-and-discuss-in-a-call.md`, lines 81 to 84) and `stories/README.md`
+  (Story 15's summary) still name `se tool undo` and jj. Whoever owns the stories removes them, then removes the two
+  `removed` maps (`cli/line_test.go`, `registry/stories_test.go`).
+- The contracts still list jj: `contracts.cue` (programs/run's `args.program`, its `does` text), `contracts.json`
+  and `ports.yaml` (the outside thing `jj` and the Programs element's `io`), in `ch6/i2/contracts/` and their copies
+  in `se/internal/hub/contracts/`. The brief forbids this package to change them. A contract change removes jj.
+- `testsel/contract_test.go` quotes the old enum with jj in a comment; it goes with the contract change.
+
+### Time
+
+- **Work:** 50 min: the v2 design input, the guidance line, the removals, three tests, the story exception, this
+  write-up.
+- **Overhead:** 35 min: reading in, two merges of the base, two full test runs of about 3 minutes, reports.
+- **Lost:** 45 min: the v1 tool design, dropped at the send-back; the count of v2, dropped at the bless; one test
+  that read a map in random order.
 
 ## Open
 
-- Option A changes the card (`where` and `test`). The integrator updates it after your choice.
+- Story 15 and the contracts still name undo and jj (findings above). This package may not change them. The
+  integrator or the person decides who does.
