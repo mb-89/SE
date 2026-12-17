@@ -33,7 +33,7 @@ entry:
   - match: "git commit {dev}"
     do: "step.push-dev.manual"
     cause: "commit on dev by hand"
-    remedy: "se checkpoint, which commits the output of a step; then se push dev"
+    remedy: "commit on a work branch (se <step> commits the output of a step); then se push dev"
   - match: "git merge {dev}"
     do: "step.push-dev.manual"
     cause: "push to dev by hand"

@@ -228,7 +228,7 @@ func (x *Index) derivedList(e Entry) []any {
 			continue
 		}
 		out = append(out, map[string]any{"name": n, "derive": r.Derive, "value": r.Value, "unit": r.Unit,
-			"guess": r.Guess, "shown": r.Shown()})
+			"guess": r.Guess, "shown": r.Marked()})
 	}
 	return out
 }

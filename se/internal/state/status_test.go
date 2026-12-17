@@ -56,7 +56,7 @@ func TestStatusStates(t *testing.T) {
 	check("", "a b c", "", "a")
 	for _, id := range []string{"a", "b", "c"} {
 		_ = tree.Seed(id+".md", []byte("# "+id+"\n"))
-		if a := Checkpoint(x, []string{"--step", id}); a.Kind != cli.Done {
+		if a := CommitStep(x, id); a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", id, a)
 		}
 	}

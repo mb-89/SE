@@ -58,7 +58,7 @@ carried:
   A26 pages from a cloud session: "SP9 sent back by the person; DEC-U43 answers it: the cockpit is a page on GitHub (CP1)"
   Q21 Git inside SE's process: "SP10 probes it before VC1.1"
   status bar, se status, filter, components, editable mode: "AB5, WQ7.6, IT3, IN1.8 with ST1.6, ST1.7"
-  UN1, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener and se tool undo"
+  UN1, TL1, TL2 without a story: "kept; Story 15 uses se tool call-listener; undo is plain Git (DEC-U83)"
   BM1 serves DEC-U12: "BM1.1"
   se checkpoint in no story: "no command: VC2.1 checkpoints at the end of every step"
   plan milestones become green points: "6.7: the green points are the only milestones; the order has no waves (DEC-U35)"
@@ -817,7 +817,7 @@ groups:
     element: Undo
     review: person
     packages:
-      UN1: {title: Undo as a side tool, kind: tool, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Go one step back through Git's reflog; count each use in the Log (DEC-U58), locally.", out: se tool undo, where: [tools/undo/], test: "undo of a commit, a merge and a checkout; nothing pushed; each use logged; undo outside a repository says nothing to undo (TL1.1 L-9); the help of tool undo names the reflog, not jj"}
+      UN1: {title: Undo as plain Git, kind: content, serves: [F4.e, Q19.b, DEC-4d], in: [TL1.1], do: "Write one undo line in the version control guidance; remove tool undo and jj (DEC-U83).", out: undo guidance, where: [tools/undo/], test: "se tool undo is no command; the help names no undo and no jj; programs/run refuses jj; the guidance names git switch - and git reset --keep HEAD@{1}"}
 
   CP1:
     title: Cockpit

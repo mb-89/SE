@@ -32,8 +32,9 @@ const FakeAuthor = "SE Fake <fake@example.invalid>"
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string // branch -> commit
-	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Refs    map[string]string  // branch -> commit
+	Tags    map[string]string  // tag -> commit: a pushed tag (git push <remote> <tag>)
+	commits map[string]*commit // the commits pushed to it, so that a clone or a fetch on another machine has them
 	refused bool
 	reason  string
 }
@@ -102,7 +103,7 @@ func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}, commits: map[string]*commit{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }
@@ -593,6 +594,12 @@ func (f *Fake) Push(remote, ref string) error {
 		return fmt.Errorf("To %s\n ! [rejected]        %s -> %s (non-fast-forward)\nerror: failed to push some refs to '%s'", url, ref, ref, url)
 	}
 	b.Refs[ref] = id
+	if b.commits == nil {
+		b.commits = map[string]*commit{}
+	}
+	for a := range f.ancestors(id) {
+		b.commits[a] = f.commits[a]
+	}
 	if ok {
 		f.refs[remote+"/"+ref] = id
 	}
@@ -624,6 +631,7 @@ func (f *Fake) Fetch(remote, branch string) error {
 	if !ok {
 		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
 	}
+	f.take(b, id)
 	f.refs[remote+"/"+branch] = id
 	return nil
 }
@@ -810,3 +818,65 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
 	return out, nil
 }
+
+// take copies the commit id and its ancestors from the bare b into the fake: what a fetch brings. A commit the bare
+// lacks (another worker's commit, made in this fake by the rig) is this fake's already.
+func (f *Fake) take(b *Bare, id string) {
+	todo := []string{id}
+	for len(todo) > 0 {
+		c := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if c == "" || f.commits[c] != nil {
+			continue
+		}
+		cm := b.commits[c]
+		if cm == nil {
+			continue
+		}
+		f.commits[c] = cm
+		f.n = max(f.n, cm.n)
+		todo = append(todo, cm.parents...)
+	}
+}
+
+// Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake
+// works on tree, shares the bare, names it origin, has origin/<branch> for each branch of the bare, and has main
+// checked out. The commits come from the bare, else from this fake (the rig's commits pushed not through a push).
+func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, fmt.Errorf("fatal: repository '%s' does not exist", url)
+	}
+	c := NewFake(tree)
+	c.Clock, c.Global, c.identity = f.Clock, f.Global, f.identity
+	c.Init("main")
+	c.bares[path.Clean(url)] = b
+	c.remotes["origin"] = url
+	for branch, id := range b.Refs {
+		for a := range f.ancestors(id) {
+			if b.commits[a] == nil {
+				b.commits[a] = f.commits[a]
+			}
+		}
+		c.take(b, id)
+		c.refs["origin/"+branch] = id
+	}
+	id, ok := b.Refs["main"]
+	if !ok {
+		return nil, fmt.Errorf("fatal: Remote branch main not found in upstream origin")
+	}
+	c.refs["main"] = id
+	c.config["branch.main.remote"] = "origin"
+	for p, data := range c.commits[id].tree {
+		if err := tree.Seed(p, data); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// Accept makes the remote take pushes again, after Refuse.
+func (b *Bare) Accept() { b.refused, b.reason = false, "" }
+
+// DropRef removes a ref, as `git update-ref -d` does: a branch, or a remote-tracking ref <remote>/<branch>.
+func (f *Fake) DropRef(ref string) { delete(f.refs, ref) }
