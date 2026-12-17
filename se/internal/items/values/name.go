@@ -248,20 +248,20 @@ func (u Use) Href() string { return u.Item + "#" + u.Name }
 // Title gives the name of the value, as the title of the link: <item id>#<name>.
 func (u Use) Title() string { return u.ID + "#" + u.Name }
 
-// Markdown gives the Markdown link the reader sees: the value as the text, the named value as the target, the name as
+// Markdown gives the Markdown link the reader sees: the value as the text (with the guess mark, IT2.2), the named value as the target, the name as
 // the title.
 func (u Use) Markdown() string {
 	href := u.Href()
 	if strings.ContainsAny(href, " ()<>") {
 		href = "<" + href + ">"
 	}
-	return "[" + escape(u.Value.Shown()) + "](" + href + " " + strconv.Quote(u.Title()) + ")"
+	return "[" + escape(u.Value.Marked()) + "](" + href + " " + strconv.Quote(u.Title()) + ")"
 }
 
 // Fields gives the use as the derived field se.values holds it (JSON values only).
 func (u Use) Fields() map[string]any {
 	m := map[string]any{"link": u.Link, "item": u.Item, "name": u.Name, "value": u.Value.Value,
-		"unit": u.Value.Unit, "guess": u.Value.Guess, "shown": u.Value.Shown(), "href": u.Href(),
+		"unit": u.Value.Unit, "guess": u.Value.Guess, "shown": u.Value.Marked(), "href": u.Href(),
 		"title": u.Title()}
 	if u.Value.Derive != "" {
 		m["derive"] = u.Value.Derive
