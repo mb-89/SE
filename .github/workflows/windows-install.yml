@@ -1,0 +1,35 @@
+# CI1.1: SE's install and hub hand-over tests on a Windows runner, for each push to night (and the branch that
+# builds this job). A running se.exe cannot be replaced on Windows (HUB1.12): the install moves it aside, and the
+# daemon hands over to the new build (HUB1.10). The result shows on the commit as the check windows-install.
+name: windows-install
+
+on:
+  push:
+    branches: [claude/happy-tesla-va0d5i-night, claude/happy-tesla-va0d5i-night-ms1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: se
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - name: Git identity for the tests' repositories
+        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
+      - name: The install and the file swap (unit tests)
+        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
+      - name: Install over a running hub (HUB1.10, HUB1.12)
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/

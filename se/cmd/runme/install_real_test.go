@@ -1,0 +1,122 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/hub"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/programs"
+)
+
+// CI1.1 (SE_REAL=1), the install on the live path, as the Windows runner runs it for HUB1.10 and HUB1.12: install a
+// build, start the hub from it, install another build of the same release while the hub runs. The install
+// succeeds; on Windows the running se.exe moved aside to se.exe.old; the daemon hands over to the new build, and
+// the next hook reaches it.
+func TestRealInstallOverRunningHub(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real install and daemon: SE_REAL=1")
+	}
+	tmp := t.TempDir()
+	exe := ""
+	if runtime.GOOS == "windows" {
+		exe = ".exe"
+	}
+	a, b, home, run, proj := filepath.Join(tmp, "a"), filepath.Join(tmp, "b"), filepath.Join(tmp, "home"),
+		filepath.Join(tmp, "run"), filepath.Join(tmp, "proj")
+	for _, d := range []string{a, b, home, run, proj} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for dir, flags := range map[string]string{a: "", b: "-X=main.ciBuild=b"} { // two builds of one release
+		for _, p := range []string{"runme", "se", "se-hook"} {
+			args := []string{"build", "-o", filepath.Join(dir, p+exe)}
+			if flags != "" {
+				args = append(args, "-ldflags="+flags)
+			}
+			if out, err := exec.Command("go", append(args, "se/cmd/"+p)...).CombinedOutput(); err != nil {
+				t.Fatalf("go build %s: %v\n%s", p, err, out)
+			}
+		}
+	}
+	var env []string
+	for _, kv := range os.Environ() {
+		if k, _, _ := strings.Cut(kv, "="); !strings.EqualFold(k, "HOME") && !strings.EqualFold(k, "USERPROFILE") &&
+			k != hub.DirEnv {
+			env = append(env, kv)
+		}
+	}
+	env = append(env, "HOME="+home, "USERPROFILE="+home, hub.DirEnv+"="+run)
+	r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
+	t.Cleanup(func() {
+		if st, err := r.Standing(); err == nil {
+			if p, err := os.FindProcess(st.Pid); err == nil {
+				_ = p.Kill()
+			}
+		}
+	})
+	sh := func(stdin, name string, args ...string) (string, error) {
+		c := exec.Command(name, args...)
+		c.Dir, c.Env, c.Stdin = proj, env, strings.NewReader(stdin)
+		out, err := c.CombinedOutput()
+		return string(out), err
+	}
+	if out, err := sh("", "git", "init", "-q", "-b", "main"); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("project:\n  name: ci\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := sh("", filepath.Join(a, "runme"+exe), "setup", "install"); err != nil {
+		t.Fatalf("the first install: %v\n%s", err, out)
+	}
+	bin := filepath.Join(home, ".se", "bin")
+	se := filepath.Join(bin, "se"+exe)
+	standing := func() int {
+		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+			if st, err := r.Standing(); err == nil {
+				return st.Pid
+			}
+		}
+		return 0
+	}
+	_, _ = sh("", se, "status") // starts the hub from the installed program
+	first := standing()
+	if first == 0 {
+		t.Fatal("no hub after se status")
+	}
+	out, err := sh("", filepath.Join(b, "runme"+exe), "setup", "install")
+	if err != nil || !strings.Contains(out, "another build") {
+		t.Fatalf("the install over the running hub: %v\n%s", err, out)
+	}
+	if runtime.GOOS == "windows" { // HUB1.12: the running se.exe cannot be replaced; it moves aside
+		if _, err := os.Stat(se + ".old"); err != nil {
+			t.Errorf("no %s.old after the install over the running hub: %v", se, err)
+		}
+	}
+	var next int
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(time.Second) {
+		_, _ = sh("", se, "status")
+		if next = standing(); next != 0 && next != first {
+			break
+		}
+	}
+	if next == 0 || next == first {
+		t.Fatalf("the hub is still the daemon %d of the old build (now %d): it did not hand over", first, next)
+	}
+	hook := filepath.Join(bin, "se-hook"+exe)
+	ev := `{"session_id":"ci-1","cwd":"` + filepath.ToSlash(proj) + `","hook_event_name":"SessionStart","source":"startup"}`
+	if out, err := sh(ev, hook, "--harness", "claude"); err != nil {
+		t.Errorf("the next hook: %v\n%s", err, out)
+	}
+	if st, err := r.Standing(); err != nil || st.Pid != next {
+		t.Errorf("after the hook the hub is %+v (%v); want the new daemon %d", st, err, next)
+	}
+}
