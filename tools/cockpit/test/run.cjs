@@ -1722,13 +1722,13 @@ test('T65 the old label se:accepted and the new se:output-blessed show the same;
   assert(/se:output-blessed/.test(fs.readFileSync(CHECK, 'utf8').split('\n').slice(0, 10).join('\n')), 'the usage of check.cjs names the new label');
 });
 
-test('T66 the rules say bless: DEC-U88 and the agent help (CP1.7)', async () => {
+test('T66 the rules say bless: DEC-U89 and the agent help (CP1.7)', async () => {
   const root = path.resolve(__dirname, '..', '..', '..');
   const rec = fs.readFileSync(path.join(root, 'ch5', 'i2', 'records.md'), 'utf8');
-  const m = /\n### DEC-U88 [^\n]*\n([\s\S]*?)(?=\n### |$)/.exec(rec);
-  assert(m, 'DEC-U88 is in the records');
-  assert(/blesses an output/.test(m[1]) && m[1].includes('DEC-U76'), 'DEC-U88: the integrator blesses an output (DEC-U76)');
-  assert(m[1].includes('se:output-blessed') && m[1].includes('Blessed by the integrator (DEC-U76): '), 'DEC-U88 names the label and the comment start');
+  const m = /\n### DEC-U89 [^\n]*\n([\s\S]*?)(?=\n### |$)/.exec(rec);
+  assert(m, 'DEC-U89 is in the records');
+  assert(/blesses an output/.test(m[1]) && m[1].includes('DEC-U76'), 'DEC-U89: the integrator blesses an output (DEC-U76)');
+  assert(m[1].includes('se:output-blessed') && m[1].includes('Blessed by the integrator (DEC-U76): '), 'DEC-U89 names the label and the comment start');
   const html = fs.readFileSync(PAGE, 'utf8');
   const llms = /<script type="text\/llms.txt" id="for-agents">\n([\s\S]*?)<\/script>/.exec(html)[1];
   assert(llms.includes('se:output-blessed') && llms.includes('Blessed by the integrator (DEC-U76): '), 'the agent help names the new label and start');

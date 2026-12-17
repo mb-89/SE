@@ -1695,7 +1695,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
   are renamed.
 
-### DEC-U88 One word for yes: Bless
+### DEC-U89 One word for yes: Bless
 
 - **Change:** The person blesses a design input and a design output alike. SE's pages, helpers and rule texts say
   "Bless" and "blessed" for that yes, from now on.

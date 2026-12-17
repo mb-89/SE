@@ -171,7 +171,7 @@ for an issue body); split the work item if it does not fit.
 
 - The agent creates the issue, writes the body, and sets `se:design`, `se:wait-input`, `se:build` and
   `se:wait-output`.
-- The integrator blesses a design output that went to plan (DEC-U76, DEC-U88): it sets `se:output-blessed` and writes
+- The integrator blesses a design output that went to plan (DEC-U76, DEC-U89): it sets `se:output-blessed` and writes
   one comment that starts with `Blessed by the integrator (DEC-U76): `, then one line why. That comment has no
   `se:answer` marker. The cockpit does not show the item: it is done. The integrator closes the issue when its design
   output is blessed and merged.
@@ -786,7 +786,7 @@ var SEChecks = (function () {
   const OLD_NAMES = { 'se:accepted': 'se:output-blessed' };
   // An answered state and the answers that fit it: [tab or null for either, acts].
   const ANSWERED = { 'se:input-blessed': ['input', ['bless', 'bless-with-changes']], 'se:sent-back': [null, ['send-back']], 'se:output-blessed': ['output', ['bless', 'bless-with-changes']] };
-  // DEC-U76, DEC-U88: the integrator's bless is a plain comment that starts with this text. It has no se:answer marker.
+  // DEC-U76, DEC-U89: the integrator's bless is a plain comment that starts with this text. It has no se:answer marker.
   // Older comments start with the old text (CP1.7); they count the same, for good.
   const INTEGRATOR = 'Blessed by the integrator (DEC-U76)';
   const OLD_INTEGRATOR = 'Accepted by the integrator (DEC-U76)';

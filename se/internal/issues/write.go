@@ -90,7 +90,7 @@ func stateLabels() []string {
 const outputBlessed = "se:output-blessed"
 
 // newName gives the name of a state label: an old name, which older issues carry, gives its new name. It is the
-// same state, for good (DEC-U88). SE never writes an old name.
+// same state, for good (DEC-U89). SE never writes an old name.
 func newName(l string) string {
 	if l == "se:accepted" {
 		return outputBlessed

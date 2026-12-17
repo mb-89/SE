@@ -34,7 +34,7 @@ import verify65  # noqa: E402  (one reader of the plan, with its refusals)
 
 SE, SB = 'mb-89/SE', 'mb-89/se-sandbox'
 REF = 'origin/claude/happy-tesla-va0d5i-night'
-# se:accepted is the old name of se:output-blessed on older issues: the same state, for good (CP1.7, DEC-U88).
+# se:accepted is the old name of se:output-blessed on older issues: the same state, for good (CP1.7, DEC-U89).
 STATES = ('se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back',
           'se:output-blessed', 'se:accepted')
 VERSIONS_HEAD = ['## Versions', '', '| Version | Date | Event | What changed |', '|---|---|---|---|']
