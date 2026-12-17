@@ -14,6 +14,7 @@ require (
 )
 
 require (
+	github.com/andybalholm/cascadia v1.3.3
 	github.com/antithesishq/antithesis-sdk-go v0.4.3-default-no-op // indirect
 	github.com/cockroachdb/apd/v3 v3.2.1 // indirect
 	github.com/emicklei/proto v1.14.2 // indirect

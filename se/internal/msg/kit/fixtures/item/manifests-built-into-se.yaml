@@ -90,6 +90,33 @@
       - kind: parameter
         text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         topic: finding.links.missing
+      - kind: parameter
+        text: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        topic: release.branch
+      - kind: parameter
+        text: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        topic: finding.prose.sentence
+      - kind: parameter
+        text: the level of the finding that a paragraph has more than 6 sentences
+        topic: finding.prose.paragraph
+      - kind: parameter
+        text: the level of the finding that prose uses a word of SE's word list in place of the common word
+        topic: finding.prose.words
+      - kind: parameter
+        text: the level of the finding that prose marks a guess, such as probably or TBD
+        topic: finding.prose.guess
+      - kind: parameter
+        text: the level of the finding that prose points to later text, such as see below
+        topic: finding.prose.foreshadow
+      - kind: parameter
+        text: the level of the finding that one sentence joins four or more items
+        topic: finding.prose.enumeration
+      - kind: parameter
+        text: the level of the finding that two items hold the same sentence of 12 or more words
+        topic: finding.prose.once
+      - kind: parameter
+        text: the level of the finding that Vale, the prose checker, does not run
+        topic: finding.prose.vale
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -113,6 +140,46 @@
           - release
         text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
         topic: boundary.git
+      - kind: rule
+        see:
+          - release
+        text: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100). Split the sentence.
+        topic: prose.sentence
+      - kind: rule
+        see:
+          - release
+        text: A paragraph has at most 6 sentences, so that a reader sees its point. Split the paragraph, or put its facts in a list.
+        topic: prose.paragraph
+      - kind: rule
+        see:
+          - release
+        text: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
+        topic: prose.words
+      - kind: rule
+        see:
+          - release
+        text: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Say what is known, or name the open point.
+        topic: prose.guess
+      - kind: rule
+        see:
+          - release
+        text: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text. Give the fact here, or link to it.
+        topic: prose.foreshadow
+      - kind: rule
+        see:
+          - release
+        text: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+        topic: prose.enumeration
+      - kind: rule
+        see:
+          - release
+        text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
+        topic: prose.once
+      - kind: rule
+        see:
+          - release
+        text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
+        topic: prose.vale
     parameters:
       - default: error
         help: the level of the finding that a requirement has no example (an input and the output you expect)
@@ -134,7 +201,91 @@
           - warn
           - error
           - critical
-  hash: 4d6a4288eb37
+      - default: release
+        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        key: release.branch
+        type: text
+      - default: warn
+        help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        key: finding.prose.sentence
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that a paragraph has more than 6 sentences
+        key: finding.prose.paragraph
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose uses a word of SE's word list in place of the common word
+        key: finding.prose.words
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose marks a guess, such as probably or TBD
+        key: finding.prose.guess
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that prose points to later text, such as see below
+        key: finding.prose.foreshadow
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that one sentence joins four or more items
+        key: finding.prose.enumeration
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: warn
+        help: the level of the finding that two items hold the same sentence of 12 or more words
+        key: finding.prose.once
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: critical
+        help: the level of the finding that Vale, the prose checker, does not run
+        key: finding.prose.vale
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+  hash: 427a70c35e7c
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item
@@ -516,13 +667,6 @@
 - body: ""
   fields:
     commands:
-      - help: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
-        name: tool undo
-        needs:
-          - jj
-        places:
-          shell: undoes the last operation in this working tree
-        purpose: undo the last operation, locally
       - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         name: tool call-listener start
         places:
@@ -537,9 +681,6 @@
     guards: []
     help:
       - kind: command
-        text: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
-        topic: tool undo
-      - kind: command
         text: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         topic: tool call-listener start
       - kind: command
@@ -547,12 +688,11 @@
         topic: tool call-listener stop
       - kind: term
         see:
-          - tool undo
           - tool call-listener start
         text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
         topic: side tool
     parameters: []
-  hash: 924231a8164d
+  hash: 9060f3e18ea9
   path: se/internal/registry/manifests/shell.yaml
   template: manifest/1
   type: item

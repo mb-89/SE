@@ -1,0 +1,30 @@
+# items/changed, example "F12 has 2 suspects" of trace/current. Written by CK2.1.
+# F12 is a requirement; D4 serves it and T7 checks it; the open change request CR-2 touches F12.
+- type: item
+  v: 1
+  path: docs/requirements/F12.md
+  template: requirement/1
+  hash: 3f2a9c
+  fields: {id: F12, kind: requirement, title: Cold start}
+  body: "The rig starts within 30 s at -20 °C."
+- type: item
+  v: 1
+  path: docs/design/D4.md
+  template: element/1
+  hash: 7b10e4
+  fields: {id: D4, kind: element, title: Heater, serves: [F12]}
+  body: "The heater warms the pump before the start."
+- type: item
+  v: 1
+  path: docs/tests/T7.md
+  template: test/1
+  hash: c4d2a1
+  fields: {id: T7, kind: test, title: Cold start test, traces: [F12]}
+  body: "Start the rig in the climate chamber at -20 °C."
+- type: item
+  v: 1
+  path: changes/CR-2.md
+  template: change-request/1
+  hash: 9e33f0
+  fields: {id: CR-2, kind: change request, state: open, touches: [F12]}
+  body: "The cold start limit moves to -25 °C."

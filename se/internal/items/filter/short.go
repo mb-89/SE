@@ -16,7 +16,10 @@ type stoken struct {
 }
 
 // Shorthand reads the short form. The empty text is true.
-func Shorthand(text string) (Node, error) {
+func Shorthand(text string) (Node, error) { return shorthand(text, nil) }
+
+// shorthand reads the short form; short, when not nil, may turn one bare word into name: value (BoxWith).
+func shorthand(text string, short func(word string) (field, value string, ok bool)) (Node, error) {
 	toks, err := lexShort([]rune(text))
 	if err != nil {
 		return nil, err
@@ -24,7 +27,7 @@ func Shorthand(text string) (Node, error) {
 	if len(toks) == 0 {
 		return &Lit{At: Pos{Column: 1}, Kind: "bool", Value: "true"}, nil
 	}
-	p := &sparser{t: toks}
+	p := &sparser{t: toks, short: short}
 	n, err := p.or()
 	if err != nil {
 		return nil, err
@@ -99,8 +102,9 @@ func lexShort(rs []rune) ([]stoken, error) {
 }
 
 type sparser struct {
-	t []stoken
-	i int
+	t     []stoken
+	i     int
+	short func(word string) (field, value string, ok bool)
 }
 
 func (p *sparser) peek() string {
@@ -231,6 +235,11 @@ func (p *sparser) clause() (Node, error) {
 			return &Unary{At: first.at, Op: "!", X: n}, nil
 		}
 		return n, nil
+	}
+	if first.kind == "word" && p.short != nil {
+		if field, value, ok := p.short(first.text); ok {
+			return fieldTest(field, stoken{"word", value, first.at}, first.at), nil
+		}
 	}
 	if first.kind == "word" && strings.HasPrefix(first.text, "-") && len(first.text) > 1 {
 		value := stoken{"word", first.text[1:], first.at}

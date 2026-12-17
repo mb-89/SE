@@ -1088,7 +1088,7 @@
             "answers": "answer",
             "commands": [],
             "actions": [],
-            "does": "gives every open note it can reach a disposition (applied, dropped, backlogged, open point); for a worker, drafts its field report",
+            "does": "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note",
             "reserved": false,
             "examples": {
                 "a worker finishes WP-12": {
@@ -1098,25 +1098,13 @@
                     "before": [],
                     "calls": [
                         {
-                            "name": "notes/artifact",
-                            "reply": {
-                                "answer": {
-                                    "type": "note",
-                                    "id": "n-3",
-                                    "session": "w-12",
-                                    "text": "the rig needs a second sensor",
-                                    "v": 1
-                                }
-                            }
-                        },
-                        {
-                            "name": "host/issues",
+                            "name": "items/put",
                             "reply": {
                                 "answer": {
                                     "type": "item",
-                                    "path": "issues/12",
-                                    "template": "issue",
-                                    "hash": "a1",
+                                    "path": "docs/findings/field-report-WP-12.md",
+                                    "template": "finding",
+                                    "hash": "b1",
                                     "fields": {},
                                     "body": "",
                                     "v": 1
@@ -1638,6 +1626,12 @@
                     "before": [],
                     "calls": [
                         {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        },
+                        {
                             "name": "session/start",
                             "reply": {
                                 "answer": {
@@ -1646,6 +1640,33 @@
                                     "session": "b-1",
                                     "role": "worker",
                                     "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "session/start",
+                            "reply": {
+                                "answer": {
+                                    "type": "session",
+                                    "event": "start",
+                                    "session": "b-2",
+                                    "role": "worker",
+                                    "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "items/put",
+                            "reply": {
+                                "answer": {
+                                    "type": "item",
+                                    "path": "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md",
+                                    "template": "benchmark-run",
+                                    "hash": "b1",
+                                    "fields": {},
+                                    "body": "",
                                     "v": 1
                                 }
                             }
@@ -1674,6 +1695,12 @@
                     "before": [],
                     "calls": [
                         {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        },
+                        {
                             "name": "session/start",
                             "reply": {
                                 "answer": {
@@ -1682,6 +1709,33 @@
                                     "session": "b-1",
                                     "role": "worker",
                                     "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "session/start",
+                            "reply": {
+                                "answer": {
+                                    "type": "session",
+                                    "event": "start",
+                                    "session": "b-2",
+                                    "role": "worker",
+                                    "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "items/put",
+                            "reply": {
+                                "answer": {
+                                    "type": "item",
+                                    "path": "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md",
+                                    "template": "benchmark-run",
+                                    "hash": "b1",
+                                    "fields": {},
+                                    "body": "",
                                     "v": 1
                                 }
                             }
@@ -4185,7 +4239,14 @@
                     },
                     "outside": {},
                     "when": [],
-                    "calls": [],
+                    "calls": [
+                        {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        }
+                    ],
                     "fields": [
                         "text",
                         "needs_person",

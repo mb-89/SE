@@ -1,0 +1,2 @@
+# IN1.1: the one RUNME file keeps LF line ends on every checkout; sh breaks on a CR.
+/RUNME.cmd text eol=lf
