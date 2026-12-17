@@ -31,7 +31,7 @@ read it.
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| T1 | A `treeIndex` per run holds the tree's paths (`Tree(x.VCS)`), the item IDs of its Markdown files, the modules (`Modules`) and the `serves:` IDs of its code files. It is built lazily at the first rule that needs it, and lives only for the run. | One read per run (the card); nothing kept across runs, so no stale cache. | A cache across runs: needs invalidation for no gain in one run. |
+| T1 | A `treeIndex` per run holds the tree's paths, the item IDs of its Markdown files, the modules and the `serves:` IDs of its code files. It is built lazily at the first rule that needs it, and lives only for the run. | One read per run (the card); nothing kept across runs, so no stale cache. | A cache across runs: needs invalidation for no gain in one run. |
 | T2 | `paths()` makes the index and passes it to the rules through the rule's call; `known()` and the walk in `untested()` read the index. Their results do not change. | The findings must not change (the card). | A package-level variable: two runs at once would share it. |
 | T3 | Files the index reads are read once; a rule that needs a file's bytes and the index has them takes them from there. | The second read was the other half of the cost. | |
 | T4 | The cost test counts instructions (DEC-U38) on a sample project of 50 and of 500 files. The run on 500 costs at most 12 times the run on 50 (linear, with slack). | Quadratic gives about 100 times. | A wall-clock benchmark. |
