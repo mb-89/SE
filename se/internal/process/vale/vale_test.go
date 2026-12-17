@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -234,12 +234,12 @@ func TestMissingValeIsCritical(t *testing.T) {
 // V6: each rule registers its level finding.<rule> in the Checks manifest, default warn, with a help entry that
 // the finding's link names.
 func TestManifestRegistersLevels(t *testing.T) {
-	fsys, _ := registry.Builtin()
-	b, err := fs.ReadFile(fsys, "checks.yaml")
+	fsys, _ := resolve.Builtin()
+	b, err := fs.ReadFile(fsys, "internal/checks/module.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := registry.Parse("checks.yaml", b)
+	m, err := resolve.Parse("checks.yaml", b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,13 +248,13 @@ func TestManifestRegistersLevels(t *testing.T) {
 		names = append(names, r.Name)
 	}
 	for _, n := range names {
-		i := slices.IndexFunc(m.Parameters, func(p registry.Parameter) bool { return p.Key == "finding."+n })
+		i := slices.IndexFunc(m.Parameters, func(p resolve.Parameter) bool { return p.Key == "finding."+n })
 		if i < 0 {
 			t.Errorf("no parameter finding.%s in checks.yaml", n)
 		} else if want := map[bool]string{true: "critical", false: "warn"}[n == ToolRule]; m.Parameters[i].Default != want {
 			t.Errorf("finding.%s defaults to %v; want %s", n, m.Parameters[i].Default, want)
 		}
-		if !slices.ContainsFunc(m.Help, func(e registry.Entry) bool { return e.Topic == n && e.Kind == "rule" }) {
+		if !slices.ContainsFunc(m.Help, func(e resolve.Entry) bool { return e.Topic == n && e.Kind == "rule" }) {
 			t.Errorf("no help entry of kind rule for %s in checks.yaml", n)
 		}
 	}

@@ -20,7 +20,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/settings"
 )
 
@@ -98,7 +98,7 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) {
 	switch ev.Kind {
 	case "typed-command":
-		tools, err := registry.Default()
+		tools, err := resolve.Default()
 		if err != nil {
 			return sio.Answer{Event: ev.Kind, Block: true, Reason: "se: refused: " + err.Error()}, true
 		}

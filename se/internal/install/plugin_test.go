@@ -12,7 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/releases"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // claudePlugin is where Claude Code loads SE's plugin from on the test machine: the skills folder of its config folder.
@@ -21,7 +21,7 @@ const claudePlugin = "/h/.claude/skills/se/"
 // wantPlugin gives the plugin as the installer must write it for x.
 func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 	t.Helper()
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}

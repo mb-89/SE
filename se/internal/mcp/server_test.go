@@ -10,15 +10,15 @@ import (
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.3: the agent's MCP tools, generated from the registry.
 
-func tools(t *testing.T) *registry.Registry {
+func tools(t *testing.T) *resolve.Registry {
 	t.Helper()
-	r, err := registry.Default()
+	r, err := resolve.Default()
 	if err != nil {
 		t.Fatalf("the built-in registry does not build: %v", err)
 	}
@@ -81,7 +81,7 @@ func text(a answer) string {
 }
 
 // sampleArgs gives arguments for each required input of the tool, and the args the request then carries.
-func sampleArgs(tl registry.Tool) (map[string]any, map[string]any) {
+func sampleArgs(tl resolve.Tool) (map[string]any, map[string]any) {
 	give, want := map[string]any{}, map[string]any{}
 	for _, in := range tl.Inputs {
 		k := strings.ReplaceAll(in.Name, "-", "_")
@@ -175,7 +175,7 @@ const initialize = `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"pro
 // tool's request and gives the answer.
 func TestEachToolIsReachableWithItsSchema(t *testing.T) {
 	reg := tools(t)
-	want := reg.In(registry.PlaceTool)
+	want := reg.In(resolve.PlaceTool)
 	if len(want) == 0 {
 		t.Fatal("the registry has no agent tool")
 	}
@@ -198,7 +198,7 @@ func TestEachToolIsReachableWithItsSchema(t *testing.T) {
 	for i, tl := range want {
 		t.Run(tl.AgentName(), func(t *testing.T) {
 			l := listed[i]
-			if !strings.Contains(l.Description, tl.Purpose) || !strings.Contains(l.Description, tl.Places[registry.PlaceTool]) {
+			if !strings.Contains(l.Description, tl.Purpose) || !strings.Contains(l.Description, tl.Places[resolve.PlaceTool]) {
 				t.Errorf("description %q lacks the purpose or the place", l.Description)
 			}
 			if asJSON(t, l.InputSchema) != asJSON(t, mcp.Schema(tl)) || l.InputSchema["type"] != "object" {
@@ -257,7 +257,7 @@ func TestSchemaIsGenerated(t *testing.T) {
 	if _, ok := props["no_ask"]; !ok {
 		t.Errorf("benchmark run: the input no-ask is not the property no_ask: %v", props)
 	}
-	for _, tl := range reg.In(registry.PlaceTool) {
+	for _, tl := range reg.In(resolve.PlaceTool) {
 		if _, ok := mcp.Schema(tl)["required"]; ok && len(mcp.Schema(tl)["required"].([]string)) == 0 {
 			t.Errorf("%s: an empty required list", tl.Name)
 		}
@@ -328,8 +328,8 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	byRequest := map[string]registry.Tool{}
-	for _, tl := range reg.In(registry.PlaceTool) {
+	byRequest := map[string]resolve.Tool{}
+	for _, tl := range reg.In(resolve.PlaceTool) {
 		byRequest[tl.Request] = tl
 	}
 	n := 0
@@ -483,7 +483,7 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tl := range tools(t).In(registry.PlaceTool) {
+	for _, tl := range tools(t).In(resolve.PlaceTool) {
 		if !slices.ContainsFunc(w.Followers(tl.Request), func(p msg.PortRef) bool { return p.Instance == mcp.Instance }) {
 			t.Errorf("%s sends %s, which the instance %s does not call (wiring.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
 		}

@@ -1,6 +1,6 @@
 package cli
 
-import "se/internal/registry"
+import "se/internal/resolve"
 
 // Closest gives the names nearest to name: those at the smallest edit distance, where swapping two neighbour
 // letters counts as one edit. An unknown name is refused with these (C28, C43).
@@ -28,5 +28,5 @@ func Near(name string, names []string) []string {
 	return near
 }
 
-// distance is the edit distance of registry.Distance (RG1.4 moved it there).
-func distance(a, b string) int { return registry.Distance(a, b) }
+// distance is the edit distance of resolve.Distance (RG1.4 moved it there).
+func distance(a, b string) int { return resolve.Distance(a, b) }

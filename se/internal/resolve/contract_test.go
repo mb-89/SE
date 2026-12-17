@@ -1,4 +1,4 @@
-package registry_test
+package resolve_test
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The contract tests of registry/manifests for its writer (contracts.md, process). Run `go test ./internal/registry
@@ -23,11 +23,11 @@ var update = flag.Bool("update", false, "write the fixture "+defaultFixture+" fr
 
 func builtinValue(t *testing.T) []*msg.Item {
 	t.Helper()
-	fsys, root := registry.Builtin()
+	fsys, root := resolve.Builtin()
 	if fsys == nil {
 		t.Fatal("Builtin gives no manifests")
 	}
-	items, err := registry.Value(fsys, root)
+	items, err := resolve.Value(fsys, root)
 	if err != nil {
 		t.Fatalf("the built-in manifests give no value: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestWritesTheDefault(t *testing.T) {
 	}
 	want := kit.Load(t, defaultFixture)
 	if len(want) != len(items) {
-		t.Fatalf("%d items, the default has %d; run go test ./internal/registry -update", len(items), len(want))
+		t.Fatalf("%d items, the default has %d; run go test ./internal/resolve -update", len(items), len(want))
 	}
 	for i, w := range want {
 		wi, ok := w.(*msg.Item)
@@ -86,7 +86,7 @@ func TestWritesTheDefault(t *testing.T) {
 			t.Fatalf("the default holds a %T", w)
 		}
 		if a, b := comparable(t, items[i]), comparable(t, wi); !bytes.Equal(a, b) {
-			t.Errorf("item %d differs from the default; run go test ./internal/registry -update\n got %s\nwant %s", i, a, b)
+			t.Errorf("item %d differs from the default; run go test ./internal/resolve -update\n got %s\nwant %s", i, a, b)
 		}
 	}
 }
@@ -128,7 +128,7 @@ func writeFixture(t *testing.T, items []*msg.Item) {
 	}
 	var out bytes.Buffer
 	out.WriteString("# registry/manifests, the default: the manifests built into SE. Written by\n")
-	out.WriteString("# go test ./internal/registry -update; do not edit it by hand.\n")
+	out.WriteString("# go test ./internal/resolve -update; do not edit it by hand.\n")
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
 	if err := enc.Encode(list); err != nil {

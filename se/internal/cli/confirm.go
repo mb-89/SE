@@ -4,7 +4,7 @@ import (
 	"io"
 
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The proofs of a person that the shell gives (DEC-U22).
@@ -17,7 +17,7 @@ const (
 // args needs a person's y at a y/N prompt on a terminal; the proof is then the shell prompt. stdin that is no
 // terminal (a pipe, a file, an agent's shell tool) is refused before any prompt, so no program can answer it. Every
 // other command keeps the typed command.
-func (l Line) proof(t registry.Tool, args map[string]any, stderr io.Writer) (string, error) {
+func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (string, error) {
 	if !t.ReservedFor(args) {
 		return ProofTyped, nil
 	}

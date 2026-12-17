@@ -256,7 +256,7 @@ func TestTodaysTree(t *testing.T) {
 
 // The rule has its help entry (Interfaces: se help boundary.import).
 func TestImportRuleHasHelp(t *testing.T) {
-	b, err := os.ReadFile(module(t) + "/internal/registry/manifests/checks.yaml")
+	b, err := os.ReadFile(module(t) + "/internal/checks/module.yaml")
 	if err != nil || !strings.Contains(string(b), "topic: "+ImportRule+"\n    kind: rule") {
 		t.Errorf("no help entry of kind rule for %s in checks.yaml: %v", ImportRule, err)
 	}

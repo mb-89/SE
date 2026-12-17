@@ -14,7 +14,7 @@ import (
 	"se/internal/agent/plugin"
 	"se/internal/io/localdoor"
 	"se/internal/io/releases"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The prompt of the live tests: two pushes that the sentinel refuses, one tool call each.
@@ -120,7 +120,7 @@ func runClaude(t *testing.T, claude, proj, install string, port int, token strin
 // folder of the test, as <folder>/plugin, and gives the folder.
 func pluginDir(t *testing.T, install string, port int, token string) string {
 	t.Helper()
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}

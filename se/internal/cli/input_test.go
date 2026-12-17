@@ -10,7 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -30,10 +30,10 @@ func disk(files map[string]string) func(string) ([]byte, error) {
 const longText = "line one with \"quotes\" and $HOME\nline two; `ticks`"
 
 // fileInput reports whether an input takes a file or stdin: text with no values.
-func fileInput(in registry.Input) bool { return in.Type == "text" && len(in.Values) == 0 }
+func fileInput(in resolve.Input) bool { return in.Type == "text" && len(in.Values) == 0 }
 
 // wordsFor gives the words of a command line that give the input the word w and every other required input x.
-func wordsFor(tl registry.Tool, target registry.Input, w string) []string {
+func wordsFor(tl resolve.Tool, target resolve.Input, w string) []string {
 	var flags, pos []string
 	for _, in := range tl.Inputs {
 		v := "x"
@@ -59,7 +59,7 @@ func wordsFor(tl registry.Tool, target registry.Input, w string) []string {
 // I1 (card, DEC-U28): each text input of each shell command takes @<file> and -.
 func TestEveryTextInputTakesAFileAndStdin(t *testing.T) {
 	n := 0
-	for _, tl := range tools(t).In(registry.PlaceShell) {
+	for _, tl := range tools(t).In(resolve.PlaceShell) {
 		for _, in := range tl.Inputs {
 			if !fileInput(in) {
 				continue
@@ -90,7 +90,7 @@ func TestFileAndStdinRules(t *testing.T) {
 	set, _ := reg.Get("cfg set")
 	src := cli.Input{Stdin: strings.NewReader("a\r\n\r\n"), ReadFile: disk(map[string]string{"f": "b\n\n"})}
 	for _, c := range []struct {
-		tool  registry.Tool
+		tool  resolve.Tool
 		words []string
 		key   string
 		want  any
@@ -109,7 +109,7 @@ func TestFileAndStdinRules(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		src   cli.Input
-		tool  registry.Tool
+		tool  resolve.Tool
 		words []string
 		cause string
 	}{
@@ -149,11 +149,11 @@ func TestHelpNamesTheRoute(t *testing.T) {
 	if h := cli.Help(note); !strings.Contains(h, "@<file>") || !strings.Contains(h, "- (stdin)") {
 		t.Errorf("se note -h:\n%s\nwant the route @<file> or -", h)
 	}
-	i := slices.IndexFunc(reg.In(registry.PlaceShell), func(tl registry.Tool) bool { return !slices.ContainsFunc(tl.Inputs, fileInput) })
+	i := slices.IndexFunc(reg.In(resolve.PlaceShell), func(tl resolve.Tool) bool { return !slices.ContainsFunc(tl.Inputs, fileInput) })
 	if i < 0 {
 		t.Fatal("every shell command has a text input")
 	}
-	other := reg.In(registry.PlaceShell)[i]
+	other := reg.In(resolve.PlaceShell)[i]
 	if h := cli.Help(other); strings.Contains(h, "@<file>") {
 		t.Errorf("se %s -h names @<file>, and it has no text input", other.Name)
 	}

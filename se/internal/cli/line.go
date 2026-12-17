@@ -13,7 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items/filter"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // Line is the command line generated from the registry (RG1.2). Each tool that declares the place shell is the
@@ -22,14 +22,14 @@ import (
 // not_commands).
 type Line struct {
 	// Tools is the registry the commands come from.
-	Tools *registry.Registry
+	Tools *resolve.Registry
 	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
 	// request prints its help and "not built yet".
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
-	Clock registry.Timer
+	Clock resolve.Timer
 	// Stdin is the command's standard input; nil: none (RG1.6).
 	Stdin io.Reader
 	// Terminal says whether stdin is a person's terminal (sio.Programs.Terminal). nil: none is.
@@ -74,7 +74,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	t, _ := l.Tools.Get(name)
 	rest := args[len(strings.Fields(name)):]
-	if !t.In(registry.PlaceShell) {
+	if !t.In(resolve.PlaceShell) {
 		return refuse(stderr, elsewhere(t)), true
 	}
 	if slices.ContainsFunc(rest, helpWord) {
@@ -111,7 +111,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return refuse(stderr, err), true
 	}
 	var ms []msg.Message
-	err = registry.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
+	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
@@ -142,7 +142,7 @@ func (l Line) Find(words []string) (string, bool) {
 // Names gives the first words of the shell commands, sorted: the words the line takes.
 func (l Line) Names() []string {
 	var out []string
-	for _, t := range l.Tools.In(registry.PlaceShell) {
+	for _, t := range l.Tools.In(resolve.PlaceShell) {
 		if w := strings.Fields(t.Name)[0]; !slices.Contains(out, w) {
 			out = append(out, w)
 		}
@@ -161,7 +161,7 @@ func (l Line) groupDepth(words []string) int {
 }
 
 // group gives the shell commands whose names start with the leading words of words, as many as match.
-func (l Line) group(words []string) []registry.Tool {
+func (l Line) group(words []string) []resolve.Tool {
 	n := l.groupDepth(words)
 	if n == 0 {
 		return nil
@@ -169,18 +169,18 @@ func (l Line) group(words []string) []registry.Tool {
 	return l.under(words[:n])
 }
 
-func (l Line) under(prefix []string) []registry.Tool {
+func (l Line) under(prefix []string) []resolve.Tool {
 	p := strings.Join(prefix, " ") + " "
-	return slices.DeleteFunc(l.Tools.In(registry.PlaceShell), func(t registry.Tool) bool { return !strings.HasPrefix(t.Name+" ", p) || t.Name == strings.TrimSpace(p) })
+	return slices.DeleteFunc(l.Tools.In(resolve.PlaceShell), func(t resolve.Tool) bool { return !strings.HasPrefix(t.Name+" ", p) || t.Name == strings.TrimSpace(p) })
 }
 
 // Usage is se -h: how to call se, and each shell command with its purpose.
 func (l Line) Usage() string {
-	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(registry.PlaceShell))
+	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(resolve.PlaceShell))
 }
 
 // table gives a head line and one row per tool, its name and its purpose, in two columns.
-func table(head string, ts []registry.Tool) string {
+func table(head string, ts []resolve.Tool) string {
 	width := 0
 	for _, t := range ts {
 		width = max(width, len(t.Name))
@@ -194,7 +194,7 @@ func table(head string, ts []registry.Tool) string {
 }
 
 // Help is se <name> -h: the usage line, the purpose, the help, what the command does in the shell, and its inputs.
-func Help(t registry.Tool) string {
+func Help(t resolve.Tool) string {
 	var b strings.Builder
 	b.WriteString("usage: se " + t.Name)
 	for _, in := range t.Inputs {
@@ -204,7 +204,7 @@ func Help(t registry.Tool) string {
 	if t.Help != "" {
 		b.WriteString(t.Help + "\n")
 	}
-	if s := t.Places[registry.PlaceShell]; s != "" {
+	if s := t.Places[resolve.PlaceShell]; s != "" {
 		b.WriteString("in the shell: " + s + "\n")
 	}
 	width := 0
@@ -233,7 +233,7 @@ func Help(t registry.Tool) string {
 }
 
 // label gives an input as its help lists it.
-func label(in registry.Input) string {
+func label(in resolve.Input) string {
 	if in.Positional {
 		return "<" + in.Name + ">"
 	}
@@ -245,7 +245,7 @@ func label(in registry.Input) string {
 
 // usageOf gives an input as the usage line shows it: optional ones in brackets; an input with values as its
 // choices.
-func usageOf(in registry.Input) string {
+func usageOf(in resolve.Input) string {
 	s := label(in)
 	if len(in.Values) > 0 && !in.Positional {
 		var flags []string
@@ -264,22 +264,22 @@ func usageOf(in registry.Input) string {
 // --<input> takes the next word, a bool flag none; --<value> sets the input that has the value among its values;
 // the positional inputs take the words in order, and the last text positional takes the rest, joined by spaces. A
 // - of an input's name is _ in the args; a declared default fills an input not given. Bad input is a refusal.
-func Parse(t registry.Tool, words []string) (map[string]any, error) {
+func Parse(t resolve.Tool, words []string) (map[string]any, error) {
 	args, _, err := ParseCorrected(t, words)
 	return args, err
 }
 
 // ParseCorrected is Parse with the corrections it made (RG1.4, F33): a flag name or a value of an input with values
-// that has one certain reading (registry.Correct) is read as it; two readings are refused, naming both.
-func ParseCorrected(t registry.Tool, words []string) (map[string]any, []registry.Correction, error) {
+// that has one certain reading (resolve.Correct) is read as it; two readings are refused, naming both.
+func ParseCorrected(t resolve.Tool, words []string) (map[string]any, []resolve.Correction, error) {
 	return parse(t, words, nil)
 }
 
 // parse is the generated parser. src reads the words @<path> and - of a text input (RG1.7); nil reads none.
-func parse(t registry.Tool, words []string, src *Input) (map[string]any, []registry.Correction, error) {
+func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolve.Correction, error) {
 	args := map[string]any{}
-	var fixes []registry.Correction
-	var pos []registry.Input
+	var fixes []resolve.Correction
+	var pos []resolve.Input
 	for _, in := range t.Inputs {
 		if in.Positional {
 			pos = append(pos, in)
@@ -296,17 +296,17 @@ func parse(t registry.Tool, words []string, src *Input) (map[string]any, []regis
 			loose = append(loose, w)
 			continue
 		}
-		switch found := registry.Readings(w, flags(t)); {
+		switch found := resolve.Readings(w, flags(t)); {
 		case len(found) > 1:
-			return nil, nil, bad(w + " " + registry.Ambiguous(found) + "; write it in full")
+			return nil, nil, bad(w + " " + resolve.Ambiguous(found) + "; write it in full")
 		case len(found) == 1 && found[0] != w:
-			fixes = append(fixes, registry.Correction{From: w, To: found[0]})
+			fixes = append(fixes, resolve.Correction{From: w, To: found[0]})
 			w = found[0]
 		}
 		flag := strings.TrimPrefix(w, "--")
-		at := slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return in.Name == flag && !in.Positional })
+		at := slices.IndexFunc(t.Inputs, func(in resolve.Input) bool { return in.Name == flag && !in.Positional })
 		if at < 0 {
-			at = slices.IndexFunc(t.Inputs, func(in registry.Input) bool { return slices.Contains(in.Values, flag) })
+			at = slices.IndexFunc(t.Inputs, func(in resolve.Input) bool { return slices.Contains(in.Values, flag) })
 			if at < 0 {
 				return nil, nil, bad("se " + t.Name + " has no input " + w)
 			}
@@ -377,7 +377,7 @@ func parse(t registry.Tool, words []string, src *Input) (map[string]any, []regis
 
 // flags gives the flags a command takes: --<input> of each flag input, and --<value> of each value of an input
 // with values (RG1.2 L4).
-func flags(t registry.Tool) []string {
+func flags(t resolve.Tool) []string {
 	var out []string
 	for _, in := range t.Inputs {
 		if !in.Positional {
@@ -392,14 +392,14 @@ func flags(t registry.Tool) []string {
 
 // corrected reads a word as the input's value, and first corrects it to one of the input's values (RG1.4): one
 // certain reading is taken, two or more are refused, none leaves the word to value.
-func corrected(in registry.Input, label, word string) (any, []registry.Correction, error) {
-	var fixes []registry.Correction
+func corrected(in resolve.Input, label, word string) (any, []resolve.Correction, error) {
+	var fixes []resolve.Correction
 	if len(in.Values) > 0 {
-		switch found := registry.Readings(word, in.Values); {
+		switch found := resolve.Readings(word, in.Values); {
 		case len(found) > 1:
-			return nil, nil, fmt.Errorf("%q %s; write it in full", word, registry.Ambiguous(found))
+			return nil, nil, fmt.Errorf("%q %s; write it in full", word, resolve.Ambiguous(found))
 		case len(found) == 1 && found[0] != word:
-			fixes = append(fixes, registry.Correction{Input: label, From: word, To: found[0]})
+			fixes = append(fixes, resolve.Correction{Input: label, From: word, To: found[0]})
 			word = found[0]
 		}
 	}
@@ -408,10 +408,10 @@ func corrected(in registry.Input, label, word string) (any, []registry.Correctio
 }
 
 // key gives the args key of an input: its name with _ for -.
-func key(in registry.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
 
 // value reads a word as the input's type and checks it against the input's values.
-func value(in registry.Input, word string) (any, error) {
+func value(in resolve.Input, word string) (any, error) {
 	if len(in.Values) > 0 && !slices.Contains(in.Values, word) {
 		return nil, fmt.Errorf("takes one of %s, not %q", strings.Join(in.Values, ", "), word)
 	}
@@ -439,12 +439,12 @@ func value(in registry.Input, word string) (any, error) {
 }
 
 // elsewhere is the refusal of a tool that does not declare the shell: it names the places it declares.
-func elsewhere(t registry.Tool) *msg.Refusal {
+func elsewhere(t resolve.Tool) *msg.Refusal {
 	var where []string
-	if t.In(registry.PlaceSession) {
+	if t.In(resolve.PlaceSession) {
 		where = append(where, "type /se:"+t.Name+" in a session")
 	}
-	if t.In(registry.PlaceTool) {
+	if t.In(resolve.PlaceTool) {
 		where = append(where, "the agent calls it as the tool "+t.AgentName())
 	}
 	return &msg.Refusal{Cause: t.Name + " is not a shell command",
@@ -453,14 +453,14 @@ func elsewhere(t registry.Tool) *msg.Refusal {
 }
 
 // notBuilt writes the refusal of a command whose element is not built yet, and gives exit 3 (C43 use 6).
-func notBuilt(stderr io.Writer, t registry.Tool) int {
+func notBuilt(stderr io.Writer, t resolve.Tool) int {
 	fmt.Fprintln(stderr, NotBuiltLine(t))
 	return NotBuilt.exit()
 }
 
 // side runs the side tool of the command t with the words after the command, and gives its exit code. A tool with
 // no source, and a run with no launcher, print the help, then "not built yet", exit 3 (L7 of RG1.2, TL1.1 L8).
-func (l Line) side(t registry.Tool, rest []string, stdout, stderr io.Writer) int {
+func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int {
 	words := strings.Fields(t.Name)[1:]
 	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
 		Expectation: "se tool builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
@@ -486,7 +486,7 @@ func (l Line) side(t registry.Tool, rest []string, stdout, stderr io.Writer) int
 
 // NotBuiltLine is the line of a tool whose element is not built yet: se: not implemented: <name>: <cause>;
 // expected: ...; remedy: .... The command line and the MCP tools (RG1.3) give it alike.
-func NotBuiltLine(t registry.Tool) string {
+func NotBuiltLine(t resolve.Tool) string {
 	r := &msg.Refusal{Cause: "not built yet: no element of this build answers " + t.Request,
 		Expectation: "the element " + t.Element + " answers " + t.Request,
 		Remedy:      "use the old way until the package that builds the element " + t.Element + " is in"}

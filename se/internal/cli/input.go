@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // Input is where the long text of a command comes from (RG1.7, DEC-U28): the word @<path> gives a file's text, the
@@ -20,12 +20,12 @@ type Input struct {
 }
 
 // Parse is ParseCorrected that also reads @<path> and - (RG1.7).
-func (s Input) Parse(t registry.Tool, words []string) (map[string]any, []registry.Correction, error) {
+func (s Input) Parse(t resolve.Tool, words []string) (map[string]any, []resolve.Correction, error) {
 	return parse(t, words, &s)
 }
 
 // takesText says whether an input takes its text from a file or stdin: a text with no values (F1).
-func takesText(in registry.Input) bool { return in.Type == "text" && len(in.Values) == 0 }
+func takesText(in resolve.Input) bool { return in.Type == "text" && len(in.Values) == 0 }
 
 // text gives the text of the word of a text input: the file's text for @<path>, stdin's for -, @... for @@...,
 // else the word. One trailing line break goes (F2). label names the input in a refusal.

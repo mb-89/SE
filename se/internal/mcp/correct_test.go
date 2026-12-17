@@ -7,7 +7,7 @@ import (
 
 	"se/internal/mcp"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -31,9 +31,9 @@ func TestAgentArgsAreCorrected(t *testing.T) {
 	if err := json.Unmarshal(h.Made()[0].Ask, &sent); err != nil || sent.Args["scope"] != "session" || sent.Args["batch"] != true {
 		t.Errorf("sent %s, want scope session and batch", h.Made()[0].Ask)
 	}
-	r, err := registry.New([]*registry.Manifest{{Element: "test", Commands: []registry.Command{{
-		Name: "level set", Purpose: "set a level", Request: "cfg/set", Places: map[string]string{registry.PlaceTool: "sets it"},
-		Inputs: []registry.Input{{Name: "level", Type: "text", Help: "the level", Values: []string{"on", "off"}}},
+	r, err := resolve.New([]*resolve.Manifest{{Element: "test", Commands: []resolve.Command{{
+		Name: "level set", Purpose: "set a level", Request: "cfg/set", Places: map[string]string{resolve.PlaceTool: "sets it"},
+		Inputs: []resolve.Input{{Name: "level", Type: "text", Help: "the level", Values: []string{"on", "off"}}},
 	}}}})
 	if err != nil {
 		t.Fatal(err)

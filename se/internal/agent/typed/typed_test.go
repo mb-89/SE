@@ -11,14 +11,14 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/statedir"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
 // tools gives the registry of the manifests built into SE.
-func tools(t *testing.T) *registry.Registry {
+func tools(t *testing.T) *resolve.Registry {
 	t.Helper()
-	r, err := registry.Default()
+	r, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestBadArgs(t *testing.T) {
 func TestSidesAreDeclared(t *testing.T) {
 	r := tools(t)
 	agent := map[string]bool{"help": true, "next": true, "retro": true, "benchmark": true, "status": true}
-	for _, tl := range r.In(registry.PlaceSession) {
+	for _, tl := range r.In(resolve.PlaceSession) {
 		if tl.NeedsAgent != agent[tl.Name] {
 			t.Errorf("/se:%s: needs-agent %v, want %v", tl.Name, tl.NeedsAgent, agent[tl.Name])
 		}
@@ -279,7 +279,7 @@ commands:
 `,
 	}
 	for name, y := range bad {
-		_, err := registry.Parse("probe.yaml", []byte(y))
+		_, err := resolve.Parse("probe.yaml", []byte(y))
 		var ref *msg.Refusal
 		if !errors.As(err, &ref) || ref.Remedy == "" {
 			t.Errorf("%s: got %v, want a refusal", name, err)
