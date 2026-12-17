@@ -80,7 +80,7 @@ The first run, on a stub of the package (`Run` gives "not built", `Command` give
 
 The hook client's tests (AB1.2 T1 to T8, C1, C3) passed after the move, before the replay existed.
 
-## Output
+## Design output
 
 **Built.**
 

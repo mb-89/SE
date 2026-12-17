@@ -76,7 +76,7 @@ The rules were stubs: `Check` gave no verdict, the readers read nothing and refu
 A mutation check after green: with the `nested` rule off, 6 test lines fail; with `inline-code` off, 5; with
 `ps-expanding` off, 4.
 
-## Output
+## Design output
 
 **Built.** `se/internal/process/guards/shell/`:
 

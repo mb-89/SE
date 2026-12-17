@@ -16,7 +16,7 @@ const INPUT_BODY = [
   '## For the person', '', '1. **What you get:** one thing.', '2. **Risk:** none.', '',
   '## Bottom line', '', 'Technical text that is not the summary.', '',
 ].join('\n');
-const OUTPUT_BODY = INPUT_BODY + ['## Output', '', '### For the person', '', '- Built the thing.', '- It differs in one point.', '', '### Details', '', 'Long output text.', ''].join('\n');
+const OUTPUT_BODY = INPUT_BODY + ['## Design output', '', '### For the person', '', '- Built the thing.', '- It differs in one point.', '', '### Details', '', 'Long output text.', ''].join('\n');
 
 function sha256(s) { return crypto.createHash('sha256').update(s, 'utf8').digest('hex'); }
 function answer(tab, act, bodyText) {
@@ -501,7 +501,7 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   const t = m[1];
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
   for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
-    'blocked_by', '## For the person', '## Output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
+    'blocked_by', '## For the person', '## Design output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
     'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', '## Versions', 'Changed after send-back', 'Design implemented', 'Initial version', 'Example: a design input', 'Example: an output']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
@@ -590,7 +590,7 @@ const TICKET_IN = '<hr><div class="markdown-heading" dir="auto"><h2 class="headi
   H(2, 'Decisions') + '<table><thead><tr><th>#</th><th>Decision</th><th>Reason</th><th>Rejected</th></tr></thead><tbody><tr><td>D1</td><td>' + 'averyveryverylongwordwithoutspaces'.repeat(4) + '</td><td>why</td><td>other</td></tr></tbody></table>' +
   '<details><summary>More detail</summary><p>Inner detail text.</p></details>' +
   H(2, 'Tests') + '<p>Test list text.</p><p><img src="https://images.example.com/x.png" alt="diagram"></p>';
-const TICKET_OUT = TICKET_IN + H(2, 'Output') + H(3, 'For the person') + '<ul><li>Built the thing.</li></ul>' + H(3, 'Details') + '<p>Long output text.</p>';
+const TICKET_OUT = TICKET_IN + H(2, 'Design output') + H(3, 'For the person') + '<ul><li>Built the thing.</li></ul>' + H(3, 'Details') + '<p>Long output text.</p>';
 
 test('T25 an open item shows the ticket: bottom line first, the rest folded, safe', async (b, fake) => {
   fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: 'x', body_html: TICKET_IN });
@@ -619,7 +619,7 @@ test('T25 an open item shows the ticket: bottom line first, the rest folded, saf
   // Output: the Output first and open, with its own For the person; the design input folded below.
   await openItem(page, 51);
   const first = await page.$eval('[data-item="51"] .ticket', (t) => t.firstElementChild.dataset.section);
-  eq(first, 'Output', 'Output first');
+  eq(first, 'Design output', 'Design output first');
   assert(await page.isVisible('[data-item="51"] .ticket >> text=Built the thing'), 'output summary open');
   eq(await page.$eval('[data-item="51"] details.fold[data-section="Details"]', (d) => d.open), false, 'output details folded');
   eq(await page.$eval('[data-item="51"] details.fold[data-section="Design input"]', (d) => d.open), false, 'design input folded');
@@ -701,7 +701,7 @@ test('T29 outputs are apart from inputs: their own part, "Built", the output fir
   eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
   await openItem(page, 7);
   assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Built: accept the result'), 'panel says built');
-  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Output', 'output first');
+  eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Design output', 'output first');
   eq(await page.$eval('[data-item="7"] details.fold[data-section="Design input"] > summary', (x) => x.textContent), 'Design input (blessed before)', 'blessed input folded below');
   // One part empty: it hides; the other stays.
   fake.change(7, (i) => { i.labels = i.labels.filter((l) => l !== 'se:wait-output').concat(['se:build']); });

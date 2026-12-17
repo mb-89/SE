@@ -83,7 +83,7 @@ Each test failed for its own reason:
 - A-5 `TestTableIsCurrent`: `se/tests/contracts/cases.json: missing; run go run ./tests/contracts/write in se/`.
 - A-6 `TestElementTestsImportNoOtherElement`: `element packages: map[]`.
 
-## Output
+## Design output
 
 For the person:
 

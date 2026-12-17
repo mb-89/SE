@@ -91,7 +91,7 @@ A mutation check after green: the door's fields not scrubbed, a note let through
 and example domains taken as personal each fail one test. The lookbehinds off failed none at first; T4 got a URL
 case (`https://example.org/home/jroe/page`), which now fails when they are off.
 
-## Output
+## Design output
 
 **Built.** `se/internal/private/`:
 

@@ -106,7 +106,7 @@ The tests ran against a stub `Claim` that answered "not implemented". Failure li
   of the ten bad ids.
 - T10 passed before the build: the stub's plain error is what T10 wants. It guards that a leftover is not deleted.
 
-## Output
+## Design output
 
 ### For the person
 
