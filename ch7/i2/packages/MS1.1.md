@@ -70,6 +70,11 @@ shows SE's version. The counts and the project name still need a writer of `work
 - The seven counts are still `?`: no element writes `work/packages`, `notes/open`, `trace/current` or the findings
   values yet. `se status` still names no project. The Outcome stays not reached for these two parts.
 
+### After WQ1.8
+
+- The person removed the iteration (WQ1.8). `se.yaml` names only `project.name: SE`; `se status` prints
+  `SE: Q ? N ? S ? I ? W ? E ? C ?`.
+
 ### After WQ1.6
 
 - `se.yaml` now sets `project.name: SE` and `project.iteration: 2` (WQ1.6 registered both). P1 now checks that the

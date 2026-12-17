@@ -18,11 +18,10 @@ func findingNames() []string {
 // Writer writes work/state: the seven counts of the status bar from the values it reads, the step in work, each
 // step's state and the out-of-date steps (W7). A count with no source is "?".
 type Writer struct {
-	Port      sio.HubPort
-	States    func() (States, error) // the derived states; nil: not known
-	Project   string                 // the project's name; "" leaves it out
-	Iteration int                    // 0 leaves it out
-	Foreign   string                 // a foreign project: its name; SE keeps no state there
+	Port    sio.HubPort
+	States  func() (States, error) // the derived states; nil: not known
+	Project string                 // the project's name; "" leaves it out
+	Foreign string                 // a foreign project: its name; SE keeps no state there
 }
 
 // Write reads the inputs, writes work/state and gives the message it wrote.
@@ -84,9 +83,6 @@ func (w Writer) Write() (*msg.State, error) {
 	}
 	if w.Project != "" {
 		v["project"] = w.Project
-	}
-	if w.Iteration > 0 {
-		v["iteration"] = w.Iteration
 	}
 	if w.Foreign != "" {
 		v["foreign"] = w.Foreign

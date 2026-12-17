@@ -120,7 +120,7 @@ func (m *Module) Refresh(derive bool) error {
 			return err
 		}
 	}
-	w.Project, w.Iteration = m.project()
+	w.Project = m.project()
 	if m.last != nil {
 		st := *m.last
 		w.States = func() (state.States, error) { return st, nil }
@@ -138,35 +138,20 @@ func (m *Module) foreign() bool {
 	return errors.Is(err, sio.ErrNotFound)
 }
 
-// project gives the project's name and iteration from settings/effective (project.name, project.iteration); ""
-// and 0 when no writer provided them or they are not set.
-func (m *Module) project() (name string, iteration int) {
+// project gives the project's name from settings/effective (project.name); "" when no writer provided it or it is
+// not set. SE names no iteration (WQ1.8).
+func (m *Module) project() string {
 	v, err := m.Port.Read(settingsName)
 	if err != nil || !v.Provided {
-		return "", 0
+		return ""
 	}
 	for _, x := range v.Messages {
-		s, ok := x.(*msg.Settings)
-		if !ok {
-			continue
-		}
-		switch s.Key {
-		case "project.name":
-			name, _ = s.Value.(string)
-		case "project.iteration":
-			switch n := s.Value.(type) {
-			case int:
-				iteration = n
-			case int64:
-				iteration = int(n)
-			case float64:
-				if n == float64(int(n)) {
-					iteration = int(n)
-				}
-			}
+		if s, ok := x.(*msg.Settings); ok && s.Key == "project.name" {
+			name, _ := s.Value.(string)
+			return name
 		}
 	}
-	return name, max(iteration, 0)
+	return ""
 }
 
 // derive sets the private state: the states, or the fault that stopped the derivation, and the head commit.
