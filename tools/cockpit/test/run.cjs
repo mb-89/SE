@@ -395,7 +395,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Accepted by the integrator', 'Blocked', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'changes box', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Blocked', 'Problems', 'folded', 'never shows', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels', 'has no estimate_min'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -1318,30 +1318,64 @@ test('T49 the calibration comes from .se/calibration.yaml in Git; nothing measur
   assert(!/^[^#]*\d/m.test(text), 'no number outside the comments');
 });
 
-test('T50 integrator accepts: no problem; shown once, one line each with Send back, under "Accepted by the integrator"', async (b, fake) => {
+test('T50 nothing done shows: an accept by the integrator or the person, and a closed issue, never show (CP1.4)', async (b, fake) => {
   fake.add({ number: 1, title: 'AA1 By the integrator', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: INTEGRATOR, user: { login: 'se-bot', type: 'User' } }] });
   fake.add({ number: 2, title: 'AA2 By the person', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: answer('output', 'bless', OUT_EST(20)) }] });
-  fake.add({ number: 3, title: 'AA3 Also the integrator', labels: ['se:package', 'se:iter-2', 'se:accepted'], body: OUT_EST(20), comments: [{ body: INTEGRATOR, user: { login: 'se-bot', type: 'User' } }] });
-  const { page } = await open(b, fake, { poll: 200 });
+  fake.add({ number: 3, title: 'AA3 Closed', state: 'closed', labels: ['se:package', 'se:iter-2'] });
+  fake.add({ number: 4, title: 'AA4 Ready', labels: ['se:package', 'se:iter-2'] });
+  const { page } = await open(b, fake, { poll: 150 });
   await ready(page);
-  const part = async () => page.$$eval('[data-queue="waiting"] [data-part="integrator"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
-  await until(async () => JSON.stringify(await part()) === '[1,3]', 5000, 'integrator accepts listed: ' + JSON.stringify(await part()));
-  eq((await page.textContent('[data-queue="waiting"] [data-part="integrator"] .part-head')).trim(), 'Accepted by the integrator', 'the part head');
-  eq(await count(page, 'waiting'), 0, 'not counted: nobody waits for them');
+  await until(async () => (await polls(page)) >= 3, 5000, 'polls');
+  eq(await page.$('[data-part="integrator"]'), null, 'no "Accepted by the integrator" list');
+  assert(!(await page.textContent('#view-queues')).includes('Accepted by the integrator'), 'the words do not show');
+  for (const n of [1, 2, 3]) eq(await page.$('[data-item="' + n + '"]'), null, '#' + n + ' not in a queue');
+  eq(JSON.stringify(await items(page, 'buffer')), '[4]', 'only the open work');
+  eq(await count(page, 'waiting'), 0, 'nothing waits');
   eq((await page.textContent('#problems')).trim(), '', 'no problem');
-  await openItem(page, 1);
-  const acts = await page.$$eval('[data-item="1"] .buttons button', (bs) => bs.map((x) => x.dataset.act));
-  eq(JSON.stringify(acts), '["send-back"]', 'Send back only');
-  await page.fill('[data-item="1"] .answer-text', 'The output misses the help chapter.');
-  await page.click('[data-item="1"] button[data-act="send-back"]');
-  await until(() => fake.issues.get(1).labels.includes('se:sent-back') && !fake.issues.get(1).labels.includes('se:accepted'), 3000, 'sent back');
-  const c = fake.issues.get(1).comments.slice(-1)[0].body;
-  assert(c.startsWith('<!-- se:answer ') && c.includes('"tab":"output"') && c.includes('"act":"send-back"'), 'one answer comment: ' + c.slice(0, 80));
-  // Seen once: the next start does not show #3 again.
+  assert(!fake.log.some((r) => r.path.endsWith('/issues/comments')), 'no read of comments for accepted items');
+  await page.click('#tabs [data-tab="plan"]');
+  eq(JSON.stringify(await planRows(page)), '[4]', 'the plan shows no done item');
+  assert(/· 1 package$/.test((await page.textContent('#plan .plan-repo h3')).trim()), 'the plan counts no done item: ' + await page.textContent('#plan .plan-repo h3'));
+  assert(!/Done/.test(await page.innerText('main')), 'no Done count on the screen');
+});
+
+test('T56 Blocked and Problems: own lists with a count, folded at each start, opened with a click (CP1.4)', async (b, fake) => {
+  seedStates(fake);
+  fake.add({ number: 13, title: 'Two states', labels: ['se:package', 'se:iter-2', 'se:design', 'se:build'] });
+  fake.add({ number: 14, title: 'Also blocked', blocked_by: 2 });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  const fold = async (id) => page.$eval('#' + id, (d) => ({ tag: d.tagName, open: d.open, count: d.querySelector(':scope > summary .count').textContent.trim(), head: d.querySelector(':scope > summary').textContent.trim() }));
+  await until(async () => (await fold('blocked-list')).count === '2', 5000, 'blocked count 2');
+  let bl = await fold('blocked-list'), pr = await fold('problems-list');
+  eq(bl.tag, 'DETAILS', 'Blocked is a fold');
+  eq(pr.tag, 'DETAILS', 'Problems is a fold');
+  assert(bl.head.startsWith('Blocked'), 'Blocked heading: ' + bl.head);
+  assert(pr.head.startsWith('Problems'), 'Problems heading: ' + pr.head);
+  eq(pr.count, '1', 'problems count');
+  eq(bl.open, false, 'Blocked starts folded');
+  eq(pr.open, false, 'Problems starts folded');
+  eq(await page.isVisible('#blocked-list [data-blocked-item="2"]'), false, 'a blocked row is hidden while folded');
+  eq(await page.isVisible('#problems [data-problem-item="13"]'), false, 'a problem row is hidden while folded');
+  await page.click('#blocked-list > summary');
+  await page.click('#problems-list > summary');
+  await page.waitForSelector('#blocked-list [data-blocked-item="2"]', { state: 'visible' });
+  eq(JSON.stringify(await page.$$eval('#blocked-list [data-blocked-item]', (e) => e.map((x) => Number(x.dataset.blockedItem)))), '[2,14]', 'the blocked items, in plan order');
+  assert((await page.textContent('#blocked-list [data-blocked-item="2"]')).includes('Blocked one'), 'a row names its item');
+  eq(await page.getAttribute('#blocked-list [data-blocked-item="2"] a', 'href'), 'https://github.com/acme/proj/issues/2', 'a row links to its issue');
+  assert(await page.isVisible('#problems [data-problem-item="13"]'), 'the problem row shows when open');
+  // A poll keeps them open; the next start folds them again: the page stores nothing about the fold.
+  const p0 = await polls(page);
+  await until(async () => (await polls(page)) >= p0 + 2, 5000, 'polls');
+  eq((await fold('blocked-list')).open, true, 'a poll keeps Blocked open');
+  eq((await fold('problems-list')).open, true, 'a poll keeps Problems open');
+  const keys = await page.evaluate(() => Object.keys(localStorage).join(' '));
+  assert(!/fold|blocked|problem|open/i.test(keys), 'nothing stored about the fold: ' + keys);
   await page.reload();
   await ready(page);
-  await new Promise((r) => setTimeout(r, 400));
-  eq(JSON.stringify(await part()), '[]', 'shown once');
+  eq((await fold('blocked-list')).open, false, 'Blocked folded after a new start');
+  eq((await fold('problems-list')).open, false, 'Problems folded after a new start');
+  eq((await fold('blocked-list')).count, '2', 'count shown while folded');
 });
 
 test('T51 done is out of sight: no closed issue is read; no Done count', async (b, fake) => {
