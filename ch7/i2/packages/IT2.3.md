@@ -145,7 +145,7 @@ Each test failed first for the right reason, against stubs with the final API th
 The first run of D-6 and D-9 in items failed for a wrong reason: their fixtures had no `template`, so the answer
 broke `#Item` (the same slip as IT2.1). The fixtures were fixed, then both failed for the right reason.
 
-## Output
+## Design output
 
 Outcome: reached. A person or an agent writes a value as a calculation over named values; every use shows the
 computed result with its unit; a calculation with a condition, or with units that do not fit, is an error finding.
