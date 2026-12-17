@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comments brought back</title>
+<meta name="description" content="A hand-drawn, clickable mockup of PG3.3: two colleagues return their saved copies of one SE page, SE puts each comment at its place on today's page, and a comment whose paragraph is gone is listed with the nearest place. Made-up data.">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#14161a;--mute:#5b6170;--rule:#dfe2e8;--panel:#f6f7f9;--paper:#ffffff;--desk:#e9ebef;--note:#0a5cff;--notebg:#e8f0ff;--ok:#00804a;--okbg:#e3f6ec;--warn:#9a6200;--warnbg:#fff4dc;--bad:#b3261e;--badbg:#fde8e6;--mark:#fff1a8;--a:#7b3fe4;--b:#00804a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--warn:#ffc14d;--warnbg:#33270c;--bad:#ff8a80;--badbg:#3a1714;--mark:#5a4a00;--a:#b48cff;--b:#3fcf8e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1116;--ink:#e8eaee;--mute:#9aa1ae;--rule:#2a2f39;--panel:#161a21;--paper:#1b2029;--desk:#0a0c10;--note:#7aa7ff;--notebg:#14213d;--ok:#3fcf8e;--okbg:#10291d;--warn:#ffc14d;--warnbg:#33270c;--bad:#ff8a80;--badbg:#3a1714;--mark:#5a4a00;--a:#b48cff;--b:#3fcf8e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.steps button{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.steps button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:20px;align-items:start}
+@media (max-width:760px){.stage{grid-template-columns:1fr}}
+.frame{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--desk)}
+.chrome{padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--rule);font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{background:var(--paper);padding:14px 16px 16px;min-height:420px}
+.page h2{font-size:20px;margin:0 0 8px}
+.page h3{font-size:16px;margin:14px 0 6px}
+.page p{margin:0 0 10px}
+.hl{background:var(--mark);border-bottom:2px solid var(--note);border-radius:2px}
+.pin{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:0 7px;margin-left:4px;color:#fff;vertical-align:1px}
+.pin.a{background:var(--a)}.pin.b{background:var(--b)}
+.card{border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--paper);font-size:14px}
+.card.a{border-left-color:var(--a)}.card.b{border-left-color:var(--b)}
+.card .who{font-weight:600;font-size:13px}
+.card .q{color:var(--mute);font-size:12px;font-style:italic}
+.card .reply{margin:6px 0 0 12px;padding-left:8px;border-left:2px solid var(--rule)}
+.lost{border:1px dashed var(--warn);background:var(--warnbg);border-radius:8px;padding:8px 10px;margin:12px 0 0;font-size:14px}
+.lost b{color:var(--warn)}
+.se{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.se.bad{color:var(--bad);background:var(--badbg)}
+.files{list-style:none;margin:0;padding:0}
+.files li{border:1px solid var(--rule);border-radius:8px;padding:8px 10px;margin:0 0 8px;background:var(--paper);font-size:14px}
+aside h3{font-size:15px;margin:0 0 6px}
+aside p{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Comments brought back</h1>
+  <p class="lead">Two colleagues each return a saved copy of the same SE page. SE puts every comment at its place on today's page. Click through the states. The page and the names are made up.</p>
+  <ul class="steps" role="toolbar" aria-label="States">
+    <li><button data-s="in" aria-pressed="true">1 Two copies come back</button></li>
+    <li><button data-s="merged" aria-pressed="false">2 At their places</button></li>
+    <li><button data-s="lost" aria-pressed="false">3 A place is gone</button></li>
+    <li><button data-s="refused" aria-pressed="false">4 A copy is refused</button></li>
+  </ul>
+  <div class="stage">
+    <div class="frame">
+      <div class="chrome" id="url">se review import queue-ana.html queue-ben.html</div>
+      <div class="page" id="page"></div>
+    </div>
+    <aside id="aside"></aside>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const pageMerged = (lost) => `
+    <h2>Queue</h2>
+    <p>The queue lists every package that waits. <span class="hl">A package waits until its inputs are merged.</span><span class="pin a">Ana</span><span class="pin b">Ben</span></p>
+    <div class="card a"><div class="who">Ana Lima</div><div class="q">“A package waits until its inputs are merged.”</div>Say which inputs: the card's in list?
+      <div class="reply"><span class="who">Ben Ortiz</span>: yes, the in list only.</div></div>
+    <h3>Order</h3>
+    <p>${lost ? "Packages are taken in plan order." : "Packages are taken in plan order. <span class=\"hl\">A blocked package moves to the end.</span><span class=\"pin b\">Ben</span>"}</p>
+    ${lost ? "" : `<div class="card b"><div class="who">Ben Ortiz</div><div class="q">“A blocked package moves to the end.”</div>Does it keep its place in the plan?</div>`}
+    ${lost ? `<div class="lost"><b>Place gone.</b> This paragraph is no longer on the page. Nearest place: <u>Order</u>, first paragraph.
+      <div class="card b" style="margin-top:8px"><div class="who">Ben Ortiz</div><div class="q">“A blocked package moves to the end.”</div>Does it keep its place in the plan?</div></div>` : ""}`;
+  const states = {
+    in: {
+      page: `<h2>Returned copies</h2><ul class="files">
+        <li><b>queue-ana.html</b> · saved by Ana Lima · 1 comment, 0 replies</li>
+        <li><b>queue-ben.html</b> · saved by Ben Ortiz · 1 comment, 1 reply to Ana · Ana's comment is in it too</li></ul>
+        <p style="color:var(--mute);font-size:14px">Ben opened Ana's copy, so his file also holds her comment. SE counts it once.</p>`,
+      aside: `<h3>What SE reads</h3><p>Each file's island holds every comment on the page. SE splits it by author before it stores it, so each colleague keeps one set.</p>
+        <div class="se">queue-ana.html  Ana Lima   c-ana-1
+queue-ben.html  Ana Lima   c-ana-1  (same)
+                Ben Ortiz  c-ben-1, c-ben-2 reply to c-ana-1</div>`
+    },
+    merged: {
+      page: pageMerged(false),
+      aside: `<h3>At their places</h3><p>Each comment sits on the paragraph it was made on. Both copies are merged: one thread, with Ben's reply under Ana's comment.</p>
+        <div class="se">se review import queue-ana.html queue-ben.html
+2 copies, 2 authors
+added: 3 (2 comments, 1 reply)  same: 1
+notes: 3 sent to notes/add</div>`
+    },
+    lost: {
+      page: pageMerged(true),
+      aside: `<h3>A place is gone</h3><p>Since the snapshot, the paragraph Ben commented on was deleted. SE keeps the comment and lists it with the nearest place that is still on the page.</p>
+        <div class="se">added: 3  same: 1
+place gone: c-ben-1 “A blocked package moves to the end.”
+  nearest: Order, paragraph 1</div><p>The quoted text is kept, so the reader sees what the comment was about.</p>`
+    },
+    refused: {
+      page: `<h2>Returned copies</h2><ul class="files"><li><b>queue-ana.html</b> · taken</li><li style="border-color:var(--bad)"><b>plan-ben.html</b> · not taken</li></ul>`,
+      aside: `<h3>A copy is refused</h3><p>A copy of another page is refused, with the reason. The other copies are still taken.</p>
+        <div class="se bad">Refused: plan-ben.html is a copy of the page Plan, not Queue.
+Expected: every copy is of the page you import to.
+Remedy: import it to Plan: se review import --page plan plan-ben.html</div>`
+    }
+  };
+  const btns = [...document.querySelectorAll(".steps button")];
+  const show = (s) => {
+    btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+    $("page").innerHTML = states[s].page;
+    $("aside").innerHTML = states[s].aside;
+    $("url").textContent = s === "refused" ? "se review import queue-ana.html plan-ben.html" : (s === "in" ? "se review import queue-ana.html queue-ben.html" : "Queue (served page)");
+  };
+  btns.forEach((b) => b.addEventListener("click", () => show(b.dataset.s)));
+  show("in");
+})();
+</script>
+</body>
+</html>
