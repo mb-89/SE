@@ -35,9 +35,9 @@ const (
 	FromSession = "session"
 )
 
-// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:) and the
-// template mark.
-func skipped() []string { return []string{"steps", "template"} }
+// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
+// template mark, and the components list (components.go).
+func skipped() []string { return []string{"steps", "template", "components"} }
 
 // Param is one registered parameter: its key, type, default and allowed values.
 type Param struct {
