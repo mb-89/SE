@@ -96,3 +96,15 @@
   type: settings
   v: 1
   value: ~/.se/private.local
+- by: se
+  key: tests.background
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
+  key: tests.quiet
+  source: default
+  type: settings
+  v: 1
+  value: 5

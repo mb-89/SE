@@ -157,6 +157,7 @@ checks:
     release: out state
     items: in item
     settings: in settings
+    clock: in state
     verdict: answer request verdict
     start: answer request answer
     confirm: answer request verdict

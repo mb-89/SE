@@ -76,6 +76,7 @@ wires:
   settings.install: install/record
   agent.install: install/record
   clock.minute: clock/minute
+  checks.clock: clock/minute
   work.clock: clock/minute
   # requests: the responder first, then the callers
   process.guard: guard/check

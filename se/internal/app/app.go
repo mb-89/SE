@@ -90,7 +90,7 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(), testsel.Settings())
+	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads

@@ -85,3 +85,84 @@ Element tests in `se/internal/testsel/background_test.go`, with the fake clock, 
 
 - None for the person. Finding for HUB1.7: if overlapping runs of two sessions show a cost, a usage count of
   background runs can stop a second start.
+
+## Red
+
+I wrote the element before its tests. To see each test fail for its reason, I then ran the tests against stubs:
+`Minute` started nothing, `ReadMode` gave the defaults, and `Line` gave "".
+
+- B-1 `TestBackgroundOnQuiet`: `runs at minutes []: []; want one run at minute 5 of b/b_test.go::TestB`
+- B-2 `TestBackgroundOff`: `on: the line is ""`
+- B-3 `TestSessionValueIgnored`: `the note: ""`
+- B-5 `TestDetachFails`: `[] []; want no run and one finding with the remedy se test`
+- B-6 `TestNotWhileWorking`: `runs at minutes []; want [11]`
+- B-7 `TestBusySecondInput`: `runs at minutes []; want [9], 5 minutes after the edit of b`
+- B-8 `TestHandEditCounts`: `runs at minutes []; want [9]`
+- B-9 `TestOnceForOneState`: `runs at minutes []; want [5] only`
+- B-10 `TestQuietSetting`: `runs at minutes []; want [10]`
+- B-4 `TestNoOpenTestsNoRun` passed on the stub, because a stub starts nothing. It also passed when I removed the
+  "pending" filter: after a kept pass, the selection gives no test at all. It guards the case, not that one line.
+- The old case F30.v (`se/tests/cases/RF.json`) failed after the change: `stdout_contains "tests: 1 selected,
+  running in the background"`. It now asks for the new line.
+
+## Design output
+
+Outcome: When the project allows it, SE runs the open tests by itself once their inputs are quiet for 5 minutes, so
+no run competes with active work. **Reached in the element, not yet in a running SE.** The element is built and
+tested on the fake hub. No process starts elements yet; HUB1.4 starts it.
+
+### For the person
+
+1. Built as blessed: with `tests.background` `on`, an open test starts only when none of its inputs changed for 5
+   minutes. SE looks once each minute. A test starts once for one state of its inputs.
+2. Changed: the quiet setting is `tests.quiet`, not `tests.background.quiet`. In `se.yaml`, `tests.background` cannot
+   hold a value and a sub-key at the same time.
+3. Changed: SE does not need the edit events. Each minute it reads the files that differ from the last commit and
+   hashes them. Agent edits and edits by hand count the same, and a daemon restart only starts the wait again.
+4. After an edit, the agent sees "tests: 1 open, run in the background when quiet for 5 min". A run that cannot
+   start gives a warning with the remedy `se test`.
+5. Decided alone: I changed the old case F30.v to the new line. It asked for a run at once after the edit, which
+   your note takes away.
+
+### What was built
+
+- `se/internal/testsel/background.go`: `Mode`, `ReadMode` (project and default sources only; a session value gives
+  a note), `modeOf` (falls back to `se.yaml` while no writer answers `settings/effective`), `Background` with
+  `Minute` and `Start` (watches `clock/minute` as the instance `checks`).
+- `se/internal/testsel/testsel.go`: `AfterChange` gives the findings and the line, and starts nothing. `Settings()`
+  and the old start are removed (DEC-U52); `app.go` no longer registers them.
+- `se/internal/registry/manifests/checks.yaml`: `tests.background` (text, `off`/`on`, default `off`) and
+  `tests.quiet` (int, default 5; outside 1 to 120 the default applies). Both default fixtures were written again
+  with `-update`.
+- Contract change: `checks.clock: clock/minute` in `wiring.yaml` and `clock: in state` on the `checks` port in
+  `ports.yaml`, with the copies in `se/internal/hub/contracts/`. `contracts.json` did not change. `contracts.md` and
+  `se/tests/contracts/cases.json` were generated again.
+- Tests: B-1 to B-11 in `background_test.go`. In `background_contract_test.go`: three `settings/effective` reader
+  tests, three `clock/minute` reader tests and a start test on the fake hub. `verify65.py` lists the three
+  `clock/minute` tests under CK1.3, the first package of `checks`; this package wrote them because it added the wire. The old `TestAfterChange` is removed; B-2 and B-11 carry its cases.
+- `gofmt`, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -count=1 ./...` (also `SE_HUB_OFF=1` for
+  `testsel`) and `verify65.py` pass.
+
+### Differences from the design input
+
+- No `Noted` call from the PostToolUse handler (B7): the element reads the changed files from Git (B8 kept, wider).
+- `tests.quiet` in place of `tests.background.quiet` (B1).
+- `modeOf` reads `se.yaml` while no writer answers `settings/effective`. Without it, the hook path reads the default
+  and never shows the line.
+- The failure finding has the rule `se-006` (SE failed at its own work). A new rule would break the fixed list of
+  old rules in `checks`.
+- New test B-11 for the `se.yaml` fallback, and the three `clock/minute` reader tests of the new wire.
+
+### Findings for later packages
+
+- HUB1.4: start `testsel.NewBackground(x).Start(port, report)` on the `checks` port of each workspace, and send the
+  reported findings to `findings/checks`.
+- `contracts63.py` gives the error "outside thing 'git-host' has 2 owning I/O modules: ['work', 'vc']" on the base
+  too. It also needs `cue` v0.13.2, which this container did not have.
+- `ReadMode` checks the range of `tests.quiet` itself. The settings resolver has no range for an int parameter.
+
+### Time
+
+- **Work:** 55 min (element, tests, contract change, design output).
+- **Overhead:** 20 min (reading the code paths, base merges, the `cue` install, full test runs, report).
+- **Lost:** 10 min (a rule ID already taken, the quiet key's clash in `se.yaml`, fixtures to write again).

@@ -21,6 +21,15 @@ parameters:
     default: error
     values: ["off", info, warn, error, critical]
     help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+  - key: tests.background
+    type: text
+    default: "off"
+    values: ["off", "on"]
+    help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
+  - key: tests.quiet
+    type: int
+    default: 5
+    help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
 guards:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.

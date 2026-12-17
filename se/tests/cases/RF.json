@@ -3993,7 +3993,7 @@
    "C19.u7"
   ],
   "claims": [
-   "F30.v: with tests.background true, open tests run in the background after a change"
+   "F30.v: with tests.background on, an edit names its open tests and says they run once their inputs are quiet"
   ],
   "level": "system",
   "reqs": [
@@ -4013,11 +4013,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "tests.background: true\n"
+     "text": "tests.background: \"on\"\n"
     }
    },
    {
-    "commit": "settings: tests.background = true"
+    "commit": "settings: tests.background = on"
    },
    {
     "file": {
@@ -4067,7 +4067,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "tests: 1 selected, running in the background"
+    "tests: 1 open, run in the background when quiet for 5 min"
    ]
   },
   "status": "ready",
