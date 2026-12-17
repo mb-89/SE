@@ -163,11 +163,13 @@ func hubDir(env map[string]string) string {
 	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
-// hubDoors are the real doors of the hub (DEC-U63).
+// hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
+// Windows a new install moves the running file aside (HUB1.12), so the running image's own name would show no change.
 func hubDoors() hub.Doors {
+	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
-		Program: programs.Process{}.Stamp}
+		Program: func() string { return programs.StampOf(start) }}
 }
 
 // self gives the path of this program's file, which a new install has replaced with the new build.

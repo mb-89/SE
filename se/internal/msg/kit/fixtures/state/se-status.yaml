@@ -4,7 +4,6 @@ v: 1
 kind: status
 values:
   project: brake-test-rig
-  iteration: 2
   step: "6.3"
   Q: 0
   N: 2

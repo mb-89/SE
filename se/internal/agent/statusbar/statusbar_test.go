@@ -56,7 +56,7 @@ func state(values map[string]any) *msg.State {
 // version.
 func TestFeedFromExample(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	h.Given("work/state", "state/se-status.yaml") // project brake-test-rig, iteration 2, step 6.3, Q0 N2 S0 I1 W1 E0 C0
+	h.Given("work/state", "state/se-status.yaml") // project brake-test-rig, step 6.3, Q0 N2 S0 I1 W1 E0 C0
 	f, err := feed(t, h)
 	if err != nil {
 		t.Fatal(err)
