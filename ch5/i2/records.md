@@ -1311,7 +1311,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
 - **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
 
-### DEC-U58 Undo stays on probation; SE counts its use
+### DEC-U58 Undo stays on probation; SE counts its use (replaced by DEC-U83)
 
 - **Change:** Undo stays in SE, on probation.
   - SE counts each use of undo, per session and per agent, in the Log.
@@ -1634,3 +1634,12 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Change:** A step commits its work and never pushes. Only a gate pushes.
 - **Why:** The person, at VC2.3's bless: "in general, i dont want steps to push. commit: ok push: no. gates push".
 - **Applies to:** VC2.3 and every step and tool that writes to Git.
+
+### DEC-U83 Undo is plain Git; SE does not count it
+
+- **Change:** SE has no undo tool. An agent takes back a local step with plain Git, as its guidance says. SE does
+  not count the use of undo.
+  - It replaces DEC-U58: no probation, no count and no sunset review. jj still goes.
+- **Why:** The person, at UN1's bless: "ok drop it: A. also: we dont need to log undos." The tool would only wrap
+  two Git commands. With no tool, nothing is on probation, so a count has no use.
+- **Applies to:** UN1 and the agent guidance of version control.

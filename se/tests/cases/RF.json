@@ -266,8 +266,8 @@
    "C26.u1"
   ],
   "claims": [
-   "F5: the state is pushed at every gate: the checkpoint of a gate step pushes the branch to the remote",
-   "F5.v: a new machine gets the state of the last gate: the remote has the gate's checkpoint"
+   "DEC-U82: a step commits and never pushes, a gate step neither: the gate's bless pushes (VC2.3)",
+   "F5.v: a session killed after a step loses nothing on this machine: the gate step's commit is on the work branch"
   ],
   "level": "system",
   "reqs": [
@@ -310,15 +310,10 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step g"
+   "cmd": "se g"
   },
   "want": {
    "exit": 0,
-   "remote": {
-    "origin/work": [
-     "SE-Step: g"
-    ]
-   },
    "branch_log": {
     "work": [
      "SE-Step: g"
@@ -333,7 +328,7 @@
    ]
   },
   "status": "ready",
-  "note": "The push of a gate checkpoint sends the current branch to the branch of the same name (C26.u1, CR-13 part 2 #25). A checkpoint on this machine (S2.r5) loses nothing when the session is killed: it is a commit.",
+  "note": "Since DEC-U82 and VC2.3 the push of a gate happens at the person's bless (vc.PushGate), not at the gate step's commit; the new machine's test is vc's TestNewMachineGetsLastGate.",
   "wave": 3
  },
  {
@@ -385,7 +380,7 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step g"
+   "cmd": "se g"
   },
   "want": {
    "exit": 0,
@@ -623,7 +618,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -632,7 +627,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step b"
+     "cmd": "se b"
     },
     {
      "file": {
@@ -641,7 +636,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step c"
+     "cmd": "se c"
     },
     {
      "file": {
@@ -650,7 +645,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se state"
@@ -715,7 +710,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -724,7 +719,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step b"
+     "cmd": "se b"
     },
     {
      "file": {
@@ -733,7 +728,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step c"
+     "cmd": "se c"
     },
     {
      "file": {
@@ -742,7 +737,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -751,7 +746,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se state"

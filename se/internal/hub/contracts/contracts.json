@@ -3285,7 +3285,7 @@
         "items/changed": {
             "key": "path",
             "type": "item",
-            "holds": "each item that changed on disk, with its path, template version and hash",
+            "holds": "each item that changed on disk or whose shown values changed, with its path, template version and hash",
             "many": "set",
             "commands": [],
             "actions": [],
