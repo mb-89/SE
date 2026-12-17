@@ -36,7 +36,7 @@
     "installed for claude"
    ],
    "files": {
-    ".fake/claude.log": "--agent se\t<terminal>"
+    ".fake/claude.log": "--agent se:se\t<terminal>"
    },
    "count": {
     ".fake/claude.log": {
@@ -126,8 +126,8 @@
    "exit": 0,
    "stdout_starts": "showcase project: se-showcase-20261208-192720",
    "files": {
-    "se-showcase-20261208-192720/se.toml": "format = \"settings/1\"",
-    ".fake/claude.log": "--agent se The project: a tool that renames photos by the date they were taken. What do we do next?\t<terminal>"
+    "se-showcase-20261208-192720/se.yaml": "",
+    ".fake/claude.log": "--agent se:se The project: a tool that renames photos by the date they were taken. What do we do next?\t<terminal>"
    },
    "count": {
     ".fake/claude.log": {
@@ -405,14 +405,14 @@
   "want": {
    "exit": 0,
    "files": {
-    "{home}/.claude/agents/se.md": [
+    "{home}/.claude/skills/se/agents/se.md": [
      "walk SE's process",
      "skip the process",
      "Nothing is needed from you"
     ]
    },
    "files_not_contains": {
-    "{home}/.claude/agents/se.md": [
+    "{home}/.claude/skills/se/agents/se.md": [
      "When the person tells you to do something now (\"go ahead\", \"now\"), do it."
     ]
    }

@@ -32,8 +32,9 @@ const FakeAuthor = "SE Fake <fake@example.invalid>"
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string // branch -> commit
-	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
+	Refs    map[string]string  // branch -> commit
+	Tags    map[string]string  // tag -> commit: a pushed tag (git push <remote> <tag>)
+	commits map[string]*commit // the commits pushed to it, so that a clone or a fetch on another machine has them
 	refused bool
 	reason  string
 }
@@ -50,19 +51,21 @@ type Fake struct {
 	Tree  *files.Fake
 	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
-	Global   map[string]string
-	identity *[2]string
-	repo     bool
-	head     string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
-	refs     map[string]string
-	commits  map[string]*commit
-	remotes  map[string]string   // name -> url
-	bares    map[string]*Bare    // url -> bare repository
-	config   map[string]string   // git config: init.defaultBranch, branch.<name>.remote
-	heads    map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
-	tags     map[string]string   // tag name -> the commit it names
-	stashes  []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	n        int
+	Global    map[string]string
+	identity  *[2]string
+	repo      bool
+	head      string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
+	refs      map[string]string
+	commits   map[string]*commit
+	remotes   map[string]string   // name -> url
+	bares     map[string]*Bare    // url -> bare repository
+	config    map[string]string   // git config: init.defaultBranch, branch.<name>.remote
+	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
+	tags      map[string]string   // tag name -> the commit it names
+	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
+	n         int
+	worktrees map[string]*worktree // folder -> working tree (AddWorktree)
+	occupied  map[string]bool      // folders that are there (Occupy)
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
 	Made map[string]string
@@ -100,7 +103,7 @@ func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}, commits: map[string]*commit{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }
@@ -591,6 +594,12 @@ func (f *Fake) Push(remote, ref string) error {
 		return fmt.Errorf("To %s\n ! [rejected]        %s -> %s (non-fast-forward)\nerror: failed to push some refs to '%s'", url, ref, ref, url)
 	}
 	b.Refs[ref] = id
+	if b.commits == nil {
+		b.commits = map[string]*commit{}
+	}
+	for a := range f.ancestors(id) {
+		b.commits[a] = f.commits[a]
+	}
 	if ok {
 		f.refs[remote+"/"+ref] = id
 	}
@@ -612,20 +621,18 @@ func (f *Fake) far(remote string) (*Bare, error) {
 	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 }
 
-// Fetch: see sio.VersionControl. The remote's branches come to <remote>/<branch>, its tags to the tags.
-func (f *Fake) Fetch(remote string) error {
+// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
+func (f *Fake) Fetch(remote, branch string) error {
 	b, err := f.far(remote)
 	if err != nil {
 		return err
 	}
-	for branch, id := range b.Refs {
-		f.refs[remote+"/"+branch] = id
+	id, ok := b.Refs[branch]
+	if !ok {
+		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
 	}
-	for t, id := range b.Tags {
-		if _, ok := f.tags[t]; !ok {
-			f.tags[t] = id
-		}
-	}
+	f.take(b, id)
+	f.refs[remote+"/"+branch] = id
 	return nil
 }
 
@@ -734,7 +741,7 @@ func (f *Fake) BranchDelete(name string) error {
 		return ErrNoRepo
 	case name == "HEAD" || f.isRemoteRef(name) || !ok:
 		return fmt.Errorf("error: branch '%s' not found", name)
-	case name == f.head:
+	case name == f.head || f.inWorktree(name):
 		return fmt.Errorf("error: cannot delete branch '%s' checked out", name)
 	}
 	delete(f.refs, name)
@@ -810,4 +817,130 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
 	return out, nil
+}
+
+// take copies the commit id and its ancestors from the bare b into the fake: what a fetch brings. A commit the bare
+// lacks (another worker's commit, made in this fake by the rig) is this fake's already.
+func (f *Fake) take(b *Bare, id string) {
+	todo := []string{id}
+	for len(todo) > 0 {
+		c := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if c == "" || f.commits[c] != nil {
+			continue
+		}
+		cm := b.commits[c]
+		if cm == nil {
+			continue
+		}
+		f.commits[c] = cm
+		f.n = max(f.n, cm.n)
+		todo = append(todo, cm.parents...)
+	}
+}
+
+// Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake
+// works on tree, shares the bare, names it origin, has origin/<branch> for each branch of the bare, and has main
+// checked out. The commits come from the bare, else from this fake (the rig's commits pushed not through a push).
+func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, fmt.Errorf("fatal: repository '%s' does not exist", url)
+	}
+	c := NewFake(tree)
+	c.Clock, c.Global, c.identity = f.Clock, f.Global, f.identity
+	c.Init("main")
+	c.bares[path.Clean(url)] = b
+	c.remotes["origin"] = url
+	for branch, id := range b.Refs {
+		for a := range f.ancestors(id) {
+			if b.commits[a] == nil {
+				b.commits[a] = f.commits[a]
+			}
+		}
+		c.take(b, id)
+		c.refs["origin/"+branch] = id
+	}
+	id, ok := b.Refs["main"]
+	if !ok {
+		return nil, fmt.Errorf("fatal: Remote branch main not found in upstream origin")
+	}
+	c.refs["main"] = id
+	c.config["branch.main.remote"] = "origin"
+	for p, data := range c.commits[id].tree {
+		if err := tree.Seed(p, data); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// Accept makes the remote take pushes again, after Refuse.
+func (b *Bare) Accept() { b.refused, b.reason = false, "" }
+
+// DropRef removes a ref, as `git update-ref -d` does: a branch, or a remote-tracking ref <remote>/<branch>.
+func (f *Fake) DropRef(ref string) { delete(f.refs, ref) }
+
+// RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
+func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, noRepoAt(url)
+	}
+	out := []sio.Tag{}
+	for _, n := range slices.Sorted(maps.Keys(b.Tags)) {
+		out = append(out, sio.Tag{Name: n, ID: b.Tags[n]})
+	}
+	return out, nil
+}
+
+// ShowRemote: see sio.VersionControl.
+func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
+	b := f.Bare(url)
+	if b == nil {
+		return nil, noRepoAt(url)
+	}
+	id, ok := b.Tags[tag]
+	if !ok {
+		return nil, fmt.Errorf("fatal: couldn't find remote ref refs/tags/%s", tag)
+	}
+	data, ok := f.treeOf(id)[path.Clean(p)]
+	if !ok {
+		return nil, sio.ErrNotFound
+	}
+	return append([]byte(nil), data...), nil
+}
+
+// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
+func (f *Fake) Tracked(p string) (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	_, ok := f.treeOf(f.refs[f.head])[path.Clean(p)]
+	return ok, nil
+}
+
+// noRepoAt is git's error for a url that leads to no repository.
+func noRepoAt(url string) error {
+	return fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
+}
+
+// Release makes a commit of another repository, with the files and no parent, and tags it on the bare repository at
+// url (made when missing). HEAD does not move. For the test that builds the world: a component's release (ST1.6).
+func (f *Fake) Release(url, tag string, tree map[string]string) string {
+	b := f.Bare(url)
+	if b == nil {
+		b = f.InitBare(url)
+	}
+	t := map[string][]byte{}
+	for p, s := range tree {
+		t[p] = []byte(s)
+	}
+	f.n++
+	h := sha1.Sum([]byte(fmt.Sprintf("%s\x00%s\x00%d", url, tag, f.n)))
+	id := hex.EncodeToString(h[:])
+	f.commits[id] = &commit{id: id, n: f.n, date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), message: tag,
+		tree: t, files: slices.Sorted(maps.Keys(t))}
+	b.Tags[tag] = id
+	return id
 }

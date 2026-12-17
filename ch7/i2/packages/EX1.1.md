@@ -106,7 +106,7 @@ package variable; it is a function now.
 Mutation checks after green: with step 2 of H2 off, 7 failure lines (E3, E4, C1 to C6); with "the most words win"
 off, 7 failure lines.
 
-## Output
+## Design output
 
 **Built.**
 

@@ -1,0 +1,6 @@
+# log/append, the ask of Learn after a note is kept (LN1.1 N7): the note's id, never its text; no step, no tokens.
+type: log
+v: 1
+session: s-41
+kind: note
+text: n-a9356edd1d18 kept locally

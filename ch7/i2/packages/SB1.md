@@ -81,7 +81,7 @@ fixture carries `step` and `tokens`, which a reset does not have (see Findings).
 in the git fake, which knows a bare repository only by its exact URL. The test now pushes by the exact URL; B6
 covers the forms.
 
-## Output
+## Design output
 
 **Built.**
 

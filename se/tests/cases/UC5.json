@@ -42,7 +42,7 @@
    "remedy": "rule.tst-002.level",
    "unchanged": [
     ".se/op.log",
-    ".se/findings.json"
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",

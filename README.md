@@ -5,13 +5,15 @@ SE teaches a coding agent systematic engineering. You say what you want; the age
 ## Install
 
 ```sh
-git clone --branch <release|dev> https://github.com/mb-89/SE.git se && se/RUNME setup install
+git clone --branch <release|dev> https://github.com/mb-89/SE.git se && se/RUNME.cmd setup install
 ```
+
+The same line runs in sh and PowerShell 7. In cmd, write `se\RUNME.cmd` (cmd reads `/` as a switch).
 
 ## Run the showcase
 
 ```sh
-se/RUNME showcase
+se/RUNME.cmd showcase
 ```
 
 ## Documentation

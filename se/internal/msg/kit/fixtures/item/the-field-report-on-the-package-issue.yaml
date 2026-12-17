@@ -1,0 +1,13 @@
+# host/issues, example "the field report on the package issue": the answer. Written by VC3.1.
+type: item
+v: 1
+path: issues/12
+template: issue
+hash: 3f1a6c0d2b8e
+fields:
+  number: 12
+  title: WP-12
+  state: open
+  labels: [se:package]
+  blocked_by: 0
+body: field report of WP-12

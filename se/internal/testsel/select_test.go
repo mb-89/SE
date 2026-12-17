@@ -1,12 +1,15 @@
 package testsel
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -32,7 +35,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
 	for p, s := range map[string]string{
-		"se.toml": "format = \"settings/1\"\n", "go.mod": "module m\n\ngo 1.24\n",
+		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
 		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
 		"c/c.go": "package c\n",
@@ -49,7 +52,10 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c, Harness: harness.NewFake(nil)}, tree, p, c
+	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", hub.Embedded(), hub.Options{}) })
+	t.Cleanup(h.Close)
+	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }
 
 // C19 use 1: a change in c affects b's test (b's test binary builds from c), not a's; the run keeps one result per
@@ -70,7 +76,8 @@ not an event
 	})
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	a := Test(x, nil, nil)
-	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass" {
+	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass\n"+
+		"2 not run: not touched by the change" {
 		t.Fatalf("got %+v", a)
 	}
 	l, _ := x.Git.Log("HEAD")
@@ -95,34 +102,37 @@ not an event
 	}
 }
 
-// C19 use 2: --all runs every test with no pass kept for its inputs; a test that fails is named and is the error
-// finding tst-001 (F27); a package that does not build fails its tests; each test runs once (CR-13 #827).
+// C19 use 2: --all runs every touched test with no pass kept for its inputs (CK3.1: the ask "all" AND the touched
+// set; a go.mod change touches all); a test that fails is named and is the error finding tst-001 (F27); a package
+// that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
-	x, _, p, _ := goWorld(t)
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("go.mod", []byte("module m\n\ngo 1.24\n\n// changed\n"))
 	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
 {"Action":"fail","Package":"m/a","Test":"TestA2"}
 {"Action":"fail","Package":"m/a"}
 {"Action":"fail","Package":"m/b"}
 `})
 	a := Test(x, []string{"--all"}, nil)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (all); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "3 selected of 3 (changed: 1 file); 1 passed, 2 failed in 0 s\na/a_test.go::TestA: pass\n") {
 		t.Fatalf("got %+v", a)
 	}
 	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
-	b, _ := x.Files.Read(".se/findings.json")
-	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
+	o, _ := checks.Open(x)
+	b, _ := json.Marshal(o.Findings)
+	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line":7`) || !strings.Contains(string(b), "TestB failed") {
 		t.Fatalf("findings %s", b)
 	}
 	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 `})
-	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (all); 2 passed") {
+	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
-	if b, _ := x.Files.Read(".se/findings.json"); strings.Contains(string(b), "tst-001") {
-		t.Fatalf("closed: %s", b)
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+		t.Fatalf("closed: %+v", o)
 	}
 }
 
@@ -191,7 +201,7 @@ func TestJest(t *testing.T) {
 // tested in its folder; its go.mod affects its own packages.
 func TestGoModuleInASubfolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
-	for p, s := range map[string]string{"se.toml": "format = \"settings/1\"\n", "se/go.mod": "module m\n\ngo 1.24\n",
+	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n",
 		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
 		_ = tree.Seed(p, []byte(s))
 	}
@@ -217,7 +227,8 @@ func TestGoModuleInASubfolder(t *testing.T) {
 
 // C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
 func TestProgress(t *testing.T) {
-	x, _, p, c := goWorld(t)
+	x, tree, p, c := goWorld(t)
+	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
 	calls := 0
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		calls++

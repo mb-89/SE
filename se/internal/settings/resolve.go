@@ -35,9 +35,9 @@ const (
 	FromSession = "session"
 )
 
-// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:) and the
-// template mark.
-func skipped() []string { return []string{"steps", "template"} }
+// skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
+// template mark, and the components list (components.go).
+func skipped() []string { return []string{"steps", "template", "components"} }
 
 // Param is one registered parameter: its key, type, default and allowed values.
 type Param struct {
@@ -265,7 +265,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
 func unknown(keys []string, key, where string) *msg.Refusal {
 	remedy := "remove " + key + " from " + where
-	if near := closest(keys, key); len(near) > 0 {
+	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}
 	return &msg.Refusal{
@@ -274,9 +274,9 @@ func unknown(keys []string, key, where string) *msg.Refusal {
 		Remedy:      remedy}
 }
 
-// closest gives the keys nearest to name: those with name as their dotted start or end, else the nearest by edit
+// Closest gives the keys nearest to name: those with name as their dotted start or end, else the nearest by edit
 // distance. Ported from old SE (state/setting.go, Schema.closest).
-func closest(keys []string, name string) []string {
+func Closest(keys []string, name string) []string {
 	var near []string
 	for _, k := range keys {
 		if strings.HasPrefix(k, name+".") || strings.HasSuffix(k, "."+name) {

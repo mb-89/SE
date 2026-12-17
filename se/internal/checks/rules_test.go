@@ -21,7 +21,7 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	g := git.NewFake(tree)
 	g.Init("main")
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	for p, s := range fs {
 		_ = tree.Seed(p, []byte(s))
 	}
@@ -50,7 +50,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 }
 
 // trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
-// design; a code file in a module folder of modules.toml traces to its module.
+// design; a code file in a module folder of modules.yaml traces to its module.
 func TestTraces(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
@@ -59,7 +59,7 @@ func TestTraces(t *testing.T) {
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
 		"m/m.go":       "package m\n",
-		"modules.toml": "format = \"modules/1\"\n\n[[module]]\nname = \"m\"\nfolder = \"m\"\nio = false\nsuite = \"m/m_test.go\"\nblocks = []\n",
+		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "story/S1.md": "", "m/m.go": "",
 		"src/b.go":     "trc-001:src/b.go has no traces line",
@@ -74,8 +74,7 @@ func TestTraces(t *testing.T) {
 // tpl-001 (C05, F8): each heading of the step's template that the output lacks; none when the step has no template.
 func TestTemplateHeadings(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"process/model.toml": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"A\"\ninputs = []\nowns = [\"a.md\", \"n/\"]\n" +
-			"gate = false\nrepeatable = false\nrenamed_from = []\ntemplate = \"note\"\n",
+		"process/steps.cue": "package model\n\nuses: a: #Step & {name: \"A\", owns: [\"a.md\", \"n/\"], template: \"note\"}\n",
 		"templates/note.md": "# Note\n\n## Goal\n\n## Result\n", "a.md": "# Note\n\n## Goal\n", "n/x.md": "# Note\n## Goal\n## Result\n",
 		"other.md": "# Other\n",
 	})
@@ -90,8 +89,8 @@ func TestTemplateHeadings(t *testing.T) {
 // mod-001 (C17, F38): an entry of another module's block list is an error; the module's own folder may use it.
 func TestBlockLists(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"modules.toml": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"gitio\"\nio = true\n" +
-			"suite = \"gitio/g_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\", \"net/http\"]\n",
+		"modules.yaml": "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n" +
+			"    suite: gitio/g_test.go\n    blocks: [\"exec.Command(\\\"git\\\"\", net/http]\n",
 		"gitio/g.go": "package gitio\n// exec.Command(\"git\")\n",
 		"s/s.go":     "// traces: gitio\npackage s\nimport \"net/http\"\n",
 	})
@@ -152,7 +151,7 @@ func TestGuardAddsChat(t *testing.T) {
 	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
 		t.Fatalf("copilot: %+v", a)
 	}
-	x.Files.(*files.Fake).Delete("se.toml")
+	x.Files.(*files.Fake).Delete("se.yaml")
 	ev.Dialect = "claude"
 	if a := Guard(x, ev); a.Input != "" {
 		t.Fatalf("foreign: %+v", a)

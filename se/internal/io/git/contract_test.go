@@ -2,6 +2,7 @@ package git
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -40,8 +41,19 @@ type rig struct {
 	// when the remote has no such branch
 	far func(remote, branch string) ([]string, bool)
 	// elsewhere is another worker's commit on the remote's branch, pushed there not through the module; it gives
-	// the commit's id
+	// the commit's id. A branch the remote does not have starts at the remote's main.
 	elsewhere func(remote, branch, message string) string
+	// spare gives a new folder outside the repository that is not there yet (WE1.1 D-1)
+	spare func() string
+	// worktree gives the branch and the commit the working tree in dir is on, and its own hook setting ("" with
+	// set false: none); ok is false when dir holds no working tree of the repository
+	worktree func(dir string) (branch, head, hooks string, set, ok bool)
+	// occupy makes the folder dir, with one file in it, not through the module
+	occupy func(dir string)
+	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
+	tagElsewhere func(remote, name string)
+	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
+	clone func(remote string) sio.VersionControl
 }
 
 // date is the date of the rig's commits.
@@ -55,6 +67,166 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		name, email, err := r.id.Identity()
 		if err != nil || name != "SE Test" || email != "test@example.invalid" {
 			t.Fatalf("%q %q %v", name, email, err)
+		}
+	})
+	t.Run("merge into: a branch that is not checked out, with no checkout (CK5.1)", func(t *testing.T) {
+		r := make(t)
+		start, err := r.g.Log("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "one\n")
+		one, err := r.g.Commit("one", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// a missing branch starts at the tip of branch
+		id, conflicts, err := r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || len(conflicts) != 0 || id != one {
+			t.Fatalf("the first merge: %q %v %v; want release made at %s", id, conflicts, err, one)
+		}
+		r.write("f.txt", "two\n")
+		two, err := r.g.Commit("two", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("dirty.txt", "not committed\n")
+		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || len(conflicts) != 0 || id == "" || id == one {
+			t.Fatalf("the merge: %q %v %v", id, conflicts, err)
+		}
+		if b, _ := r.g.Branch(); b != "main" || r.read("dirty.txt") != "not committed\n" || r.read("f.txt") != "two\n" {
+			t.Fatalf("the checkout changed: branch %q, dirty %q, f %q", b, r.read("dirty.txt"), r.read("f.txt"))
+		}
+		if b, err := r.g.Show("release", "f.txt"); err != nil || string(b) != "two\n" {
+			t.Fatalf("release holds %q %v; want two", b, err)
+		}
+		if _, err := r.g.Show("release", "dirty.txt"); err == nil {
+			t.Fatalf("an uncommitted file is in release")
+		}
+		log, _ := r.g.Log("release")
+		if log[0].ID != id || !slices.ContainsFunc(log, func(c sio.Commit) bool { return c.ID == two }) {
+			t.Fatalf("the release log %v; want the merge %s first, with %s in it", log, id, two)
+		}
+		// nothing new: the tip of into, no error
+		if again, c, err := r.g.MergeInto("main", "release", "Merge main into release", nil); err != nil || again != id || len(c) != 0 {
+			t.Fatalf("nothing new: %q %v %v; want %s", again, c, err, id)
+		}
+		// a conflict: release unchanged
+		if err := r.g.Checkout("release"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "release side\n")
+		side, err := r.g.Commit("release side", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "main side\n")
+		if _, err := r.g.Commit("main side", nil, []string{"f.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || id != "" || !slices.Equal(conflicts, []string{"f.txt"}) {
+			t.Fatalf("the conflict: %q %v %v; want f.txt", id, conflicts, err)
+		}
+		if log, _ := r.g.Log("release"); log[0].ID != side || r.read("f.txt") != "main side\n" {
+			t.Fatalf("after the conflict release is at %s, f %q; want %s, the checkout unchanged", log[0].ID, r.read("f.txt"), side)
+		}
+		// into checked out: refused, nothing changes
+		if _, _, err := r.g.MergeInto("release", "main", "x", nil); err == nil {
+			t.Fatalf("a merge into the checked-out branch passed")
+		}
+		_ = start
+	})
+	t.Run("worktree: the hooks path Git uses there, from any scope (WE1.2 D-3)", func(t *testing.T) {
+		r := make(t)
+		dir := r.spare()
+		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
+			t.Fatalf("AddWorktree: %v", err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != "" {
+			t.Fatalf("none set: %q %v; want \"\"", h, err)
+		}
+		other := filepath.Join(r.spare(), ".githooks")
+		r.config("core.hooksPath", other)
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != other {
+			t.Fatalf("the repository's: %q %v; want %q", h, err, other)
+		}
+		own := filepath.Join(dir, ".githooks")
+		if err := r.g.WorktreeHooks(dir, own); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != own {
+			t.Fatalf("the tree's own: %q %v; want %q", h, err, own)
+		}
+		if err := r.g.WorktreeHooks(dir, ""); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != os.DevNull {
+			t.Fatalf("no hooks: %q %v; want %q", h, err, os.DevNull)
+		}
+		if h, err := r.g.WorktreeHooksPath(r.spare()); err == nil {
+			t.Fatalf("a folder with no working tree: %q, no error", h)
+		}
+	})
+	t.Run("worktree: add, hooks for that tree only, remove (WE1.1 D-1)", func(t *testing.T) {
+		r := make(t)
+		base, err := r.g.Log("HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := r.spare()
+		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
+			t.Fatalf("AddWorktree: %v", err)
+		}
+		branch, head, _, set, ok := r.worktree(dir)
+		if !ok || branch != "work/one" || head != base[0].ID || set {
+			t.Fatalf("worktree %q at %q (hooks set %v, there %v); want work/one at %s, no hooks of its own", branch, head, set, ok, base[0].ID)
+		}
+		if bs, _ := r.g.Branches(); !slices.Contains(bs, "work/one") {
+			t.Fatalf("branches %v", bs)
+		}
+		if b, _ := r.g.Branch(); b != "main" {
+			t.Fatalf("the main checkout moved to %q", b)
+		}
+		hooks := filepath.Join(dir, ".githooks")
+		if err := r.g.WorktreeHooks(dir, hooks); err != nil {
+			t.Fatalf("WorktreeHooks: %v", err)
+		}
+		if _, _, h, set, _ := r.worktree(dir); !set || h != hooks {
+			t.Fatalf("hooks %q (set %v); want %q", h, set, hooks)
+		}
+		if err := r.g.WorktreeHooks(dir, ""); err != nil {
+			t.Fatalf("WorktreeHooks none: %v", err)
+		}
+		if _, _, h, set, _ := r.worktree(dir); !set || h != "" {
+			t.Fatalf("no hooks: %q (set %v)", h, set)
+		}
+		if err := r.g.AddWorktree(r.spare(), "work/one", "main"); err == nil {
+			t.Fatal("a branch that is there already: no error")
+		}
+		taken := r.spare()
+		r.occupy(taken)
+		if err := r.g.AddWorktree(taken, "work/two", "main"); err == nil {
+			t.Fatal("a folder that is there already: no error")
+		}
+		if bs, _ := r.g.Branches(); slices.Contains(bs, "work/two") {
+			t.Fatalf("a refused worktree left its branch: %v", bs)
+		}
+		if err := r.g.RemoveWorktree(dir); err != nil {
+			t.Fatalf("RemoveWorktree: %v", err)
+		}
+		if _, _, _, _, ok := r.worktree(dir); ok {
+			t.Fatal("the working tree is still there")
+		}
+		if err := r.g.BranchDelete("work/one"); err != nil {
+			t.Fatalf("the branch after removal: %v", err)
+		}
+		if err := r.g.RemoveWorktree(dir); err == nil {
+			t.Fatal("a second removal: no error")
 		}
 	})
 	t.Run("commit with trailers, then log", func(t *testing.T) {
@@ -152,23 +324,23 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	t.Run("a commit takes a new file in a new folder, next to local paths (C41: .se/releases/ is committed)", func(t *testing.T) {
 		r := make(t)
 		r.write(".se/op.log", "x\n")
-		r.write(".se/releases/0.1.0.toml", "format = \"release/1\"\n")
-		if _, err := r.g.Commit("release", nil, []string{".se/releases/0.1.0.toml"}); err != nil {
+		r.write(".se/releases/0.1.0.yaml", "format: release/1\n")
+		if _, err := r.g.Commit("release", nil, []string{".se/releases/0.1.0.yaml"}); err != nil {
 			t.Fatal(err)
 		}
 		l, _ := r.g.Log("HEAD")
-		if strings.Join(l[0].Files, " ") != ".se/releases/0.1.0.toml" {
+		if strings.Join(l[0].Files, " ") != ".se/releases/0.1.0.yaml" {
 			t.Fatalf("committed %v", l[0].Files)
 		}
 	})
 	t.Run("show a file as committed", func(t *testing.T) {
 		r := make(t)
-		r.write("se.toml", "a = 1\n")
-		if _, err := r.g.Commit("se.toml", nil, []string{"se.toml"}); err != nil {
+		r.write("se.yaml", "a = 1\n")
+		if _, err := r.g.Commit("se.yaml", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}
-		r.write("se.toml", "a = 2\n")
-		if b, err := r.g.Show("HEAD", "se.toml"); err != nil || string(b) != "a = 1\n" {
+		r.write("se.yaml", "a = 2\n")
+		if b, err := r.g.Show("HEAD", "se.yaml"); err != nil || string(b) != "a = 1\n" {
 			t.Fatalf("%q %v", b, err)
 		}
 		if _, err := r.g.Show("HEAD", "nope.toml"); !errors.Is(err, sio.ErrNotFound) {
@@ -309,7 +481,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.toml", ".se/findings.json"} {
+		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/results/a.json"} {
 			r.write(p, "x\n")
 		}
 		u, err := r.g.Untracked()
@@ -441,7 +613,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Push("origin", "work"); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "work"); err != nil {
 			t.Fatal(err)
 		}
 		refs := r.refs()
@@ -452,8 +624,35 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if refs["refs/remotes/origin/work"] != work[0].ID {
 			t.Errorf("origin/work after fetch: %v", refs)
 		}
-		if err := r.g.Fetch("nowhere"); err == nil {
+		if err := r.g.Fetch("nowhere", "main"); err == nil {
 			t.Error("a fetch from a remote that does not exist passed")
+		}
+	})
+	t.Run("fetch brings the named branch only, no other branch and no tag (DEC-U60)", func(t *testing.T) {
+		r := make(t)
+		r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		now := r.elsewhere("origin", "main", "main moved")
+		r.elsewhere("origin", "bench-results", "a big archive")
+		r.elsewhere("origin", "other", "another branch")
+		r.tagElsewhere("origin", "v9.9.9")
+		before := r.refs()
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		after := r.refs()
+		if after["refs/remotes/origin/main"] != now {
+			t.Errorf("origin/main = %q, want %q", after["refs/remotes/origin/main"], now)
+		}
+		delete(after, "refs/remotes/origin/main")
+		delete(before, "refs/remotes/origin/main")
+		if !maps.Equal(before, after) {
+			t.Errorf("the fetch brought more than main:\nbefore %v\nafter  %v", before, after)
+		}
+		if err := r.g.Fetch("origin", "no-such-branch"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a branch the remote lacks: %v, want ErrNotFound", err)
 		}
 	})
 	// VC1.2: push with a lease. elsewhere is another worker's push to the remote's branch.
@@ -474,6 +673,29 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		return id
 	}
+	t.Run("a clone of the remote after a lease push holds the pushed commit with its trailers (VC2.3 D-3)", func(t *testing.T) {
+		r, _ := lease(t)
+		r.branch("wp-3")
+		r.write("g.md", "gate\n")
+		id, err := r.g.Commit("gate G1", sio.Trailers{{Key: "SE-Step", Value: "G1"}}, []string{"g.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.PushWithLease("origin", "wp-3", ""); err != nil {
+			t.Fatal(err)
+		}
+		c := r.clone("origin")
+		l, err := c.Log("refs/remotes/origin/wp-3")
+		if err != nil || len(l) == 0 || l[0].ID != id || l[0].Trailers.Get("SE-Step") != "G1" {
+			t.Fatalf("the clone's origin/wp-3: %+v %v, want %s with SE-Step G1", l, err, id)
+		}
+		if b, err := c.Show("refs/remotes/origin/wp-3", "g.md"); err != nil || string(b) != "gate\n" {
+			t.Fatalf("the clone's g.md: %q %v", b, err)
+		}
+		if br, err := c.Branch(); err != nil || br != "main" {
+			t.Fatalf("the clone is on %q (%v), want main", br, err)
+		}
+	})
 	t.Run("a lease that holds pushes the branch (VC1.2 P1)", func(t *testing.T) {
 		r, seen := lease(t)
 		id := mine(t, r, "m.md")
@@ -507,7 +729,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r, _ := lease(t)
 		other := r.elsewhere("origin", "main", "other worker")
 		mine(t, r, "m.md")
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		err := r.g.PushWithLease("origin", "main", other)
@@ -523,7 +745,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r, _ := lease(t)
 		other := r.elsewhere("origin", "main", "other worker")
 		mine(t, r, "m.md")
-		if err := r.g.Fetch("origin"); err != nil {
+		if err := r.g.Fetch("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		if _, conflicts, err := r.g.Merge("origin/main", "merge origin/main", nil); err != nil || len(conflicts) > 0 {
@@ -718,12 +940,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r.write(dir+"/se.toml", "format = \"settings/1\"\n")
-			if _, err := g.Commit("se new "+dir, nil, []string{"se.toml"}); err != nil {
+			r.write(dir+"/se.yaml", "{}\n")
+			if _, err := g.Commit("se new "+dir, nil, []string{"se.yaml"}); err != nil {
 				t.Fatal(err)
 			}
 			l, err := g.Log("HEAD")
-			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.toml" {
+			if b, _ := g.Branch(); err != nil || len(l) != 1 || b != branch || len(l[0].Files) != 1 || l[0].Files[0] != "se.yaml" {
 				t.Fatalf("%s: %+v %v %s", dir, l, err, b)
 			}
 		}
@@ -801,6 +1023,62 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("after unstash: %v %v", ch, err)
 		}
 	})
+	t.Run("the tags of a remote and one file of a release, with nothing fetched (ST1.6 C6)", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		var ids []string
+		for _, v := range []string{"v1.0.0", "v1.1.0"} {
+			r.write("component.yaml", "name: obs\nhelp: "+v+"\n")
+			id, err := r.g.Commit("release "+v, nil, []string{"component.yaml"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := r.g.Tag(v, "release "+v); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.g.Push("origin", v); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		before := r.refs()
+		tags, err := r.g.RemoteTags(url)
+		if err != nil || len(tags) != 2 || tags[0] != (sio.Tag{Name: "v1.0.0", ID: ids[0]}) ||
+			tags[1] != (sio.Tag{Name: "v1.1.0", ID: ids[1]}) {
+			t.Fatalf("remote tags: %+v %v, want v1.0.0 at %s and v1.1.0 at %s (the commits, peeled)", tags, err, ids[0], ids[1])
+		}
+		if b, err := r.g.ShowRemote(url, "v1.0.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.0.0\n" {
+			t.Errorf("show remote v1.0.0: %q %v", b, err)
+		}
+		if b, err := r.g.ShowRemote(url, "v1.1.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.1.0\n" {
+			t.Errorf("show remote v1.1.0: %q %v", b, err)
+		}
+		if _, err := r.g.ShowRemote(url, "v1.0.0", "se.yaml"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a file the release lacks: %v, want ErrNotFound", err)
+		}
+		if _, err := r.g.ShowRemote(url, "v9.0.0", "component.yaml"); err == nil || errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a tag the remote lacks: %v, want git's error", err)
+		}
+		if _, err := r.g.RemoteTags(url + "-none"); err == nil {
+			t.Error("tags of a url with no repository: no error")
+		}
+		if after := r.refs(); !maps.Equal(before, after) {
+			t.Errorf("the reads changed the refs: %v, was %v", after, before)
+		}
+	})
+	t.Run("tracked (ST1.6 C11)", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("b.md", "b\n")
+		for p, want := range map[string]bool{"a.md": true, "b.md": false, "c.md": false} {
+			if got, err := r.g.Tracked(p); err != nil || got != want {
+				t.Errorf("tracked %s: %v %v, want %v", p, got, err, want)
+			}
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
@@ -817,6 +1095,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) rig {
+		spares := 0
 		tree := files.NewFake(files.Rules{Owners: files.Default()})
 		f := NewFake(tree)
 		f.Clock = clock.NewFake(date)
@@ -877,6 +1156,9 @@ func TestFake(t *testing.T) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
 				parent := b.Refs[branch]
+				if parent == "" {
+					parent = b.Refs["main"]
+				}
 				tree := maps.Clone(f.treeOf(parent))
 				tree["elsewhere.md"] = []byte(m + "\n")
 				head := f.refs[f.head]
@@ -884,6 +1166,25 @@ func TestFake(t *testing.T) {
 				f.refs[f.head] = head // another worker's commit: the local branch stays where it is
 				b.Refs[branch] = id
 				return id
+			},
+			spare: func() string { spares++; return fmt.Sprintf("/state/worktrees/w%d", spares) },
+			worktree: func(dir string) (string, string, string, bool, bool) {
+				branch, hooks, set, ok := f.Worktree(dir)
+				return branch, f.refs[branch], hooks, set, ok
+			},
+			occupy: f.Occupy,
+			tagElsewhere: func(remote, name string) {
+				url, _ := f.RemoteURL(remote)
+				b := f.Bare(url)
+				b.Tags[name] = b.Refs["main"]
+			},
+			clone: func(remote string) sio.VersionControl {
+				url, _ := f.RemoteURL(remote)
+				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Default()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return c
 			},
 		}
 	})
@@ -914,6 +1215,8 @@ func TestReal(t *testing.T) {
 		}
 		sh(dir, "init", "-q", "-b", "main")
 		sh(dir, "commit", "-q", "--allow-empty", "-m", "start")
+		spares := 0
+		repo := func(string) string { return dir }
 		bare := func(name string) string {
 			p := filepath.Join(d, name+".git")
 			sh(d, "init", "-q", "--bare", p)
@@ -990,7 +1293,13 @@ func TestReal(t *testing.T) {
 			},
 			elsewhere: func(remote, branch, m string) string {
 				w := filepath.Join(t.TempDir(), "w")
-				sh(d, "clone", "-q", "-b", branch, filepath.Join(d, remote+".git"), w)
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				if branch != "main" {
+					c := exec.Command("git", "checkout", "-q", branch)
+					if c.Dir = w; c.Run() != nil {
+						sh(w, "checkout", "-q", "-b", branch)
+					}
+				}
 				if err := os.WriteFile(filepath.Join(w, "elsewhere.md"), []byte(m+"\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -998,6 +1307,44 @@ func TestReal(t *testing.T) {
 				sh(w, "commit", "-q", "-m", m)
 				sh(w, "push", "-q", "origin", branch)
 				return strings.TrimSpace(gitOut(t, w, "rev-parse", "HEAD"))
+			},
+			spare: func() string { spares++; return filepath.Join(d, fmt.Sprintf("w%d", spares)) },
+			worktree: func(dir string) (string, string, string, bool, bool) {
+				if _, err := os.Stat(dir); err != nil || !strings.Contains(gitOut(t, repo(dir), "worktree", "list", "--porcelain"), "worktree "+dir+"\n") {
+					return "", "", "", false, false
+				}
+				branch := strings.TrimSpace(gitOut(t, dir, "branch", "--show-current"))
+				head := strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))
+				c := exec.Command("git", "config", "--worktree", "--get", "core.hooksPath")
+				c.Dir, c.Env = dir, append(os.Environ(), author...)
+				out, err := c.Output()
+				if err != nil {
+					return branch, head, "", false, true
+				}
+				hooks := strings.TrimSpace(string(out))
+				if hooks == os.DevNull {
+					hooks = ""
+				}
+				return branch, head, hooks, true, true
+			},
+			occupy: func(dir string) {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "mine.txt"), []byte("mine\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			tagElsewhere: func(remote, name string) {
+				w := filepath.Join(t.TempDir(), "w")
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				sh(w, "tag", "-a", "-m", name, name)
+				sh(w, "push", "-q", "origin", name)
+			},
+			clone: func(remote string) sio.VersionControl {
+				w := filepath.Join(t.TempDir(), "clone")
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				return real(t, &Real{Dir: w, Env: author})
 			},
 		}
 	})

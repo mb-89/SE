@@ -13,15 +13,19 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	sio "se/internal/io"
 )
 
 // List gives the programs SE may run (C38): one adapter each. A new program is a new adapter here.
 // claude and copilot are the harness programs (E5 delegation, E9 retro). sh runs the check lines of the RAID
-// register, which the person writes (F22; the list guards against mistakes, not against the person).
+// register, which the person writes (F22; the list guards against mistakes, not against the person). obs-document
+// and obs-html make SE's pages (PG1.1 F9). uv and npm install a worktree's dependencies from its lock files
+// (WE1.1 W6). node runs the page test kit's browser script (PG1.5 K2).
 func List() []string {
-	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh"}
+	return []string{"apm", "winget", "apt", "contextgit", "pytest", "go", "jest", "git-cliff", "claude", "copilot", "sh",
+		"obs-document", "obs-html", "uv", "npm", "node"}
 }
 
 func onList(list []string, name string) error {
@@ -42,6 +46,8 @@ type Real struct {
 	List []string // nil: the default List
 	Dir  string
 	Env  []string
+	// Tools is the cache of built side tools (absolute): Tool runs only a program inside it (TL1.1 L7). "": none.
+	Tools string
 	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
 	// place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
@@ -72,6 +78,40 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 		return x.ExitCode(), nil
 	}
 	return 0, err
+}
+
+// Tool: see sio.Programs. The program's own name is its file name; the build is SE's, so no list holds it.
+func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	if err := inCache(r.Tools, path); err != nil {
+		return 0, err
+	}
+	c, err := r.command(filepath.Base(path), path, args, nil)
+	if err != nil {
+		return 0, err
+	}
+	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
+	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
+	err = c.Run()
+	var x *exec.ExitError
+	if errors.As(err, &x) {
+		return x.ExitCode(), nil
+	}
+	return 0, err
+}
+
+// inCache refuses a path that is not a file below the tool cache: a relative path, a path that climbs out with ..,
+// the cache itself, and any path where the door has no cache (TL1.1 L7).
+func inCache(cache, p string) error {
+	refused := &sio.Refused{Msg: p + " is not a program in the tool cache of SE (" + cache + "); se tool runs only the " +
+		"side tools it built"}
+	if cache == "" || !filepath.IsAbs(cache) || !filepath.IsAbs(p) {
+		return refused
+	}
+	rel, err := filepath.Rel(filepath.Clean(cache), filepath.Clean(p))
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return refused
+	}
+	return nil
 }
 
 // Terminal: see sio.Programs. stdin is a terminal when it is a file with terminal settings, such as os.Stdin in a
@@ -214,13 +254,20 @@ type Fake struct {
 	Interactives []string // the command lines run with the terminal handed over
 	sealing      bool     // a Sealed call is running: a taught program reads it with InSealed
 	Detached     [][]string
-	lines        map[string]sio.Result
-	programs     map[string]Program
-	missing      map[string]bool
+	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
+	// Tool ran (the path, then the arguments).
+	Tools     string
+	ToolLines []string
+	tools     map[string]Program
+	mu        *sync.Mutex // ToolLines
+	lines     map[string]sio.Result
+	programs  map[string]Program
+	missing   map[string]bool
 }
 
 func NewFake() *Fake {
-	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{}}
+	return &Fake{lines: map[string]sio.Result{}, programs: map[string]Program{}, missing: map[string]bool{},
+		tools: map[string]Program{}, mu: &sync.Mutex{}}
 }
 
 // Line is the command line as the fake keys it: the name and the arguments, joined by spaces.
@@ -273,6 +320,32 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	}
 	f.Interactives = append(f.Interactives, Line(name, args))
 	if stdout != nil { // a nil stream takes nothing, as os/exec does
+		_, _ = io.WriteString(stdout, r.Stdout)
+	}
+	if stderr != nil {
+		_, _ = io.WriteString(stderr, r.Stderr)
+	}
+	return r.Exit, nil
+}
+
+// TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
+func (f *Fake) TeachTool(name string, p Program) { f.tools[name] = p }
+
+// Tool answers as the taught tool does, with the stdin Terminal, and keeps the command line in ToolLines. It
+// refuses a path outside Tools as Real does. Calls at the same time are safe.
+func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.Writer) (int, error) {
+	if err := inCache(f.Tools, path); err != nil {
+		return 0, err
+	}
+	p, ok := f.tools[filepath.Base(path)]
+	if !ok {
+		return 0, notTaught(Line(path, args))
+	}
+	r := p(args, Terminal)
+	f.mu.Lock()
+	f.ToolLines = append(f.ToolLines, Line(path, args))
+	f.mu.Unlock()
+	if stdout != nil {
 		_, _ = io.WriteString(stdout, r.Stdout)
 	}
 	if stderr != nil {

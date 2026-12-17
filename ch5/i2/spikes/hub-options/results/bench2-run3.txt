@@ -1,0 +1,60 @@
+## Part 1: one shared module process for two workspaces
+module process start to first answer: 5.13ms
+ws1 asks echo: {"acc":"ws1","v":"1"}
+ws2 asks echo: {"acc":"ws2","v":"1"}
+ws3 (does not import log) asks echo: {"error":"nats: no responders available for request"}
+ws1 get k: {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws1-value","ws":"ws1"},"v":"1"}
+ws2 get k: {"acc":"ws2","pm":{"key":"k","provided":true,"val":"ws2-value","ws":"ws2"},"v":"1"}
+ws1 with a forged Nats-Request-Info header naming ws2, get k: {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws1-value","ws":"ws1"},"v":"1"}
+ws1 asks the process model of ws2 directly: {"error":"nats: no responders available for request"}
+ws1 asks the module to read ws2 (a module bug on purpose): {"acc":"ws1","pm":{"key":"k","provided":true,"val":"ws2-value","ws":"ws2"},"v":"1"}
+ws1 asks the module to read ws3 (not assigned to this version): {"acc":"ws1","refused":"nats: no responders available for request","v":"1"}
+shared module through the import, echo 2 KB: n 10000, p50 193µs, p99 335µs, max 3.226ms
+module process in the workspace account, echo 2 KB: n 10000, p50 157µs, p99 259µs, max 2.843ms
+shared module through the import, read one value from the process model: n 10000, p50 414µs, p99 900µs, max 3.3ms
+module process in the workspace account, read one value from the process model: n 10000, p50 256µs, p99 412µs, max 2.964ms
+
+## Part 2: no state in the module
+after the kill, ws1 get a: {"error":"nats: no responders available for request"}
+before the restart: [{"key":"a","provided":true,"val":"1","ws":"ws1"} {"key":"a","provided":true,"val":"2","ws":"ws2"}]
+after the restart:  [{"key":"a","provided":true,"val":"1","ws":"ws1"} {"key":"a","provided":true,"val":"2","ws":"ws2"}]
+same answers: true
+
+## Part 3: processes and memory
+1 workspace, no idle stop: 12 module processes (the index one of them) plus the hub; their RSS 96.5 MB; hub (this bench) RSS 22.3 MB
+1 workspace, idle stop after 300 ms, 4 modules in use (process, checks, items, index): 4 module processes (the index one of them) plus the hub; their RSS 32.9 MB; hub (this bench) RSS 22.6 MB
+3 workspaces, same versions, no idle stop: 12 module processes (the index one of them) plus the hub; their RSS 97.0 MB; hub (this bench) RSS 23.3 MB
+3 workspaces, same versions, idle stop after 300 ms, 4 modules in use (process, checks, items, index): 4 module processes (the index one of them) plus the hub; their RSS 33.9 MB; hub (this bench) RSS 24.5 MB
+3 workspaces, ws3 editable with its own versions of 2 modules, no idle stop: 14 module processes (the index one of them) plus the hub; their RSS 113.1 MB; hub (this bench) RSS 25.5 MB
+3 workspaces, ws3 editable with its own versions of 2 modules, idle stop after 300 ms, 4 modules in use (process, checks, items, index): 6 module processes (the index one of them) plus the hub; their RSS 50.5 MB; hub (this bench) RSS 25.6 MB
+
+## Part 4: swap per version
+ws1 moves to v2: start v2 plus reload, to done: n 10, p50 6.624ms, p99 7.275ms, max 7.497ms
+  of which the reload that adds the account of v2: n 10, p50 940µs, p99 1.073ms, max 1.459ms
+  of which the reload that moves ws1's import to v2: n 10, p50 758µs, p99 783µs, max 795µs
+ws1: swap start to first answer of v2: n 10, p50 7.549ms, p99 8.183ms, max 9.87ms
+ws1 failed requests per swap: [0 0 0 0 0 0 0 0 0 0]
+ws2 failed requests per swap: [0 0 0 0 0 0 0 0 0 0]
+ws2 answers not from v1: [0 0 0 0 0 0 0 0 0 0]
+
+## Part 5: the module ends with the hub
+hub shutdown to module process gone: n 10, p50 542µs, p99 630µs, max 649µs
+module processes still alive after 2 s: 0 of 10
+
+## Part 6: state sidecar per workspace and module
+ws1 sget via v1: {"key":"seen","provided":true,"val":"ws1-state","ws":"ws1"}
+ws2 sget via v1 (its own sidecar): {"key":"seen","provided":false,"val":"","ws":"ws2"}
+ws1 sget via v2 after the swap: 2 {"key":"seen","provided":true,"val":"ws1-state","ws":"ws1"}
+v1 asks ws1's sidecar after ws1 moved to v2: nats: no responders available for request
+sidecar get, module to hub and back: n 10000, p50 116µs, p99 205µs, max 3.024ms
+sidecar put, module to hub and back: n 10000, p50 123µs, p99 220µs, max 2.255ms
+no-state check, op count: without restart 2, with a restart between 1: fails
+no-state check, op scount: without restart 2, with a restart between 2: passes
+
+## Part 7: claims
+claim dropped after SIGKILL of its process (hub sees the closed connection): n 10, p50 1.605ms, p99 1.682ms, max 1.857ms
+claim dropped after SIGTERM (drain and exit): n 10, p50 21.414ms, p99 21.788ms, max 21.815ms
+two SE instances claim folder:/repo: count 2
+the first instance closes: count 1
+the second releases: count 0
+swap with claims: lowest count seen during each of 10 swaps: [1 1 1 1 1 1 1 1 1 1]

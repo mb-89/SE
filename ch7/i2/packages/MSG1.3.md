@@ -72,7 +72,7 @@ The tests ran first against a stub with the API only (no binding, no fault). Eac
 After the first build, W8 failed once: `4 faults, want 3`. A responder with a wrong answer type was dropped, so its
 name also got "no responder". The fix keeps a binding after a type fault, as `contracts63.py` does.
 
-## Output
+## Design output
 
 **Built.** `se/internal/msg/wiring.go` and `se/internal/msg/wiring_test.go` (W1 to W10, plus
 `TestTinyWiringLoads`).

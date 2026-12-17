@@ -10,6 +10,7 @@ commands:
       session: the agent shows the matching entry, or answers from the project and says that no entry exists
       tool: gives the agent the entries that match the question
     request: help/ask
+    needs-agent: true # AB6 T1: the typed /se:help needs the agent's judgement or context
     inputs:
       - name: question
         type: text

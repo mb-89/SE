@@ -14,11 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/BurntSushi/toml"
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/learn/retro"
 )
 
 const (
@@ -144,7 +145,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 	if overhaul {
 		unused = neverFired(x, rules)
 	}
-	head := fmt.Sprintf("retro %d: %s; %s, %s, %s", n, mostTime(x, since), count(len(seqs), "repeated sequence", "repeated sequences"),
+	head := fmt.Sprintf("retro %d: %s; %s, %s, %s", n, retro.MostTime(measures(x, since)), count(len(seqs), "repeated sequence", "repeated sequences"),
 		count(len(proposals), "tool proposal", "tool proposals"), count(len(unused), "rule to switch off", "rules to switch off"))
 	var lines []string
 	var accepted []string
@@ -171,7 +172,7 @@ func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) 
 		lines = append(lines, "  "+s.Show(seen))
 	}
 	for _, p := range accepted {
-		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.toml with replaces)")
+		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.yaml with replaces)")
 	}
 	var a cli.Answer
 	if overhaul {
@@ -233,6 +234,23 @@ func suiteOnlyFailed(x sio.IO, since time.Time) bool {
 			return strings.HasPrefix(d, "suite-only=")
 		})
 	})
+}
+
+// measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1). No hub, or
+// a hub that cannot answer, gives none: the line then says that no step was measured.
+func measures(x sio.IO, since time.Time) []retro.StepMeasure {
+	if x.Hub == nil {
+		return nil
+	}
+	p, err := x.Hub.Port("learn")
+	if err != nil {
+		return nil
+	}
+	ms, err := retro.Sessions(p, since)
+	if err != nil {
+		return nil
+	}
+	return ms
 }
 
 // cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to
@@ -334,10 +352,10 @@ func missed(x sio.IO) []string {
 	for _, name := range names {
 		b, err := x.Files.Read(releasesDir + "/" + name)
 		var r struct {
-			Version string
-			Missed  []string
+			Version string   `yaml:"version"`
+			Missed  []string `yaml:"missed"`
 		}
-		if err != nil || path.Ext(name) != ".toml" || toml.Unmarshal(b, &r) != nil {
+		if err != nil || path.Ext(name) != ".yaml" || yaml.Unmarshal(b, &r) != nil {
 			continue
 		}
 		for _, t := range r.Missed {

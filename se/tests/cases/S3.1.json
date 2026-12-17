@@ -160,8 +160,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {
@@ -211,7 +211,7 @@
    "F36.v"
   ],
   "claims": [
-   "S3.1.r2: the project change is written into the marker file se.toml",
+   "S3.1.r2: the project change is written into the marker file se.yaml",
    "S3.1.r2: who, when and why are recorded (the commit, the reason)",
    "S3.1.r2: the next session start lists it",
    "F11.v: project scope: the change applies and is recorded in the repository with who, when and why",
@@ -261,7 +261,7 @@
     "half-built"
    ],
    "files": {
-    "se.toml": "doc-003"
+    "se.yaml": "doc-003"
    },
    "branch_log": {
     "work": [
@@ -269,7 +269,7 @@
     ]
    },
    "unchanged": [
-    "se.toml",
+    "se.yaml",
     "refs/heads/work",
     "HEAD",
     ".se"
@@ -308,8 +308,8 @@
    },
    {
     "file": {
-     "path": "se.toml",
-     "text": "format = \"settings/1\"\n\n[rule.doc-003]\non = false\n"
+     "path": "se.yaml",
+     "text": "rule.doc-003.on: false\n"
     }
    },
    {
@@ -465,7 +465,7 @@
    "remedy": "/se-config set rule.tst-002.level warning",
    "unchanged": [
     ".se/op.log",
-    ".se/findings.json"
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -532,7 +532,7 @@
    "C29.u1"
   ],
   "claims": [
-   "S3.1.r4: never the agent: an agent's shell write to the settings file (printf >> se.toml) is refused, with the person's command as the remedy"
+   "S3.1.r4: never the agent: an agent's shell write to the settings file (printf >> se.yaml) is refused, with the person's command as the remedy"
   ],
   "level": "system",
   "reqs": [
@@ -558,7 +558,7 @@
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",
     "tool_input": {
-     "command": "printf '[rule.des-004]\\non = false\\n' >> se.toml"
+     "command": "printf '[rule.des-004]\\non = false\\n' >> se.yaml"
     },
     "tool_use_id": "toolu_test"
    }
@@ -566,16 +566,16 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se.toml"
+    "se.yaml"
    ],
    "remedy": "/se-config",
    "unchanged": [
     ".se/op.log",
-    ".se/findings.json"
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses a write of se.toml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).",
+  "note": "The files module's shell block list refuses a write of se.yaml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).",
   "wave": 2
  }
 ]

@@ -225,8 +225,16 @@ func write(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			return nil, failed(op, err)
 		}
 		id = c
-	case "fetch":
-		if err := v.Fetch(remote); err != nil {
+	case "fetch": // one branch by name (DEC-U60): the named one, else the branch checked out
+		if branch == "" {
+			b, err := v.Branch()
+			if err != nil {
+				return nil, refuse("fetch names no branch and none is checked out", "fetch takes a branch",
+					"give the branch")
+			}
+			branch = b
+		}
+		if err := v.Fetch(remote, branch); err != nil {
 			return nil, failed(op, err)
 		}
 	case "push":

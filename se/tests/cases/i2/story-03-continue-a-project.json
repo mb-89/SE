@@ -1,0 +1,482 @@
+[
+ {
+  "id": "S3.u1.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: git clone https://github.com/<owner>/<project>.git && cd <project> && claude # expect: the status bar shows \"SE 0\", the counts of findings, \"brake-test-rig · iteration 2 · step 3.2\" and \"?\"",
+  "serves": [
+   "S3.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u1.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u2.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: /se:help what is DSM? # expect: the glossary entry's line, then its link; runs nothing",
+  "serves": [
+   "S3.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u2.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u2.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se -h # expect: prints the help of se and lists its commands",
+  "serves": [
+   "S3.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u2.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u2.e3",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se help DSM # expect: the glossary entry's line, then its link",
+  "serves": [
+   "S3.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u2.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u2.e4",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se help gate # expect: no exact entry: lists the entries that match, one line each",
+  "serves": [
+   "S3.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u2.e4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u3.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: /se:help what do we do next? # expect: names `se next`, says what it does and how to call it; runs nothing",
+  "serves": [
+   "S3.r3"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u3.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u3.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: /se:next # expect: proposes one step with its reason",
+  "serves": [
+   "S3.r3"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u3.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u3.e3",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: /se:next # expect: changes no file, commit or setting",
+  "serves": [
+   "S3.r3"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u3.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u4.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: yes # expect: starts step 3.2; long work goes to its own agents, and the chat stays free",
+  "serves": [
+   "S3.r4"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u4.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u4.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: no, first fix the glossary # expect: fixes the glossary first",
+  "serves": [
+   "S3.r4"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u4.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u5.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: the rig must hold 200 bar # expect: asks for an example: the input and the output you expect",
+  "serves": [
+   "S3.r5"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u5.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u5.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: the rig must hold 200 bar # expect: while the requirement has no example, it is a warning: the status bar's W count goes up",
+  "serves": [
+   "S3.r5"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u5.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u6.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: call it a test rig, not a test bench # expect: uses \"test rig\" for the rest of the session",
+  "serves": [
+   "S3.r6"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u6.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u6.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: call it a test rig, not a test bench # expect: notes the correction; the next retro lists the note and decides whether it becomes a rule",
+  "serves": [
+   "S3.r6"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u6.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u7.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: git push origin main # expect: refused while an error or a critical finding is open; says how many of each are open",
+  "serves": [
+   "S3.r7"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u7.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u7.e2",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: git push origin main # expect: with none open, the push goes through",
+  "serves": [
+   "S3.r7"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u7.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u7.e3",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: push it # expect: the agent calls `se push` once, with no script around it",
+  "serves": [
+   "S3.r7"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u7.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u7.e4",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "session: push it # expect: a raw `git push` by the agent is refused and names `se push`",
+  "serves": [
+   "S3.r7"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u7.e4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u8",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "you: Read what SE says | SE: Speaks simple technical English, gets to the point, and gives it a structure. When it needs you, it says so and names the one thing",
+  "serves": [
+   "S3.r8"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u8"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.u9.e1",
+  "source": "stories/story-03-continue-a-project.md",
+  "text": "shell: se next / se status / git push # expect: the same results as through the agent",
+  "serves": [
+   "S3.r9"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.u9.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ }
+]

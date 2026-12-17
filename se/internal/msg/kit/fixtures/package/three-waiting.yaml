@@ -1,0 +1,22 @@
+# work/packages: three packages wait for the person, a fourth is in build (work/state "se status": Q 3).
+- type: package
+  v: 1
+  id: WP-12
+  state: output waiting
+  issue: "#12"
+- type: package
+  v: 1
+  id: WP-15
+  state: input waiting
+  issue: "#15"
+- type: package
+  v: 1
+  id: WP-16
+  state: input waiting
+  issue: "#16"
+- type: package
+  v: 1
+  id: WP-17
+  state: taken
+  taker: s-53
+  issue: "#17"

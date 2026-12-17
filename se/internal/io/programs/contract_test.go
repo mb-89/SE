@@ -137,7 +137,7 @@ func TestFakeNotTaught(t *testing.T) {
 }
 
 // C38 use 3: one adapter per program: apm, contextgit, pytest (testmon), go, jest, git-cliff, and the harness
-// programs claude and copilot (E5, E9; CR-13 #415). The system package manager is the OS door's (C44). Vale and
+// programs claude and copilot (E5, E9; CR-13 #415), and obs-document and obs-html for the pages (PG1.1). The system package manager is the OS door's (C44). Vale and
 // lefthook are gone (CR-13 #828, #829).
 func TestAdapters(t *testing.T) {
 	l := List()
@@ -149,7 +149,7 @@ func TestAdapters(t *testing.T) {
 	if slices.Contains(l, "apt") || slices.Contains(l, "winget") {
 		t.Skipf("not implemented: the package manager moves to the OS door (C44, a stand-in): %v", l)
 	}
-	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "pytest"}
+	want := []string{"apm", "claude", "contextgit", "copilot", "git-cliff", "go", "jest", "node", "npm", "obs-document", "obs-html", "pytest", "uv"}
 	got := slices.Clone(l)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -228,7 +228,7 @@ func TestRealGoJSON(t *testing.T) {
 }
 
 // The one check of SE's Go adapter against the real go (CR-13 #836): on a tiny package, `se test --all` reads a
-// pass, a fail and a suite-only test from the real `go list` and `go test -json`. Every other case runs on the go
+// pass, a fail and a suite-only test from the real `go list` and `go test -json`, after a change to the package. Every other case runs on the go
 // fake of the case runner (tests/gofake_test.go).
 func TestRealGoAdapter(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
@@ -236,7 +236,7 @@ func TestRealGoAdapter(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for p, s := range map[string]string{
-		"se.toml":       "format = \"settings/1\"\n",
+		"se.yaml":       "{}\n",
 		"go.mod":        "module m\n\ngo 1.22\n",
 		"a/a.go":        "package a\n\nfunc A() int { return 1 }\n",
 		"a/a_test.go":   "package a\n\nimport \"testing\"\n\nfunc TestPass(t *testing.T) {}\n\nfunc TestFail(t *testing.T) { t.Fatal(\"no\") }\n",
@@ -253,6 +253,8 @@ func TestRealGoAdapter(t *testing.T) {
 	}
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Default(), Temp: t.TempDir()}, Clock: clock.Real{}},
 		Git: &git.Real{Dir: dir}, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+	// CK3.1: --all runs the touched tests only; a change to a touches its tests.
+	_ = os.WriteFile(dir+"/a/a.go", []byte("package a\n\nfunc A() int { return 2 }\n"), 0o644)
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail", "1 suite-only test left"} {
 		if !strings.Contains(a.Result, want) {

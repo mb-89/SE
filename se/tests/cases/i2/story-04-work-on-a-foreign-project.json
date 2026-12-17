@@ -1,0 +1,74 @@
+[
+ {
+  "id": "S4.u1.e1",
+  "source": "stories/story-04-work-on-a-foreign-project.md",
+  "text": "shell: cd someone-elses-repo && claude --agent se # expect: the status bar shows \"foreign project\"; the project's house rules win",
+  "serves": [
+   "S4.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S4.u1.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S4.u1.e2",
+  "source": "stories/story-04-work-on-a-foreign-project.md",
+  "text": "shell: cd someone-elses-repo && claude --agent se # expect: findings are advice only: the counts show, and no guard refuses",
+  "serves": [
+   "S4.r1"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S4.u1.e2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S4.u2.e1",
+  "source": "stories/story-04-work-on-a-foreign-project.md",
+  "text": "shell: git rm se.yaml && git commit -m \"leave SE\" / git push # expect: no guard refuses; SE still recommends",
+  "serves": [
+   "S4.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S4.u2.e1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ }
+]

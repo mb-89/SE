@@ -1,0 +1,10 @@
+# trace/current of the brake test rig: one orphan, two suspect links and one clipped branch (work/state "se status").
+type: trace
+v: 1
+links:
+  R1: [T1]
+  R2: [T2, T3]
+orphans: [T9]
+suspects:
+  R2: [T2, T3]
+clipped: [R7]

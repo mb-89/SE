@@ -164,7 +164,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - B1 File keyed by session (0 points): scored 0 against 6 for the choice
   - B3 Rebuilt from the transcript (-2 points): Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
-- **Binds:** SE re-states the session's non-default state after every compaction or resume; it must know when one happened.
+- **Binds:** SE re-states the session's state after every compaction or resume: the package, the step, what waits for the person and the open critical and error findings, at most four lines. It never lists settings values (the person, at AB4.3's bless). It must know when a compaction or resume happened.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
 
@@ -665,10 +665,11 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U5 One filter language (from the 6.1 walk)
 
-- **Change:** Every list in the shell, the session and the pages takes quackitect's filter: words, `name: value`,
-  `and`, `or`, `not`, brackets, KQL wildcards and Lucene `/regular expressions/`.
+- **Change:** Every list in the shell, the session and the pages takes one filter language: Obsidian Bases. The box
+  also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
+  and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
-  downstream: CR-4`. Delta reviews at each gate are parked.
+  se.downstreamOf: CR-4` (IT3.2, as blessed). Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
 
 ### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
@@ -1077,8 +1078,10 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Items, the clock, help, version control): known at start from the manifests, each started per workspace only on
   its first request. The routing code holds no element logic; the elements stay separate packages. The hub always
   answers at once: while an element starts, a request gets "starting, ask again in N s" with cause and remedy. On an
-  idle stop the elements save their values to the state folder and load them at the next start. Hub off is no
-  design target. Package HUB1.4 builds it.
+  idle stop the elements save their values to the state folder and load them at the next start. The hub is one Go
+  program with every element compiled in and installed with it; Go spreads the work over cores. The one exception:
+  a provisional component in another language (for example Python) runs as its own process and attaches to the hub
+  over the bus to serve its names. Hub off is no design target. Package HUB1.4 builds it.
 - **Why:** The night built Log, Items, the clock and help as libraries that nothing starts. A second process beside
   the hub gives nothing the hub cannot. A caller that waits seconds for an index breaks the hub's promise to answer
   fast. The person decided this in the chat.
@@ -1092,3 +1095,602 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** SP7 (`ch5/i2/spikes/typed-commands/note.md`). The person accepted SP7's output in the cockpit.
 - **Applies to:** DEC-U22, AB4, AB6, the install check of the Claude Code version.
 
+### DEC-U43 The cockpit is a standalone page on GitHub
+
+- **Change:** The person's cockpit is one HTML file with no install and no data of its own. It reads the work
+  packages from GitHub issues and writes the person's answers back as labels and comments. It polls with ETags every
+  10 s by default, each repository on its own turn, so GitHub sees little load; an unchanged poll costs no rate.
+  Each item lives in the repository it is about (SE items in SE, obs items in obs); the cockpit reads a list of
+  repositories and shows one queue. The sandbox repository holds tests only. The agents and the cockpit never talk to each other: GitHub is the
+  only shared state. A first use needs a GitHub token; the page itself explains how to make one.
+- **Why:** A server in a cloud session cannot be reached from the person's machine, and the artifact cockpit made
+  each agent write ask the person. The person runs the page on the machine they use. SP4 measured the polling cost
+  and the body limit; SP5 gave the page pattern and the island.
+- **Size rule:** a design input with its output that does not fit one issue body (65,536 characters) is a package
+  that is too big: split the package.
+- **Applies to:** DEC-U27 (the buffer), IS1, WQ2, VC3, package CP1. Replaces the artifact cockpit.
+
+### DEC-U44 Elements are WebAssembly modules in the hub, one instance each (replaced by DEC-U46)
+
+- **Change:** This replaces "every element compiled in" of DEC-U41; the rest of DEC-U41 holds. Each element is a
+  WebAssembly module that the hub loads on the element's first request in a workspace. Each workspace loads the
+  modules of its own build (DEC-U11). In editable mode the hub swaps a module when its build changes. A module has no
+  network, files or programs of its own: the hub hands in only the doors, so the rule "only doors touch the outside"
+  holds by construction. A fault in a module stops that module only; the hub answers "starting, ask again" and loads
+  it again. One instance per module at the start, no pools. Inside the hub, requests between modules go in memory;
+  NATS stays the hub's door for everything outside it: agents, the shell, pages and provisional components in other
+  languages. A call cycle between modules is refused with cause, not left to hang. The hub measures each module's
+  time per request; the first profile decides whether a module needs more.
+- **Why:** Go cannot load and unload Go code in a process on Windows (the plugin package). WebAssembly through
+  wazero gives crash isolation, versions per workspace and hot swap in one process (measured: swap 5.8 ms; a 1 KB
+  message 256 µs against 22 µs native, about 0.5 % of the 50 ms hook budget; 4 instances use 4 cores). The person
+  chose one instance per module and profiling first.
+- **Applies to:** DEC-U41, DEC-U11, HUB1.4, AT1.5 (the door rule), every element package.
+
+
+### DEC-U45 Every page is readable on a phone
+
+- **Change:** Every page SE makes or uses is readable on the screen the person looks at, down to a phone of about 6.5
+  inches (about 400 CSS pixels wide). This covers the cockpit, the pages, the Pugh and decision pages and the
+  obs-html style. No sideways scroll of the page; text at least 14 px; wide tables and matrices reflow or scroll
+  inside their own box. The page test kit (PG1.5) checks each page at 412 px wide as well as on a desktop.
+- **Why:** The person reads and answers from a phone.
+- **Applies to:** CP1, PG1.5, every page package, the obs-html style, the Pugh format.
+
+### DEC-U46 Modules as processes on the NATS hub, one per version
+
+- **Change:** This replaces DEC-U44 and the "compiled in" part of DEC-U41. The NATS hub stays: one per machine, one
+  account per workspace. Each element is a module: one process per module version per machine, shared by every
+  workspace on that version, started when SE starts (see below). An OS lock per module version
+  makes a second copy impossible; the hub takes the same lock for itself. Modules keep no state: values live in the
+  workspace's process model, and a module's private state lives in a sidecar per workspace and module in the hub's
+  memory. The hub hands a module its declared inputs and writes its declared outputs, so a module holds no handle to
+  any workspace. A test restarts each module between two asks and fails it if the answers differ. One index per
+  machine: a workspace declares its folders and queries only those; folders are not owned. Claims: any module or
+  workspace claims resources; a resource is free at zero claims; claims die with their claimer. Hot swap: start the
+  new version, move the workspaces, drain the old one; at most two versions live. Module services use NATS micro, a
+  start handshake with a protocol version, restart limits, and on Windows a job object so no module outlives the
+  hub. Restart time after a crash does not matter; a second copy must never start.
+- **Why:** The hub Pugh matrix (`ch5/i2/hub-pugh.md`, spikes in `ch5/i2/spikes/`). B passes every gate and wins every
+  weight draw; no outside system fits as a whole. The person blessed B once the outside survey found none better.
+- **Pure code over a state set:** module code is pure. Everything a module keeps lives in a separate data structure,
+  its state set, one per workspace. The hub binds the right state set to each request; the module only works over
+  it. So one module process serves any number of state sets, and a state set can be replaced while the module runs.
+  A second module process is never started because two users hold different data.
+- **Everything through the hub, checked:** a module talks only to the hub. A linter refuses module code that uses
+  files, network, programs or system calls directly. It guards against unknown misuse, not against malice; no OS
+  sandbox. A module can be disabled or uninstalled.
+- **Modules are installed, and installed modules run:** a module is its own program, installed with the installer
+  script from the person's remotes; the installer lists every module the remotes offer. Declared dependencies are
+  always installed. Every installed module starts when SE starts; there is no start on first request and no idle
+  stop. To stop using a module, uninstall it. Each module has its own version, so a change to one module swaps only
+  that module. Rejected: every module built into the one `se` program (a rebuild would swap all modules).
+- **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
+  requests is caught by the test, not by the mechanism.
+- **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
+
+### DEC-U47 One install path for every component, bus or not
+
+- **Change:** Every component is installed, discovered, updated and uninstalled the same way, through the installer
+  script and the person's remotes: hub modules and side tools alike. Side tools such as the cockpit page and the call
+  listener do not attach to the bus, but the installer lists them, installs them and removes them like modules. A
+  component's manifest says whether it attaches to the hub; only hub modules start with SE.
+- **Why:** The person: the cockpit and the call listener "are also components, even though they don't attach to the
+  bus. You would install them the same way. So they also need to be discovered."
+- **Applies to:** DEC-U46, DEC-U43 (the cockpit), IN1 (installer), RG1 (registry), MF1 (manifests), the side tools
+  (Installation, Undo, Benchmark, Help, Call listener).
+
+### DEC-U48 At most 4 workers build at once; bless with text is bless with changes
+
+- **Change:** At most 4 work packages are in `se:build` at once. A blessed design input waits in the buffer
+  (`se:input-blessed`) until a worker is free. When a worker hands in its output, the dispatcher starts the next
+  blessed package in plan order. Running workers are never stopped to meet the limit. The limit is one setting;
+  its default is 4.
+- **Bless:** The cockpit has one bless button. A bless with text in the changes box is a bless with those changes;
+  a bless with an empty box is a plain bless. The answer comment keeps `act` "bless-with-changes" for a bless with
+  text, so agents read it as before.
+- **Why:** The person: one worker per bless left the buffer empty and the work spread too wide. "We do need an
+  upper limit for worked on, and I would say that's 4 agents at the moment." A separate button for changes is not
+  needed: "if I put changes into the changes box, it's blessed with those changes."
+- **Applies to:** the dispatcher (WQ), the integrator's start rule today, CP1 (the cockpit), DEC-U27 (the buffer).
+
+### DEC-U49 Answers to the person's cockpit actions go back into the cockpit
+
+- **Change:** When the person sends an item back, or asks a question in a bless note, the agent answers on the
+  issue: an ordinary comment that starts "Reply to your note:", and an updated body where the design changes. A
+  sent-back item then goes back to `se:wait-input`. The cockpit shows such replies at the top of the item. A plain
+  confirmation ("done as you said") is not written anywhere: the person assumes it.
+- **Why:** The person: "I can't work in the cockpit and at the same time read the chat. So any answer from you to
+  an action I did in the cockpit, you need to send back to the cockpit."
+- **Applies to:** CP1 (the cockpit), the worker brief, the integrator, WQ (the dispatcher).
+
+### DEC-U50 Every package carries the agent's own estimate; SE calibrates it out of sight
+
+- **Change:** Every design input has `estimate_min` in its front matter: the agent's own guess of the minutes the
+  build takes. SE measures the real time of each build (from `se:build` to `se:wait-output`) and keeps a calibration
+  factor, the median of real over estimate. The factor is never shown to agents, so their guesses stay their own.
+  The cockpit shows two calibrated durations: how long the buffer is and how long the items in work still need,
+  spread over the worker limit. It sets no target: the person decides how long a buffer they want.
+- **Why:** The person wants to fill the buffer for a known time before going away: "if I want to go for an hour,
+  I just prepare the buffer to be like 1.5 hours long." Early values are rough; the calibration corrects them.
+- **Applies to:** CP1, the worker brief, DEC-U48 (the worker limit), LN (learning from measures). Replaces the "no
+  time estimates" line of `ch6/i2/packages.yaml` (DEC-U26) for design inputs.
+
+### DEC-U51 A version list at the top of every package
+
+- **Change:** Every package issue starts with a short version list: version, date, event and one short sentence
+  of what changed. The first row is "Initial version". A rework after a send-back adds "Changed after send-back"
+  with its one sentence; a built output adds "Design implemented". The person's own actions (bless, accept, send
+  back) come from the answer comments, and the cockpit shows them in the same list. The list is open at the top of
+  an item; there is no diff view.
+- **Why:** The person: "every time a change was made, it was written down why the change was made… just one short
+  sentence, not more." An earlier cockpit had such a list; its diff view did not work well, so none is built here.
+- **Applies to:** CP1, the integrator (it writes the rows), the worker brief (a worker's report gives the one
+  sentence), DEC-U49.
+
+### DEC-U52 No grandfathering: port over, then remove the old
+
+- **Change:** A new check or rule has no list of old exceptions that "may only shrink". Its rules are fixed by
+  whoever implements it; old code that breaks them is a real finding. A new path replaces an old one: once the new
+  path works and its tests pass, the old behaviour is ported over and the old code is removed in the same package,
+  or the package names the one package that removes it.
+- **Why:** The person, on AT1.5 and CK1.3: "we dont grandfather in. once the system works, port over and remove
+  the old." Checks guard against oversight, not malice, so simple rules without exceptions are enough.
+- **Applies to:** every package; AT1.5 (boundary check), CK1.3 (monitors), PR1 and VC1.3 (their offender lists).
+
+### DEC-U53 Every package states its outcome first
+
+- **Change:** Every design input starts with one sentence "Outcome:", before "For the person". It says what the
+  person or an agent can do once the package is built that they cannot do today. It is not the list of files or
+  commands. The Output section repeats the line and says whether the outcome was reached.
+- **Why:** The person, on IS1.1: "whatever this ticket is supposed to do, its not clear to me. for all tickets: what
+  is the outcome you are achieving?"
+- **Applies to:** every package, also the ones that wait for a bless today (DEC-U52: no grandfathering).
+
+### DEC-U54 Everything is served first; a snapshot is the one way to save, and each page decides what it holds
+
+- **Change:** Every page of SE's UI is served first: app pages, the cockpit and documents too. There is no page
+  that is built as a file first. To keep or send a page, the person makes a snapshot of it. All pages share one
+  snapshot mechanism; what a snapshot holds is decided by each page and can be overridden per page:
+  - a document snapshot holds all of its content;
+  - a cockpit snapshot holds no data;
+  - another UI may or may not hold its momentary data, and a page may ask the person what goes in.
+  A snapshot shows a small marker that it is a static snapshot (where on the page is decided later). A snapshot
+  can be changed after it is made: for example, colleagues add comments to a sent document, and it becomes a
+  snapshot with their comments.
+- **Why:** The person, on PG1.2: "everything is served first and has a snapshot function, and the snapshot
+  function can be overwritten by whatever is snapshotted… saying generally, that we always store everything, that's
+  not true… the only thing that they all share is the mechanisms, but the details… need to be specific to whatever
+  we are doing."
+- **Applies to:** PG1.2 (reworked), PG1.4 (the standalone mode is served; its snapshot is per template), PG3.1
+  (the review copy is a document snapshot), PG1.3 (save in place writes into a snapshot).
+
+### DEC-U55 Documents have a review sidebar, served or as a snapshot
+
+- **Change:** A document page has a review sidebar, built on the comment system obs-html already has. Only the
+  mechanism is shared; the behaviour of each document is decided later, per document.
+  - **Served:** a comment goes to the server at once. It is stored as a note, and a connected agent is told.
+  - **Snapshot:** comments added to a snapshot are stored in it on save. The reader sends the snapshot back with
+    the comments.
+  - Snapshot files go to the project's review folder and stay out of Git.
+  - A document opens in the document view (pages), but the reader can switch to the other view, as in obs-html,
+    and still comment.
+  - The sidebar and the comments work on a phone (DEC-U45).
+- **Why:** The person, on PG3.1: it overlaps with DEC-U54. "if we serve the document and we make comments, then the
+  comments can go back to the server instantly… If the review comments are added to a snapshot, then on saving, they
+  will be stored, and then you can send back the snapshot with the comments. Again, only the mechanisms are
+  generic."
+- **Applies to:** PG3.1 (reworked), PG1.2, PG1.3, PG1.4.
+
+### DEC-U56 Any page can be reviewed: one menu, one comment system, the review copy is a snapshot
+
+- **Change:** This widens DEC-U55 from documents to every page.
+  - A review copy is a snapshot (DEC-U54) of whatever is reviewed. It looks the way the page looked when it was
+    sent: a document looks like a document, an app page like the app page.
+  - The document view is only a view setting. It renders the same content as the normal view, laid out more like a
+    document. Any page can switch to it; a review copy does not have to be in it.
+  - Every page built on SE's page system has the same menu: the view setting, the comment system and the snapshot.
+    The cockpit too, once it is built on that system.
+  - A colleague comments on any snapshot: marks a spot with the comment marker, writes the comment, saves the
+    snapshot with it and sends it back. Example: a cockpit snapshot where something does not work.
+  - Comments do not need a review copy. Any page, served or a snapshot, takes comments. Example: colleagues who use
+    the cockpit day to day send comments on it directly.
+- **Why:** The person, on PG3.1: "A review copy of anything looks the way it looked when we sent it… the document
+  view, it's just a setting… a review thing doesn't have to look like a document. A review thing looks like the thing
+  we want to review… It's just all going to go through one system… you're over fixating on the documents."
+- **Applies to:** PG3.1 (reworked again), PG1.2, PG1.4, CP1 (the cockpit moves onto the page system later).
+
+### DEC-U57 Every dependency is a design element; a dependency nothing uses goes
+
+- **Change:** Every dependency is modeled like any other design element.
+  - This covers Go modules in `se/go.mod` and the programs SE runs.
+  - Each dependency names the elements that use it and what for.
+  - A check fails when a dependency has no element that uses it, or when two dependencies do the same job.
+  - The check finds what this review found by hand: `BurntSushi/toml` after TOML left SE, and a second YAML library.
+- **Why:** The person, on the dependency review DEP1: "We don't use Toml anymore. Our system should catch that.
+  Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
+- **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
+
+### DEC-U58 Undo stays on probation; SE counts its use (replaced by DEC-U83)
+
+- **Change:** Undo stays in SE, on probation.
+  - SE counts each use of undo, per session and per agent, in the Log.
+  - When no agent uses undo over a review period, undo goes, and its package and tests go with it (DEC-U52, DEC-U57).
+  - Undo works on Git's reflog. jj goes, as the dependency review proposed (DEP1, point 8).
+- **Why:** The person: "I was never a fan of it, but I had multiple sessions with agents where they all said it's
+  important… agents know better how to do their work than I… we keep it in, and we count how often is it used,
+  and when no agent ever uses it, we throw it out again. So it's in on probation."
+- **Applies to:** UN1 (undo on the reflog, with the use count), SP3 (dropped), TL1.1 (the undo side tool), DEP1.
+
+### DEC-U59 One shared notes artifact is SE's note store; local files are the fallback
+
+- **Change:** SE keeps notes in one private notes artifact, shared by all agents and all projects of the person.
+  - The artifact is made once. No session needs an approval for it.
+  - Each note carries its project, so one artifact serves every project. This replaces "one notes artifact per project".
+  - Local files stay as the fallback: where no artifact tools exist, or a write fails, the note goes to the local store.
+  - A note in the local store moves to the artifact once the artifact can be reached.
+- **Why:** SP8 and one follow-up test: a fresh worker in auto mode read and wrote the artifact with no prompt. The
+  person: "Like if I have to create it once, that's okay. If I have to create it for every session, that's not
+  okay." Then: "use the shared notes artifact as SE's note store, with locals as fallback".
+- **Applies to:** AB7 (notes artifact port), LN1.2 (store choice), LN1.1 (built: the local `Store` stays), LN1.4
+  (collectors), DEC-U9.
+
+### DEC-U60 No archives or large binaries in Git
+
+- **Change:** Git holds no archive (`.tar.gz`, `.tar.xz`, `.zip`) and no file over 1 MB.
+  - Run data, transcripts and other bulk output go outside Git, for example as release assets, with a small index
+    file in Git that names each one and its SHA-256.
+  - A check refuses a commit that adds such a file (DEC-U57's checks, CK1).
+  - SE and its agents fetch branches by name, never every branch of a remote.
+- **Why:** A download of the repository carried about 110 MiB of benchmark archives (`runs/…tar.gz` on the
+  `bench-results` branch), and it came down twice. The person: "we cant have that".
+- **A benchmark record** holds three things and nothing else:
+  - what ran, with versions: the benchmark, SE, the harness, the model and every tool;
+  - the commands that reproduce the run;
+  - the results, as a small table.
+  It holds no transcripts and no message logs. Raw run output stays on the machine where it ran.
+- **Done:** the archives are removed from the history of `bench-results` and `bench/icae-pilot` (rewritten and
+  force-pushed with the person's yes). The same was done to `bench/scb-pilot`. A fetch of both first branches is now
+  about 5 MiB.
+- **Why, part two:** The person: "every benchmark needs to have basically commands to reproduce it. So what
+  versions of what ran, what were the commands to reproduce it, and then the results, and not this spam."
+- **Applies to:** the `bench-results` and `bench/icae-pilot` branches, the benchmark harness, CK1, IN1, the worker
+  brief.
+
+### DEC-U61 The status bar is one two-line band above the prompt (from the AB5 try)
+
+- **Change:** SE's status bar is one band above the prompt, always two lines. There is no row under the prompt. This
+  replaces DEC-U4's row under the prompt.
+  - Line 1: `SE<major><*>`, the counts, free room for more counts, and `[+]` at the right, for example
+    `SE13* Q03 N02 S04 I02 W01 E01 C00`. `*` marks a newer SE; its cell stays reserved without one.
+  - Each count is a letter and two digits: `99` means 99 or more, `??` means not known.
+  - A count at 0 or not known is grey. W uses the theme's warning colour; E and C use its error colour.
+  - Line 2: `STATE` and the state text, in the same column as line 1's counts.
+  - Monospaced, and every slot reserved, so nothing moves when a value changes.
+  - Nothing opens on hover. Only `[+]` (a tap on the phone) opens more: a separator line and a small dashboard,
+    one line per item, with the full version and the slash command that gives more.
+  - No badge, no image and no update counter.
+  - Every command it names is a slash command (`/se:…`), because the person works through an agent.
+- **Why:** The try showed that the band draws in the desktop app, VS Code and a cloud session in the Claude app.
+  The cloud showed both rows, and the person keeps only the band. Copilot draws no plugin rows and is not a goal.
+- **Next:** `/se:status` with a filter (`/se:status S` lists only the specification issues). A modular band, where
+  each module attaches its own part, comes later.
+- **Applies to:** DEC-U4, AB5, IF4.a, the try kit in `ch5/i2/spikes/status-bar`.
+
+### DEC-U62 Everything shown must earn its place
+
+- **Change:** Every piece of text in every SE surface (cockpit, pages, status bar, reports) must be actionable or
+  needed to act. If it is not, it is not shown.
+  - No text that repeats a heading or a count ("Nothing here.", "Packages an agent holds now.").
+  - No internal detail, such as an estimate's calibration state.
+  - No value that is 0 or empty where a count already says so, and never an estimate for an empty set.
+  - The person asks an agent for details when they want them.
+- **Why:** The person, on the cockpit: "Everything in a UI needs to earn its place. If it's not actionable, don't
+  show it. I can always ask the agent for details."
+- **Applies to:** CP1, AB5, DEC-U61, every page (DEC-U54), the worker brief.
+
+### DEC-U63 Doors, the hub and modules are three different things
+
+- **Change:** SE's structure has three kinds of part.
+  - **Doors** lead to the outside world: files, programs, network, the clock, Git, a model. Only a door touches it.
+  - **The hub** is the fabric between the modules. It connects them and does no work of its own. It is not a door:
+    where it must touch the outside world (start a process, hold a lock, read the clock), it goes through a door like
+    any module.
+  - **Modules** (components) do the work. They reach each other through the hub and the world through doors.
+- **Why:** The person, on AT1.5: "Doors are doors to the outside world relative to our system. The hub is the
+  interconnecting fabric inside." The design input had made the whole hub a door, and so hid 19 real uses of the
+  outside world in the hub's code.
+- **And:** a check is never less strict than before. A finding that disappears after a rule change must have been a
+  false positive; a real one is fixed.
+- **Applies to:** DEC-U46, AT1.5 (B3), HUB1.x, the worker brief.
+
+### DEC-U64 Comments that come back are notes
+
+- **Change:** A comment that comes back into SE from outside (a returned snapshot, a review, an issue comment) is a
+  note. It is not a new door and not a new channel: it comes in through the files door like any file.
+  - It is outside information: private by default, and not assumed correct. Most comments are partly wrong.
+  - It goes where notes go and is weighed like any note. Nothing acts on it as an instruction.
+- **Why:** The person, on PG1.2: "Comments that come back in are not a new channel. They are outside information,
+  usually private, and not necessarily correct. So they just become notes."
+- **Applies to:** PG1.2, PG1.3, PG3.1, DEC-U9 (notes), DEC-U54, DEC-U55.
+
+### DEC-U65 The template comes first, shown as a draft in the design input
+
+- **Change:** A package that creates or moves content of a kind (requirements, RAID entries, notes, …) needs that
+  kind's template first.
+  - The template is its own item and its own package, before any package that writes that content. Its design
+    input shows a draft of the template, the same way a page design shows a draft of the page.
+  - The mechanism that checks items against templates (PS2.1, PS2.2) is built before the first template.
+  - The order is: the check mechanism, then the template, then the items. A content package depends on both.
+  - The template is a file in `se/process/templates/`.
+- **And, for every move from the old system:** the content is copied into items, the old source is deleted in the
+  same package, and every tool that read the old source (the trace among them) reads the items. There is never a
+  time with two sources (DEC-U52).
+- **Why:** The person, on BD1.1: "if we haven't defined the template, it makes no sense to port all of this", and
+  "once we have requirements as items, you copy stuff over, you delete the board. We're not doing this where we
+  have two."
+- **Plan:** PS2.7 (requirement template) and PS2.8 (RAID template) are new; BD1.1 and BD1.2 now wait for PS2.2 and
+  their template. The person: "we should have the template items first, and the mechanisms that test that something
+  adheres to templates first, and then we build the items."
+- **Applies to:** BD1.1, BD1.2, BD1.3, PS2.2, PS2.6, PS2.7, PS2.8, every content package, the worker brief.
+
+### DEC-U66 No backwards compatibility
+
+- **Change:** SE builds nothing for old formats, old files or old commands. No migration code, no reader for an old
+  format, no special message for an old file.
+  - A project that has only an old file (for example `se.toml` without `se.yaml`) is simply not an SE project.
+  - When something old must be upgraded, the person tells an agent, and the agent ports it by hand.
+- **Why:** The person: "We are bootstrapping. We're not building machinery for stuff that is maybe used twice
+  ever. If we need something old upgraded, we just tell the agent."
+- **Applies to:** ST1.5, IN1.6, every package; the worker brief. It goes with DEC-U52 (port over, then remove the old).
+
+### DEC-U67 Doors are named by their role, never by a product
+
+- **Change:** A door's name says what it does, not which product sits behind it.
+  - The Git door is the **version control** door, `vcs`. The Git host door (GitHub today) is the **forge** door,
+    `forge`. A model client door is `model`, not a vendor name.
+  - The product name appears only inside the real adapter (for example the address `api.github.com`).
+  - `ports.yaml`'s outside things follow: `git` becomes `vcs`, `git-host` becomes `forge`.
+- **Why:** The person: "I want the doors to be more generic. The door to Git should not be called Git, it should be
+  called version control. And the door to GitHub shouldn't be called GitHub." A forge is the usual name for a Git
+  host such as GitHub, GitLab or Codeberg.
+- **Plan:** IS1.1 and VC3.1 build the forge door under `se/internal/io/forge/`. One later package renames
+  `io/git` to `io/vcs` and the outside things in `ports.yaml`, after the branches in build are merged.
+- **Applies to:** every door, DEC-U63, IS1.1, VC3.1, VC3.2, AT1.5 (B5), the worker brief.
+
+### DEC-U68 A missing estimate is an error, and a writer refuses a wrong shape
+
+- **Change:** Every open item carries `estimate_min` in its front matter: plan cards, design inputs and outputs.
+  - An item without it is a problem in the cockpit. It never counts as zero minutes, and no count of
+    "without estimate" is shown.
+  - Each writer runs the cockpit's own item checks before it writes to an issue. A write that fails the
+    checks is refused, so a hand-back in the wrong shape never reaches the person.
+  - An answer comment is the person's record. Only the person writes it, through the cockpit. An agent never
+    writes it for them, also not for a bless given in chat: the agent puts the item in front of the person.
+- **Why:** The person: "We're not accepting something without an estimate... that will throw errors everywhere,
+  and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
+  that hasn't the right shape. This shouldn't happen."
+- **Plan:** CP1.3 adds the problem and the writer check. CS1 brings every existing card into shape.
+- **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
+
+### DEC-U69 The cockpit's queue heads carry numbers only
+
+- **Change:** A queue head shows its count and one time pill: "12 · 3 h 20 min". There is no lead sentence.
+  - The time uses the largest sensible units: minutes, hours and minutes, or days and hours.
+  - "Blessed, waiting for a free worker" has no "building 3 of 4". What builds is under "Being worked on".
+  - The cockpit shows its own version. When a newer version is in Git, the version gets a star and links to the
+    file in Git for download.
+- **Why:** The person: "We have the buffer, we have the number, and then just give me a pill with the estimate
+  time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
+  newer one available, the version is going to have a star."
+- **Applies to:** DEC-U62, CP1.3.
+
+### DEC-U70 The buffer is work a free worker can start now
+
+- **Change:** The buffer holds only startable work: blessed inputs, sent-back items and ready cards, each with no
+  open blocker.
+  - A blessed or sent-back item with an open blocker is listed under Blocked.
+  - A ready card is buffer work too: a free worker writes its design input. The integrator starts ready designs,
+    not only blessed builds.
+  - A full buffer next to a free worker slot is a fault of the integrator.
+- **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
+- **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.
+
+### DEC-U73 Hub values live in memory; a stopped hub starts at the defaults
+
+- **Change:** Amends DEC-U41. A hub value lives only while the hub runs. An idle stop, a crash or a reboot resets
+  every value to its contract default. The elements do not save values on an idle stop and do not load them at a
+  start. Their writers set them again.
+  - HUB1.5 keeps the values in memory (JetStream memory storage), not on disk.
+  - A value that must outlive the hub belongs in the config, or later in a marked value (DEC-U74).
+- **Why:** The person: "If nobody uses that thing anymore and it goes away, we don't need to store the old values.
+  It's dangerous to store them. If the system is switched off, when it's switched on, we are back at the defaults.
+  That's the normal behavior."
+- **Applies to:** DEC-U41, HUB1.4, HUB1.5.
+
+### DEC-U74 A parked idea is one line in backlog.md with its notes
+
+- **Change:** When the person says "park this" about an idea, the integrator writes one line in `backlog.md` and the
+  idea's notes in `ch8/`. Nothing is planned and no package is made. A parked idea becomes a function only when the
+  person takes it out of the backlog.
+  - This is not the cockpit's Park (CP1.3), which sets an item that waits for the person aside.
+- **Why:** The person asked where a parked idea goes: "It's an idea that's backlogged? Probably a function that's
+  backlogged. Figure something out."
+- **Applies to:** backlog.md, ch8, the integrator.
+
+### DEC-U75 A small contract change needs no bless from the person
+
+- **Change:** A contract change that only adds what a blessed package needs (a request, an operation, an argument)
+  does not wait for the person. The integrator approves it and starts it. The person sees it as an output.
+  - A change that alters a requirement, a story or behaviour the person sees still goes to the person.
+- **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
+  every contract change needs me. This is not substantial."
+- **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
+
+### DEC-U76 The integrator accepts an output that went to plan
+
+- **Change:** The integrator accepts a worker's output without the person when all of these hold:
+  1. It has no question for the person, and no choice taken alone that changes a contract, a record or what the
+     person sees.
+  2. Its deviations are details that do not change what a later package gets. With 3 or more dependents, it has
+     no deviation.
+  3. The outcome is reached as blessed. A part that waits for an unbuilt package goes into that package's card.
+  4. Each finding that changes a later package goes into that package's card. The person sees it when they bless
+     that card. A finding with no effect stays in the output.
+  5. Every item it depends on is accepted, and the Go checks pass after the merge into night.
+  6. The integrator does not accept its own work.
+- **Record:** the label `se:accepted` and a comment "Accepted by the integrator (DEC-U76): " with one line why. It
+  has no `se:answer` marker, so it never looks like the person's answer. The cockpit lists these items under
+  "Accepted by the integrator", each with Send back.
+- **Why:** The person: "Anything that had no deviations and completely went to plan, I shouldn't bless. The more
+  dependencies it has, or the more deviations or open points, we should know." Findings that change a later
+  package matter most; a finding with no effect is not important.
+- **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
+
+### DEC-U77 The cockpit is the downloadable file, and its views live in it
+
+- **Change:** SE's cockpit is the one HTML file of DEC-U43 (`tools/cockpit/cockpit.html`), which the person downloads
+  and opens. It reads GitHub live (issues, and repository files where a view needs them), so SE need not run. In the
+  terms of DEC-U54 it is the cockpit's snapshot: it holds no data.
+  - The cockpit views of the plan (frame, plan, progress, process, trace, settings) are views in this file, not pages
+    that SE serves. Each view stays its own package with the person as reviewer.
+  - The queue view is the file's queues (CP1). WQ6 goes.
+  - A filter in the file runs in the browser: the one filter language (DEC-U5) as WebAssembly or as a port.
+- **Why:** The person: "The thing that I downloaded, that's how we're going to do the cockpit. I want to have it like
+  that in the future, downloadable HTML."
+- **Applies to:** CP1, PG5 to PG10, WQ6 (dropped), DEC-U43, DEC-U54 (the cockpit's snapshot is this file).
+
+### DEC-U78 Templates load like the style: one generic set, overlaid
+
+- **Change:** SE's generic templates live in the repository se-templates, as the generic style lives in
+  obs-html-style-generic. Every project loads them. A project or another repository adds templates, and a later set
+  overlays an earlier one by name; the project's own set comes last.
+  - One mechanism loads every template, SE's own included. No element has a path of its own for "built-in"
+    templates.
+  - se-templates is a component (ST1.6). The templates now embedded in `se/process/templates/` move there.
+- **Why:** The person: "We only use one mechanism for everything. Templates are the same as style. We have a generic
+  set of templates that we always load, and others can load others. They overlay."
+- **Applies to:** PS2.1, PS2.6 to PS2.9, EX1.3, ST1.6, se-templates.
+
+### DEC-U79 A page design input comes with a clickable HTML mockup
+
+- **Change:** The design input of every package of kind page comes with a mockup: one HTML file on obs-html that the
+  person clicks through and comments on. It shows each state of the page with made-up data. The mockup is
+  `ch7/i2/packages/<ID>.mockup.html`, linked first under "For the person".
+- **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
+  lot of time on those." Human review uses HTML.
+- **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).
+
+### DEC-U80 The two parts are called design input and design output
+
+- **Change:** The two parts of a package file are the design input and the design output, everywhere a person reads
+  them. The output part starts at the heading `## Design output`, not `## Output`. The cockpit, the brief, the
+  templates and every package file use these words. The labels `se:wait-input` and `se:wait-output` stay.
+- **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
+- **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
+  kept (DEC-U66).
+
+### DEC-U81 Every error has an ID, a description and a remedy
+
+- **Change:** No error is generic. Every error SE or one of its tools gives has an ID, a description and, where
+  possible, a remedy. The ID is a fixed text that a search of the code finds. The Q5 refusal shape (cause,
+  expectation, remedy) gains this ID. A tool checks what it needs early and fails at once with such an error; an
+  unsupported operating system is one example.
+- **Why:** The person, at TL1.2's send-back: "on failure, tools should throw understandable error messages. we can
+  make that a general rule: no generic error. every error has an ID (so it can be searched in code), a description,
+  a remedy if possible."
+- **Applies to:** the #Refusal contract and every new error; TL1.2 (rework: only the early, clear error, no new
+  system declarations).
+
+### DEC-U82 Steps commit; only gates push
+
+- **Change:** A step commits its work and never pushes. Only a gate pushes.
+- **Why:** The person, at VC2.3's bless: "in general, i dont want steps to push. commit: ok push: no. gates push".
+- **Applies to:** VC2.3 and every step and tool that writes to Git.
+
+### DEC-U83 Undo is plain Git; SE does not count it
+
+- **Change:** SE has no undo tool. An agent takes back a local step with plain Git, as its guidance says. SE does
+  not count the use of undo.
+  - It replaces DEC-U58: no probation, no count and no sunset review. jj still goes.
+- **Why:** The person, at UN1's bless: "ok drop it: A. also: we dont need to log undos." The tool would only wrap
+  two Git commands. With no tool, nothing is on probation, so a count has no use.
+- **Applies to:** UN1 and the agent guidance of version control.
+
+### DEC-U84 The hook is a bridgehead; the daemon holds every rule
+
+- **Change:** The hook that the harness calls is a bridgehead. It holds no rule and no contract.
+  - It sends each event as it comes to the daemon, and does what the answer says.
+  - When the daemon does not answer, the hook does nothing and the call passes.
+  - The daemon answers "pass" by default. Only an event type that a filter catches goes to an element.
+  - The daemon builds and checks the typed messages, with CUE compiled once at its start.
+- **Why:** The person, at MSG1.4's cost report: "the code in the hooks is really just a bridgehead. And the content
+  of the bridgehead is always on the other side of the bridge." An earlier version had this as "level zero": one
+  forwarder for every event, and no rule in it. A hook that compiles the contracts at each call costs about 125 ms.
+- **Applies to:** AB1.2 (the hook client), MSG1.4 and every harness adapter. A spike checks HTTP hooks as the bridgehead.
+
+### DEC-U85 Claims count users; unique IDs come from an ID service
+
+- **Change:** A claim on the hub is a usage counter only (DEC-U46): a resource is free at zero claims, and a claim
+  dies with its claimer. A claim is never a lock.
+  - Nothing needs a general lock today. A lock gets its own mechanism when a need comes.
+  - Record numbers stop being claims. Every unique ID comes from an ID service (VC2.5).
+  - The ID service takes a prefix from a fixed list (for example requirement, design input, risk). A new prefix
+    needs a description. It gives one ID or several, atomic, also with no central service.
+  - A number that counts up needs a central service that is not always there, so the ID is likely a short hash
+    after the prefix. VC2.5's design input settles the form.
+- **Why:** The person, at HUB1.7: "this should just be a usage counter"; "One is the usage counter, the other is a
+  lock. ... let's design it once we have a need." And: "whenever you need a unique ID, or maybe even a number of
+  unique IDs, you call a service for that. You give it a prefix."
+- **Applies to:** HUB1.7, VC2.4 and VC2.5.
+
+### DEC-U86 SE listens on a local TCP port for the hooks
+
+- **Change:** The daemon opens one TCP port on the loopback address. The harness hooks reach the bridgehead
+  (DEC-U84) through it.
+  - Only the loopback address. A process on another machine cannot connect.
+  - Claude Code calls the port with its HTTP hooks. A thin forwarder does it for events and harnesses with no HTTP
+    hook (SessionStart, Copilot).
+  - When nothing listens, the hook passes the call.
+- **Why:** The person, at SP13: "Allow local TCP port". SP13 measured 0.72 ms per call for an HTTP hook, 4.89 ms for a
+  thin forwarder, and 16.42 ms for the se-hook of today. The hub block said "no TCP listener" before.
+- **Applies to:** AB1.5 and the hub. AB1.5's design input settles the port number and a second SE on one machine.
+
+### DEC-U87 Say process model, index and private state; never "KV"
+
+- **Change:** SE's texts do not use the word "KV". Many things are key and value pairs, so the word tells nothing.
+  - **Process model:** the shared named values on the hub, with standard names (for example `findings/checks`).
+  - **Index:** the map of the files on disk (IT1).
+  - **Private state:** what one module keeps for itself and nobody else reads.
+  - The tool name (a NATS JetStream bucket) is a detail of the build. It stays in code, not in cards or summaries.
+- **Why:** The person, at IT1.6: "please stop using KV as a word. its not clear, and a lot of thinks are key value
+  pairs. use: index, process model. private state of modules can be called private state."
+- **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
+  are renamed.
