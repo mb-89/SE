@@ -52,6 +52,8 @@ type rig struct {
 	occupy func(dir string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
+	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
+	clone func(remote string) sio.VersionControl
 }
 
 // date is the date of the rig's commits.
@@ -599,6 +601,29 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		return id
 	}
+	t.Run("a clone of the remote after a lease push holds the pushed commit with its trailers (VC2.3 D-3)", func(t *testing.T) {
+		r, _ := lease(t)
+		r.branch("wp-3")
+		r.write("g.md", "gate\n")
+		id, err := r.g.Commit("gate G1", sio.Trailers{{Key: "SE-Step", Value: "G1"}}, []string{"g.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.PushWithLease("origin", "wp-3", ""); err != nil {
+			t.Fatal(err)
+		}
+		c := r.clone("origin")
+		l, err := c.Log("refs/remotes/origin/wp-3")
+		if err != nil || len(l) == 0 || l[0].ID != id || l[0].Trailers.Get("SE-Step") != "G1" {
+			t.Fatalf("the clone's origin/wp-3: %+v %v, want %s with SE-Step G1", l, err, id)
+		}
+		if b, err := c.Show("refs/remotes/origin/wp-3", "g.md"); err != nil || string(b) != "gate\n" {
+			t.Fatalf("the clone's g.md: %q %v", b, err)
+		}
+		if br, err := c.Branch(); err != nil || br != "main" {
+			t.Fatalf("the clone is on %q (%v), want main", br, err)
+		}
+	})
 	t.Run("a lease that holds pushes the branch (VC1.2 P1)", func(t *testing.T) {
 		r, seen := lease(t)
 		id := mine(t, r, "m.md")
@@ -1025,6 +1050,14 @@ func TestFake(t *testing.T) {
 				b := f.Bare(url)
 				b.Tags[name] = b.Refs["main"]
 			},
+			clone: func(remote string) sio.VersionControl {
+				url, _ := f.RemoteURL(remote)
+				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Default()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return c
+			},
 		}
 	})
 }
@@ -1179,6 +1212,11 @@ func TestReal(t *testing.T) {
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
 				sh(w, "tag", "-a", "-m", name, name)
 				sh(w, "push", "-q", "origin", name)
+			},
+			clone: func(remote string) sio.VersionControl {
+				w := filepath.Join(t.TempDir(), "clone")
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				return real(t, &Real{Dir: w, Env: author})
 			},
 		}
 	})
