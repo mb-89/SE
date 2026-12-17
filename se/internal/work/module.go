@@ -1,6 +1,7 @@
 package work
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"sync"
@@ -16,6 +17,8 @@ const (
 	stepsName    = "steps/resolved"
 	itemsName    = "items/changed"
 	minuteName   = "clock/minute"
+	settingsName = "settings/effective"
+	projectFile  = "se.yaml" // the marker of an SE project (DEC-U13)
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
@@ -33,6 +36,8 @@ func counted() []string {
 type Module struct {
 	Port  sio.HubPort // the port of the instance work
 	Files sio.Files   // the working tree, read only: the input files of the steps
+	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
+	Folder string
 
 	mu    sync.Mutex
 	last  *state.States // the states of the last derivation; nil: none yet
@@ -67,7 +72,7 @@ func (m *Module) Run() (stop func(), err error) {
 			derive()
 		}
 	}
-	for name, fn := range map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute} {
+	for name, fn := range map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute, settingsName: count} {
 		if err := watch(name, fn); err != nil {
 			stopAll()
 			return nil, err
@@ -103,18 +108,65 @@ func (m *Module) moved() bool {
 func (m *Module) Refresh(derive bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	w := state.Writer{Port: m.Port}
+	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
+		m.last, m.fault, m.head = nil, nil, ""
+		w.Foreign = cmp.Or(m.Folder, "this repository")
+		_, err := w.Write()
+		return err
+	}
 	if derive {
 		if err := m.derive(); err != nil {
 			return err
 		}
 	}
-	w := state.Writer{Port: m.Port}
+	w.Project, w.Iteration = m.project()
 	if m.last != nil {
 		st := *m.last
 		w.States = func() (state.States, error) { return st, nil }
 	}
 	_, err := w.Write()
 	return err
+}
+
+// foreign says whether the working tree is a foreign project: no se.yaml at its top (DEC-U13).
+func (m *Module) foreign() bool {
+	if m.Files == nil {
+		return false
+	}
+	_, err := m.Files.Read(projectFile)
+	return errors.Is(err, sio.ErrNotFound)
+}
+
+// project gives the project's name and iteration from settings/effective (project.name, project.iteration); ""
+// and 0 when no writer provided them or they are not set.
+func (m *Module) project() (name string, iteration int) {
+	v, err := m.Port.Read(settingsName)
+	if err != nil || !v.Provided {
+		return "", 0
+	}
+	for _, x := range v.Messages {
+		s, ok := x.(*msg.Settings)
+		if !ok {
+			continue
+		}
+		switch s.Key {
+		case "project.name":
+			name, _ = s.Value.(string)
+		case "project.iteration":
+			switch n := s.Value.(type) {
+			case int:
+				iteration = n
+			case int64:
+				iteration = int(n)
+			case float64:
+				if n == float64(int(n)) {
+					iteration = int(n)
+				}
+			}
+		}
+	}
+	return name, max(iteration, 0)
 }
 
 // derive sets the private state: the states, or the fault that stopped the derivation, and the head commit.
