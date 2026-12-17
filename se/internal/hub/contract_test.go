@@ -230,8 +230,11 @@ func TestMain(m *testing.M) {
 		if d, err := time.ParseDuration(os.Getenv(idleEnv)); err == nil {
 			idle = d
 		}
-		if err := Serve(os.Getenv(DirEnv), idle, nil); err != nil {
+		if err := Serve(os.Getenv(DirEnv), idle, nil, os.Getenv(RecordEnv)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			if HubRuns(err) { // as se's main does
+				os.Exit(ExitHubRuns)
+			}
 			os.Exit(1)
 		}
 		os.Exit(0)
