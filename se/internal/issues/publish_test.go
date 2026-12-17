@@ -35,7 +35,7 @@ func TestPublishBoundOnTheHub(t *testing.T) {
 		t.Fatalf("got %v, %v", got, err)
 	}
 	a, ok := got[0].(*msg.Answer)
-	if !ok || a.Check() != nil || a.NeedsPerson || !strings.HasPrefix(a.Text, "Dry run, nothing written") ||
+	if !ok || kit.Check(t, a) != nil || a.NeedsPerson || !strings.HasPrefix(a.Text, "Dry run, nothing written") ||
 		!strings.Contains(a.Text, "in step with the plan") {
 		t.Fatalf("got %#v", got[0])
 	}

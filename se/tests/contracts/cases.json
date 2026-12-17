@@ -7920,6 +7920,78 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.checks.release/status.3",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "checks release/status: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.release/status.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.release/status.4",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "checks release/status: Reads example \"a failing release\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.release/status.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.release/status.5",
+  "source": "ch6/i2/contracts/contracts.cue",
+  "text": "checks release/status: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.release/status.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.checks.results/tests.1",
   "source": "ch6/i2/contracts/contracts.cue",
   "text": "checks results/tests: Writes example \"row 4 of story 3 passes\": the value holds a message that meets then and the invariant",

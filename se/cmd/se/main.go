@@ -101,14 +101,18 @@ func seCopy() string {
 // and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
 func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
+		c, err := hub.Embedded()
+		if err != nil {
+			return nil, err
+		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
-			return hub.OpenSE(nil, clock.Real{}, env, top, hub.Embedded(), hub.Options{Static: static})
+			return hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 		}
 		m, err := hub.ForSE(env, runtime.GOOS)
 		if err != nil {
 			return nil, err
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, hub.Embedded(), hub.Options{})
+		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{})
 	})
 }
 
@@ -119,8 +123,19 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done); err != nil {
+	record := env[hub.RecordEnv]
+	if record == "" { // the install record of the installed SE (C01, DEC-U47)
+		home := env["HOME"]
+		if home == "" {
+			home = env["USERPROFILE"]
+		}
+		record = filepath.Join(home, ".se", hub.RecordFile)
+	}
+	if err := hub.Serve(hub.Dir(env, runtime.GOOS, os.UserCacheDir), hub.IdleStop, done, record); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
+		if hub.HubRuns(err) {
+			return hub.ExitHubRuns
+		}
 		return 1
 	}
 	return 0

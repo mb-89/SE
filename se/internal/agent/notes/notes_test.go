@@ -118,12 +118,12 @@ func start(dialect, chat string) sio.Event {
 
 func keep(t *testing.T, b *Binding, id, session, text string) ([]msg.Message, error) {
 	t.Helper()
-	return b.Answer(&msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, Op: "keep", ID: id, Session: session, Text: text})
+	return b.Answer(&msg.Note{Type: "note", V: 1, Op: "keep", ID: id, Session: session, Text: text})
 }
 
 func ask(t *testing.T, b *Binding, op, id string) ([]msg.Message, error) {
 	t.Helper()
-	return b.Answer(&msg.Note{Stamp: msg.Stamp{Type: "note", V: 1}, Op: op, ID: id})
+	return b.Answer(&msg.Note{Type: "note", V: 1, Op: op, ID: id})
 }
 
 // step gives the hint of ev and, when the fake agent acts on it, feeds the result back as the next event.

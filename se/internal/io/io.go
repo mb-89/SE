@@ -145,6 +145,11 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
+	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
+	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
+	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
+	// 2.38 or later (git merge-tree --write-tree).
+	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// FastForward moves a branch that is not checked out to id, when id descends from it; a missing branch starts at id.
 	FastForward(branch, id string) error
 
@@ -181,6 +186,15 @@ type VersionControl interface {
 	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
 	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
 	WorktreeHooksPath(dir string) (string, error)
+
+	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
+	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
+	RemoteTags(url string) ([]Tag, error)
+	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
+	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
+	ShowRemote(url, tag, path string) ([]byte, error)
+	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
+	Tracked(path string) (bool, error)
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
@@ -372,8 +386,8 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives the se program of the release on offer (CR-13 #812).
-	Program() ([]byte, error)
+	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	Program(name string) ([]byte, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
@@ -436,7 +450,7 @@ type Hub interface {
 	Close()
 }
 
-// HubPort is one element instance's port on the hub. It works by standard name (contracts.json); the wiring decides
+// HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.
 type HubPort interface {
 	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
@@ -458,11 +472,11 @@ type Value struct {
 	Name string
 	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
 	Messages []msg.Message
-	// Provided is false while no writer answers: Messages then hold the default of contracts.json.
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
 	Provided bool
 	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
 	Unknown bool
-	// Fixture names the recorded fixture of a default (contracts.json `default.fixture`). Messages hold it when the
+	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
 }

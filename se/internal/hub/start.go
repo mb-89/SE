@@ -77,11 +77,21 @@ type Machine interface {
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
 // the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
 func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
+	return StartModules(m, c, workspace, "")
+}
+
+// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
+// their install record (S6); "" for none.
+func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
 	st, admin, err := ensure(m, c)
 	if err != nil {
 		return nil, "", err
 	}
-	ask, _ := json.Marshal(map[string]string{"workspace": workspace})
+	a := map[string]string{"workspace": workspace}
+	if modules != "" {
+		a["modules"] = modules
+	}
+	ask, _ := json.Marshal(a)
 	b, err := admin.Request(registerSubject, ask, startWait)
 	admin.Close()
 	if err != nil {
@@ -208,4 +218,14 @@ func Dir(env map[string]string, goos string, cache func() (string, error)) strin
 		return filepath.Join(d, "se", "run")
 	}
 	return filepath.Join(os.TempDir(), "se", "run")
+}
+
+// IDNoContracts is the ID of the refusal of a bus opened without compiled contracts (DEC-U81).
+const IDNoContracts = "hub.contracts.none"
+
+// refusedID is refused with the ID of the error (DEC-U81).
+func refusedID(id, cause, expectation, remedy string) *msg.Refusal {
+	r := refused(cause, expectation, remedy)
+	r.ID = id
+	return r
 }

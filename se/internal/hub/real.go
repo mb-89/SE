@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -23,6 +26,10 @@ type Real struct {
 	Exe  string
 	Args []string
 	Env  []string
+	// Follow makes a long-lived client (a module, the language server) follow a restarted hub to its new port: it
+	// reconnects, and each dial reads the standing file again (HUB1.7 C9). A hook and a short se call leave it off:
+	// they must fail within their wait (DEC-U84).
+	Follow bool
 }
 
 // ForSE gives the real machine of the se binary: the runtime folder of env, and `se hub` as the daemon.
@@ -98,14 +105,58 @@ func (r Real) Spawn() error {
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9).
 func (r Real) Dial(url, token string) (Conn, error) {
-	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second))
+	hooks := &reconnects{}
+	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
+	if r.Follow {
+		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(follower{r}),
+			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
+			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
+	}
+	nc, err := nats.Connect(url, opts...)
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc}, nil
+	return natsConn{nc, hooks}, nil
+}
+
+// follower dials the hub that the standing file names now, whatever address the client asks for: a restarted hub
+// listens on a new port (C9).
+type follower struct{ r Real }
+
+func (f follower) Dial(network, _ string) (net.Conn, error) {
+	st, err := f.r.Standing()
+	if err != nil {
+		return nil, err
+	}
+	u, err := neturl.Parse(st.URL)
+	if err != nil {
+		return nil, err
+	}
+	return net.DialTimeout(network, u.Host, time.Second)
+}
+
+// reconnects are the functions a Conn runs after each reconnect.
+type reconnects struct {
+	mu  sync.Mutex
+	fns []func()
+}
+
+func (h *reconnects) add(fn func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.fns = append(h.fns, fn)
+}
+
+func (h *reconnects) run() {
+	h.mu.Lock()
+	fns := append([]func(){}, h.fns...)
+	h.mu.Unlock()
+	for _, fn := range fns {
+		go fn() // not in the client's own callback goroutine: fn sends requests
+	}
 }
 
 // writePrivate writes b to the file name in dir with mode 0600, through a temporary name and a rename, so a
@@ -119,7 +170,17 @@ func writePrivate(dir, name string, b []byte) error {
 }
 
 // natsConn is a Conn over a NATS connection.
-type natsConn struct{ nc *nats.Conn }
+type natsConn struct {
+	nc    *nats.Conn
+	hooks *reconnects
+}
+
+// onReconnect runs fn after each reconnect of a following connection.
+func (c natsConn) onReconnect(fn func()) {
+	if c.hooks != nil {
+		c.hooks.add(fn)
+	}
+}
 
 func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
 
@@ -128,6 +189,21 @@ func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = s.Unsubscribe() }, nil
+}
+
+// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+		go func() {
+			if r := fn(m.Data); r != nil && m.Reply != "" {
+				_ = m.Respond(r)
+			}
+		}()
 	})
 	if err != nil {
 		return nil, err

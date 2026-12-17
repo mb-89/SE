@@ -1,7 +1,6 @@
 package guidance
 
 import (
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,14 +9,9 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/process"
 	"se/internal/state"
 )
-
-// installed is the guidance of the installation (C01): each note (a skill, a rule, a tool, a template) with the
-// tags of its steps. It ships with the se program.
-//
-//go:embed guidance.json
-var installed string
 
 // Context is the guidance of one step (C15): names only; the harness loads the text.
 type Context struct {
@@ -27,9 +21,10 @@ type Context struct {
 	Template string   `json:"template"`
 }
 
-// StepContext gives the guidance of the step (C15): the notes that carry its tag. The step must be in the process
-// model (C42), which E2 reads; E3 keeps no copy of the step graph. In an SE project the notes go into the load
-// ledger of the caller's chat (the E3 design: where the harness gives no load event, the ledger comes from C15).
+// StepContext gives the guidance of the step (C15): the installed notes its tags pick (PS1.2), at the use of the
+// installed process with the step's id. The step must be in the process model (C42), which E2 reads; E3 keeps no
+// copy of the step graph. In an SE project the notes go into the load ledger of the caller's chat (the E3 design:
+// where the harness gives no load event, the ledger comes from C15).
 func StepContext(x sio.IO, step string) (Context, error) {
 	model, err := state.Model(x.Files)
 	if err != nil {
@@ -42,11 +37,11 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	if !slices.Contains(ids, step) {
 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
 	}
-	loaded, err := notes(step)
+	loaded, template, err := notes(step)
 	if err != nil {
 		return Context{}, err
 	}
-	c := Context{Skills: []string{}, Rules: []string{}, Tools: []string{}}
+	c := Context{Template: template, Skills: []string{}, Rules: []string{}, Tools: []string{}}
 	for _, n := range loaded {
 		switch n.kind {
 		case "skill":
@@ -55,8 +50,6 @@ func StepContext(x sio.IO, step string) (Context, error) {
 			c.Rules = append(c.Rules, n.name)
 		case "tool":
 			c.Tools = append(c.Tools, n.name)
-		case "template":
-			c.Template = n.name
 		}
 	}
 	if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == step }); model[i].Template != "" {
@@ -70,23 +63,24 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	return c, nil
 }
 
-// notes gives the installed notes that carry the step's tag, as ledger entries with why and source.
-func notes(step string) ([]entry, error) {
-	var all []struct {
-		Kind, Name string
-		Steps      []string
-	}
-	if err := json.Unmarshal([]byte(installed), &all); err != nil {
-		return nil, err
-	}
-	var out []entry
-	for _, n := range all {
-		if slices.Contains(n.Steps, step) {
-			out = append(out, entry{step: step, kind: n.Kind, name: n.Name,
-				why: "tagged with step " + step, source: "the installed guidance"})
+// notes gives the installed notes of the step, as ledger entries with why and source, and the step's template.
+func notes(step string) ([]entry, string, error) {
+	r, found := process.InstalledGuidance()
+	for _, f := range found {
+		if f.Severity == "error" {
+			return nil, "", fmt.Errorf("the installed guidance does not resolve: %s", f.Cause)
 		}
 	}
-	return out, nil
+	u, ok := r.Use(step)
+	if !ok {
+		return nil, "", nil
+	}
+	var out []entry
+	for _, n := range u.Notes {
+		out = append(out, entry{step: step, kind: n.Kind, name: n.Name, why: "tags " + strings.Join(n.Tags, " "),
+			source: "the installed guidance"})
+	}
+	return out, u.Template, nil
 }
 
 // StepContextCall is the call E3.step_context {step} (C15).

@@ -114,6 +114,6 @@ func noRemote(gate string) *msg.Finding {
 
 // finding gives the gate push finding of gate in the Q5 shape, a warning: the gate stands.
 func finding(gate, rule, cause, remedy string) *msg.Finding {
-	return &msg.Finding{Stamp: msg.Stamp{Type: "finding", V: msg.Version("finding")}, ID: FindingID(gate), Rule: rule,
+	return &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: FindingID(gate), Rule: rule,
 		Severity: "warning", Step: gate, Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
 }

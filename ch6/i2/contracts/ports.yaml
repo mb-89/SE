@@ -155,6 +155,7 @@ checks:
     trace: out trace
     results: out result
     release: out state
+    phase: in state # CK5.1: a second release/start is refused while a release runs (R4)
     items: in item
     settings: in settings
     verdict: answer request verdict

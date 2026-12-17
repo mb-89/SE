@@ -59,7 +59,7 @@ func pre(tool string, in map[string]any) []byte {
 func static(t *testing.T, w time.Duration) (sio.Hub, *hub.Bus) {
 	t.Helper()
 	b, err := hub.OpenStatic(hub.NewStatic(), clock.NewFake(time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)), "proj-0000abcd",
-		hub.Embedded(), hub.Options{Wait: w})
+		fakehub.Contracts(t), hub.Options{Wait: w})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,12 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	var seen []string
 	for _, ev := range events(t) {
 		code, out, errs := Run(ev, withBar(nil), h.Hub(), barWorld())
-		if code != 0 || out != "" || errs != "" {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and no output", kind(ev), code, out, errs)
+		want := ""
+		if strings.Contains(string(ev), `"compact"`) { // the restated state after a compaction (AB4.3)
+			want = "[SE] state after compaction: not known; remedy: run se once in the project to start SE's elements"
+		}
+		if code != 0 || out != want || errs != "" {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q", kind(ev), code, out, errs, want)
 		}
 		if k := kind(ev); k == "SessionStart" || k == "PreCompact" || k == "SessionEnd" {
 			v := h.Read("session/events")
@@ -223,7 +227,7 @@ func TestTheSessionMessage(t *testing.T) {
 		if s.Event != c.event || s.Role != c.role || s.Package != c.pkg || s.Session != "s-1" || s.Harness != "claude" {
 			t.Errorf("%s: %+v; want event %s, role %s, package %q", c.raw, s, c.event, c.role, c.pkg)
 		}
-		if err := s.Check(); err != nil {
+		if err := kit.Check(t, s); err != nil {
 			t.Errorf("%s: the message breaks its type: %v", c.raw, err)
 		}
 	}
@@ -263,7 +267,7 @@ func TestTheAction(t *testing.T) {
 			a.Actor != "agent" || a.Via != "hook" {
 			t.Errorf("%s: %+v; want tool %s, args %q, paths %q", c.tool, a, c.want, c.args, c.paths)
 		}
-		if err := a.Check(); err != nil {
+		if err := kit.Check(t, a); err != nil {
 			t.Errorf("%s: the action breaks its type: %v", c.tool, err)
 		}
 	}

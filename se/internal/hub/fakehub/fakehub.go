@@ -19,6 +19,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/msg/contract"
 	"se/internal/msg/kit"
 )
 
@@ -26,7 +27,7 @@ import (
 const logAppend = "log/append"
 
 // Call is one scripted call: the name, the ask it must match (nil: any ask), and the reply (#Reply). It has the
-// form of an example's `calls` in contracts.json.
+// form of an example's `calls` in contracts.cue.
 type Call struct {
 	Name  string          `json:"name"`
 	Ask   json.RawMessage `json:"ask,omitempty"`
@@ -41,6 +42,7 @@ type Hub struct {
 	bus      *hub.Bus
 	port     sio.HubPort
 	off      bool // the hub is off: the bus runs on a static router
+	checker  *contract.Checker
 
 	mu     sync.Mutex
 	script []Call // the scripted calls, in order; log/append among them in any place
@@ -66,17 +68,20 @@ func New(t kit.T, instance string) *Hub {
 	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
 	// suites, and no suite is copied.
 	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
+	contracts, err := hub.Embedded()
+	if err != nil {
+		t.Fatalf("fakehub: %v", err)
+	}
 	var b *hub.Bus
-	var err error
 	if off {
-		b, err = hub.OpenStatic(hub.NewStatic(), c, "test", hub.Embedded(), o)
+		b, err = hub.OpenStatic(hub.NewStatic(), c, "test", contracts, o)
 	} else {
-		b, err = hub.Open(hub.NewFake(c), c, "test", hub.Embedded(), o)
+		b, err = hub.Open(hub.NewFake(c), c, "test", contracts, o)
 	}
 	if err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
-	h := &Hub{t: t, instance: instance, clock: c, bus: b, off: off}
+	h := &Hub{t: t, instance: instance, clock: c, bus: b, off: off, checker: contracts.Checker}
 	if h.port, err = b.Port(instance); err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
@@ -112,7 +117,7 @@ func (h *Hub) calls(w *msg.Wiring) []string {
 
 // names gives every standard name of the embedded contracts.
 func (h *Hub) names() map[string]msg.Name {
-	n, _ := msg.ParseNames(hub.Embedded().Names)
+	n, _ := h.checker.Names()
 	return n
 }
 
@@ -156,7 +161,7 @@ func (h *Hub) Script(calls ...Call) {
 	h.used = append(h.used, make([]bool, len(calls))...)
 }
 
-// ScriptJSON adds the calls of an example of contracts.json (a JSON list of {name, ask, reply}).
+// ScriptJSON adds the calls of an example of contracts.cue (a JSON list of {name, ask, reply}).
 func (h *Hub) ScriptJSON(calls []byte) {
 	h.t.Helper()
 	var cs []Call
@@ -409,4 +414,25 @@ func (h *Hub) AskRaw(name string, data []byte) ([]msg.Message, error) {
 		return nil, err
 	}
 	return reply(name, raw)
+}
+
+// Contracts gives the contracts built into se, or fails t.
+func Contracts(t kit.T) hub.Contracts {
+	t.Helper()
+	c, err := hub.Embedded()
+	if err != nil {
+		t.Fatalf("fakehub: %v", err)
+	}
+	return c
+}
+
+// ContractsJSON gives the concrete view of the contracts as JSON, as `cue export` writes it: for a test that reads
+// the examples or the names of the contracts.
+func ContractsJSON(t kit.T) []byte {
+	t.Helper()
+	b, err := Contracts(t).Checker.Export()
+	if err != nil {
+		t.Fatalf("fakehub: %v", err)
+	}
+	return b
 }

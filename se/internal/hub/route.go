@@ -3,7 +3,7 @@ package hub
 // The message port of HUB1 D4 (HUB1.2), built on Conn. An element instance opens its port by its name in
 // wiring.yaml; through it, it writes and reads values and answers and calls requests by standard name. A value lives
 // in the workspace's bucket in the hub (HUB1.5): Write puts, Read gets, Watch watches. The bus seeds the bucket with
-// the defaults of contracts.json, which a reader gets, marked not provided, until a writer writes. The hub stamps
+// the defaults of contracts.cue, which a reader gets, marked not provided, until a writer writes. The hub stamps
 // each message.
 
 import (
@@ -23,11 +23,13 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/msg/contract"
 )
 
-// The wiring files of chapter 6, copied from ch6/i2/contracts/ (TestEmbeddedContractsEqual keeps them equal).
+// The wiring files of chapter 6, copied from ch6/i2/contracts/ (TestEmbeddedContractsEqual keeps them equal). The
+// names and their defaults come from the compiled contracts.cue (msg/contract), not from a file.
 //
-//go:embed contracts/contracts.json contracts/ports.yaml contracts/wiring.yaml
+//go:embed contracts/ports.yaml contracts/wiring.yaml
 var contractFiles embed.FS
 
 // ErrNoResponders is the error of Conn.Request when no subscriber answers the subject.
@@ -49,13 +51,22 @@ const (
 	stampTime = "2006-01-02T15:04:05.000Z07:00"
 )
 
-// Contracts are the three files the wiring is loaded from: contracts.json, ports.yaml and wiring.yaml.
-type Contracts struct{ Names, Ports, Wiring []byte }
+// Contracts are what the wiring is loaded from: the compiled contracts.cue, which gives the names and their
+// defaults and checks every message the bus receives, and the files ports.yaml and wiring.yaml.
+type Contracts struct {
+	Checker       *contract.Checker
+	Ports, Wiring []byte
+}
 
-// Embedded gives the wiring files built into se.
-func Embedded() Contracts {
+// Embedded gives the contracts built into se. It compiles contracts.cue: every program of SE does, once, at start
+// (MSG1.4).
+func Embedded() (Contracts, error) {
+	c, err := contract.New()
+	if err != nil {
+		return Contracts{}, err
+	}
 	read := func(n string) []byte { b, _ := contractFiles.ReadFile("contracts/" + n); return b }
-	return Contracts{Names: read("contracts.json"), Ports: read("ports.yaml"), Wiring: read("wiring.yaml")}
+	return Contracts{Checker: c, Ports: read("ports.yaml"), Wiring: read("wiring.yaml")}, nil
 }
 
 // Subject gives the hub subject of a standard name in workspace (MSG1 D5): se.<workspace>.<name>, with / as a dot.
@@ -102,6 +113,7 @@ type Bus struct {
 	wiring    *msg.Wiring
 	names     msg.Names
 	defaults  map[string]json.RawMessage
+	checker   *contract.Checker // checks each message the bus receives
 	o         Options
 
 	values Bucket // the workspace's values (HUB1.5)
@@ -124,7 +136,7 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, workspace, w, names, defaults, o)
+	b, err := newBus(conn, clock, workspace, w, names, defaults, c.Checker, o)
 	if err != nil {
 		return nil, err
 	}
@@ -141,12 +153,12 @@ func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
-	return newBus(conn, clock, workspace, w, names, defaults, o)
+	return newBus(conn, clock, workspace, w, names, defaults, c.Checker, o)
 }
 
 // newBus opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names msg.Names,
-	defaults map[string]json.RawMessage, o Options) (*Bus, error) {
+	defaults map[string]json.RawMessage, checker *contract.Checker, o Options) (*Bus, error) {
 	if o.Wait == 0 {
 		o.Wait = wait
 	}
@@ -159,13 +171,17 @@ func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names m
 		return nil, refused("the hub's value bucket of "+workspace+" cannot be opened: "+err.Error(),
 			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
 	}
-	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults, o: o,
-		values: bk, answering: map[string]bool{}}, nil
+	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
+		checker: checker, o: o, values: bk, answering: map[string]bool{}}, nil
 }
 
-// load reads the names, the wiring and the defaults of c.
+// load reads the names and the defaults of the compiled contracts of c, and the wiring.
 func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, error) {
-	names, err := msg.ParseNames(c.Names)
+	if c.Checker == nil {
+		return nil, nil, nil, refusedID(IDNoContracts, "the bus has no compiled contracts",
+			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
+	}
+	names, err := c.Checker.Names()
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -173,18 +189,7 @@ func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, erro
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var doc struct {
-		Values map[string]struct {
-			Default json.RawMessage `json:"default"`
-		} `json:"values"`
-	}
-	if err := json.Unmarshal(c.Names, &doc); err != nil {
-		return nil, nil, nil, fmt.Errorf("contracts.json: %w", err)
-	}
-	defaults := map[string]json.RawMessage{}
-	for n, v := range doc.Values {
-		defaults[n] = v.Default
-	}
+	defaults := c.Checker.Defaults()
 	return w, names, defaults, nil
 }
 
@@ -200,7 +205,7 @@ func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 	n, ok := b.names[name]
 	if !ok || n.Kind != msg.KindRequest {
 		return nil, refused("no standard request "+name, "a request of "+msg.Contracts,
-			"use a request that contracts.json defines")
+			"use a request that contracts.cue defines")
 	}
 	subject, err := Subject(b.workspace, name)
 	if err != nil {
@@ -234,7 +239,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 	n, ok := p.b.names[name]
 	if !ok {
 		return n, "", refused("no standard name "+name, "a name of "+msg.Contracts,
-			"use a name that contracts.json defines")
+			"use a name that contracts.cue defines")
 	}
 	if n.Kind != kind {
 		return n, "", refused(name+" is a "+n.Kind+", not a "+kind, "a "+kind+" name for this operation",
@@ -254,6 +259,9 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 		}
 		return n, subject, nil
 	}
+	if kind == msg.KindValue && l.Instance == p.instance {
+		return n, subject, nil // a writer reads its own value back: a set is read, merged and written (CK1.5)
+	}
 	if !slices.ContainsFunc(p.b.wiring.Followers(name), func(r msg.PortRef) bool { return r.Instance == p.instance }) {
 		what := map[string]string{msg.KindValue: "reads", msg.KindRequest: "calls"}[kind]
 		return n, "", refused(p.instance+" "+what+" "+name+", but no port of "+p.instance+" is bound to it",
@@ -267,7 +275,7 @@ func (p *port) role(name, kind string, lead bool) (msg.Name, string, error) {
 // for its origin (MSG1.1 open 1). A log message in an answer that has both `at` and `source` keeps them: it is a
 // line read back from the log. An ask is always stamped anew. Encode stamps m in place.
 func (p *port) stamp(m msg.Message, answer bool) ([]byte, error) {
-	s := m.Stamped()
+	s := msg.StampOf(m)
 	if answer && s.At != "" && s.Source != "" && msg.NameOf(m) == "log" {
 		return msg.Encode(m) // a line read back keeps the time and source it was written with (LOG1.2 R3)
 	}
@@ -275,6 +283,7 @@ func (p *port) stamp(m msg.Message, answer bool) ([]byte, error) {
 	if msg.NameOf(m) != "settings" {
 		s.Source = p.instance
 	}
+	msg.SetStamp(m, s)
 	return msg.Encode(m)
 }
 
@@ -312,6 +321,15 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
+	// a value is checked by its writer before it goes into the bucket: a bad value would stay there and fail every
+	// read (MSG1.4)
+	for _, m := range ms {
+		if e, _ := msg.Encode(m); e != nil {
+			if err := p.b.checker.Check(e); err != nil {
+				return err
+			}
+		}
+	}
 	if _, err := p.b.values.Put(name, data); err != nil {
 		return p.lost(err)
 	}
@@ -342,7 +360,7 @@ func (p *port) Read(name string) (sio.Value, error) {
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
 	}
-	ms, err := decodeList(data, n.Type)
+	ms, err := p.b.decodeList(data, n.Type)
 	if err != nil {
 		var x *msg.Refusal
 		if errors.As(err, &x) {
@@ -364,7 +382,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
-		if ms, err := decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
+		if ms, err := p.b.decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
@@ -393,7 +411,7 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
 			"run the command again; if it fails again, check that "+lead.Instance+" runs")
 	}
-	return reply(name, n.Answers, raw)
+	return p.b.reply(name, n.Answers, raw)
 }
 
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
@@ -429,6 +447,9 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Message, error), data []byte) []byte {
 	ask, _ := msg.New(n.Type)
 	if err := msg.DecodeInto(data, ask); err != nil {
+		return refusedReply(asRefusal(err, name, p.instance))
+	}
+	if err := p.b.checker.Check(data); err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
 	out, err := fn(ask)
@@ -472,14 +493,14 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 	}
 	m, _ := msg.New(typ)
 	if err := msg.DecodeInto(raw, m); err != nil {
-		return v, fmt.Errorf("the default of %s in contracts.json: %w", name, err)
+		return v, fmt.Errorf("the default of %s in contracts.cue: %w", name, err)
 	}
 	v.Messages = []msg.Message{m}
 	return v, nil
 }
 
 // reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.
-func reply(name, typ string, raw []byte) ([]msg.Message, error) {
+func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	var r struct {
 		Answer  json.RawMessage `json:"answer"`
 		Refused *msg.Refusal    `json:"refused"`
@@ -491,7 +512,7 @@ func reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	if r.Refused != nil {
 		return nil, r.Refused
 	}
-	ms, err := decodeList(r.Answer, typ)
+	ms, err := b.decodeList(r.Answer, typ)
 	if err != nil {
 		var x *msg.Refusal
 		if errors.As(err, &x) {
@@ -504,8 +525,9 @@ func reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	return ms, nil
 }
 
-// decodeList reads one message or a JSON list of messages of type typ, strictly.
-func decodeList(data []byte, typ string) ([]msg.Message, error) {
+// decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
+// contracts.
+func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
 	var parts []json.RawMessage
 	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
 		if err := json.Unmarshal(t, &parts); err != nil {
@@ -518,6 +540,9 @@ func decodeList(data []byte, typ string) ([]msg.Message, error) {
 	for _, p := range parts {
 		m, _ := msg.New(typ)
 		if err := msg.DecodeInto(p, m); err != nil {
+			return nil, err
+		}
+		if err := b.checker.Check(p); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -622,7 +647,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		if r == nil {
 			r = NewStatic()
 		}
-		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, o)
+		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, c.Checker, o)
 		if err != nil {
 			return nil, err
 		}
@@ -633,7 +658,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, ws, w, names, defaults, o)
+	b, err := newBus(conn, clock, ws, w, names, defaults, c.Checker, o)
 	if err != nil {
 		return nil, err
 	}

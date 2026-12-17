@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"se/internal/msg/kit"
 	"slices"
 	"strings"
 	"testing"
@@ -631,9 +632,8 @@ func TestRepositoryFromRemote(t *testing.T) {
 	}
 }
 
-// T16: plan publish has no shell command: no manifest declares it for the shell or the session. The tool entry
-// waits for the request plan/publish in the contracts (finding F1): the MCP tests (RG1.3 M2, M8) refuse a tool
-// whose request the wiring does not have.
+// T16: plan publish has no shell command: the Work queue manifest declares it as an agent tool only, with the
+// request plan/publish. se mcp answers it (se/internal/app/work.go).
 func TestToolInManifest(t *testing.T) {
 	fsys, root := registry.Builtin()
 	ms, err := registry.Load(fsys, root)
@@ -660,7 +660,7 @@ func TestPublishAnswers(t *testing.T) {
 		t.Fatalf("dry: %v, %d writes, %+v", err, w.writes(), a)
 	}
 	a, err = issues.Publish(w.deps(), map[string]any{"cut": cut, "write": true}, nil)
-	if err != nil || !strings.Contains(a.Text, "8 created") || a.Check() != nil {
+	if err != nil || !strings.Contains(a.Text, "8 created") || kit.Check(t, a) != nil {
 		t.Fatalf("write: %v, %+v", err, a)
 	}
 	_, err = issues.Publish(w.deps(), map[string]any{"cut": "ch6/i9/none.yaml"}, nil)

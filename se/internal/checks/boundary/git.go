@@ -96,7 +96,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 	for _, p := range slices.Sorted(maps.Keys(doors)) {
 		if !runs[p] {
 			out = append(out, msg.Finding{
-				Stamp:       msg.Stamp{Type: "finding", V: 1},
+				Type: "finding", V: 1,
 				ID:          GitRule + "@" + p + "#door", // CK1.1, checks.ID
 				Rule:        GitRule,
 				Severity:    "error",
@@ -114,7 +114,7 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 // finding gives the error finding of a Git call outside the port.
 func finding(p string, c call) msg.Finding {
 	return msg.Finding{
-		Stamp:       msg.Stamp{Type: "finding", V: 1},
+		Type: "finding", V: 1,
 		ID:          fmt.Sprintf("%s@%s:%d", GitRule, p, c.line), // CK1.1, checks.ID
 		Rule:        GitRule,
 		Severity:    "error",

@@ -1,12 +1,17 @@
 package land
 
 import (
+	"se/internal/hub/fakehub"
 	"strings"
 	"testing"
+	"time"
 
+	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/harness"
@@ -44,7 +49,26 @@ func world(t *testing.T) (sio.IO, *files.Fake, *git.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+		Hub: fakeHub(t)}, tree, g
+}
+
+// fakeHub gives a hub on a fake machine: the open findings live in it (CK1.5).
+func fakeHub(t *testing.T) sio.Hub {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	m := hub.NewFake(c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	t.Cleanup(h.Close)
+	return h
+}
+
+// given makes fs open findings.
+func given(t *testing.T, x sio.IO, fs ...api.Finding) {
+	t.Helper()
+	if err := checks.Apply(x, fs); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Finding 2 of the wave 3 review (F26, F32): the push to dev reads the prose findings on the changed prose files at
@@ -144,8 +168,7 @@ func TestUntrackedIgnored(t *testing.T) {
 // file are gone; a committed file with an error finding blocks.
 func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
-		`{"rule": "x-001", "path": "b.md", "severity": "error", "cause": "c", "remedy": "r"}]}`))
+	given(t, x, api.Finding{Rule: "des-004", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
 	if a := PushDev(x, schema()); a.Kind != cli.Done {
 		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
 	}
@@ -162,8 +185,8 @@ func TestFindingsOfThePush(t *testing.T) {
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
 	}
-	if b, _ := tree.Read(".se/findings.json"); strings.Contains(string(b), "b.md") {
-		t.Fatalf("the finding of the deleted file is still open: %s", b)
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+		t.Fatalf("the finding of the deleted file is still open: %+v", o)
 	}
 	a := next("work3", func() { _ = tree.Seed("ch6/contracts.json", []byte(noUsers)) })
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 in ch6/contracts.json") {
@@ -189,9 +212,9 @@ func TestPushLineCounts(t *testing.T) {
 // Finding 6 of the wave 2 review (C05, C18 error 2, CR-6 E1): an open critical finding blocks a push to dev wherever it
 // sits, also on a machine-local file the push to dev does not change; SE is down (C25).
 func TestCriticalFindingAnywhereBlocks(t *testing.T) {
-	x, tree, g := world(t)
-	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [{"rule": "se-003", `+
-		`"path": ".se/op.log", "severity": "critical", "cause": "op-log not written since 2026-12-01T10:00:00Z", "remedy": "r"}]}`))
+	x, _, g := world(t)
+	given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical",
+		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"})
 	before, _ := g.Log("main")
 	if a := PushDev(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
 		t.Fatalf("got %+v", a)

@@ -74,7 +74,7 @@ func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
 		if at == "" {
 			at = l.clock.Now().UTC().Format(TimeFormat)
 		}
-		e := &msg.Log{Stamp: msg.Stamp{At: at, Source: "log"}, Session: s, Kind: "finding",
+		e := &msg.Log{At: at, Source: "log", Session: s, Kind: "finding",
 			Text: fmt.Sprintf("%d cut log lines skipped", ls.Cut)}
 		if match(e) {
 			out = append(out, e)
@@ -125,7 +125,7 @@ func Parse(file string) Lines {
 			}
 			f[i] = unflat.Replace(f[i])
 		}
-		e := &msg.Log{Stamp: msg.Stamp{At: f[0], Source: f[2]}, Session: f[1], Kind: f[3], Text: f[4]}
+		e := &msg.Log{At: f[0], Source: f[2], Session: f[1], Kind: f[3], Text: f[4]}
 		for _, x := range f[5:] {
 			switch k, v, _ := strings.Cut(x, "="); k {
 			case "step":

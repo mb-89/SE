@@ -256,7 +256,7 @@ func TestAskRaw(t *testing.T) {
 	passes(t, f)
 }
 
-// F9: ScriptJSON reads the calls of contracts.json; the Hub's sio.Hub opens only the instance's port.
+// F9: ScriptJSON reads the calls of contracts.cue; the Hub's sio.Hub opens only the instance's port.
 func TestScriptJSONAndHub(t *testing.T) {
 	f := run(func(kt kit.T) {
 		h := New(kt, "learn")
