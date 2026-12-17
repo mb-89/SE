@@ -89,7 +89,7 @@ func TestShellRulesFirst(t *testing.T) {
 // rules still refuse.
 func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	h := served(t, "")
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Origin: "session",
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "session",
 		By: "person", Why: "a spike"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--force", "origin", "main"))
 	if !v.Allow || v.Guard != "git.force-push" || v.Reason != "sentinel rule git.force-push is off (session, by person)" {
@@ -214,7 +214,7 @@ func TestLevelSettingOverrides(t *testing.T) {
 		{"guard.git.no-verify", "on", []string{"push", "--no-verify"}, false},
 	} {
 		h := served(t, "")
-		h.GivenMessages(SettingsName, &msg.Settings{Key: c.key, Value: c.value, Origin: "session", By: "person"})
+		h.GivenMessages(SettingsName, &msg.Settings{Key: c.key, Value: c.value, Source: "session", By: "person"})
 		if v := verdict(t, h, action("agent", "hook", "git", c.args...)); v.Allow != c.allow {
 			t.Errorf("%s %s, git %v: %+v; want allow %v", c.key, c.value, c.args, v, c.allow)
 		}

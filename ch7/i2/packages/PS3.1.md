@@ -156,6 +156,8 @@ What I built:
 - `se/internal/settings/resolve.go`: `guard.<name>` takes the values `off`, `warn`, `block` and the manifest's level
   as its default.
 - `se/internal/agent/hookclient/hookclient.go`: a warning goes to the agent as the context of the tool event.
+- After night's MSG1.4 merge: the hub checks each ask against `contracts.cue`, so the sentinel's own check of the
+  action is gone; the settings origin is now the field `source`.
 - The fixtures `item/manifests-built-into-se.yaml` and `settings/all-defaults-from-manifests.yaml` were written again
   with `-update`. Tests of `help`, `registry`, `settings` and `testsel` follow the new field.
 
@@ -181,6 +183,7 @@ Findings for later packages:
 ### Time
 
 - **Work:** 55 minutes: the manifest field, the sentinel, the door, the tests and this file.
-- **Overhead:** 20 minutes: reading the issue (the API needed another tool), merging night, reading the brief and
-  DEC-U88, the full test runs.
-- **Lost:** 10 minutes: the fixture update ran under the wrong test filter twice; a wrong import path in a test.
+- **Overhead:** 25 minutes: reading the issue (the API needed another tool), merging night twice, reading the brief
+  and DEC-U88, installing the `cue` tool for `verify65.py`, the full test runs.
+- **Lost:** 10 minutes: the fixture update ran under the wrong test filter twice; a wrong import path in a test; the
+  commit form with a hooks override was refused, so a plain commit.

@@ -96,9 +96,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
 			Expectation: "an action message", Remedy: "send an action on guard/check"}
 	}
-	if err := a.Check(); err != nil { // the kit's check of assume refuses an unknown actor before this
-		return nil, err
-	}
+	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
 	if a.Act != "" && a.Proof == "" {
 		return nil, &msg.Refusal{Cause: "a reserved act without the proof of a person",
 			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
@@ -115,7 +113,7 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		switch level {
 		case registry.LevelOff:
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name,
-				Reason: fmt.Sprintf("sentinel rule %s is off (%s, by %s)", name, s.Origin, s.By)})
+				Reason: fmt.Sprintf("sentinel rule %s is off (%s, by %s)", name, s.Source, s.By)})
 		case registry.LevelWarn:
 			v.Allow = true
 			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",

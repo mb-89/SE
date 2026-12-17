@@ -51,7 +51,7 @@ func verdict(t *testing.T, h *fakehub.Hub, a *msg.Action) *msg.Verdict {
 	if !ok {
 		t.Fatalf("the answer is a %T, not a verdict", ms[0])
 	}
-	if err := v.Check(); err != nil {
+	if err := kit.Check(t, v); err != nil {
 		t.Errorf("the verdict breaks guarantee: %v", err)
 	}
 	return v
@@ -138,7 +138,7 @@ func TestContractLogAppend(t *testing.T) {
 	if len(l) != 1 {
 		t.Fatalf("%d log lines; want 1", len(l))
 	}
-	if err := l[0].Check(); err != nil {
+	if err := kit.Check(t, l[0]); err != nil {
 		t.Errorf("the log ask is outside assume: %v", err)
 	}
 	if l[0].Text != "git.force-push git push --force origin main" {
