@@ -26,8 +26,7 @@ const (
 
 // counted are the values whose change changes only the counts of work/state, not the step states.
 func counted() []string {
-	return []string{"findings/checks", "findings/items", "findings/process", "findings/install", "notes/open",
-		"trace/current", "work/packages"}
+	return []string{"findings/*", "notes/open", "trace/current", "work/packages"}
 }
 
 // Module is the Work queue's module on the hub (N3, N4). It writes work/state with WQ1.1's writer, now and after

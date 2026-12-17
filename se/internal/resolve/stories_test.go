@@ -246,7 +246,7 @@ type contractRequests map[string]struct{ Commands []string }
 
 func readContracts(t *testing.T) (contractRequests, map[string]any) {
 	t.Helper()
-	cb, err := fakehub.Contracts(t).Checker.Export()
+	cb, err := fakehub.ContractsJSON(t), error(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

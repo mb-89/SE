@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -213,7 +214,7 @@ func (h *Hub) Read(name string) sio.Value {
 
 // other gives the port of a reader or caller of name, another instance where there is one.
 func (h *Hub) other(name string) sio.HubPort {
-	fs := h.bus.Wiring().Followers(name)
+	fs := h.bus.Wiring().Readers(name) // a reader of the family reads each member (MOD1 D13)
 	if len(fs) == 0 {
 		return nil
 	}
@@ -426,13 +427,36 @@ func Contracts(t kit.T) hub.Contracts {
 	return c
 }
 
-// ContractsJSON gives the concrete view of the contracts as JSON, as `cue export` writes it: for a test that reads
-// the examples or the names of the contracts.
+// ContractsJSON gives the concrete view of the contracts with their examples as JSON, as `cue export` writes it:
+// for a test that reads the examples or the names of the contracts. It joins the catalog and every module's
+// examples.cue (MOD1.4), read from the module root se/ of the test's working folder.
 func ContractsJSON(t kit.T) []byte {
 	t.Helper()
-	b, err := Contracts(t).Checker.Export()
-	if err != nil {
-		t.Fatalf("fakehub: %v", err)
+	c, err := contract.Full(os.DirFS(ModuleRoot(t)))
+	if err == nil {
+		var b []byte
+		if b, err = c.Export(); err == nil {
+			return b
+		}
 	}
-	return b
+	t.Fatalf("fakehub: %v", err)
+	return nil
+}
+
+// ModuleRoot gives the folder of se/go.mod above the test's working folder.
+func ModuleRoot(t kit.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	for err == nil {
+		if _, e := os.Stat(filepath.Join(dir, "go.mod")); e == nil {
+			return dir
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			break
+		}
+		dir = up
+	}
+	t.Fatalf("fakehub: no go.mod above the working folder")
+	return ""
 }

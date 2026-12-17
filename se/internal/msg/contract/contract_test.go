@@ -129,7 +129,8 @@ func TestCheckCost(t *testing.T) {
 }
 
 // K-7: the names, kinds, types and defaults read from the compiled CUE are those of the contracts.json that SE
-// read before (golden table written from it before it went).
+// read before (golden table written from it before it went). MOD1.4: the four findings names are the family
+// findings/*, with their kind, type and default.
 func TestNamesFromCUE(t *testing.T) {
 	c := checker(t)
 	b, err := os.ReadFile("testdata/names.json")
@@ -181,7 +182,7 @@ func TestBrokenContractsRefused(t *testing.T) {
 // W1 of MSG1.3, moved here: the real wiring loads with the names of the compiled contracts.
 func TestRealWiringLoads(t *testing.T) {
 	read := func(f string) []byte {
-		b, err := os.ReadFile("../../../../ch6/i2/contracts/" + f)
+		b, err := os.ReadFile("../../hub/contracts/" + f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,8 +192,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 59 {
-		t.Errorf("%d names, want 20 values and 39 requests", len(names))
+	if len(names) != 56 {
+		t.Errorf("%d names, want 17 values (one the family findings/*) and 39 requests", len(names))
 	}
 	w, err := msg.LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
 	if err != nil {
@@ -202,6 +203,12 @@ func TestRealWiringLoads(t *testing.T) {
 		t.Errorf("%d instances, want 16", got)
 	}
 	for n := range names {
+		if msg.IsFamily(n) {
+			if got := w.Members(n); len(got) != 4 {
+				t.Errorf("the family %s has the members %v, want 4", n, got)
+			}
+			continue
+		}
 		if _, ok := w.Lead(n); !ok {
 			t.Errorf("name %s has no writer or responder", n)
 		}

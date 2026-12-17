@@ -7,6 +7,7 @@ package msg
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -71,6 +72,34 @@ type Name struct {
 // Names are the standard names by name.
 type Names map[string]Name
 
+// memberForm is the last part of a member of a family: one word.
+var memberForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// Family gives the family of name, "<first part>/*", when name is a member of a family: its last part is one word
+// and not "*" (MOD1 D13). It gives "" for a name of no family form.
+func Family(name string) string {
+	first, last, ok := strings.Cut(name, "/")
+	if !ok || !memberForm.MatchString(last) {
+		return ""
+	}
+	return first + "/*"
+}
+
+// IsFamily says whether name is a family, "<first part>/*".
+func IsFamily(name string) bool { return strings.HasSuffix(name, "/*") }
+
+// Of gives the standard name of name: the name itself, or the family it is a member of (MOD1 D13).
+func (ns Names) Of(name string) (Name, bool) {
+	if n, ok := ns[name]; ok {
+		return n, true
+	}
+	if f := Family(name); f != "" {
+		n, ok := ns[f]
+		return n, ok
+	}
+	return Name{}, false
+}
+
 // PortRef names a port: `<instance>.<port>`.
 type PortRef struct{ Instance, Port string }
 
@@ -105,6 +134,28 @@ func (w *Wiring) NamesOf(p PortRef) []string { return append([]string(nil), w.na
 
 // Lead gives the one writer of a value or the one responder of a request.
 func (w *Wiring) Lead(name string) (PortRef, bool) { p, ok := w.lead[name]; return p, ok }
+
+// Readers gives the readers of a value, in the order of wiring.yaml: those of the name, then those of its family,
+// which read each member (MOD1 D13). For a request it gives its callers.
+func (w *Wiring) Readers(name string) []PortRef {
+	out := w.Followers(name)
+	if f := Family(name); f != "" {
+		out = append(out, w.followers[f]...)
+	}
+	return out
+}
+
+// Members gives the members of family that have a writer, sorted (MOD1 D13). A reader of the family gets them.
+func (w *Wiring) Members(family string) []string {
+	var out []string
+	for n := range w.lead {
+		if Family(n) == family {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
 
 // Followers gives the readers of a value or the callers of a request, in the order of wiring.yaml.
 func (w *Wiring) Followers(name string) []PortRef {
@@ -235,7 +286,7 @@ func LoadWiring(portsYAML, wiringYAML []byte, names Names) (*Wiring, error) {
 	// a reader or a caller with no writer or responder
 	var lone []string
 	for n := range w.followers {
-		if _, ok := w.lead[n]; !ok {
+		if _, ok := w.lead[n]; !ok && !IsFamily(n) { // a family's writers are its members: none is no fault
 			lone = append(lone, n)
 		}
 	}
@@ -256,7 +307,12 @@ func LoadWiring(portsYAML, wiringYAML []byte, names Names) (*Wiring, error) {
 // checkWire checks one binding of a port to a name and reports each fault. It says whether the binding stands: a
 // type fault keeps it, so that one fault does not also report its name as having no writer.
 func checkWire(key, n string, p Port, names Names, fault func(FaultKind, string, string, string, string)) bool {
-	spec, ok := names[n]
+	spec, ok := names.Of(n)
+	if IsFamily(n) && p.Dir != DirIn {
+		fault(Mismatch, key, "a "+string(p.Dir)+" port on the family "+n, "only a reader binds a family; a writer binds a member",
+			"bind the port to one member of "+n)
+		return false
+	}
 	if !ok {
 		fault(NoSuch, key, "no such name "+n, "a standard name of contracts.json", "correct the name in wiring.yaml")
 		return false
