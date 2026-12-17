@@ -123,3 +123,93 @@ In the vcs door suite `se/internal/io/git/contract_test.go` (the fake always, re
    `in`. Until PS5.2 is built, no gate is pushed. I do not change the plan; the integrator decides.
 2. `findings/process` says it holds "a step output missing, a template version out of date". The gate push
    finding is a third kind. No contract change is needed (a set of findings), but the text could name it.
+
+## Red
+
+The tests ran first against stubs: `PushGate` answered a finding "not built", `GateFinding` answered none, and the
+fake's `Clone` answered "clone: not built (VC2.3)".
+
+- P-1 `TestNewMachineGetsLastGate`: `gate push: {Remote: Branch: ID: Finding:0xc0001368f0}`.
+- P-3 `TestLeaseFromTrackingRef`: `first: {… Cause:not built …}`.
+- P-4 `TestRemoteMovedIsAFinding`: `clone: not built (VC2.3)`.
+- P-5 `TestStaleTrackingRefRetries`: `retry: {Remote: Branch: ID: Finding:0xc000137380}`.
+- P-6 `TestNoRemoteIsAFinding`: `want a warning vc/gate-not-pushed/no-remote for G1 with cause, expectation and
+  remedy, got {… Cause:not built …}`.
+- P-7 `TestHookRefusalIsAFinding`: the same line with `vc/gate-not-pushed/refused`.
+- P-8 `TestFindingIsDerived`: `while the remote lacks G1: <nil>`.
+- P-2 `TestKilledSessionLosesNothing` passed on the stub, which pushes nothing. It guards DEC-U82: a step never
+  pushes.
+- R-1 `TestCheckpointCommandIsGone`: `se checkpoint: 2 "se: refused: step kickoff has no output; nothing
+  committed; …"` (the old command still ran).
+- R-2 `TestStepTextsNameTheStep`: `se 6.1 --help: 0 "usage: se 6.1\nstep 6.1 Interfaces: write ch6/contracts.json,
+  then se checkpoint --step 6.1\n"`.
+- R-3 `TestNoTextNamesCheckpoint`: nine lines `<file> names se checkpoint` (app.go, old.go, target.go, se.md,
+  git.yaml, dev.go, checkpoint.go, inputs.go, and status.go, which was a false match of `case checkpoint`; the
+  pattern now needs a word start).
+- D-3 fake: `contract_test.go:1026: clone: not built (VC2.3)`. D-3 real passed before the build: `git clone`
+  already does it. D-3 guards that the fake agrees.
+
+Mutation check after green: with the second try (G4) off, P-4 and P-5 fail.
+
+## Design output
+
+### For the person
+
+Outcome: reached for the version control part. `vc.PushGate` pushes a gate with a lease, and a new machine gets the
+last gate (P-1). A failed push is a derived finding, never a failed gate. No step pushes (DEC-U82). `se checkpoint`
+is gone. The bless itself does not call it yet: that is PS5.2, not built.
+
+1. A step commits and never pushes, a gate step neither. `se step done` of a gate does not push either: it pushed
+   before, and DEC-U82 removes that too.
+2. `se checkpoint` and every text that named it are gone. Its rules (only the step's paths, the work branch, the
+   inputs hash) stay in `se <step>`, which commits once the output is written.
+3. A step done before with nothing new to commit used to get a refusal from `se checkpoint` naming `se step done`.
+   `se <step>` now gives the same hint in its "run" answer, with exit 0 (case C42.e4b).
+4. Risk: until PS5.2 calls `vc.PushGate`, no gate reaches the remote. Before this package, a gate step's commit
+   pushed.
+
+### What was built
+
+- `se/internal/vc/gatepush.go`: `PushGate` (lease from the tracking ref, one second try with `Moved.Now`), and
+  `GateFinding` (derived from `Unpushed`). Six rule IDs, one per cause: `vc/gate-not-pushed/no-remote`, `/moved`,
+  `/not-merged`, `/refused`, `/failed`, `/missing`. The finding id is `vc/gate-not-pushed:<gate>`, severity
+  `warning`.
+- `se/internal/vc/gatepush_test.go`: P-1 to P-8.
+- `se/internal/io/git/fake.go`: a `Bare` keeps the commits pushed to it; `Fetch` brings them; `Clone(url, tree)`;
+  `Bare.Accept` and `DropRef` for tests. `contract_test.go`: the rig's `clone` and D-3, on both adapters.
+- `se/internal/state/checkpoint.go`: `Checkpoint(x, args)` is now `CommitStep(x, id)`, called only by the step
+  target. `push` is gone, and with it the push of `se step done`.
+- Removed: the `checkpoint` command (`app.go`) and its old help line (`old.go`). Texts changed: the step usage and
+  the target's answer ("then se <step>"), the agent file, the remedy in `checks/git.yaml` and in `se push dev`, the
+  reason in `registry/old-tools.yaml`.
+- Tests: `app/gate_test.go` (R-1 to R-3). `TestGateCheckpointPushes` became `TestStepsNeverPush`. The state tests
+  call `CommitStep`. The old cases run `se <step>`. F5.vc now checks that a gate step does not push. S3.r5c names
+  `se <step>`. C42.e4b wants the hint in the answer.
+
+Checks: `gofmt`, `go vet ./...` and `go test ./...` in `se/` pass. With `SE_REAL=1` the vcs door suite, `vc`,
+`state`, `app` and `land` pass. The case runner: 148 pass, 0 fail.
+
+### Differences from the design input
+
+- G6: a sixth cause, `/missing`, for the derived finding (no push was tried, so the cause is not known).
+- G7: `se step done` lost its gate push too. The design input did not name it; DEC-U82 covers it.
+- The design input said "a case that tests only the command goes". None went: each case got the same meaning
+  through `se <step>`, three with changed wants (F5.vc, S3.r5c, C42.e4b).
+- The step target's hint for a step done before (point 3) is new. It ports the old refusal's remedy (DEC-U52).
+- `cli/line_test.go` still checks that the line does not take the word `checkpoint`. It is true and harmless; I
+  left it.
+
+### Findings for later packages
+
+- PS5.2 (gate verdict): commit the verdict, then call `vc.PushGate(g, gate)`. Show `Pushed.Finding` and derive it
+  again with `vc.GateFinding(g, gate, id)` into `findings/process`. Its card should list VC2.3 in `in`.
+- The status band counts the finding only once PS5.2 publishes it in `findings/process`.
+- `HANDOVER.md` and `changes/CR-13.md` still name `se checkpoint`. They are records of the past, so I left them.
+- `msg.Refusal` has no ID field yet (DEC-U81). The new errors here are findings, whose `rule` is the ID.
+
+### Time
+
+- Work: 85 min (design rework, tests, code, the removal across cases and texts, this write-up).
+- Overhead: 30 min (reading the brief and records, two merges of the base, reports).
+- Lost: 10 min (the container came back on the base branch, so I restored my branch; a compile slip in the rename;
+  R-3's false match).
