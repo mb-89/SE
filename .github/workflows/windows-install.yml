@@ -15,6 +15,11 @@ jobs:
   windows-install:
     runs-on: windows-latest
     timeout-minutes: 30
+    # The temp folder by its long name: the runner's default is an 8.3 short name (RUNNER~1), which the files
+    # door does not match against the long name of the same folder (new card: the files door and 8.3 short paths).
+    env:
+      TEMP: ${{ runner.temp }}
+      TMP: ${{ runner.temp }}
     defaults:
       run:
         shell: bash
@@ -31,12 +36,8 @@ jobs:
           cache-dependency-path: se/go.sum
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      # Three tests build Windows paths wrong in their own fixtures, not in SE (new card: Windows paths in the
-      # fixtures of install and programs tests); they are skipped by name until it is done.
       - name: The install and the file swap (unit tests)
-        run: >-
-          go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
-          -skip 'TestExecutable$|TestNoProcessOutsidePrograms$|TestFakeTool$'
+        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
       - name: Install over a running hub (HUB1.10, HUB1.12)
         env:
           SE_REAL: "1"
