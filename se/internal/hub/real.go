@@ -295,21 +295,35 @@ func (b jsBucket) Keys() ([]string, error) {
 	return keys, err
 }
 
-// Watch watches key with updates only (V7). Puts reach fn in order, from one goroutine; a delete or a purge does not.
+// Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
+// the key's last value and its updates, and delivers each put of a higher revision. So a write right after Watch
+// returns is never lost, and the value from before the watch is not delivered. Puts reach fn in order, from one
+// goroutine; writes close together may reach it as one, the last. A delete or a purge does not reach it.
 // Its context lives until stop: the ordered consumer uses it again when it resets.
 func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 	c, cancel := context.WithCancel(context.Background())
-	w, err := b.kv.Watch(c, key, jetstream.UpdatesOnly())
+	var start uint64
+	if e, err := b.kv.Get(c, key); err == nil {
+		start = e.Revision()
+	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
+		cancel()
+		return nil, err
+	}
+	w, err := b.kv.Watch(c, key)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	go func() {
 		for e := range w.Updates() {
-			if e != nil && e.Operation() == jetstream.KeyValuePut {
+			if e != nil && fresh(start, e.Revision(), e.Operation() == jetstream.KeyValuePut) {
 				fn(e.Value())
 			}
 		}
 	}()
 	return func() { _ = w.Stop(); cancel() }, nil
 }
+
+// fresh says whether a watch delivers an entry: a put whose revision is above start, the revision the key had when
+// the watch began (HUB1.13).
+func fresh(start, rev uint64, put bool) bool { return put && rev > start }

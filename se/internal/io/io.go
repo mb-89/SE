@@ -479,7 +479,8 @@ type HubPort interface {
 	Write(name string, ms ...msg.Message) error
 	// Read gives the value of name: the last write, or the default, not provided, while no writer answers.
 	Read(name string) (Value, error)
-	// Watch calls fn with each write of name, until stop.
+	// Watch calls fn with the writes of name after the call, in order, until stop. Writes close together may reach
+	// fn as one, the last; the last write always reaches it (HUB1.13).
 	Watch(name string, fn func(Value)) (stop func(), err error)
 	// Call asks the one responder of name and gives its answer, or its refusal. An answer is one message or a list
 	// (log/read gives log lines); one message comes as a list of one.
