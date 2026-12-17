@@ -218,7 +218,7 @@ func DoorOutside() map[string][]string {
 		"files":     {"project-files", "se-yaml"},                           // the working tree and se.yaml
 		"vcs":       {"vcs"},                                                // Git, in SE's process or one Git process
 		"harness":   {"harness"},                                            // the agent harness: hooks and transcripts
-		"localdoor": {"harness"},                                            // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)
+		"localdoor": {"harness", "local-door"},                              // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)
 		"logfile":   {"state-folder"},                                       // the session logs
 		"statedir":  {"state-folder"},                                       // the machine state of a workspace
 		"watch":     {"project-files"},                                      // changes of the working tree

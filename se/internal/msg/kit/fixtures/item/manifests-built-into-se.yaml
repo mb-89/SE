@@ -662,6 +662,30 @@
 - body: ""
   fields:
     commands: []
+    element: hub
+    help: []
+    io:
+      - local-door
+    note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
+    outside:
+      local-door:
+        what: the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)
+    parameters: []
+    ports:
+      findings:
+        name:
+          - findings/hub
+        port: out finding
+    sentinel: []
+    title: Hub
+  hash: fbd62d63ffab
+  path: se/internal/hub/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands: []
     element: install
     help: []
     io:

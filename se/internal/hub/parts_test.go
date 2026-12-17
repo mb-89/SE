@@ -1,11 +1,14 @@
 package hub
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/msg"
 )
 
 // nilHub is a hub that a starter only passes on.
@@ -65,5 +68,130 @@ func TestOpenSessionHoldsTheHub(t *testing.T) {
 	s.seen("s-3", false, now)
 	if s.live(now) {
 		t.Error("an ended session is live")
+	}
+}
+
+// machineRig is a part host on the fake machine (HUB1.9): each workspace bus it opens is a bus of the fake hub,
+// and each register goes into its book as the daemon's does.
+type machineRig struct {
+	ph      *partHost
+	started map[string]int // the starts of a part's starter, by top folder
+}
+
+func newMachineRig(t *testing.T) *machineRig {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	contracts, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &auth{book: book{}}
+	r := &machineRig{started: map[string]int{}}
+	r.ph = &partHost{a: a, buses: map[string]*Bus{}, c: contracts,
+		register: func(ask []byte) []byte {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			reply, _ := a.book.register(ask, newToken)
+			return reply
+		},
+		open: func(ws string) (*Bus, error) { return Open(NewFake(c), c, ws, contracts, Options{Wait: time.Second}) }}
+	r.ph.once.Do(func() {})
+	r.ph.starts.each(r.ph.machine.starter)
+	r.ph.starts.each(func(top string, _ sio.Hub) func() { r.started[top]++; return nil })
+	t.Cleanup(r.ph.close)
+	return r
+}
+
+// findings reads findings/* in the workspace of top as a reader of the family does, and gives the IDs with
+// their severity.
+func (r *machineRig) findings(t *testing.T, top string) []string {
+	t.Helper()
+	h, ok := r.ph.workspace(top)
+	if !ok {
+		t.Fatalf("workspace %s does not open", top)
+	}
+	p, err := h.Port("work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := p.Read("findings/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, m := range v.Messages {
+		f := m.(*msg.Finding)
+		out = append(out, f.ID+" "+f.Severity+" "+f.Remedy)
+	}
+	return out
+}
+
+var portTaken = msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
+	Cause: "the port 27190 of SE's local door is taken", Expectation: "SE's daemon listens on the port of hook.json",
+	Remedy: "RUNME setup install --new-port", Link: "se help hub.port.taken"}
+
+// T1 (HUB1.9): a machine finding reaches the workspace opened before it and the one opened after it, as a member
+// of findings/*; the same ID replaces the kept finding.
+func TestPortTakenIsAFinding(t *testing.T) {
+	r := newMachineRig(t)
+	if got := r.findings(t, "/w/before"); len(got) != 0 {
+		t.Fatalf("findings before any: %v", got)
+	}
+	r.ph.finding(portTaken)
+	again := portTaken
+	again.Cause = "the port 27190 of SE's local door is taken: address in use"
+	r.ph.finding(again)
+	want := []string{"hub.port.taken critical RUNME setup install --new-port"}
+	for _, top := range []string{"/w/before", "/w/after"} {
+		if got := r.findings(t, top); !slices.Equal(got, want) {
+			t.Errorf("%s: findings/* %v; want %v", top, got, want)
+		}
+	}
+}
+
+// T2 (HUB1.9 F4): a client's register opens its workspace: the starters run once, also at a second register. A
+// register that names no top folder, or a top folder of another workspace, opens nothing.
+func TestRegisterOpensTheWorkspace(t *testing.T) {
+	r := newMachineRig(t)
+	ask := func(ws, top string) []byte {
+		b, _ := json.Marshal(map[string]string{"workspace": ws, "top": top})
+		return b
+	}
+	for range 2 {
+		a := ask(Workspace("/w/proj"), "/w/proj")
+		opens(a, r.ph.register(a), r.ph.workspace)
+	}
+	if r.started["/w/proj"] != 1 {
+		t.Errorf("starters ran %d times for /w/proj; want 1", r.started["/w/proj"])
+	}
+	for _, a := range [][]byte{ask(Workspace("/w/other"), ""), ask(Workspace("/w/other"), "/w/third")} {
+		opens(a, r.ph.register(a), r.ph.workspace)
+	}
+	if r.started["/w/other"]+r.started["/w/third"] != 0 {
+		t.Errorf("opened with no or a wrong top folder: %v", r.started)
+	}
+	r.ph.finding(portTaken)
+	if got := r.findings(t, "/w/proj"); len(got) != 1 {
+		t.Errorf("the registered workspace holds %v; want the port finding", got)
+	}
+}
+
+// T3 (HUB1.9): Clear removes the finding from every open workspace; an empty list says the machine has none.
+func TestClearRemoves(t *testing.T) {
+	r := newMachineRig(t)
+	r.ph.finding(portTaken)
+	r.findings(t, "/w/a")
+	r.findings(t, "/w/b")
+	r.ph.clear(portTaken.ID)
+	for _, top := range []string{"/w/a", "/w/b"} {
+		h, _ := r.ph.workspace(top)
+		p, _ := h.Port("work")
+		v, err := p.Read(MachineFindings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(v.Messages) != 0 || !v.Provided {
+			t.Errorf("%s: %s %+v; want provided and empty", top, MachineFindings, v)
+		}
 	}
 }

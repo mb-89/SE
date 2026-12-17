@@ -58,7 +58,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 	})
 	// MOD1.2: the seven modules with only ports got their module.yaml too
 	want := []string{"internal/agent/module.yaml", "internal/checks/module.yaml", "internal/cli/module.yaml",
-		"internal/help/module.yaml", "internal/install/module.yaml", "internal/io/clock/module.yaml",
+		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/install/module.yaml", "internal/io/clock/module.yaml",
 		"internal/io/programs/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
 		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml",
 		"internal/settings/module.yaml", "internal/vc/module.yaml", "internal/work/module.yaml",

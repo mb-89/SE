@@ -149,6 +149,11 @@ type Bus struct {
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
 // hub and gives the bus of workspace.
 func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
+	return open(m, clock, workspace, "", c, o)
+}
+
+// open is Open that names the top folder of the workspace to the hub ("" when it is not known).
+func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Options) (*Bus, error) {
 	w, names, defaults, err := load(c)
 	if err != nil {
 		return nil, err
@@ -156,7 +161,7 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
-	conn, token, err := Start(m, clock, workspace)
+	conn, token, err := startAt(m, clock, workspace, "", top)
 	if err != nil {
 		return nil, err
 	}
@@ -728,7 +733,7 @@ const WorkspaceEnv = "SE_WORKSPACE"
 // loads the wiring first and refuses to start on a fault.
 func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
 	if !Off(env) && env[TokenEnv] == "" {
-		return Open(m, clock, Workspace(top), c, o)
+		return open(m, clock, Workspace(top), top, c, o)
 	}
 	w, names, defaults, err := load(c)
 	if err != nil {

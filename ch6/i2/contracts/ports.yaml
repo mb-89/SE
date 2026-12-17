@@ -20,6 +20,7 @@ outside:
   vcs: {what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'}
   forge: {what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'}
   clock: {what: 'the system clock'}
+  local-door: {what: 'the loopback port of SE''s local door, from hook.json, that the hub daemon listens on (AB1.5)'}
   go: {what: 'the Go tool: tests, builds'}
   vale: {what: 'Vale, the prose checker'}
   git-cliff: {what: 'git-cliff, the release notes'}
@@ -288,6 +289,13 @@ install:
     record: out item
     findings: out finding
     vc-read: call request item
+
+hub:
+  element: Hub
+  io: [local-door]
+  note: the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)
+  ports:
+    findings: out finding
 
 help:
   element: Help

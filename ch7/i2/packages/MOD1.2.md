@@ -106,7 +106,7 @@ P4. Each has a recommendation.
   refused the start with every error, one line each: `resolve.writer.two` for `work/state`, and
   `resolve.name.missing` for `release/status`. No daemon started. Without the `connect:`, the same project starts.
 - `wiring.yaml` and `ports.yaml` are gone. Each module's `module.yaml` declares its ports, outside things and
-  proofs. The plan of the 16 built-in modules equals the old wiring: same modules, ports, writers and readers (T9).
+  proofs. The plan of the 17 built-in modules equals the old wiring: same modules, ports, writers and readers (T9).
 - Limit: the daemon's own parts (sentinel, band, door) still use the built-in plan; only the commands read
   `se.yaml`. They become modules with MOD1.12.
 
@@ -117,7 +117,8 @@ P4. Each has a recommendation.
   `.port.bad`.
 - `se/internal/resolve/manifest.go`: the fields `title`, `note`, `io`, `proof`, `outside` and `ports` of
   `manifest/1`; a port's spec and name are checked at parse.
-- 16 `module.yaml` files with their ports; 7 of them new (agent, items, vc, log, install, clock, programs).
+- 17 `module.yaml` files with their ports; 8 of them new (agent, items, vc, log, install, clock, programs, and
+  hub from HUB1.9).
   `se/modules.go` also embeds `internal/io/*/module.yaml`.
 - `se/internal/msg/wiring.go`: `BuildWiring` from declarations, `ParsePort`, `Wiring.Ports`; an optional reader
   or caller needs no writer. `LoadWiring` lives on only as a helper of the wiring tests.

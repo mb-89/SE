@@ -2,6 +2,7 @@ package hub
 
 import (
 	"encoding/json"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,8 +26,12 @@ type Host struct {
 	Workspace func(top string) (sio.Hub, bool)
 	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
 	Touch func()
-	// Refuse keeps an error the daemon runs on with, such as a taken port (DEC-U81), in RefusalsFile.
-	Refuse func(*msg.Refusal)
+	// Finding keeps a finding of the machine that the daemon runs on with, such as a taken port (DEC-U81, HUB1.9).
+	// The daemon writes its machine findings as MachineFindings into every workspace it opens, now and later. A
+	// finding with the ID of a kept one replaces it.
+	Finding func(msg.Finding)
+	// Clear removes the machine finding with the ID id from every workspace.
+	Clear func(id string)
 	// Session tells the daemon that the harness session id is open (true) or ended (false). While a session is open,
 	// the daemon does not stop idle (HUB1.11).
 	Session func(id string, open bool)
@@ -39,21 +44,25 @@ type Host struct {
 // PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
 const PartWait = 1500 * time.Millisecond
 
-// RefusalsFile holds the errors the daemon runs on with, as a JSON list of refusals, in the runtime folder.
-const RefusalsFile = "refusals.json"
+// MachineFindings is the value of the daemon's machine findings in each workspace (HUB1.9): a member of the
+// family findings/*, so every reader of findings counts it. The hub writes it through its own port, hubPort.
+const MachineFindings = "findings/hub"
 
-// partHost is the daemon's side of Host: a bus per workspace, made on first use, and the kept refusals.
+// hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
+const hubPort = "hub"
+
+// partHost is the daemon's side of Host: a bus per workspace, made on first use, and the machine findings.
 type partHost struct {
-	write    func(name string, b []byte) error // writes a private file of the runtime folder
 	s        *server.Server
 	a        *auth
-	register func(ask []byte) []byte // the daemon's answer on hub.register
+	register func(ask []byte) []byte       // the daemon's answer on hub.register
+	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
 	once     sync.Once
 	c        Contracts
 	cerr     error
 	mu       sync.Mutex
 	buses    map[string]*Bus
-	refusals []*msg.Refusal
+	machine  findings
 	starts   starts
 	sessions sessions
 }
@@ -83,14 +92,12 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if b, ok := p.buses[ws]; ok {
 		return keptBus{b}, true
 	}
-	nc, err := nats.Connect(p.s.ClientURL(), nats.UserInfo(hubUser+accountOf(ws), p.a.admin), nats.Name(hubUser),
-		nats.InProcessServer(p.s))
-	if err != nil {
-		return nil, false
+	open := p.open
+	if open == nil {
+		open = p.dial
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait})
+	b, err := open(ws)
 	if err != nil {
-		nc.Close()
 		return nil, false
 	}
 	p.buses[ws] = b
@@ -98,14 +105,102 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	return keptBus{b}, true
 }
 
-// refuse keeps r and writes the list to RefusalsFile.
-func (p *partHost) refuse(r *msg.Refusal) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.refusals = append(p.refusals, r)
-	b, _ := json.MarshalIndent(p.refusals, "", "  ")
-	_ = p.write(RefusalsFile, b)
+// dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
+func (p *partHost) dial(ws string) (*Bus, error) {
+	nc, err := nats.Connect(p.s.ClientURL(), nats.UserInfo(hubUser+accountOf(ws), p.a.admin), nats.Name(hubUser),
+		nats.InProcessServer(p.s))
+	if err != nil {
+		return nil, err
+	}
+	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait})
+	if err != nil {
+		nc.Close()
+		return nil, err
+	}
+	return b, nil
 }
+
+// opens opens the workspace of a client's register (HUB1.9 F4): ask names the workspace and its top folder, and
+// reply gives its token. A workspace then opens with no hook, so its starters run and its machine findings are
+// written also while the port of the local door is taken. Only a top folder whose workspace is the one asked
+// opens; workspace opens each workspace once.
+func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
+	var a struct {
+		Workspace string `json:"workspace"`
+		Top       string `json:"top"`
+	}
+	var r msg.Reply
+	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
+		return
+	}
+	if a.Top == "" || Workspace(a.Top) != a.Workspace {
+		return
+	}
+	_, _ = workspace(a.Top)
+}
+
+// findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.
+type findings struct {
+	mu   sync.Mutex
+	list map[string]msg.Finding
+}
+
+// starter writes the findings into each workspace bus that opens: the daemon gives it to starts first.
+func (m *findings) starter(_ string, h sio.Hub) func() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.write(h)
+	return nil
+}
+
+// set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
+func (m *findings) set(f msg.Finding, hubs []sio.Hub) {
+	m.change(func(l map[string]msg.Finding) { l[f.ID] = f }, hubs)
+}
+
+// clear removes the finding id and writes the list into each of hubs.
+func (m *findings) clear(id string, hubs []sio.Hub) {
+	m.change(func(l map[string]msg.Finding) { delete(l, id) }, hubs)
+}
+
+func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.list == nil {
+		m.list = map[string]msg.Finding{}
+	}
+	fn(m.list)
+	for _, h := range hubs {
+		m.write(h)
+	}
+}
+
+// write makes the list, sorted by ID, the value MachineFindings of h; an empty list says the machine has none. A
+// failed write leaves the old value: the next change writes again.
+func (m *findings) write(h sio.Hub) {
+	port, err := h.Port(hubPort)
+	if err != nil {
+		return
+	}
+	ids := make([]string, 0, len(m.list))
+	for id := range m.list {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	ms := make([]msg.Message, 0, len(ids))
+	for _, id := range ids {
+		f := m.list[id]
+		f.Type, f.V = "finding", msg.Version("finding")
+		ms = append(ms, &f)
+	}
+	_ = port.Write(MachineFindings, ms...)
+}
+
+// finding keeps f as a machine finding and writes it into every open workspace.
+func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
+
+// clear removes the machine finding id from every open workspace.
+func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
 
 // close stops the starts and closes the buses of the parts.
 func (p *partHost) close() {
@@ -156,6 +251,18 @@ func (s *starts) opened(top string, h sio.Hub) {
 	for _, fn := range s.fns {
 		s.stops = append(s.stops, fn(top, h))
 	}
+}
+
+// hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
+// findings from its starter.
+func (s *starts) hubs() []sio.Hub {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]sio.Hub, 0, len(s.opens))
+	for _, o := range s.opens {
+		out = append(out, o.h)
+	}
+	return out
 }
 
 // stop runs the stop of every start, the last first.

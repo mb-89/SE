@@ -15,6 +15,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -52,8 +53,20 @@ func localDoor(env map[string]string) hub.Part {
 			mu.Unlock()
 			return p, true
 		}}
-		return localdoor.OpenReal(env, map[string]localdoor.Route{"hook": b.Route}, h.Touch, h.Refuse)
+		return localdoor.OpenReal(env, map[string]localdoor.Route{"hook": b.Route}, h.Touch,
+			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	}
+}
+
+// machineFinding gives the critical machine finding of the door's refusal r (HUB1.9 F7): a taken port or a broken
+// hook.json. The person sees it in the C count and in se status C, with its remedy (ER1).
+func machineFinding(r *msg.Refusal) msg.Finding {
+	link := r.Link
+	if link == "" {
+		link = "se help " + r.ID
+	}
+	return msg.Finding{ID: r.ID, Rule: r.ID, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
+		Remedy: r.Remedy, Link: link}
 }
 
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route
