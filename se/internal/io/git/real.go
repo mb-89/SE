@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -470,4 +472,66 @@ func (r *Real) Unpushed(base, branch string) ([]string, error) {
 		}
 	}
 	return ids, err
+}
+
+// RemoteTags: see sio.VersionControl. An annotated tag is listed twice, the second time peeled (<tag>^{}): the
+// peeled line names the commit and wins.
+func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
+	out, err := r.git("", "ls-remote", "--tags", "--", url)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[string]string{}
+	peeled := map[string]bool{}
+	for _, l := range lines(out) {
+		id, ref, ok := strings.Cut(l, "\t")
+		name, isTag := strings.CutPrefix(ref, "refs/tags/")
+		if !ok || !isTag {
+			continue
+		}
+		if n, p := strings.CutSuffix(name, "^{}"); p {
+			ids[n], peeled[n] = id, true
+		} else if !peeled[name] {
+			ids[name] = id
+		}
+	}
+	tags := []sio.Tag{}
+	for _, n := range slices.Sorted(maps.Keys(ids)) {
+		tags = append(tags, sio.Tag{Name: n, ID: ids[n]})
+	}
+	return tags, nil
+}
+
+// ShowRemote: see sio.VersionControl. It fetches the one commit into a bare repository in the temp folder, reads
+// the file there, and removes it: this repository gets no object, no ref and no shallow mark.
+func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
+	if !filepath.IsAbs(url) && !strings.Contains(url, ":") { // a relative path is a path from this repository
+		url = filepath.Join(r.Dir, url)
+	}
+	tmp, err := os.MkdirTemp("", "se-show-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	t := &Real{Dir: tmp, Env: r.Env}
+	if _, err := t.git("", "init", "-q", "--bare"); err != nil {
+		return nil, err
+	}
+	if _, err := t.git("", "fetch", "-q", "--depth", "1", "--no-tags", "--", url, "refs/tags/"+tag); err != nil {
+		return nil, err
+	}
+	out, err := t.git("", "cat-file", "blob", "FETCH_HEAD:"+path.Clean(p))
+	if err != nil {
+		return nil, sio.ErrNotFound
+	}
+	return []byte(out), nil
+}
+
+// Tracked: see sio.VersionControl.
+func (r *Real) Tracked(p string) (bool, error) {
+	out, err := r.git("", "ls-files", "--", p)
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
 }
