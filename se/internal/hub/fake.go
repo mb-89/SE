@@ -3,6 +3,7 @@ package hub
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -103,7 +104,7 @@ func (f *Fake) Spawn() error {
 	defer f.mu.Unlock()
 	f.spawns++
 	h := &fakeHub{url: fmt.Sprintf("fake://hub/%d", f.spawns), admin: newToken(), alive: true,
-		book: loadBook(f.disk), subs: map[string][]*fakeSub{}}
+		book: loadBook(f.disk), subs: map[string][]*fakeSub{}, claims: newTally()}
 	h.subs[adminAccount+" "+registerSubject] = []*fakeSub{{fn: func(ask []byte) []byte {
 		reply, changed := h.book.register(ask, newToken)
 		if changed {
@@ -161,6 +162,7 @@ type fakeHub struct {
 	book    book
 	subs    map[string][]*fakeSub // account and subject -> subscriptions
 	buckets memBuckets            // account and bucket name -> bucket
+	claims  *tally                // the claims of every account (HUB1.7)
 }
 
 type fakeSub struct {
@@ -228,6 +230,15 @@ func (c *fakeConn) Request(subject string, data []byte, _ time.Duration) ([]byte
 	if err != nil {
 		return nil, err
 	}
+	if isClaim(subject) && c.account != adminAccount { // the hub answers the claims, with the connection as holder
+		reply, changed := c.hub.claims.answer(subject, data, c.holder())
+		if changed != nil {
+			var a countAnswer
+			_ = json.Unmarshal(changed, &a)
+			c.hub.everyAccount(CountSubject(a.Resource), changed)
+		}
+		return reply, nil
+	}
 	for _, s := range subs {
 		if r := s.fn(append([]byte(nil), data...)); r != nil {
 			return r, nil
@@ -241,8 +252,32 @@ func (c *fakeConn) Flush() error {
 	return err
 }
 
-// Close ends the connection and removes its subscriptions, as the real hub does.
+// holder names the connection as a holder of claims: its account and its identity.
+func (c *fakeConn) holder() string { return fmt.Sprintf("%s.%p", c.account, c) }
+
+// everyAccount gives data to the subscribers of subject in every account, as the hub's exported count stream does.
+func (h *fakeHub) everyAccount(subject string, data []byte) {
+	h.mu.Lock()
+	var subs []*fakeSub
+	for key, l := range h.subs {
+		if strings.HasSuffix(key, " "+subject) {
+			subs = append(subs, l...)
+		}
+	}
+	h.mu.Unlock()
+	for _, s := range subs {
+		s.fn(append([]byte(nil), data...))
+	}
+}
+
+// Close ends the connection and removes its subscriptions, as the real hub does. The hub drops its claims, as on
+// the server's disconnect event.
 func (c *fakeConn) Close() {
+	defer func() {
+		for subject, data := range c.hub.claims.drop(c.holder()) {
+			c.hub.everyAccount(subject, data)
+		}
+	}()
 	c.hub.mu.Lock()
 	defer c.hub.mu.Unlock()
 	c.closed = true
