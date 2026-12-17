@@ -199,13 +199,13 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(w.Instances()); got != 16 {
-		t.Errorf("%d instances, want 16", got)
+	if got := len(w.Instances()); got != 17 {
+		t.Errorf("%d instances, want 17", got)
 	}
 	for n := range names {
 		if msg.IsFamily(n) {
-			if got := w.Members(n); len(got) != 4 {
-				t.Errorf("the family %s has the members %v, want 4", n, got)
+			if got := w.Members(n); len(got) != 5 {
+				t.Errorf("the family %s has the members %v, want 5 (the hub's, HUB1.9)", n, got)
 			}
 			continue
 		}

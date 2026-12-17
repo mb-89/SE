@@ -522,6 +522,19 @@ package msg
 	}
 }
 
+#values: "findings/hub": {
+	type:      "finding"
+	many:      "set"
+	key:       "id"
+	holds:     "the findings of the machine that the hub daemon runs on with, such as a taken port of the local door (HUB1.9)"
+	invariant: #Findings
+	default:   #Unknown
+	examples: "the port of the local door is taken": {
+		outside: "local-door": {port: 27190, taken: true}
+		then: "hub.port.taken": #Q5Finding & {rule: "hub.port.taken", severity: "critical", remedy: "RUNME setup install --new-port"}
+	}
+}
+
 #values: "trace/current": {
 	type:      "trace"
 	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"
