@@ -61,7 +61,7 @@ The tests ran first against a stub: `cli.Input.Parse` called `ParseCorrected`, a
 After the code was in, I2 failed for a reason in the words: the causes said "standard input", and the test looks for
 `stdin`. The causes now say "standard input (stdin)".
 
-## Output
+## Design output
 
 **Built.**
 

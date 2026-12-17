@@ -3,12 +3,6 @@
 template: manifest/1
 element: shell
 commands:
-  - name: tool undo
-    purpose: undo the last operation, locally
-    help: Goes one step back through jj's operation log beside Git. Nothing is pushed, and the undo is logged.
-    places:
-      shell: undoes the last operation in this working tree
-    needs: [jj]
   - name: tool call-listener start
     purpose: let the agent follow a video call
     help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
@@ -23,4 +17,4 @@ help:
   - topic: side tool
     kind: term
     text: A side tool runs from any folder, with or without an SE session, outside the hub. se tool runs it.
-    see: [tool undo, tool call-listener start]
+    see: [tool call-listener start]

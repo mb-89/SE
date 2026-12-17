@@ -81,26 +81,32 @@ func TestStartupNamesSEAndDocs(t *testing.T) {
 	identified(t, "startup in a cloud session", code, out, errs)
 }
 
-// T2: clear and resume identify as startup does.
+// T2: clear and resume identify as startup does; a resume adds the restated state after it (AB4.3).
 func TestClearAndResumeIdentify(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	_, first, _ := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
+	code, out, errs := Run(startEvent("startup"), idEnv("remote"), h.Hub(), idFiles(t, false))
+	first := identified(t, "startup", code, out, errs)
 	for _, src := range []string{"clear", "resume"} {
 		code, out, errs := Run(startEvent(src), idEnv("remote"), h.Hub(), idFiles(t, false))
-		identified(t, src, code, out, errs)
-		if out != first {
-			t.Errorf("%s: answer %q; want the answer of startup %q", src, out, first)
+		a := identified(t, src, code, out, errs)
+		want := first.Spec.Context
+		if src == "resume" {
+			want += "\n[SE] state after resume: not known; remedy: run se once in the project to start SE's elements"
+		}
+		if a.Notice != first.Notice || a.Spec.Context != want {
+			t.Errorf("%s: answer %+v; want the answer of startup %+v (and the restate after a resume)", src, a, first)
 		}
 	}
 }
 
-// T3: a SessionStart after a compaction adds no identity, on either path.
+// T3: a SessionStart after a compaction adds no identity, on either path; only the restated state (AB4.3).
 func TestCompactIsSilent(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	for _, entry := range []string{"remote", "cli"} {
 		code, out, errs := Run(startEvent("compact"), idEnv(entry), h.Hub(), idFiles(t, false))
-		if code != 0 || out != "" || errs != "" {
-			t.Errorf("compact (%s): exit %d, stdout %q, stderr %q; want exit 0 and no output", entry, code, out, errs)
+		if code != 0 || errs != "" || !strings.HasPrefix(out, "[SE] state after compaction") ||
+			strings.Contains(out, "/se:help") || strings.Contains(out, idReadme) {
+			t.Errorf("compact (%s): exit %d, stdout %q, stderr %q; want exit 0 and the restate only", entry, code, out, errs)
 		}
 	}
 }
@@ -119,8 +125,12 @@ func TestIdentifyWithNoHub(t *testing.T) {
 func TestBarShowsNothingAdded(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	for _, src := range []string{"startup", "clear", "resume"} {
-		if code, out, errs := Run(startEvent(src), idEnv("cli"), h.Hub(), idFiles(t, true)); code != 0 || out != "" || errs != "" {
-			t.Errorf("%s with SE's bar: exit %d, stdout %q, stderr %q; want exit 0 and no output", src, code, out, errs)
+		want := ""
+		if src == "resume" { // the restated state only (AB4.3)
+			want = "[SE] state after resume: not known; remedy: run se once in the project to start SE's elements"
+		}
+		if code, out, errs := Run(startEvent(src), idEnv("cli"), h.Hub(), idFiles(t, true)); code != 0 || out != want || errs != "" {
+			t.Errorf("%s with SE's bar: exit %d, stdout %q, stderr %q; want exit 0 and %q", src, code, out, errs, want)
 		}
 	}
 	code, out, errs := Run(startEvent("startup"), idEnv("cli"), failing{}, idFiles(t, true))

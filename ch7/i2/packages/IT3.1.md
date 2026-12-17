@@ -21,7 +21,7 @@ For the person:
 - This changes the record DEC-U5: the language is Bases; quackitect's filter becomes the short form of the box.
 - Left out: running a filter over the items (IT3.2), and the meaning of `se.` fields (IT3.2).
 
-## Output
+## Design output
 
 Done. Built as the design input says, with one addition (a fuzz test) and one fix it found.
 

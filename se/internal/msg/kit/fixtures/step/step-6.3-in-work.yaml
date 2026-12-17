@@ -1,9 +1,8 @@
-# steps/resolved, example "step 6.3 in work".
+# steps/resolved, example "step 6.3 in work": its definition; the Work queue owns its state (WQ1.1).
 type: step
 v: 1
 id: "6.3"
 kind: step
-state: in work
 guidance: [Write the contracts between elements., Run the contract check.]
 tools: [se check contracts]
 parameters:

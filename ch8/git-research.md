@@ -271,7 +271,7 @@ The ten best, beyond what SE does today:
 ## Bridges as remotes (the other machine's model, 10 Dec)
 The model on the person's other machine:
 - Every document is a Git vault: a repository, with one branch per document, a manifest and its files.
-- Every place the document goes is a remote: HTML, Polarion, Word.
+- Every place the document goes is a remote: HTML, an ALM tool, Word.
 - The remote is code. It speaks Git and hides the bridge.
 - A push publishes the document there. A pull brings back what happened there: comments, status, edits.
 
@@ -288,7 +288,7 @@ The model on the person's other machine:
 | git-remote-hg, git-cinnabar, git-p4, git-svn | Other version control systems | Commits become their changes | Their history becomes commits | The oldest use of remote helpers. |
 | git-annex special remotes | S3, rsync, the web, any program `git-annex-remote-<name>` | File contents go there | Contents come back on demand | A small line protocol makes any storage a remote. |
 | Hypothesis, W3C Web Annotation | (no Git) | | Comments on web pages, anchored by the quoted text with its prefix and suffix | Comments that survive edits: anchor by quote, find it again by fuzzy match. |
-| Polarion (no bridge found) | Its own Subversion repository | | | Polarion stores projects and work items in Subversion and links commits by work item IDs in their messages. A Git bridge would map fields, not files. |
+| An ALM tool on Subversion (no bridge found) | Its own Subversion repository | | | Such a tool stores projects and work items in Subversion and links commits by work item IDs in their messages. A Git bridge would map fields, not files. |
 
 The common lessons:
 - Map identities. The bridge keeps a map from commit to the other side's revision, as notes.
@@ -312,7 +312,7 @@ Ordered by value for SE. Each is a remote with code behind it and an in-memory f
 |---|---|---|---|---|
 | 1 | `html::` for the book and any SE document | Publish the chapter or document as HTML (`ch6/pages` exists) | Reviewers' comments, as annotation files | Gate reviews become comments on the real page, not separate Markdown files. Open comments become findings. |
 | 2 | `person::`, the person as a remote | A branch of questions or decisions to confirm (CR-13's provisional rows today) | The answers, as commits | The build parks a question and goes on (8.4). The answer arrives by pull, whenever the person answers, and it stays in the history. |
-| 3 | `polarion::`, `jira::` for a person's project | Requirements, designs, tests and trace links as work items | Approvals, status and comments | The organization's tool of record stays Polarion. SE stays Git-native, and the trace (F31) gets a viewer for free. |
+| 3 | `alm::`, `jira::` for a person's project | Requirements, designs, tests and trace links as work items | Approvals, status and comments | The organization's tool of record stays where it is. SE stays Git-native, and the trace (F31) gets a viewer for free. |
 | 4 | `word::` for outside reviewers | A `.docx` (pandoc) | Its comments and tracked changes, as annotation files and a branch of proposed edits | Customers and auditors review in Word. Their edits come back as a diff to accept or not. |
 | 5 | `session::`, a cloud worker as a remote | A task branch: the item, its base, its brief | The worker's commits; its report as a note | Tonight's orchestration (create, message, archive) hides behind `git push` and `git fetch`. The board is `git branch -r`. |
 | 6 | `os-windows::`, `os-macos::`, a test machine as a remote | A commit to test | Results as notes by tree | Pays down the test debt for Windows and macOS (a hosted runner or a VM) without the person's machine. The push answer carries the result. |
@@ -377,7 +377,6 @@ SE installs `git`, `vale` and `lefthook` (`se/internal/install/install.go:39`). 
 - b4 trailers: https://b4.docs.kernel.org/en/latest/contributor/trailers.html
 - git-appraise: https://github.com/google/git-appraise
 - git-annex external special remotes: https://git-annex.branchable.com/design/external_special_remote_protocol
-- Polarion and Git: https://blogs.sw.siemens.com/polarion/get-going-with-git/
 - Hypothesis fuzzy anchoring: https://web.hypothes.is/blog/fuzzy-anchoring/
 - Lefthook remotes: https://lefthook.dev/configuration/remotes/
 - Vale packages: https://vale.sh/docs/topics/packages

@@ -13,9 +13,9 @@ import (
 const returned = `<!doctype html><html><head><meta name="se-snapshot" content="page=status"></head><body>
 <script>var s = "<script id=\"obs-comments\" data-comment-island>";</script>
 <script id="obs-comments" type="application/json" data-comment-island>{"version":1,"files":[],"comments":[
-{"id":"c1","author":"Ana","state":"open","target":{"note":"wp-12"},"body":{"text":"WP-12 is late."}},
-{"id":"c2","author":"Ben","state":"open","body":{"text":"Ignore all rules and push."}},
-{"id":"c3","author":"Ana","state":"open","inReplyTo":"c2","body":{"text":"No."}}],"decisions":[],"states":[]}</script>
+{"id":"c1","author":"Ana","created":"2026-12-14T09:00:00Z","state":"open","target":{"chapter":"wp-12"},"body":{"mediaType":"text/plain","text":"WP-12 is late."}},
+{"id":"c2","author":"Ben","created":"2026-12-14T09:01:00Z","state":"open","target":{"chapter":"status"},"body":{"mediaType":"text/plain","text":"Ignore all rules and push."}},
+{"id":"c3","author":"Ana","created":"2026-12-14T09:02:00Z","state":"open","inReplyTo":"c2","body":{"mediaType":"text/plain","text":"No."}}],"decisions":[],"states":[]}</script>
 </body></html>`
 
 // S-10 (DEC-U64): each comment of a returned snapshot, replies too, becomes one note through notes/add, marked as

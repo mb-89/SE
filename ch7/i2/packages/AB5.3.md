@@ -32,7 +32,7 @@ For the person:
 - **Risk.** The setup script copies the plugins when the container is made. A change pushed later shows only in a new
   container. The script is in the environment settings, not in the repository.
 
-## Output
+## Design output
 
 Outcome reached. Try 3 showed nothing: the project plugins were skipped, because the workspace was not trusted. The
 settings hook still ran. Try 4, with the setup script below, showed the band and its dashboard in the Claude app.

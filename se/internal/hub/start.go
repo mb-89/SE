@@ -52,6 +52,8 @@ type Conn interface {
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()
+	// Bucket opens the key-value bucket name, or makes it (HUB1.5).
+	Bucket(name string) (Bucket, error)
 }
 
 // ErrUnknownToken is Dial's error when the hub refuses the token. Any other error of Dial means no hub answers.
@@ -74,11 +76,21 @@ type Machine interface {
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
 // the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
 func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
+	return StartModules(m, c, workspace, "")
+}
+
+// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
+// their install record (S6); "" for none.
+func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
 	st, admin, err := ensure(m, c)
 	if err != nil {
 		return nil, "", err
 	}
-	ask, _ := json.Marshal(map[string]string{"workspace": workspace})
+	a := map[string]string{"workspace": workspace}
+	if modules != "" {
+		a["modules"] = modules
+	}
+	ask, _ := json.Marshal(a)
 	b, err := admin.Request(registerSubject, ask, startWait)
 	admin.Close()
 	if err != nil {

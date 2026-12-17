@@ -164,7 +164,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - B1 File keyed by session (0 points): scored 0 against 6 for the choice
   - B3 Rebuilt from the transcript (-2 points): Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
-- **Binds:** SE re-states the session's non-default state after every compaction or resume; it must know when one happened.
+- **Binds:** SE re-states the session's state after every compaction or resume: the package, the step, what waits for the person and the open critical and error findings, at most four lines. It never lists settings values (the person, at AB4.3's bless). It must know when a compaction or resume happened.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
 
@@ -665,10 +665,11 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U5 One filter language (from the 6.1 walk)
 
-- **Change:** Every list in the shell, the session and the pages takes quackitect's filter: words, `name: value`,
-  `and`, `or`, `not`, brackets, KQL wildcards and Lucene `/regular expressions/`.
+- **Change:** Every list in the shell, the session and the pages takes one filter language: Obsidian Bases. The box
+  also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
+  and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
-  downstream: CR-4`. Delta reviews at each gate are parked.
+  se.downstreamOf: CR-4` (IT3.2, as blessed). Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
 
 ### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
@@ -1310,7 +1311,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   Like every dependency is a design element that should be modeled, and if nothing uses it, it should go."
 - **Applies to:** DEP1 (its proposed hygiene card becomes this check), CK1 (checks), MF1.1 (manifests).
 
-### DEC-U58 Undo stays on probation; SE counts its use
+### DEC-U58 Undo stays on probation; SE counts its use (replaced by DEC-U83)
 
 - **Change:** Undo stays in SE, on probation.
   - SE counts each use of undo, per session and per agent, in the Log.
@@ -1572,3 +1573,124 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   dependencies it has, or the more deviations or open points, we should know." Findings that change a later
   package matter most; a finding with no effect is not important.
 - **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
+
+### DEC-U77 The cockpit is the downloadable file, and its views live in it
+
+- **Change:** SE's cockpit is the one HTML file of DEC-U43 (`tools/cockpit/cockpit.html`), which the person downloads
+  and opens. It reads GitHub live (issues, and repository files where a view needs them), so SE need not run. In the
+  terms of DEC-U54 it is the cockpit's snapshot: it holds no data.
+  - The cockpit views of the plan (frame, plan, progress, process, trace, settings) are views in this file, not pages
+    that SE serves. Each view stays its own package with the person as reviewer.
+  - The queue view is the file's queues (CP1). WQ6 goes.
+  - A filter in the file runs in the browser: the one filter language (DEC-U5) as WebAssembly or as a port.
+- **Why:** The person: "The thing that I downloaded, that's how we're going to do the cockpit. I want to have it like
+  that in the future, downloadable HTML."
+- **Applies to:** CP1, PG5 to PG10, WQ6 (dropped), DEC-U43, DEC-U54 (the cockpit's snapshot is this file).
+
+### DEC-U78 Templates load like the style: one generic set, overlaid
+
+- **Change:** SE's generic templates live in the repository se-templates, as the generic style lives in
+  obs-html-style-generic. Every project loads them. A project or another repository adds templates, and a later set
+  overlays an earlier one by name; the project's own set comes last.
+  - One mechanism loads every template, SE's own included. No element has a path of its own for "built-in"
+    templates.
+  - se-templates is a component (ST1.6). The templates now embedded in `se/process/templates/` move there.
+- **Why:** The person: "We only use one mechanism for everything. Templates are the same as style. We have a generic
+  set of templates that we always load, and others can load others. They overlay."
+- **Applies to:** PS2.1, PS2.6 to PS2.9, EX1.3, ST1.6, se-templates.
+
+### DEC-U79 A page design input comes with a clickable HTML mockup
+
+- **Change:** The design input of every package of kind page comes with a mockup: one HTML file on obs-html that the
+  person clicks through and comments on. It shows each state of the page with made-up data. The mockup is
+  `ch7/i2/packages/<ID>.mockup.html`, linked first under "For the person".
+- **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
+  lot of time on those." Human review uses HTML.
+- **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).
+
+### DEC-U80 The two parts are called design input and design output
+
+- **Change:** The two parts of a package file are the design input and the design output, everywhere a person reads
+  them. The output part starts at the heading `## Design output`, not `## Output`. The cockpit, the brief, the
+  templates and every package file use these words. The labels `se:wait-input` and `se:wait-output` stay.
+- **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
+- **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
+  kept (DEC-U66).
+
+### DEC-U81 Every error has an ID, a description and a remedy
+
+- **Change:** No error is generic. Every error SE or one of its tools gives has an ID, a description and, where
+  possible, a remedy. The ID is a fixed text that a search of the code finds. The Q5 refusal shape (cause,
+  expectation, remedy) gains this ID. A tool checks what it needs early and fails at once with such an error; an
+  unsupported operating system is one example.
+- **Why:** The person, at TL1.2's send-back: "on failure, tools should throw understandable error messages. we can
+  make that a general rule: no generic error. every error has an ID (so it can be searched in code), a description,
+  a remedy if possible."
+- **Applies to:** the #Refusal contract and every new error; TL1.2 (rework: only the early, clear error, no new
+  system declarations).
+
+### DEC-U82 Steps commit; only gates push
+
+- **Change:** A step commits its work and never pushes. Only a gate pushes.
+- **Why:** The person, at VC2.3's bless: "in general, i dont want steps to push. commit: ok push: no. gates push".
+- **Applies to:** VC2.3 and every step and tool that writes to Git.
+
+### DEC-U83 Undo is plain Git; SE does not count it
+
+- **Change:** SE has no undo tool. An agent takes back a local step with plain Git, as its guidance says. SE does
+  not count the use of undo.
+  - It replaces DEC-U58: no probation, no count and no sunset review. jj still goes.
+- **Why:** The person, at UN1's bless: "ok drop it: A. also: we dont need to log undos." The tool would only wrap
+  two Git commands. With no tool, nothing is on probation, so a count has no use.
+- **Applies to:** UN1 and the agent guidance of version control.
+
+### DEC-U84 The hook is a bridgehead; the daemon holds every rule
+
+- **Change:** The hook that the harness calls is a bridgehead. It holds no rule and no contract.
+  - It sends each event as it comes to the daemon, and does what the answer says.
+  - When the daemon does not answer, the hook does nothing and the call passes.
+  - The daemon answers "pass" by default. Only an event type that a filter catches goes to an element.
+  - The daemon builds and checks the typed messages, with CUE compiled once at its start.
+- **Why:** The person, at MSG1.4's cost report: "the code in the hooks is really just a bridgehead. And the content
+  of the bridgehead is always on the other side of the bridge." An earlier version had this as "level zero": one
+  forwarder for every event, and no rule in it. A hook that compiles the contracts at each call costs about 125 ms.
+- **Applies to:** AB1.2 (the hook client), MSG1.4 and every harness adapter. A spike checks HTTP hooks as the bridgehead.
+
+### DEC-U85 Claims count users; unique IDs come from an ID service
+
+- **Change:** A claim on the hub is a usage counter only (DEC-U46): a resource is free at zero claims, and a claim
+  dies with its claimer. A claim is never a lock.
+  - Nothing needs a general lock today. A lock gets its own mechanism when a need comes.
+  - Record numbers stop being claims. Every unique ID comes from an ID service (VC2.5).
+  - The ID service takes a prefix from a fixed list (for example requirement, design input, risk). A new prefix
+    needs a description. It gives one ID or several, atomic, also with no central service.
+  - A number that counts up needs a central service that is not always there, so the ID is likely a short hash
+    after the prefix. VC2.5's design input settles the form.
+- **Why:** The person, at HUB1.7: "this should just be a usage counter"; "One is the usage counter, the other is a
+  lock. ... let's design it once we have a need." And: "whenever you need a unique ID, or maybe even a number of
+  unique IDs, you call a service for that. You give it a prefix."
+- **Applies to:** HUB1.7, VC2.4 and VC2.5.
+
+### DEC-U86 SE listens on a local TCP port for the hooks
+
+- **Change:** The daemon opens one TCP port on the loopback address. The harness hooks reach the bridgehead
+  (DEC-U84) through it.
+  - Only the loopback address. A process on another machine cannot connect.
+  - Claude Code calls the port with its HTTP hooks. A thin forwarder does it for events and harnesses with no HTTP
+    hook (SessionStart, Copilot).
+  - When nothing listens, the hook passes the call.
+- **Why:** The person, at SP13: "Allow local TCP port". SP13 measured 0.72 ms per call for an HTTP hook, 4.89 ms for a
+  thin forwarder, and 16.42 ms for the se-hook of today. The hub block said "no TCP listener" before.
+- **Applies to:** AB1.5 and the hub. AB1.5's design input settles the port number and a second SE on one machine.
+
+### DEC-U87 Say process model, index and private state; never "KV"
+
+- **Change:** SE's texts do not use the word "KV". Many things are key and value pairs, so the word tells nothing.
+  - **Process model:** the shared named values on the hub, with standard names (for example `findings/checks`).
+  - **Index:** the map of the files on disk (IT1).
+  - **Private state:** what one module keeps for itself and nobody else reads.
+  - The tool name (a NATS JetStream bucket) is a detail of the build. It stays in code, not in cards or summaries.
+- **Why:** The person, at IT1.6: "please stop using KV as a word. its not clear, and a lot of thinks are key value
+  pairs. use: index, process model. private state of modules can be called private state."
+- **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
+  are renamed.

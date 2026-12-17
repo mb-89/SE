@@ -157,7 +157,7 @@ The tests ran against stubs: `Typed`, `Prompt` and `Sender` gave no answer, `Sen
 
 Y7 uses SP7's t11 input, not t10: t10's log holds no `PreToolUse` of `CronCreate`, because no hook refused it there.
 
-## Output
+## Design output
 
 **Built.** Commands that need the agent go through the agent; others don't. The manifests say which, with
 `needs-agent: true`. `gofmt`, `go vet ./...` and `go test ./...` in `se/` pass.

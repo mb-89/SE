@@ -36,7 +36,7 @@ func samples() map[string]Message {
 			Fields: map[string]any{"id": "F12", "tags": []any{"a"}}, Body: "text"},
 		"state":    &State{Stamp: at, Kind: "status", Values: map[string]any{"green": 3.0}},
 		"settings": &Settings{Stamp: Stamp{At: at.At}, Key: "k", Value: "v", Origin: "project", By: "person", Why: "w", Was: 1.0},
-		"step": &Step{Stamp: at, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"},
+		"step": &Step{Stamp: at, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2",
 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: intp(0),
 			Changes: []string{"CR-1"}, Fixes: []string{"fix"}},
 		"trace": &Trace{Stamp: at, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"},

@@ -38,7 +38,7 @@ in `results/`. The suite of `se/` stays green and unchanged.
 
 No red step: the spike has no tests of its own (brief: spikes are different).
 
-## Output
+## Design output
 
 See the note. In short: the catch works on every surface tested here, with no model turn. The hook cannot tell a
 typed line from a line that a local scheduled task or a nested `claude -p` sends. A `PreToolUse` guard closes the

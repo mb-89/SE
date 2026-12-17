@@ -1,0 +1,265 @@
+package hub
+
+import (
+	"bytes"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/msg"
+)
+
+// The value suite of HUB1.5: values live in one bucket per workspace in the hub's memory. It runs on the fake
+// machine and the static router always, and on the real machine with SE_REAL=1.
+
+// openOn gives a bus of workspace ws with the contracts c on the machine x, and closes it at the end.
+func openOn(t *testing.T, x machine, ws string, c Contracts) *Bus {
+	t.Helper()
+	var b *Bus
+	var err error
+	if x.static != nil {
+		b, err = OpenStatic(x.static, x.c, ws, c, Options{})
+	} else {
+		b, err = Open(x.m, x.c, ws, c, Options{})
+	}
+	if err != nil {
+		t.Fatalf("Open %s: %v", ws, err)
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
+// bucketOf gives the value bucket of the bus b.
+func bucketOf(t *testing.T, b *Bus) Bucket {
+	t.Helper()
+	bk, err := b.conn.Bucket(BucketName(b.workspace))
+	if err != nil {
+		t.Fatalf("the bucket of %s: %v", b.workspace, err)
+	}
+	return bk
+}
+
+// otherDefaults gives the embedded contracts with another default of work/state.
+func otherDefaults(t *testing.T) Contracts {
+	t.Helper()
+	c := Embedded()
+	old := []byte(`"Q": "?"`)
+	if !bytes.Contains(c.Names, old) {
+		t.Fatalf("contracts.json has no %s in the default of work/state", old)
+	}
+	c.Names = bytes.Replace(c.Names, old, []byte(`"Q": "!"`), 1)
+	return c
+}
+
+func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
+	t.Run("a value outlives its writer", func(t *testing.T) {
+		x := newMachine(t)
+		writer := openOn(t, x, "ws-one", Embedded())
+		if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		writer.Close()
+		if err := portOf(t, writer, "work").Write("work/state", one(t, "state/se-status.yaml")); err == nil {
+			t.Error("a closed bus writes")
+		}
+		reader := openOn(t, x, "ws-one", Embedded())
+		v, err := portOf(t, reader, "agent").Read("work/state")
+		if err != nil || !v.Provided || len(v.Messages) != 1 {
+			t.Fatalf("after the writer closed: %+v %v; want the written value, provided", v, err)
+		}
+		if s := v.Messages[0].Stamped(); s.Source != "work" || s.At == "" {
+			t.Errorf("the value keeps its writer's stamp: %+v", s)
+		}
+	})
+	t.Run("a read without a writer gives the default from the bucket", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", Embedded())
+		raw, _, err := bucketOf(t, b).Get("work/state")
+		if err != nil || !bytes.HasPrefix(raw, []byte(`{"default":`)) {
+			t.Fatalf("the seed entry of work/state: %s %v", raw, err)
+		}
+	})
+	t.Run("a watch sees each write once", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", Embedded())
+		work := portOf(t, b, "work")
+		before := one(t, "state/se-status.yaml").(*msg.State)
+		before.Values["W"] = 0
+		if err := work.Write("work/state", before); err != nil {
+			t.Fatal(err)
+		}
+		var mu sync.Mutex
+		var got []float64
+		stop, err := portOf(t, b, "pages").Watch("work/state", func(v sio.Value) {
+			mu.Lock()
+			defer mu.Unlock()
+			if !v.Provided {
+				t.Errorf("a watch gave a value not provided: %+v", v)
+			}
+			w, _ := v.Messages[0].(*msg.State).Values["W"].(float64)
+			got = append(got, w)
+		})
+		if err != nil {
+			t.Fatalf("Watch: %v", err)
+		}
+		defer stop()
+		for i := 1; i <= 2; i++ {
+			s := one(t, "state/se-status.yaml").(*msg.State)
+			s.Values["W"] = i
+			if err := work.Write("work/state", s); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := waitFor(func() bool { mu.Lock(); defer mu.Unlock(); return len(got) >= 2 }); err != nil {
+			t.Fatalf("the watcher got %v, want [1 2]", got)
+		}
+		openOn(t, x, "ws-one", Embedded()) // a second open seeds nothing
+		time.Sleep(20 * time.Millisecond)  // a third delivery would come now on the real hub
+		mu.Lock()
+		defer mu.Unlock()
+		if !slices.Equal(got, []float64{1, 2}) {
+			t.Errorf("the watcher got %v, want [1 2]: each write once, in order, none before the watch", got)
+		}
+	})
+	t.Run("the bus seeds the bucket once", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", Embedded())
+		bk := bucketOf(t, b)
+		keys, err := bk.Keys()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := append(slices.Sorted(func(yield func(string) bool) {
+			for n := range b.defaults {
+				if !yield(n) {
+					return
+				}
+			}
+		}), seedKey)
+		slices.Sort(want)
+		slices.Sort(keys)
+		if !slices.Equal(keys, want) {
+			t.Fatalf("the bucket's keys: %v; want one per value and %s: %v", keys, seedKey, want)
+		}
+		_, rev, _ := bk.Get("work/state")
+		_, seedRev, _ := bk.Get(seedKey)
+		openOn(t, x, "ws-one", Embedded())
+		_, rev2, _ := bk.Get("work/state")
+		_, seedRev2, _ := bk.Get(seedKey)
+		if rev2 != rev || seedRev2 != seedRev {
+			t.Errorf("a second open wrote again: work/state %d -> %d, %s %d -> %d", rev, rev2, seedKey, seedRev, seedRev2)
+		}
+	})
+	t.Run("a changed contract resets the values", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", Embedded())
+		if err := portOf(t, b, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bucketOf(t, b).Put("old-name", []byte(`[]`)); err != nil {
+			t.Fatal(err)
+		}
+		newer := openOn(t, x, "ws-one", otherDefaults(t))
+		v, err := portOf(t, newer, "agent").Read("work/state")
+		if err != nil || v.Provided || len(v.Messages) != 1 || v.Messages[0].(*msg.State).Values["Q"] != "!" {
+			t.Fatalf("work/state after a contract change: %+v %v; want the new default, not provided", v, err)
+		}
+		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, ErrNoKey) {
+			t.Errorf("a key that is no standard name stays after the reset: %v", err)
+		}
+	})
+	t.Run("workspaces keep their own values", func(t *testing.T) {
+		x := newMachine(t)
+		one_ := openOn(t, x, "ws-one", Embedded())
+		two := openOn(t, x, "ws-two", Embedded())
+		if err := portOf(t, one_, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+			t.Fatal(err)
+		}
+		if v, err := portOf(t, two, "agent").Read("work/state"); err != nil || v.Provided {
+			t.Errorf("ws-two reads the value of ws-one: %+v %v", v, err)
+		}
+	})
+}
+
+// A stopped hub starts at the defaults (DEC-U73): on the fake and the real machine, which have a hub to stop.
+func restartSuite(t *testing.T, newMachine func(t *testing.T) machine, dir func(x machine) string) {
+	t.Run("a stopped hub starts at the defaults", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", Embedded())
+		s := one(t, "state/se-status.yaml").(*msg.State)
+		s.Values["mark"] = "kept-only-in-memory-41"
+		if err := portOf(t, b, "work").Write("work/state", s); err != nil {
+			t.Fatal(err)
+		}
+		x.kill()
+		b.Close()
+		if err := waitFor(func() bool {
+			_, err := x.m.Dial(standingURL(x.m), "x")
+			return err != nil && !errors.Is(err, ErrUnknownToken)
+		}); err != nil {
+			t.Fatal("the killed hub still answers")
+		}
+		again := openOn(t, x, "ws-one", Embedded())
+		if v, err := portOf(t, again, "agent").Read("work/state"); err != nil || v.Provided {
+			t.Errorf("after a hub restart: %+v %v; want the default, not provided", v, err)
+		}
+		if d := dir(x); d != "" {
+			_ = filepath.WalkDir(d, func(p string, e fs.DirEntry, err error) error {
+				if err == nil && !e.IsDir() {
+					if b, _ := os.ReadFile(p); bytes.Contains(b, []byte("kept-only-in-memory-41")) {
+						t.Errorf("a value is on disk: %s", p)
+					}
+				}
+				return nil
+			})
+		}
+	})
+}
+
+// standingURL gives the URL of the standing file of m, or "".
+func standingURL(m Machine) string {
+	st, err := m.Standing()
+	if err != nil {
+		return ""
+	}
+	return st.URL
+}
+
+func TestValuesFake(t *testing.T) {
+	newMachine := func(t *testing.T) machine {
+		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.clock, kill: f.Kill}
+	}
+	valueSuite(t, newMachine)
+	restartSuite(t, newMachine, func(machine) string { return "" })
+}
+
+func TestValuesStatic(t *testing.T) {
+	valueSuite(t, func(t *testing.T) machine {
+		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic(clock.Real{})}
+	})
+}
+
+func TestValuesReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	valueSuite(t, func(t *testing.T) machine { return realMachine(t) })
+	restartSuite(t, func(t *testing.T) machine { return realMachine(t) },
+		func(x machine) string { return x.m.(Real).Dir })
+}
+
+// The bucket name keeps the workspace in it.
+func TestBucketName(t *testing.T) {
+	if got := BucketName("ws-one"); got != "values_ws-one" || strings.ContainsAny(got, ". /") {
+		t.Errorf("BucketName: %q", got)
+	}
+}

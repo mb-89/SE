@@ -1,14 +1,18 @@
 package hub
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
 )
@@ -21,6 +25,10 @@ type Real struct {
 	Exe  string
 	Args []string
 	Env  []string
+	// Follow makes a long-lived client (a module, the language server) follow a restarted hub to its new port: it
+	// reconnects, and each dial reads the standing file again (HUB1.7 C9). A hook and a short se call leave it off:
+	// they must fail within their wait (DEC-U84).
+	Follow bool
 	Doors
 }
 
@@ -31,11 +39,24 @@ type Doors struct {
 	Files   func(dir string, owners map[string]string) sio.Files
 	Process sio.Process
 	Clock   sio.Clock
+	// Lock takes the hub's OS lock at once or says it is held (osdoor.Real.TryLock, HUB1.4 S1).
+	Lock TryLock
+	// Procs starts the module programs (programs.Modules, HUB1.4 S17).
+	Procs Procs
+	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
+	// HUB1.7 C9).
+	Redial func(url func() (string, error)) nats.CustomDialer
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its three files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner})
+	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
+		jsFolder + "/": owner})
+}
+
+// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
+func (d Doors) read(path string) ([]byte, error) {
+	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
 }
 
 // ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
@@ -57,6 +78,11 @@ const (
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
 	owner        = "hub"
+	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
+	jsFolder = "jetstream"
+	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
+	// private to the user. Emptying the store folder removes it again.
+	jsMark = jsFolder + "/.made"
 )
 
 func (r Real) Standing() (Standing, error) {
@@ -98,18 +124,66 @@ func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 // Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
 // the standing file again (H9).
 func (r Real) Dial(url, token string) (Conn, error) {
-	nc, err := nats.Connect(url, nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second))
+	hooks := &reconnects{}
+	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
+	if r.Follow {
+		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
+			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
+			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
+	}
+	nc, err := nats.Connect(url, opts...)
 	if err != nil {
 		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
 			return nil, ErrUnknownToken
 		}
 		return nil, fmt.Errorf("dial %s: %w", url, err)
 	}
-	return natsConn{nc}, nil
+	return natsConn{nc, hooks}, nil
+}
+
+// follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
+// standing file names now, whatever address the client asks for, as a restarted hub listens on a new port (C9). The
+// dial itself is the programs door's (DEC-U63).
+func (r Real) follower() nats.CustomDialer {
+	return r.Redial(func() (string, error) {
+		st, err := r.Standing()
+		return st.URL, err
+	})
+}
+
+// reconnects are the functions a Conn runs after each reconnect.
+type reconnects struct {
+	mu  sync.Mutex
+	fns []func()
+}
+
+func (h *reconnects) add(fn func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.fns = append(h.fns, fn)
+}
+
+func (h *reconnects) run() {
+	h.mu.Lock()
+	fns := append([]func(){}, h.fns...)
+	h.mu.Unlock()
+	for _, fn := range fns {
+		go fn() // not in the client's own callback goroutine: fn sends requests
+	}
 }
 
 // natsConn is a Conn over a NATS connection.
-type natsConn struct{ nc *nats.Conn }
+type natsConn struct {
+	nc    *nats.Conn
+	hooks *reconnects
+}
+
+// onReconnect runs fn after each reconnect of a following connection.
+func (c natsConn) onReconnect(fn func()) {
+	if c.hooks != nil {
+		c.hooks.add(fn)
+	}
+}
 
 func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
 
@@ -118,6 +192,21 @@ func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = s.Unsubscribe() }, nil
+}
+
+// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+		go func() {
+			if r := fn(m.Data); r != nil && m.Reply != "" {
+				_ = m.Respond(r)
+			}
+		}()
 	})
 	if err != nil {
 		return nil, err
@@ -139,3 +228,85 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 func (c natsConn) Flush() error { return c.nc.Flush() }
 
 func (c natsConn) Close() { c.nc.Close() }
+
+// Bucket opens the key-value bucket name in the connection's account, or makes it: memory storage, one entry per
+// key (HUB1.5 V1, V3). Two callers that make it at once make the same bucket.
+func (c natsConn) Bucket(name string) (Bucket, error) {
+	js, err := jetstream.New(c.nc)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	kv, err := js.KeyValue(ctx, name)
+	if errors.Is(err, jetstream.ErrBucketNotFound) {
+		kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+			Storage: jetstream.MemoryStorage})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the value bucket %s: %w", name, err)
+	}
+	return jsBucket{kv}, nil
+}
+
+// jsBucket is a Bucket in JetStream.
+type jsBucket struct{ kv jetstream.KeyValue }
+
+// ctx gives the context of one bucket call: it waits as long as a read (wait).
+func ctx() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), wait)
+}
+
+func (b jsBucket) Get(key string) ([]byte, uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	e, err := b.kv.Get(c, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil, 0, ErrNoKey
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	return e.Value(), e.Revision(), nil
+}
+
+func (b jsBucket) Put(key string, data []byte) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	return b.kv.Put(c, key, data)
+}
+
+func (b jsBucket) Delete(key string) error {
+	c, cancel := ctx()
+	defer cancel()
+	return b.kv.Purge(c, key)
+}
+
+func (b jsBucket) Keys() ([]string, error) {
+	c, cancel := ctx()
+	defer cancel()
+	keys, err := b.kv.Keys(c)
+	if errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, nil
+	}
+	return keys, err
+}
+
+// Watch watches key with updates only (V7). Puts reach fn in order, from one goroutine; a delete or a purge does not.
+// Its context lives until stop: the ordered consumer uses it again when it resets.
+func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
+	c, cancel := context.WithCancel(context.Background())
+	w, err := b.kv.Watch(c, key, jetstream.UpdatesOnly())
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	go func() {
+		for e := range w.Updates() {
+			if e != nil && e.Operation() == jetstream.KeyValuePut {
+				fn(e.Value())
+			}
+		}
+	}()
+	return func() { _ = w.Stop(); cancel() }, nil
+}

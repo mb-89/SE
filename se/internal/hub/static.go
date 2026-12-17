@@ -5,6 +5,7 @@ package hub
 // wiring checks, the defaults, the stamps and the refusals stay the bus's code; only the transport changes.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -26,9 +27,11 @@ var errClosed = errors.New("the connection to the static router is closed")
 // Static is a router inside one process: it gives each message to the subscribers of its subject. Delivery is
 // synchronous; a request runs its responder in a goroutine and gives up after the timeout (S4).
 type Static struct {
-	mu    sync.Mutex
-	subs  map[string][]*staticSub // subject -> subscriptions, in the order they came
-	clock sio.Clock               // a request's wait for its answer (S4)
+	mu      sync.Mutex
+	subs    map[string][]*staticSub // subject -> subscriptions, in the order they came
+	clock   sio.Clock               // a request's wait for its answer (S4)
+	buckets memBuckets              // the value buckets of the process (HUB1.5)
+	claims  *tally                  // the claims of the process (HUB1.7)
 }
 
 type staticSub struct {
@@ -39,7 +42,9 @@ type staticSub struct {
 // NewStatic gives a router with no subscriptions, whose requests wait for their answers by the clock c (the hub is
 // no door, DEC-U63). se's main makes one per process and gives it to every bus in Options.Static (S3); a test
 // makes one per case.
-func NewStatic(c sio.Clock) *Static { return &Static{subs: map[string][]*staticSub{}, clock: c} }
+func NewStatic(c sio.Clock) *Static {
+	return &Static{subs: map[string][]*staticSub{}, clock: c, claims: newTally()}
+}
 
 // Conn gives a new connection to the router.
 func (s *Static) Conn() Conn { return &staticConn{r: s} }
@@ -115,6 +120,15 @@ func (c *staticConn) Request(subject string, data []byte, timeout time.Duration)
 	if err != nil {
 		return nil, err
 	}
+	if isClaim(subject) { // the router answers the claims, with the connection as holder (HUB1.7)
+		reply, changed := c.r.claims.answer(subject, data, fmt.Sprintf("%p", c))
+		if changed != nil {
+			var a countAnswer
+			_ = json.Unmarshal(changed, &a)
+			_ = c.Publish(CountSubject(a.Resource), changed)
+		}
+		return reply, nil
+	}
 	if len(subs) == 0 {
 		return nil, ErrNoResponders
 	}
@@ -155,4 +169,19 @@ func (c *staticConn) Close() {
 	for _, s := range subjects {
 		c.r.drop(s, func(x *staticSub) bool { return x.conn == c })
 	}
+	for subject, data := range c.r.claims.drop(fmt.Sprintf("%p", c)) { // its claims end with it
+		subs, _ := (&staticConn{r: c.r}).to(subject)
+		for _, x := range subs {
+			x.fn(append([]byte(nil), data...))
+		}
+	}
+}
+
+// Bucket gives the bucket name in the router's memory. It lives as long as the router: the values of a process with
+// the hub off outlive a closed bus of that process (HUB1.5 V12).
+func (c *staticConn) Bucket(name string) (Bucket, error) {
+	if _, err := c.to(""); err != nil {
+		return nil, err
+	}
+	return memView{b: c.r.buckets.get(name), open: func() error { _, err := c.to(""); return err }}, nil
 }

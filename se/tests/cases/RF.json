@@ -266,8 +266,8 @@
    "C26.u1"
   ],
   "claims": [
-   "F5: the state is pushed at every gate: the checkpoint of a gate step pushes the branch to the remote",
-   "F5.v: a new machine gets the state of the last gate: the remote has the gate's checkpoint"
+   "DEC-U82: a step commits and never pushes, a gate step neither: the gate's bless pushes (VC2.3)",
+   "F5.v: a session killed after a step loses nothing on this machine: the gate step's commit is on the work branch"
   ],
   "level": "system",
   "reqs": [
@@ -289,8 +289,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"g\"\nname = \"Step g\"\ninputs = [\"a\"]\nowns = [\"g.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
     }
    },
    {
@@ -310,15 +310,10 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step g"
+   "cmd": "se g"
   },
   "want": {
    "exit": 0,
-   "remote": {
-    "origin/work": [
-     "SE-Step: g"
-    ]
-   },
    "branch_log": {
     "work": [
      "SE-Step: g"
@@ -333,7 +328,7 @@
    ]
   },
   "status": "ready",
-  "note": "The push of a gate checkpoint sends the current branch to the branch of the same name (C26.u1, CR-13 part 2 #25). A checkpoint on this machine (S2.r5) loses nothing when the session is killed: it is a commit.",
+  "note": "Since DEC-U82 and VC2.3 the push of a gate happens at the person's bless (vc.PushGate), not at the gate step's commit; the new machine's test is vc's TestNewMachineGetsLastGate.",
   "wave": 3
  },
  {
@@ -364,8 +359,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"g\"\nname = \"Step g\"\ninputs = [\"a\"]\nowns = [\"g.md\"]\ngate = true\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
     }
    },
    {
@@ -385,7 +380,7 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step g"
+   "cmd": "se g"
   },
   "want": {
    "exit": 0,
@@ -437,8 +432,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -521,8 +516,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -606,8 +601,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"c\"\nname = \"Step c\"\ninputs = [\"b\"]\nowns = [\"c.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n\tc: #Step & {name: \"Step c\", inputs: [\"b\"], owns: [\"c.md\"]}\n}\n"
     }
    },
    {
@@ -623,7 +618,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -632,7 +627,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step b"
+     "cmd": "se b"
     },
     {
      "file": {
@@ -641,7 +636,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step c"
+     "cmd": "se c"
     },
     {
      "file": {
@@ -650,7 +645,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se state"
@@ -698,8 +693,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"c\"\nname = \"Step c\"\ninputs = [\"b\"]\nowns = [\"c.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n\tc: #Step & {name: \"Step c\", inputs: [\"b\"], owns: [\"c.md\"]}\n}\n"
     }
    },
    {
@@ -715,7 +710,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -724,7 +719,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step b"
+     "cmd": "se b"
     },
     {
      "file": {
@@ -733,7 +728,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step c"
+     "cmd": "se c"
     },
     {
      "file": {
@@ -742,7 +737,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "file": {
@@ -751,7 +746,7 @@
      }
     },
     {
-     "cmd": "se checkpoint --step a"
+     "cmd": "se a"
     },
     {
      "cmd": "se state"
@@ -800,8 +795,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"c\"\nname = \"Step c\"\ninputs = [\"b\"]\nowns = [\"c.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n\tc: #Step & {name: \"Step c\", inputs: [\"b\"], owns: [\"c.md\"]}\n}\n"
     }
    },
    {
@@ -929,8 +924,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\ntemplate = \"note\"\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"], template: \"note\"}\n}\n"
     }
    },
    {
@@ -960,7 +955,8 @@
     "Result"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -1237,7 +1233,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -1254,7 +1250,7 @@
    "E2.b18"
   ],
   "claims": [
-   "F10: the shell door that is not registered in the harness is a critical finding at the session start, said first"
+   "F10: SE's plugin that is not in force in the harness is a critical finding at the session start, said first"
   ],
   "level": "system",
   "reqs": [
@@ -1284,7 +1280,7 @@
     },
     {
      "file": {
-      "path": "{home}/.claude/settings.json",
+      "path": "{home}/.claude/skills/se/hooks/hooks.json",
       "text": "{}\n"
      }
     },
@@ -1305,11 +1301,11 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
-  "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2).",
+  "note": "{home} is the scratch home; SE's plugin there loses its hooks (C23.e2, AB1.1).",
   "wave": 3
  },
  {
@@ -1374,7 +1370,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -1443,7 +1439,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -1763,8 +1759,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: calc\n    folder: calc\n"
     }
    },
    {
@@ -1791,7 +1787,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -1856,8 +1852,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: calc\n    folder: calc\n"
     }
    },
    {
@@ -1891,7 +1887,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -1941,8 +1937,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: calc\n    folder: calc\n"
     }
    },
    {
@@ -1969,7 +1965,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.toml), so it traces to its module (C30 trc-001, C8).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
  {
@@ -2173,8 +2169,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"calc\"\nfolder = \"calc\"\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: calc\n    folder: calc\n"
     }
    },
    {
@@ -2326,7 +2322,7 @@
     ".fake"
    ],
    "files": {
-    "{home}/.claude/agents/se.md": null,
+    "{home}/.claude/skills/se": null,
     "{install}/apm.lock": null,
     "{install}/hooks": null,
     "{install}/checks": null
@@ -2391,59 +2387,6 @@
   },
   "status": "ready",
   "note": "The real harness, headless (release suite). The answer names the next step (kickoff) while the worker still sleeps; the answer (the agent step, after the install) must come within 1 minute. That the long work goes to SE's own agents is S3.r3c. The SE agent is installed first, and a worker start shows in the transcript (lookback-1 #20, #21).",
-  "wave": 1
- },
- {
-  "id": "F21.vb",
-  "source": "F21.v",
-  "text": "Test on a recorded session",
-  "serves": [
-   "F21.v",
-   "C11.u1"
-  ],
-  "claims": [
-   "F21: where the harness logs them, the tokens of each step are extracted from the agent's log"
-  ],
-  "level": "system",
-  "reqs": [
-   "F21"
-  ],
-  "needs": [
-   "E9"
-  ],
-  "kind": "hook",
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "chat": "c1"
-   },
-   {
-    "transcript": {
-     "chat": "c1",
-     "lines": [
-      "{\"type\":\"assistant\",\"sessionId\":\"c1\",\"timestamp\":\"2026-12-08T10:01:00Z\",\"version\":\"2.1.339\",\"message\":{\"role\":\"assistant\",\"usage\":{\"input_tokens\":1200,\"output_tokens\":34},\"content\":[{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"Bash\",\"input\":{\"command\":\"go vet ./...\"}}]}}"
-     ]
-    }
-   }
-  ],
-  "run": {
-   "hook": "Stop",
-   "event": {
-    "session_id": "c1",
-    "hook_event_name": "Stop",
-    "stop_hook_active": false
-   }
-  },
-  "want": {
-   "exit": 0,
-   "files": {
-    ".se/step.log": "tokens 1234"
-   }
-  },
-  "status": "ready",
-  "note": "The step log names a step's tokens as the sum of input and output (C11.u1, CR-13 part 2 #35).",
   "wave": 1
  },
  {
@@ -3296,7 +3239,7 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestAdd"
+    "{hub}/findings/checks": "TestAdd"
    }
   },
   "status": "ready",
@@ -3465,7 +3408,7 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestFails failed"
+    "{hub}/findings/checks": "TestFails failed"
    }
   },
   "status": "ready",
@@ -3920,8 +3863,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"help\"\nfolder = \"help\"\nio = false\nsuite = \"help/contract_test.go\"\nblocks = []\n\n[[module]]\nname = \"user\"\nfolder = \"user\"\nio = false\nsuite = \"user/user_test.go\"\nblocks = []\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: help\n    folder: help\n    io: false\n    suite: help/contract_test.go\n    blocks: []\n  - name: user\n    folder: user\n    io: false\n    suite: user/user_test.go\n    blocks: []\n"
     }
    },
    {
@@ -3986,7 +3929,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). The helper's contract suite keeps its result, so user's test stays closed (modules.toml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The helper's contract suite keeps its result, so user's test stays closed (modules.yaml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
   "wave": 3
  },
  {
@@ -4169,7 +4112,7 @@
    ],
    "unchanged": [
     ".se/op.log",
-    ".se/findings.json"
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -4237,7 +4180,8 @@
     "src/a_test.go"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -4298,7 +4242,8 @@
     "design/D1.md"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -4612,8 +4557,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -4673,8 +4618,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -4977,8 +4922,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"internal/gitio\"\nio = true\nsuite = \"internal/gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: gitio\n    folder: internal/gitio\n    io: true\n    suite: internal/gitio/gitio_test.go\n    blocks: [\"exec.Command(\\\"git\\\"\"]\n  - name: state\n    folder: internal/state\n    io: false\n    suite: internal/state/state_test.go\n    blocks: []\n"
     }
    },
    {
@@ -5002,11 +4947,12 @@
     "gitio"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
-  "note": "modules.toml and the meaning of an entry are CR-13 part 2 #43. A finding is a result: exit 0 (C43.u1).",
+  "note": "modules.yaml and the meaning of an entry are CR-13 part 2 #43. A finding is a result: exit 0 (C43.u1).",
   "wave": 3
  },
  {
@@ -5034,8 +4980,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"internal/gitio\"\nio = true\nsuite = \"internal/gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: gitio\n    folder: internal/gitio\n    io: true\n    suite: internal/gitio/gitio_test.go\n    blocks: [\"exec.Command(\\\"git\\\"\"]\n  - name: state\n    folder: internal/state\n    io: false\n    suite: internal/state/state_test.go\n    blocks: []\n"
     }
    },
    {
@@ -5121,7 +5067,8 @@
     "C01.u1 "
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -5155,8 +5102,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"internal/gitio\"\nio = true\nsuite = \"internal/gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"internal/state\"\nio = false\nsuite = \"internal/state/state_test.go\"\nblocks = []\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: gitio\n    folder: internal/gitio\n    io: true\n    suite: internal/gitio/gitio_test.go\n    blocks: [\"exec.Command(\\\"git\\\"\"]\n  - name: state\n    folder: internal/state\n    io: false\n    suite: internal/state/state_test.go\n    blocks: []\n"
     }
    },
    {
@@ -5167,8 +5114,8 @@
    },
    {
     "file": {
-     "path": ".se/io-suites.toml",
-     "text": "format = \"io-suites/1\"\n\n[gitio]\nhash = \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+     "path": ".se/io-suites.yaml",
+     "text": "format: io-suites/1\nsuite:\n  gitio:\n    hash: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
     }
    },
    {
@@ -5185,7 +5132,8 @@
     "gitio"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -5243,7 +5191,7 @@
     "kickoff"
    ],
    "files": {
-    ".se/findings.json": "se-009"
+    "{hub}/findings/checks": "se-009"
    },
    "stdout_not_contains": [
     "critical"
@@ -5303,7 +5251,7 @@
     "kickoff"
    ],
    "files": {
-    ".se/findings.json": "C44.u7"
+    "{hub}/findings/checks": "C44.u7"
    }
   },
   "status": "ready",

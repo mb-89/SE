@@ -38,7 +38,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *git.Fake, *programs.Fake)
 	_ = g.Checkout("main")
 	p := programs.NewFake()
 	return sio.IO{Files: tree, Git: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
-		OS: osdoor.NewFake("linux"), Env: map[string]string{}}, tree, g, p
+		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: fakeHub(t)}, tree, g, p
 }
 
 // commit commits a file with the message, as a push to dev brings it.
@@ -46,8 +46,8 @@ func commit(t *testing.T, tree *files.Fake, g *git.Fake, p, msg string) {
 	t.Helper()
 	text, paths := msg+"\n", []string{p}
 	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no trc-001
-		text, paths = "// traces: app\n"+text, append(paths, "modules.toml")
-		_ = tree.Seed("modules.toml", []byte("format = \"modules/1\"\n\n[[module]]\nname = \"app\"\nfolder = \"app\"\n"))
+		text, paths = "// traces: app\n"+text, append(paths, "modules.yaml")
+		_ = tree.Seed("modules.yaml", []byte("format: modules/1\nmodule:\n  - {name: app, folder: app}\n"))
 	}
 	_ = tree.Seed(p, []byte(text))
 	if _, err := g.Commit(msg, nil, paths); err != nil {
@@ -211,8 +211,8 @@ func TestReleaseTestsNotRun(t *testing.T) {
 		!strings.Contains(out, "passes: all checks\ntests not run: rust, go\n") || len(a.Warnings) != 2 {
 		t.Fatalf("switched off: %+v\n%q", a, out)
 	}
-	if open, _ := checks.Open(x); len(open) != 0 {
-		t.Fatalf("open: %+v", open)
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+		t.Fatalf("open: %+v", o)
 	}
 }
 
@@ -265,14 +265,13 @@ func mustLog(t *testing.T, g *git.Fake, ref string) string {
 
 // Finding 8 of the wave 3 review: a finding on a file that is gone does not stop the release; it is closed.
 func TestReleaseClosesGoneFindings(t *testing.T) {
-	x, tree, _, _ := releaseWorld(t)
-	_ = tree.Seed(".se/findings.json", []byte(`{"format": "findings/1", "findings": [`+
-		`{"rule": "des-004", "path": "ch6/contracts.json", "line": 1, "severity": "error", "cause": "c", "remedy": "r"}]}`))
+	x, _, _, _ := releaseWorld(t)
+	given(t, x, api.Finding{Rule: "des-004", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"})
 	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no push, no tag" {
 		t.Fatalf("got %+v", a)
 	}
-	if open, _ := checks.Open(x); len(open) != 0 {
-		t.Fatalf("open: %+v", open)
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+		t.Fatalf("open: %+v", o)
 	}
 }
 

@@ -8,13 +8,17 @@
 package values
 
 import (
+	_ "embed"
 	"fmt"
-	"math"
-	"regexp"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
-	"time"
+	"sync"
+
+	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
+	"cuelang.org/go/cue/errors"
 )
 
 // Key is the front matter key that holds the named values of an item.
@@ -28,23 +32,67 @@ const (
 )
 
 // Value is one named value. Value holds a float64 for a number, a text for a text, and the text YYYY-MM-DD for a
-// date.
+// date. A derived value (kind Derived) holds its calculation in Derive until the items module computes it; the
+// result is a number that keeps Derive.
 type Value struct {
-	Name  string
-	Kind  string
-	Value any
-	Unit  string
-	Guess bool // read here; IT2.2 marks it at the uses
+	Name   string
+	Kind   string
+	Value  any
+	Unit   string
+	Guess  bool   // a guess, or a result from a guess
+	Derive string // the calculation as written, for a derived value
 }
 
 // Fault is a bad definition: the name as written, why it is bad, and what to do.
 type Fault struct{ Name, Cause, Remedy string }
 
-var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+//go:embed values.cue
+var shape string
+
+// Shape gives the CUE source of the value shape: #Name, #Value and its forms.
+func Shape() string { return shape }
+
+// Checker holds the compiled shape and the CUE context that checks values and computes derivations. A CUE context
+// is not safe for parallel use, so mu guards every use of it. The owner (the items index) makes one with New.
+type Checker struct {
+	mu   sync.Mutex
+	ctx  *cue.Context
+	root cue.Value
+}
+
+// New compiles the shape. The shape is embedded and fixed, so it always compiles.
+func New() *Checker {
+	c := &Checker{ctx: cuecontext.New()}
+	c.root = c.ctx.CompileString(shape, cue.Filename("values.cue"))
+	if err := c.root.Err(); err != nil {
+		panic("values.cue: " + err.Error())
+	}
+	return c
+}
+
+// fits gives the first error of x against the definition name, or "" when x fits. The caller holds c.mu.
+func (c *Checker) fits(name string, x any) string {
+	v := c.root.LookupPath(cue.MakePath(cue.Def(name))).Unify(c.ctx.Encode(x))
+	err := v.Validate(cue.Concrete(true))
+	if err == nil {
+		return ""
+	}
+	for _, e := range errors.Errors(err) {
+		msg := e.Error()
+		if strings.HasSuffix(msg, ":") { // the head line of a disjunction
+			continue
+		}
+		if _, rest, ok := strings.Cut(msg, "#"+name); ok {
+			msg = strings.TrimPrefix(strings.TrimPrefix(rest, "."), ": ")
+		}
+		return msg
+	}
+	return err.Error()
+}
 
 // Parse gives the named values of an item's front matter (after the JSON round trip of the index) and a fault
-// for each bad definition. A bad definition does not hide the good ones (N7).
-func Parse(fields map[string]any) (map[string]Value, []Fault) {
+// for each bad definition. CUE checks each value against #Value; a bad definition does not hide the good ones.
+func (c *Checker) Parse(fields map[string]any) (map[string]Value, []Fault) {
 	raw, ok := fields[Key]
 	if !ok || raw == nil {
 		return nil, nil
@@ -54,21 +102,18 @@ func Parse(fields map[string]any) (map[string]Value, []Fault) {
 		return nil, []Fault{{Name: Key, Cause: "the property values is a " + kindOf(raw) + ", not a map",
 			Remedy: "write values as a map from name to value, for example values: {max-pressure: 300 bar}"}}
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	out := map[string]Value{}
 	var faults []Fault
-	names := make([]string, 0, len(m))
-	for n := range m {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		if !nameRE.MatchString(n) {
+	for _, n := range slices.Sorted(maps.Keys(m)) {
+		if why := c.fits("Name", n); why != "" {
 			faults = append(faults, Fault{Name: n, Cause: "the value name " + strconv.Quote(n) +
 				" has characters other than lower-case letters, digits and -",
 				Remedy: "rename it to " + suggest(n)})
 			continue
 		}
-		v, f := one(n, m[n])
+		v, f := c.one(n, m[n])
 		if f != nil {
 			faults = append(faults, *f)
 			continue
@@ -78,81 +123,68 @@ func Parse(fields map[string]any) (map[string]Value, []Fault) {
 	return out, faults
 }
 
-// one parses one definition: a scalar, a text with a unit, a date, or a map with value, unit and guess.
-func one(n string, raw any) (Value, *Fault) {
-	bad := func(cause, remedy string) (Value, *Fault) {
-		return Value{}, &Fault{Name: n, Cause: "the value " + n + " " + cause, Remedy: remedy}
+// one reads one definition that CUE checked: a scalar, a map with value, unit and guess, or a derivation. The
+// caller holds c.mu.
+func (c *Checker) one(n string, raw any) (Value, *Fault) {
+	bad := func(why, remedy string) (Value, *Fault) {
+		return Value{}, &Fault{Name: n, Cause: "the value " + n + " does not fit: " + why, Remedy: remedy}
 	}
-	mapForm := "write " + n + " as a number, a text, a date, or a map with value, unit and guess"
-	if m, ok := raw.(map[string]any); ok {
-		for k := range m {
-			if k != "value" && k != "unit" && k != "guess" {
-				return bad("has the unknown key "+k, "leave out "+k+"; a value map has value, unit and guess")
-			}
+	m, isMap := raw.(map[string]any)
+	switch {
+	case isMap && m["derive"] != nil:
+		if why := c.fits("Derived", m); why != "" {
+			return bad(why, "write "+n+" as {derive: <calculation>, unit: <unit>}, for example "+
+				"{derive: \"[[#max-load]] * [[#safety-factor]]\"}")
 		}
-		v, ok := scalar(n, m["value"])
-		if !ok {
-			return bad("has no number, text or date under value", mapForm)
+		u, _ := m["unit"].(string)
+		return Value{Name: n, Kind: Derived, Derive: strings.TrimSpace(m["derive"].(string)),
+			Unit: strings.TrimSpace(u)}, nil
+	case isMap:
+		mapForm := "write " + n + " as a map with value, unit and guess, for example {value: 300, unit: bar, guess: true}"
+		if why := c.fits("Measured", m); why != "" {
+			return bad(why, mapForm)
 		}
+		v := c.scalar(n, m["value"])
 		if u, has := m["unit"]; has {
-			us, ok := u.(string)
-			if !ok || strings.TrimSpace(us) == "" {
-				return bad("has a unit that is no text", "write the unit as a text, for example unit: bar")
+			if why := c.fits("WithUnit", m); why != "" || v.Unit != "" {
+				if why == "" {
+					why = "value: a number with its own unit and a unit"
+				}
+				return bad(why, "give value a number, or leave out the unit")
 			}
-			if v.Kind != Number || v.Unit != "" {
-				return bad("has a unit but no number", "give value a number, or leave out the unit")
-			}
-			v.Unit = strings.TrimSpace(us)
+			v.Unit = strings.TrimSpace(u.(string))
 		}
-		if g, has := m["guess"]; has {
-			b, ok := g.(bool)
-			if !ok {
-				return bad("has a guess that is not true or false", "write guess: true or guess: false")
-			}
-			v.Guess = b
-		}
+		v.Guess, _ = m["guess"].(bool)
 		return v, nil
 	}
-	v, ok := scalar(n, raw)
-	if !ok {
-		return bad("is a "+kindOf(raw), mapForm)
+	if why := c.fits("Scalar", raw); why != "" {
+		return bad(why, "write "+n+" as a number, a text, a date, a map with value, unit and guess, or a map "+
+			"with derive")
 	}
-	return v, nil
+	return c.scalar(n, raw), nil
 }
 
-// scalar parses a number, a text with a unit, a date or a text.
-func scalar(n string, raw any) (Value, bool) {
+// scalar reads a checked scalar: a number, a date, a number with a unit, or a text. The caller holds c.mu.
+func (c *Checker) scalar(n string, raw any) Value {
 	switch x := raw.(type) {
 	case float64:
-		return Value{Name: n, Kind: Number, Value: x}, true
+		return Value{Name: n, Kind: Number, Value: x}
 	case bool:
-		return Value{Name: n, Kind: Text, Value: strconv.FormatBool(x)}, true
-	case string:
-		s := strings.TrimSpace(x)
-		if s == "" {
-			return Value{}, false
-		}
-		if d, ok := date(s); ok {
-			return Value{Name: n, Kind: Date, Value: d}, true
-		}
+		return Value{Name: n, Kind: Text, Value: strconv.FormatBool(x)}
+	}
+	s := strings.TrimSpace(raw.(string))
+	switch {
+	case c.fits("Date", s) == "":
+		return Value{Name: n, Kind: Date, Value: s[:len("2006-01-02")]}
+	case c.fits("NumText", s) == "":
+		f, _ := strconv.ParseFloat(s, 64)
+		return Value{Name: n, Kind: Number, Value: f}
+	case c.fits("Quantity", s) == "":
 		num, unit, _ := strings.Cut(s, " ")
-		if f, err := strconv.ParseFloat(num, 64); err == nil && !math.IsInf(f, 0) && !math.IsNaN(f) {
-			return Value{Name: n, Kind: Number, Value: f, Unit: strings.TrimSpace(unit)}, true
-		}
-		return Value{Name: n, Kind: Text, Value: s}, true
+		f, _ := strconv.ParseFloat(num, 64)
+		return Value{Name: n, Kind: Number, Value: f, Unit: strings.TrimSpace(unit)}
 	}
-	return Value{}, false
-}
-
-// date gives YYYY-MM-DD for a date as written, or as the index keeps a YAML date (midnight UTC, RFC 3339).
-func date(s string) (string, bool) {
-	if t, err := time.Parse(time.DateOnly, s); err == nil {
-		return t.Format(time.DateOnly), true
-	}
-	if t, err := time.Parse(time.RFC3339, s); err == nil && t.Equal(t.Truncate(24*time.Hour)) && t.Location() == time.UTC {
-		return t.Format(time.DateOnly), true
-	}
-	return "", false
+	return Value{Name: n, Kind: Text, Value: s}
 }
 
 func kindOf(raw any) string {
@@ -216,21 +248,25 @@ func (u Use) Href() string { return u.Item + "#" + u.Name }
 // Title gives the name of the value, as the title of the link: <item id>#<name>.
 func (u Use) Title() string { return u.ID + "#" + u.Name }
 
-// Markdown gives the Markdown link the reader sees: the value as the text, the named value as the target, the name as
+// Markdown gives the Markdown link the reader sees: the value as the text (with the guess mark, IT2.2), the named value as the target, the name as
 // the title.
 func (u Use) Markdown() string {
 	href := u.Href()
 	if strings.ContainsAny(href, " ()<>") {
 		href = "<" + href + ">"
 	}
-	return "[" + escape(u.Value.Shown()) + "](" + href + " " + strconv.Quote(u.Title()) + ")"
+	return "[" + escape(u.Value.Marked()) + "](" + href + " " + strconv.Quote(u.Title()) + ")"
 }
 
 // Fields gives the use as the derived field se.values holds it (JSON values only).
 func (u Use) Fields() map[string]any {
-	return map[string]any{"link": u.Link, "item": u.Item, "name": u.Name, "value": u.Value.Value,
-		"unit": u.Value.Unit, "guess": u.Value.Guess, "shown": u.Value.Shown(), "href": u.Href(),
+	m := map[string]any{"link": u.Link, "item": u.Item, "name": u.Name, "value": u.Value.Value,
+		"unit": u.Value.Unit, "guess": u.Value.Guess, "shown": u.Value.Marked(), "href": u.Href(),
 		"title": u.Title()}
+	if u.Value.Derive != "" {
+		m["derive"] = u.Value.Derive
+	}
+	return m
 }
 
 func escape(s string) string {

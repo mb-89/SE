@@ -225,6 +225,7 @@ func DoorOutside() map[string][]string {
 		"watch":    {"project-files"},                                      // changes of the working tree
 		"osdoor":   {"installation"},                                       // the system's packages and the installed tools
 		"releases": {"git-host"},                                           // SE's releases on the Git host
+		"forge":    {"git-host"},                                           // issues and pull requests on the Git host
 		"programs": {"go", "git-cliff", "obs", "terminal", "installation"}, // the listed programs, the terminal, se itself
 	}
 }

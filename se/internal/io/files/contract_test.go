@@ -23,10 +23,10 @@ import (
 func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t *testing.T, f sio.Files, link, target string)) {
 	t.Run("write then read", func(t *testing.T) {
 		f, _ := make(t)
-		if err := f.Write(".se/findings.json", []byte(`[]`), "E6 Checks"); err != nil {
+		if err := f.Write("modules.yaml", []byte(`[]`), "E6 Checks"); err != nil {
 			t.Fatal(err)
 		}
-		if b, err := f.Read(".se/findings.json"); err != nil || string(b) != "[]" {
+		if b, err := f.Read("modules.yaml"); err != nil || string(b) != "[]" {
 			t.Fatalf("%q %v", b, err)
 		}
 	})
@@ -83,11 +83,11 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("write to a path another element owns is refused with the owner", func(t *testing.T) {
 		f, _ := make(t)
-		err := f.Write(".se/findings.json", []byte(`x`), "E2 Session and state")
-		if err == nil || err.Error() != ".se/findings.json is owned by E6 Checks" {
+		err := f.Write("modules.yaml", []byte(`x`), "E2 Session and state")
+		if err == nil || err.Error() != "modules.yaml is owned by E6 Checks" {
 			t.Fatalf("got %v", err)
 		}
-		if _, err := f.Read(".se/findings.json"); !errors.Is(err, sio.ErrNotFound) {
+		if _, err := f.Read("modules.yaml"); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("the refused write left a file: %v", err)
 		}
 	})
@@ -267,7 +267,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs[i] = f.Update(".se/findings.json", "E6 Checks", func(old []byte) ([]byte, error) {
+				errs[i] = f.Update("modules.yaml", "E6 Checks", func(old []byte) ([]byte, error) {
 					return fmt.Appendf(old, "%d\n", i), nil
 				})
 			}()
@@ -276,21 +276,21 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err := errors.Join(errs[:]...); err != nil {
 			t.Fatal(err)
 		}
-		if b, _ := f.Read(".se/findings.json"); strings.Count(string(b), "\n") != n {
+		if b, _ := f.Read("modules.yaml"); strings.Count(string(b), "\n") != n {
 			t.Fatalf("%d of %d changes kept: %q", strings.Count(string(b), "\n"), n, b)
 		}
-		if err := f.Update(".se/findings.json", "E2 Session and state", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
-			err.Error() != ".se/findings.json is owned by E6 Checks" {
+		if err := f.Update("modules.yaml", "E2 Session and state", func([]byte) ([]byte, error) { return nil, nil }); err == nil ||
+			err.Error() != "modules.yaml is owned by E6 Checks" {
 			t.Fatalf("update by another element: %v", err)
 		}
 		stop := errors.New("stop")
-		if err := f.Update(".se/findings.json", "E6 Checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
+		if err := f.Update("modules.yaml", "E6 Checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
 			t.Fatalf("a failed change: %v", err)
 		}
-		if err := f.Update(".se/findings.json", "E6 Checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
+		if err := f.Update("modules.yaml", "E6 Checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
 			t.Fatal(err)
 		}
-		if b, _ := f.Read(".se/findings.json"); strings.Count(string(b), "\n") != n {
+		if b, _ := f.Read("modules.yaml"); strings.Count(string(b), "\n") != n {
 			t.Fatalf("a change that failed or gave nil wrote: %q", b)
 		}
 		// Finding 14 of the wave 4 review (C43: a refusal changes nothing): an update that writes nothing makes no
@@ -416,13 +416,13 @@ func TestRealWriteIsWhole(t *testing.T) {
 	}
 	f := Real{Root: t.TempDir(), Rules: Rules{Owners: Default()}}
 	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
-	if err := f.Write(".se/findings.json", a, "E6 Checks"); err != nil {
+	if err := f.Write("modules.yaml", a, "E6 Checks"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
 	go func() {
 		for i := range 200 {
-			if err := f.Write(".se/findings.json", [][]byte{a, b}[i%2], "E6 Checks"); err != nil {
+			if err := f.Write("modules.yaml", [][]byte{a, b}[i%2], "E6 Checks"); err != nil {
 				done <- err
 				return
 			}
@@ -430,7 +430,7 @@ func TestRealWriteIsWhole(t *testing.T) {
 		done <- nil
 	}()
 	for range 200 {
-		if got, err := f.Read(".se/findings.json"); err != nil || string(got) != string(a) && string(got) != string(b) {
+		if got, err := f.Read("modules.yaml"); err != nil || string(got) != string(a) && string(got) != string(b) {
 			t.Fatalf("read %d bytes (%v)", len(got), err)
 		}
 	}

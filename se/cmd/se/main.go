@@ -116,8 +116,19 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors()); err != nil {
+	record := env[hub.RecordEnv]
+	if record == "" { // the install record of the installed SE (C01, DEC-U47)
+		home := env["HOME"]
+		if home == "" {
+			home = env["USERPROFILE"]
+		}
+		record = filepath.Join(home, ".se", hub.RecordFile)
+	}
+	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
+		if hub.HubRuns(err) {
+			return hub.ExitHubRuns
+		}
 		return 1
 	}
 	return 0
@@ -130,5 +141,6 @@ func hubDir(env map[string]string) string {
 
 // hubDoors are the real doors of the hub (DEC-U63).
 func hubDoors() hub.Doors {
-	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}
+	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
 }

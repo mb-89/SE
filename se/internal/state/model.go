@@ -4,18 +4,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
-	"strconv"
 	"strings"
+	"testing/fstest"
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/process"
 )
 
+// processDir holds a project's own process: its .cue files, in the form of the installed process (ST1.9, PS1.1).
 const (
-	modelPath   = "process/model.toml"
-	modelFormat = "process/1"
+	processDir = "process"
+	modelPath  = processDir + "/" // the folder, as findings and remedies name it
 )
 
 // Step is one step of the process model (C42).
@@ -28,6 +31,7 @@ type Step struct {
 	Repeatable  bool     `json:"repeatable"`
 	RenamedFrom []string `json:"renamed_from"`
 	Template    string   `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
+	DefHash     string   `json:"-"`                  // the hash of its CUE definition (PS1.1)
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -64,116 +68,75 @@ func (s Step) ownerOf(p string) string {
 	return ""
 }
 
-// Model is the process model (C42): the project's process/model.toml, else the model of the installation.
+// Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
+// process of the installation. Both are CUE, read by the process element's loader (PS1.1).
 func Model(f sio.Files) ([]Step, error) {
-	b, err := f.Read(modelPath)
-	switch {
-	case errors.Is(err, sio.ErrNotFound):
-		return installedModel()
-	case err != nil:
+	names, err := f.List(processDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	return parseModel(modelPath, b)
+	project := fstest.MapFS{}
+	for _, n := range names {
+		if path.Ext(n) != ".cue" {
+			continue
+		}
+		b, err := f.Read(path.Join(processDir, n))
+		if err != nil {
+			return nil, err
+		}
+		project[n] = &fstest.MapFile{Data: b}
+	}
+	if len(project) == 0 {
+		return installedModel()
+	}
+	m, fs := process.Load(project)
+	if len(fs) > 0 {
+		at := fs[0].Path
+		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
+			at = path.Join(processDir, at)
+		}
+		return nil, ProcessFault{Path: at, Cause: findingCause(fs[0]), Remedy: fs[0].Remedy}
+	}
+	return steps(m), nil
 }
 
 // installedModel gives the process of the installation (C42, C01): SE's own process in CUE, embedded in the se
-// program (PS1.1). It replaces the old embedded model.toml (DEC-U52).
+// program (PS1.1).
 func installedModel() ([]Step, error) {
 	m, fs := process.Installed()
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
-	var steps []Step
+	return steps(m), nil
+}
+
+// ProcessFault is a project's process that does not load (ST1.9): the first finding of the loader, with its file,
+// line and remedy. The file is the cause, not SE: the command refuses and changes nothing (C43 use 2).
+type ProcessFault struct{ Path, Cause, Remedy string }
+
+func (e ProcessFault) Error() string { return e.Path + ": " + e.Cause }
+
+// Refusal gives the cause and the remedy of the refusal (C43).
+func (e ProcessFault) Refusal() (cause, remedy string) {
+	return e.Path + " cannot be read (" + e.Cause + ")", e.Remedy + "; then run the command again"
+}
+
+// findingCause is the cause of a finding of the load, with its line.
+func findingCause(f msg.Finding) string {
+	if f.Line > 0 {
+		return fmt.Sprintf("line %d: %s", f.Line, f.Cause)
+	}
+	return f.Cause
+}
+
+// steps gives the uses of a loaded process as steps.
+func steps(m *process.Model) []Step {
+	var out []Step
 	for _, u := range m.Uses() {
-		steps = append(steps, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template})
+		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, DefHash: u.DefHash})
 	}
-	return steps, nil
-}
-
-// parseModel reads a model file (process/1): a format line, then one [[step]] table per step with the fields of
-// Step, each `key = value` on one line; a value is a string, true or false, or an array of strings.
-func parseModel(name string, b []byte) ([]Step, error) {
-	var steps []Step
-	format := ""
-	for i, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
-			continue
-		}
-		if l == "[[step]]" {
-			steps = append(steps, Step{Inputs: []string{}, Owns: []string{}, RenamedFrom: []string{}})
-			continue
-		}
-		k, v, ok := strings.Cut(l, "=")
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		bad := api.Unreadable{Path: name, Format: modelFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
-		if !ok {
-			return nil, bad
-		}
-		if len(steps) == 0 {
-			if k != "format" {
-				return nil, bad
-			}
-			f, err := strconv.Unquote(v)
-			if err != nil {
-				return nil, bad
-			}
-			if err := api.Format(name, f, modelFormat); err != nil {
-				return nil, err
-			}
-			format = f
-			continue
-		}
-		s := &steps[len(steps)-1]
-		var err error
-		switch k {
-		case "id":
-			s.ID, err = strconv.Unquote(v)
-		case "name":
-			s.Name, err = strconv.Unquote(v)
-		case "inputs":
-			s.Inputs, err = StringArray(v)
-		case "owns":
-			s.Owns, err = StringArray(v)
-		case "template":
-			s.Template, err = strconv.Unquote(v)
-		case "renamed_from":
-			s.RenamedFrom, err = StringArray(v)
-		case "gate":
-			s.Gate, err = strconv.ParseBool(v)
-		case "repeatable":
-			s.Repeatable, err = strconv.ParseBool(v)
-		default:
-			err = errors.New("unknown key")
-		}
-		if err != nil {
-			return nil, bad
-		}
-	}
-	if format == "" {
-		return nil, api.Format(name, "", modelFormat)
-	}
-	return steps, nil
-}
-
-// StringArray reads a one-line TOML array of strings (the process model, modules.toml).
-func StringArray(v string) ([]string, error) {
-	inner, ok := strings.CutPrefix(v, "[")
-	if inner, ok = strings.CutSuffix(inner, "]"); !ok {
-		return nil, errors.New("not an array")
-	}
-	out := []string{}
-	for rest := strings.TrimSpace(inner); rest != ""; {
-		q, err := strconv.QuotedPrefix(rest)
-		if err != nil {
-			return nil, err
-		}
-		s, _ := strconv.Unquote(q)
-		out = append(out, s)
-		rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest[len(q):]), ","))
-	}
-	return out, nil
+	return out
 }
 
 // StepCall is the call E2.step: {"id"} -> the step of the process model (C42).

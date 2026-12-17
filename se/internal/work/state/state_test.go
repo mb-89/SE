@@ -1,0 +1,222 @@
+package state
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/git"
+)
+
+// rig is a work branch with the steps a, b (reads a) and c (reads b), each owning <id>.md.
+type rig struct {
+	t     *testing.T
+	tree  *files.Fake
+	g     *git.Fake
+	steps []Step
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("README.md", []byte("# rig\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	return &rig{t, tree, g, []Step{
+		{ID: "a", Owns: []string{"a.md"}, DefHash: "d-a"},
+		{ID: "b", Inputs: []string{"a"}, Owns: []string{"b.md"}, DefHash: "d-b"},
+		{ID: "c", Inputs: []string{"b"}, Owns: []string{"c.md"}, DefHash: "d-c"},
+	}}
+}
+
+func (r *rig) step(id string) Step {
+	i := slices.IndexFunc(r.steps, func(s Step) bool { return s.ID == id })
+	return r.steps[i]
+}
+
+// checkpoint writes the step's output and commits it with the trailers of today's se checkpoint.
+func (r *rig) checkpoint(id, text string) {
+	r.t.Helper()
+	_ = r.tree.Seed(id+".md", []byte(text))
+	_, hash, err := InputHash(r.steps, r.step(id), r.tree)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	tr := sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: "0.0.0"}, {Key: "SE-Inputs", Value: hash}}
+	if _, err := r.g.Commit("step "+id, tr, []string{id + ".md"}); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *rig) read() States {
+	r.t.Helper()
+	st, err := Read(r.steps, r.g, r.tree)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return st
+}
+
+// want checks the green, out-of-date and unknown steps and the next step.
+func want(t *testing.T, st States, green, out, unknown, next string) {
+	t.Helper()
+	got := strings.Join([]string{strings.Join(st.Green, " "), strings.Join(st.OutOfDate, " "),
+		strings.Join(st.Unknown, " "), st.Next}, "|")
+	if w := green + "|" + out + "|" + unknown + "|" + next; got != w {
+		t.Fatalf("green|out of date|unknown|next = %q, want %q", got, w)
+	}
+}
+
+// S-1 (the card): a changed step turns out of date, the step that reads it unknown, the rest stays green.
+func TestChangedStepAndItsReaders(t *testing.T) {
+	r := newRig(t)
+	want(t, r.read(), "", "a b c", "", "a")
+	for _, id := range []string{"a", "b", "c"} {
+		r.checkpoint(id, "# "+id+"\n")
+	}
+	want(t, r.read(), "a b c", "", "", "")
+	r.checkpoint("b", "# b changed\n") // b redone: c reads a new b
+	want(t, r.read(), "a b", "c", "", "c")
+	r.checkpoint("c", "# c redone\n")
+	_ = r.tree.Seed("b.md", []byte("# b again\n")) // b's output changed after its checkpoint: c's input hash too
+	st := r.read()
+	want(t, st, "a", "b c", "", "b")
+	if !reflect.DeepEqual(st.Changed["b"], []string{"b.md"}) || !slices.Equal(st.Open, []string{"b"}) {
+		t.Fatalf("open %v, changed %v", st.Open, st.Changed)
+	}
+	if st.Of["a"] != Green || st.Of["b"] != OutOfDate || st.Of["c"] != OutOfDate {
+		t.Fatalf("of = %v", st.Of)
+	}
+	r.steps[0].DefHash = "d-a2" // b back as committed, a's definition changed: a out of date, its readers unknown
+	_ = r.tree.Seed("b.md", []byte("# b changed\n"))
+	st = r.read()
+	want(t, st, "", "a", "b c", "a")
+	if st.Of["b"] != Unknown || st.Of["c"] != Unknown {
+		t.Fatalf("of = %v", st.Of)
+	}
+}
+
+// S-2 (F43): a new definition hash makes the step out of date and its readers unknown; no file changed.
+func TestDefinitionChangeMakesUsesOutOfDate(t *testing.T) {
+	r := newRig(t)
+	for _, id := range []string{"a", "b", "c"} {
+		r.checkpoint(id, "# "+id+"\n")
+	}
+	r.steps[1].DefHash = "d-b2"
+	want(t, r.read(), "a", "b", "c", "b")
+	r.steps[1].DefHash = "d-b" // back: green again (early cutoff)
+	want(t, r.read(), "a b c", "", "", "")
+	r.steps[0].DefHash = "d-a2" // a step with no inputs: its definition counts too
+	want(t, r.read(), "", "a", "b c", "a")
+	r.steps[0].DefHash = "d-a"
+	if _, err := r.g.CommitEmpty("a by hand", sio.Trailers{{Key: "SE-Step", Value: "a"}}); err != nil {
+		t.Fatal(err)
+	}
+	r.steps[0].DefHash = "d-a2" // a checkpoint made by hand has no SE-Inputs: nothing to compare
+	want(t, r.read(), "a b c", "", "", "")
+}
+
+// S-3 (W4, GN5-4): an edit not committed is a changed input.
+func TestUncommittedEditCounts(t *testing.T) {
+	r := newRig(t)
+	for _, id := range []string{"a", "b"} {
+		r.checkpoint(id, "# "+id+"\n")
+	}
+	_ = r.tree.Seed("a.md", []byte("# a edited, not committed\n"))
+	want(t, r.read(), "", "a b c", "", "a")
+}
+
+// S-4 (F4.f): two reads with nothing kept between them give the same states; a read writes no file and no commit.
+func TestSameStatesAfterRestart(t *testing.T) {
+	r := newRig(t)
+	r.checkpoint("a", "# a\n")
+	r.checkpoint("b", "# b\n")
+	_ = r.tree.Seed("a.md", []byte("# a changed\n"))
+	before, _ := r.tree.List("")
+	log, _ := r.g.Log("HEAD")
+	first := r.read()
+	again, err := Read(slices.Clone(r.steps), r.g, r.tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, again) {
+		t.Fatalf("first %+v\nagain %+v", first, again)
+	}
+	after, _ := r.tree.List("")
+	log2, _ := r.g.Log("HEAD")
+	if !slices.Equal(before, after) || len(log) != len(log2) {
+		t.Fatalf("a read wrote: files %v -> %v, commits %d -> %d", before, after, len(log), len(log2))
+	}
+	if len(first.OutOfDate) == 0 {
+		t.Fatalf("no out-of-date step: %+v", first)
+	}
+}
+
+// S-5: a repeatable step never blocks the order and is never proposed.
+func TestRepeatableNeverBlocks(t *testing.T) {
+	r := newRig(t)
+	r.steps = []Step{
+		{ID: "a", Owns: []string{"a.md"}},
+		{ID: "n", Owns: []string{"n.md"}, Repeatable: true},
+		{ID: "b", Inputs: []string{"a", "n"}, Owns: []string{"b.md"}},
+	}
+	want(t, r.read(), "", "a b", "", "a")
+	r.checkpoint("a", "# a\n")
+	r.checkpoint("b", "# b\n")
+	want(t, r.read(), "a b", "", "", "")
+	_ = r.tree.Seed("n.md", []byte("# notes\n")) // b reads the notes: out of date
+	want(t, r.read(), "a", "b", "", "b")
+}
+
+// S-6: a trailer of an old id counts through renamed_from; an id no step knows is named (newest first), not counted.
+func TestRenamedAndStrangeTrailers(t *testing.T) {
+	r := newRig(t)
+	r.steps = []Step{{ID: "a", Owns: []string{"a.md"}}}
+	_ = r.tree.Seed("a.md", []byte("# a\n"))
+	if _, err := r.g.Commit("old a", sio.Trailers{{Key: "SE-Step", Value: "old-a"}}, []string{"a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.g.CommitEmpty("gone", sio.Trailers{{Key: "SE-Step", Value: "gone"}}); err != nil {
+		t.Fatal(err)
+	}
+	st := r.read()
+	if len(st.Done) != 0 || !slices.Equal(st.Strange, []string{"gone", "old-a"}) {
+		t.Fatalf("done %v, strange %v", st.Done, st.Strange)
+	}
+	r.steps[0].RenamedFrom = []string{"old-a"}
+	st = r.read()
+	want(t, st, "a", "", "", "")
+	if !slices.Equal(st.Strange, []string{"gone"}) {
+		t.Fatalf("strange %v", st.Strange)
+	}
+}
+
+// S-7: the hash InputHash gives at a checkpoint is what the next read compares; it starts with the definition.
+func TestCheckpointHashGivesGreen(t *testing.T) {
+	r := newRig(t)
+	r.checkpoint("a", "# a\n")
+	r.checkpoint("b", "# b\n")
+	st := r.read()
+	_, hash, _ := InputHash(r.steps, r.step("b"), r.tree)
+	if st.Inputs["b"] != hash || len(hash) != 64 || st.Of["b"] != Green {
+		t.Fatalf("inputs %q, hash %q, state %q", st.Inputs["b"], hash, st.Of["b"])
+	}
+	paths, _, _ := InputHash(r.steps, r.step("b"), r.tree)
+	if !slices.Equal(paths, []string{"a.md"}) {
+		t.Fatalf("paths %v", paths)
+	}
+	plain := Step{ID: "b", Inputs: []string{"a"}}
+	_, h2, _ := InputHash(r.steps, plain, r.tree)
+	if h2 == hash {
+		t.Fatal("the definition hash is not in the input hash")
+	}
+}

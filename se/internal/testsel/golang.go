@@ -112,9 +112,10 @@ type goPkg struct {
 	tests []goTest
 }
 
-// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.toml)
+// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
-// the suite's result leaves the users closed).
+// the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
+// (CK3.2, contract.go).
 func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
@@ -158,7 +159,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	data := testdata(x, s, dirs)
 	out := ran{left: map[string]string{}}
 	var todo []goPkg
-	built := map[string][]string{} // per package in todo: the files of the repository its test binary builds from
+	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
+	known := map[string][]goTest{} // per package with tests: its tests
 	for _, ip := range slices.Sorted(maps.Keys(plain)) {
 		p := plain[ip]
 		tests, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
@@ -181,6 +183,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		files := buildFiles(plain, dirs, deps, data[ip])
+		built[ip], known[ip] = files, tests
 		touched := every || slices.ContainsFunc(s.changed, func(c string) bool { return slices.Contains(files, c) })
 		byID := map[string]goTest{}
 		var ids []string
@@ -208,10 +211,13 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			out.total -= len(slices.DeleteFunc(slices.Clone(tests), func(t goTest) bool { return !t.suiteOnly }))
 		}
 		if len(keep) > 0 {
-			todo, built[ip] = append(todo, goPkg{ip, deps, keep}), files
+			todo = append(todo, goPkg{ip, deps, keep})
 		}
 	}
-	suiteOK := map[string]bool{} // module name -> its suite passed with its inputs now (absent: not known)
+	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
+	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK); err != nil {
+		return ran{}, err
+	}
 	for len(todo) > 0 {
 		group := slices.Clone(goReady(todo, modules, dirs)) // DeleteFunc below clears what it removes
 		todo = slices.DeleteFunc(todo, func(g goPkg) bool {
@@ -387,16 +393,15 @@ func isTestName(n string) bool {
 
 // goInputs is the hash of the files built, which the test binary of the package in the folder dir builds from: the Go files of the module's packages it
 // builds from, the test files and testdata of the package under test, the files they embed, and go.mod and go.sum
-// of the module in the folder m. A package of another module of modules.toml whose suite passed counts as that
+// of the module in the folder m. A package of another module of modules.yaml whose suite passed counts as that
 // suite's file (F29, DEC-8g): contract says whether one did.
 func goInputs(x sio.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
 	sum string, contract bool, err error) {
 	files := []string{path.Join(m, "go.mod"), path.Join(m, "go.sum")}
 	own, _ := checks.ModuleOf(modules, dir+"/")
 	for _, f := range built {
-		md, ok := checks.ModuleOf(modules, f)
-		if ok && md.Name != own.Name && suiteOK[md.Name] && !strings.HasPrefix(f, dir+"/") {
-			files, contract = append(files, md.Suite), true
+		if suite, ok := throughContract(f, dir, own, modules, suiteOK); ok {
+			files, contract = append(files, suite), true
 			continue
 		}
 		files = append(files, f)

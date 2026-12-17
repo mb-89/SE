@@ -1088,7 +1088,7 @@
             "answers": "answer",
             "commands": [],
             "actions": [],
-            "does": "gives every open note it can reach a disposition (applied, dropped, backlogged, open point); for a worker, drafts its field report",
+            "does": "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note",
             "reserved": false,
             "examples": {
                 "a worker finishes WP-12": {
@@ -1098,25 +1098,13 @@
                     "before": [],
                     "calls": [
                         {
-                            "name": "notes/artifact",
-                            "reply": {
-                                "answer": {
-                                    "type": "note",
-                                    "id": "n-3",
-                                    "session": "w-12",
-                                    "text": "the rig needs a second sensor",
-                                    "v": 1
-                                }
-                            }
-                        },
-                        {
-                            "name": "host/issues",
+                            "name": "items/put",
                             "reply": {
                                 "answer": {
                                     "type": "item",
-                                    "path": "issues/12",
-                                    "template": "issue",
-                                    "hash": "a1",
+                                    "path": "docs/findings/field-report-WP-12.md",
+                                    "template": "finding",
+                                    "hash": "b1",
                                     "fields": {},
                                     "body": "",
                                     "v": 1
@@ -1638,6 +1626,12 @@
                     "before": [],
                     "calls": [
                         {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        },
+                        {
                             "name": "session/start",
                             "reply": {
                                 "answer": {
@@ -1646,6 +1640,33 @@
                                     "session": "b-1",
                                     "role": "worker",
                                     "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "session/start",
+                            "reply": {
+                                "answer": {
+                                    "type": "session",
+                                    "event": "start",
+                                    "session": "b-2",
+                                    "role": "worker",
+                                    "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "items/put",
+                            "reply": {
+                                "answer": {
+                                    "type": "item",
+                                    "path": "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md",
+                                    "template": "benchmark-run",
+                                    "hash": "b1",
+                                    "fields": {},
+                                    "body": "",
                                     "v": 1
                                 }
                             }
@@ -1674,6 +1695,12 @@
                     "before": [],
                     "calls": [
                         {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        },
+                        {
                             "name": "session/start",
                             "reply": {
                                 "answer": {
@@ -1682,6 +1709,33 @@
                                     "session": "b-1",
                                     "role": "worker",
                                     "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "session/start",
+                            "reply": {
+                                "answer": {
+                                    "type": "session",
+                                    "event": "start",
+                                    "session": "b-2",
+                                    "role": "worker",
+                                    "harness": "claude-code",
+                                    "v": 1
+                                }
+                            }
+                        },
+                        {
+                            "name": "items/put",
+                            "reply": {
+                                "answer": {
+                                    "type": "item",
+                                    "path": "tools/benchmark/history/0.4.0-opus-4-1a2b3c4d.md",
+                                    "template": "benchmark-run",
+                                    "hash": "b1",
+                                    "fields": {},
+                                    "body": "",
                                     "v": 1
                                 }
                             }
@@ -3033,7 +3087,7 @@
             "answers": "item",
             "commands": [],
             "actions": [],
-            "does": "reads and writes the host's issues and pull requests, with conditional requests (IF6)",
+            "does": "reads and writes the host's issues and pull requests, with conditional requests (IF6); a write with hash is refused when the body changed since the caller read it; label adds and removes labels; comment adds a comment",
             "reserved": false,
             "examples": {
                 "the field report on the package issue": {
@@ -3056,6 +3110,128 @@
                         },
                         "actor": "worker",
                         "session": "w-12",
+                        "v": 1
+                    },
+                    "acts": false,
+                    "writes": []
+                },
+                "the worker sets its state label": {
+                    "from": null,
+                    "given": {},
+                    "outside": {
+                        "git-host": {
+                            "issue": 12,
+                            "labels": [
+                                "se:package",
+                                "se:building"
+                            ]
+                        }
+                    },
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "host/issues",
+                        "args": {
+                            "op": "label",
+                            "number": 12,
+                            "add": [
+                                "se:wait-output"
+                            ],
+                            "remove": [
+                                "se:building"
+                            ]
+                        },
+                        "actor": "worker",
+                        "session": "w-12",
+                        "v": 1
+                    },
+                    "acts": false,
+                    "writes": []
+                },
+                "the dispatcher comments": {
+                    "from": null,
+                    "given": {},
+                    "outside": {
+                        "git-host": {
+                            "issue": 12
+                        }
+                    },
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "host/issues",
+                        "args": {
+                            "op": "comment",
+                            "number": 12,
+                            "body": "started in session w-12"
+                        },
+                        "actor": "agent",
+                        "session": "s-41",
+                        "v": 1
+                    },
+                    "acts": false,
+                    "writes": []
+                }
+            },
+            "errors": {
+                "the body changed since it was read": {
+                    "from": null,
+                    "given": {},
+                    "outside": {
+                        "git-host": {
+                            "issue": 12,
+                            "body": "the person's edit"
+                        }
+                    },
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "host/issues",
+                        "args": {
+                            "op": "write",
+                            "number": 12,
+                            "body": "field report of WP-12",
+                            "hash": "a1"
+                        },
+                        "actor": "worker",
+                        "session": "w-12",
+                        "v": 1
+                    },
+                    "outside_assume": false,
+                    "refuses": true,
+                    "writes": []
+                }
+            }
+        },
+        "plan/publish": {
+            "asks": "request",
+            "answers": "answer",
+            "commands": [
+                "plan publish"
+            ],
+            "actions": [],
+            "does": "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true",
+            "reserved": false,
+            "examples": {
+                "a dry run": {
+                    "from": null,
+                    "given": {},
+                    "outside": {
+                        "git-host": {
+                            "issues": "in step with the plan"
+                        }
+                    },
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "plan/publish",
+                        "args": {},
+                        "actor": "agent",
+                        "session": "s-41",
                         "v": 1
                     },
                     "acts": false,
@@ -3285,7 +3461,7 @@
         "items/changed": {
             "key": "path",
             "type": "item",
-            "holds": "each item that changed on disk, with its path, template version and hash",
+            "holds": "each item that changed on disk or whose shown values changed, with its path, template version and hash",
             "many": "set",
             "commands": [],
             "actions": [],
@@ -3390,7 +3566,7 @@
         "steps/resolved": {
             "key": "id",
             "type": "step",
-            "holds": "the step in work and each step of the process, with guidance, tools, parameters and template versions",
+            "holds": "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)",
             "many": "set",
             "commands": [],
             "actions": [],
@@ -3410,7 +3586,6 @@
                         "kind",
                         "guidance",
                         "tools",
-                        "state",
                         "id",
                         "type",
                         "parameters",
@@ -3430,7 +3605,6 @@
                     "calls": [],
                     "fields": [
                         "kind",
-                        "state",
                         "changes",
                         "id",
                         "type",
@@ -3910,7 +4084,7 @@
         },
         "work/state": {
             "type": "state",
-            "holds": "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, and the out-of-date steps",
+            "holds": "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, the out-of-date steps, and the state of each step (WQ1.1: the Work queue owns the step states)",
             "many": "one",
             "commands": [
                 "status"
@@ -3948,6 +4122,9 @@
                         },
                         "trace/current": {
                             "fixture": "trace/four-issues.yaml"
+                        },
+                        "work/packages": {
+                            "fixture": "package/three-waiting.yaml"
                         }
                     },
                     "outside": {},
@@ -4062,7 +4239,14 @@
                     },
                     "outside": {},
                     "when": [],
-                    "calls": [],
+                    "calls": [
+                        {
+                            "name": "items/query",
+                            "reply": {
+                                "answer": {}
+                            }
+                        }
+                    ],
                     "fields": [
                         "text",
                         "needs_person",

@@ -2,10 +2,13 @@ package help
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"se/internal/msg"
+	"se/internal/templates"
 	"se/internal/testkit/fakehub"
 )
 
@@ -31,7 +34,7 @@ func TestSettingSources(t *testing.T) {
 		{"workers.cap", "workers.cap: 2, source: se.yaml"},
 		{"workers.idle", "workers.idle: 300, source: default"},
 	} {
-		a, ok := Resolve(effective(), sample(t), "where does "+c.key+" come from?")
+		a, ok := Resolve(effective(), sample(t), set(t), "where does "+c.key+" come from?")
 		if !ok || a == nil {
 			t.Errorf("%s: no resolve answer", c.key)
 			continue
@@ -48,16 +51,17 @@ func TestSettingSources(t *testing.T) {
 	}
 }
 
-// R-1 (bless): the other ways to ask for the value or the source also resolve; a bare key keeps the entry answer.
+// R-1 (EX1.3 bless): a bare key resolves, and so does a question that holds it; a question with no known dotted
+// name keeps EX1.1's search.
 func TestWhichQuestionsResolve(t *testing.T) {
-	for _, q := range []string{"source of workers.cap", "what is the value of workers.cap?", "who set `workers.cap`?",
-		"workers.cap: where from"} {
-		if a, ok := Resolve(effective(), sample(t), q); !ok || a.Text != "workers.cap: 2, source: se.yaml" {
+	for _, q := range []string{"workers.cap", "source of workers.cap", "what is the value of workers.cap?",
+		"who set `workers.cap`?", "workers.cap: where from"} {
+		if a, ok := Resolve(effective(), sample(t), set(t), q); !ok || a.Text != "workers.cap: 2, source: se.yaml" {
 			t.Errorf("%q: %+v %v", q, a, ok)
 		}
 	}
-	for _, q := range []string{"workers.cap", "how do workers start", "what is a worker?", ""} {
-		if a, ok := Resolve(effective(), sample(t), q); ok {
+	for _, q := range []string{"how do workers start", "what is a worker?", "", "work.rule", "e.g. a zebra"} {
+		if a, ok := Resolve(effective(), sample(t), set(t), q); ok {
 			t.Errorf("%q resolves: %+v; want EX1.1's search", q, a)
 		}
 	}
@@ -65,7 +69,7 @@ func TestWhichQuestionsResolve(t *testing.T) {
 
 // R-3: the answer names se cfg get <key> for who and why; help runs nothing.
 func TestNamesCommandRunsNone(t *testing.T) {
-	a, ok := Resolve(effective(), sample(t), "where does guard.git.force-push come from?")
+	a, ok := Resolve(effective(), sample(t), set(t), "where does guard.git.force-push come from?")
 	if !ok || len(a.Lines) == 0 || !strings.Contains(a.Lines[0], "se cfg get guard.git.force-push") {
 		t.Fatalf("the answer: %+v; want a line with se cfg get guard.git.force-push", a)
 	}
@@ -87,22 +91,13 @@ func TestNamesCommandRunsNone(t *testing.T) {
 
 // R-4: an unknown key gives the closest keys.
 func TestUnknownKeyGivesClosest(t *testing.T) {
-	a, ok := Resolve(effective(), sample(t), "where does workers.caps come from?")
+	a, ok := Resolve(effective(), sample(t), set(t), "where does workers.caps come from?")
 	if !ok || !strings.Contains(a.Text, "no setting workers.caps") || !reflect.DeepEqual(a.Lines, []string{"workers.cap"}) {
 		t.Errorf("the answer: %+v %v; want no setting workers.caps and the closest workers.cap", a, ok)
 	}
-	a, ok = Resolve(effective(), sample(t), "where does guard.force-push come from?")
+	a, ok = Resolve(effective(), sample(t), set(t), "where does guard.force-push come from?")
 	if !ok || !reflect.DeepEqual(a.Lines, []string{"guard.git.force-push"}) {
 		t.Errorf("the answer: %+v %v; want the closest guard.git.force-push", a, ok)
-	}
-}
-
-// R-5: until PS2.1, a field question says the template model is not built, with the remedy.
-func TestTemplateModelMissing(t *testing.T) {
-	a, ok := Resolve(effective(), sample(t), "where does requirement.status come from?")
-	if !ok || !strings.Contains(a.Text, "requirement.status") || !strings.Contains(a.Text, "template model") ||
-		len(a.Lines) == 0 || !strings.Contains(a.Lines[0], "setting") {
-		t.Errorf("the answer: %+v %v; want the template model not built and the remedy", a, ok)
 	}
 }
 
@@ -139,4 +134,115 @@ func toMessages(ss []*msg.Settings) []msg.Message {
 		out = append(out, s)
 	}
 	return out
+}
+
+// set gives the template set of the one template loader, as help gets it.
+func set(t *testing.T) *templates.Set {
+	t.Helper()
+	s, err := Templates()
+	if err != nil || s == nil {
+		t.Fatalf("Templates: %v %v", s, err)
+	}
+	return s
+}
+
+// resolved asks Resolve and fails the test when it gives no answer.
+func resolved(t *testing.T, ts *templates.Set, q string) *msg.Answer {
+	t.Helper()
+	a, ok := Resolve(effective(), sample(t), ts, q)
+	if !ok || a == nil {
+		t.Fatalf("%q: no resolve answer", q)
+	}
+	return a
+}
+
+// E-1 (the card): a value from a parent template names the template in the link; a field the template sets itself
+// links its own template.
+func TestValueFromParentTemplateNamesIt(t *testing.T) {
+	ts := set(t)
+	for _, c := range []struct{ q, text, link string }{
+		{"requirement.title", `requirement.title: !="", source: template`, "se help item template"},
+		{"requirement.status", `requirement.status: "review" | "done", source: template`, "se help requirement template"},
+		{"where does Requirement.title come from?", `requirement.title: !="", source: template`, "se help item template"},
+	} {
+		a := resolved(t, ts, c.q)
+		if a.Text != c.text || a.Link != c.link {
+			t.Errorf("%q: %q, link %q; want %q, link %q", c.q, a.Text, a.Link, c.text, c.link)
+		}
+	}
+}
+
+// E-2 (the card): a mistyped first part of a key is answered with the closest key, for settings and fields alike.
+func TestMistypedFirstPartGivesClosest(t *testing.T) {
+	ts := set(t)
+	for q, want := range map[string]string{
+		"gaurd.git.force-push": "guard.git.force-push",
+		"requirment.status":    "requirement.status",
+		"requirement.statu":    "requirement.status",
+	} {
+		a := resolved(t, ts, q)
+		if !slices.Contains(a.Lines, want) || !strings.Contains(a.Text, q) {
+			t.Errorf("%q: %+v; want the closest %s", q, a, want)
+		}
+	}
+}
+
+// E-3: each template of the set has a help entry, with its parents, its version and its fields.
+func TestTemplateEntryIsFound(t *testing.T) {
+	ts := set(t)
+	es := append(sample(t), TemplateEntries(ts)...)
+	for _, n := range ts.Names() {
+		tm := ts.Get(n)
+		q := strings.ToLower(n) + " template"
+		a := Answer(es, q)
+		if a.Link != "se help "+q || !strings.Contains(a.Text, tm.Version) || !strings.Contains(a.Text, "Fields:") {
+			t.Errorf("se help %s: %+v; want its entry with the version %s and the fields", q, a, tm.Version)
+		}
+	}
+	a := Answer(es, "requirement template")
+	for _, w := range []string{"Parents: Item.", "title (from Item)", "verification", "states what SE must do"} {
+		if !strings.Contains(a.Text, w) {
+			t.Errorf("se help requirement template: %q; want %q", a.Text, w)
+		}
+	}
+}
+
+// E-4: a nested field takes the value at its path and the source of its top field.
+func TestNestedFieldTakesOuterSource(t *testing.T) {
+	a := resolved(t, set(t), "stepitem.sipoc.process")
+	if a.Text != `stepitem.sipoc.process: !="", source: template` || a.Link != "se help stepitem template" {
+		t.Errorf("the answer: %+v", a)
+	}
+	if a := resolved(t, set(t), "stepitem.sipoc"); a.Text != "stepitem.sipoc: {…}, source: template" {
+		t.Errorf("a struct: %q; want it cut to {…}", a.Text)
+	}
+}
+
+// E-5: a first part that names a template makes a field, also when a setting key starts with it. An exact setting
+// key stays a setting.
+func TestTemplateBeatsSettingFirstPart(t *testing.T) {
+	ts, fs := templates.Load(fstest.MapFS{"g.cue": {Data: []byte("package templates\n\n// A guard item.\n" +
+		"#Guard: {\n\t// Its level.\n\tlevel: \"on\" | \"off\"\n}\n")}})
+	if len(fs) != 0 || ts.Get("guard") == nil {
+		t.Fatalf("the test set: %v", fs)
+	}
+	if a := resolved(t, ts, "guard.level"); a.Text != `guard.level: "on" | "off", source: template` {
+		t.Errorf("guard.level: %q; want the field", a.Text)
+	}
+	if a := resolved(t, ts, "guard.git.force-push"); a.Text != "guard.git.force-push: off, source: chat" {
+		t.Errorf("guard.git.force-push: %q; want the setting", a.Text)
+	}
+}
+
+// E-8 (bless): se help <name> resolves the name; a setting's answer holds its help entry, so its link leads to it.
+func TestBareNameResolves(t *testing.T) {
+	ts := set(t)
+	if a := resolved(t, ts, "requirement.status"); !strings.HasSuffix(a.Text, "source: template") {
+		t.Errorf("se help requirement.status: %q", a.Text)
+	}
+	a := resolved(t, ts, "workers.cap")
+	if a.Text != "workers.cap: 2, source: se.yaml" || a.Link != "se help workers.cap" ||
+		!slices.ContainsFunc(a.Lines, func(l string) bool { return strings.Contains(l, "the most workers") }) {
+		t.Errorf("se help workers.cap: %+v; want the value line and the entry text", a)
+	}
 }

@@ -75,7 +75,7 @@ Per question: held, failed, or "not run", with the call count, `X-RateLimit-Used
 
 No red step: the spike has no tests of its own (brief: spikes are different).
 
-## Output
+## Design output
 
 The note: [`ch5/i2/spikes/github-issues/README.md`](../../../ch5/i2/spikes/github-issues/README.md), with
 `results.txt`, `read-probes.sh` and `write-probes.sh`.

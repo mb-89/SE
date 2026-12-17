@@ -1,0 +1,33 @@
+# steps/resolved of the brake test rig in iteration 2: the definitions of chapter 3; step 3.2 is in work (WQ1.1).
+- type: step
+  v: 1
+  id: "3.1"
+  kind: step
+  guidance: [Write what the rig must do.]
+  tools: []
+  parameters: {}
+  templates: {requirements: "1"}
+  owns: [docs/requirements.md]
+  def_hash: 3f1c0a9b2d4e
+- type: step
+  v: 1
+  id: "3.2"
+  kind: step
+  guidance: [Write the tests of each requirement.]
+  tools: []
+  parameters: {}
+  templates: {}
+  inputs: ["3.1"]
+  owns: [docs/tests.md]
+  def_hash: 8a7e61c0f5d2
+- type: step
+  v: 1
+  id: "3.3"
+  kind: gate
+  state: not ready
+  guidance: [Review chapter 3.]
+  tools: []
+  parameters: {chapter: 3}
+  templates: {}
+  inputs: ["3.2"]
+  def_hash: c02b9e44a1f7

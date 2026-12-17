@@ -104,7 +104,7 @@ A mutation check after green, one at a time:
 - With the build reading the changed paths from Git too, T5 fails: `vc/read ops [log files changed show show show
   show]; want ... a show per unchanged Markdown file (3)`.
 
-## Output
+## Design output
 
 **Built.**
 

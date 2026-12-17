@@ -169,8 +169,8 @@ func TestRunExitAndMissing(t *testing.T) {
 	if err != nil || len(a) != 1 || a[0].(*msg.Answer).Text != "FAIL\n" {
 		t.Fatalf("a failing go test: %v %v", a, err)
 	}
-	door.Missing("jj")
-	e.Args = map[string]any{"program": "jj", "args": []any{"log"}}
+	door.Missing("vale")
+	e.Args = map[string]any{"program": "vale", "args": []any{"."}}
 	_, err = h.Ask(Name, e)
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Remedy, "RUNME") {
 		t.Errorf("the remedy: %+v", r)
@@ -189,7 +189,7 @@ func TestRunExitAndMissing(t *testing.T) {
 // T7: no shell on the element's list; the old list holds only the named sh (RAID check lines, F22).
 func TestNoShellOnTheLists(t *testing.T) {
 	shells := []string{"sh", "bash", "zsh", "dash", "ksh", "fish", "cmd", "cmd.exe", "powershell", "pwsh"}
-	want := []string{"go", "vale", "git-cliff", "jj"}
+	want := []string{"go", "vale", "git-cliff"}
 	if got := RunList(); strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("RunList %v; want %v", got, want)
 	}
@@ -223,4 +223,16 @@ func TestRunLogLost(t *testing.T) {
 		t.Errorf("the answer: %+v", ans)
 	}
 	h.Done()
+}
+
+// UN1 T5 (DEC-U83): jj left SE with undo; programs/run refuses it like any program not on its list.
+func TestRunListHasNoJJ(t *testing.T) {
+	h, door := served(t)
+	door.Teach("jj log", sio.Result{Stdout: "ran\n"})
+	e := example(t)
+	e.Args = map[string]any{"program": "jj", "args": []any{"log"}}
+	_, err := h.Ask(Name, e)
+	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, `"jj" is not one programs/run runs`) {
+		t.Errorf("jj: %+v; want the refusal of a program not on the list", r)
+	}
 }

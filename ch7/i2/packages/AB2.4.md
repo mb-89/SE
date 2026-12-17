@@ -67,7 +67,7 @@ Each test was run against a stub with the final signatures and empty bodies. The
 - T-6: `LogLines gives 0 lines, want 3`
 - T-7: `kit: want a refusal with cause, expectation and remedy (Q5), got no refusal`
 
-## Output
+## Design output
 
 For the person:
 

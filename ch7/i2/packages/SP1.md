@@ -30,7 +30,7 @@ Not applicable: a spike has no contract tests. The first run found two faults in
 workspace check counted workspace B's own request (1 of 100), and the start number was the 25 ms poll of
 `ReadyForConnections`. Both are fixed and named in the note.
 
-## Output (7.3)
+## Design output (7.3)
 
 See `ch5/i2/spikes/nats/README.md`. The claim held on this managed Linux machine. The hub must be a daemon, and
 the size limit holds only for a stripped binary. The reference machine and Windows numbers are open.
