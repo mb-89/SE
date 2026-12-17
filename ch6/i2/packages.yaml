@@ -337,6 +337,7 @@ groups:
       VC2.2: {title: Resume from the last checkpoint, kind: port, serves: [F4.c, DEC-4c], in: [VC2.1], do: "Report the last checkpoint and what follows it at session start.", out: resume report, where: [se/internal/vc/resume.go], test: "after a crash, resume names the last checkpoint on another machine too"}
       VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate", trivial: true}
       VC2.4: {title: Decision and change request records, kind: feature, serves: [F8.d, F37.a, F37.g], in: [VC1.1, IT1.3], do: "Record decisions and change requests as files at once.", out: records, where: [se/internal/vc/records.go], test: "a decision keeps options and reason; a dropped idea's request is closed, not deleted"}
+      VC2.5: {title: Unique IDs, kind: feature, serves: [F8.d, F37.a, DEC-U85], in: [VC2.4], do: "Give out unique IDs for a known prefix, atomic and offline; records take their IDs from it.", out: id service, where: [se/internal/vc/ids.go], test: "two takers at once never get the same ID; it works with no hub and no network; an unknown prefix is refused unless it comes with a description; records no longer claim numbers"}
 
   VC3:
     title: The host port
