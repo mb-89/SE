@@ -1670,3 +1670,15 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   lock. ... let's design it once we have a need." And: "whenever you need a unique ID, or maybe even a number of
   unique IDs, you call a service for that. You give it a prefix."
 - **Applies to:** HUB1.7, VC2.4 and VC2.5.
+
+### DEC-U86 SE listens on a local TCP port for the hooks
+
+- **Change:** The daemon opens one TCP port on the loopback address. The harness hooks reach the bridgehead
+  (DEC-U84) through it.
+  - Only the loopback address. A process on another machine cannot connect.
+  - Claude Code calls the port with its HTTP hooks. A thin forwarder does it for events and harnesses with no HTTP
+    hook (SessionStart, Copilot).
+  - When nothing listens, the hook passes the call.
+- **Why:** The person, at SP13: "Allow local TCP port". SP13 measured 0.72 ms per call for an HTTP hook, 4.89 ms for a
+  thin forwarder, and 16.42 ms for the se-hook of today. The hub block said "no TCP listener" before.
+- **Applies to:** AB1.5 and the hub. AB1.5's design input settles the port number and a second SE on one machine.
