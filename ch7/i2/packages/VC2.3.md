@@ -20,8 +20,9 @@ the last gate; a push that fails shows as a finding and never fails the gate.
 2. `se checkpoint` is removed, with every text that names it: the agent file, the step usage texts, the remedies
    of the Git check and of `se push dev`, and its tests and cases.
 3. Choice: `se <step>` still commits a step's output when its files changed (the step target). Without it no step
-   would ever be "done" in `se state`. It no longer pushes at a gate: only the verdict pushes. Rejected: drop that
-   commit too, and let the agent use `git commit` (the steps then lose their `SE-Step` trailer).
+   would ever be "done" in `se state`. A step commits and never pushes, a gate step neither (DEC-U82). The push
+   happens at the gate's bless. Rejected: drop that commit too, and let the agent use `git commit` (the steps then
+   lose their `SE-Step` trailer).
 4. Choice: the "not pushed" finding is derived, not stored: it holds while the remote lacks the gate's commit and
    goes by itself after a later push passes. Rejected: a finding that some code must clear.
 5. Risk: the bless that calls `vc.PushGate` is PS5.2 (gate verdict), not built yet. Until it is, nothing pushes at
@@ -32,6 +33,13 @@ the last gate; a push that fails shows as a finding and never fails the gate.
 - Initial version: push after a gate step's checkpoint, inside `se checkpoint`.
 - Changed after send-back: the push moves to the gate verdict with no command, a failed push becomes a finding,
   and `se checkpoint` is removed.
+- Blessed with a change: steps commit and never push; only a gate pushes (DEC-U82).
+
+## Changes at bless
+
+The person: "in general, i dont want steps to push. commit: ok push: no. gates push" (DEC-U82). Applied: For the
+person 3 and G8 now say that a step commits and never pushes, and that the push happens at the gate's bless. The
+errors follow DEC-U81: each cause of the finding has its own rule ID (G6).
 
 ## Decisions
 
@@ -42,9 +50,9 @@ the last gate; a push that fails shows as a finding and never fails the gate.
 | G3 | The lease is `refs/remotes/<remote>/<branch>`, read with `Log`. No such ref: an empty lease (a new branch). | A lease push moves that ref (VC1.2 P1), so it is the id this machine last saw. | A plain push (VC1 D3 asks for the lease). A force push: it loses another machine's commits. |
 | G4 | On `Moved`, one second try with `Moved.Now` as the lease. `PushWithLease` refuses it with `ErrNotMerged` when this branch does not hold that id. | A missing or stale tracking ref must not block a safe fast-forward. VC1.2 L1 keeps the second try safe. | Give up at once: a false finding. A fetch first: it changes the caller's refs. |
 | G5 | `vc.GateFinding(g, gate, id)` derives the finding: none while the remote branch holds `id`, else a warning with cause, expectation and remedy (Q5). `PushGate` answers the same finding. | The person: a failed push is a finding, never a failed gate. The person's rule: state is derived, never stored. A later push clears it. | A stored finding. A refusal of the bless. |
-| G6 | The finding's rule is `vc/gate-pushed`, severity `warning`, `step` is the gate. The causes: no remote; the remote moved (another machine pushed); this branch lacks the remote's commits; the remote refused (its reason). | One rule, so the status band counts it once per gate. Each cause has its own remedy. | One finding per cause kind: more rules for one fact. |
+| G6 | One finding per gate (`id` `vc/gate-not-pushed:<gate>`), severity `warning`, `step` is the gate. Its `rule` is the ID of the cause (DEC-U81): `vc/gate-not-pushed/no-remote`, `/moved` (another machine pushed), `/not-merged` (this branch lacks the remote's commits), `/refused` (the remote's reason), `/failed` (any other error). | One id per gate, so the status band counts it once. A code search finds each cause; each has its own remedy. | One rule for every cause: the cause has no ID a search finds. |
 | G7 | `se checkpoint` goes: the command, its old help line, the agent file's instruction, the usage texts "then se checkpoint --step", the remedies in `checks/git.toml` and `se push dev`, its tests and its cases. | The person's direction; DEC-U52: port, then remove. No story uses it; the registry lists it as dropped. | Keep it until PS ends steps (VC2.1 K9): grandfathering. |
-| G8 | The step target `se <step>` keeps its commit of the step's output, now a private function of `state`. Its gate push goes (G1). Its texts say "then se <step>". | `se state` derives "done" from the `SE-Step` trailer. With no commit by SE, no step would ever be done. | Drop the commit and tell the agent to use `git commit`: `se state` breaks. Port the target to `vc.Commit` here: that is the Process steps package that ends a step, and it changes many old cases. |
+| G8 | The step target `se <step>` keeps its commit of the step's output, now a private function of `state`. A step never pushes (DEC-U82): the old push after a gate step's commit goes, and the gate's bless pushes (G1). Its texts say "then se <step>". | `se state` derives "done" from the `SE-Step` trailer. With no commit by SE, no step would ever be done. | Drop the commit and tell the agent to use `git commit`: `se state` breaks. Port the target to `vc.Commit` here: that is the Process steps package that ends a step, and it changes many old cases. |
 | G9 | The vcs door's fake: a `Bare` keeps the commits pushed to it, and `Clone(url)` makes a new fake from a bare, as `git clone` does. The door stays `io/git` (DEC-U67: a later package renames it). | The card's test needs a second machine. | Check only the bare's branch id: it does not show that a new machine can read the gate. |
 
 ## Interfaces
@@ -63,7 +71,7 @@ the last gate; a push that fails shows as a finding and never fails the gate.
 
 - Who calls: the Process steps module, when it derives `findings/process` (it knows the last gate's commit).
 - Through: the Go call `vc.GateFinding(g sio.VersionControl, gate, id string) *msg.Finding`.
-- Answer: a `msg.Finding` with `id` (`vc/gate-pushed:<gate>`), `rule` (`vc/gate-pushed`), `severity`
+- Answer: a `msg.Finding` with `id` (`vc/gate-not-pushed:<gate>`), `rule` (the cause's ID, G6), `severity`
   (`warning`), `step` (the gate), `cause`, `expectation`, `remedy`, `link`. It reaches the status band through
   `findings/process`, as every process finding does.
 
