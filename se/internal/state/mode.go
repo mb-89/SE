@@ -9,10 +9,10 @@ import (
 	"se/internal/io/git"
 )
 
-// Mode is the project mode (C13): "SE" in a Git repository with the marker file se.toml in its root, else
-// "foreign". A folder in no Git repository is foreign, se.toml or not (C13 error 1).
+// Mode is the project mode (C13): "SE" in a Git repository with the marker file se.yaml in its root (DEC-U13), else
+// "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
 func Mode(x sio.IO) string {
-	if _, err := x.Files.Read("se.toml"); err != nil || !InRepo(x.Git) {
+	if _, err := x.Files.Read(projectFile); err != nil || !InRepo(x.Git) {
 		return "foreign"
 	}
 	return "SE"

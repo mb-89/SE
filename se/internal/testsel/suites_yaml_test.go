@@ -1,0 +1,36 @@
+package testsel
+
+import (
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/git"
+)
+
+// T5 (ST1.9 D5): the hash of an I/O module's last real pass is in .se/io-suites.yaml; another hash is stale, the
+// same is not, a file that does not read is not.
+func TestIOStaleYAML(t *testing.T) {
+	if ioSuitesPath != ".se/io-suites.yaml" {
+		t.Fatalf("path %s", ioSuitesPath)
+	}
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	g := git.NewFake(tree)
+	g.Init("main")
+	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, Git: g}
+	h, _ := moduleHash(x, "gitio")
+	for text, stale := range map[string]bool{
+		"format: io-suites/1\nsuite:\n  gitio:\n    hash: " + h + "\n":                                                        false,
+		"format: io-suites/1\nsuite:\n  gitio:\n    hash: 0000000000000000000000000000000000000000000000000000000000000000\n": true,
+		"format: io-suites/1\nsuite: [\n": false,
+	} {
+		_ = tree.Seed(ioSuitesPath, []byte(text))
+		if IOStale(x, "gitio", "gitio") != stale {
+			t.Errorf("%q: stale is not %v", text, stale)
+		}
+	}
+}

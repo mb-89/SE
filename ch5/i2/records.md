@@ -164,7 +164,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - B1 File keyed by session (0 points): scored 0 against 6 for the choice
   - B3 Rebuilt from the transcript (-2 points): Guardrails -1: A replay that does not tell a person's line from an agent's line applies a settings command the agent wrote, getting around the reserved-act check (F64).
-- **Binds:** SE re-states the session's non-default state after every compaction or resume; it must know when one happened.
+- **Binds:** SE re-states the session's state after every compaction or resume: the package, the step, what waits for the person and the open critical and error findings, at most four lines. It never lists settings values (the person, at AB4.3's bless). It must know when a compaction or resume happened.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
 
@@ -665,10 +665,11 @@ entry is named here. The usage itself is in the stories (`stories/`).
 
 ### DEC-U5 One filter language (from the 6.1 walk)
 
-- **Change:** Every list in the shell, the session and the pages takes quackitect's filter: words, `name: value`,
-  `and`, `or`, `not`, brackets, KQL wildcards and Lucene `/regular expressions/`.
+- **Change:** Every list in the shell, the session and the pages takes one filter language: Obsidian Bases. The box
+  also takes quackitect's filter as its short form (words, `name: value`, `and`, `or`, `not`, brackets, KQL wildcards
+  and Lucene `/regular expressions/`) and turns it into Bases. Text changed with IT3.1, as blessed.
 - **Why:** Reuse, and one language to learn. The trace filter also replaces a delta function: `iteration: 2 and
-  downstream: CR-4`. Delta reviews at each gate are parked.
+  se.downstreamOf: CR-4` (IT3.2, as blessed). Delta reviews at each gate are parked.
 - **Applies to:** a new facet, IF4.c (the cockpit), the trace.
 
 ### DEC-U6 One settings command, with guarded settings (from the 6.1 walk)
@@ -1469,7 +1470,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "We're not accepting something without an estimate... that will throw errors everywhere,
   and then somebody will have to fix this. Not grandfathering in." And: "the worker just can't send something back
   that hasn't the right shape. This shouldn't happen."
-- **Plan:** CP1.3 adds the problem and the writer check. PL1 brings every existing card into shape.
+- **Plan:** CP1.3 adds the problem and the writer check. CS1 brings every existing card into shape.
 - **Applies to:** DEC-U50, DEC-U52, DEC-U66, the cockpit, every writer of issues, the worker brief.
 
 ### DEC-U69 The cockpit's queue heads carry numbers only
@@ -1483,3 +1484,153 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   time... I think the whole line can go." And: "the cockpit can show us which version it has, and if there's a
   newer one available, the version is going to have a star."
 - **Applies to:** DEC-U62, CP1.3.
+
+### DEC-U70 The buffer is work a free worker can start now
+
+- **Change:** The buffer holds only startable work: blessed inputs, sent-back items and ready cards, each with no
+  open blocker.
+  - A blessed or sent-back item with an open blocker is listed under Blocked.
+  - A ready card is buffer work too: a free worker writes its design input. The integrator starts ready designs,
+    not only blessed builds.
+  - A full buffer next to a free worker slot is a fault of the integrator.
+- **Why:** The person: "We can't have a buffer with 14 packages and then we have nothing being worked on."
+- **Applies to:** DEC-U48, CP1.3, the integrator.
+
+### DEC-U71 Every hand-back splits its time into work, overhead and loss
+
+- **Change:** Each worker ends its Output with a `### Time` section of three lines, in minutes of its own session:
+  - **Work:** time on the package itself: design, code, tests, the write-up.
+  - **Overhead:** time the process costs: reading in, merging the base, waiting for tools and checks, reports.
+  - **Lost:** time that bought nothing: failed steps, rework, merge conflicts, a reset container. One short line
+    names each cause.
+- The integrator adds the measured numbers under it at hand-back: the build time from the labels, the session's
+  tokens and cost. These are mechanical. The worker does not see them before it writes its own split.
+- Package size stays as it is.
+- **Why:** The person: "Can every agent give an estimate how much overhead, how much actual work, how much did we
+  lose to failures in the process or to churn?" And: "let's keep the size."
+- **Applies to:** the worker brief, the integrator's hand-back check, IS1.4.
+
+### DEC-U72 Agents do not look at the calibration
+
+- **Change:** The estimate calibration lives in one file in Git, so every device of the person sees the same times.
+  - Its first lines say: agents do not read this file, because it biases their estimates.
+  - The agents that plan a chapter and the agents that work a step do not open it. Each estimate stays the
+    agent's own guess. The cockpit calibrates.
+  - A worker's report carries only mechanical timings. It never quotes the calibration.
+  - The file is not hidden or encrypted. The warning is enough.
+- **Why:** The person: "On the calibration file, in the first lines, tell the agents that they are not supposed to
+  look into this because it will bias their judgments. Then the agent who plans the work just doesn't look into it.
+  And the agents who do the work also don't look into it. That's it."
+- **Applies to:** DEC-U50, CP1.3, the worker brief, every agent that estimates.
+
+### DEC-U73 Hub values live in memory; a stopped hub starts at the defaults
+
+- **Change:** Amends DEC-U41. A hub value lives only while the hub runs. An idle stop, a crash or a reboot resets
+  every value to its contract default. The elements do not save values on an idle stop and do not load them at a
+  start. Their writers set them again.
+  - HUB1.5 keeps the values in memory (JetStream memory storage), not on disk.
+  - A value that must outlive the hub belongs in the config, or later in a marked value (DEC-U74).
+- **Why:** The person: "If nobody uses that thing anymore and it goes away, we don't need to store the old values.
+  It's dangerous to store them. If the system is switched off, when it's switched on, we are back at the defaults.
+  That's the normal behavior."
+- **Applies to:** DEC-U41, HUB1.4, HUB1.5.
+
+### DEC-U74 A parked idea is one line in backlog.md with its notes
+
+- **Change:** When the person says "park this" about an idea, the integrator writes one line in `backlog.md` and the
+  idea's notes in `ch8/`. Nothing is planned and no package is made. A parked idea becomes a function only when the
+  person takes it out of the backlog.
+  - This is not the cockpit's Park (CP1.3), which sets an item that waits for the person aside.
+- **Why:** The person asked where a parked idea goes: "It's an idea that's backlogged? Probably a function that's
+  backlogged. Figure something out."
+- **Applies to:** backlog.md, ch8, the integrator.
+
+### DEC-U75 A small contract change needs no bless from the person
+
+- **Change:** A contract change that only adds what a blessed package needs (a request, an operation, an argument)
+  does not wait for the person. The integrator approves it and starts it. The person sees it as an output.
+  - A change that alters a requirement, a story or behaviour the person sees still goes to the person.
+- **Why:** The person, on IS1.1 and VC3.1 needing labels in the forge contract: "Just do it, if it makes sense. Not
+  every contract change needs me. This is not substantial."
+- **Applies to:** contracts.cue, the worker brief ("Do not change contracts.cue"), the integrator.
+
+### DEC-U76 The integrator accepts an output that went to plan
+
+- **Change:** The integrator accepts a worker's output without the person when all of these hold:
+  1. It has no question for the person, and no choice taken alone that changes a contract, a record or what the
+     person sees.
+  2. Its deviations are details that do not change what a later package gets. With 3 or more dependents, it has
+     no deviation.
+  3. The outcome is reached as blessed. A part that waits for an unbuilt package goes into that package's card.
+  4. Each finding that changes a later package goes into that package's card. The person sees it when they bless
+     that card. A finding with no effect stays in the output.
+  5. Every item it depends on is accepted, and the Go checks pass after the merge into night.
+  6. The integrator does not accept its own work.
+- **Record:** the label `se:accepted` and a comment "Accepted by the integrator (DEC-U76): " with one line why. It
+  has no `se:answer` marker, so it never looks like the person's answer. The cockpit lists these items under
+  "Accepted by the integrator", each with Send back.
+- **Why:** The person: "Anything that had no deviations and completely went to plan, I shouldn't bless. The more
+  dependencies it has, or the more deviations or open points, we should know." Findings that change a later
+  package matter most; a finding with no effect is not important.
+- **Applies to:** the integrator, the cockpit (CP1.3), the worker brief.
+
+### DEC-U77 The cockpit is the downloadable file, and its views live in it
+
+- **Change:** SE's cockpit is the one HTML file of DEC-U43 (`tools/cockpit/cockpit.html`), which the person downloads
+  and opens. It reads GitHub live (issues, and repository files where a view needs them), so SE need not run. In the
+  terms of DEC-U54 it is the cockpit's snapshot: it holds no data.
+  - The cockpit views of the plan (frame, plan, progress, process, trace, settings) are views in this file, not pages
+    that SE serves. Each view stays its own package with the person as reviewer.
+  - The queue view is the file's queues (CP1). WQ6 goes.
+  - A filter in the file runs in the browser: the one filter language (DEC-U5) as WebAssembly or as a port.
+- **Why:** The person: "The thing that I downloaded, that's how we're going to do the cockpit. I want to have it like
+  that in the future, downloadable HTML."
+- **Applies to:** CP1, PG5 to PG10, WQ6 (dropped), DEC-U43, DEC-U54 (the cockpit's snapshot is this file).
+
+### DEC-U78 Templates load like the style: one generic set, overlaid
+
+- **Change:** SE's generic templates live in the repository se-templates, as the generic style lives in
+  obs-html-style-generic. Every project loads them. A project or another repository adds templates, and a later set
+  overlays an earlier one by name; the project's own set comes last.
+  - One mechanism loads every template, SE's own included. No element has a path of its own for "built-in"
+    templates.
+  - se-templates is a component (ST1.6). The templates now embedded in `se/process/templates/` move there.
+- **Why:** The person: "We only use one mechanism for everything. Templates are the same as style. We have a generic
+  set of templates that we always load, and others can load others. They overlay."
+- **Applies to:** PS2.1, PS2.6 to PS2.9, EX1.3, ST1.6, se-templates.
+
+### DEC-U79 A page design input comes with a clickable HTML mockup
+
+- **Change:** The design input of every package of kind page comes with a mockup: one HTML file on obs-html that the
+  person clicks through and comments on. It shows each state of the page with made-up data. The mockup is
+  `ch7/i2/packages/<ID>.mockup.html`, linked first under "For the person".
+- **Why:** The person: "Every page design input comes with a clickable HTML mockup, yes, and we're going to spend a
+  lot of time on those." Human review uses HTML.
+- **Applies to:** the worker brief, every page package (PG2.3, PG5 to PG15, CP1).
+
+### DEC-U80 The two parts are called design input and design output
+
+- **Change:** The two parts of a package file are the design input and the design output, everywhere a person reads
+  them. The output part starts at the heading `## Design output`, not `## Output`. The cockpit, the brief, the
+  templates and every package file use these words. The labels `se:wait-input` and `se:wait-output` stay.
+- **Why:** The person, at PS2.6's bless: "i like design input and design output more. why not that? (everywhere)".
+- **Applies to:** PS2.6 (templates and the move of every package file and the brief), CP1.3 (the cockpit), no old form
+  kept (DEC-U66).
+
+### DEC-U81 Every error has an ID, a description and a remedy
+
+- **Change:** No error is generic. Every error SE or one of its tools gives has an ID, a description and, where
+  possible, a remedy. The ID is a fixed text that a search of the code finds. The Q5 refusal shape (cause,
+  expectation, remedy) gains this ID. A tool checks what it needs early and fails at once with such an error; an
+  unsupported operating system is one example.
+- **Why:** The person, at TL1.2's send-back: "on failure, tools should throw understandable error messages. we can
+  make that a general rule: no generic error. every error has an ID (so it can be searched in code), a description,
+  a remedy if possible."
+- **Applies to:** the #Refusal contract and every new error; TL1.2 (rework: only the early, clear error, no new
+  system declarations).
+
+### DEC-U82 Steps commit; only gates push
+
+- **Change:** A step commits its work and never pushes. Only a gate pushes.
+- **Why:** The person, at VC2.3's bless: "in general, i dont want steps to push. commit: ok push: no. gates push".
+- **Applies to:** VC2.3 and every step and tool that writes to Git.

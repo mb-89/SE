@@ -59,6 +59,7 @@ agent:
     history: call request answer
     push: call request verdict
     cockpit: call request answer
+    snapshot: call request answer
     log: call log answer
 
 pages:
@@ -80,6 +81,8 @@ pages:
     notes: in note
     advice: in answer
     open: answer request answer
+    snapshot: answer request answer
+    note: call request answer
     query: call request item
     get: call request item
     put: call request item
@@ -117,6 +120,7 @@ shell:
     benchmark: call request answer
     history: call request answer
     cockpit: call request answer
+    snapshot: call request answer
     guard: call action verdict
 
 process:

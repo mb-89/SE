@@ -32,7 +32,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
 	for p, s := range map[string]string{
-		"se.toml": "format = \"settings/1\"\n", "go.mod": "module m\n\ngo 1.24\n",
+		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
 		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
 		"c/c.go": "package c\n",
@@ -194,7 +194,7 @@ func TestJest(t *testing.T) {
 // tested in its folder; its go.mod affects its own packages.
 func TestGoModuleInASubfolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
-	for p, s := range map[string]string{"se.toml": "format = \"settings/1\"\n", "se/go.mod": "module m\n\ngo 1.24\n",
+	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n",
 		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
 		_ = tree.Seed(p, []byte(s))
 	}

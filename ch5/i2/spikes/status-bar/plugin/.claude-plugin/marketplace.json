@@ -1,0 +1,1 @@
+{ "name": "se-probe", "owner": { "name": "SE" }, "plugins": [ { "name": "se-statusbar-probe", "source": "./se-statusbar-probe", "description": "SP6 probe" } ] }

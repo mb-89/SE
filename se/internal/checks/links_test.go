@@ -13,7 +13,7 @@ import (
 // Links to the web, to an anchor of the same file or to an existing file (with an anchor) are fine.
 func TestBrokenLinks(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	_ = tree.Seed("se.toml", []byte("format = \"settings/1\"\n"))
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/b.md", []byte("# B\n"))
 	_ = tree.Seed("README.md", []byte("# R\n"))
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nSee [the plan](plan.md), [B](b.md#top), [web](https://example.com),\n"+

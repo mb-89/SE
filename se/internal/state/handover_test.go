@@ -104,7 +104,7 @@ func TestGates(t *testing.T) {
 // se state says "not pushed". The checkpoint of a step that is no gate is not pushed.
 func TestGateCheckpointPushes(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed(modelPath, []byte("format = \"process/1\"\n[[step]]\nid = \"S1\"\nowns = [\"s/\"]\n[[step]]\nid = \"G1\"\nowns = [\"g/\"]\ngate = true\n"))
+	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"]}\n}\n"))
 	if _, err := g.CommitAll("model", false); err != nil {
 		t.Fatal(err)
 	}

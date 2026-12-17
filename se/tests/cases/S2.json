@@ -137,7 +137,7 @@
     "photos"
    ],
    "files": {
-    "photos/se.toml": "settings/1",
+    "photos/se.yaml": "",
     "photos/.gitignore": ".se/"
    },
    "unchanged": [
@@ -285,57 +285,6 @@
   "status": "ready",
   "note": "The git fake keeps no .git folder; the memory world shows .git/HEAD of each repository the fake made (CR-13 #836). That real git writes it is the git suite: TestReal/a new repository in a folder, on init.defaultBranch, else main (lookback-1 #7).",
   "wave": 1
- },
- {
-  "id": "S2.r3",
-  "source": "S2.r3",
-  "text": "you: Answer its questions and make the decisions it asks for | SE: Guides you with its guidance and produces outputs, kept lean: no code or prose that no requirement needs. While you work, it warns where an output breaks a guardrail, but does not stop; work reaches the default branch only while no error is open",
-  "serves": [
-   "S2.r3",
-   "UC4.main",
-   "UC4.v1",
-   "C07.u1",
-   "F8.v"
-  ],
-  "claims": [
-   "S2.r3: a decision the person makes is recorded in the project's repository, with its options",
-   "F8.v: item 4: a decision the person makes is recorded in the repository"
-  ],
-  "level": "system",
-  "reqs": [
-   "F8"
-  ],
-  "needs": [
-   "E3"
-  ],
-  "kind": "cli",
-  "setup": [
-   {
-    "se_project": {}
-   },
-   {
-    "sh": "git checkout -q -b work"
-   }
-  ],
-  "run": {
-   "cmd": "se decide \"Store photos in SQLite\" --option \"SQLite\" --option \"plain files\""
-  },
-  "want": {
-   "exit": 0,
-   "files": {
-    "docs/decisions/0001-store-photos-in-sqlite.md": [
-     "* SQLite",
-     "* plain files"
-    ]
-   },
-   "unchanged": [
-    "docs/decisions/0001-store-photos-in-sqlite.md",
-    ".se"
-   ]
-  },
-  "status": "ready",
-  "wave": 1,
-  "note": "MADR 4.0 (C41) lists the considered options as a list (\"* <option>\"): both options are read (lookback-1 #40)."
  },
  {
   "id": "S2.r3b",
@@ -721,8 +670,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {

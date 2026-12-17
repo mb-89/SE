@@ -41,6 +41,9 @@ it, and note it under "Changes at bless". Then start with step 2.
    cockpit finds the summary only by them. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
    (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
    file, HTTP route), and the request and answer message types with their fields.
+   A package of kind page (DEC-U79) also writes a clickable mockup: one HTML file on obs-html,
+   `ch7/i2/packages/<ID>.mockup.html`, with each state of the page and made-up data. Link it first under
+   "For the person". The person reviews it in a browser; never send screenshots.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
    send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
    cockpit, or sends it back with a note; the integrator passes either on to you.
@@ -82,9 +85,16 @@ answers to the design input's questions). Their code may be thrown away, but kee
   comments are notes (DEC-U64). Show nothing that does not earn its place (DEC-U62).
 - Every package file has `estimate_min` in its front matter, also after a send-back. A file without it is refused
   at hand-back (DEC-U68). Never write an `se:answer` comment: only the person answers.
+- End the Output with `### Time` (DEC-U71): three lines in minutes of your session. **Work:** the package itself.
+  **Overhead:** reading in, merging the base, waiting for tools, reports. **Lost:** failed steps, rework, conflicts,
+  resets, each cause named in a few words. A rough split is fine; leave none out.
+- Your `estimate_min` is your own guess. Do not open the calibration file, `.se/calibration.yaml` (DEC-U72): it
+  biases your judgment. Do not look for measured build times either.
 
 - Do not change `contracts.cue`, `integration.yaml`, a story or a test of chapter 6. If one is wrong, write a
   finding under "Open".
+  Exception (DEC-U75): when your package is a contract change the integrator started, change `contracts.cue` and its
+  copies as your card says.
 - Tests run in memory. Only door modules meet the real world, in their own suite. No network in a test.
 - No wall-clock time in a normal test: time comes from the clock port, a fake in tests. A cost budget counts
   instructions (DEC-U38, the Cachegrind helper of the test kit). Only the benchmark measures time.

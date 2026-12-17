@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"fmt"
+	"gopkg.in/yaml.v3"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,7 +31,7 @@ const owner = "E8 Land and release"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.toml), pushes the release branch and tags its tip, and
+// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, and
 // pushes the tag. At the end the branch of the call is checked out again.
 func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
@@ -166,7 +167,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	name := "v" + version
-	p := ".se/releases/" + version + ".toml"
+	p := ".se/releases/" + version + ".yaml"
 	if err := x.Files.Write(p, record(version, branch, items), owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "se push release again")
 	}
@@ -398,15 +399,16 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	return append(items, "high risks: "+orNone(risks, ", "))
 }
 
-// record is the release record (C41 release/1): the version, the release branch and the lines of the report.
+// record is the release record (C41 release/1, YAML since ST1.5): the version, the release branch and the lines of
+// the report.
 func record(version, branch string, items []string) []byte {
-	var b strings.Builder
-	fmt.Fprintf(&b, "format = \"release/1\"\nversion = %q\nbranch = %q\nreport = [\n", version, branch)
-	for _, it := range items {
-		fmt.Fprintf(&b, "  %q,\n", it)
-	}
-	b.WriteString("]\n")
-	return []byte(b.String())
+	b, _ := yaml.Marshal(struct {
+		Format  string   `yaml:"format"`
+		Version string   `yaml:"version"`
+		Branch  string   `yaml:"branch"`
+		Report  []string `yaml:"report"`
+	}{"release/1", version, branch, items})
+	return b
 }
 
 func orNone(items []string, sep string) string {

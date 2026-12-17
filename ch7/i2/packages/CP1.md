@@ -5,8 +5,12 @@ group: CP1
 serves: [DEC-U43, DEC-U27, IF6.b]
 in: [SP4, SP5]
 where: [tools/cockpit/]
+estimate_min: 90
 ---
 # CP1 Cockpit as one HTML file on GitHub
+
+Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
+queues fill one item at a time (CP1.2).
 
 ## For the person
 
@@ -185,7 +189,7 @@ T13 and T14 were rewritten, and T15 added, after the changes at bless. They were
 
 ## Output
 
-**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 80 KB. The 26
+**Bottom line:** built and green. The cockpit is `tools/cockpit/cockpit.html`, one file of about 103 KB. The 35
 tests against the fake pass, three runs in a row after the last change from the person. The read probe against `mb-89/SE` held in part; see T12.
 
 ### For the person
@@ -343,17 +347,163 @@ then the two-step label changes from `se:input-blessed` to `se:build` and on to 
 checked after a poll and after a full refresh, including the moment with no state label. All 26 tests pass, three
 runs in a row.
 
+### Part 6: one Bless button, built results apart, the worker limit (DEC-U48)
+
+**For the person:**
+
+1. **One Bless button:** "Bless with changes" is gone. Bless (Accept for a built result) with text in the changes
+   box is a bless with changes; with an empty box, a plain bless. The answer comment still says
+   `bless-with-changes` or `bless`, so agents read it as before.
+2. **Built results apart:** "Waiting for you" has two parts: "Design inputs: bless the plan" and "Built: accept the
+   result". A built item's tag reads "built". Its panel says "Built: accept the result" and shows the result's own
+   "For the person" first. The design input you blessed before is folded below it, as "Design input (blessed before)".
+3. **Worker limit:** at most 4 packages in `se:build` at once (a setting, default 4). The Buffer lists the blessed
+   items that wait for a free worker, in plan order. The first is marked "next", and the heading shows "building 3
+   of 4". Sent-back work and ready packages follow in their own parts.
+4. **Plan order everywhere:** every queue is in plan order: repository, then group and package id.
+5. **Help and "For agents":** both describe the one button, the two parts and the worker limit.
+
+Tests: T28 (one button), T29 (built results apart) and T30 (worker limit) were red first. Red lines: `got
+"[\"Accept\",\"Accept with changes\",\"Send back\"]"`, `design inputs part: got "[]"`, `blessed in plan order: got
+"[]"`. T3, T4, T5, T17, T21 and T27 changed with the new layout. T19 now also checks an open built item at 412 px.
+All 29 tests pass, three runs in a row.
+
+### Part 7: replies in the cockpit, estimates with a hidden calibration (DEC-U49, DEC-U50)
+
+**For the person:**
+
+1. **Replies come to the cockpit:** when an agent answers your send back or your note, its comments show at the top
+   of the item as "Reply to your note", newest first, rendered like the body. The queue marks the item "reply". Only
+   comments written after your latest answer count.
+2. **Estimates:** each item shows its calibrated time, for example "about 30 min". The page measures each finished
+   build from the issue events (`se:build` added to `se:wait-output` added). It reads them once per item and keeps
+   the result in this browser.
+3. **Calibration:** the factor is the median of real time over estimate. Until 3 builds are finished, it is 1 and the
+   page says "not calibrated yet (n of 3)". The factor stays in the page; nothing is written to GitHub.
+4. **Totals:** "Being worked on" shows what the builds still need. The Buffer shows "Buffer: about 40 min with 4
+   workers": the blessed work plus what the builds still need, divided by the workers. Against the target (a
+   setting, default 90 min) it says "meets the target", or "below target: bless about 50 min more". Items without
+   an estimate are counted apart ("1 without estimate").
+5. **For agents:** how to reply (an ordinary comment, never an `se:answer` comment, no plain confirmations, state
+   back to the wait label), and the `estimate_min` rule (always your own guess; you never see the calibration).
+
+Rate: comments are read with ETags for waiting items too, only when the issue changed. Events cost one read per
+finished item, ever, and one read per running build per page start.
+
+Tests: T31 (replies), T32 (estimates, totals, target, cache after reload, nothing written) and T33 (not calibrated
+yet) were red first. Red lines: `assert: queue marks the reply`, and two `timeout waiting for factor`. T17 and T22
+check the new help and agent text. All 32 tests pass, three runs in a row.
+
+### Part 8: versions list, flow tags, a cache for reloads (DEC-U51)
+
+**For the person:**
+
+1. **Versions at the top:** an open item starts with its versions list, open and never folded, newest first. Each
+   row gives version, date, event and one sentence. Your own answers from the answer comments are merged in as "Your
+   action" rows ("Sent back", "Blessed", "Accepted"), with the first sentence of your note. There is no diff view.
+   The search for "For the person" skips the list.
+2. **BUF and DEP tags:** at the right end of every row, in the queues and in the Plan tab. "BUF +n": when this item
+   is done, n packages become free (it is their only open blocker). "DEP n": n open packages depend on it, directly
+   or through others. A zero is dimmed. Links across repositories count.
+3. **Cache:** the page keeps its last state in IndexedDB. A reload shows it at once ("from cache, checking…"), then
+   asks one head probe per repository; unchanged, that is 2 requests and 0 rate for two repositories. Only changed
+   issues are read again, with their comments and links.
+4. **Settings** shows the requests of this page load and of all page loads. **Clear cache** deletes the cache and
+   reads everything again. "Read everything again" in the menu skips the cache. "Forget token" also clears it.
+5. **Help:** a chapter "The cache". "The queues" explains Versions, BUF and DEP. "For agents" describes the Versions
+   section: first in the body, four columns, one sentence per row, and the three events.
+
+**Deviation:** the file is now about 103 KB. The design input set 100 KB (T1); the features you added since need
+more. T1 now allows 150 KB.
+
+Rate: dependency links are read only for issues that have blockers, and again only when such an issue changed.
+
+Tests: T34 (versions), T35 (BUF and DEP, cross-repository, reads only where needed, 412 px) and T36 (reload from
+cache, two head probes, counter, Clear cache, help) were red first. Red lines: `assert: versions first: fold`,
+`timeout waiting for tags of #1`, `timeout waiting for cache saved`. T14 now waits for the poll that confirms the
+app. All 35 tests pass, four runs in a row.
+
+### Part 9: no buffer target
+
+The person removed the buffer target: the 90 minutes was only an example, and the person keeps the target in mind.
+
+**For the person:**
+
+1. The target is gone: no setting, no "below target" or "meets the target" text, no "bless about N min more", and
+   nothing about it in the help.
+2. Kept: the two calibrated durations. The Buffer says how long it is ("Buffer: about 40 min with 4 workers"), and
+   "Being worked on" says how long the builds still need.
+
+Tests: T32 now checks that no target shows in the buffer line, in the settings or in the help. It was red first
+(`assert: no target in the buffer line`). The page now clears its "ready" mark when it starts again; T27's refresh
+step had read the queues before a new start was done. All 35 tests pass, four runs in a row.
+
+### CP1.2: connection first, then the queues fill one item at a time
+
+Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
+queues fill one item at a time. **Reached.**
+
+**For the person:**
+
+1. **Saved state first (the core):** the last read stays in local storage, next to the token. A start draws it at
+   once. Then each repository is asked with its ETag; a 304 keeps the saved data and costs no rate. Only what
+   changed is read again. Only the fields the page uses are kept; rendered bodies are read when you open a row.
+2. **Connection marks:** the round mark goes green when GitHub accepts the token. Each repository has its own mark
+   next to its name: grey while asked, green when it answered, red on an error. Grey is the only sign of an old
+   state; there is no banner and no text.
+3. **The queues fill:** without a saved state, the page draws after each page of issues and after each item's
+   details. Order: the waiting labels first, then all open packages, then details for "Waiting for you", "Being
+   worked on" and the Buffer. Done work and the calibration come last. At most 5 detail requests run at once.
+4. **One schedule for both times:** each package takes its estimate (calibrated silently). Builds go on first.
+   Then blessed packages start in plan order when one of the workers is free, never before their dependencies.
+   "Being worked on" shows when the last build ends, "Buffer" when the last blessed package ends. An empty set
+   shows no time.
+5. **Chips:** `BUF03 DEP31`: monospaced, label and two digits, 99 means 99 or more, on every row, also at 0.
+6. **Help:** a close X stays at the top right while the help scrolls. Escape closes it too. The bottom Close button
+   is gone.
+7. **An error part-way:** what has loaded stays, the error shows at the top, and the bottom line says "Not read
+   yet: n". The next poll reads the rest.
+
+**Removed (DEC-U62), one line each:**
+
+- "Nothing here." under an empty queue.
+- "In plan order. Design inputs and built results are apart." under "Waiting for you".
+- "Packages an agent holds now." and "Building: … left · n without estimate" under "Being worked on".
+- "The agents have no work …", "n packages the agents can do without you", "Buffer: about … with n workers" and
+  "n without estimate" under the Buffer.
+- The calibration line ("Calibration: …", "not calibrated yet (n of 3)").
+- The state word on rows under a part heading that already says it ("design input", "built", "input blessed",
+  "sent back", "ready"). Rows under "Being worked on" keep "designing" or "building".
+- "reading… n to check" and "from cache, checking…" next to the title.
+- The menu's info line: token user, poll count, rate used.
+- The request counter in Settings ("This page load: n requests …").
+- "n of m packages shown." in the Plan tab.
+- The help's Close button at the bottom (the X replaces it).
+- The probe's timing mode (nobody reads the numbers).
+
+**How it differs from part 9:** the IndexedDB cache is gone; the page deletes it once. The cache version is
+`cp1-10`, so the first load after the update reads everything once. Open issues come in pages of 25, closed ones in
+pages of 100. A blocker outside the schedule (not built, not blessed) does not hold an item back in the schedule.
+
+Tests: T39 (order), T40 (connection first, fill by page and by item), T41 (error part-way), T42 (help X) and T43
+(the schedule with a small dependency tree, 4 and 2 workers) are new. T36 now tests the saved state in local
+storage. Each was red first against the page before it. Red lines: `assert: connection before the lists`,
+`page.waitForSelector: Timeout 600ms exceeded.`, `assert what loaded stays: got "[]", want "[4,7]"`, `assert no close
+button at the bottom: got 1, want 0`, a timeout on the queue time, `assert: no rendered bodies, no full bodies`. T19,
+T26, T27, T29, T32, T33, T35 and T37 changed with the pruned texts and chips. The fake GitHub API takes a delay and a
+failure per request.
+
 ### What was built
 
 | File | What |
 |---|---|
 | `tools/cockpit/cockpit.html` | The page: plain JavaScript, inline CSS, light and dark. No resource from outside. |
 | `tools/cockpit/test/fake-github.cjs` | The fake GitHub API: ETags (weak on 200, strong on 304), the rate count, CORS, `Cache-Control: max-age=60`, GitHub's heading wrapper in `body_html`, the app mark on comments. |
-| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T27. |
+| `tools/cockpit/test/run.cjs` | T1 to T11, T13 to T43. |
 | `tools/cockpit/test/probe.cjs` | T12, read only: it aborts every request but GET and the preflight. |
 | `tools/cockpit/README.md` | How to use and test it. |
 
-Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (26 tests). Go: no Go code changed; `go test ./...`
+Test run: `node tools/cockpit/test/run.cjs` gives `all passed` (35 tests). Go: no Go code changed; `go test ./...`
 in `se/` passes.
 
 ### T12, the read probe

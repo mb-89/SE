@@ -31,7 +31,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 1
+const Version = 2
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -51,13 +51,14 @@ func Folder(o sio.OS, workspace string) (string, error) {
 // Entry is one indexed Markdown file. An item stores inputs only (C11): what is derived is computed on read.
 type Entry struct {
 	Path     string         `json:"path"`
-	ID       string         `json:"id"`                 // the front matter id, else the file name without .md
-	Template string         `json:"template,omitempty"` // the front matter template
-	Hash     string         `json:"hash"`               // the SHA-256 of the file's bytes, in hex
-	Fields   map[string]any `json:"fields,omitempty"`   // the front matter; none for a file without one
-	Body     string         `json:"body"`               // the text after the front matter
-	Links    []string       `json:"links,omitempty"`    // the [[...]] targets of the front matter and the body
-	Problem  string         `json:"problem,omitempty"`  // why the front matter could not be read
+	ID       string         `json:"id"`                  // the front matter id, else the file name without .md
+	Template string         `json:"template,omitempty"`  // the front matter template
+	Hash     string         `json:"hash"`                // the SHA-256 of the file's bytes, in hex
+	Fields   map[string]any `json:"fields,omitempty"`    // the front matter; none for a file without one
+	Body     string         `json:"body"`                // the text after the front matter
+	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
+	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
+	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
 }
 
 // Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
@@ -104,6 +105,7 @@ type Index struct {
 	back    map[string][]Link // path to the links that reach it (links.go)
 	gen     uint64            // the number of derives: a kept state of another generation is old (watch.go)
 	states  map[string]kept   // the kept derived states, by key (watch.go)
+	kept    keptValues        // the computed derived values and compiled calculations (derive.go)
 }
 
 func newIndex() *Index {
@@ -388,7 +390,9 @@ func parse(p string, data []byte) Entry {
 	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hex.EncodeToString(h[:])}
 	head, body, ok := fenced(string(data))
 	e.Body = body
+	e.BodyLine = 1
 	if ok {
+		e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
 		var front map[string]any
 		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
 			e.Problem = "the front matter is no YAML map: " + firstLine(err.Error())

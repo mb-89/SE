@@ -231,13 +231,13 @@ func TestChoose(t *testing.T) {
 }
 
 // contractWorld is a module m with package c, whose contract suite c/contract_test.go is c's module suite in
-// modules.toml, and package b, whose test builds from c.
+// modules.yaml, and package b, whose test builds from c.
 func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
 	for p, s := range map[string]string{
-		"se.toml": "format = \"settings/1\"\n", "go.mod": "module m\n\ngo 1.24\n",
-		"modules.toml": "format = \"modules/1\"\n\n[[module]]\nname = \"c\"\nfolder = \"c/\"\nsuite = \"c/contract_test.go\"\n",
+		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
+		"modules.yaml": "format: modules/1\nmodule:\n  - {name: c, folder: c/, suite: c/contract_test.go}\n",
 		"c/c.go":       "package c\n", "c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) {}\n",
 		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
 	} {

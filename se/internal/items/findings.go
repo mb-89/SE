@@ -125,6 +125,7 @@ func IndexFindings(x *Index) []msg.Finding {
 			byID[id] = finding(RuleUnreadable, id, p, "the front matter of "+p+" is not YAML: "+e.Problem,
 				"the front matter of every item is YAML", "fix the front matter of "+p)
 		}
+		x.valueFindings(p, e, byID)
 		for _, t := range e.Links {
 			if x.resolve(t) != "" {
 				continue

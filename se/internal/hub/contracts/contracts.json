@@ -2642,6 +2642,59 @@
             },
             "errors": {}
         },
+        "pages/snapshot": {
+            "asks": "request",
+            "answers": "answer",
+            "commands": [
+                "snapshot"
+            ],
+            "actions": [],
+            "does": "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)",
+            "reserved": false,
+            "examples": {
+                "se snapshot cockpit": {
+                    "from": null,
+                    "given": {},
+                    "outside": {},
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "pages/snapshot",
+                        "args": {
+                            "page": "cockpit"
+                        },
+                        "actor": "person",
+                        "proof": "typed command",
+                        "v": 1
+                    },
+                    "acts": false,
+                    "writes": []
+                }
+            },
+            "errors": {
+                "a page with no rule": {
+                    "from": null,
+                    "given": {},
+                    "outside": {},
+                    "before": [],
+                    "calls": [],
+                    "ask": {
+                        "type": "request",
+                        "kind": "pages/snapshot",
+                        "args": {
+                            "page": "plan"
+                        },
+                        "actor": "agent",
+                        "session": "s-41",
+                        "v": 1
+                    },
+                    "outside_assume": false,
+                    "refuses": true,
+                    "writes": []
+                }
+            }
+        },
         "items/get": {
             "asks": "request",
             "answers": "item",

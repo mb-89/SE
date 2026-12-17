@@ -315,8 +315,8 @@
    },
    {
     "file": {
-     "path": "modules.toml",
-     "text": "format = \"modules/1\"\n\n[[module]]\nname = \"gitio\"\nfolder = \"gitio\"\nio = true\nsuite = \"gitio/gitio_test.go\"\nblocks = [\"exec.Command(\\\"git\\\"\"]\n\n[[module]]\nname = \"state\"\nfolder = \"state\"\nio = false\nsuite = \"state/state_test.go\"\nblocks = []\n"
+     "path": "modules.yaml",
+     "text": "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n    suite: gitio/gitio_test.go\n    blocks: [\"exec.Command(\\\"git\\\"\"]\n  - name: state\n    folder: state\n    io: false\n    suite: state/state_test.go\n    blocks: []\n"
     }
    },
    {

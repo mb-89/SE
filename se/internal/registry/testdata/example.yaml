@@ -28,6 +28,7 @@ commands:
     reserved: # the sample is a reserved act of a person when it runs long
       - level: long
     needs: [git]
+    needs-agent: true # the typed /se:sample run goes through the agent, which explains each change (AB6)
   - name: sample list
     purpose: list the samples
     places:

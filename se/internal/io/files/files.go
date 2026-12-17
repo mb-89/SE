@@ -20,13 +20,13 @@ type Owners map[string]string
 // the module; a new table each call, so no caller changes another's.
 func Default() Owners {
 	return Owners{
-		"process/": "E2 Session and state", "se.toml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
+		"process/": "E2 Session and state", "se.yaml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
 		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state", ".gitignore": "E2 Session and state",
-		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.toml": "E3 Guidance",
+		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.yaml": "E3 Guidance",
 		".se/load-ledger":   "E3 Guidance",
 		"registry/":         "E4 Registry and CLI",
-		".se/findings.json": "E6 Checks", "modules.toml": "E6 Checks",
-		".se/results/": "E7 Test selection", ".se/io-suites.toml": "E7 Test selection",
+		".se/findings.json": "E6 Checks", "modules.yaml": "E6 Checks",
+		".se/results/": "E7 Test selection", ".se/io-suites.yaml": "E7 Test selection",
 		"cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
 		".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
 		"docs/raid.md": "E9 Learning", "docs/retros/": "E9 Learning",

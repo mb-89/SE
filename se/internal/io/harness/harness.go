@@ -92,10 +92,18 @@ func parse(stdin []byte) (sio.Event, error) {
 	return ev, nil
 }
 
-// answer gives the Claude Code form: a refusal is exit 2 with the reason on stderr; otherwise exit 0 and the
+// answer gives the Claude Code form: a block is exit 0 with {"decision":"block","reason":…} on stdout; a refusal is
+// exit 2 with the reason on stderr; otherwise exit 0 and the
 // context on stdout. Claude Code passes plain stdout of a tool event only to the transcript view, so the context
 // of a tool event goes to the agent as JSON `hookSpecificOutput.additionalContext` (C43).
 func answer(a sio.Answer) (int, string, string) {
+	if a.Block { // a typed command's answer: shown to the person, no model turn (AB6 T4, SP7 t7 and t12)
+		var out strings.Builder
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(map[string]any{"decision": "block", "reason": a.Reason})
+		return 0, out.String(), ""
+	}
 	if a.Refuse {
 		msg := a.Reason
 		if a.Remedy != "" {

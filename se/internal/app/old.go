@@ -29,7 +29,6 @@ func oldHelp() map[string]string {
 		"checkpoint":  "commit a step's output: se checkpoint --step <id>",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",
-		"decide":      "write a decision record: se decide <title> --option <A> --option <B>",
 		"explain":     "explain what guidance was loaded and why",
 		"findings":    "list the open findings: se findings --open",
 		"house-rules": "add SE's line to AGENTS.md",
