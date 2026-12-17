@@ -1,0 +1,60 @@
+package state
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+
+	"se/internal/api"
+	sio "se/internal/io"
+	"se/internal/io/files"
+)
+
+// projectSteps is a project's process in CUE with every field of a step (ST1.9 T2).
+const projectSteps = `package model
+
+uses: {
+	plan: #Step & {name: "Plan", owns: ["plan.md"], template: "plan", renamed_from: ["p"]}
+	build: #Step & {name: "Build", inputs: ["plan"], owns: ["src/"], repeatable: true}
+	ship: #Step & {kind: "gate", name: "Ship", inputs: ["build"], owns: ["release.md"]}
+}
+`
+
+// T2 (ST1.9 D2): a project's process is the .cue files in process/, read by PS1.1's loader. It gives the steps
+// the old TOML reader gave; a fault names its file and line; process/model.toml is no process file.
+func TestProjectProcessCUE(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Default()})
+	_ = tree.Seed("process/steps.cue", []byte(projectSteps))
+	got, err := Model(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Step{
+		{ID: "plan", Name: "Plan", Inputs: []string{}, Owns: []string{"plan.md"}, RenamedFrom: []string{"p"}, Template: "plan"},
+		{ID: "build", Name: "Build", Inputs: []string{"plan"}, Owns: []string{"src/"}, Repeatable: true, RenamedFrom: []string{}},
+		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("steps\n got %+v\nwant %+v", got, want)
+	}
+	step, err := StepCall(sio.IO{Files: tree}, json.RawMessage(`{"id": "plan"}`))
+	if b, _ := json.Marshal(step); err != nil || !strings.Contains(string(b), `"inputs":[]`) {
+		t.Errorf("E2.step: %s %v", b, err)
+	}
+
+	_ = tree.Seed("process/steps.cue", []byte(strings.Replace(projectSteps, `repeatable: true`, `repeatable: true, colour: "red"`, 1)))
+	_, err = Model(tree)
+	if cause, _, ok := api.AsRefusal(err); !ok || !strings.HasPrefix(cause, "process/steps.cue cannot be read (line ") ||
+		!strings.Contains(cause, "colour") {
+		t.Errorf("unknown field: %#v", err)
+	}
+
+	old := files.NewFake(files.Rules{Owners: files.Default()})
+	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
+	got, err = Model(old)
+	inst, _ := installedModel()
+	if err != nil || !reflect.DeepEqual(got, inst) {
+		t.Errorf("model.toml alone: %+v %v", got, err)
+	}
+}

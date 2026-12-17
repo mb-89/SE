@@ -9,23 +9,14 @@ import (
 )
 
 // changeModel is a process model of four steps and one gate.
-const changeModel = `format = "process/1"
-[[step]]
-id = "s2"
-owns = ["ch2/"]
-[[step]]
-id = "s3"
-inputs = ["s2"]
-owns = ["ch3/"]
-[[step]]
-id = "G3"
-inputs = ["s3"]
-owns = ["g/"]
-gate = true
-[[step]]
-id = "s6"
-inputs = ["G3"]
-owns = ["ch6/"]
+const changeModel = `package model
+
+uses: {
+	s2: #Step & {owns: ["ch2/"]}
+	s3: #Step & {inputs: ["s2"], owns: ["ch3/"]}
+	G3: #Step & {kind: "gate", inputs: ["s3"], owns: ["g/"]}
+	s6: #Step & {inputs: ["G3"], owns: ["ch6/"]}
+}
 `
 
 // items stands in for E6's trace reader (C30).
@@ -46,7 +37,7 @@ func change(t *testing.T, x sio.IO, args ...string) cli.Answer {
 // C34 use 4: each new change request takes the next number; an unknown step is refused with the closest names.
 func TestChangeAdd(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed(stepsFile, []byte(changeModel))
 	if a := change(t, x, "add", "an idea", "--enters", "s3"); a.Result != "kept as change request CR-1 (enters at s3)" {
 		t.Fatalf("%+v", a)
 	}
@@ -71,7 +62,7 @@ func TestChangeAdd(t *testing.T) {
 // request is refused with the closest names.
 func TestChangeDrop(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed(stepsFile, []byte(changeModel))
 	change(t, x, "add", "an idea", "--enters", "s2")
 	if a := change(t, x, "drop", "CR-1", "--reason", "not needed"); a.Result != "closed CR-1" {
 		t.Fatalf("%+v", a)
@@ -91,7 +82,7 @@ func TestChangeDrop(t *testing.T) {
 // C41 use 2: a change request in a newer major format is refused.
 func TestChangeNewerFormat(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed(stepsFile, []byte(changeModel))
 	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/2\nid: CR-1\n---\n"))
 	if a := change(t, x, "suspects", "CR-1"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "change/2 is newer") {
 		t.Fatalf("%+v", a)
@@ -102,7 +93,7 @@ func TestChangeNewerFormat(t *testing.T) {
 // is checked, and is not followed further; a later chapter with no suspect is named; a gate is no chapter.
 func TestChangeSuspects(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed(modelPath, []byte(changeModel))
+	_ = tree.Seed(stepsFile, []byte(changeModel))
 	_ = tree.Seed("docs/changes/CR-1.md", []byte("---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [S3.1]\nstate: open\n---\n"))
 	if a := change(t, x, "suspects", "CR-1"); a.Result != "s3: F11 (rework); G3: DEC3 (check); not reached: s6" {
 		t.Fatalf("%+v", a)

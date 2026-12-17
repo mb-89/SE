@@ -76,7 +76,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
 		".se/findings.json":        `{"findings": []}`,
-		"process/model.toml":       "[[step]]\nid = \"a\"\n",
+		"modules.yaml":             "module: []\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
 		found, ok, _ := checkFile(x, "", p, true)
@@ -89,7 +89,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"docs/raid.md":             "---\nformat: raid/1\n---\n# RAID\n",
 		"docs/decisions/0001-a.md": "---\nformat: madr/4\nstatus: proposed\n---\n",
 		".se/op.log":               "# format: op-log/1\n",
-		"process/model.toml":       "format = \"process/1\"\n",
+		"modules.yaml":             "format: modules/1\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
 		if found, ok, _ := checkFile(x, "", p, true); !ok || len(found) != 0 {
