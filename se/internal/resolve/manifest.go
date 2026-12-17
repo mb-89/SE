@@ -61,6 +61,9 @@ type Manifest struct {
 	Door *Door    `yaml:"door,omitempty" json:"door,omitempty"`
 	// Blocklist is a door's shell block list (C29, MOD1.6): the commands or paths the guard refuses or warns of.
 	Blocklist *Blocklist `yaml:"blocklist,omitempty" json:"blocklist,omitempty"`
+	// Hooks are the module's hook duties (MOD1.7): rows of the hook table H; Agents its agent files, from its folder.
+	Hooks  []Hook   `yaml:"hooks,omitempty" json:"hooks,omitempty"`
+	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
@@ -83,6 +86,16 @@ type Own struct {
 	Items  bool   `yaml:"items,omitempty" json:"items,omitempty"`
 	// Remedy is the remedy of a refused items/put of the module outside its items paths (one per module).
 	Remedy string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
+}
+
+// Hook is one row of the hook table H (AB1.1, AB1.5, MOD1.7): on Event, for the tools that Matcher names ("" for
+// all), Claude Code runs Command ({install} is the installation folder), or with Door posts the event to the local
+// door.
+type Hook struct {
+	Event   string `yaml:"event" json:"event"`
+	Matcher string `yaml:"matcher,omitempty" json:"matcher,omitempty"`
+	Command string `yaml:"command,omitempty" json:"command,omitempty"`
+	Door    bool   `yaml:"door,omitempty" json:"door,omitempty"`
 }
 
 // Blocklist is a shell block list (blocklist/1, C29): its module, as the guard's findings name it, and its entries.

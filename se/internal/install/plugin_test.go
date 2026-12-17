@@ -2,6 +2,7 @@ package install
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -25,9 +26,9 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := map[string][]byte{}
-	for _, n := range []string{"se.md", "se-prose-review.md"} {
-		files[n], _ = release.ReadFile("release/agents/" + n)
+	files := map[string][]byte{} // the agent files of the modules (MOD1.7)
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
+		files[n], _ = os.ReadFile(p)
 	}
 	b, err := x.Files.Read(hookConfig)
 	if err != nil {
@@ -37,7 +38,7 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: files,
+	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: files, Hooks: resolve.BuiltinTable().Hooks,
 		Door: plugin.Door{Port: c.Port, Token: c.Token}})
 	if err != nil {
 		t.Fatal(err)
@@ -260,5 +261,19 @@ func TestInstalledBandIsSeenAtStart(t *testing.T) {
 	}
 	if !start.BarShows("claude", env, x.Files) {
 		t.Errorf("after the install: BarShows = false; want true: the plugin se with the band's module is in %s", claudePlugin)
+	}
+}
+
+// T3 of MOD1.7: the plugin's agent files are the modules' files, byte for byte.
+func TestAgentFilesFromModules(t *testing.T) {
+	got := agents()
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
+		want, err := os.ReadFile(p)
+		if err != nil || len(want) == 0 || string(got[n]) != string(want) {
+			t.Errorf("%s: %d bytes; want the %d of %s (%v)", n, len(got[n]), len(want), p, err)
+		}
+	}
+	if len(got) != 2 {
+		t.Errorf("agent files %v; want se.md and se-prose-review.md", got)
 	}
 }

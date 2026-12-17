@@ -31,7 +31,7 @@ func input(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Door: Door{Port: 27190, Token: token},
+	return Input{Tools: reg.Tools(), Version: "7.2.0", Install: "/h/.se", Door: Door{Port: 27190, Token: token}, Hooks: resolve.BuiltinTable().Hooks,
 		Agents: map[string][]byte{"se.md": []byte("---\nname: se\n---\nthe agent\n"), "se-prose-review.md": []byte("---\nname: se-prose-review\n---\nx\n")}}
 }
 

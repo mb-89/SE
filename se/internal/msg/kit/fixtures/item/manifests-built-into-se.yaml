@@ -2,12 +2,35 @@
 # go test ./internal/resolve -update; do not edit it by hand.
 - body: ""
   fields:
+    agents:
+      - agents/se.md
     code:
       - internal/agent
       - internal/mcp
     commands: []
     element: agent
     help: []
+    hooks:
+      - command: '{install}/bin/se hook SessionStart'
+        event: SessionStart
+      - command: '{install}/bin/se-hook --harness claude'
+        event: SessionStart
+      - door: true
+        event: UserPromptExpansion
+      - door: true
+        event: UserPromptSubmit
+      - command: '{install}/bin/se hook PostToolUse'
+        event: PostToolUse
+      - command: '{install}/bin/se hook PreCompact'
+        event: PreCompact
+      - door: true
+        event: PreCompact
+      - command: '{install}/bin/se hook Stop'
+        event: Stop
+      - command: '{install}/bin/se hook SessionEnd'
+        event: SessionEnd
+      - door: true
+        event: SessionEnd
     io:
       - harness
     note: the status bar is drawn here from work/state, install/record and notes/open; the agent's own short text stays inside this element
@@ -163,7 +186,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 169f56e6719b
+  hash: d59d71b08246
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1563,6 +1586,8 @@
   v: 1
 - body: ""
   fields:
+    agents:
+      - agents/se-prose-review.md
     code:
       - internal/process
       - internal/guard
@@ -1636,6 +1661,11 @@
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
+    hooks:
+      - command: '{install}/hooks/pre.sh'
+        event: PreToolUse
+      - door: true
+        event: PreToolUse
     io:
       - installation read-only
     owns:
@@ -1804,7 +1834,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 33c108275cfa
+  hash: 17002f0ae00b
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

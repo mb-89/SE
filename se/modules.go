@@ -6,9 +6,9 @@ import (
 	"io/fs"
 )
 
-// modules holds each element's module.yaml. The pattern names no module.
+// modules holds each element's module.yaml and its agent files (MOD1.7). The pattern names no module.
 //
-//go:embed internal/*/module.yaml internal/io/*/module.yaml tools/*/module.yaml
+//go:embed internal/*/module.yaml internal/io/*/module.yaml tools/*/module.yaml internal/*/agents/*.md
 var modules embed.FS
 
 // Modules gives the module files, at their paths below the module root se/.
