@@ -75,12 +75,7 @@ func NewServer(x *Index, tree sio.Files, check Check) *Server {
 
 // Serve answers items/get and items/put on the port of the instance items until stop.
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
-	s.mu.Lock()
-	s.port = p
-	if s.rep == nil {
-		s.rep = NewReporter(p)
-	}
-	s.mu.Unlock()
+	s.attach(p)
 	stopGet, err := p.Answer(GetName, s.Ask)
 	if err != nil {
 		return nil, err
@@ -91,6 +86,16 @@ func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 		return nil, err
 	}
 	return func() { stopGet(); stopPut() }, nil
+}
+
+// attach gives the server the port p: the writer of findings/items. The module of IT1.6 answers for it.
+func (s *Server) attach(p sio.HubPort) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.port = p
+	if s.rep == nil {
+		s.rep = NewReporter(p)
+	}
 }
 
 // Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or

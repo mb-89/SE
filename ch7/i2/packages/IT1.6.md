@@ -84,3 +84,65 @@ In memory, on the fake machine and the static router; the real hub with `SE_REAL
 1. Finding for HUB1.4: it plans to run every element inside the hub process. The index is now a process of its own;
    HUB1.4 must start it as a process.
 2. `ch7/i2/packages/DEP1.md` does not exist. I used `ch5/i2/dependency-use.md`, point 3.
+
+## Red
+
+Each test failed before the build, for one reason: there was no module. The failure line of each:
+
+- T1 `module_test.go:137`, T2 `:153`, T3 `:182`, T4 `:197`, T5 `:212`, T6 `:229`, T7 `:246`: `StartModule: not built`.
+
+## Design output
+
+Outcome reached in part. An agent or a module asks the hub for items and gets a cached answer from the index, which
+runs in its own process. It hears of each changed item once. The hub does not yet start that process by itself.
+
+### For the person
+
+1. **Built as blessed:** the module `items` answers `items/get`, `items/query` and `items/put` as one micro service.
+   The index is its private state, and a repeated query comes from its cache until the index changes.
+2. **New command:** `se module items` runs the module in its own process. It joins the workspace's hub and keeps
+   its saved index file in the state folder.
+3. **Not built here: the start on first request (X7).** Nothing starts `se module items` yet. HUB1.4 starts
+   elements on first use; it must start this one as a process.
+4. **Answers carry no `generation`.** The contract type `item` has no such field. Adding it is a contract change,
+   which this package may not make. The cache works inside the module all the same.
+5. **Merge order:** IT1.6 merges after HUB1.6. It needs HUB1.6's one service per instance and `Bus.Services()`.
+
+### What was built
+
+- `se/internal/items/module.go` (new): `StartModule`, `Module` (`Ready`, `Stats`, `Close`) and `QueryName`.
+  - It answers the three names at once; until the index is ready, each gets the refusal "the index of items is
+    starting" (X8).
+  - Then it starts the index (`Start`, IT1.1) and the server of `items/get` and `items/put` (IT1.3). It also starts
+    the watcher of `items/changed` (IT1.2), with the findings reporter (IT1.5).
+  - `items/query` takes `template` and an optional `filter`. It matches the template and its versions
+    (`requirement/1`), then the filter, sorted by path. The answer is kept by `Index.State` per index generation.
+- `item.go`: `Server.attach` gives the server its port without answering, so the module answers for it.
+- `cmd/se/main.go`: `se module items`: the real files, statedir and watch doors, the port `items`, until a signal.
+- Tests: `module_test.go`, T1 to T7, on the fake machine with the fake clock.
+
+### How it differs from the design input
+
+- **X7 not built** (For the person 3). I took the smallest decision (brief, step 6): the module and its command are
+  here. The start belongs to HUB1.4's activation, which the design input's Open 1 names already.
+- **No `generation` in answers** (For the person 4). The cache is internal: same generation, same answer.
+- **No `--workspace` flag.** The process takes its workspace from its folder, and from `SE_WORKSPACE` when se
+  starts it (HUB1.2). A flag would be a second way to say one thing.
+- **The filter is SE's filter language of `se/internal/filter`** (KQL, DEC-U5). The contract example
+  `kind: Interface` is in it. Bases filters (IT3.x) need IT3.2's evaluator first.
+- **R1 not built.** A real `se module items` must call `vc/read` at its start, and nothing answers that in a real
+  hub before HUB1.4. The real watch, statedir and items suites pass with `SE_REAL=1`.
+
+### Findings for later packages
+
+1. **HUB1.4** must start `se module items` as a process on the first `items/*` request, and stop it at the idle exit.
+2. **A contract change for `generation`**, if callers should cache too: a field in the answer of `items/query`.
+3. **IT3.2** should give `items/query` the Bases filter beside the short form.
+4. **The module answers "starting" during a cold build.** A caller that needs the answer must ask again; HUB1.4's
+   rule should say how often.
+
+### Time
+
+- **Work:** 50 minutes: the module, the query and its cache, the command, the seven tests.
+- **Overhead:** 15 minutes: reading in, the two merges, the check runs and this report.
+- **Lost:** 5 minutes. The test helper put `kind` in the body, so the first queries found nothing.

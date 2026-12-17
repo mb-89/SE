@@ -21,6 +21,9 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/statedir"
+	"se/internal/io/watch"
+	"se/internal/items"
 	"se/internal/tools"
 )
 
@@ -37,6 +40,9 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
+	}
+	if len(os.Args) == 3 && os.Args[1] == "module" && os.Args[2] == "items" { // the index in its own process (IT1.6)
+		os.Exit(serveItems(dir, env))
 	}
 	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic()))
@@ -123,5 +129,51 @@ func serveHub(env map[string]string) int {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		return 1
 	}
+	return 0
+}
+
+// serveItems runs the index as its own module process until a signal ends it (IT1.6 X1). It joins the hub of the
+// workspace as a client and answers items/get, items/query and items/put. Its saved index is a file of its own in
+// the workspace's state folder (X6). It is not a tool of the registry: the hub starts it (HUB1.4).
+func serveItems(dir string, env map[string]string) int {
+	var opened []*git.Real
+	x := modules(dir, env, &opened, hub.NewStatic())
+	defer func() {
+		x.Hub.Close()
+		for _, g := range opened {
+			_ = g.Close()
+		}
+	}()
+	fail := func(err error) int {
+		fmt.Fprintln(os.Stderr, "se module items:", err)
+		return 1
+	}
+	top := git.Top(dir)
+	folder, err := items.Folder(osdoor.Real{}, hub.Workspace(top))
+	if err != nil {
+		return fail(err)
+	}
+	store, err := statedir.Open(folder, top)
+	if err != nil {
+		return fail(err)
+	}
+	port, err := x.Hub.Port("items")
+	if err != nil {
+		return fail(err)
+	}
+	src, err := watch.Open(top)
+	if err != nil {
+		return fail(err)
+	}
+	defer func() { _ = src.Close() }()
+	m, err := items.StartModule(items.ModuleOptions{Port: port, Tree: x.Files, Store: store, Root: top, Source: src,
+		Clock: clock.Real{}})
+	if err != nil {
+		return fail(err)
+	}
+	defer m.Close()
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	<-sig
 	return 0
 }
