@@ -111,9 +111,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 		return reply
 	}
+	ph := &partHost{s: s, a: a, register: register, buses: map[string]*Bus{}}
+	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
+	defer ph.close()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
 		if reply := register(m.Data); reply != nil {
 			_ = m.Respond(reply)
+			opens(m.Data, reply, ph.workspace) // a client's workspace opens with no hook (HUB1.9 F4)
 		}
 	}); err != nil {
 		return err
@@ -131,12 +135,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
-	ph := &partHost{write: func(name string, b []byte) error { return files.Write(name, b, owner) }, s: s, a: a,
-		register: register, buses: map[string]*Bus{}}
-	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) }, Refuse: ph.refuse,
+	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
+		Finding: ph.finding, Clear: ph.clear,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
-	defer ph.close()
-	_ = files.Remove(RefusalsFile, owner) // the refusals of an earlier daemon are gone with it
 	for _, p := range parts {
 		stop, err := p(host)
 		if err != nil {

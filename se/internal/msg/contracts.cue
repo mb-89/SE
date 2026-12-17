@@ -367,7 +367,7 @@ package msg
 	type:      "finding"
 	many:      "set"
 	key:       "id"
-	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install)"
+	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
 }

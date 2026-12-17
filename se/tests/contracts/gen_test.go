@@ -120,6 +120,7 @@ func TestFamilyReaderCases(t *testing.T) {
 	reads := []string{
 		"Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
 		`Reads example "a link that names no item" (MSG1 ` + "`Expects`)",
+		`Reads example "the port of the local door is taken" (MSG1 ` + "`Expects`)",
 		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
 		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
 		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",

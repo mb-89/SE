@@ -75,3 +75,73 @@ hook gets through. The work module counts it in the C count of `work/state`, as 
 - F4 also changes PS3.7's sentinel and AB5.4's band start: they now start for registered workspaces too, which is
   what PS3.7's design input said. → no issue: done here
 - MOD1.4's family `findings/*` replaces the reader lists of F6. → mb-89/SE#2752 (MOD1.4)
+
+## Red
+
+- T1 to T3 do not compile on the old code: `Host.Finding`, `Host.Clear` and the register opening do not exist.
+- With `opens()` and the write of `findings/hub` emptied, T1, T2 and T3 fail.
+- R1 on the old daemon: the taken port goes to `refusals.json`, and `se status C` shows `C00`.
+
+## Design output
+
+### For the person
+
+1. A taken port of the local door is now a critical finding, `hub.port.taken`, with the remedy
+   `RUNME setup install --new-port`. The band's C count and `se status C` count it.
+2. `se status C` shows the count, not the finding's text. It shows only counts for every kind today.
+   → new card: se status lists the items of I, W, E and C.
+3. A workspace now opens in the daemon when a client registers it, also when no hook gets through.
+4. `refusals.json` is gone.
+
+### What was built
+
+- `se/internal/hub/parts.go`:
+  - `Host.Finding(msg.Finding)` and `Host.Clear(id)` replace `Host.Refuse`.
+  - `findings` keeps the machine findings by ID. Its starter writes them into each workspace that opens. A change
+    writes them into every open workspace.
+  - `opens()` opens the workspace of a client's register when the ask names its top folder.
+  - `partHost.open` lets a test give the bus; the daemon dials its own.
+- `se/internal/hub/start.go`, `route.go`: the register ask names the top folder (`top`) when `OpenSE` knows it.
+- `se/internal/hub/daemon.go`: the part host starts before the register subscription; `RefusalsFile` is removed.
+- `se/cmd/se/door.go`: `machineFinding()` turns the door's refusal into a critical finding.
+- Contracts:
+  - `ports.yaml`, `wiring.yaml` (both copies): the instance `hub`, element Hub, with `findings: out finding` and
+    the outside thing `local-door`.
+  - `se/internal/hub/examples.cue`: the example of the member `findings/hub`.
+  - `ch6/i2/contracts/contracts.cue`: the value `findings/hub` in the chapter 6 record. The readers' lists there
+    add it.
+  - `contracts.md`, `cases.json` and `verification.md` are written again.
+- Tests: T1 to T3 in `hub/parts_test.go`, T4 in `work/state/hubfindings_test.go`, R1 in
+  `cmd/se/hubfindings_real_test.go`.
+
+### Differences from the design input
+
+- F6 needed no reader change. MOD1.4 already gave the readers the family `findings/*`, and `findings/hub` is a member.
+- The catalog `se/internal/msg/contracts.cue` gets no new name, only the family's `holds` text. A member needs a
+  writer in the wiring, so the instance `hub` is new.
+- R1 runs `se next` before `se status C`: only the Work module writes `work/state`. It checks `C01`, not the ID.
+- R1 uses its own `XDG_RUNTIME_DIR`, `XDG_CONFIG_HOME` and `HOME`. With `SE_HUB_DIR` the door takes a random port,
+  so no port can be taken.
+
+### Findings
+
+- `se status C` (and every count) shows no items: "work/state holds only the counts". The card's "says
+  hub.port.taken with the remedy" is not met. → new card: se status lists the items of I, W, E and C
+- With no `se next` or `se mcp`, nothing writes `work/state`, so C stays "?". → mb-89/SE#2734 (AB5.6, writers for
+  the band's counts)
+- A taken port is found only at the daemon's start; nothing clears the finding when the port frees. The daemon must
+  start again. → no issue: `Host.Clear` exists; a retry of the door is a new feature, not asked
+- contracts63.py still shows the error "forge has 2 owning I/O modules". → mb-89/SE#2767 (MSG1.9)
+
+### Decided without a person
+
+- The writer is a new instance `hub` with the outside thing `local-door`. The door `localdoor` now leads to it too.
+  `harness` stays with the agent, so no outside thing gets two owners.
+- In the contract import check, the instance `hub` maps to no element package: the real-hub rule covers it.
+- In `ch6/i2/packages.yaml`, AB1.5 now owns `findings/hub`. AB1.5 made the door and its refusals; verify65 needs an
+  owner for each name.
+- An empty `findings/hub` is written at each open: "the machine has no finding", not "not known".
+
+### Time
+
+estimate_min: 120 (my guess at design time). I did not measure the time.

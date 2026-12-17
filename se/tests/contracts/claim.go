@@ -151,10 +151,14 @@ func Unknown(cs []Case, c Claims) []string {
 // Hub is the package of the real hub; a contract test uses the fake hub (se/internal/testkit/fakehub).
 const Hub = "se/internal/hub"
 
-// Elements gives the Go package of each instance of the wiring that has one: se/internal/<instance>.
+// Elements gives the Go package of each instance of the wiring that has one: se/internal/<instance>. The instance
+// hub (HUB1.9) is the daemon itself: ImportFaults checks the real hub by its own rule.
 func Elements(s Source) map[string]string {
 	out := map[string]string{}
 	for _, i := range s.Wiring.Instances() {
+		if "se/internal/"+i == Hub {
+			continue
+		}
 		out[i] = "se/internal/" + i
 	}
 	return out

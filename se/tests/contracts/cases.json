@@ -554,7 +554,7 @@
  {
   "id": "CT.agent.findings/*.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
+  "text": "agent findings/*: Reads example \"the port of the local door is taken\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -578,7 +578,7 @@
  {
   "id": "CT.agent.findings/*.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
+  "text": "agent findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -602,7 +602,7 @@
  {
   "id": "CT.agent.findings/*.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
+  "text": "agent findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -626,7 +626,7 @@
  {
   "id": "CT.agent.findings/*.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "text": "agent findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -636,6 +636,30 @@
   "run": {
    "args": {
     "case": "CT.agent.findings/*.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.findings/*.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.findings/*.7"
    },
    "call": "pending"
   },
@@ -2570,7 +2594,7 @@
  {
   "id": "CT.pages.findings/*.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
+  "text": "pages findings/*: Reads example \"the port of the local door is taken\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -2594,7 +2618,7 @@
  {
   "id": "CT.pages.findings/*.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
+  "text": "pages findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -2618,7 +2642,7 @@
  {
   "id": "CT.pages.findings/*.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
+  "text": "pages findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -2642,7 +2666,7 @@
  {
   "id": "CT.pages.findings/*.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "text": "pages findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -2652,6 +2676,30 @@
   "run": {
    "args": {
     "case": "CT.pages.findings/*.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.findings/*.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.findings/*.7"
    },
    "call": "pending"
   },
@@ -9002,7 +9050,7 @@
  {
   "id": "CT.work.findings/*.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
+  "text": "work findings/*: Reads example \"the port of the local door is taken\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -9026,7 +9074,7 @@
  {
   "id": "CT.work.findings/*.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
+  "text": "work findings/*: Reads example \"the project needs SE 0.10\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -9050,7 +9098,7 @@
  {
   "id": "CT.work.findings/*.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
+  "text": "work findings/*: Reads example \"bad YAML in F12\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -9074,7 +9122,7 @@
  {
   "id": "CT.work.findings/*.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "text": "work findings/*: Reads example \"an output of step 6.3 is missing\" (MSG1 `Expects`)",
   "serves": [
    "Q11.b"
   ],
@@ -9084,6 +9132,30 @@
   "run": {
    "args": {
     "case": "CT.work.findings/*.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.findings/*.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work findings/*: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.findings/*.7"
    },
    "call": "pending"
   },
@@ -13692,6 +13764,54 @@
   "run": {
    "args": {
     "case": "CT.benchmark.session/start.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.hub.findings/hub.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "hub findings/hub: Writes example \"the port of the local door is taken\": the value holds a message that meets then and the invariant",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.hub.findings/hub.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.hub.findings/hub.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "hub findings/hub: Writes the default: with only the inputs of the default, the value equals the default",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.hub.findings/hub.2"
    },
    "call": "pending"
   },
