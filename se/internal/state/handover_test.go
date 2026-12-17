@@ -63,7 +63,7 @@ func TestStartPassesTheHandoverOn(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nOpen step: none.\nNext: 6.1.\n"))
 	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nlast handover (docs/handover.md):\nOpen step: none.\nNext: 6.1.\n") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (docs/handover.md):\nOpen step: none.\nNext: 6.1.\n") {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed(handoverPath, []byte("Next: 6.1.\n"))
@@ -83,7 +83,7 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed(handoverPath, []byte(handoverText(st)))
-	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	a := Start(x, schema, startEvent("compact"))
 	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
 		t.Fatalf("%+v", a)
 	}

@@ -89,9 +89,26 @@ func foreign(x sio.IO) string {
 	return state.NewRemedy(x.VCS)
 }
 
-// schema is the key schema (C04): each element declares the settings it reads, with their defaults.
+// schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
+// of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(), testsel.Settings())
+	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings(),
+		testsel.Settings())
+}
+
+// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
+func manifestSettings() map[string]any {
+	out := map[string]any{}
+	ms, err := registry.Load(registry.Builtin())
+	if err != nil {
+		return out
+	}
+	for _, m := range ms {
+		for _, p := range m.Parameters {
+			out[p.Key] = p.Default
+		}
+	}
+	return out
 }
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads

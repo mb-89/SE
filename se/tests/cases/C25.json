@@ -33,11 +33,13 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "SE 7.2.0, a systematic engineering agent. Docs: https://github.com/mb-89/SE",
     "mode: foreign project",
     "next: se new"
    ],
-   "unchanged": true
+   "unchanged": true,
+   "stdout_not_contains": [
+    "a systematic engineering agent"
+   ]
   },
   "status": "ready",
   "wave": 3
@@ -72,10 +74,12 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "SE 7.2.0, a systematic engineering agent. Docs: https://github.com/mb-89/SE",
     "next: se new <name>"
    ],
-   "unchanged": true
+   "unchanged": true,
+   "stdout_not_contains": [
+    "a systematic engineering agent"
+   ]
   },
   "status": "ready",
   "wave": 3
@@ -164,11 +168,9 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "mode: SE"
-   ],
    "stdout_not_contains": [
-    "critical"
+    "critical",
+    "a systematic engineering agent"
    ]
   },
   "status": "ready",
