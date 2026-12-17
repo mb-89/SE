@@ -79,7 +79,10 @@ type ghIssue struct {
 	Labels      []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
-	Comments      int             `json:"comments"`
+	Comments  int `json:"comments"`
+	Assignees []struct {
+		Login string `json:"login"`
+	} `json:"assignees"`
 	PullRequest   json.RawMessage `json:"pull_request"`
 	RepositoryURL string          `json:"repository_url"`
 	Dependencies  struct {
@@ -98,6 +101,9 @@ func (g ghIssue) issue(repo string) issues.Issue {
 	}
 	for _, l := range g.Labels {
 		i.Labels = append(i.Labels, l.Name)
+	}
+	for _, a := range g.Assignees {
+		i.Assignees = append(i.Assignees, a.Login)
 	}
 	if r := strings.TrimPrefix(g.RepositoryURL, API+"/repos/"); r != g.RepositoryURL {
 		i.Repo = r

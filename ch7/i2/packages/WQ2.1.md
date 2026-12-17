@@ -84,3 +84,52 @@ between them.
 - `backlogged` has no label in the cockpit's protocol yet; WQ7.4 adds the backlog act. → mb-89/SE#2581
 
 - P1: one state table in two copies (Go, cockpit), kept equal by T5. → mb-89/SE#2581
+
+## Red
+
+The tests ran first against a stub reader (no packages, no state label):
+
+- T1 `TestPlanOfTenRoundTrips`: `packages []; want Z1 to Z10`.
+- T2 `TestStatesFromLabels`: `[], open : state ""; want "ready"`, and the same for each row.
+- T3 to T6 failed the same way (no packages; the cockpit gave its labels, the stub ""; no blocker read).
+
+## Design output
+
+### For the person
+
+- **Outcome reached on the live path.** `SE_REAL=1` read of `mb-89/SE`, iteration 2, through the real forge door: 342
+  packages (114 merged, 96 planned, 42 ready, 43 input waiting, 36 input blessed, 5 output waiting, 4 sent back, 2
+  taken), 241 with blockers. Every state is one of `#Package`.
+- The first read took 113 s: one blocker call for each of the 241 packages that has blockers. A second read of an
+  unchanged plan gets 304 answers for each call (the forge door's ETag pages, VC3.1) and costs no rate.
+
+### What was built
+
+- `se/internal/work/plan/read.go`: `Read(host, repo, iter) (Plan, error)`, `Plan{Packages, Blockers}`,
+  `StateLabel(labels)` (the cockpit's `states(labelNames(...))[0]`, old names included).
+- `se/internal/issues/host.go`: `Issue.Assignees`; `se/internal/io/forge/plan.go` fills it from `assignees[].login`.
+- Tests T1 to T6 and the live read in `se/internal/work/plan/read_test.go`.
+
+### Differences from the design input
+
+- T1 builds the ten issues in the fake host in IS1.1's form (title `<ID> <title>`, the two labels, blocked-by links)
+  instead of running IS1.1's publisher: its test world lives in the `issues` package.
+- T6 checks the reader's calls (one list, blockers only where an issue has some). The 304 answers are the forge door's
+  (its ETag pages), which its own tests cover.
+- R5 (`since` from `updated_at`) is not built: `Issue` has no `updated_at` yet, and WQ5.1 needs the age only as an
+  extra. → mb-89/SE#2592
+- A closed issue that was completed with no state label counts as merged, like one with `se:output-blessed`.
+
+### Findings
+
+1. The first read of a big plan costs one call per package with blockers (241 here, 113 s). WQ5.1 reads the plan
+   often; later reads are 304s, but the first one after a daemon start is slow. → mb-89/SE#2592
+2. `backlogged` has no label yet. → mb-89/SE#2581 (as in Open)
+
+### Decided without a person
+
+- Closed and completed with no label → merged. Sure: high.
+
+### Time
+
+- **Work:** 35 min. **Overhead:** 10 min. **Lost:** 5 min (the fake's blocker IDs start at 1001).
