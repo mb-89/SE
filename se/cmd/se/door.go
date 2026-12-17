@@ -23,7 +23,7 @@ func localDoor(env map[string]string) hub.Part {
 		var mu sync.Mutex
 		places := map[string]bridgehead.Place{} // by cwd: git and the state folder are read once per folder
 		tops := map[string]string{}             // by cwd, also for a folder of no workspace
-		b := bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Session: h.Session, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}

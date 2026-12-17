@@ -3,6 +3,7 @@ package bridgehead
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -192,4 +193,21 @@ func TestRouteCost(t *testing.T) {
 			call()
 		}
 	})
+}
+
+// HUB1.11: each caught hook of a session marks it open for the daemon, its SessionEnd closes it; a hook of no
+// session and an event the filter does not catch mark nothing.
+func TestRouteMarksTheSession(t *testing.T) {
+	var marks []string
+	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true },
+		Session: func(id string, open bool) { marks = append(marks, fmt.Sprint(id, " ", open)) }}
+	none := func(string) string { return "" }
+	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionStart","source":"startup"}`), none)
+	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"go"}`), none)
+	b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`), none)
+	b.Route("claude", []byte(`{"cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"go"}`), none)
+	b.Route("claude", []byte(`{"session_id":"s-2","cwd":"/work/proj","hook_event_name":"Notification"}`), none)
+	if want := []string{"s-1 true", "s-1 true", "s-1 false"}; fmt.Sprint(marks) != fmt.Sprint(want) {
+		t.Errorf("marks %v; want %v", marks, want)
+	}
 }

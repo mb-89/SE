@@ -25,6 +25,9 @@ type Host struct {
 	Workspace func(top string) (sio.Hub, bool)
 	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
 	Touch func()
+	// Session marks a hook of the agent session id: open for any hook, closed (open false) for its SessionEnd. While a
+	// session is open, the hub does not stop idle (HUB1.11).
+	Session func(id string, open bool)
 	// Refuse keeps an error the daemon runs on with, such as a taken port (DEC-U81), in RefusalsFile.
 	Refuse func(*msg.Refusal)
 	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).

@@ -49,6 +49,9 @@ type Bridge struct {
 	Env map[string]string // the daemon's environment: the home folder and the harness's config folder
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
+	// Session marks a caught hook of the session id for the daemon: open, or closed at its SessionEnd (HUB1.11).
+	// nil marks nothing.
+	Session func(id string, open bool)
 }
 
 // pass gives the default answer: the call goes on.
@@ -61,11 +64,15 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	var m struct {
-		Hook string `json:"hook_event_name"`
-		Cwd  string `json:"cwd"`
+		Hook    string `json:"hook_event_name"`
+		Cwd     string `json:"cwd"`
+		Session string `json:"session_id"`
 	}
 	if json.Unmarshal(body, &m) != nil || !Caught(m.Hook) {
 		return pass()
+	}
+	if b.Session != nil && m.Session != "" { // an open session keeps the hub up (HUB1.11)
+		b.Session(m.Session, m.Hook != "SessionEnd")
 	}
 	p, ok := b.At(m.Cwd)
 	if !ok {
