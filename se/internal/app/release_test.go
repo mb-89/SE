@@ -24,10 +24,10 @@ func TestReleaseRunMerges(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "merged main into release") {
 		t.Fatalf("se release-run: %d %q %q", code, out, errs)
 	}
-	if l, err := x.Git.Log("release"); err != nil || len(l) == 0 {
+	if l, err := x.VCS.Log("release"); err != nil || len(l) == 0 {
 		t.Errorf("no release branch: %v", err)
 	}
-	if br, _ := x.Git.Branch(); br != "main" {
+	if br, _ := x.VCS.Branch(); br != "main" {
 		t.Errorf("the checkout is on %q", br)
 	}
 }

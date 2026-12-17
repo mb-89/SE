@@ -34,7 +34,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if _, err := x.Files.List(name); !errors.Is(err, sio.ErrNotFound) || !errors.Is(ferr, sio.ErrNotFound) {
 		return cli.Refuse(name+" exists", "se new <name> with a new name")
 	}
-	g, err := x.Git.New(name)
+	g, err := x.VCS.New(name)
 	if err != nil {
 		return cli.Fail("cannot make the repository "+name+" ("+err.Error()+")", "se new "+name+" again")
 	}
@@ -56,7 +56,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
 func here(x sio.IO, starters []Starter) cli.Answer {
-	if !InRepo(x.Git) {
+	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
 	paths, err := missing(x.Files, starters)

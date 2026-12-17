@@ -12,8 +12,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // E9: a tool call is its verb: the tool, and for a shell call the command and its first argument, paths masked,
@@ -76,10 +76,10 @@ func TestMine(t *testing.T) {
 // from the rest, and ends with "Anything else?".
 func TestRetroReport(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, Git: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))}
+	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))}
 	var calls []string
 	for range 3 {
 		calls = append(calls, toolCall("Bash", "go vet ./..."), toolCall("Bash", "git status"), toolCall("Read", ""))

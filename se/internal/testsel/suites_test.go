@@ -6,20 +6,20 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // F39: an I/O module is stale when its files differ from the hash of its last real pass; with no pass kept, or
 // the same hash, it is not.
 func TestIOStale(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g}
+	x := sio.IO{Files: tree, VCS: g}
 	if IOStale(x, "gitio", "gitio") {
 		t.Fatal("no pass kept")
 	}

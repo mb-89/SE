@@ -173,7 +173,8 @@ Runs: `cd tools/cockpit && node test/run.cjs` prints "all passed"; `gofmt`, `go 
   "accept" left in `cockpit.html` is the HTTP header name and the two old names that the readers know.
 - **Old things stay:** issues with `se:accepted` and old integrator comments show and check the same as the new
   ones. No label was renamed, and no old record was edited. DEC-U88 is the new record.
-- **Differs from the input:** no, after the change at bless.
+- **Differs from the input:** one point. The Go design output check is gone from the base (PS2.2), so only its text
+  in `prelim/README.md` changed.
 
 ### What was built
 
@@ -185,8 +186,9 @@ Runs: `cd tools/cockpit && node test/run.cjs` prints "all passed"; `gofmt`, `go 
   new words.
 - `se/internal/issues/write.go`: `state()` reads the old name as `se:output-blessed`; `labelSet()` makes
   `se:output-blessed` ("Design output blessed (SE)"). New test `TestOutputBlessedTwoNames`.
-- `se/internal/checks/designoutput`: the sections "Deviations you bless" and "What Bless means"; also
-  `prelim/README.md`.
+- `prelim/README.md`: the sections "Deviations you bless" and "What Bless means". The Go check
+  `se/internal/checks/designoutput` was renamed the same way, then PS2.2 removed it in the base; the merge keeps
+  the removal. The work item template (`se/process/templates/work-item/work-item.cue`) says "the person blesses".
 - `tools/cards.py`: a done package gets `se:output-blessed`; `STATES` has both names.
 - `ch5/i2/records.md`: DEC-U88. `HANDOVER.md` and the brief: "blesses".
 

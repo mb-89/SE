@@ -14,7 +14,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 	"se/internal/state"
 )
@@ -41,7 +41,7 @@ func TestSubfolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
-		var opened []*git.Real
+		var opened []*vcs.Real
 		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{})).At(dir)
 		defer closeAll(opened)
 		if m := state.Mode(x); m != want {
@@ -125,7 +125,7 @@ func fixed(d *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 	return false
 }
 
-func closeAll(gs []*git.Real) {
+func closeAll(gs []*vcs.Real) {
 	for _, g := range gs {
 		_ = g.Close()
 	}
@@ -135,7 +135,7 @@ func closeAll(gs []*git.Real) {
 // At) routes on one static router.
 func TestHubOffStartsNoHub(t *testing.T) {
 	dir, run := t.TempDir(), t.TempDir()
-	var opened []*git.Real
+	var opened []*vcs.Real
 	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}))
 	defer closeAll(opened)
 	defer x.Hub.Close()

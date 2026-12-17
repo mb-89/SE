@@ -81,7 +81,7 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 	}
 	if err != nil {
 		return Result{}, &msg.Refusal{Cause: "the checkpoint commit failed: " + firstLine(err),
-			Expectation: "the Git port commits the checkpoint", Remedy: "fix what the cause names, then checkpoint again"}
+			Expectation: "the version control port commits the checkpoint", Remedy: "fix what the cause names, then checkpoint again"}
 	}
 	return r, nil
 }

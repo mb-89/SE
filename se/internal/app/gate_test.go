@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // R-1 (VC2.3 G7): se checkpoint is gone; it answers as any name SE does not know.
 func TestCheckpointCommandIsGone(t *testing.T) {
 	x, _ := world(t, true)
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, errs := run(x, "", "checkpoint", "--step", "kickoff"); code != 2 ||
@@ -26,7 +26,7 @@ func TestCheckpointCommandIsGone(t *testing.T) {
 // R-2 (VC2.3 G8): the step usage and the step target's run answer name the step target, not se checkpoint.
 func TestStepTextsNameTheStep(t *testing.T) {
 	x, _ := world(t, true)
-	if err := x.Git.(*git.Fake).CheckoutNew("work"); err != nil {
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, _ := run(x, "", "6.1", "--help"); code != 0 || !strings.HasSuffix(out, ", then se 6.1\n") {

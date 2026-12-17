@@ -14,8 +14,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // TestRead checks how the guard reads shell lines: refused (rule), unguarded, the files it writes, or allowed.
@@ -272,9 +272,9 @@ func TestGuardWriteTarget(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Link("/v", "/w")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj/ch6"}
 	for _, c := range []struct {
 		p, want string
@@ -316,9 +316,9 @@ func TestGuardWriteTarget(t *testing.T) {
 func TestGuardFollowsFolders(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/root", "USER": "root"}, Dir: "/w/proj/ch6"}
 	for _, c := range []struct{ line, want string }{
 		{"echo x > ~/.ssh/x", "refuse Q16"},
@@ -379,14 +379,14 @@ func kind(a cli.Answer) string {
 func TestGuardForeign(t *testing.T) {
 	for _, place := range []struct{ repo, marker bool }{{true, false}, {false, false}, {false, true}} {
 		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
-		g := git.NewFake(tree)
+		g := vcs.NewFake(tree)
 		if place.repo {
 			g.Init("main")
 		}
 		if place.marker {
 			_ = tree.Seed("se.yaml", []byte("{}\n"))
 		}
-		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 		before := tree.Snapshot()
 		for _, c := range []struct{ tool, in string }{
@@ -425,9 +425,9 @@ func TestGuardUnread(t *testing.T) {
 		if se {
 			_ = tree.Seed("se.yaml", []byte("{}\n"))
 		}
-		g := git.NewFake(tree)
+		g := vcs.NewFake(tree)
 		g.Init("main")
-		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 		for _, ev := range []sio.Event{
 			{Kind: "pre-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
 			{Kind: "pre-tool", Name: "Grep", Args: `{"pattern": "x"}`},
@@ -466,9 +466,9 @@ func TestGuardUnread(t *testing.T) {
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, line := range []string{"cat < se.yaml", "wc -l < .se/sessions/c1.yaml", "cat <<'X'\nse.yaml\nX", "echo x > /etc/a", "cp x se.yaml"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
 		Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)})
@@ -487,9 +487,9 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 func TestGuardWritingPrograms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	for _, c := range []struct{ line, want string }{
 		{"echo x > docs/examples/se.yaml", "allow"},
@@ -529,9 +529,9 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 	if se {
 		_ = tree.Seed("se.yaml", []byte("{}\n"))
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
 	for _, c := range cases {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
@@ -761,7 +761,7 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 		toml = "step.push-dev.manual: refuse\n"
 	}
 	_ = tree.Seed("se.yaml", []byte(toml))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
@@ -773,7 +773,7 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 			t.Fatal(err)
 		}
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
 	a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
@@ -893,14 +893,14 @@ func TestGuardPushDev(t *testing.T) {
 func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("trunk")
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
 	}
 	_ = g.CheckoutNew("main")
 	g.SetConfig("init.defaultBranch", "trunk")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	guard := func(line string) cli.Answer {
 		args, _ := json.Marshal(map[string]string{"command": line})
@@ -917,10 +917,10 @@ func TestGuardPushDevDefault(t *testing.T) {
 // CR-10 L1, CR-9: in a foreign project the door does not fire on a push to dev either.
 func TestGuardPushDevForeign(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj"})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_, _ = g.CommitAll("first", true)
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, line := range []string{"git push origin HEAD:main", "git commit -m x", "git branch -f main HEAD", "se hook prompt"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
 		if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -968,9 +968,9 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
@@ -992,12 +992,12 @@ func TestGuardProjectTool(t *testing.T) {
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
-		g := git.NewFake(tree)
+		g := vcs.NewFake(tree)
 		g.Init("main")
 		if _, err := g.Commit("settings", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}
-		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Calls: sio.Calls{
 				"E4.replaced": func(sio.IO, json.RawMessage) (any, error) {
 					return []map[string]any{{"words": []string{"go", "vet", "./..."}, "id": "vet-build", "tool": "se vet-build"}}, nil
@@ -1023,13 +1023,13 @@ func TestGuardPushRelease(t *testing.T) {
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se"})
 		_ = tree.Seed("se.yaml", []byte(c.toml))
-		g := git.NewFake(tree)
+		g := vcs.NewFake(tree)
 		g.Init("main")
 		if _, err := g.CommitAll("first", true); err != nil {
 			t.Fatal(err)
 		}
 		_ = g.CheckoutNew("work")
-		x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 		args, _ := json.Marshal(map[string]string{"command": c.line})
 		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})

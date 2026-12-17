@@ -250,8 +250,8 @@ groups:
     phase: enabler
     review: agent
     packages:
-      VC1.1: {title: Git port, kind: port, serves: [IF6.a, DEC28], in: [MSG1.2, SP10], estimate_min: 90, do: "Narrow the git module to one lean port with a fake.", out: Git port and fake, where: [se/internal/io/git/], test: "the real and fake adapter pass one contract suite", names: [vc/read, vc/write]}
-      VC1.2: {title: Push with lease, kind: feature, serves: [IF6.a], in: [VC1.1], estimate_min: 40, do: "Push with a lease and refuse a stale one.", out: push with lease, where: [se/internal/io/git/push.go], test: "a push with a stale lease is refused"}
+      VC1.1: {title: Git port, kind: port, serves: [IF6.a, DEC28], in: [MSG1.2, SP10], estimate_min: 90, do: "Narrow the git module to one lean port with a fake.", out: Git port and fake, where: [se/internal/io/vcs/], test: "the real and fake adapter pass one contract suite", names: [vc/read, vc/write]}
+      VC1.2: {title: Push with lease, kind: feature, serves: [IF6.a], in: [VC1.1], estimate_min: 40, do: "Push with a lease and refuse a stale one.", out: push with lease, where: [se/internal/io/vcs/push.go], test: "a push with a stale lease is refused"}
       VC1.3: {title: No Git outside the port, kind: tool, serves: [Q11.f], in: [VC1.1], estimate_min: 30, do: "Find every Git call outside the port.", out: boundary check, where: [se/internal/checks/boundary/git.go], test: "a planted git call elsewhere is an error"}
       VC1.4: {title: New project repository, kind: feature, serves: [F4.a, IF6.d], in: [VC1.1, VC3.1], estimate_min: 60, do: "Create the Git repository and its GitHub remote for a new project.", out: repository creation, where: [se/internal/vc/create.go], test: "a new sandbox project has its repository and remote"}
 
@@ -346,8 +346,8 @@ groups:
     element: Version control
     review: agent
     packages:
-      VC3.1: {title: Issues through the host port, kind: port, serves: [IF6.b, DEC18], in: [VC1.1, SP4], estimate_min: 90, do: "Read issues with ETags and write them once, behind one port.", out: issue port and fake, where: [se/internal/io/github/issues.go], test: "an unchanged issue costs no rate limit; the fake passes the same suite", names: [host/issues]}
-      VC3.2: {title: Pull requests and releases, kind: port, serves: [IF6.d, F15.f], in: [VC3.1], estimate_min: 75, do: "Open pull requests and publish releases and pages through the port.", out: pull request and release calls, where: [se/internal/io/github/pulls.go], test: "against the fake and once against GitHub"}
+      VC3.1: {title: Issues through the host port, kind: port, serves: [IF6.b, DEC18], in: [VC1.1, SP4], estimate_min: 90, do: "Read issues with ETags and write them once, behind one port.", out: issue port and fake, where: [se/internal/io/forge/issues.go], test: "an unchanged issue costs no rate limit; the fake passes the same suite", names: [host/issues]}
+      VC3.2: {title: Pull requests and releases, kind: port, serves: [IF6.d, F15.f], in: [VC3.1], estimate_min: 75, do: "Open pull requests and publish releases and pages through the port.", out: pull request and release calls, where: [se/internal/io/forge/pulls.go], test: "against the fake and once against GitHub"}
       VC3.3: {title: Repository and issues kept apart, kind: tool, serves: [IF6.c, IF6.e], in: [VC3.1], estimate_min: 45, do: "Check that the repository reads without the issues.", out: reference check, where: [se/internal/checks/issuerefs/], test: "a repository document that needs an issue to make sense is a warning"}
 
   IT2:

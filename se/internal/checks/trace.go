@@ -19,7 +19,7 @@ type node struct {
 
 // traceData reads the items and code files of the tree.
 func traceData(x sio.IO) ([]node, error) {
-	tree, err := Tree(x.Git)
+	tree, err := Tree(x.VCS)
 	if err != nil {
 		return nil, err
 	}

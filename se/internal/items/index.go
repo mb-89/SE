@@ -57,6 +57,7 @@ type Entry struct {
 	Fields   map[string]any `json:"fields,omitempty"`    // the front matter; none for a file without one
 	Body     string         `json:"body"`                // the text after the front matter
 	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
+	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
 	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
 	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
 }
@@ -406,6 +407,7 @@ func parse(p string, data []byte) Entry {
 			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
 			// equals a parsed one.
 			_ = json.Unmarshal(b, &e.Fields)
+			e.Lines = keyLines(head)
 		}
 		if id, ok := e.Fields["id"].(string); ok && id != "" {
 			e.ID = id
@@ -419,6 +421,21 @@ func parse(p string, data []byte) Entry {
 		e.Links = nil
 	}
 	return e
+}
+
+// keyLines gives the line in the file of each top-level key of a front matter: the head starts at line 2, after
+// the first ruler. A finding of a field points there (PS2.2 C9).
+func keyLines(head string) map[string]int {
+	var n yaml.Node
+	if yaml.Unmarshal([]byte(head), &n) != nil || len(n.Content) == 0 || n.Content[0].Kind != yaml.MappingNode {
+		return nil
+	}
+	m := n.Content[0]
+	out := map[string]int{}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		out[m.Content[i].Value] = m.Content[i].Line + 1
+	}
+	return out
 }
 
 func firstLine(s string) string {

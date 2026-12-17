@@ -7,9 +7,9 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 )
 
 // longSentence is a sentence of 26 words; the 25 words after its first word are a sentence SE's rule allows.
@@ -21,14 +21,14 @@ const longSentence = "One two three four five six seven eight nine ten eleven tw
 func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte(settings))
 	_ = tree.Seed("docs/a.md", []byte(text))
 	if _, err := g.CommitAll("start\n\nSE-Setting: x=y", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}, tree
+	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}, tree
 }
 
 // CR-13 #829 (E6, F32, doc-003): SE checks its two prose rules itself: a sentence of more than 25 words, and a word

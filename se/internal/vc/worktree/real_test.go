@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/io/git"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/tests/sandbox"
 )
 
@@ -54,7 +54,7 @@ func TestRealSandboxWorktreePassesTheGate(t *testing.T) {
 		}
 		paths = append(paths, p)
 	}
-	g := o.Git.(*git.Real)
+	g := o.VCS.(*vcs.Real)
 	t.Cleanup(func() { _ = g.Close() })
 	if _, err := g.Commit("a Go module", nil, paths); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestRealSandboxWorktreePassesTheGate(t *testing.T) {
 		return programs.Real{Dir: dir, Env: env}
 	}
 	dir := Folder(filepath.Join(d, "state"), "work/one")
-	r, err := Setup(Options{Git: g, Identity: git.RealIdentity{Env: author}, Repo: clone, Dir: dir, Branch: "work/one",
+	r, err := Setup(Options{VCS: g, Identity: vcs.RealIdentity{Env: author}, Repo: clone, Dir: dir, Branch: "work/one",
 		Base: "main", Env: env, Programs: prog})
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
@@ -154,16 +154,16 @@ func TestRealPlantedGapsGiveOneFindingEach(t *testing.T) {
 	env := append(os.Environ(), append(author, "GOFLAGS=-mod=mod -modcacherw", "GOTOOLCHAIN=local", "GOSUMDB=off",
 		"GOPROXY="+proxy(t, d), "GOMODCACHE="+cache)...)
 	prog := func(dir string, env []string) sio.Programs { return programs.Real{Dir: dir, Env: env} }
-	g := &git.Real{Dir: repo, Env: author}
+	g := &vcs.Real{Dir: repo, Env: author}
 	t.Cleanup(func() { _ = g.Close() })
 	dir := Folder(filepath.Join(d, "state"), "work/one")
-	r, err := Setup(Options{Git: g, Identity: git.RealIdentity{Env: author}, Repo: repo, Dir: dir, Branch: "work/one",
+	r, err := Setup(Options{VCS: g, Identity: vcs.RealIdentity{Env: author}, Repo: repo, Dir: dir, Branch: "work/one",
 		Base: "main", Env: env, Programs: prog})
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
 	base := func() CheckOptions {
-		return CheckOptions{Git: g, Identity: git.RealIdentity{Env: author}, Dir: r.Dir, Branch: r.Branch,
+		return CheckOptions{VCS: g, Identity: vcs.RealIdentity{Env: author}, Dir: r.Dir, Branch: r.Branch,
 			Env: slices.Clone(r.Env), Programs: prog}
 	}
 	expect := func(what string, o CheckOptions, want ...string) {
@@ -191,7 +191,7 @@ func TestRealPlantedGapsGiveOneFindingEach(t *testing.T) {
 	sh(r.Dir, "config", "--worktree", "core.hooksPath", filepath.Join(r.Dir, ".githooks"))
 
 	o = base()
-	o.Identity = git.RealIdentity{Env: []string{"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+	o.Identity = vcs.RealIdentity{Env: []string{"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=user.useConfigOnly", "GIT_CONFIG_VALUE_0=true"}}
 	expect("no identity", o, "worktree.identity critical")
 

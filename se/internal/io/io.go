@@ -1,5 +1,5 @@
 // Package io holds the contracts of SE's I/O modules (E10, C36 to C40, C44): the only code that reaches the outside
-// world (C8). Each contract is a Go interface. Each module is one package below this one (files, git, programs,
+// world (C8). Each contract is a Go interface. Each module is one package below this one (files, vcs, programs,
 // harness, clock, osdoor) with the real module and its fake side by side, and one contract suite run against both
 // (C9).
 package io
@@ -412,7 +412,7 @@ type Releases interface {
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.
 type IO struct {
 	Files    Files
-	Git      VersionControl
+	VCS      VersionControl
 	Identity Identity // the identity Git commits with; nil where the caller hands none
 	Programs Programs
 	Harness  Harness

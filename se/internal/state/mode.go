@@ -6,13 +6,13 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // Mode is the project mode (C13): "SE" in a Git repository with the marker file se.yaml in its root (DEC-U13), else
 // "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
 func Mode(x sio.IO) string {
-	if _, err := x.Files.Read(projectFile); err != nil || !InRepo(x.Git) {
+	if _, err := x.Files.Read(projectFile); err != nil || !InRepo(x.VCS) {
 		return "foreign"
 	}
 	return "SE"
@@ -21,7 +21,7 @@ func Mode(x sio.IO) string {
 // InRepo says whether the call is in a Git repository.
 func InRepo(g sio.VersionControl) bool {
 	_, err := g.Branch()
-	return !errors.Is(err, git.ErrNoRepo)
+	return !errors.Is(err, vcs.ErrNoRepo)
 }
 
 // NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
@@ -36,7 +36,7 @@ func NewRemedy(g sio.VersionControl) string {
 // Foreign is the refusal of an SE writer outside an SE project: "foreign project: <cause>", and as the remedy what
 // to do instead ("" for nothing) and the se new that makes the place an SE project.
 func Foreign(x sio.IO, cause, instead string) cli.Answer {
-	remedy := NewRemedy(x.Git)
+	remedy := NewRemedy(x.VCS)
 	if instead != "" {
 		remedy = instead + "; " + remedy
 	}

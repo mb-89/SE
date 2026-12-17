@@ -8,7 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
@@ -36,12 +36,12 @@ func (c *claims) Release(resource string) {
 const by = "Process"
 
 // workspace is a fake project on the work branch wp-3, with the claims of the hub.
-func workspace(t *testing.T) (Workspace, *git.Fake, *files.Fake, *claims) {
+func workspace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake, *claims) {
 	t.Helper()
 	o := files.Default()
 	o["docs/decisions/"], o["docs/changes/"] = by, by
 	tree := files.NewFake(files.Rules{Owners: o})
-	f := git.NewFake(tree)
+	f := vcs.NewFake(tree)
 	f.Init("main")
 	if _, err := f.CommitAll("start", true); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func workspace(t *testing.T) (Workspace, *git.Fake, *files.Fake, *claims) {
 		t.Fatal(err)
 	}
 	c := &claims{held: map[string]bool{}}
-	return Workspace{Project: "photos", Files: tree, Git: f, Claims: c, By: by}, f, tree, c
+	return Workspace{Project: "photos", Files: tree, VCS: f, Claims: c, By: by}, f, tree, c
 }
 
 func photos() Decision {
@@ -289,4 +289,4 @@ func TestClaimedNumberSkipped(t *testing.T) {
 	}
 }
 
-var _ sio.VersionControl = (*git.Fake)(nil)
+var _ sio.VersionControl = (*vcs.Fake)(nil)

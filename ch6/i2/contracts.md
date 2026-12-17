@@ -8,7 +8,7 @@ Counts: 98 examples, 16 error cases, 586 generated tests (143 responder, 205 cal
 
 ## Check
 
-- error: outside thing 'git-host' has 2 owning I/O modules: ['work', 'vc']
+- error: outside thing 'forge' has 2 owning I/O modules: ['work', 'vc']
 - warning: command 'snapshot' (pages/snapshot) is in no story
 - warning: command 'plan publish' (plan/publish) is in no story
 

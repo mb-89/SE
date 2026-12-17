@@ -10,14 +10,14 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 )
 
 // repo is a Git repository in memory over the tree: SE's mode needs one (C13).
-func repo(tree *files.Fake) *git.Fake {
-	g := git.NewFake(tree)
+func repo(tree *files.Fake) *vcs.Fake {
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	return g
 }
@@ -43,7 +43,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	x := sio.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "doc-003 warning") {
 		t.Fatalf("%+v", a)
@@ -58,7 +58,7 @@ func TestProseInForeignProject(t *testing.T) {
 func TestMissingFormatLine(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
 		"docs/raid.md":             "# RAID\n",
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
@@ -88,14 +88,14 @@ func TestMissingFormatLine(t *testing.T) {
 // without the app reads the levels in force: the default, or the project's.
 func TestCheckReadsItsSchema(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("rule.des-004.level: \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	found, _, err := checkFile(x, "", "ch6/contracts.json", true)
 	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
@@ -122,7 +122,7 @@ func (c *counting) Show(ref, p string) ([]byte, error) {
 // reads no file from Git.
 func TestSettingsReadOnce(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
@@ -130,7 +130,7 @@ func TestSettingsReadOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &counting{VersionControl: g}
-	x := sio.IO{Files: tree, Git: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := sio.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if _, _, err := checkFile(x, "", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestAfterAbsolutePath(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/repo"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/changes/c1.md", []byte("# Change 1\n"))
-	x := sio.IO{Files: tree, Git: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
+	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/changes/c1.md"}`}
 	if a := After(x, ev, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/changes/c1.md:1: se-002 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)
