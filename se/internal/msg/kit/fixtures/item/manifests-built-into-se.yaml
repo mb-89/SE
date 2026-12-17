@@ -2,6 +2,9 @@
 # go test ./internal/resolve -update; do not edit it by hand.
 - body: ""
   fields:
+    code:
+      - internal/agent
+      - internal/mcp
     commands: []
     element: agent
     help: []
@@ -144,13 +147,17 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 7c12910ab195
+  hash: 74d5c05d715b
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/checks
+      - internal/release
+      - internal/testsel
     commands:
       - help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
         name: release
@@ -509,13 +516,15 @@
         name: tests.direct
         remedy: se test
     title: Checks
-  hash: e5857937421f
+  hash: 3cece8b70dc3
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/cli
     commands:
       - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         name: tool call-listener start
@@ -626,13 +635,15 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 114d6658015e
+  hash: 1a976a56a60a
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/help
     commands:
       - help: Searches the help entries of every element - commands, settings, guards, terms and topics. One match prints its text and link; several print a list, one line each. Help names the command that does what you ask, and runs nothing.
         inputs:
@@ -673,13 +684,15 @@
         port: in settings
     sentinel: []
     title: Help
-  hash: 649b7d5f8a22
+  hash: bb9e76c9bcff
   path: se/internal/help/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/hub
     commands: []
     element: hub
     help: []
@@ -697,13 +710,15 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: fbd62d63ffab
+  hash: 616fb5670582
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/install
     commands: []
     element: install
     help: []
@@ -731,7 +746,7 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: 1aee96ec6a72
+  hash: af4aae7b4dd2
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
@@ -753,6 +768,8 @@
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/io/clock
     commands: []
     door:
       leads:
@@ -772,7 +789,7 @@
         port: out state
     sentinel: []
     title: Clock
-  hash: 17338b6cb682
+  hash: f92f18d5dedc
   path: se/internal/io/clock/module.yaml
   template: manifest/1
   type: item
@@ -873,6 +890,8 @@
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/io/programs
     commands: []
     door:
       leads:
@@ -911,7 +930,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: cdc128e9f10e
+  hash: 287d243c2dd8
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -978,6 +997,8 @@
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/items
     commands: []
     element: items
     help: []
@@ -1018,13 +1039,15 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: fe43c6b25f15
+  hash: c46225983ce9
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/learn
     commands:
       - help: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
         inputs:
@@ -1158,13 +1181,15 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 75cdec6d6fb2
+  hash: 959b105eeace
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/log
     commands: []
     element: log
     help: []
@@ -1189,13 +1214,15 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: f8aaef90b91e
+  hash: d3db75a11796
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/pages
     commands:
       - help: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
         name: cockpit
@@ -1380,13 +1407,16 @@
       - page button
     sentinel: []
     title: Pages
-  hash: ff9e1f896b72
+  hash: e564f0ee821b
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/process
+      - internal/guard
     commands:
       - help: Makes a Git repository with se.yaml and the first items of the process.
         inputs:
@@ -1625,13 +1655,15 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: e164b5f11bc0
+  hash: 33c108275cfa
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/settings
     commands:
       - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
         inputs:
@@ -1753,13 +1785,15 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 4b1aafdc1a28
+  hash: d14b519a60c1
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/vc
     commands: []
     element: vc
     help: []
@@ -1789,13 +1823,15 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: f201068ced71
+  hash: db6ddbf2a31d
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - internal/work
     commands:
       - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         name: next
@@ -2025,13 +2061,15 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: a1bd2b8a59d4
+  hash: b7e4665d0bd5
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
   v: 1
 - body: ""
   fields:
+    code:
+      - tools/benchmark
     commands:
       - help: The agent compares the last run with the changes since, and recommends to run or to skip, with its reasons. After your yes it runs se benchmark run --no-ask.
         name: benchmark
@@ -2128,7 +2166,7 @@
         port: call request session
     sentinel: []
     title: Benchmark
-  hash: d063133fa42f
+  hash: 5b3d9c88756b
   path: se/tools/benchmark/module.yaml
   template: manifest/1
   type: item

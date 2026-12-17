@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -22,7 +23,7 @@ import (
 )
 
 // Instance is the agent's instance in the wiring.
-const Instance = "agent"
+const Instance = agent.ModuleName
 
 // Versions are the MCP protocol versions the server speaks, newest first.
 func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"} }

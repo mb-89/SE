@@ -70,4 +70,49 @@ The table lists the packages that open a hub port. A package that opens none nee
 
 ## Open
 
-- P1, P2 above.
+- None. P1 and P2 were blessed as recommended.
+
+## Red
+
+- T1 before the change, 20 errors, for example: `bridgehead.go:28:18: the code of agent names its own name; use
+  ModuleName`, `release/merge.go:17:17: the code of checks names its own name`, and `process/vale/vale.go:44:12:
+  the code of process names the module checks`.
+- The scan's own test first expected the wrong column; the planted `Port("learn")` is found at `x.go:3:59`.
+
+## Design output
+
+### For the person
+
+- Outcome reached. Each module opens its hub port by its own declared name, `<module>.ModuleName`, and the source
+  scan finds no module code that names another module's instance (T1). On the live path, the real daemon served
+  the agent's hook events and its findings family through ports opened by `agent.ModuleName` (three real tests).
+- One real crossing was found: the prose check of Process wrote its temp files as `checks`. It writes as
+  `process` now.
+
+### What I built
+
+- `code:` in the `module.yaml` of the 17 modules with ports; Agent, Checks and Process list their extra folders.
+- `name.go` with `ModuleName` in each module's main package; two new main packages for it, `internal/pages` and
+  `tools/benchmark`. (`Name` was taken: it names a standard value in several packages.)
+- 17 literals became `ModuleName`: the instance constants of bridgehead, statusbar, typed, mcp, findings, release,
+  testsel, cli, guard and the benchmark's run; the owner constants of statusbar, findings, testsel, learn and
+  settings; the ports of learn's retro and of testsel; the hub's own two.
+- Tests in `resolve`: T1 `TestNoModuleNamesAnother`, T2 `TestNameIsDeclared`, T3 `TestEachFolderOneModule`, and
+  `TestScanFindsAPlantedName`.
+
+### How it differs from the design input
+
+- The constant is `ModuleName`, not `Name`.
+- The hosts `cmd/se`, `cmd/runme` and `internal/app` are in no module's `code:`, so the scan does not read them;
+  only the benchmark's replay is on the list of hosts, because it lies inside Benchmark's folder.
+
+### Findings
+
+- `internal/app` still opens the ports of `vc`, `process`, `settings` and `work`. → mb-89/SE#2757
+- `cmd/se` opens the ports of `work`, `clock` and `checks` for its parts. → mb-89/SE#2760
+
+### Time
+
+- **Work:** 60 minutes: the field, the data, the constants, the literals, the scan and its tests, this file.
+- **Overhead:** 20 minutes: one full suite run, the live tests, the report.
+- **Lost:** 5 minutes: `Name` was taken in three packages.

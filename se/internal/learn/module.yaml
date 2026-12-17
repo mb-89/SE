@@ -69,3 +69,6 @@ owns:
   - {path: "docs/retros/", format: retro/1}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
   - {path: "docs/retro/", items: true}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/learn]

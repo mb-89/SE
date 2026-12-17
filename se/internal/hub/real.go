@@ -80,7 +80,7 @@ const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
-	owner        = "hub"
+	owner        = ModuleName
 	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
 	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,

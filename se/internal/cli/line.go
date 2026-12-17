@@ -42,7 +42,7 @@ type Line struct {
 }
 
 // instance is the shell's instance in the wiring.
-const instance = "shell"
+const instance = ModuleName
 
 // Flags of the line itself, not of a manifest.
 func helpWord(w string) bool { return w == "-h" || w == "--help" }

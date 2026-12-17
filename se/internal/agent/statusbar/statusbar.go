@@ -13,16 +13,17 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
 )
 
 // Instance is the element instance of the band in the wiring.
-const Instance = "agent"
+const Instance = agent.ModuleName
 
 // Owner is the element that writes the feed (files.Default).
-const Owner = "agent"
+const Owner = agent.ModuleName
 
 // File is the feed: the band's input, in the project. The mod reads it; only Refresh writes it.
 const File = ".se/status.json"

@@ -305,7 +305,7 @@ func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 func effectiveMode(x sio.IO) Mode {
 	var v sio.Value
 	if x.Hub != nil {
-		if port, err := x.Hub.Port("checks"); err == nil {
+		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
 			v, _ = port.Read(SettingsName)
 		}
 	}

@@ -15,3 +15,6 @@ ports:
   put: {port: answer request item, name: items/put}
   vc-read: {port: call request item, name: vc/read}
   log: {port: call log answer, name: log/append}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/items]

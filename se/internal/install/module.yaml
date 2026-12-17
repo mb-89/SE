@@ -12,3 +12,6 @@ ports:
   record: {port: out item, name: install/record}
   findings: {port: out finding, name: findings/install}
   vc-read: {port: call request item, name: vc/read}
+
+# The package folders of the module, from se/ (MOD1.8): they open only its hub port.
+code: [internal/install]
