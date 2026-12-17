@@ -25,6 +25,18 @@ To discuss; it may not stay.
 ## Change ripple (the person, from IT2.2)
 - A changed value makes the items that use it out of date, and that change ripples further down. The person does not yet know how to do this without toil. IT2.2 builds without the ripple.
 
+## Flow cockpit (the person, an idea)
+To discuss; not clear enough to build.
+- The cockpit becomes an outside tool, the flow cockpit. It holds all logic of the order of work: a plan stage and an execution loop.
+- It is one HTML file: a page for the person, and functions that an agent calls with Node (`node flow.html <function>`). A test showed that one file can do both.
+- Node is an accepted dependency. Other tools can take the same shape.
+- SE's process only says: plan with the flow cockpit's plan stage, and do the work with its loop. SE keeps the architecture, the contracts and the project's check command.
+- A project adds its own rules to the flow cockpit: the label prefix, the check command and its limits, such as 4 agents at a time.
+- SE computes the guidance in advance and writes its keywords into a guidance field of each ticket. The cockpit does not know how SE computed it.
+- Pages: one for planning, one for the loop (the dispatcher uses it), and maybe one that helps a worker agent take and hand back its work. Open: does the worker agent use the cockpit?
+- Calibration stays inside the cockpit, where no agent reads it.
+- It would replace IS1.1, MSG1.6, parts of VC3.1, WQ2.x and PL1, CS1's card writer and the integrator's helper scripts.
+
 ## Marked values (parked)
 Notes: [ch8/marked-values.md](ch8/marked-values.md).
 - A value marked as config is projected into the config files; a value marked as persistent (a counter) gets a copy on disk or in the cloud. Unmarked values never touch the disk.
@@ -58,7 +70,7 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 ## SE's agent: end each turn with the one thing (the person)
 - In an interactive session, the SE agent always ends by saying whether it needs something from the person. If it does, it names exactly one thing: the decision with the most impact. A requirement for the agent file and a judged case.
 
-## The landing page's two missing pieces (the person)
+## The start page's two missing pieces (the person)
 - The full documentation hosted as pages: the latest release and the latest development version.
 
 ## Benchmark (the person)

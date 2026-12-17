@@ -20,7 +20,7 @@ tools:
   - name: checkpoint
     from: se1 registry
     fate: dropped
-    reason: No story uses se checkpoint. Version control commits the checkpoints itself (VC2.1).
+    reason: No story uses se checkpoint. A step target commits its step's output; only a gate's bless pushes (VC2.3, DEC-U82).
   - name: config
     from: se1 registry
     fate: ported
