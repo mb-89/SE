@@ -91,7 +91,7 @@ a folder. L3 and L6 used the fake hub's clock, which moves one millisecond per c
 A mutation check after green, one at a time: with no gap line, L6 fails; with no repair of a cut line in the real
 door, D2 fails on the real module; with no session check, L7 fails.
 
-## Output
+## Design output
 
 **Built.**
 

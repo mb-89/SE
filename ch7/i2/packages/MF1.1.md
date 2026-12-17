@@ -85,7 +85,7 @@ item/manifests-built-into-se.yaml`. `go test ./internal/registry -update` wrote 
 A mutation check after green: with the strict read off (`KnownFields`), M2 fails in 6 of 7 cases. The seventh (an
 unknown place) is the place check of the format, not of `yaml.v3`.
 
-## Output
+## Design output
 
 **Built.** In `se/internal/registry/`:
 

@@ -129,7 +129,7 @@ In memory, with the fake files port, in `se/internal/agent/start/identify_test.g
 - T11 `TestAgentFileAsksOnlyWhenTold`: `agent file line "- In your first answer, say that you are SE, …"; want the
   identity only when the session start asks for it`.
 
-## Output
+## Design output
 
 Bottom line: built as designed, with the person's change. In Claude Code's terminal with SE's status line, the
 start adds nothing. Everywhere else, the start shows one notice line and the agent names SE in its first answer.

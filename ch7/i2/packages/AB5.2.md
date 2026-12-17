@@ -28,7 +28,7 @@ For the person:
 - **Risk.** In the try, the band shows sample counts (`status-mock.json`), but `/se:status` shows the real
   `work/state`: `??` today. The two differ until a writer of `work/state` exists.
 
-## Output
+## Design output
 
 Outcome reached, in part. The person types `/se:status` or `/se:status S` and sees the counts with what they mean and
 where to look. The list of items behind a count is not there: no value holds the items yet.

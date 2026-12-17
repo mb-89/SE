@@ -78,7 +78,7 @@ After the code was in, L4 and L5 failed for a reason in the manifest: `args {"ke
 has {"key":...,"scope":"project",...}`. L5 of the decisions changed the settings manifest; MF1.2's S1 then failed
 (`the command "cfg set" has no flag --project`) until it learned the rule of L4.
 
-## Output
+## Design output
 
 **Built.**
 

@@ -83,7 +83,7 @@ The first build passed every test. A mutation check after green, one at a time:
   after the test was made stronger: it now checks that the findings are kept for the generation of the index
   (`the index findings are not kept for this generation`).
 
-## Output
+## Design output
 
 **Built.**
 

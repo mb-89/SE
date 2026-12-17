@@ -94,7 +94,7 @@ Mutation checks after green, one at a time:
 - SessionStart `compact` gives `start`: T1 and T6 fail.
 - Every verdict allows: T2 fails.
 
-## Output
+## Design output
 
 **Built.** `se/cmd/se-hook/`:
 

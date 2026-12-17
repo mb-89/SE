@@ -64,7 +64,7 @@ The tests ran before the build. The real `PushWithLease` answered "not implement
 Passed before the build, and why: fake P1, P2, P4, P5 and P6 (VC1.1's fake already checked the lease); real P7 (git
 itself refuses a push that is not a fast-forward). P7 guards the fake fix; P2 and P6 guard the fake's types.
 
-## Output
+## Design output
 
 **Built.**
 

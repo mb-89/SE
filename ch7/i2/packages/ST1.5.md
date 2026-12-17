@@ -90,7 +90,7 @@ log line (M9). The repository holds no `se.toml` of its own: only test fixtures 
 - T6 `TestDoorAppliesInstalledLists` with YAML lists: `an entry added to the list: {Kind:0 ...}` and `se-008: []`.
 - T7 `TestRetroReadsYAMLReleaseRecord`: `missed: []`; `TestReleaseTags`: `record "" not found`.
 
-## Output
+## Design output
 
 ### For the person
 

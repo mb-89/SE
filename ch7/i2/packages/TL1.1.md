@@ -149,7 +149,7 @@ In memory with the fake Programs door and a fake files door. Each can fail:
 - T11: `launch_test.go:277: not implemented` (the first call before the count)
 - L3: `CopyOf("/opt/se/bin/se") = ""; want "/opt/se"`
 
-## Output
+## Design output
 
 Outcome: You run SE's side tools (undo, call listener) from any folder, without a session. Reached for the
 launcher: `se tool <name>` builds and runs any tool whose source is in `tools/<name>/`. Undo and the call listener

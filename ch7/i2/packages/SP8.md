@@ -55,7 +55,7 @@ None in SE. The spike informs AB7.1 (the notes adapter in the Agent binding) and
 
 Per case and per place: held, failed, or "from documentation, not run", with calls, time and tokens.
 
-## Output
+## Design output
 
 Outcome: You know whether your notes can live in a private notes artifact, or must stay in the local store.
 **Reached.** They can live there as a copy that the agent writes. The local store stays the first write.
