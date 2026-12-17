@@ -7,25 +7,43 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
+	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/msg"
+	"se/internal/registry"
 	"se/internal/settings"
 )
 
 // root is the top folder of this repository: se/tests is two folders below it.
 const root = "../.."
 
-// TestThisRepositoryIsAnSEProject (MS1.1 P1): the repository has se.yaml at its top, so SE runs here in SE mode
-// (DEC-U13) and the band's feed is written (AB5). The file sets no key that no element registers.
+// TestThisRepositoryIsAnSEProject (MS1.1 P1, WQ1.6): the repository has se.yaml at its top, so SE runs here in SE
+// mode (DEC-U13) and the band's feed is written (AB5). The file sets only keys that an element registers, and it
+// names the project, so se status names it.
 func TestThisRepositoryIsAnSEProject(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, settings.ProjectFile)); err != nil {
 		t.Fatalf("%s at the top of the repository: %v; want the project file, so SE is in SE mode here", settings.ProjectFile, err)
 	}
 	keys, probs := settings.ReadProject(os.DirFS(root))
-	for _, p := range probs {
+	fsys, top := registry.Builtin()
+	items, err := registry.Value(fsys, top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := make([]msg.Message, len(items))
+	for i, it := range items {
+		ms[i] = it
+	}
+	params, err := settings.Params(sio.Value{Name: "registry/manifests", Messages: ms, Provided: true}, sio.Value{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, more := settings.Resolve(params, keys, nil)
+	for _, p := range append(probs, more...) {
 		t.Errorf("%s: %s; remedy: %s", settings.ProjectFile, p.Cause, p.Remedy)
 	}
-	if len(keys) != 0 {
-		t.Errorf("%s sets %d keys; want none: every setting takes its default until the person sets one", settings.ProjectFile, len(keys))
+	if keys["project.name"].Value != "SE" {
+		t.Errorf("%s project.name %v; want SE, so se status names the project", settings.ProjectFile, keys["project.name"].Value)
 	}
 }
 

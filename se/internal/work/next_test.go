@@ -25,6 +25,7 @@ func newRig(t *testing.T) *rig {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("README.md", []byte("# rig\n"))
+	_ = tree.Seed("se.yaml", []byte("# an SE project (DEC-U13)\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
