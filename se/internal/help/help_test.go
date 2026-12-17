@@ -6,13 +6,13 @@ import (
 	"testing/fstest"
 
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // builtin gives the entries of the manifests built into SE.
 func builtin(t *testing.T) []Entry {
 	t.Helper()
-	items, err := registry.Value(registry.Builtin())
+	items, err := resolve.Value(resolve.Builtin())
 	if err != nil {
 		t.Fatalf("the built-in manifests: %v", err)
 	}
@@ -69,7 +69,7 @@ help:
 
 func sample(t *testing.T) []Entry {
 	t.Helper()
-	items, err := registry.Value(fstest.MapFS{"work.yaml": {Data: []byte(sampleWork)}}, "m")
+	items, err := resolve.Value(fstest.MapFS{"work.yaml": {Data: []byte(sampleWork)}}, "m")
 	if err != nil {
 		t.Fatalf("the sample manifest: %v", err)
 	}

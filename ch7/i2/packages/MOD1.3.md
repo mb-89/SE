@@ -58,6 +58,62 @@ names no module. The value `registry/manifests` keeps its readers; its live writ
   folder.
 - The existing `registry` tests pass as `resolve` tests.
 
+## Interfaces
+
+| Way | Who calls | Through what | Request | Answer |
+|---|---|---|---|---|
+| The module files | the resolver | Go: `se.Modules()` in `se/modules.go` | - | an `fs.FS` at the module root `se/` |
+| The built-in manifests | the registry, help, settings, sentinel | Go: `resolve.Builtin()` | - | `se.Modules()` and the root `se` |
+| The manifest files | `resolve.Load` | Go: `resolve.Files(fsys)` | an `fs.FS` | each top `*.yaml` and each `*/*/module.yaml`, sorted |
+
+## Red
+
+- T1 passed before the move: it is the guard that the move keeps the commands.
+- T2 `modules_test.go:44: manifests still exists`.
+- T3 `modules_test.go:63: files [benchmark.yaml checks.yaml ...] in "se/internal/resolve/manifests"; want
+  [internal/checks/mod...`.
+
 ## Open
 
 - None.
+
+## Design output
+
+### For the person
+
+- Outcome reached. Each element's declaration is `module.yaml` in its own folder. The folder
+  `se/internal/registry/manifests/` is gone. `se --help` lists the same commands as before the move, byte for byte.
+- No point needs you.
+
+### What I built
+
+- `se/modules.go`: package `se` at the module root embeds `internal/*/module.yaml` and `tools/*/module.yaml`.
+- `se/internal/registry` is now `se/internal/resolve`. `Builtin()` gives `se.Modules()` with the root `se`.
+  `Files()` finds the top `*.yaml` files and each `module.yaml` one level down, so the test folders still load.
+- The nine manifests moved unchanged, except the comment that names the format's file.
+- Fixtures written again with `-update`: each item path is now `se/<element folder>/module.yaml`.
+- The remedy for a broken manifest now says "its module.yaml in the element folder".
+- `testdata/commands.golden` and `modules_test.go`: T1 to T3.
+
+### How it differs from the card
+
+- Tests that named the old folder or file now name the new one: `gate_test.go` (old-tools.yaml),
+  `imports_test.go`, `vale_test.go` and `manifest_test.go` (M1 counts files with `Files`). These are path fixes;
+  each test checks the same thing.
+
+### Live check
+
+- `se --help` from a build before the move and from this build: equal. `se cfg get -h`, `se release -h` and
+  `se benchmark run -h`: equal.
+
+### Findings
+
+- `se help <question>` answers "not built yet" on both builds: no element answers `help/ask` in the shell, though
+  EX1.1 built the element. → new card: se help in the shell answers "not built yet"
+- `ch6/i2/packages.yaml` still names the old folder. Chapter 6 is not changed. → no issue: MOD1.1 owns the record
+
+### Time
+
+- **Work:** 45 minutes: the rename, the moves, the embed, the loader, the tests and this file.
+- **Overhead:** 20 minutes: two full suite runs, the live comparison, the report.
+- **Lost:** 5 minutes: tests that read the old folder by name failed in the full run.

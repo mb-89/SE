@@ -15,7 +15,7 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/io/localdoor"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // Name is the plugin's name: Claude Code shows the skills as /se:<word>, the agent as se:se and the MCP server as
@@ -24,7 +24,7 @@ const Name = "se"
 
 // Input is what the plugin is generated from.
 type Input struct {
-	Tools   []registry.Tool   // the registry's tools
+	Tools   []resolve.Tool    // the registry's tools
 	Version string            // SE's version
 	Install string            // SE's installed folder
 	Agents  map[string][]byte // the release's agent files, by file name
@@ -97,9 +97,9 @@ func Generate(in Input) (map[string][]byte, error) {
 	for name, b := range in.Agents {
 		out["agents/"+name] = b
 	}
-	words := map[string][]registry.Tool{}
+	words := map[string][]resolve.Tool{}
 	for _, t := range in.Tools {
-		if t.In(registry.PlaceSession) {
+		if t.In(resolve.PlaceSession) {
 			w := strings.Fields(t.Name)[0]
 			words[w] = append(words[w], t)
 		}
@@ -193,8 +193,8 @@ func isToken(t string) bool {
 // skill gives the SKILL.md of the session command word w: its commands' purposes, the MCP tool of each and what the
 // agent does in a session. A line the person types is caught by the hook before the model (AB6); the agent's own
 // call of the skill reads this body.
-func skill(w string, ts []registry.Tool) []byte {
-	slices.SortFunc(ts, func(a, b registry.Tool) int { return strings.Compare(a.Name, b.Name) })
+func skill(w string, ts []resolve.Tool) []byte {
+	slices.SortFunc(ts, func(a, b resolve.Tool) int { return strings.Compare(a.Name, b.Name) })
 	var purposes []string
 	var b strings.Builder
 	for _, t := range ts {
@@ -204,12 +204,12 @@ func skill(w string, ts []registry.Tool) []byte {
 	fmt.Fprintf(&b, "The arguments: $ARGUMENTS\n\n")
 	for _, t := range ts {
 		fmt.Fprintf(&b, "- `/se:%s`: %s.", t.Name, t.Purpose)
-		if t.In(registry.PlaceTool) {
+		if t.In(resolve.PlaceTool) {
 			fmt.Fprintf(&b, " Call the MCP tool `%s` with the arguments.", t.AgentName())
 		} else {
 			fmt.Fprintf(&b, " Run `se %s` with the arguments in the shell.", t.Name)
 		}
-		fmt.Fprintf(&b, " Then: %s.\n", t.Places[registry.PlaceSession])
+		fmt.Fprintf(&b, " Then: %s.\n", t.Places[resolve.PlaceSession])
 	}
 	return []byte(b.String())
 }

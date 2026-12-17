@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // token is the door's token of the tests: 64 hex.
@@ -27,7 +27,7 @@ func generate(t *testing.T, in Input) map[string][]byte {
 
 func input(t *testing.T) Input {
 	t.Helper()
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func sessionWords(t *testing.T) []string {
 	t.Helper()
 	seen := map[string]bool{}
 	for _, tl := range input(t).Tools {
-		if tl.In(registry.PlaceSession) {
+		if tl.In(resolve.PlaceSession) {
 			seen[strings.Fields(tl.Name)[0]] = true
 		}
 	}
@@ -78,7 +78,7 @@ func TestThePluginIsGeneratedFromTheRegistry(t *testing.T) {
 		t.Errorf("skills %v; want one per session word %v", skills, want)
 	}
 	for _, tl := range in.Tools {
-		if tl.In(registry.PlaceSession) {
+		if tl.In(resolve.PlaceSession) {
 			w := strings.Fields(tl.Name)[0]
 			if b := string(out["skills/"+w+"/SKILL.md"]); !strings.Contains(b, tl.Purpose) {
 				t.Errorf("skill %s does not hold the purpose of %q: %s", w, tl.Name, b)
@@ -195,7 +195,7 @@ func TestEveryFileIsGenerated(t *testing.T) {
 	if !maps.EqualFunc(a, b, func(x, y []byte) bool { return string(x) == string(y) }) {
 		t.Fatal("two runs give different files")
 	}
-	i := slices.IndexFunc(in.Tools, func(tl registry.Tool) bool { return tl.Name == "cfg set" })
+	i := slices.IndexFunc(in.Tools, func(tl resolve.Tool) bool { return tl.Name == "cfg set" })
 	if i < 0 {
 		t.Fatal("no cfg set in the registry")
 	}

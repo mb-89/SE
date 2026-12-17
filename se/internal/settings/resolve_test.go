@@ -8,7 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // params are made-up parameters for the unit tests.
@@ -226,8 +226,8 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 			t.Errorf("%s: %s by %s; want the default by se", s.Key, s.Source, s.By)
 		}
 	}
-	fsys, root := registry.Builtin()
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatal(err)
 	}

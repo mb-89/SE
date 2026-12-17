@@ -17,7 +17,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/issues"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 const (
@@ -660,8 +660,8 @@ func TestRepositoryFromRemote(t *testing.T) {
 // T16: plan publish has no shell command: the Work queue manifest declares it as an agent tool only, with the
 // request plan/publish. se mcp answers it (se/internal/app/work.go).
 func TestToolInManifest(t *testing.T) {
-	fsys, root := registry.Builtin()
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatal(err)
 	}

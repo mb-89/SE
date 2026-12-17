@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
@@ -73,7 +73,7 @@ func replacedCall(sio.IO, json.RawMessage) (any, error) {
 		ID    string   `json:"id"`
 		Tool  string   `json:"tool"`
 	}
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +82,8 @@ func replacedCall(sio.IO, json.RawMessage) (any, error) {
 		t, _ := reg.Get(r.Tool)
 		use := "se " + t.Name
 		switch {
-		case t.In(registry.PlaceShell):
-		case t.In(registry.PlaceTool):
+		case t.In(resolve.PlaceShell):
+		case t.In(resolve.PlaceTool):
 			use = "the tool " + t.AgentName()
 		default:
 			use = "/se:" + t.Name

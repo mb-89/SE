@@ -20,7 +20,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/shell"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The standard names the element uses (contracts.json).
@@ -47,13 +47,13 @@ type Element struct {
 	port     sio.HubPort
 	session  string
 	patterns []Pattern
-	rules    map[string]registry.Rule
+	rules    map[string]resolve.Rule
 }
 
 // Join gives the sentinel rules of the manifests ms by name and their patterns in one list, in the order of the
 // manifests. The registry has checked each rule already (a name once, a level, a cause for each pattern).
-func Join(ms []*registry.Manifest) (map[string]registry.Rule, []Pattern) {
-	rules := map[string]registry.Rule{}
+func Join(ms []*resolve.Manifest) (map[string]resolve.Rule, []Pattern) {
+	rules := map[string]resolve.Rule{}
 	var out []Pattern
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
@@ -69,8 +69,8 @@ func Join(ms []*registry.Manifest) (map[string]registry.Rule, []Pattern) {
 // New gives the sentinel on port with the manifests built into SE. session is the element's own log session
 // (LOG1.1: the process gives its session).
 func New(port sio.HubPort, session string) (*Element, error) {
-	fsys, root := registry.Builtin()
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin()
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func New(port sio.HubPort, session string) (*Element, error) {
 }
 
 // NewFrom gives the sentinel on port with the sentinel rules of the manifests ms.
-func NewFrom(port sio.HubPort, session string, ms []*registry.Manifest) *Element {
+func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element {
 	rules, patterns := Join(ms)
 	return &Element{port: port, session: session, patterns: patterns, rules: rules}
 }
@@ -112,10 +112,10 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		name := v.Guard
 		level, s := e.level(name, sw)
 		switch level {
-		case registry.LevelOff:
+		case resolve.LevelOff:
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name,
 				Reason: fmt.Sprintf("sentinel rule %s is off (%s, by %s)", name, s.Source, s.By)})
-		case registry.LevelWarn:
+		case resolve.LevelWarn:
 			v.Allow = true
 			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
 				name, v.Cause, v.Expectation, v.Remedy)
@@ -148,12 +148,12 @@ func (e *Element) level(name string, sw map[string]*msg.Settings) (string, *msg.
 		if l := e.rules[name].Level; l != "" {
 			return l, nil
 		}
-		return registry.LevelBlock, nil
+		return resolve.LevelBlock, nil
 	}
-	if v, ok := s.Value.(string); ok && slices.Contains(registry.Levels(), v) {
+	if v, ok := s.Value.(string); ok && slices.Contains(resolve.Levels(), v) {
 		return v, s
 	}
-	return registry.LevelBlock, s
+	return resolve.LevelBlock, s
 }
 
 // verdicts gives the refusals of the rules the action meets, in order: the shell rules first (they stop at their

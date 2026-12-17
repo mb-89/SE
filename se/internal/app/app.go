@@ -21,7 +21,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/land"
 	"se/internal/learn"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
@@ -99,7 +99,7 @@ func schema() state.Schema {
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
-	ms, err := registry.Load(registry.Builtin())
+	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		return out
 	}
@@ -184,7 +184,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	line, err := commandLine(x)
 	if err != nil {
-		return cli.Fail(err.Error(), "repair the manifest the cause names (se/internal/registry/manifests)").Write(cmd, stdout, stderr)
+		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
 	if args[0] == "next" { // WQ1.2: the shell runs the Work module for its one ask
 		answered, stop, err := serveNext(x)
@@ -210,7 +210,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 // commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
 // request in this build yet, so every command with a request prints its help and "not built yet".
 func commandLine(x sio.IO) (cli.Line, error) {
-	reg, err := registry.Default()
+	reg, err := resolve.Default()
 	if err != nil {
 		return cli.Line{}, err
 	}

@@ -5,15 +5,15 @@ import (
 	"testing"
 
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
 // manifests gives the built-in manifests.
-func manifests(t *testing.T) []*registry.Manifest {
+func manifests(t *testing.T) []*resolve.Manifest {
 	t.Helper()
-	fsys, _ := registry.Builtin()
-	ms, err := registry.Load(fsys, ".")
+	fsys, _ := resolve.Builtin()
+	ms, err := resolve.Load(fsys, ".")
 	if err != nil {
 		t.Fatalf("the built-in manifests: %v", err)
 	}
@@ -21,7 +21,7 @@ func manifests(t *testing.T) []*registry.Manifest {
 }
 
 // registered gives the sentinel rule name of the built-in manifests.
-func registered(t *testing.T, name string) registry.Rule {
+func registered(t *testing.T, name string) resolve.Rule {
 	t.Helper()
 	for _, m := range manifests(t) {
 		for _, r := range m.Sentinel {
@@ -31,7 +31,7 @@ func registered(t *testing.T, name string) registry.Rule {
 		}
 	}
 	t.Fatalf("no manifest brings the sentinel rule %s", name)
-	return registry.Rule{}
+	return resolve.Rule{}
 }
 
 // V1: each pattern of a rule at block is refused with cause, expectation, remedy, the rule's name and the command
@@ -146,7 +146,7 @@ func TestMatchSyntax(t *testing.T) {
 // V6: a new module's sentinel rules join the combined list from its manifest alone, with the level its manifest
 // gives; nothing else changes.
 func TestNewModuleRuleJoins(t *testing.T) {
-	m, err := registry.Parse("mod/sample.yaml", []byte(`template: manifest/1
+	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
 element: sample
 sentinel:
   - name: sample.no-delete

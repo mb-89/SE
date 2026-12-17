@@ -18,7 +18,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // Instance is the agent's instance in wiring.yaml.
@@ -30,14 +30,14 @@ func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-
 // Server serves the agent tools of a registry over MCP.
 type Server struct {
 	// Tools is the registry the agent tools come from.
-	Tools *registry.Registry
+	Tools *resolve.Registry
 	// Answered says whether an element of this build answers the request. nil: none does, so every call gives
 	// "not built yet".
 	Answered func(request string) bool
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
-	Clock registry.Timer
+	Clock resolve.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
 	Session string
 	// Version is SE's version, for serverInfo.
@@ -96,7 +96,7 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 		return map[string]any{}, nil
 	case "tools/list":
 		list := []map[string]any{}
-		for _, t := range s.Tools.In(registry.PlaceTool) {
+		for _, t := range s.Tools.In(resolve.PlaceTool) {
 			list = append(list, map[string]any{"name": t.AgentName(), "description": Description(t), "inputSchema": Schema(t)})
 		}
 		return map[string]any{"tools": list}, nil
@@ -116,7 +116,7 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 			return nil, &rpcError{-32602, "invalid params: arguments must be an object"}
 		}
 		t, ok := s.Tools.Agent(*p.Name)
-		if !ok || !t.In(registry.PlaceTool) {
+		if !ok || !t.In(resolve.PlaceTool) {
 			return nil, &rpcError{-32602, "Unknown tool: " + *p.Name + "; the tools are " + strings.Join(s.names(), ", ")}
 		}
 		report := func(time.Duration) {}
@@ -134,14 +134,14 @@ func (s Server) serve(m rpc, notify func(any) error) (any, *rpcError) {
 // names gives the agent names of the tools.
 func (s Server) names() []string {
 	var out []string
-	for _, t := range s.Tools.In(registry.PlaceTool) {
+	for _, t := range s.Tools.In(resolve.PlaceTool) {
 		out = append(out, t.AgentName())
 	}
 	return out
 }
 
 // call runs a tools/call: it checks the arguments, sends the request as the agent and gives the answer (M3 to M5).
-func (s Server) call(t registry.Tool, given map[string]any, report func(time.Duration)) map[string]any {
+func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Duration)) map[string]any {
 	args, fixes, err := Args(t, given)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
@@ -163,7 +163,7 @@ func (s Server) call(t registry.Tool, given map[string]any, report func(time.Dur
 		return result(cli.RefusedLine(err), true)
 	}
 	var ms []msg.Message
-	err = registry.Progress(s.Clock, report, func() (err error) {
+	err = resolve.Progress(s.Clock, report, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
 		return err
 	})
@@ -191,19 +191,19 @@ func result(text string, isError bool) map[string]any {
 }
 
 // Description gives the MCP description of a tool: its purpose, its help, and what it does for the agent.
-func Description(t registry.Tool) string {
+func Description(t resolve.Tool) string {
 	parts := []string{t.Purpose + "."}
 	if t.Help != "" {
 		parts = append(parts, t.Help)
 	}
-	if s := t.Places[registry.PlaceTool]; s != "" {
+	if s := t.Places[resolve.PlaceTool]; s != "" {
 		parts = append(parts, "For the agent: "+s+".")
 	}
 	return strings.Join(parts, " ")
 }
 
 // key gives the args key of an input: its name with _ for - (RG1.2 L4).
-func key(in registry.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
+func key(in resolve.Input) string { return strings.ReplaceAll(in.Name, "-", "_") }
 
 // jsonTypes give the JSON schema type of each input type; any has none.
 func jsonTypes() map[string]string {
@@ -212,7 +212,7 @@ func jsonTypes() map[string]string {
 
 // Schema gives the MCP input schema of a tool, generated from its inputs (M2): one property per input, by its args
 // key, with its type, its values, its default and its help.
-func Schema(t registry.Tool) map[string]any {
+func Schema(t resolve.Tool) map[string]any {
 	props := map[string]any{}
 	var required []string
 	for _, in := range t.Inputs {
@@ -245,12 +245,12 @@ func Schema(t registry.Tool) map[string]any {
 // wrong type, a value not among the input's values and a missing required input are refused (Q5); a default fills
 // an input not given (M3). An argument name or a value of an input with values that has one certain reading is
 // corrected, and the corrections come back (RG1.4); two readings are refused, naming both.
-func Args(t registry.Tool, given map[string]any) (map[string]any, []registry.Correction, error) {
+func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Correction, error) {
 	bad := func(cause string) error {
 		return &msg.Refusal{Cause: cause, Expectation: "the arguments of the input schema of " + t.AgentName(),
 			Remedy: "call " + t.AgentName() + " with the arguments its schema lists"}
 	}
-	byKey := map[string]registry.Input{}
+	byKey := map[string]resolve.Input{}
 	for _, in := range t.Inputs {
 		byKey[key(in)] = in
 	}
@@ -263,14 +263,14 @@ func Args(t registry.Tool, given map[string]any) (map[string]any, []registry.Cor
 	})
 	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
-	var fixes []registry.Correction
+	var fixes []resolve.Correction
 	for _, k := range names {
 		v := given[k]
 		in, ok := byKey[k]
 		if !ok {
-			found := registry.Readings(k, keys)
+			found := resolve.Readings(k, keys)
 			if len(found) > 1 {
-				return nil, nil, bad(k + " " + registry.Ambiguous(found) + "; write it in full")
+				return nil, nil, bad(k + " " + resolve.Ambiguous(found) + "; write it in full")
 			}
 			if in, ok = byKey[first(found)]; !ok {
 				return nil, nil, bad(t.AgentName() + " has no input " + k)
@@ -278,14 +278,14 @@ func Args(t registry.Tool, given map[string]any) (map[string]any, []registry.Cor
 			if _, twice := given[key(in)]; twice {
 				return nil, nil, bad(k + " and " + key(in) + " are the same input")
 			}
-			fixes = append(fixes, registry.Correction{From: k, To: key(in)})
+			fixes = append(fixes, resolve.Correction{From: k, To: key(in)})
 		}
 		if s, ok := v.(string); ok && in.Type == "text" && len(in.Values) > 0 {
-			switch found := registry.Readings(s, in.Values); {
+			switch found := resolve.Readings(s, in.Values); {
 			case len(found) > 1:
-				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", key(in), s, registry.Ambiguous(found)))
+				return nil, nil, bad(fmt.Sprintf("%s %q %s; write it in full", key(in), s, resolve.Ambiguous(found)))
 			case len(found) == 1 && found[0] != s:
-				fixes = append(fixes, registry.Correction{Input: key(in), From: s, To: found[0]})
+				fixes = append(fixes, resolve.Correction{Input: key(in), From: s, To: found[0]})
 				v = found[0]
 			}
 		}
@@ -316,7 +316,7 @@ func first(words []string) string {
 }
 
 // value checks one argument against its input's type and values.
-func value(in registry.Input, v any) (any, error) {
+func value(in resolve.Input, v any) (any, error) {
 	switch in.Type {
 	case "text":
 		s, ok := v.(string)

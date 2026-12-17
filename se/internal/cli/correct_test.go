@@ -7,19 +7,19 @@ import (
 
 	"se/internal/cli"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.4 in the shell: the generated parser corrects a near miss and reports it.
 
 // levels gives a registry with the tool "level set", whose input --level takes on or off.
-func levels(t *testing.T) *registry.Registry {
+func levels(t *testing.T) *resolve.Registry {
 	t.Helper()
-	r, err := registry.New([]*registry.Manifest{{Element: "test", Commands: []registry.Command{{
+	r, err := resolve.New([]*resolve.Manifest{{Element: "test", Commands: []resolve.Command{{
 		Name: "level set", Purpose: "set a level", Request: "cfg/set",
-		Places: map[string]string{registry.PlaceShell: "sets it", registry.PlaceTool: "sets it"},
-		Inputs: []registry.Input{{Name: "level", Type: "text", Help: "the level", Values: []string{"on", "off"}, Required: true}},
+		Places: map[string]string{resolve.PlaceShell: "sets it", resolve.PlaceTool: "sets it"},
+		Inputs: []resolve.Input{{Name: "level", Type: "text", Help: "the level", Values: []string{"on", "off"}, Required: true}},
 	}}}})
 	if err != nil {
 		t.Fatal(err)

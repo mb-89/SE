@@ -1,4 +1,4 @@
-package registry_test
+package resolve_test
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The tests of RG1.1: every tool once, from the manifests, with its purpose; every old tool listed.
@@ -23,11 +23,11 @@ func oldManifests() []string {
 		"version"}
 }
 
-var places = []string{registry.PlaceShell, registry.PlaceSession, registry.PlaceTool}
+var places = []string{resolve.PlaceShell, resolve.PlaceSession, resolve.PlaceTool}
 
-func defaultRegistry(t *testing.T) *registry.Registry {
+func defaultRegistry(t *testing.T) *resolve.Registry {
 	t.Helper()
-	r, err := registry.Default()
+	r, err := resolve.Default()
 	if err != nil {
 		t.Fatalf("the built-in registry does not build: %v", err)
 	}
@@ -35,13 +35,13 @@ func defaultRegistry(t *testing.T) *registry.Registry {
 }
 
 // resolve finds the longest registered tool name that starts the words.
-func resolve(r *registry.Registry, words []string) (registry.Tool, bool) {
+func resolveWords(r *resolve.Registry, words []string) (resolve.Tool, bool) {
 	for n := len(words); n > 0; n-- {
 		if tool, ok := r.Get(strings.Join(words[:n], " ")); ok {
 			return tool, true
 		}
 	}
-	return registry.Tool{}, false
+	return resolve.Tool{}, false
 }
 
 // R1, the card's test: each tool a story uses is registered once, in the place the story uses, with its purpose.
@@ -49,10 +49,10 @@ func TestStoryToolsAreRegisteredOnce(t *testing.T) {
 	r := defaultRegistry(t)
 	lines, _ := storyLines(t)
 	for _, l := range lines {
-		if l.place == registry.PlaceShell && len(l.words) > 0 && (l.words[0] == "-h" || l.words[0] == "--help") {
+		if l.place == resolve.PlaceShell && len(l.words) > 0 && (l.words[0] == "-h" || l.words[0] == "--help") {
 			continue // se -h is the command line's own help (MF1.2)
 		}
-		tool, ok := resolve(r, l.words)
+		tool, ok := resolveWords(r, l.words)
 		if !ok {
 			t.Errorf("%s: no registered tool", l)
 			continue
@@ -100,7 +100,7 @@ func TestEveryCommandIsOneTool(t *testing.T) {
 			}
 			for _, p := range places {
 				_, declared := c.Places[p]
-				listed := slices.ContainsFunc(r.In(p), func(x registry.Tool) bool { return x.Name == c.Name })
+				listed := slices.ContainsFunc(r.In(p), func(x resolve.Tool) bool { return x.Name == c.Name })
 				if tool.In(p) != declared || listed != declared {
 					t.Errorf("the tool %q in the place %s: In %v, listed %v, want %v", c.Name, p, tool.In(p), listed, declared)
 				}
@@ -110,7 +110,7 @@ func TestEveryCommandIsOneTool(t *testing.T) {
 	if got := len(r.Tools()); got != n || n == 0 {
 		t.Errorf("the registry has %d tools, the manifests %d commands", got, n)
 	}
-	if !slices.IsSortedFunc(r.Tools(), func(a, b registry.Tool) int { return strings.Compare(a.Name, b.Name) }) {
+	if !slices.IsSortedFunc(r.Tools(), func(a, b resolve.Tool) int { return strings.Compare(a.Name, b.Name) }) {
 		t.Error("the tools are not sorted by name")
 	}
 	if _, ok := r.Get("no such tool"); ok {
@@ -120,27 +120,27 @@ func TestEveryCommandIsOneTool(t *testing.T) {
 
 // R3: a command in two manifests, a command with no purpose and a command with no place are refused.
 func TestRegistryRefuses(t *testing.T) {
-	cmd := func(name, purpose string, places map[string]string) registry.Command {
-		return registry.Command{Name: name, Purpose: purpose, Places: places}
+	cmd := func(name, purpose string, places map[string]string) resolve.Command {
+		return resolve.Command{Name: name, Purpose: purpose, Places: places}
 	}
-	shell := map[string]string{registry.PlaceShell: "runs it"}
+	shell := map[string]string{resolve.PlaceShell: "runs it"}
 	for _, c := range []struct {
 		name string
-		ms   []*registry.Manifest
+		ms   []*resolve.Manifest
 		want string
 	}{
-		{"twice", []*registry.Manifest{
-			{Element: "one", Commands: []registry.Command{cmd("sample run", "run it", shell)}},
-			{Element: "two", Commands: []registry.Command{cmd("sample run", "run it", shell)}},
+		{"twice", []*resolve.Manifest{
+			{Element: "one", Commands: []resolve.Command{cmd("sample run", "run it", shell)}},
+			{Element: "two", Commands: []resolve.Command{cmd("sample run", "run it", shell)}},
 		}, `"sample run"`},
-		{"no purpose", []*registry.Manifest{
-			{Element: "one", Commands: []registry.Command{cmd("sample run", "", shell)}},
+		{"no purpose", []*resolve.Manifest{
+			{Element: "one", Commands: []resolve.Command{cmd("sample run", "", shell)}},
 		}, "purpose"},
-		{"no place", []*registry.Manifest{
-			{Element: "one", Commands: []registry.Command{cmd("sample run", "run it", nil)}},
+		{"no place", []*resolve.Manifest{
+			{Element: "one", Commands: []resolve.Command{cmd("sample run", "run it", nil)}},
 		}, "place"},
 	} {
-		_, err := registry.New(c.ms)
+		_, err := resolve.New(c.ms)
 		refusal(t, c.name, err, c.want)
 	}
 }
@@ -180,7 +180,7 @@ func handoverScripts(t *testing.T) []string {
 // has a reason and is no registered tool.
 func TestOldToolsAreListed(t *testing.T) {
 	r := defaultRegistry(t)
-	old, err := registry.OldTools()
+	old, err := resolve.OldTools()
 	if err != nil {
 		t.Fatalf("the old tools do not load: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestOldToolsAreListed(t *testing.T) {
 // R6: the list of old tools is read strictly.
 func TestOldToolsAreReadStrictly(t *testing.T) {
 	const good = "template: old-tools/1\ntools:\n  - name: trace\n    from: se1 registry\n    fate: dropped\n    reason: no story uses it\n"
-	if _, err := registry.ParseOldTools([]byte(good)); err != nil {
+	if _, err := resolve.ParseOldTools([]byte(good)); err != nil {
 		t.Fatalf("a good list is refused: %v", err)
 	}
 	for _, c := range []struct{ name, text, want string }{
@@ -233,7 +233,7 @@ func TestOldToolsAreReadStrictly(t *testing.T) {
 		{"unknown source", strings.Replace(good, "se1 registry", "elsewhere", 1), "elsewhere"},
 		{"wrong template", strings.Replace(good, "old-tools/1", "old-tools/2", 1), "old-tools/2"},
 	} {
-		_, err := registry.ParseOldTools([]byte(c.text))
+		_, err := resolve.ParseOldTools([]byte(c.text))
 		refusal(t, c.name, err, c.want)
 	}
 }
@@ -242,8 +242,8 @@ func TestOldToolsAreReadStrictly(t *testing.T) {
 func TestReplaced(t *testing.T) {
 	r := defaultRegistry(t)
 	got := r.Replaced()
-	want := registry.Replaced{Words: []string{"git", "push", "by", "the", "agent"}, Tool: "push"}
-	if !slices.ContainsFunc(got, func(x registry.Replaced) bool { return reflect.DeepEqual(x, want) }) {
+	want := resolve.Replaced{Words: []string{"git", "push", "by", "the", "agent"}, Tool: "push"}
+	if !slices.ContainsFunc(got, func(x resolve.Replaced) bool { return reflect.DeepEqual(x, want) }) {
 		t.Errorf("Replaced gives %+v, want it to hold %+v", got, want)
 	}
 	n := 0

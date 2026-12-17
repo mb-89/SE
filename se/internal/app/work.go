@@ -9,7 +9,7 @@ import (
 	"se/internal/io/forge"
 	"se/internal/issues"
 	"se/internal/msg"
-	"se/internal/registry"
+	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/vc"
@@ -174,8 +174,8 @@ func writeSteps(x sio.IO) error {
 // (ST1.1): the Work module reads the project's name there (WQ1.6). A foreign project, with no se.yaml,
 // takes the defaults. A value se.yaml cannot set is left out, as Resolve gives it.
 func writeSettings(x sio.IO) error {
-	fsys, root := registry.Builtin()
-	items, err := registry.Value(fsys, root)
+	fsys, root := resolve.Builtin()
+	items, err := resolve.Value(fsys, root)
 	if err != nil {
 		return err
 	}

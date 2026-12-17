@@ -16,7 +16,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/registry"
+	"se/internal/resolve"
 )
 
 // The element tests of CK3.1 (ch7/i2/packages/CK3.1.md, "Tests").
@@ -81,8 +81,8 @@ func TestDirectTestCommandRefused(t *testing.T) {
 			t.Errorf("%s: %+v", line, a)
 		}
 	}
-	fsys, root := registry.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
-	ms, err := registry.Load(fsys, root)
+	fsys, root := resolve.Builtin() // the sentinel rule tests.direct of the Checks manifest (PS3.1)
+	ms, err := resolve.Load(fsys, root)
 	if err != nil {
 		t.Fatal(err)
 	}
