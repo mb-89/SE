@@ -6,12 +6,11 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/templates"
+	"se/internal/testkit/fakehub"
 )
 
 // server is the Items element under test: the instance items on the fake hub, on a files fake whose owner table
@@ -55,24 +54,24 @@ func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, set 
 	return &server{t: t, hub: h, tree: tree, x: x, s: s}
 }
 
-// contract gives the ask of an example or an error case of a request in contracts.json.
+// contract gives the ask of an example or an error case of a request in contracts.cue.
 func contract(t *testing.T, name, part, example string) *msg.Request {
 	t.Helper()
 	var c struct {
 		Requests map[string]map[string]json.RawMessage `json:"requests"`
 	}
-	if err := json.Unmarshal(hub.Embedded().Names, &c); err != nil {
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &c); err != nil {
 		t.Fatal(err)
 	}
 	var cases map[string]struct {
 		Ask json.RawMessage `json:"ask"`
 	}
 	if err := json.Unmarshal(c.Requests[name][part], &cases); err != nil {
-		t.Fatalf("contracts.json %s %s: %v", name, part, err)
+		t.Fatalf("contracts.cue %s %s: %v", name, part, err)
 	}
 	raw := cases[example].Ask
 	if raw == nil {
-		t.Fatalf("contracts.json has no %s %s %q", name, part, example)
+		t.Fatalf("contracts.cue has no %s %s %q", name, part, example)
 	}
 	m, err := msg.Decode(raw)
 	if err != nil {
@@ -253,7 +252,7 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 			var err error
 			if c.caller == "items" {
 				// The instance itself is no writer of items/put: its own ask comes through Raw.
-				data, _ := msg.Encode(&msg.Request{Stamp: msg.Stamp{Source: "items"}, Kind: c.ask.Kind,
+				data, _ := msg.Encode(&msg.Request{Source: "items", Kind: c.ask.Kind,
 					Args: c.ask.Args, Actor: c.ask.Actor})
 				_, err = s.s.Raw(data)
 			} else {
@@ -358,7 +357,7 @@ func TestItemsPutFilesPortRefuses(t *testing.T) {
 // P7: the hub stamps the caller; a source named in the ask does not count.
 func TestItemsPutSourceIsTheStamp(t *testing.T) {
 	s := newServer(t, nil, nil)
-	ask := &msg.Request{Stamp: msg.Stamp{Source: "process"}, Kind: "items/put",
+	ask := &msg.Request{Source: "process", Kind: "items/put",
 		Args:  map[string]any{"path": "docs/requirements/F12.md", "template": "requirement", "fields": map[string]any{}},
 		Actor: "worker", Session: "w-12"}
 	_, err := s.hub.AskAs("learn", "items/put", ask)

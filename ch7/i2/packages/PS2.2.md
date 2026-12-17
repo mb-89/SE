@@ -241,3 +241,9 @@ Nothing for the person.
   runs, two reports.
 - **Lost:** 15 min: an import cycle (PS2.6's test imported `designinput`), a name clash with CUE's `format`, the
   schema disagreement found by K-3, and red taken after green for the Items tests.
+
+## Port to night
+
+- Night moved `fakehub` to `se/internal/testkit/fakehub`, and `Finding.Check` to `kit.Checker`. The tests of this
+  package follow.
+- `se/internal/checks/designoutput/` stays deleted, as this package designs. Night's change to its test goes with it.

@@ -7,12 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub"
-	"se/internal/hub/fakehub"
 	"se/internal/mcp"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.3: the agent's MCP tools, generated from the registry.
@@ -116,7 +115,7 @@ func answerTypes(t *testing.T) map[string]string {
 	var doc struct {
 		Requests map[string]struct{ Answers string }
 	}
-	if err := json.Unmarshal(hub.Embedded().Names, &doc); err != nil {
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -326,7 +325,7 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 			Examples map[string]struct{ Ask json.RawMessage }
 		}
 	}
-	if err := json.Unmarshal(hub.Embedded().Names, &doc); err != nil {
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	byRequest := map[string]registry.Tool{}
@@ -475,8 +474,8 @@ func TestProtocol(t *testing.T) {
 
 // M8: each agent tool's request is one the instance agent calls in the wiring.
 func TestToolRequestsAreTheAgents(t *testing.T) {
-	c := hub.Embedded()
-	names, err := msg.ParseNames(c.Names)
+	c := fakehub.Contracts(t)
+	names, err := c.Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}

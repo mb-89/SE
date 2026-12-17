@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"se/internal/hub/fakehub"
 	"se/internal/io/clock"
 	"se/internal/io/logfile"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // at is the time the element's fake clock starts at.

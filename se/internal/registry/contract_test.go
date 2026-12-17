@@ -47,7 +47,7 @@ func invariant(t *testing.T, items []*msg.Item) {
 			t.Errorf("two items with the key %s", it.Path)
 		}
 		seen[it.Path] = true
-		if err := it.Check(); err != nil {
+		if err := kit.Check(t, it); err != nil {
 			t.Errorf("%s: %v", it.Path, err)
 		}
 		for _, f := range []string{"commands", "help", "parameters"} {
@@ -104,7 +104,7 @@ func TestWritesWithinTheInvariant(t *testing.T) {
 func comparable(t *testing.T, it *msg.Item) []byte {
 	t.Helper()
 	c := *it
-	c.Stamp = msg.Stamp{}
+	msg.SetStamp(&c, msg.Stamp{})
 	b, err := json.Marshal(c)
 	if err != nil {
 		t.Fatal(err)

@@ -26,7 +26,6 @@ func oldHelp() map[string]string {
 		"bench":       "time SE's overhead per use against its limits",
 		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
 		"check":       "check files: se check <path> | --changed | --all",
-		"checkpoint":  "commit a step's output: se checkpoint --step <id>",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",
 		"explain":     "explain what guidance was loaded and why",
@@ -42,6 +41,7 @@ func oldHelp() map[string]string {
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
 		"test":        "run the tests the changes affect: se test [--all]",
+		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"trace":       "check the trace from requirements to tests: se trace <id>",
 		"version":     "show the version of SE and of its installed files",
 	}

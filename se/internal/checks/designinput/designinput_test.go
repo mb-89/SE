@@ -113,9 +113,10 @@ func TestFindingsMeetTheType(t *testing.T) {
 		t.Fatalf("got %d findings, want 3: %v", len(fs), findingIDs(fs))
 	}
 	ids := map[string]bool{}
+	check := kit.Checker(t)
 	for i := range fs {
 		f := fs[i]
-		if err := f.Check(); err != nil {
+		if err := check(&f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		if f.Severity != "error" || f.Cause == "" || f.Expectation == "" || f.Remedy == "" ||

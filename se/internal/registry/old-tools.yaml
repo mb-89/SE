@@ -20,7 +20,7 @@ tools:
   - name: checkpoint
     from: se1 registry
     fate: dropped
-    reason: No story uses se checkpoint. Version control commits the checkpoints itself (VC2.1).
+    reason: No story uses se checkpoint. A step target commits its step's output; only a gate's bless pushes (VC2.3, DEC-U82).
   - name: config
     from: se1 registry
     fate: ported
@@ -103,11 +103,11 @@ tools:
   - name: RUNME
     from: script
     fate: kept
-    reason: The bootstrap. It runs before the se binary exists, so it is no se command (MF1.2 D7).
+    reason: The bootstrap. It runs before the se binary exists, so it is no se command (MF1.2 D7). IN1.1 makes it the one polyglot file RUNME.cmd for cmd, PowerShell and sh.
   - name: RUNME.ps1
     from: script
-    fate: kept
-    reason: The bootstrap on Windows. It runs before the se binary exists, so it is no se command (MF1.2 D7).
+    fate: dropped
+    reason: IN1.1 puts its batch equivalent into the one polyglot RUNME file; PowerShell runs that file through cmd.
   - name: tools/trace.py
     from: script
     fate: dropped

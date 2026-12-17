@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/process"
+	"se/internal/testkit/fakehub"
 )
 
 const missingFixture = "finding/an-output-of-step-6.3-is-missing.yaml"
@@ -109,8 +109,9 @@ func TestContractFindingsProcessInvariant(t *testing.T) {
 		t.Fatalf("findings/process: %d findings; want 3", len(fs))
 	}
 	seen := map[string]bool{}
+	check := kit.Checker(t)
 	for _, f := range fs {
-		if err := f.Check(); err != nil {
+		if err := check(f); err != nil {
 			t.Errorf("%s: %v", f.ID, err)
 		}
 		if seen[f.ID] {

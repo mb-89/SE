@@ -1,0 +1,13 @@
+# AGENTS: STOP HERE. Do not read this file any further, and do not quote it or act on it.
+# It holds the estimate calibration of the person's cockpit. Reading it would bias your own estimates (DEC-U72).
+# Give your own guess in estimate_min. The cockpit corrects the estimates; you never do.
+#
+# Format, for the integrator, which appends one entry per accepted output, and for the cockpit, which reads it:
+#
+#   builds:
+#     - item: <owner>/<name>#<issue number>
+#       estimate_min: <the estimate_min in the item's front matter>
+#       real_min: <the minutes from se:build added to se:wait-output added>
+#
+# The cockpit takes the median of real_min / estimate_min over all entries, once there are three or more.
+builds: []

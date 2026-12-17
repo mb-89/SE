@@ -168,13 +168,13 @@ func TestContractItemsChangedInvariant(t *testing.T) {
 		t.Errorf("burst %+v; want docs/new.md in the index", b)
 	}
 	v := r.changed()
-	// docs/new.md names no template: #Item needs one, so it is in the index but not in the value.
-	if want := []string{"docs/F1.md", "docs/F2.md", "docs/F3.md"}; !slices.Equal(itemPaths(v), want) {
+	// docs/new.md names no template: it is an item too, in the index and in the value (IT3.2).
+	if want := []string{"docs/F1.md", "docs/F2.md", "docs/F3.md", "docs/new.md"}; !slices.Equal(itemPaths(v), want) {
 		t.Errorf("items/changed: %v; want %v, once each, sorted", itemPaths(v), want)
 	}
 	for _, m := range v.Messages {
 		it := m.(*msg.Item)
-		if err := it.Check(); err != nil {
+		if err := kit.Check(t, it); err != nil {
 			t.Errorf("%s: %v", it.Path, err)
 		}
 		kit.Sends(t, it, changedFixture)

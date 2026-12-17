@@ -10,24 +10,24 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/git"
 	"se/internal/io/releases"
+	"se/internal/vc"
 )
 
 // Version is the SE version that the `SE-Version:` trailer records (F18).
 const Version = releases.This
 
-// Checkpoint is `se checkpoint --step <id>` (C02): it commits the changed files, which must all be in the step's
-// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.toml,
+// CommitStep is the end of a step, run by its step target `se <id>` (C02): it commits the changed files, which must all be in the step's
+// owned paths or be the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them, with the `SE-Step:`, `SE-Version:` and `SE-Inputs:` trailers (the hash of the
-// step's inputs, C42). Only E2 commits, on the work branch. The checkpoint of a gate is pushed (C26).
-func Checkpoint(x sio.IO, args []string) cli.Answer {
-	if len(args) != 2 || args[0] != "--step" {
-		return cli.Refuse("se checkpoint takes --step <id>", "se checkpoint --step <id>")
-	}
+// step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
+// the gate's bless pushes (DEC-U82, VC2.3).
+func CommitStep(x sio.IO, stepID string) cli.Answer {
+	args := []string{"--step", stepID}
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE does not commit here", "commit with git")
 	}
 	if cause, fix, ok := onDefault(x.Git); ok {
-		return cli.Refuse(cause, fix+", then se checkpoint --step "+args[1])
+		return cli.Refuse(cause, fix+", then se "+args[1])
 	}
 	model, err := Model(x.Files)
 	if err != nil {
@@ -44,7 +44,7 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	step := model[i]
 	changed, err := x.Git.Changed("HEAD")
 	if err != nil {
-		return cli.Refuse(err.Error(), "run se checkpoint in a Git repository with a commit")
+		return cli.Refuse(err.Error(), "run se "+args[1]+" in a Git repository with a commit")
 	}
 	for _, p := range changed {
 		if !step.owned(p) && !elementOnly(model, p) {
@@ -61,42 +61,22 @@ func Checkpoint(x sio.IO, args []string) cli.Answer {
 	}
 	_, hash, err := Inputs(x.Files, model, step)
 	if err != nil {
-		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se checkpoint --step "+step.ID+" again")
+		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	id, err := x.Git.Commit("step "+step.ID, trailers(step.ID, hash), changed)
 	if err != nil {
-		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se checkpoint --step "+step.ID+" again")
+		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	a := cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
-	if step.Gate {
-		a = push(x.Git, a)
-	}
-	return a
-}
-
-// push pushes the work branch to its remote, when a remote exists (C26 use 1: at every gate, F5). A refused push
-// leaves the checkpoint local, with a warning; se state then says "not pushed" (C26 error 1).
-func push(g sio.VersionControl, a cli.Answer) cli.Answer {
-	branch, err := g.Branch()
-	_, remote, _ := g.DefaultBranch()
-	if err != nil || remote == "" {
-		return a
-	}
-	if err := g.Push(remote, branch); err != nil {
-		return a.Warn("not pushed: the checkpoint stays local ("+git.Line(err)+")",
-			"fix what the remote names, then git push "+remote+" "+branch)
-	}
-	a.Result += "; pushed to " + remote
-	return a
+	return cli.Result(fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n))
 }
 
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
 func trailers(id, hash string) sio.Trailers {
-	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: inputsTrailer, Value: hash}}
+	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
 }
 
 // onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
@@ -124,11 +104,11 @@ func onDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 }
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.toml and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml and docs/decisions/. Any other
 // file outside the step's owned paths is refused, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".se/corrections.toml" && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != ".se/corrections.yaml" && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}
@@ -175,7 +155,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	if log, err := x.Git.Log("HEAD"); err != nil || !holds(x.Git, log, model[i]) {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
-			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se checkpoint --step "+id)
+			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se "+id)
 	}
 	_, hash, err := Inputs(x.Files, model, model[i])
 	if err != nil {
@@ -185,11 +165,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	a := cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
-	if model[i].Gate {
-		a = push(x.Git, a)
-	}
-	return a
+	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
 }
 
 // OnDefault is onDefault for the step targets: they name the work branch before the checkpoint is refused.

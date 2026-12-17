@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/registry"
+	"se/internal/testkit/fakehub"
 )
 
 // The tests of RG1.7: every text input of a shell command takes @<file> or - (stdin) (DEC-U28).

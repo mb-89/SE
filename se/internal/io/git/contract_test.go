@@ -52,6 +52,8 @@ type rig struct {
 	occupy func(dir string)
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
+	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
+	clone func(remote string) sio.VersionControl
 }
 
 // date is the date of the rig's commits.
@@ -65,6 +67,109 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		name, email, err := r.id.Identity()
 		if err != nil || name != "SE Test" || email != "test@example.invalid" {
 			t.Fatalf("%q %q %v", name, email, err)
+		}
+	})
+	t.Run("merge into: a branch that is not checked out, with no checkout (CK5.1)", func(t *testing.T) {
+		r := make(t)
+		start, err := r.g.Log("main")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "one\n")
+		one, err := r.g.Commit("one", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// a missing branch starts at the tip of branch
+		id, conflicts, err := r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || len(conflicts) != 0 || id != one {
+			t.Fatalf("the first merge: %q %v %v; want release made at %s", id, conflicts, err, one)
+		}
+		r.write("f.txt", "two\n")
+		two, err := r.g.Commit("two", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("dirty.txt", "not committed\n")
+		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || len(conflicts) != 0 || id == "" || id == one {
+			t.Fatalf("the merge: %q %v %v", id, conflicts, err)
+		}
+		if b, _ := r.g.Branch(); b != "main" || r.read("dirty.txt") != "not committed\n" || r.read("f.txt") != "two\n" {
+			t.Fatalf("the checkout changed: branch %q, dirty %q, f %q", b, r.read("dirty.txt"), r.read("f.txt"))
+		}
+		if b, err := r.g.Show("release", "f.txt"); err != nil || string(b) != "two\n" {
+			t.Fatalf("release holds %q %v; want two", b, err)
+		}
+		if _, err := r.g.Show("release", "dirty.txt"); err == nil {
+			t.Fatalf("an uncommitted file is in release")
+		}
+		log, _ := r.g.Log("release")
+		if log[0].ID != id || !slices.ContainsFunc(log, func(c sio.Commit) bool { return c.ID == two }) {
+			t.Fatalf("the release log %v; want the merge %s first, with %s in it", log, id, two)
+		}
+		// nothing new: the tip of into, no error
+		if again, c, err := r.g.MergeInto("main", "release", "Merge main into release", nil); err != nil || again != id || len(c) != 0 {
+			t.Fatalf("nothing new: %q %v %v; want %s", again, c, err, id)
+		}
+		// a conflict: release unchanged
+		if err := r.g.Checkout("release"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "release side\n")
+		side, err := r.g.Commit("release side", nil, []string{"f.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("f.txt", "main side\n")
+		if _, err := r.g.Commit("main side", nil, []string{"f.txt"}); err != nil {
+			t.Fatal(err)
+		}
+		id, conflicts, err = r.g.MergeInto("main", "release", "Merge main into release", nil)
+		if err != nil || id != "" || !slices.Equal(conflicts, []string{"f.txt"}) {
+			t.Fatalf("the conflict: %q %v %v; want f.txt", id, conflicts, err)
+		}
+		if log, _ := r.g.Log("release"); log[0].ID != side || r.read("f.txt") != "main side\n" {
+			t.Fatalf("after the conflict release is at %s, f %q; want %s, the checkout unchanged", log[0].ID, r.read("f.txt"), side)
+		}
+		// into checked out: refused, nothing changes
+		if _, _, err := r.g.MergeInto("release", "main", "x", nil); err == nil {
+			t.Fatalf("a merge into the checked-out branch passed")
+		}
+		_ = start
+	})
+	t.Run("worktree: the hooks path Git uses there, from any scope (WE1.2 D-3)", func(t *testing.T) {
+		r := make(t)
+		dir := r.spare()
+		if err := r.g.AddWorktree(dir, "work/one", "main"); err != nil {
+			t.Fatalf("AddWorktree: %v", err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != "" {
+			t.Fatalf("none set: %q %v; want \"\"", h, err)
+		}
+		other := filepath.Join(r.spare(), ".githooks")
+		r.config("core.hooksPath", other)
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != other {
+			t.Fatalf("the repository's: %q %v; want %q", h, err, other)
+		}
+		own := filepath.Join(dir, ".githooks")
+		if err := r.g.WorktreeHooks(dir, own); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != own {
+			t.Fatalf("the tree's own: %q %v; want %q", h, err, own)
+		}
+		if err := r.g.WorktreeHooks(dir, ""); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := r.g.WorktreeHooksPath(dir); err != nil || h != os.DevNull {
+			t.Fatalf("no hooks: %q %v; want %q", h, err, os.DevNull)
+		}
+		if h, err := r.g.WorktreeHooksPath(r.spare()); err == nil {
+			t.Fatalf("a folder with no working tree: %q, no error", h)
 		}
 	})
 	t.Run("worktree: add, hooks for that tree only, remove (WE1.1 D-1)", func(t *testing.T) {
@@ -376,7 +481,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/findings.json"} {
+		for _, p := range []string{"a.md", "b.md", ".se/op.log", ".se/sessions/c1.yaml", ".se/results/a.json"} {
 			r.write(p, "x\n")
 		}
 		u, err := r.g.Untracked()
@@ -568,6 +673,29 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		return id
 	}
+	t.Run("a clone of the remote after a lease push holds the pushed commit with its trailers (VC2.3 D-3)", func(t *testing.T) {
+		r, _ := lease(t)
+		r.branch("wp-3")
+		r.write("g.md", "gate\n")
+		id, err := r.g.Commit("gate G1", sio.Trailers{{Key: "SE-Step", Value: "G1"}}, []string{"g.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.PushWithLease("origin", "wp-3", ""); err != nil {
+			t.Fatal(err)
+		}
+		c := r.clone("origin")
+		l, err := c.Log("refs/remotes/origin/wp-3")
+		if err != nil || len(l) == 0 || l[0].ID != id || l[0].Trailers.Get("SE-Step") != "G1" {
+			t.Fatalf("the clone's origin/wp-3: %+v %v, want %s with SE-Step G1", l, err, id)
+		}
+		if b, err := c.Show("refs/remotes/origin/wp-3", "g.md"); err != nil || string(b) != "gate\n" {
+			t.Fatalf("the clone's g.md: %q %v", b, err)
+		}
+		if br, err := c.Branch(); err != nil || br != "main" {
+			t.Fatalf("the clone is on %q (%v), want main", br, err)
+		}
+	})
 	t.Run("a lease that holds pushes the branch (VC1.2 P1)", func(t *testing.T) {
 		r, seen := lease(t)
 		id := mine(t, r, "m.md")
@@ -895,6 +1023,62 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("after unstash: %v %v", ch, err)
 		}
 	})
+	t.Run("the tags of a remote and one file of a release, with nothing fetched (ST1.6 C6)", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		var ids []string
+		for _, v := range []string{"v1.0.0", "v1.1.0"} {
+			r.write("component.yaml", "name: obs\nhelp: "+v+"\n")
+			id, err := r.g.Commit("release "+v, nil, []string{"component.yaml"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := r.g.Tag(v, "release "+v); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.g.Push("origin", v); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		before := r.refs()
+		tags, err := r.g.RemoteTags(url)
+		if err != nil || len(tags) != 2 || tags[0] != (sio.Tag{Name: "v1.0.0", ID: ids[0]}) ||
+			tags[1] != (sio.Tag{Name: "v1.1.0", ID: ids[1]}) {
+			t.Fatalf("remote tags: %+v %v, want v1.0.0 at %s and v1.1.0 at %s (the commits, peeled)", tags, err, ids[0], ids[1])
+		}
+		if b, err := r.g.ShowRemote(url, "v1.0.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.0.0\n" {
+			t.Errorf("show remote v1.0.0: %q %v", b, err)
+		}
+		if b, err := r.g.ShowRemote(url, "v1.1.0", "component.yaml"); err != nil || string(b) != "name: obs\nhelp: v1.1.0\n" {
+			t.Errorf("show remote v1.1.0: %q %v", b, err)
+		}
+		if _, err := r.g.ShowRemote(url, "v1.0.0", "se.yaml"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a file the release lacks: %v, want ErrNotFound", err)
+		}
+		if _, err := r.g.ShowRemote(url, "v9.0.0", "component.yaml"); err == nil || errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a tag the remote lacks: %v, want git's error", err)
+		}
+		if _, err := r.g.RemoteTags(url + "-none"); err == nil {
+			t.Error("tags of a url with no repository: no error")
+		}
+		if after := r.refs(); !maps.Equal(before, after) {
+			t.Errorf("the reads changed the refs: %v, was %v", after, before)
+		}
+	})
+	t.Run("tracked (ST1.6 C11)", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		if _, err := r.g.Commit("a", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		r.write("b.md", "b\n")
+		for p, want := range map[string]bool{"a.md": true, "b.md": false, "c.md": false} {
+			if got, err := r.g.Tracked(p); err != nil || got != want {
+				t.Errorf("tracked %s: %v %v, want %v", p, got, err, want)
+			}
+		}
+	})
 	t.Run("not a repository", func(t *testing.T) {
 		g := make(t).norepo(t)
 		if _, err := g.Log("HEAD"); !errors.Is(err, ErrNoRepo) || err.Error() != "no git repository here" {
@@ -993,6 +1177,14 @@ func TestFake(t *testing.T) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
 				b.Tags[name] = b.Refs["main"]
+			},
+			clone: func(remote string) sio.VersionControl {
+				url, _ := f.RemoteURL(remote)
+				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Default()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return c
 			},
 		}
 	})
@@ -1148,6 +1340,11 @@ func TestReal(t *testing.T) {
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
 				sh(w, "tag", "-a", "-m", name, name)
 				sh(w, "push", "-q", "origin", name)
+			},
+			clone: func(remote string) sio.VersionControl {
+				w := filepath.Join(t.TempDir(), "clone")
+				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
+				return real(t, &Real{Dir: w, Env: author})
 			},
 		}
 	})

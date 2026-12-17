@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // A-1, the card: a note mid-step is recorded with its source (the session), and notes/open lists it without its
@@ -161,11 +161,10 @@ func TestOpenSetStartsFromSavedValue(t *testing.T) {
 // fakeStore is a store that is not notes/local: it keeps the notes in memory.
 type fakeStore struct{ kept []*msg.Note }
 
-func (f *fakeStore) Keep(n *msg.Note) (*msg.Note, error) {
+func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
 	f.kept = append(f.kept, n)
-	return &msg.Note{ID: n.ID, Session: n.Session}, nil
+	return Kept{Note: &msg.Note{ID: n.ID, Session: n.Session}, Where: "in the test store"}, nil
 }
-func (f *fakeStore) Where() string { return "in the test store" }
 
 // A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
 // names the store.

@@ -68,8 +68,8 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 			continue
 		}
 		s := find(t, ss, "finding.no-example")
-		if s.Value != c.value || s.Origin != c.source || s.By != c.by {
-			t.Errorf("%s: %v (%s, by %s); want %s (%s, by %s)", c.name, s.Value, s.Origin, s.By, c.value, c.source, c.by)
+		if s.Value != c.value || s.Source != c.source || s.By != c.by {
+			t.Errorf("%s: %v (%s, by %s); want %s (%s, by %s)", c.name, s.Value, s.Source, s.By, c.value, c.source, c.by)
 		}
 	}
 }
@@ -79,8 +79,8 @@ func TestHandEditAppliesAtNextRead(t *testing.T) {
 	files := fstest.MapFS{ProjectFile: {Data: []byte("finding:\n  no-example: info\n")}}
 	h := fakeWriter(t, files, nil)
 	ss := h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Origin != "project" {
-		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Origin)
+	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Source != "project" {
+		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Source)
 	}
 	files[ProjectFile] = &fstest.MapFile{Data: []byte("finding:\n  no-example: critical\n")}
 	ss = h.write(t)
@@ -89,8 +89,8 @@ func TestHandEditAppliesAtNextRead(t *testing.T) {
 	}
 	delete(files, ProjectFile)
 	ss = h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Origin != "default" {
-		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Origin)
+	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Source != "default" {
+		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Source)
 	}
 }
 
@@ -115,8 +115,8 @@ steps:
 		t.Errorf("Resolve: %v", probs)
 	}
 	for key, want := range map[string]any{"rule.links.level": "warn", "workers.cap": 1, "plan.deadline": "2027-03-01"} {
-		if s := find(t, ss, key); s.Value != want || s.Origin != "project" {
-			t.Errorf("%s: %#v (%s); want %#v (project)", key, s.Value, s.Origin, want)
+		if s := find(t, ss, key); s.Value != want || s.Source != "project" {
+			t.Errorf("%s: %#v (%s); want %#v (project)", key, s.Value, s.Source, want)
 		}
 	}
 	for k := range p {
@@ -142,8 +142,8 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 			continue
 		}
 		kit.Refused(t, probs[0])
-		if s := find(t, ss, c.key); s.Origin != "default" {
-			t.Errorf("%s: %s comes from %s; want the default", c.name, c.key, s.Origin)
+		if s := find(t, ss, c.key); s.Source != "default" {
+			t.Errorf("%s: %s comes from %s; want the default", c.name, c.key, s.Source)
 		}
 	}
 	if r := firstProblem(ParseProject([]byte("finding.no-exampel: warn\n"))); r != nil {
@@ -176,8 +176,8 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 // T5: a guard above the default needs a reason; without one it stays where it was.
 func TestGuardNeedsAReason(t *testing.T) {
 	ss, probs := Resolve(params(), project(t, "guard.no-example: \"off\"\n"), nil)
-	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Origin != "default" || len(probs) != 1 {
-		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Origin, len(probs))
+	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
+		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Source, len(probs))
 	}
 	ss, probs = Resolve(params(), project(t, `guard:
   no-example:
@@ -185,12 +185,12 @@ func TestGuardNeedsAReason(t *testing.T) {
     why: the old requirements have no examples yet
 `), nil)
 	s := find(t, ss, "guard.no-example")
-	if len(probs) > 0 || s.Value != "off" || s.Origin != "project" || s.Why == "" {
+	if len(probs) > 0 || s.Value != "off" || s.Source != "project" || s.Why == "" {
 		t.Errorf("a guard off with why: %+v %v; want off (project) with the reason", s, probs)
 	}
 	ss, probs = Resolve(params(), nil, []Override{{Key: "guard.no-example", Value: "off", By: "person"}})
-	if s := find(t, ss, "guard.no-example"); s.Origin != "default" || len(probs) != 1 {
-		t.Errorf("a session guard without why: %s with %d problems; want the default with 1", s.Origin, len(probs))
+	if s := find(t, ss, "guard.no-example"); s.Source != "default" || len(probs) != 1 {
+		t.Errorf("a session guard without why: %s with %d problems; want the default with 1", s.Source, len(probs))
 	}
 }
 
@@ -222,8 +222,8 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 	keys := map[string]bool{}
 	for _, s := range ss {
 		keys[s.Key] = true
-		if s.Origin != "default" || s.By != "se" {
-			t.Errorf("%s: %s by %s; want the default by se", s.Key, s.Origin, s.By)
+		if s.Source != "default" || s.By != "se" {
+			t.Errorf("%s: %s by %s; want the default by se", s.Key, s.Source, s.By)
 		}
 	}
 	fsys, root := registry.Builtin()
@@ -253,5 +253,14 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 		if !keys[key] {
 			t.Errorf("%s is not registered", key)
 		}
+	}
+}
+
+// ST1.6: the components list of se.yaml is no parameter of this package; the resolver skips it.
+func TestComponentsKeyIsSkipped(t *testing.T) {
+	project, probs := ParseProject([]byte("components:\n  obs: {version: \"^4.0\"}\n"))
+	_, more := Resolve(nil, project, nil)
+	if probs = append(probs, more...); len(probs) != 0 {
+		t.Fatalf("components gives %d problems: %+v", len(probs), probs[0])
 	}
 }

@@ -67,7 +67,7 @@ func ids(fs map[string]*msg.Finding) []string {
 // q5 checks a finding's four parts and its invariant (#Finding).
 func q5(t *testing.T, f *msg.Finding) {
 	t.Helper()
-	if err := f.Check(); err != nil {
+	if err := kit.Check(t, f); err != nil {
 		t.Errorf("%s: %v", f.ID, err)
 	}
 	if f.Cause == "" || f.Expectation == "" || f.Remedy == "" || f.Link == "" || f.Severity != "error" {

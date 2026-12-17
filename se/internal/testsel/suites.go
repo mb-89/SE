@@ -4,15 +4,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 )
 
 // ioSuitesPath keeps, per I/O module, the hash of its files at the last pass of its suite against the real module
-// (C41 io-suites/1: `[<module>] hash = "<sha256>"`).
-const ioSuitesPath = ".se/io-suites.toml"
+// (C41 io-suites/1, ST1.9: `suite: {<module>: {hash: <sha256>}}`).
+const (
+	ioSuitesPath   = ".se/io-suites.yaml"
+	ioSuitesFormat = "io-suites/1"
+)
 
 // IOStale says whether the I/O module's files (its folder: code, contract suite) differ from the hash of its last
 // real pass (F39). With no pass kept, or a file SE cannot read, it is not stale.
@@ -21,15 +24,16 @@ func IOStale(x sio.IO, module, folder string) bool {
 	if err != nil {
 		return false
 	}
-	section, last := "", ""
-	for _, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if s, ok := strings.CutPrefix(l, "["); ok {
-			section = strings.TrimSuffix(s, "]")
-		} else if k, v, ok := strings.Cut(l, "="); ok && section == module && strings.TrimSpace(k) == "hash" {
-			last, _ = strconv.Unquote(strings.TrimSpace(v))
-		}
+	var file struct {
+		Format string `yaml:"format"`
+		Suite  map[string]struct {
+			Hash string `yaml:"hash"`
+		} `yaml:"suite"`
 	}
+	if api.YAML(ioSuitesPath, ioSuitesFormat, b, &file) != nil {
+		return false
+	}
+	last := file.Suite[module].Hash
 	now, err := moduleHash(x, folder)
 	return last != "" && err == nil && now != last
 }

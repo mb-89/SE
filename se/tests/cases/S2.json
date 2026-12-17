@@ -190,14 +190,14 @@
      "des-004"
     ],
     "tools": [
-     "iface list",
-     "iface check"
+     "iface check",
+     "iface list"
     ],
-    "template": "contract"
+    "template": ""
    }
   },
   "status": "ready",
-  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1).",
+  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1). PS1.2: the notes come in name order, so iface check comes before iface list; no template until the contract template exists (DEC-U65).",
   "wave": 1
  },
  {
@@ -344,7 +344,8 @@
     "remedy"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -670,8 +671,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -685,7 +686,7 @@
    }
   ],
   "run": {
-   "cmd": "se checkpoint --step a"
+   "cmd": "se a"
   },
   "want": {
    "exit": 0,

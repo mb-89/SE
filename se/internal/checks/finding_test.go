@@ -9,10 +9,10 @@ import (
 
 	"se/internal/checks/boundary"
 	"se/internal/checks/designinput"
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/templates"
+	"se/internal/testkit/fakehub"
 )
 
 // idForm is the id rule K2: <rule>@<path>, then :<line> or #<part>; or <rule> alone.
@@ -71,10 +71,11 @@ func mapsKeys(m map[string]string) []string {
 
 // T1 (card): each existing check emits the one shape.
 func TestEveryCheckEmitsTheShape(t *testing.T) {
+	check := kit.Checker(t)
 	for name, fs := range everyFinding(t) {
 		for i := range fs {
 			f := fs[i]
-			if err := f.Check(); err != nil {
+			if err := check(&f); err != nil {
 				t.Errorf("%s: %v", name, err)
 			}
 			for part, v := range map[string]string{"cause": f.Cause, "expectation": f.Expectation, "remedy": f.Remedy} {
@@ -137,8 +138,8 @@ func TestIDRule(t *testing.T) {
 		}
 	}
 	f := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
-	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || f.Check() != nil {
-		t.Errorf("New: %+v %v", f, f.Check())
+	if f.ID != "links.missing@docs/plan.md:14" || f.Link != "se help links.missing" || kit.Check(t, &f) != nil {
+		t.Errorf("New: %+v %v", f, kit.Check(t, &f))
 	}
 }
 

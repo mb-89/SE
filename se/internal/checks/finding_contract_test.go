@@ -3,9 +3,9 @@ package checks
 import (
 	"testing"
 
-	"se/internal/hub/fakehub"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
 )
 
 // The contract tests of findings/checks for its writer, the instance checks (verification.md, CK1.1).

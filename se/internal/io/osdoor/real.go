@@ -81,6 +81,12 @@ func (Real) Env(key string) (string, bool, error) {
 	return v, ok, nil
 }
 
+// Environ gives this process's environment as key=value pairs; Pid gives its id (a module program's start,
+// HUB1.4, through the door since AT1.5).
+func (Real) Environ() []string { return os.Environ() }
+
+func (Real) Pid() int { return os.Getpid() }
+
 func (Real) Mode(path string, mode uint32) error { return chmod(path, mode) }
 
 func (Real) Lines(b []byte) ([]string, error) { return sys(runtime.GOOS).lines(b), nil }

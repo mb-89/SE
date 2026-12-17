@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	wstate "se/internal/work/state"
 )
 
 // unknownRule is the rule of the warning finding of a trailer that names a step the model does not know (C42).
@@ -32,156 +33,63 @@ type Status struct {
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
-// ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). A trailer
-// that names a step the model does not know is mapped through renamed_from; else it is not counted, and Found
-// holds the warning finding that names it. It writes nothing.
+// ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
+// Work queue derives the states (WQ1.1, se/internal/work/state); a trailer that names a step the model does not know
+// is not counted, and Found holds the warning finding that names it. It writes nothing.
 func ReadStatus(x sio.IO) (Status, error) {
 	model, err := Model(x.Files)
 	if err != nil {
 		return Status{}, err
 	}
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
-	if Mode(x) != "SE" {
-		return st, st.states(x.Files, map[string]bool{})
+	var g sio.VersionControl
+	if Mode(x) == "SE" {
+		g = x.Git
 	}
-	ids := map[string]string{} // trailer value -> step id
-	steps := map[string]Step{}
-	for _, s := range model {
-		for _, old := range s.RenamedFrom {
-			ids[old] = s.ID
-		}
+	ws, err := wstate.Read(workSteps(model), g, x.Files)
+	if err != nil {
+		return st, err
 	}
-	for _, s := range model {
-		ids[s.ID], steps[s.ID] = s.ID, s
+	st.Done, st.Green, st.OutOfDate, st.Unknown, st.Open = ws.Done, ws.Green, ws.OutOfDate, ws.Unknown, ws.Open
+	st.Changed, st.Inputs = ws.Changed, ws.Inputs
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
+		st.Next = &st.Model[i]
 	}
-	log, _ := x.Git.Log("HEAD")       // no commits: no steps done (C03 error 1)
-	checkpoint := map[string]string{} // step -> its newest checkpoint commit
-	last := ""                        // the newest checkpoint commit of any step
-	var unknown []string
-	for i, c := range log {
-		t := c.Trailers.Get("SE-Step")
-		id, ok := ids[t]
-		switch {
-		case t == "":
-			continue
-		case !ok:
-			if !slices.Contains(unknown, t) {
-				unknown = append(unknown, t)
-			}
-			continue
-		case checkpoint[id] == "" && holds(x.Git, log[i:], steps[id]):
-			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(inputsTrailer)
-		}
-		if last == "" {
-			last = c.ID
-		}
+	for _, e := range ws.Early {
+		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
-	if last == "" && len(log) > 0 {
-		last = log[len(log)-1].ID
+	if g == nil {
+		return st, nil
 	}
-	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
-	changed := func(id string) []string {
-		if _, ok := since[id]; !ok && id != "" {
-			since[id], _ = x.Git.Changed(id)
-		}
-		return since[id]
-	}
-	done := map[string]bool{}
-	for _, s := range model {
-		cp, ok := checkpoint[s.ID]
-		if !ok {
-			cp = last
-		}
-		var mine []string
-		for _, p := range changed(cp) {
-			if s.owned(p) {
-				mine = append(mine, p)
-			}
-		}
-		switch {
-		case len(mine) > 0:
-			st.Open = append(st.Open, s.ID)
-			st.Changed[s.ID] = mine
-		case ok:
-			st.Done = append(st.Done, s.ID)
-			done[s.ID] = true
-		}
-	}
-	for _, s := range model {
-		for _, in := range s.Inputs {
-			if done[s.ID] && !ready(model, done, in) {
-				st.Early = append(st.Early, s.ID+" done before its input "+in+`; if its output still holds: se step done `+s.ID+` --reason "<why>"`)
-			}
-		}
-	}
+	log, _ := x.Git.Log("HEAD")
 	st.Local = unpushed(x.Git, log)
-	st.Found = []api.Finding{unknownFinding(unknown)}
-	return st, st.states(x.Files, done)
+	st.Found = []api.Finding{unknownFinding(ws.Strange)}
+	return st, nil
 }
 
-// states sets the state of each step (C42) and the next step, the earliest out-of-date one (C03, F7). A step is
-// out of date when it is not done, its output changed after its checkpoint, or the hash of its inputs differs from
-// its checkpoint's SE-Inputs (a step with no inputs has nothing to compare); else unknown when a step it reads from is not green; else green. A repeatable step
-// never blocks the order: it counts as green for the steps that read it, and is never proposed.
-func (st *Status) states(f sio.Files, done map[string]bool) error {
-	green := map[string]bool{}
-	for i, s := range st.Model {
-		_, hash, err := Inputs(f, st.Model, s)
-		if err != nil {
-			return err
-		}
-		switch {
-		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(s.Inputs) > 0 && st.Inputs[s.ID] != hash:
-			if !s.Repeatable {
-				st.OutOfDate = append(st.OutOfDate, s.ID)
-				if st.Next == nil {
-					st.Next = &st.Model[i]
-				}
-			}
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(st.Model, in) }):
-			if !s.Repeatable {
-				st.Unknown = append(st.Unknown, s.ID)
-			}
-		default:
-			green[s.ID] = true
-			st.Green = append(st.Green, s.ID)
-		}
+// workSteps gives the steps as the Work queue's derivation takes them.
+func workSteps(model []Step) []wstate.Step {
+	out := make([]wstate.Step, len(model))
+	for i, s := range model {
+		out[i] = workStep(s)
 	}
-	return nil
+	return out
 }
 
-// repeatable says whether the step id is repeatable.
-func repeatable(model []Step, id string) bool {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
-	return i >= 0 && model[i].Repeatable
+func workStep(s Step) wstate.Step {
+	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
+		RenamedFrom: s.RenamedFrom}
 }
 
-// holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
-// paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
-// changed, when the commit has it.
+// Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
+// InputHash, which covers the step's definition hash too).
+func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err error) {
+	return wstate.InputHash(workSteps(model), workStep(s), f)
+}
+
+// holds says whether the commit log[0] holds an owned path of the step (C42).
 func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
-	seen := map[string]bool{}
-	has := func(p string) bool {
-		if seen[p] {
-			return false
-		}
-		seen[p] = true
-		_, err := g.Show(log[0].ID, p)
-		return err == nil
-	}
-	for _, o := range s.Owns {
-		if !strings.HasSuffix(o, "/") && has(o) {
-			return true
-		}
-	}
-	for _, c := range log {
-		for _, p := range c.Files {
-			if strings.HasSuffix(s.ownerOf(p), "/") && has(p) {
-				return true
-			}
-		}
-	}
-	return false
+	return wstate.Holds(g, log, workStep(s))
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
@@ -195,11 +103,6 @@ func unpushed(g sio.VersionControl, log []sio.Commit) string {
 		return ""
 	}
 	return fmt.Sprintf("not pushed: the last checkpoints of %s are not on %s", branch, remote)
-}
-
-// ready says whether the input step in is done; a repeatable step never blocks the order.
-func ready(model []Step, done map[string]bool, in string) bool {
-	return done[in] || repeatable(model, in)
 }
 
 // Is says whether the step id is in the state ("green", "unknown" or "out of date").

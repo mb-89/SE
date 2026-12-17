@@ -49,7 +49,7 @@ func remedy(source string) string {
 	}[source]
 }
 
-// Server is the Items element's responder of items/get and items/put. Its asks are safe at the same time.
+// Server is the Items element's responder of items/get, items/put and items/query. Its asks are safe at the same time.
 type Server struct {
 	x    *Index
 	tree sio.Files
@@ -65,7 +65,7 @@ func NewServer(x *Index, tree sio.Files) *Server {
 	return &Server{x: x, tree: tree}
 }
 
-// Serve answers items/get and items/put on the port of the instance items until stop.
+// Serve answers items/get, items/put and items/query on the port of the instance items until stop.
 func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 	s.mu.Lock()
 	s.port = p
@@ -82,7 +82,13 @@ func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 		stopGet()
 		return nil, err
 	}
-	return func() { stopGet(); stopPut() }, nil
+	stopQuery, err := p.Answer(QueryName, s.Ask)
+	if err != nil {
+		stopGet()
+		stopPut()
+		return nil, err
+	}
+	return func() { stopGet(); stopPut(); stopQuery() }, nil
 }
 
 // Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or
@@ -96,7 +102,7 @@ func (s *Server) Raw(data []byte) ([]msg.Message, error) {
 	return s.Ask(&r)
 }
 
-// Ask answers one request of items/get or items/put.
+// Ask answers one request of items/get, items/put or items/query.
 func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
@@ -114,8 +120,10 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 		return s.get(r)
 	case PutName:
 		return s.put(r)
+	case QueryName:
+		return s.query(r)
 	}
-	return nil, refuse("items does not answer "+r.Kind, "items answers items/get and items/put here",
+	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put and items/query here",
 		"ask the element that answers "+r.Kind)
 }
 

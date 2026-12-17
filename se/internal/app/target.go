@@ -12,8 +12,8 @@ import (
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
 // graph). It answers "up to date" only when the step is green (C42 use 9). Else, when the step's output is written
 // (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
-// (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs and its
-// checkpoint.
+// (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
+// same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse("se "+s.ID+" takes no arguments", "se "+s.ID)
@@ -26,7 +26,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
 	case len(st.Changed[s.ID]) > 0:
-		return state.Checkpoint(x, []string{"--step", s.ID})
+		return state.CommitStep(x, s.ID)
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -50,6 +50,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if cause, fix, ok := state.OnDefault(x.Git); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
+	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)
+	if slices.Contains(st.Done, s.ID) {
+		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
+	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
-		", then se checkpoint --step " + s.ID)
+		", then se " + s.ID + done)
 }

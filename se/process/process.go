@@ -17,3 +17,8 @@ var Installed embed.FS
 //
 //go:embed chapters
 var Chapters embed.FS
+
+// Guidance holds the installed guidance notes, guidance/**/*.md, and their pins, pins.cue (PS1.2).
+//
+//go:embed guidance pins.cue
+var Guidance embed.FS
