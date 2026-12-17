@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -139,7 +140,15 @@ func serveHub(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	if err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), localDoor(env)); err != nil {
+	err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), localDoor(env))
+	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
+		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
+			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
+			return 1
+		}
+		return 0
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
@@ -157,5 +166,15 @@ func hubDir(env map[string]string) string {
 // hubDoors are the real doors of the hub (DEC-U63).
 func hubDoors() hub.Doors {
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Program: programs.Process{}.Stamp}
+}
+
+// self gives the path of this program's file, which a new install has replaced with the new build.
+func self() string {
+	exe, err := programs.Process{}.Exe()
+	if err != nil {
+		return os.Args[0]
+	}
+	return exe
 }

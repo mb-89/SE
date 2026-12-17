@@ -20,7 +20,8 @@ import (
 // then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
 // (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
 // record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
-// beside its modules (AB1.5, DEC-U88): the hub names none of them.
+// beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
+// (HUB1.10): ErrReplaced for a new build, nil for a removed one.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) error {
 	files, c := d.files(dir), d.Clock
 	// The files door makes the private runtime folder and its store folder with the first file written there.
@@ -145,6 +146,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
+	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:
@@ -159,6 +161,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 			if w.done(c.Now(), users(s)) {
 				return nil
+			}
+			if stop, err := pw.check(); stop {
+				return err
 			}
 		}
 	}

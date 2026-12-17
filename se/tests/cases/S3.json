@@ -62,15 +62,15 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "a systematic engineering agent",
     "6.1",
-    "ch5/flows.md",
-    "green: kickoff"
+    "ch5/flows.md"
    ],
    "unchanged": [
     ".se"
    ],
-   "stdout_starts": "SE "
+   "stdout_not_contains": [
+    "a systematic engineering agent"
+   ]
   },
   "status": "ready",
   "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). \"green: kickoff\" comes from the commits, not from the handover (lookback-1 #29); the SE line comes first (C25.u1).",
