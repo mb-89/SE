@@ -650,11 +650,10 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>BUF03</b> at the right of a row: done, this item frees 3 packages (those whose only open blocker
           it is). <b>DEP31</b>: 31 open packages depend on it, directly or through others. Always two digits; 99
           means 99 or more. Zero is dimmed. High numbers mark the items that matter most for the flow.</li>
-      <li><b>Times</b> next to a queue's count, from one schedule: each package takes its estimate, the builds go
-          on first, then the buffer's packages start in plan order when a worker is free (the worker limit in the
-          settings), never before the packages they depend on. "Being worked on": until the last build ends.
-          "Buffer": until the last of its packages ends. A row shows its own estimate. The estimates are
-          calibrated with the file <code>.se/calibration.yaml</code> in Git, so every device shows the same times.</li>
+      <li><b>Times</b>: each row shows its estimate times the calibration factor, rounded to 5 minutes. The time
+          next to a queue's count is the sum of its rows' times, in every queue. From one day on, the time shows
+          days and hours, so the sum can differ from the rows by under an hour. The factor comes from the file
+          <code>.se/calibration.yaml</code> in Git, so every device shows the same times.</li>
       <li><b>Plan</b> (the tab at the top): every open package of the iteration that is not done, in plan order, with its state.
           Tick the states you want to see.</li>
     </ul>
@@ -1336,7 +1335,6 @@ var SEChecks = (function () {
       else buckets[c.q].push([i, c]);
     }
     const shown = new Set();
-    const workers = maxWorkers();
     for (const q of QUEUES) {
       for (const pt of q.parts) {
         const partEl = $('.part[data-part="' + pt.id + '"]', qEls[q.id]);
@@ -1353,8 +1351,8 @@ var SEChecks = (function () {
           if (q.id === 'working') tag.push(STATE_WORDS[c.st] + (i.assignee ? ' · ' + i.assignee.login : ''));
           const pr = proof.get(i._key);
           if (q.id === 'buffer' && pr && pr.by) tag.push('by ' + pr.by + (pr.via ? ' via ' + pr.via : ''));
-          const e = estimateOf(i);
-          if (e != null && q.id !== 'waiting') tag.push(fmtMin(e * factor().f));
+          const m = rowMin(i);
+          if (m != null) tag.push(fmtMin(m));
           $('.tag', d).textContent = tag.join(' · ');
           // A row that moves to another queue arrives folded, also when an agent or a poll moved it.
           // Its panel is drawn again for the new queue on the next open: a ticket to answer in "Waiting for you",
@@ -1383,16 +1381,13 @@ var SEChecks = (function () {
       $('.count', qEls[q.id]).textContent = String(buckets[q.id].length);
     }
     for (const [k, d] of itemEls) if (!shown.has(k)) { d.remove(); itemEls.delete(k); opened.delete(k); }
-    // Times: one schedule for "Being worked on" and the buffer, so they never contradict. "Waiting for you": the
-    // build time its items hold. An empty set shows no time.
-    const sim = simulate(buckets.working.filter(([, c]) => c.st === 'se:build').map(([i]) => i),
-      buckets.buffer.map(([i]) => i), workers);
-    const waits = buckets.waiting;
-    const times = {
-      waiting: waits.length ? fmtMin(waits.reduce((t, [i]) => t + estimateOf(i) * factor().f, 0)) : '',
-      working: sim.build != null ? fmtMin(sim.build) : '',
-      buffer: sim.buffer != null ? fmtMin(sim.buffer) : '',
-    };
+    // Times: each header is the sum of the times its rows show (CP1.9), all parts and states included. An empty
+    // queue shows no time.
+    const times = {};
+    for (const q of QUEUES) {
+      const ms = buckets[q.id].map(([i]) => rowMin(i)).filter((m) => m != null);
+      times[q.id] = ms.length ? fmtMin(ms.reduce((t, m) => t + m, 0)) : '';
+    }
     for (const q of QUEUES) { $('.qtime', qEls[q.id]).textContent = times[q.id]; $('.sep', qEls[q.id]).hidden = !times[q.id]; }
     const foot = $('#footer');
     foot.dataset.blocked = String(blockedList.length);
@@ -1929,6 +1924,12 @@ var SEChecks = (function () {
   // real/estimate over the entries of `.se/calibration.yaml` in the repositories, once there are 3 or more; else 1.
   // The integrator writes the entries; the page only reads the file, with its ETag. Agents do not read it.
   function estimateOf(i) { return SEChecks.estimateOf(i.body); }
+  // A row's minutes: the estimate times the calibration factor, rounded to 5 minutes (CP1.9). A header sums these
+  // values, so the person's sum of the rows and the header agree. No estimate: null, never zero.
+  function rowMin(i) {
+    const e = estimateOf(i);
+    return e == null ? null : Math.round(Math.max(0, e * factor().f) / 5) * 5;
+  }
   // Minutes; hours and minutes; or days and hours (DEC-U69).
   function fmtMin(x) {
     const m = Math.round(Math.max(0, x) / 5) * 5;
@@ -1938,33 +1939,6 @@ var SEChecks = (function () {
     const h = Math.round(m / 60);
     return Math.floor(h / 24) + ' d' + (h % 24 ? ' ' + (h % 24) + ' h' : '');
   }
-  // One simulation from now (list scheduling). Each package takes its estimate, times the calibration factor. The
-  // builds run on first, with what they still need. Then the buffer's packages start in plan order whenever a worker
-  // is free (the worker limit). A buffer package has no open blocker (DEC-U70), so none waits for another. Every
-  // package in a queue has an estimate: an item without one is a problem, not a queue item. The result: the minutes
-  // until the last build ends and until the last buffer package ends.
-  function simulate(builds, buffer, workers) {
-    const f = factor().f;
-    const now = Date.now();
-    const dur = (i) => estimateOf(i) * f;
-    const end = new Map();
-    const running = [];
-    for (const i of builds) {
-      const start = buildStart.get(i._key);
-      running.push({ i, t: Math.max(0, dur(i) - (start ? (now - start) / 60000 : 0)) });
-    }
-    const queue = buffer.slice();
-    let t = 0;
-    for (;;) {
-      while (queue.length && running.length < workers) { const i = queue.shift(); running.push({ i, t: t + dur(i) }); }
-      if (!running.length) break;
-      t = Math.min(...running.map((r) => r.t));
-      for (let k = running.length - 1; k >= 0; k--) if (running[k].t <= t) { end.set(running[k].i._key, running[k].t); running.splice(k, 1); }
-    }
-    const last = (list) => (list.length ? Math.max(...list.map((i) => end.get(i._key))) : null);
-    return { build: last(builds), buffer: last(buffer) };
-  }
-  const buildStart = new Map();    // key -> start time (ms) of a running build, read once per page load
   const calFiles = new Map();      // repo -> {etag, builds: [{item, est, real}]}
   let calib = { f: 1, n: 0 };
   function factor() { return calib; }
@@ -1992,25 +1966,16 @@ var SEChecks = (function () {
     }
     calibrate();
   }
-  function lastLabeled(events, name, before) {
-    let t = null;
-    for (const e of events) if (e.event === 'labeled' && e.label && e.label.name === name) { const x = Date.parse(e.created_at); if (before == null || x <= before) t = x; }
-    return t;
-  }
-  async function eventsOf(i) {
-    const r = await gh(repoPath(i._repo) + '/issues/' + i.number + '/events?per_page=100');
-    return r.data || [];
-  }
-  // A running build: its start is read once per page load.
-  function needsStart(i) { return estimateOf(i) != null && stateOf(i)[0] === 'se:build' && !buildStart.has(i._key); }
-  async function startTask(i) { buildStart.set(i._key, lastLabeled(await eventsOf(i), 'se:build')); }
   function calibrate() {
     const seen = new Map();
     for (const f of calFiles.values()) for (const x of f.builds) seen.set(x.item || seen.size, x);
     const ratios = [...seen.values()].map((x) => x.real / x.est).sort((a, b) => a - b);
     const n = ratios.length;
     const med = n ? (n % 2 ? ratios[(n - 1) / 2] : (ratios[n / 2 - 1] + ratios[n / 2]) / 2) : 1;
-    calib = { f: n >= 3 ? med : 1, n };
+    const f = n >= 3 ? med : 1;
+    // A new factor changes every row and header at once, also when no item changed (CP1.9).
+    if (f !== calib.f) renderSoon();
+    calib = { f, n };
   }
 
   // ---------- Details per item, in the order of the queues ----------
@@ -2036,11 +2001,9 @@ var SEChecks = (function () {
       if (!answered && !overrides.has(i._key)) proof.delete(i._key);
       if (!waiting) notes.delete(i._key);
       if (!(i.state === 'open' && (i.issue_dependencies_summary || {}).total_blocked_by > 0)) deps.delete(i._key);
-      if (s[0] !== 'se:build') buildStart.delete(i._key);
       const r = rank(i);
       if (needsComments(i)) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
       if (needsDeps(i)) tasks.push({ r, key: i._key, what: 'links', run: () => depTask(i) });
-      if (needsStart(i)) tasks.push({ r, key: i._key, what: 'events', run: () => startTask(i) });
     }
     // A stable sort: in plan order inside each rank, so the rows fill from the top.
     return tasks.map((t, n) => [t, n]).sort((a, b) => a[0].r - b[0].r || a[1] - b[1]).map(([t]) => t);
