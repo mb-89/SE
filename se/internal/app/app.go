@@ -399,9 +399,8 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return checks.Guard(x, ev)
 	case ev.Kind == "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
-	case ev.Kind == "agent-end" && state.Mode(x) == "SE":
-		st, _ := state.ReadStatus(x)
-		return learn.StepLog(x, ev, strings.Join(st.Open, ","))
+	case ev.Kind == "agent-end":
+		return cli.Result("") // the step measures come from the log (LN2.1); the agent's end writes nothing
 	case state.Mode(x) != "SE":
 		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}

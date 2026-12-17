@@ -11,7 +11,6 @@
  ".se/io-suites.yaml": "io-suites/1",
  "registry/": "component/1",
  ".se/op.log": "op-log/1",
- ".se/step.log": "step-log/1",
  ".se/results/": "results/1",
  ".se/load-ledger": "ledger/1",
  ".se/bench/": "bench/1"

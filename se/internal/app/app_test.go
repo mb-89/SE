@@ -656,3 +656,16 @@ func TestShowcaseHandsOverTheTerminal(t *testing.T) {
 		t.Fatalf("interactive runs: %q", p.Interactives)
 	}
 }
+
+// LN2.1 M-T5: the agent's end writes no .se/step.log. The step measures come from the log (learn/retro).
+func TestNoStepLogWritten(t *testing.T) {
+	x, tree := world(t, true)
+	h := x.Harness.(*harness.Fake)
+	h.Chats["c1"] = []string{`{"type":"assistant","timestamp":"2026-12-08T10:01:00Z","message":{"role":"assistant",` +
+		`"usage":{"input_tokens":12,"output_tokens":3},"content":[{"type":"tool_use","name":"Bash",` +
+		`"input":{"command":"go vet ./..."}}]}}`}
+	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"})
+	if _, err := tree.Read(".se/step.log"); err == nil {
+		t.Errorf("the agent's end wrote .se/step.log")
+	}
+}
