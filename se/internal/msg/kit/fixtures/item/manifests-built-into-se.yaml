@@ -90,6 +90,12 @@
       - kind: parameter
         text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         topic: finding.links.missing
+      - kind: parameter
+        text: the level of the finding that a test the change reaches has no pass since the change
+        topic: finding.tst-004
+      - kind: parameter
+        text: the level of the note that a test is flaky - a pass and a fail on the same inputs
+        topic: finding.tst-005
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -108,6 +114,16 @@
           - cfg get
         text: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has. Fix the link, or add the item. The push verdict refuses dev while such a finding is an error.
         topic: links.missing
+      - kind: rule
+        see:
+          - cfg get
+        text: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change. Run it with se test; a pass closes the finding.
+        topic: tst-004
+      - kind: rule
+        see:
+          - cfg get
+        text: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
+        topic: tst-005
       - kind: rule
         see:
           - release
@@ -134,7 +150,27 @@
           - warn
           - error
           - critical
-  hash: 4d6a4288eb37
+      - default: error
+        help: the level of the finding that a test the change reaches has no pass since the change
+        key: finding.tst-004
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+      - default: info
+        help: the level of the note that a test is flaky - a pass and a fail on the same inputs
+        key: finding.tst-005
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+  hash: 86748c698eea
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item

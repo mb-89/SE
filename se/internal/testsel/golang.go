@@ -240,7 +240,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				}
 			}
 		}
-		results, err := goRun(x, s, m, sel, ioSuites)
+		results, took, err := goRun(x, s, m, sel, ioSuites)
 		if err != nil {
 			return ran{}, err
 		}
@@ -253,7 +253,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				res = "fail"
 			}
 			out.tests = append(out.tests, Result{ID: t.file + "::" + t.name, Result: res, Inputs: inputs[t.pkg],
-				line: t.line})
+				line: t.line, took: took[t.pkg+"."+t.name]})
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool {
@@ -296,13 +296,14 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 // path>.<test>") and of each package. The suites of the I/O modules (ioSuites) reach git and the network; every
 // other test runs sealed (C9). Each test runs once: SE does not look for flaky tests, a failed test is a failed
 // test (CR-13 #827). In s.dry nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, error) {
-	out := map[string]string{}
+func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (map[string]string, map[string]float64,
+	error) {
+	out, took := map[string]string{}, map[string]float64{}
 	if s.dry {
 		for _, t := range tests {
 			out[t.pkg+"."+t.name] = "pending"
 		}
-		return out, nil
+		return out, took, nil
 	}
 	reach, sealed := []goTest{}, []goTest{}
 	for _, t := range tests {
@@ -335,11 +336,13 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, ioSuites []string) (
 		}
 		r, err := part.run("go", inModule(m, append(args, pkgs...)), "")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		maps.Copy(out, goResults(r.Stdout))
+		res, secs := goResults(r.Stdout)
+		maps.Copy(out, res)
+		maps.Copy(took, secs)
 	}
-	return out, nil
+	return out, took, nil
 }
 
 // runOnly is the -run pattern of go test for the tests named.
@@ -447,10 +450,14 @@ func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string
 
 // goResults reads `go test -json`, one event a line: the result of each top-level test ("<import path>.<test>")
 // and of each package ("<import path>"): pass, fail or skip; a fail stays a fail. A line that is not an event is left out.
-func goResults(stdout string) map[string]string {
-	out := map[string]string{}
+// took gives the seconds of each top-level test (Elapsed).
+func goResults(stdout string) (out map[string]string, took map[string]float64) {
+	out, took = map[string]string{}, map[string]float64{}
 	for _, l := range strings.Split(stdout, "\n") {
-		var e struct{ Action, Package, Test string }
+		var e struct {
+			Action, Package, Test string
+			Elapsed               float64
+		}
 		if json.Unmarshal([]byte(l), &e) != nil || e.Action != "pass" && e.Action != "fail" && e.Action != "skip" ||
 			strings.Contains(e.Test, "/") {
 			continue
@@ -462,8 +469,9 @@ func goResults(stdout string) map[string]string {
 		if out[id] != "fail" {
 			out[id] = e.Action
 		}
+		took[id] += e.Elapsed
 	}
-	return out
+	return out, took
 }
 
 // decodeAll reads a stream of JSON values.

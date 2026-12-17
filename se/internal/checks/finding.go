@@ -61,6 +61,8 @@ func expectations() map[string]string {
 		"tst-001": "every test passes",
 		"tst-002": "a test names each contract use and error of the project",
 		"tst-003": "the suite of an I/O module ran after its code and its contract last changed",
+		"tst-004": "each test that a change reaches passes on its inputs now",
+		"tst-005": "a test gives one result for its inputs",
 		"se-001":  "every check tool that a rule needs runs",
 		"se-002":  "every stored file starts with its format line",
 		"se-003":  "SE writes every operation to the op log",
