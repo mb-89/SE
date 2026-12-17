@@ -38,8 +38,8 @@ rule is logged as an override.
 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
-| G1 | `Rules.CheckAll(a) []*msg.Verdict`: the old-shell and unparsed checks stay first and alone (nothing else can be read then); else every simple command against every rule, one verdict per rule. `Check` goes (DEC-U52). | The card. | Keep `Check` and add a loop in the sentinel: the sentinel would know the rules' order. |
-| G2 | The sentinel adds each verdict to its list as it does for pattern rules (PS3.1 R8): the first rule at block refuses, then warn, then off. | One level step for every rule. | A separate step for shell rules. |
+| G1 | `Rules.CheckAll(a) []*msg.Verdict`. The old-shell and unparsed checks stay first and alone, because nothing else can be read then. Else every simple command against every rule, one verdict per rule. `Check` goes (DEC-U52). | The card. | Keep `Check` and add a loop in the sentinel: the sentinel would know the rules' order. |
+| G2 | The sentinel adds each verdict to its list as it does for pattern rules (PS3.1 R8). The first rule at block refuses, then warn, then off. | One level step for every rule. | A separate step for shell rules. |
 | G3 | Each verdict of the line writes its log line (PS3.1 R9): a refused line with two rules gives two finding lines. | The card's test: "both verdicts in the log". | One line per action. |
 
 ## Interfaces
