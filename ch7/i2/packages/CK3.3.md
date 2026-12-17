@@ -230,3 +230,61 @@ tested on the fake hub. No process starts elements yet; HUB1.4 starts it.
 - **Work:** 55 min (element, tests, contract change, design output).
 - **Overhead:** 20 min (reading the code paths, base merges, the `cue` install, full test runs, report).
 - **Lost:** 10 min (a rule ID already taken, the quiet key's clash in `se.yaml`, fixtures to write again).
+
+## Red (rework)
+
+- C-3 `TestFirstCheckWaitsForQuiet`: `check runs [] at minutes []; want se check --all once, at minute 8`.
+- C-4 `TestQuietFilesChecked`: `check runs [] at minutes []; want --all at 5, then c/c.go at 12`.
+- C-5 `TestOneRunAtATime`: `0 runs started while the first still ran; want 1`.
+- C-6 `TestChecksBackgroundOff` passed on the stub (no checks at all); it guards the off switch.
+- R-1 `TestRealBackgroundLive`, first run: `se status after 4 minutes: "Q ? N ? S ? I ? W ? E ? C ?"`: the test sent no
+  session start, so the daemon opened no workspace and the parts never started (see the second difference below).
+
+## Design output (rework)
+
+### For the person
+
+- **Outcome reached on the live path.** R-1 passes on a real daemon in 74 s: `se status` showed `I 0 W 3 E 0 C 0` and
+  the open test's result was in `.se/results/`. In this repository, after a session start on a clean tree, `se status`
+  showed `SE: Q ? N ? S ? I 0 W 6306 E 288 C 0` within 40 s, and the band's feed carried the four counts.
+- MS1.1's open half (I to C) is closed by this package. Q, N and S stay `?` (AB5.6, blocked by WQ5.1 and MOD1).
+- The counts are large here: 6306 warnings are mostly prose findings of the repository's Markdown files.
+
+### What was built
+
+- `se/cmd/se/background.go`: the daemon part `background(env)`: `minutes(c)` writes `clock/minute` per workspace
+  (the existing CL1 writer, `clock.Start`); `checker` starts the element only where `se.yaml` is at the top;
+  `startChecks` builds the workspace I/O and runs the element on the `checks` port; findings of a failed start go to
+  `findings/checks` through `checks.Apply`. `main.go` hands the part to `hub.Serve`.
+- `se/internal/testsel/background.go`: `Mode.Checks` (`checks.background`); `Background.Check`, the blocking runner;
+  `checks` (L3, L4): the first `se check --all` once every changed file is quiet, once per commit and state; then
+  `se check <paths>` for quiet files changed since their last check; one run at a time (L5).
+- `se/internal/io/programs`: `Real.RunSelf(args)` starts SE itself at a low priority (`nice 10` on Unix) and waits.
+- `checks.background` (`on`/`off`, default `on`) in the Checks manifest; fixtures written again.
+- Tests: C-1 and C-2 (`cmd/se/background_test.go`), C-3 to C-6 (`internal/testsel/checks_bg_test.go`), R-1
+  (`cmd/se/background_real_test.go`, `SE_REAL=1`).
+
+### Differences from the design input (rework)
+
+- L5's "one run at a time" uses a blocking runner that the element tracks, not a detached run: a detached run cannot be
+  seen to end. The test runs stay detached (`se test`), as blessed.
+- The parts start where the daemon opens a workspace (`Host.Each`): at the first hook of a session there. R-1 sends a
+  session start, as Claude Code does. A plain `se` call in a folder opens no workspace in the daemon.
+- `se check` exits 1 when it finds errors; the runner counts that as a finished run.
+
+### Findings
+
+1. `se status` shows the counts only after a writer of `work/state` ran (`se next` or `se mcp`, WQ1.2). In a session
+   `se mcp` runs, so the band gets them; R-1 calls `se next` itself. → no issue: the Work module's live start is MOD1's
+   (mb-89/SE#2678).
+2. The first check waits until the changed files are quiet (5 minutes by default): with uncommitted edits, the counts
+   come 5 to 6 minutes after the last edit. → no issue: the person's rule.
+
+### Decided without a person
+
+- A blocking runner for checks (L5). Sure: high.
+
+### Time
+
+- **Work:** 70 min (merge and port of the base, element checks, parts, R-1). **Overhead:** 20 min. **Lost:** 15 min
+  (R-1 without a session start; a racy clock test; a too-short wait).
