@@ -13,7 +13,7 @@ estimate_min: 600
 Outcome: the core program `se-hub` names no module package, and every story command still answers through the
 command line module.
 
-Bottom line: the card is three to four times larger than its 240 minutes. `internal/app` imports 27 module
+Bottom line: the card is three to four times larger than its 240 minutes. `internal/app` imports about 30 module
 packages and calls them as functions. The daemon `se hub` runs six module parts in its own process (sentinel,
 band, background, queue, documents, local door). Most requests have no responder that runs anywhere yet, so a
 command cannot simply send its request. I recommend three cards in order. The first splits the programs; the
