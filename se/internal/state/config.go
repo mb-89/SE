@@ -110,7 +110,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
 	}
 	if project {
-		if cause, fix, ok := onDefault(x.Git); ok {
+		if cause, fix, ok := onDefault(x.VCS); ok {
 			return cli.Refuse(cause, fix+", then type the command again")
 		}
 	}
@@ -190,7 +190,7 @@ func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, sour
 	}
 	details := []string{learn.Hash(p, data)}
 	if trailers != nil {
-		id, err := x.Git.Commit(message, trailers, []string{p})
+		id, err := x.VCS.Commit(message, trailers, []string{p})
 		if err != nil {
 			found, _ := learn.Log(x, source, op, "not committed", details...)
 			a := cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
@@ -311,7 +311,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
 	if Mode(x) != "SE" {
 		lines := append(shell, "SE "+installedVersion(x)+identityTail)
-		if !InRepo(x.Git) { // se new needs a name here
+		if !InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
 				"next: se new <name> (starts an SE project in a new folder)")
 		} else {
@@ -457,7 +457,7 @@ func OffDefault(x sio.IO, schema Schema) ([]string, []api.Finding) {
 // changedSettings gives each entry with the date and the reason of the commit that set it (C37 log), or with its
 // default when no commit of se config set it.
 func changedSettings(x sio.IO, es []entry) []string {
-	log, _ := x.Git.Log("HEAD")
+	log, _ := x.VCS.Log("HEAD")
 	var items []string
 	for _, e := range es {
 		note := e.note

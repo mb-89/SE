@@ -11,8 +11,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // door gives an SE project at /w/proj on the branch work, with SE installed at /se: the lists of the release, but
@@ -21,7 +21,7 @@ func door(t *testing.T, lists map[string]*string) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/w/proj", Temp: "/tmp/se", Install: "/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func door(t *testing.T, lists map[string]*string) sio.IO {
 		}
 		_ = tree.Seed("/se/checks/"+m+".yaml", b)
 	}
-	return sio.IO{Files: tree, Git: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
 }
 

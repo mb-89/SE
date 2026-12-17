@@ -110,7 +110,7 @@ func ids(s string) []string {
 // known gives the ids of the tree's items and the names of its modules: what a trace can name.
 func known(x sio.IO) map[string]bool {
 	out := map[string]bool{}
-	tree, _ := Tree(x.Git)
+	tree, _ := Tree(x.VCS)
 	for _, p := range tree {
 		if path.Ext(p) == ".md" {
 			if b, err := x.Files.Read(p); err == nil {
@@ -254,7 +254,7 @@ func untested(x sio.IO, _ string, b []byte) []Finding {
 		return nil
 	}
 	served := map[string]bool{}
-	tree, _ := Tree(x.Git)
+	tree, _ := Tree(x.VCS)
 	for _, p := range tree {
 		if !isCode(p) {
 			continue

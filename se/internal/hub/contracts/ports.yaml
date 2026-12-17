@@ -17,8 +17,8 @@ outside:
   se-yaml: {what: 'se.yaml at the top of the project (DEC-U13)'}
   installation: {what: 'the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME', readers: [process]}
   state-folder: {what: 'the user''s state folder: logs and local notes, outside the repository'}
-  git: {what: 'Git: in SE''s process where it can, else one Git process (Q21)'}
-  git-host: {what: 'the Git host: GitHub issues and pull requests (IF6)'}
+  vcs: {what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'}
+  forge: {what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'}
   clock: {what: 'the system clock'}
   go: {what: 'the Go tool: tests, builds'}
   vale: {what: 'Vale, the prose checker'}
@@ -191,7 +191,7 @@ learn:
 
 work:
   element: Work queue
-  io: [git-host]
+  io: [forge]
   ports:
     packages: out package
     plan: out package
@@ -227,7 +227,7 @@ work:
 
 vc:
   element: Version control
-  io: [git, git-host]
+  io: [vcs, forge]
   ports:
     read: answer request item
     write: answer request answer

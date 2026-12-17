@@ -44,7 +44,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
 	var g sio.VersionControl
 	if Mode(x) == "SE" {
-		g = x.Git
+		g = x.VCS
 	}
 	ws, err := wstate.Read(workSteps(model), g, x.Files)
 	if err != nil {
@@ -61,8 +61,8 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if g == nil {
 		return st, nil
 	}
-	log, _ := x.Git.Log("HEAD")
-	st.Local = unpushed(x.Git, log)
+	log, _ := x.VCS.Log("HEAD")
+	st.Local = unpushed(x.VCS, log)
 	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 	return st, nil
 }

@@ -218,15 +218,15 @@ func DoorOutside() map[string][]string {
 		"browser":   {"browser"},
 		"clock":     {"clock"},                                              // the system clock
 		"files":     {"project-files", "se-yaml"},                           // the working tree and se.yaml
-		"git":       {"git"},                                                // Git, in SE's process or one Git process
+		"vcs":       {"vcs"},                                                // Git, in SE's process or one Git process
 		"harness":   {"harness"},                                            // the agent harness: hooks and transcripts
 		"localdoor": {"harness"},                                            // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)
 		"logfile":   {"state-folder"},                                       // the session logs
 		"statedir":  {"state-folder"},                                       // the machine state of a workspace
 		"watch":     {"project-files"},                                      // changes of the working tree
 		"osdoor":    {"installation"},                                       // the system's packages and the installed tools
-		"releases":  {"git-host"},                                           // SE's releases on the Git host
-		"forge":     {"git-host"},                                           // issues and pull requests on the Git host
+		"releases":  {"forge"},                                              // SE's releases on the forge
+		"forge":     {"forge"},                                              // issues and pull requests on the forge
 		"programs":  {"go", "git-cliff", "obs", "terminal", "installation"}, // the listed programs, the terminal, se itself
 	}
 }

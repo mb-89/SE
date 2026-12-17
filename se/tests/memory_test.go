@@ -17,11 +17,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 	"se/internal/runme"
 	"se/tests/sandbox"
 )
@@ -38,7 +38,7 @@ const (
 // memory is one case's world of fakes.
 type memory struct {
 	files   *files.Fake
-	git     *git.Fake
+	git     *vcs.Fake
 	progs   *programs.Fake
 	harness *harness.Fake
 	clock   *clock.Fake
@@ -54,7 +54,7 @@ func newMemory(t *testing.T) *memory {
 	fs := files.NewFake(files.Rules{Owners: files.Default(), Install: memInstall, Temp: "/fake/tmp", Repo: memRoot, Home: memHome})
 	m := &memory{
 		files:   fs,
-		git:     git.NewFake(fs),
+		git:     vcs.NewFake(fs),
 		progs:   programs.NewFake(),
 		harness: harness.NewFake(events.Recorded),
 		clock:   clock.NewFake(time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)),
@@ -100,7 +100,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
-	return sio.IO{Files: m.files, Git: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
+	return sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
 		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
 }
 
@@ -139,7 +139,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 		if err := m.git.AddRemote("origin", sandboxURL); err != nil {
 			return err
 		}
-		_, err := sandbox.Reset(sandbox.Options{URL: sandboxURL, Git: m.git, Tree: seeder{m.files}})
+		_, err := sandbox.Reset(sandbox.Options{URL: sandboxURL, VCS: m.git, Tree: seeder{m.files}})
 		return err
 	case "env":
 		e, _ := v.(map[string]any)

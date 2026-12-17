@@ -56,6 +56,9 @@ it, and note it under "Changes at bless". Then start with step 2.
    No finding or open point dangles: after each one, name the issue it goes to ("→ mb-89/SE#123"). Search the
    open issues first; if none fits, write "→ new card: <title>", and the integrator makes the card before posting.
    A point that needs nothing says "→ no issue: <reason>".
+   Check the Outcome on the live path: a real session reaches the new part, not only a test. If it does not, the
+   first line under "For the person" says "Outcome not reached" and why. A gap in the Outcome is not an open point:
+   finish it in this package, or stop and report. The integrator never blesses an output with that line.
    This is the second review: the person blesses the output in the cockpit or sends it back; with nothing for the
    person, the integrator blesses it. Only a blessed output is merged.
 5. **Before you report.** Other packages merge while you work. Run `git fetch origin claude/happy-tesla-va0d5i-night
@@ -113,9 +116,9 @@ answers to the design input's questions). Their code may be thrown away, but kee
 ## Report
 
 Start the message with its bottom line: done or not. Then "For the person:", an executive summary of 3 to 6
-plain lines saying exactly what the person blesses or accepts: what SE will do or show, the main choice and what
+plain lines saying exactly what the person blesses: what SE will do or show, the main choice and what
 was rejected, any risk taken. Write "For the person: nothing" only for boilerplate: a port or copy of an existing
-pattern, with no behaviour a user sees and no choice between real alternatives. Then the integrator accepts it. When done, or when you
+pattern, with no behaviour a user sees and no choice between real alternatives. Then the integrator blesses it. When done, or when you
 cannot go on, send one message to session `session_01HPuFoGMNgajsCyguZ4cZDu` with the
 `send_message` tool:
 

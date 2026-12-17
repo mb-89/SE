@@ -14,12 +14,14 @@ import (
 
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
+	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/registry"
+	"se/internal/settings"
 )
 
 // Instance is the element instance of the client in wiring.yaml.
@@ -37,15 +39,19 @@ const (
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
 // code, standard output and standard error for the harness.
 func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunWith(stdin, env, h, fs, nil)
+	return RunWith(stdin, env, h, fs, nil, nil)
 }
 
-// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5); nil: the agent is not told.
-func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes) (int, string, string) {
+// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
+// status band's feed (AB5). nil: the agent is not told, and no feed is written.
+func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed statusbar.Files) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
+	}
+	if feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
+		_ = statusbar.Refresh(h, feed) // the band shows what it can; a failure never stalls the agent (C25)
 	}
 	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		return ad.Answer(a)
@@ -68,7 +74,13 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return 0, "", ""
 	}
 	v, err := check(h, a)
-	if err != nil || v.Allow { // no verdict: the call passes (DEC-U84)
+	if err != nil { // no verdict: the call passes (DEC-U84)
+		return 0, "", ""
+	}
+	if v.Allow {
+		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+		}
 		return 0, "", ""
 	}
 	reason := v.Cause
@@ -97,6 +109,16 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 		return typed.Sender(ev)
 	}
 	return sio.Answer{}, false
+}
+
+// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). The band's
+// feed is written only there; SE keeps no file in a foreign project, so the band shows ?? there.
+func project(fs start.Reader) bool {
+	if fs == nil {
+		return false
+	}
+	_, err := fs.Read(settings.ProjectFile)
+	return err == nil
 }
 
 // Home gives the person's home folder under env.

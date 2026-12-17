@@ -8,8 +8,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -19,10 +19,10 @@ import (
 // programs fake and the fake hub as the instance checks. No test pushes or starts a process.
 
 // repo gives a fake repository on main with one committed file, and its files.
-func repo(t *testing.T) (*git.Fake, *files.Fake) {
+func repo(t *testing.T) (*vcs.Fake, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("app.go", []byte("package app\n")); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func repo(t *testing.T) (*git.Fake, *files.Fake) {
 }
 
 // commit commits the file with the text on the branch checked out.
-func commit(t *testing.T, g *git.Fake, tree *files.Fake, path, text string) string {
+func commit(t *testing.T, g *vcs.Fake, tree *files.Fake, path, text string) string {
 	t.Helper()
 	if err := tree.Seed(path, []byte(text)); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func status(t *testing.T, h *fakehub.Hub) map[string]any {
 
 // held is a Git port whose MergeInto waits until release is closed: the merge is in progress meanwhile.
 type held struct {
-	*git.Fake
+	*vcs.Fake
 	started, release chan struct{}
 }
 
@@ -245,7 +245,7 @@ func TestChatBranchIgnored(t *testing.T) {
 
 // pushes counts the pushes of a Git port.
 type pushes struct {
-	*git.Fake
+	*vcs.Fake
 	n int
 }
 

@@ -40,11 +40,11 @@ func IOStale(x sio.IO, module, folder string) bool {
 
 // moduleHash is the hash of the files of the folder in the work tree, each by its path and bytes.
 func moduleHash(x sio.IO, folder string) (string, error) {
-	committed, err := x.Git.Files("HEAD")
+	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return "", err
 	}
-	changed, err := x.Git.Changed("HEAD")
+	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return "", err
 	}

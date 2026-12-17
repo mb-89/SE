@@ -7,20 +7,20 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 const remoteURL = "/remote"
 
 // world is a repository on dev with one commit, pushed to the bare remote origin. One fake plays every worker's
 // machine: leave makes it a machine that never held the package branch.
-func world(t *testing.T) (*git.Fake, *git.Bare, string) {
+func world(t *testing.T) (*vcs.Fake, *vcs.Bare, string) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{})
 	if err := tree.Seed("a.txt", []byte("a")); err != nil {
 		t.Fatal(err)
 	}
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("dev")
 	base, err := g.CommitAll("start", false)
 	if err != nil {
@@ -41,7 +41,7 @@ func req(pkg, worker string) ClaimRequest {
 }
 
 // leave moves the fake back to dev and drops the local package branch: another worker's machine.
-func leave(t *testing.T, g *git.Fake, branch string) {
+func leave(t *testing.T, g *vcs.Fake, branch string) {
 	t.Helper()
 	if err := g.Checkout("dev"); err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestClaimHandMade(t *testing.T) {
 	}
 }
 
-// noGit fails the test on any call of the Git port.
+// noGit fails the test on any call of the version control port.
 type noGit struct {
 	sio.VersionControl
 	t *testing.T

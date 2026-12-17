@@ -228,7 +228,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			ask = Ask{Names: append(ask.Names, a)}
 		}
 	}
-	changed, err := x.Git.Changed("HEAD")
+	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
 	}
@@ -363,7 +363,7 @@ func (o Outcome) FailedIDs() []string {
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
 func treeOf(x sio.IO, changed []string) (string, error) {
-	log, err := x.Git.Log("HEAD")
+	log, err := x.VCS.Log("HEAD")
 	if err != nil {
 		return "", err
 	}

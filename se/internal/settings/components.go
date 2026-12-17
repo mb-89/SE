@@ -193,7 +193,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 		return nil, []*msg.Refusal{{Cause: LocalFile + " cannot be read: " + err.Error(), Expectation: LocalFile +
 			" is readable", Remedy: "check the file's rights; until then every component comes from its release"}}
 	}
-	if tracked, err := x.Git.Tracked(LocalFile); err == nil && tracked {
+	if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
 		return nil, []*msg.Refusal{{Cause: "Git tracks " + LocalFile,
 			Expectation: LocalFile + " is per clone and never committed: its paths are true on one machine only",
 			Remedy:      "git rm --cached " + LocalFile + ", add it to .gitignore, and commit that"}}
@@ -272,7 +272,7 @@ type tagsOf struct {
 }
 
 func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
-	rs, err := x.Git.Remotes()
+	rs, err := x.VCS.Remotes()
 	if err != nil {
 		return nil, &msg.Refusal{Cause: "the remotes cannot be read: " + firstLine(err),
 			Expectation: "a clone with Git remotes: components are found on them", Remedy: "run setup in a Git clone"}
@@ -364,7 +364,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 			continue
 		}
 		c.v, _ = parseVersion("v" + c.item.Version)
-		deps, err := r.x.Git.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
+		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			r.refuse(s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
@@ -518,7 +518,7 @@ func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (string, sio
 	}
 	slices.SortFunc(rels, func(a, b rel) int { return slices.Compare(b.v[:], a.v[:]) })
 	for _, x := range rels {
-		b, err := r.x.Git.ShowRemote(url, x.t.Name, MarkFile)
+		b, err := r.x.VCS.ShowRemote(url, x.t.Name, MarkFile)
 		var mark struct {
 			Name string `yaml:"name"`
 		}
@@ -532,7 +532,7 @@ func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (string, sio
 func (r *resolver) remoteTags(url string) ([]sio.Tag, error) {
 	t, ok := r.tags[url]
 	if !ok {
-		t.tags, t.err = r.x.Git.RemoteTags(url)
+		t.tags, t.err = r.x.VCS.RemoteTags(url)
 		r.tags[url] = t
 	}
 	return t.tags, t.err

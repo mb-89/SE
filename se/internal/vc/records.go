@@ -35,7 +35,7 @@ type Claims interface {
 type Workspace struct {
 	Project string // the project's name: it scopes the claims, record:<project>:<id>
 	Files   sio.Files
-	Git     sio.VersionControl
+	VCS     sio.VersionControl
 	Claims  Claims // nil: no hub; the number is not claimed
 	By      string // the owner of docs/decisions/ and docs/changes/: the caller
 }
@@ -232,7 +232,7 @@ func highest(w Workspace, prefix string) (int, error) {
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return 0, refuse(dir+" cannot be listed: "+firstLine(err), "the records are files of "+dir, "check the folder")
 	}
-	if at, err := w.Git.Files("HEAD"); err == nil { // a repository with no commit has none at HEAD
+	if at, err := w.VCS.Files("HEAD"); err == nil { // a repository with no commit has none at HEAD
 		for _, p := range at {
 			if path.Dir(p) == dir {
 				names = append(names, path.Base(p))
@@ -266,11 +266,11 @@ func commitRecord(w Workspace, id string, head any, body, message string) (Recor
 			"call with the owner of "+path.Dir(p))
 	}
 	r := Recorded{ID: id, Path: p}
-	if off := onDefault(w.Git); off != nil {
+	if off := onDefault(w.VCS); off != nil {
 		r.Note = "written, not committed (" + off.Cause + "); it joins the next checkpoint"
 		return r, nil
 	}
-	r.Commit, err = w.Git.Commit(message, sio.Trailers{{Key: TrailerRecord, Value: id}}, []string{p})
+	r.Commit, err = w.VCS.Commit(message, sio.Trailers{{Key: TrailerRecord, Value: id}}, []string{p})
 	if err != nil {
 		return r, refuse(id+" is written, but its commit failed: "+firstLine(err),
 			"a record is committed at once, alone", "commit "+p+", or let the next checkpoint take it")

@@ -501,6 +501,14 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	}
 }
 
+// E-5 (TL1.2, DEC-U81): the refusal line gives the refusal's ID first.
+func TestRefusedLineWithID(t *testing.T) {
+	got := cli.RefusedLine(&msg.Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"})
+	if got != "se: refused: tool-no-go: c; expected: e; remedy: r" {
+		t.Errorf("%q; want the ID after se: refused:", got)
+	}
+}
+
 // UN1 T4 (DEC-U83): undo is plain Git. se tool undo is no command, and no help names undo or jj.
 func TestNoToolUndo(t *testing.T) {
 	reg := tools(t)

@@ -83,11 +83,11 @@ func TestEveryManifestLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the example does not load: %v", err)
 	}
-	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Guards) != 1 || len(m.Help) != 2 {
+	if len(m.Commands) != 2 || len(m.Parameters) != 2 || len(m.Sentinel) != 1 || len(m.Help) != 2 {
 		t.Errorf("the example lost entries: %+v", m)
 	}
-	if m.Guards[0].Default != "on" {
-		t.Errorf("a guard without default is %q, want on", m.Guards[0].Default)
+	if m.Sentinel[0].Level != "block" || len(m.Sentinel[0].Match) != 1 {
+		t.Errorf("the sentinel rule of the example: %+v, want level block and one pattern", m.Sentinel[0])
 	}
 }
 
@@ -133,10 +133,11 @@ func TestBrokenRuleIsRefused(t *testing.T) {
 		{"parameter default not in values", "", "parameters:\n  - {key: sample.mode, type: text, help: h, default: x, values: [warn]}\n", "values"},
 		{"parameter key a guard", "", "parameters:\n  - {key: guard.x, type: text, help: h, default: on}\n", "guard."},
 		{"parameter twice", "", "parameters:\n  - {key: a.b, type: int, help: h, default: 1}\n  - {key: a.b, type: int, help: h, default: 2}\n", "a.b"},
-		{"guard without remedy", "", "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e}\n", "remedy"},
-		{"guard with prefix", "", "guards:\n  - {name: guard.g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "guard."},
-		{"guard refuses nothing", "", "guards:\n  - {name: g, help: h, expectation: e, remedy: r}\n", "refuses"},
-		{"guard default", "", "guards:\n  - {name: g, help: h, default: warn, refuses: [rm], expectation: e, remedy: r}\n", "default"},
+		{"rule without remedy", "", "sentinel:\n  - {name: g, help: h, expectation: e}\n", "remedy"},
+		{"rule with prefix", "", "sentinel:\n  - {name: guard.g, help: h, expectation: e, remedy: r}\n", "guard."},
+		{"rule pattern without cause", "", "sentinel:\n  - {name: g, help: h, match: [{pattern: rm}], expectation: e, remedy: r}\n", "cause"},
+		{"rule level", "", "sentinel:\n  - {name: g, help: h, level: on, expectation: e, remedy: r}\n", "level"},
+		{"rule refuses", "", "sentinel:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "refuses"},
 		{"help kind", "", "help:\n  - {topic: t, kind: command, text: x}\n", "kind"},
 		{"help without text", "", "help:\n  - {topic: t, kind: term}\n", "text"},
 		{"two documents", "", "---\ntemplate: manifest/1\n", "document"},
@@ -172,7 +173,7 @@ func TestClashIsRefused(t *testing.T) {
 	}{
 		{"command", map[string]string{"a.yaml": minimal, "b.yaml": other("other", "commands:\n  - {name: sample run, purpose: p, places: {tool: t}}\n")}, "sample run"},
 		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n")}, "k.x"},
-		{"guard", map[string]string{"a.yaml": minimal + "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n", "b.yaml": other("other", "guards:\n  - {name: g, help: h, refuses: [rm], expectation: e, remedy: r}\n")}, "guard.g"},
+		{"sentinel rule", map[string]string{"a.yaml": minimal + "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n", "b.yaml": other("other", "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n")}, "guard.g"},
 		{"element", map[string]string{"a.yaml": minimal, "b.yaml": other("sample", "")}, "sample"},
 		{"see", map[string]string{"a.yaml": minimal + "help:\n  - {topic: t, kind: term, text: x, see: [sample walk]}\n"}, "sample walk"},
 		{"broken file", map[string]string{"a.yaml": minimal, "b.yaml": "template: manifest/1\nowner: x\n"}, "b.yaml"},
@@ -228,9 +229,9 @@ func TestItemCarriesTheManifest(t *testing.T) {
 	if first["name"] != "sample run" || len(places) != 3 || first["request"] != "sample/run" {
 		t.Errorf("first command %v", first)
 	}
-	guards, _ := it.Fields["guards"].([]any)
-	if g, _ := guards[0].(map[string]any); len(guards) != 1 || g["default"] != "on" {
-		t.Errorf("guards %v", guards)
+	rules, _ := it.Fields["sentinel"].([]any)
+	if r, _ := rules[0].(map[string]any); len(rules) != 1 || r["level"] != "block" {
+		t.Errorf("sentinel %v", rules)
 	}
 	help, _ := it.Fields["help"].([]any)
 	var got []string

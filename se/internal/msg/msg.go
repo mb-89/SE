@@ -266,6 +266,9 @@ func fillRequired(v reflect.Value) {
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
 	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
+	if r.ID != "" {
+		s = "refused: " + r.ID + ": " + strings.TrimPrefix(s, "refused: ")
+	}
 	if r.Link != "" {
 		s += " See " + r.Link + "."
 	}

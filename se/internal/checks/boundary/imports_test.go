@@ -197,13 +197,13 @@ func TestBrokenFileIsAnError(t *testing.T) {
 // I-5, B5: each door folder leads to outside things of ports.yaml, and each outside thing has its door or the
 // reason it has none.
 func TestEachDoorHasAnOutsideThing(t *testing.T) {
-	ports := "outside:\n  clock: {what: c}\n  git: {what: g}\n"
+	ports := "outside:\n  clock: {what: c}\n  vcs: {what: g}\n"
 	good := map[string]string{
 		"internal/hub/contracts/ports.yaml": ports,
 		"internal/io/clock/c.go":            "package clock\n",
-		"internal/io/git/g.go":              "package git\n",
+		"internal/io/vcs/g.go":              "package vcs\n",
 	}
-	table := map[string][]string{"clock": {"clock"}, "git": {"git"}}
+	table := map[string][]string{"clock": {"clock"}, "vcs": {"vcs"}}
 	fs, err := doors(tree(good), table, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -216,9 +216,9 @@ func TestEachDoorHasAnOutsideThing(t *testing.T) {
 		want   string
 	}{
 		"door with no row":        {map[string]string{"internal/io/watch/w.go": "package watch\n"}, table, nil, "internal/io/watch"},
-		"row with no door":        {nil, map[string][]string{"clock": {"clock"}, "git": {"git"}, "gone": {"git"}}, nil, "gone"},
-		"thing not in ports.yaml": {nil, map[string][]string{"clock": {"clock", "moon"}, "git": {"git"}}, nil, "moon"},
-		"thing with no door":      {nil, map[string][]string{"clock": {"clock"}, "git": {"clock"}}, nil, "git has no door"},
+		"row with no door":        {nil, map[string][]string{"clock": {"clock"}, "vcs": {"vcs"}, "gone": {"vcs"}}, nil, "gone"},
+		"thing not in ports.yaml": {nil, map[string][]string{"clock": {"clock", "moon"}, "vcs": {"vcs"}}, nil, "moon"},
+		"thing with no door":      {nil, map[string][]string{"clock": {"clock"}, "vcs": {"clock"}}, nil, "vcs has no door"},
 		"no door, but no ports":   {nil, table, map[string]string{"moon": "why"}, "moon"},
 	} {
 		files := map[string]string{}

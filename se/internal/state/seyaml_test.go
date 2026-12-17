@@ -7,7 +7,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	st "se/internal/settings"
 )
 
@@ -73,7 +73,7 @@ func TestSetWritesSeYaml(t *testing.T) {
 // T5 (ST1.5): se new makes se.yaml and no se.toml.
 func TestNewWritesSeYaml(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Default()})
-	x := sio.IO{Files: fs, Git: git.NewFake(fs)}
+	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs)}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}

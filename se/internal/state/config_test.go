@@ -11,18 +11,18 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // schema is the key schema of the tests.
 var schema = Schema{"rule.doc-003.on": true, "rule.tst-002.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.yaml at HEAD sets rule.doc-003.on, on the branch.
-func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
+func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	if err := tree.Seed("se.yaml", []byte("rule.doc-003.on: false\n")); err != nil {
 		t.Fatal(err)
@@ -35,7 +35,7 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *git.Fake) {
 			t.Fatal(err)
 		}
 	}
-	return sio.IO{Files: tree, Git: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
+	return sio.IO{Files: tree, VCS: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
 // C04 use 6, C37 use 6 (CR-5 D1): a project set on an se.yaml changed by hand keeps the hand edit (it applies at
@@ -76,7 +76,7 @@ func TestSetProjectOnDefaultBranch(t *testing.T) {
 // Finding 10 of the wave 1 review (C13): in a foreign project `se config set` refuses and writes nothing.
 func TestSetInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	x := sio.IO{Files: tree, Git: git.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}}
 	a := config(x, schema, "c1", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "foreign project") {
@@ -133,7 +133,7 @@ func TestStartInAForeignProject(t *testing.T) {
 		t.Fatal("an op log in a foreign project")
 	}
 	// With no repository the guard does not fire either; se new <name> makes a project in a new folder.
-	x.Git = git.NewFake(tree)
+	x.VCS = vcs.NewFake(tree)
 	want = Identity + "\nmode: foreign: not a Git repository; SE writes nothing of its own here\nnext: se new <name> (starts an SE project in a new folder)"
 	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); a.Result != want {
 		t.Fatalf("no repository: %+v", a)

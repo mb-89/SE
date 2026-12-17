@@ -222,3 +222,20 @@ the critical finding; the identity and restate tests now expect a silent pass wi
 - **Lost:** 20 min (a stray `cat` that blocked a command, a garbled scan-list edit, a too broad R-1 check, and the
   base's AT1.5: its move of the detached start replaced mine, and its boundary check moved the door and the
   forwarder's post under `se/internal/io/`).
+
+## Port to night
+
+- Merged AB5's port (0c8a6c3: night 5c16dd3 plus AB5) into this branch, so this branch holds night, AB5 and AB1.5.
+- `bridgehead.RunWith`: night's PS3.1 warn branch (a verdict that allows with a guard and cause gives its reason as
+  context) is kept. This package's rule stays: no verdict, the call passes with no text (DEC-U84). Night's
+  `TestAWarningReachesTheAgent` moved into `bridgehead`; the critical-finding tests stay deleted, as before.
+- AB5's status band feed now runs in the daemon: `bridgehead.Place` has `Feed`, `se/cmd/se/door.go` sets it to the
+  workspace's files port, and the route passes it to `RunWith`. AB5's `band_test.go` moved to `bridgehead`.
+  `se-hook` stays the forwarder of this package; AB5's change to it is gone with the in-process client.
+- `plugin.HooksFile` keeps this package's checked entries and adds AB5's `modules: ["./register.tsx"]`. The plugin
+  tests call `generate(t, …)`, since `Generate` now also gives an error.
+- Night renamed the git door to `io/vcs` (IO1.1): `door.go` follows; the boundary table keeps night's rows plus
+  `localdoor`.
+- `se/se`, a 42 MB build of the `se` program, was committed by mistake in this package. It is untracked, and
+  `.gitignore` names `/se/se` and `/se/se.exe`.
+- No design choice was needed.

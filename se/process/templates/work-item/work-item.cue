@@ -98,7 +98,7 @@ package templates
 	outline: string & =~"^For the person(\n|$)" & =~"(^|\n)Time$"
 	// One part per "### " heading.
 	sections: {
-		// The executive summary the person accepts.
+		// The executive summary the person blesses.
 		"For the person"!: #Part & {lead: !=""}
 		// The session's minutes: work, overhead and lost (DEC-U71).
 		Time!: #Part & {lead: =~"\\*\\*Work:\\*\\*" & =~"\\*\\*Overhead:\\*\\*" & =~"\\*\\*Lost:\\*\\*"}

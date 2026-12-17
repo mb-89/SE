@@ -17,9 +17,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -32,7 +32,7 @@ import (
 type world struct {
 	t     *testing.T
 	tree  *files.Fake
-	git   *git.Fake
+	git   *vcs.Fake
 	store *statedir.Fake
 	port  sio.HubPort
 	bus   *hub.Bus // IT1.2: a reader of items/changed opens its port here
@@ -51,7 +51,7 @@ func newWorld(t *testing.T) *world {
 func newWorldWith(t *testing.T, owners files.Owners) *world {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: owners, Repo: "/r"})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: 5 * time.Second})

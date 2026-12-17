@@ -158,7 +158,7 @@ test('T4 a waiting item shows exactly its summary, the link and two buttons', as
   await openItem(page, 7);
   const s7 = await page.textContent('[data-item="7"] .summary');
   assert(s7.includes('Built the thing') && !s7.includes('one thing') && !s7.includes('Long output'), 'output summary only');
-  assert((await page.textContent('[data-item="7"] button[data-act="bless"]')).includes('Accept'), 'output says Accept');
+  assert((await page.textContent('[data-item="7"] button[data-act="bless"]')).includes('Bless'), 'output says Bless');
   await openItem(page, 13);
   assert((await page.textContent('[data-item="13"] .summary')).includes('No summary'), 'no summary said');
   eq(JSON.stringify(await page.$$eval('[data-item="13"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["send-back","park","comment"]', 'no bless: send back, park and comment');
@@ -188,10 +188,10 @@ test('T5 bless writes one comment with hash, then the labels; text required', as
   const writes = fake.log.filter((r) => r.method !== 'GET').map((r) => r.method + ' ' + r.path.replace(/.*\/issues\/4/, ''));
   eq(writes[0], 'POST /comments', 'comment first');
   await until(async () => (await items(page, 'buffer')).includes(4), 5000, 'item moves to buffer');
-  // Output accept.
+  // Output bless.
   await openItem(page, 7);
   await page.click('[data-item="7"] button[data-act="bless"]');
-  await until(() => fake.issues.get(7).labels.includes('se:accepted'), 5000, 'accepted');
+  await until(() => fake.issues.get(7).labels.includes('se:output-blessed'), 5000, 'output blessed');
   const j7 = JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]);
   eq(j7.tab, 'output', 'output tab'); eq(j7.act, 'bless', 'plain bless');
   await until(async () => !(await page.$('[data-item="7"]')), 5000, 'accepted item gone');
@@ -400,7 +400,7 @@ test('T17 help has chapters the person can pick', async (b, fake) => {
     token: ['Fine-grained', 'All repositories', 'Only select repositories', 'Issues', 'Read and write', 'Issue fields', 'Issue types', 'not needed'],
     browser: ['normal browser', 'file preview', 'network'],
     pages: ['GitHub Pages', 'Settings', 'Pages', 'branch', 'folder', 'https', 'holds no data'],
-    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'comment bubble', 'Comment', 'also when the row is folded', 'Send back', 'Plan', 'Design outputs: accept the result', 'next', 'Park', 'Parked', 'Blocked', 'Problems', 'folded', 'never shows', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
+    queues: ['Waiting for you', 'Being worked on', 'Buffer', 'comment bubble', 'Comment', 'also when the row is folded', 'Send back', 'Plan', 'Design outputs: bless the result', 'next', 'Park', 'Parked', 'Blocked', 'Problems', 'folded', 'never shows', 'Reply to your note', 'BUF03', 'DEP31', 'Versions'],
     problems: ['No connection', 'paused', 'refused', 'Problems', 'No SE packages', 'has no answer comment', 'two state labels', 'has no estimate_min'],
     repos: ['one per line', 'All repositories', 'ETag', 'other repositories still work'],
     agents: ['for agents, not for you', 'se:package', 'se:wait-output', 'body_sha256', 'blocked_by'],
@@ -511,10 +511,10 @@ test('T22 the agent block: inline, generic, complete, and the same text as the h
   assert(m, 'block found');
   const t = m[1];
   assert(t.startsWith('# ') && /\n> /.test(t), 'llms.txt shape: H1, then a quote');
-  for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:accepted',
+  for (const w of ['se:package', 'se:iter-', 'se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back', 'se:output-blessed',
     'blocked_by', '## For the person', '## Design output', '### For the person', '<!-- se:answer', '"v":1', 'body_sha256', 'bless-with-changes', 'send-back',
     'never writes an answer comment', 'If-None-Match', 'BLUF', 'progressive disclosure', '<details><summary>', 'estimate_min', 'Reply to', 'never an `se:answer` comment', '## Versions', 'Changed after send-back', 'Design implemented', 'Initial version', 'Example: a design input', 'Example: a design output',
-    'se:parked', 'tools/cockpit/check.cjs', 'Accepted by the integrator (DEC-U76): ', '.se/calibration.yaml', 'Do not open']) assert(t.includes(w), 'names ' + w);
+    'se:parked', 'tools/cockpit/check.cjs', 'Blessed by the integrator (DEC-U76): ', '.se/calibration.yaml', 'Do not open']) assert(t.includes(w), 'names ' + w);
   for (const bad of ['mb-89', 'quackitect', 'obs-html']) assert(!t.includes(bad), 'generic: no ' + bad);
   seedStates(fake);
   const { page } = await open(b, fake);
@@ -571,12 +571,12 @@ test('T24 an answer moves the item at once, before any poll; a failed write puts
   assert(!(await page.$('#problems [data-problem-item="4"]')), 'not a problem while the write runs');
   await until(() => fake.issues.get(4).labels.includes('se:input-blessed'), 10000, 'write done');
   fake.delayMs = 0;
-  // Accept an output: it leaves at once (done is not shown).
+  // Bless an output: it leaves at once (done is not shown).
   await openItem(page, 7);
   fake.delayMs = 800;
   await page.click('[data-item="7"] button[data-act="bless"]');
   await until(async () => !(await page.$('[data-item="7"]')), 700, 'accepted item gone at once');
-  await until(() => fake.issues.get(7).labels.includes('se:accepted'), 10000, 'accept written');
+  await until(() => fake.issues.get(7).labels.includes('se:output-blessed'), 10000, 'output bless written');
   fake.delayMs = 0;
   eq(await polls(page), p0, 'no poll was needed');
   // A failed write: the item comes back to the waiting queue, with the error.
@@ -686,7 +686,7 @@ test('T28 one bless button: text in the box makes it a bless with changes', asyn
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
   await openItem(page, 7);
-  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back","Park","Comment"]', 'output: Accept, Send back, Park and Comment');
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Bless","Send back","Park","Comment"]', 'output: Bless, Send back, Park and Comment');
   await page.click('[data-item="7"] button[data-act="bless"]');
   await until(() => fake.issues.get(7).comments.length === 1, 5000, 'accepted');
   eq(JSON.parse(/se:answer (\{.*\}) -->/.exec(fake.issues.get(7).comments[0].body)[1]).act, 'bless', 'empty box: plain bless');
@@ -709,10 +709,10 @@ test('T29 design outputs are apart from design inputs: their own part, the desig
   eq(JSON.stringify(await part('input')), '[4]', 'design inputs part');
   eq(JSON.stringify(await part('output')), '[7]', 'built part');
   assert((await page.textContent('[data-queue="waiting"] [data-part="input"] .part-head')).includes('Design inputs: bless the plan'), 'input heading');
-  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Design outputs: accept the result'), 'output heading');
+  assert((await page.textContent('[data-queue="waiting"] [data-part="output"] .part-head')).includes('Design outputs: bless the result'), 'output heading');
   eq((await page.textContent('[data-item="7"] .tag')).trim(), '', 'no state word under its part heading');
   await openItem(page, 7);
-  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Design output: accept the result'), 'panel says design output');
+  assert((await page.textContent('[data-item="7"] .panel .meta')).includes('Design output: bless the result'), 'panel says design output');
   eq(await page.$eval('[data-item="7"] .ticket', (t) => t.firstElementChild.dataset.section), 'Design output', 'design output first');
   eq(await page.$eval('[data-item="7"] details.fold[data-section="Design input"] > summary', (x) => x.textContent), 'Design input (blessed before)', 'blessed input folded below');
   // One part empty: it hides; the other stays.
@@ -1150,11 +1150,11 @@ test('T54 the design output: only the heading "## Design output" is read, and th
   assert((await page.textContent('[data-item="1"] .panel')).includes('No summary: this design output'), 'old heading not read: ' + (await page.textContent('[data-item="1"] .panel')).slice(0, 120));
   await openItem(page, 2);
   const panel = await page.textContent('[data-item="2"] .panel');
-  assert(panel.includes('Read the full design output') && panel.includes('Design output: accept the result'), 'says design output');
+  assert(panel.includes('Read the full design output') && panel.includes('Design output: bless the result'), 'says design output');
   await page.click('[data-item="2"] button[data-act="bless"]');
   await until(() => fake.issues.get(2).comments.length === 1, 3000, 'accepted');
   const c = fake.issues.get(2).comments[0].body;
-  assert(c.includes('**Accepted** (design output)') && c.includes('"tab":"output"'), 'comment says design output; the tab field stays: ' + c);
+  assert(c.includes('**Blessed** (design output)') && c.includes('"tab":"output"'), 'comment says design output; the tab field stays: ' + c);
 });
 
 test('T44 park: a waiting item goes to Parked by a label, and back; no comment; the agents see no change', async (b, fake) => {
@@ -1457,7 +1457,7 @@ test('T57 every row under "Waiting for you" shows Bless, Send back, Park and Com
   await until(async () => (await items(page, 'waiting')).length === 3, 5000, 'three waiting rows');
   eq(await page.$eval('[data-item="4"]', (d) => d.open), false, 'the row is folded');
   eq(JSON.stringify(await rowActs(page, 4)), '["bless","send-back","park","comment"]', 'four buttons on the folded input row');
-  eq(JSON.stringify(await page.$$eval('[data-item="7"] > summary button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Accept","Send back","Park","Comment"]', 'output row says Accept');
+  eq(JSON.stringify(await page.$$eval('[data-item="7"] > summary button[data-act]', (bs) => bs.map((x) => x.textContent.trim()))), '["Bless","Send back","Park","Comment"]', 'output row says Bless');
   eq(JSON.stringify(await rowActs(page, 14)), '["bless","send-back","unpark","comment"]', 'a parked row has Unpark');
   for (const n of [1, 3, 5, 6, 8]) eq(JSON.stringify(await rowActs(page, n)), '[]', 'no buttons on row ' + n + ' outside "Waiting for you"');
   // The fold keeps the disclosure pattern: a button with aria-expanded and aria-controls.
@@ -1593,7 +1593,7 @@ test('T62 every heading of the queues folds and opens on a click: Parked, Design
   fake.add({ number: 9, title: 'Parked one', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
   const { page } = await open(b, fake);
   await ready(page);
-  const heads = [['waiting', 'input', 'Design inputs: bless the plan', 4], ['waiting', 'output', 'Design outputs: accept the result', 7], ['waiting', 'parked', 'Parked', 9], ['buffer', 'ready', 'Ready to design', 1]];
+  const heads = [['waiting', 'input', 'Design inputs: bless the plan', 4], ['waiting', 'output', 'Design outputs: bless the result', 7], ['waiting', 'parked', 'Parked', 9], ['buffer', 'ready', 'Ready to design', 1]];
   for (const [q, pt, name, n] of heads) {
     const g = '[data-queue="' + q + '"] details.part[data-part="' + pt + '"]';
     assert(await page.$(g), name + ' is a fold group');
@@ -1640,6 +1640,99 @@ test('T63 no "SE cockpit" status bar: one status light per repository and chapte
   const one = await open(b, fake);
   await ready(one.page);
   assert((await one.page.textContent('header .conn')).includes('acme/proj · iteration'), 'the light names repository and chapter');
+});
+
+// A JSON file for check.cjs, in a fresh temporary folder.
+let putDir = null;
+function putFile(name, v) {
+  if (!putDir) putDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'se-check-'));
+  const f = path.join(putDir, name); fs.writeFileSync(f, JSON.stringify(v)); return f;
+}
+const OLD_INTEGRATOR = 'Accepted by the integrator (DEC-U76): went to plan, no deviation.';
+const NEW_INTEGRATOR = 'Blessed by the integrator (DEC-U76): went to plan, no deviation.';
+// The words of the page: every element's text, scripts and styles left out, with closed dialogs and folds included.
+const pageWords = (page) => page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('script, style').forEach((x) => x.remove()); return c.textContent; });
+
+test('T64 no "accept" in the cockpit\'s words: page, help, agent help, the comments it writes and check.cjs (CP1.7)', async (b, fake) => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  // The source: only the HTTP header name and the two old names that the readers know.
+  const rest = html.replace(/'Accept':/g, '').replace(/se:accepted/g, '').replace(/Accepted by the integrator \(DEC-U76\)/g, '');
+  const hits = rest.split('\n').map((l, n) => [n + 1, l]).filter(([, l]) => /accept/i.test(l)).map(([n, l]) => n + ': ' + l.trim().slice(0, 80));
+  eq(JSON.stringify(hits), '[]', 'no other "accept" in cockpit.html');
+  // The agent help names the old label only to say it means the same.
+  const llms = /<script type="text\/llms.txt" id="for-agents">\n([\s\S]*?)<\/script>/.exec(html)[1];
+  eq(JSON.stringify(llms.split('\n').filter((l) => /accept/i.test(l.replace(/se:accepted/g, '').replace(/Accepted by the integrator \(DEC-U76\)/g, '')))), '[]', 'agent help: no "accept" but the old names');
+  assert(!/accept/i.test(fs.readFileSync(CHECK, 'utf8').replace(/se:accepted/g, '').replace(/Accepted by the integrator \(DEC-U76\)/g, '')), 'check.cjs: no "accept" but the old names');
+  // The page as shown: queues, an open output, the plan and the help.
+  seedStates(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 7);
+  await page.click('#tabs [data-tab="plan"]');
+  await page.click('#tabs [data-tab="queues"]');
+  const words = await pageWords(page);
+  assert(words.includes('Design outputs: bless the result'), 'the output heading is there');
+  // The agent help, shown in the help, names the old label only to say it means the same.
+  const m = /.{0,40}accept.{0,40}/i.exec(words.replace(/se:accepted/g, ''));
+  eq(m && m[0], null, 'no "accept" on the page');
+  // The answer comments it writes.
+  await page.click('[data-item="7"] button[data-act="bless"]');
+  await until(() => fake.issues.get(7).comments.length === 1, 5000, 'output blessed');
+  await openItem(page, 4);
+  await comment(page, 4, 'Use the short name.');
+  await page.click('[data-item="4"] button[data-act="bless"]');
+  await until(() => fake.issues.get(4).comments.length === 1, 5000, 'input blessed');
+  for (const n of [7, 4]) assert(!/accept/i.test(fake.issues.get(n).comments[0].body), '#' + n + ' comment: ' + fake.issues.get(n).comments[0].body);
+  assert(fake.issues.get(7).comments[0].body.includes('**Blessed** (design output)'), 'output comment says Blessed');
+  // A refused check says nothing of "accept".
+  const r = runCheck([putFile('nob.json', { number: 9, title: 'AA9 X', state: 'open', labels: [{ name: 'se:package' }, { name: 'se:output-blessed' }], body: NO_EST(OUTPUT_BODY) }), putFile('noc.json', [])]);
+  eq(r.status, 1, 'refused');
+  assert(!/accept/i.test(r.stdout), 'check.cjs lines: ' + r.stdout);
+});
+
+test('T65 the old label se:accepted and the new se:output-blessed show the same; both is one state (CP1.7)', async (b, fake) => {
+  const person = [{ body: answer('output', 'bless', OUT_EST(20)) }];
+  const by = (t) => [{ body: t, user: { login: 'se-bot', type: 'User' } }];
+  const cases = [
+    [1, ['se:accepted'], person], [2, ['se:output-blessed'], person], [3, ['se:accepted', 'se:output-blessed'], person],
+    [4, ['se:accepted'], by(OLD_INTEGRATOR)], [5, ['se:output-blessed'], by(NEW_INTEGRATOR)], [6, ['se:output-blessed'], by(OLD_INTEGRATOR)],
+    [7, ['se:accepted'], by(NEW_INTEGRATOR)],
+  ];
+  for (const [n, ls, cs] of cases) fake.add({ number: n, title: 'AA' + n + ' Done', labels: ['se:package', 'se:iter-2'].concat(ls), body: OUT_EST(20), comments: cs });
+  fake.add({ number: 8, title: 'AA8 Ready', labels: ['se:package', 'se:iter-2'] });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  await until(async () => (await polls(page)) >= 2, 5000, 'polls');
+  for (const [n] of cases) eq(await page.$('[data-item="' + n + '"]'), null, '#' + n + ' is done: not shown');
+  eq(JSON.stringify(await items(page, 'buffer')), '[8]', 'only the open work');
+  eq((await page.textContent('#problems')).trim(), '', 'no problem');
+  await page.click('#tabs [data-tab="plan"]');
+  eq(JSON.stringify(await planRows(page)), '[8]', 'the plan shows no done item');
+  // check.cjs: the same verdict for each.
+  for (const [n, ls, cs] of cases) {
+    const r = runCheck([putFile('i' + n + '.json', { number: n, title: 'AA' + n, state: 'open', labels: ['se:package'].concat(ls).map((name) => ({ name })), body: OUT_EST(20) }), putFile('c' + n + '.json', cs)]);
+    eq(r.status, 0, '#' + n + ' ' + ls.join('+') + ' passes: ' + r.stdout);
+  }
+  // The old and the new name ask for the same record: an input bless does not fit either.
+  for (const l of ['se:accepted', 'se:output-blessed']) {
+    const r = runCheck([putFile('w.json', { number: 9, title: 'AA9', state: 'open', labels: [{ name: 'se:package' }, { name: l }], body: OUT_EST(20) }), putFile('wc.json', [{ body: answer('input', 'bless', OUT_EST(20)) }])]);
+    eq(r.status, 1, l + ' with an input bless: refused');
+    assert(r.stdout.includes('state se:output-blessed does not fit'), l + ' is named by its new name: ' + r.stdout);
+  }
+  assert(/se:output-blessed/.test(fs.readFileSync(CHECK, 'utf8').split('\n').slice(0, 10).join('\n')), 'the usage of check.cjs names the new label');
+});
+
+test('T66 the rules say bless: DEC-U89 and the agent help (CP1.7)', async () => {
+  const root = path.resolve(__dirname, '..', '..', '..');
+  const rec = fs.readFileSync(path.join(root, 'ch5', 'i2', 'records.md'), 'utf8');
+  const m = /\n### DEC-U89 [^\n]*\n([\s\S]*?)(?=\n### |$)/.exec(rec);
+  assert(m, 'DEC-U89 is in the records');
+  assert(/blesses an output/.test(m[1]) && m[1].includes('DEC-U76'), 'DEC-U89: the integrator blesses an output (DEC-U76)');
+  assert(m[1].includes('se:output-blessed') && m[1].includes('Blessed by the integrator (DEC-U76): '), 'DEC-U89 names the label and the comment start');
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const llms = /<script type="text\/llms.txt" id="for-agents">\n([\s\S]*?)<\/script>/.exec(html)[1];
+  assert(llms.includes('se:output-blessed') && llms.includes('Blessed by the integrator (DEC-U76): '), 'the agent help names the new label and start');
+  assert(!/accept/i.test(fs.readFileSync(path.join(root, 'ch7', 'i2', 'night1', 'brief.md'), 'utf8')), 'the worker brief says bless');
 });
 
 (async () => {

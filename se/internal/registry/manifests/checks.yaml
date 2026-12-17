@@ -65,12 +65,19 @@ parameters:
     default: critical
     values: ["off", info, warn, error, critical]
     help: the level of the finding that Vale, the prose checker, does not run
-guards:
+sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
-    refuses: [push]
     expectation: each requirement has an example before a push
-    remedy: add the example, or switch the guard off with se cfg set guard.no-example off --project --why
+    remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
+  - name: tests.direct
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
+    match:
+      - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
+      - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
+      - {pattern: npx jest, cause: "npx jest by hand, a test run outside SE's test tool"}
+    expectation: tests run through se test, which runs only the tests the change touches
+    remedy: se test
 help:
   - topic: finding
     kind: term
@@ -90,7 +97,7 @@ help:
     see: [release]
   - topic: boundary.git
     kind: rule
-    text: Only the Git port se/internal/io/git and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
     see: [release]
   - topic: prose.sentence
     kind: rule
