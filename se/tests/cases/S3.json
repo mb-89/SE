@@ -108,8 +108,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -176,8 +176,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -423,8 +423,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {
@@ -450,7 +450,7 @@
   "want": {
    "exit": 0,
    "files": {
-    ".se/corrections.toml": "Never commit generated files"
+    ".se/corrections.yaml": "Never commit generated files"
    },
    "branch_log": {
     "work": [
@@ -464,7 +464,7 @@
    ],
    "commit_files": {
     "work": [
-     ".se/corrections.toml",
+     ".se/corrections.yaml",
      "a.md"
     ]
    }
@@ -504,8 +504,8 @@
    },
    {
     "file": {
-     "path": "process/model.toml",
-     "text": "format = \"process/1\"\n\n[[step]]\nid = \"a\"\nname = \"Step a\"\ninputs = []\nowns = [\"a.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n\n[[step]]\nid = \"b\"\nname = \"Step b\"\ninputs = [\"a\"]\nowns = [\"b.md\"]\ngate = false\nrepeatable = false\nrenamed_from = []\n"
+     "path": "process/steps.cue",
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tb: #Step & {name: \"Step b\", inputs: [\"a\"], owns: [\"b.md\"]}\n}\n"
     }
    },
    {

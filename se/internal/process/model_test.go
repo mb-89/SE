@@ -254,3 +254,71 @@ func TestInstalledProcess(t *testing.T) {
 		t.Errorf("installed uses = %v", ids)
 	}
 }
+
+// modeled is a step with a step model (PS1.3 C3), and a step without one.
+const modeled = `package model
+
+uses: {
+	"4.0": #Step & {name: "Kickoff"}
+	"4.1": #Step & {
+		name: "Function structure"
+		inputs: ["4.0", "ch3/x/"]
+		model: {
+			suppliers: ["Chapter 3: requirements"]
+			inputs: ["F requirements"]
+			process: ["1. Black box.", "2. Open the box."]
+			outputs: ["Function structure"]
+			customers: ["4.3 Option search"]
+			enablers: ["Method card: Function structure"]
+			why: ["Only the typed flows give the interfaces."]
+			skip: ["Skip 4.1 when the system is one element."]
+		}
+	}
+}
+`
+
+// M-10 (PS1.3 C3): a step model without a row is refused at the use's place.
+func TestStepModelRowMissing(t *testing.T) {
+	src := strings.Replace(modeled, `customers: ["4.3 Option search"]`, "", 1)
+	_, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(src)}})
+	if len(fs) != 1 {
+		t.Fatalf("findings = %d, want 1: %v", len(fs), fs)
+	}
+	if fs[0].Path != "ch4.cue" || fs[0].Line != 5 || !strings.Contains(fs[0].Cause, "customers") {
+		t.Fatalf("finding = %s:%d %q, want ch4.cue:5 naming customers", fs[0].Path, fs[0].Line, fs[0].Cause)
+	}
+}
+
+// M-11 (PS1.3 C9): an input that names no use is refused at the use's place; a path passes.
+func TestUnknownInputRefused(t *testing.T) {
+	src := strings.Replace(modeled, `inputs: ["4.0", "ch3/x/"]`, `inputs: ["4.9", "ch3/x/"]`, 1)
+	m, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(src)}})
+	if len(fs) != 1 || fs[0].Line != 5 || fs[0].Cause != "4.1 takes 4.9, which is no step of the process" {
+		t.Fatalf("findings = %v, want one at line 5 naming 4.9", fs)
+	}
+	if len(m.Uses()) != 1 {
+		t.Fatalf("uses = %d, want 1", len(m.Uses()))
+	}
+	if _, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(modeled)}}); len(fs) != 0 {
+		t.Fatalf("a known input and a path gave findings: %v", fs)
+	}
+}
+
+// M-12 (PS1.3 C12): a use's step model is decoded; a use without one has none.
+func TestStepModelDecoded(t *testing.T) {
+	m, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(modeled)}})
+	if len(fs) != 0 {
+		t.Fatalf("findings: %v", fs)
+	}
+	us := m.Uses()
+	if len(us) != 2 || us[0].Model != nil {
+		t.Fatalf("uses = %d, kickoff model = %v; want 2 and nil", len(us), us)
+	}
+	want := &StepModel{Suppliers: []string{"Chapter 3: requirements"}, Inputs: []string{"F requirements"},
+		Process: []string{"1. Black box.", "2. Open the box."}, Outputs: []string{"Function structure"},
+		Customers: []string{"4.3 Option search"}, Enablers: []string{"Method card: Function structure"},
+		Why: []string{"Only the typed flows give the interfaces."}, Skip: []string{"Skip 4.1 when the system is one element."}}
+	if !reflect.DeepEqual(us[1].Model, want) {
+		t.Fatalf("model = %+v, want %+v", us[1].Model, want)
+	}
+}

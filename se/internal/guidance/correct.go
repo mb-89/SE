@@ -1,9 +1,12 @@
 package guidance
 
 import (
+	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -12,14 +15,14 @@ import (
 )
 
 const (
-	correctionsPath   = ".se/corrections.toml"
+	correctionsPath   = ".se/corrections.yaml"
 	correctionsFormat = "corrections/1"
 )
 
 // correction is one kept correction (C08): its id, the person's words and the check it became ("" for none yet).
 type correction struct{ id, words, check string }
 
-// Correct is `se correct "<words>"` (C08): it keeps the person's correction in .se/corrections.toml. The same
+// Correct is `se correct "<words>"` (C08): it keeps the person's correction in .se/corrections.yaml. The same
 // correction a second time is the DEC4 tripwire: it is not kept again, and the answer says so. Only in an SE
 // project (C13). The check a correction becomes is derived from the words (a model's work): SE proposes none.
 func Correct(x sio.IO, args []string) cli.Answer {
@@ -47,10 +50,7 @@ func Correct(x sio.IO, args []string) cli.Answer {
 		}
 		id := fmt.Sprintf("c-%03d", top+1)
 		a = cli.Result("kept as " + id + "; proposed check: none (derive one from the words)")
-		if old == nil {
-			old = []byte("format = " + strconv.Quote(correctionsFormat) + "\n")
-		}
-		return fmt.Appendf(old, "\n[[correction]]\nid = %q\nwords = %q\n", id, words), nil
+		return appendCorrection(old, id, words)
 	})
 	if cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(cause, remedy)
@@ -75,45 +75,66 @@ func same(a, b string) bool {
 	return strings.EqualFold(norm(a), norm(b))
 }
 
-// corrections reads .se/corrections.toml (corrections/1): a format line, then one [[correction]] table each, with
-// one `key = "value"` line per field. Other keys are kept in the file and not read here.
+// kept is one correction as the file keeps it: other keys of an entry are allowed and kept (C08).
+type kept struct {
+	ID    string         `yaml:"id"`
+	Words string         `yaml:"words"`
+	Check string         `yaml:"check"`
+	Rest  map[string]any `yaml:",inline"`
+}
+
+// corrections reads .se/corrections.yaml (corrections/1, ST1.9): `format`, then `correction:`, a list of entries.
+// No file: no corrections.
 func corrections(b []byte) ([]correction, error) {
-	var out []correction
-	format := ""
-	for i, l := range strings.Split(string(b), "\n") {
-		l = strings.TrimSpace(l)
-		if l == "" || strings.HasPrefix(l, "#") {
-			continue
-		}
-		if l == "[[correction]]" {
-			out = append(out, correction{})
-			continue
-		}
-		k, v, _ := strings.Cut(l, "=")
-		k = strings.TrimSpace(k)
-		var field *string
-		switch {
-		case len(out) == 0 && k == "format":
-			field = &format
-		case len(out) == 0:
-		case k == "id":
-			field = &out[len(out)-1].id
-		case k == "words":
-			field = &out[len(out)-1].words
-		case k == "check":
-			field = &out[len(out)-1].check
-		}
-		if field == nil {
-			continue
-		}
-		v, err := strconv.Unquote(strings.TrimSpace(v))
-		if err != nil {
-			return nil, api.Unreadable{Path: correctionsPath, Format: correctionsFormat, Cause: fmt.Sprintf("line %d: %q", i+1, l)}
-		}
-		*field = v
-	}
 	if b == nil {
 		return nil, nil
 	}
-	return out, api.Format(correctionsPath, format, correctionsFormat)
+	var file struct {
+		Format     string `yaml:"format"`
+		Correction []kept `yaml:"correction"`
+	}
+	if err := api.YAML(correctionsPath, correctionsFormat, b, &file); err != nil {
+		return nil, err
+	}
+	out := []correction{}
+	for _, e := range file.Correction {
+		out = append(out, correction{e.ID, e.Words, e.Check})
+	}
+	return out, nil
+}
+
+// appendCorrection adds the entry {id, words} at the end of the list `correction:` in the YAML tree of the file, so
+// the person's comments and keys stay (ST1.9 D4). No file: a new one with its format line.
+func appendCorrection(old []byte, id, words string) ([]byte, error) {
+	if old == nil {
+		old = []byte("format: " + correctionsFormat + "\n")
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(old, &doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, api.Unreadable{Path: correctionsPath, Format: correctionsFormat, Cause: "not a YAML map"}
+	}
+	top := doc.Content[0]
+	var list *yaml.Node
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		if top.Content[i].Value == "correction" {
+			list = top.Content[i+1]
+		}
+	}
+	if list == nil {
+		list = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		top.Content = append(top.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "correction"}, list)
+	}
+	if list.Kind != yaml.SequenceNode {
+		list.Kind, list.Tag, list.Value, list.Style = yaml.SequenceNode, "!!seq", "", 0
+	}
+	str := func(v string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v} }
+	list.Content = append(list.Content, &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map",
+		Content: []*yaml.Node{str("id"), str(id), str("words"), str(words)}})
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), enc.Close()
 }
