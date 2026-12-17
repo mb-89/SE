@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"math"
 	"strings"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/releases"
@@ -42,6 +43,7 @@ type Feed struct {
 	Update  bool           `json:"update,omitempty"`  // a newer SE is out: the band shows *
 	Counts  map[string]int `json:"counts"`            // the known counts, by letter
 	Step    string         `json:"step,omitempty"`    // the state text of line 2
+	Beat    int64          `json:"beat,omitempty"`    // the daemon's time of the write, Unix ms (AB5.4)
 }
 
 // Files is the write part of the files port.
@@ -98,9 +100,9 @@ func Render(state, record sio.Value) (Feed, error) {
 	return f, nil
 }
 
-// Refresh reads work/state and install/record on h and writes the feed to fs. With no hub, or a value it cannot
+// Refresh reads work/state and install/record on h and writes the feed to fs, with now as its beat. With no hub, or a value it cannot
 // read, the feed still holds SE's version, so the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files) error {
+func Refresh(h sio.Hub, fs Files, now time.Time) error {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -116,6 +118,7 @@ func Refresh(h sio.Hub, fs Files) error {
 		}
 	}
 	f, err := Render(state, record)
+	f.Beat = now.UnixMilli() // only the daemon writes the feed: the beat says that it runs (AB5.4)
 	errs = append(errs, err)
 	b, _ := json.Marshal(f)
 	if err := fs.Write(File, b, Owner); err != nil {
@@ -123,6 +126,15 @@ func Refresh(h sio.Hub, fs Files) error {
 	}
 	return errors.Join(errs...)
 }
+
+// Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing.
+type Writer struct {
+	Files Files
+	Clock interface{ Now() time.Time }
+}
+
+// Refresh writes the feed from h at the writer's time.
+func (w *Writer) Refresh(h sio.Hub) error { return Refresh(h, w.Files, w.Clock.Now()) }
 
 // count gives a count of work/state as a number; "?" or anything else is not known.
 func count(v any) (int, bool) {

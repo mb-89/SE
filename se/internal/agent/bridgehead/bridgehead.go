@@ -44,14 +44,14 @@ func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, 
 
 // RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
 // status band's feed (AB5). nil: the agent is not told, and no feed is written.
-func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed statusbar.Files) (int, string, string) {
+func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed *statusbar.Writer) (int, string, string) {
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
 	if feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
-		_ = statusbar.Refresh(h, feed) // the band shows what it can; a failure never stalls the agent (C25)
+		_ = feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
 	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		return ad.Answer(a)

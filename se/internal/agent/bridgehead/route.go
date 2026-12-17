@@ -41,7 +41,7 @@ type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
-	Feed  statusbar.Files
+	Feed  *statusbar.Writer
 }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
@@ -49,6 +49,9 @@ type Bridge struct {
 	Env map[string]string // the daemon's environment: the home folder and the harness's config folder
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
+	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
+	// listens.
+	Session func(id string, open bool)
 }
 
 // pass gives the default answer: the call goes on.
@@ -61,10 +64,17 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	var m struct {
-		Hook string `json:"hook_event_name"`
-		Cwd  string `json:"cwd"`
+		Hook    string `json:"hook_event_name"`
+		Cwd     string `json:"cwd"`
+		Session string `json:"session_id"`
 	}
-	if json.Unmarshal(body, &m) != nil || !Caught(m.Hook) {
+	if json.Unmarshal(body, &m) != nil {
+		return pass()
+	}
+	if b.Session != nil && m.Session != "" { // HUB1.11: an open session holds the hub
+		b.Session(m.Session, m.Hook != "SessionEnd")
+	}
+	if !Caught(m.Hook) {
 		return pass()
 	}
 	p, ok := b.At(m.Cwd)

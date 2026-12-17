@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,4 +193,27 @@ func TestRouteCost(t *testing.T) {
 			call()
 		}
 	})
+}
+
+// T2 (HUB1.11): the route tells the daemon of each session: SessionStart and any later event open it or keep it
+// open, SessionEnd ends it. An event with no session_id tells nothing.
+func TestRouteTellsTheSessions(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Script(fakehub.Call{Name: "guard/check", Reply: reply(allow())})
+	var told []string
+	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true },
+		Session: func(id string, open bool) {
+			told = append(told, id+map[bool]string{true: " open", false: " end"}[open])
+		}}
+	for _, ev := range []string{
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionStart","source":"startup"}`,
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}`,
+		`{"cwd":"/work/proj","hook_event_name":"UserPromptSubmit","prompt":"hi"}`,
+		`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"SessionEnd","reason":"exit"}`,
+	} {
+		b.Route("claude", []byte(ev), barHeaders().Get)
+	}
+	if want := []string{"s-1 open", "s-1 open", "s-1 end"}; !slices.Equal(told, want) {
+		t.Errorf("told %q; want %q", told, want)
+	}
 }
