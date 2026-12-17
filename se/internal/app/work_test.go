@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/issues"
@@ -44,25 +45,22 @@ func publishWorld(t *testing.T, seYAML string) (sio.IO, *issues.Fake) {
 	}
 	t.Cleanup(b.Close)
 	x.Hub = b
-	fake := issues.NewFake(x.Clock.Now)
-	old := newPlanHost
-	newPlanHost = func(map[string]string, func() time.Time) (issues.Host, error) { return fake, nil }
-	t.Cleanup(func() { newPlanHost = old })
-	return x, fake
+	return x, issues.NewFake(x.Clock.Now)
 }
 
 // callTool runs one tools/call of se mcp and gives its text and whether it is a tool error.
-func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
+func callTool(t *testing.T, x sio.IO, host planHost, name, args string) (string, bool) {
 	t.Helper()
 	in := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`,
 	}, "\n")
-	code, out, errs := run(x, in, "mcp")
-	if code != 0 || errs != "" {
-		t.Fatalf("se mcp: %d %q", code, errs)
+	var buf strings.Builder
+	if a := mcpWith(x, nil, cli.Term{In: strings.NewReader(in), Out: &buf}, host); a.Kind != cli.Done {
+		t.Fatalf("se mcp: %+v", a)
 	}
+	out := buf.String()
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	var m struct {
 		Result struct {
@@ -79,7 +77,7 @@ func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
 // W1: an agent's se_plan_publish with no arguments is a dry run through the hub: the counts, no write.
 func TestPlanPublishToolDryRun(t *testing.T) {
 	x, fake := publishWorld(t, "")
-	text, isErr := callTool(t, x, "se_plan_publish", `{}`)
+	text, isErr := callTool(t, x, fakeHost(fake), "se_plan_publish", `{}`)
 	if isErr || !strings.HasPrefix(text, "Dry run, nothing written") || !strings.Contains(text, "8 to create") {
 		t.Errorf("se_plan_publish: %v %q; want a dry run that counts 8 to create", isErr, text)
 	}
@@ -94,7 +92,7 @@ func TestPlanPublishToolReadsPlanRepos(t *testing.T) {
 	x, fake := publishWorld(t, "plan:\n  repos: [acme/app, acme/sandbox]\n")
 	fake.Add(issues.Issue{Repo: "acme/sandbox", Title: "AA1.1 Read the cut", State: "open",
 		Labels: []string{"se:package", "se:iter-9"}})
-	text, isErr := callTool(t, x, "se_plan_publish", `{}`)
+	text, isErr := callTool(t, x, fakeHost(fake), "se_plan_publish", `{}`)
 	if isErr || !strings.Contains(text, "7 to create") {
 		t.Errorf("se_plan_publish: %v %q; want 7 to create, AA1.1 matched in acme/sandbox", isErr, text)
 	}
@@ -103,9 +101,13 @@ func TestPlanPublishToolReadsPlanRepos(t *testing.T) {
 // W3: without a GitHub token the tool gives the door's refusal, not "not built yet".
 func TestPlanPublishToolWithoutToken(t *testing.T) {
 	x, _ := publishWorld(t, "")
-	newPlanHost = realPlanHost
-	text, isErr := callTool(t, x, "se_plan_publish", `{}`)
+	text, isErr := callTool(t, x, realPlanHost, "se_plan_publish", `{}`)
 	if !isErr || !strings.Contains(text, "no GitHub token") {
 		t.Errorf("se_plan_publish: %v %q; want the refusal for no token", isErr, text)
 	}
+}
+
+// fakeHost gives the fake forge as the door of plan/publish.
+func fakeHost(f *issues.Fake) planHost {
+	return func(map[string]string, func() time.Time) (issues.Host, error) { return f, nil }
 }

@@ -27,8 +27,8 @@ func realPlanHost(env map[string]string, now func() time.Time) (issues.Host, err
 	return h, nil
 }
 
-// newPlanHost gives the forge door; a test gives a fake.
-var newPlanHost = realPlanHost
+// planHost gives the forge door of plan/publish: realPlanHost, or a fake in a test.
+type planHost func(env map[string]string, now func() time.Time) (issues.Host, error)
 
 // planRepos reads the setting plan.repos from se.yaml at each ask, so a hand edit applies at once. A missing file,
 // key or list is none: issues.Write then takes the origin remote alone.
@@ -49,7 +49,7 @@ func planRepos(f sio.Files) []string {
 }
 
 // publish answers one ask of plan/publish. The forge door is made per ask: no token gives its refusal.
-func publish(x sio.IO) func(msg.Message) ([]msg.Message, error) {
+func publish(x sio.IO, newPlanHost planHost) func(msg.Message) ([]msg.Message, error) {
 	return func(ask msg.Message) ([]msg.Message, error) {
 		h, err := newPlanHost(x.Env, x.Clock.Now)
 		if err != nil {
@@ -63,7 +63,7 @@ func publish(x sio.IO) func(msg.Message) ([]msg.Message, error) {
 
 // serveWork starts the Work queue's answers on the hub of x. It gives the requests it answers and the stop. With no
 // hub, it answers none.
-func serveWork(x sio.IO) (answered []string, stop func(), err error) {
+func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.Git == nil || x.Clock == nil {
 		return nil, func() {}, nil
 	}
@@ -71,7 +71,7 @@ func serveWork(x sio.IO) (answered []string, stop func(), err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	s, err := p.Answer("plan/publish", publish(x))
+	s, err := p.Answer("plan/publish", publish(x, host))
 	if err != nil {
 		return nil, nil, err
 	}

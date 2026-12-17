@@ -278,4 +278,4 @@ match the cards exactly. 4 are hand links on BD1.1 and BD1.2 (to PS2.2 and to on
 
 - **Work:** 35 minutes: the connection, its three tests, and the new design output.
 - **Overhead:** 15 minutes: reading in, merging the base, the full checks, the report.
-- **Lost:** 0 minutes.
+- **Lost:** 5 minutes: a package-level variable for the fake door, which TestNoGlobalState refused.
