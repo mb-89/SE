@@ -87,6 +87,9 @@
       - kind: parameter
         text: the level of the finding that a requirement has no example (an input and the output you expect)
         topic: finding.no-example
+      - kind: parameter
+        text: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+        topic: finding.links.missing
       - kind: guard
         text: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
         topic: guard.no-example
@@ -100,6 +103,11 @@
           - release
         text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
         topic: guardrail
+      - kind: rule
+        see:
+          - cfg get
+        text: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has. Fix the link, or add the item. The push verdict refuses dev while such a finding is an error.
+        topic: links.missing
       - kind: rule
         see:
           - release
@@ -116,7 +124,17 @@
           - warn
           - error
           - critical
-  hash: 4a344fad891d
+      - default: error
+        help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+        key: finding.links.missing
+        type: text
+        values:
+          - "off"
+          - info
+          - warn
+          - error
+          - critical
+  hash: 4d6a4288eb37
   path: se/internal/registry/manifests/checks.yaml
   template: manifest/1
   type: item

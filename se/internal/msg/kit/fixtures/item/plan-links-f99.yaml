@@ -1,0 +1,30 @@
+# items/changed, given by checks/verdict error "an open error finding": the clean tree, with a plan that links F99,
+# which no item has.
+- type: item
+  v: 1
+  path: docs/plan.md
+  template: plan/1
+  hash: 51d0e7
+  fields:
+    id: plan
+    title: Plan
+  body: "WP-12 builds [[F12]] and [[F13]].\nIt also needs [[F99]]."
+- type: item
+  v: 1
+  path: docs/requirements/F12.md
+  template: requirement/1
+  hash: 3f2a9c
+  fields:
+    id: F12
+    title: Cold start
+  body: "The rig starts within 30 s at -20 °C."
+- type: item
+  v: 1
+  path: docs/requirements/F13.md
+  template: requirement/1
+  hash: 7c40d1
+  fields:
+    id: F13
+    title: Warm start
+    links: [F12]
+  body: "The rig starts within 5 s after a cold start."
