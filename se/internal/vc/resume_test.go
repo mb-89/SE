@@ -10,11 +10,11 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 // origin gives the fake repository a remote "origin" with a bare repository behind it.
-func origin(t *testing.T, f *git.Fake) *git.Bare {
+func origin(t *testing.T, f *vcs.Fake) *vcs.Bare {
 	t.Helper()
 	b := f.InitBare("/remotes/origin.git")
 	if err := f.AddRemote("origin", "/remotes/origin.git"); err != nil {
@@ -157,7 +157,7 @@ func TestNoCheckpointYet(t *testing.T) {
 	if got := resume(t, f).Short(); got != "no checkpoint yet; 4 files changed" {
 		t.Errorf("status bar: %q", got)
 	}
-	empty := git.NewFake(files.NewFake(files.Rules{})) // a new project: no commit at all
+	empty := vcs.NewFake(files.NewFake(files.Rules{})) // a new project: no commit at all
 	empty.Init("main")
 	_ = empty.Tree.Seed("x.md", []byte("x"))
 	if got := resume(t, empty).Short(); got != "no checkpoint yet; 1 file changed" {
@@ -261,7 +261,7 @@ func TestResumeRealTwoClones(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ga := &git.Real{Dir: a, Env: env}
+	ga := &vcs.Real{Dir: a, Env: env}
 	write(a, "docs/requirements/F1.md", "F1\n")
 	checkpoint(t, ga, step32())
 	sh(a, "push", "-q", "-u", "origin", "wp-3")
@@ -270,7 +270,7 @@ func TestResumeRealTwoClones(t *testing.T) {
 	checkpoint(t, ga, step33())
 	sh(a, "push", "-q", "origin", "wp-3")
 
-	r := resume(t, &git.Real{Dir: b, Env: env})
+	r := resume(t, &vcs.Real{Dir: b, Env: env})
 	if !r.Found || r.Last.Step != "3.2" || r.Newer == nil || r.Newer.Step != "3.3" || r.Warning != "" {
 		t.Fatalf("%+v", r)
 	}
@@ -278,12 +278,12 @@ func TestResumeRealTwoClones(t *testing.T) {
 		t.Errorf("status bar: %q", got)
 	}
 	sh(b, "pull", "-q", "--ff-only")
-	if got := resume(t, &git.Real{Dir: b, Env: env}).Short(); got != "3.3 done, next 3.4" {
+	if got := resume(t, &vcs.Real{Dir: b, Env: env}).Short(); got != "3.3 done, next 3.4" {
 		t.Errorf("after the pull: %q", got)
 	}
 }
 
-// counting is the Git port that counts and records its fetches.
+// counting is the version control port that counts and records its fetches.
 type counting struct {
 	sio.VersionControl
 	fetched []string

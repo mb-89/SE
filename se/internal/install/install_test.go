@@ -11,10 +11,10 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
@@ -27,8 +27,8 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	o.Teach("apt", sio.Result{})
 	c := clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	o.Clock = c
-	g := git.NewFake(fs)
-	return sio.IO{Files: fs, Git: g, Identity: g, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
+	g := vcs.NewFake(fs)
+	return sio.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
 		Home: "/h", Install: "/h/.se"}, o
 }
 
@@ -305,7 +305,7 @@ func TestSessionGetsTheTerminal(t *testing.T) {
 // saves them in Git's global settings; then the session starts.
 func TestIdentityAsked(t *testing.T) {
 	x, _ := machine(t)
-	g := x.Git.(*git.Fake)
+	g := x.VCS.(*vcs.Fake)
 	g.NoIdentity()
 	a, out := run(x, "Ada Lovelace\nada@example.com\n", "install")
 	if a.Kind != cli.Done || !strings.Contains(out, "Git has no identity yet: SE commits with it. Your name: Your email: ") ||
@@ -326,7 +326,7 @@ func TestIdentityAsked(t *testing.T) {
 // With an identity, nothing is asked and nothing is written.
 func TestIdentityKnown(t *testing.T) {
 	x, _ := machine(t)
-	g := x.Git.(*git.Fake)
+	g := x.VCS.(*vcs.Fake)
 	if _, out := run(x, "", "install"); strings.Contains(out, "identity") || len(g.Global) != 0 {
 		t.Fatalf("%s %v", out, g.Global)
 	}
@@ -336,7 +336,7 @@ func TestIdentityKnown(t *testing.T) {
 // same.
 func TestIdentityNotGiven(t *testing.T) {
 	x, _ := machine(t)
-	g := x.Git.(*git.Fake)
+	g := x.VCS.(*vcs.Fake)
 	g.NoIdentity()
 	a, _ := run(x, "\n", "install")
 	want := cli.Note{Cause: "Git has no identity: SE cannot commit",

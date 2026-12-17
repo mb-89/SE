@@ -12,14 +12,14 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
 // Options are what a reset needs.
 type Options struct {
 	URL     string             // the sandbox repository
-	Git     sio.VersionControl // the clone of the sandbox; its remote origin leads to URL
+	VCS     sio.VersionControl // the clone of the sandbox; its remote origin leads to URL
 	Tree    sio.Files          // the clone's working tree
 	Port    sio.HubPort        // the port of the instance vc for log/append; nil: no log
 	Session string             // the session of the log line; "" gives "se"
@@ -56,7 +56,7 @@ func Seed() map[string][]byte {
 // Real gives the options of a reset of the clone in the folder dir with the real git and files doors; env holds
 // more variables for git.
 func Real(dir, url string, env ...string) Options {
-	return Options{URL: url, Git: &git.Real{Dir: dir, Env: env}, Tree: files.Real{Root: dir}}
+	return Options{URL: url, VCS: &vcs.Real{Dir: dir, Env: env}, Tree: files.Real{Root: dir}}
 }
 
 func refuse(cause, expectation, remedy string) *msg.Refusal {
@@ -72,7 +72,7 @@ func Reset(o Options) (Result, error) {
 		return Result{}, refuse("no sandbox URL is given", "a reset names the sandbox repository",
 			"give the URL with -url or SE_SANDBOX_URL")
 	}
-	g := NewGuard(o.Git, o.URL)
+	g := NewGuard(o.VCS, o.URL)
 	if err := g.check(origin); err != nil {
 		return Result{}, err
 	}

@@ -7,23 +7,23 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 )
 
 // C17: --changed checks the files changed since the last checkpoint (with none, since the first commit), --all
 // every file of the tree, --release with the project settings only; a path outside the repository is refused.
 func TestCheckForms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("a/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}}
 	_ = tree.Seed("b/contracts.json", []byte(`{"contracts": {"C2": {"users": []}}}`))
 	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 1 files: 1 finding\nb/contracts.json") {
@@ -56,13 +56,13 @@ func TestCheckForms(t *testing.T) {
 // closes the findings of a file that is gone and was never committed; another reporter's finding stays.
 func TestCheckAllClosesGoneFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default()})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
 	if err := Apply(x, []Finding{
 		{Rule: "des-004", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
@@ -84,11 +84,11 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 // a path that is not there is a refusal with the closest names; a gone file with findings closes them.
 func TestCheckRelativePaths(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Default(), Repo: "/r"})
-	g := git.NewFake(tree)
+	g := vcs.NewFake(tree)
 	g.Init("main")
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
-	x := sio.IO{Files: tree, Git: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6", Hub: kvHub(t)}
+	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6", Hub: kvHub(t)}
 	for _, p := range []string{"contracts.json", "./contracts.json", "../ch6/contracts.json", "/r/ch6/contracts.json"} {
 		if a := Check(x, []string{p}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "1 finding\nch6/contracts.json:1: des-004") {
 			t.Errorf("%s: %+v", p, a)

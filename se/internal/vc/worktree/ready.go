@@ -23,7 +23,7 @@ var readyRules string
 
 // CheckOptions are what Check needs. They follow Options of Setup.
 type CheckOptions struct {
-	Git      sio.VersionControl // the repository's port, on its main checkout
+	VCS      sio.VersionControl // the repository's port, on its main checkout
 	Identity sio.Identity       // the identity door: Check reads it and never sets it
 	Dir      string             // the worktree's folder
 	Branch   string             // the worktree's branch
@@ -96,7 +96,7 @@ func ask(marker string) (string, []string, []string) {
 // its own, no Git identity, and an environment inherited from another project. No finding: ready. It changes
 // nothing. A port that fails gives a refusal (worktree.check.port).
 func Check(o CheckOptions) ([]msg.Finding, error) {
-	if o.Git == nil || o.Identity == nil || o.Programs == nil || o.Dir == "" || o.Branch == "" {
+	if o.VCS == nil || o.Identity == nil || o.Programs == nil || o.Dir == "" || o.Branch == "" {
 		return nil, refusal("worktree.check.options", "the readiness check is missing an option",
 			"a port, the worktree's folder and its branch", "give each option of worktree.CheckOptions")
 	}
@@ -109,10 +109,10 @@ func Check(o CheckOptions) ([]msg.Finding, error) {
 	if f.Identity.Name, f.Identity.Email, err = o.Identity.Identity(); err != nil {
 		return nil, port("the Git identity", err)
 	}
-	if f.Hooks.Have, err = o.Git.WorktreeHooksPath(o.Dir); err != nil {
+	if f.Hooks.Have, err = o.VCS.WorktreeHooksPath(o.Dir); err != nil {
 		return nil, port("the hook path", err)
 	}
-	tracked, err := o.Git.Files(o.Branch)
+	tracked, err := o.VCS.Files(o.Branch)
 	if err != nil {
 		return nil, port("the files of "+o.Branch, err)
 	}

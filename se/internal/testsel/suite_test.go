@@ -20,7 +20,7 @@ func TestAllReusesPassed(t *testing.T) {
 		}
 		return sio.Result{Stdout: out}
 	})
-	files, _ := x.Git.Files("HEAD")
+	files, _ := x.VCS.Files("HEAD")
 	o, err := All(x, files, "t1")
 	if err != nil || o.Selected != 3 || o.Reused != 0 {
 		t.Fatalf("first: %+v %v", o, err)
@@ -50,7 +50,7 @@ func TestSuiteOnly(t *testing.T) {
 	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("select: %+v %v %q", o, err, runs)
 	}
-	files, _ := x.Git.Files("HEAD")
+	files, _ := x.VCS.Files("HEAD")
 	o, err = All(x, files, "t2")
 	if err != nil || len(o.SuiteOnly) != 1 || o.SuiteOnly[0] != "a/a_test.go::TestA" || o.FailedIDs()[0] != "a/a_test.go::TestA" {
 		t.Fatalf("all: %+v %v", o, err)

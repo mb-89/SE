@@ -9,11 +9,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/git"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/vcs"
 	"se/internal/runme"
 )
 
@@ -28,7 +28,7 @@ func main() {
 			env[k] = v
 		}
 	}
-	var opened []*git.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
+	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {
 		_ = g.Close()
@@ -38,19 +38,19 @@ func main() {
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*git.Real) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 	home := env["HOME"]
 	if home == "" {
 		home = env["USERPROFILE"]
 	}
-	install, top := home+"/.se", git.Top(dir)
-	vc := &git.Real{Dir: top}
+	install, top := home+"/.se", vcs.Top(dir)
+	vc := &vcs.Real{Dir: top}
 	*opened = append(*opened, vc)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Default(), Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
-		Git:      vc,
-		Identity: git.RealIdentity{},
+		VCS:      vc,
+		Identity: vcs.RealIdentity{},
 		Programs: programs.Real{Dir: top},
 		Harness:  harness.NewReal(top, env),
 		Clock:    clock.Real{},

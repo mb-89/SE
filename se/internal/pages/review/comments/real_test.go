@@ -96,7 +96,7 @@ func snapshot(t *testing.T, style string) string {
 		},
 		Read:  os.ReadFile,
 		Write: func(p string, b []byte) error { return os.WriteFile(filepath.Join(dir, filepath.Base(p)), b, 0o644) },
-		Git:   noGit{},
+		VCS:   noGit{},
 		Clock: f.Clock,
 	}
 	res, err := data.Snapshot(&l, d, data.Ask{}, "queue", nil)

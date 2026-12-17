@@ -8,7 +8,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/git"
+	"se/internal/io/vcs"
 )
 
 const (
@@ -41,15 +41,15 @@ func Handover(x sio.IO) cli.Answer {
 		return cli.Fail("cannot write "+handoverPath+" ("+err.Error()+")", "check the folder docs/, then se state")
 	}
 	a := cli.Result("handover written: " + handoverPath).Report(st.Found...)
-	if cause, fix, ok := onDefault(x.Git); ok {
+	if cause, fix, ok := onDefault(x.VCS); ok {
 		return a.Warn("handover not committed: "+cause, fix+", then commit "+handoverPath+" with a checkpoint")
 	}
-	changed, err := x.Git.Changed("HEAD")
+	changed, err := x.VCS.Changed("HEAD")
 	if err != nil || !slices.Contains(changed, handoverPath) {
 		return a // the same note is committed already, or there is no commit to build on
 	}
-	if _, err := x.Git.Commit("handover", sio.Trailers{{Key: "SE-Version", Value: Version}}, []string{handoverPath}); err != nil {
-		return a.Warn("handover not committed ("+git.Line(err)+")", "commit "+handoverPath+" with git")
+	if _, err := x.VCS.Commit("handover", sio.Trailers{{Key: "SE-Version", Value: Version}}, []string{handoverPath}); err != nil {
+		return a.Warn("handover not committed ("+vcs.Line(err)+")", "commit "+handoverPath+" with git")
 	}
 	a.Result += " and committed"
 	return a
