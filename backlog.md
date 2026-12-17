@@ -22,6 +22,9 @@ To discuss; it may not stay.
 - We pull and push between them. A push writes the format; a pull brings edits and comments back into the JSON.
 - It fits "Bridges as remotes" above: SE's HTML bridge and obs's HTML remote can be one.
 
+## Change ripple (the person, from IT2.2)
+- A changed value makes the items that use it out of date, and that change ripples further down. The person does not yet know how to do this without toil. IT2.2 builds without the ripple.
+
 ## Marked values (parked)
 Notes: [ch8/marked-values.md](ch8/marked-values.md).
 - A value marked as config is projected into the config files; a value marked as persistent (a counter) gets a copy on disk or in the cloud. Unmarked values never touch the disk.
