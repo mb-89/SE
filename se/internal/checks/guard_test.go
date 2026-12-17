@@ -22,6 +22,14 @@ import (
 func TestRead(t *testing.T) {
 	env := map[string]string{"HOME": "/home/p"}
 	for _, c := range []struct{ line, want string }{
+		{"git push --no-verify", "refuse git"},
+		{"git push origin HEAD --no-verify", "refuse git"},
+		{"ls && git push --no-verify origin work", "refuse git"},
+		{"git -c core.hooksPath=/dev/null push origin work", "refuse git"},
+		{"git -c 'core.hooksPath=/tmp/x' commit -m x", "refuse git"},
+		{"git --config-env=core.hooksPath=X push", "refuse git"},
+		{"env FOO=1 timeout 5 git push --no-verify", "refuse git"},
+		{"G=git; $G push --no-verify", "refuse git"},
 		{"git push origin work", "allow"},
 		{"git log --oneline | head -5 2>&1", "allow"},
 		{"ls > /dev/null", "allow"},
@@ -43,8 +51,17 @@ func TestRead(t *testing.T) {
 		{"echo 'open", "unguarded"},
 		{"git frobnicate", "unguarded"},
 		// Finding 7 of the wave 1 review: the forms the guard can read.
+		{"git push --no-verif origin work", "refuse git"},
+		{"git push --no-veri", "refuse git"},
 		{"git push --no-verbose origin work", "allow"},
+		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push", "refuse git"},
+		{"env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath GIT_CONFIG_VALUE_0=x git push", "refuse git"},
+		{"export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x; git push", "refuse git"},
+		{`GIT_CONFIG_PARAMETERS="'core.hooksPath'='/dev/null'" git push`, "refuse git"},
 		{"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=x git push", "allow"},
+		{"git config core.hooksPath /dev/null", "refuse git"},
+		{"git config --local core.hooksPath /dev/null", "refuse git"},
+		{"git config set core.hooksPath x", "refuse git"},
 		{"git config core.hooksPath", "allow"},
 		{"git config --get core.hooksPath", "allow"},
 		{"git config --unset core.hooksPath", "allow"},
@@ -88,6 +105,8 @@ func TestRead(t *testing.T) {
 		{"command se config set rule.x off", "refuse harness"},
 		{"sudo -u me se config set rule.x off", "refuse harness"},
 		{"timeout -s KILL 5 se config set rule.x off", "refuse harness"},
+		{"nice -n 5 git push --no-verify", "refuse git"},
+		{`sh -c "sh -c 'git push --no-verify'"`, "refuse git"},
 		{`sh -c "ls"`, "allow"},
 		{"sh tools/x.sh", "unguarded"},
 		// Finding 8 of the wave 2 review (C04 error 3): the other writes to the settings files.
@@ -136,6 +155,8 @@ func TestRead(t *testing.T) {
 		{"cat <<< 'a b'", "allow"},
 		{"cat <<'X' > notes.md\nline > se.yaml\npython x\nX", "write notes.md"},
 		{"cat <<-X\n\tpython evil\n\tX\nls", "allow"},
+		{"cat <<X | git push --no-verify\nbody\nX", "refuse git"},
+		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse git"},
 		{"diff <(git show HEAD:a) b", "unguarded"},
 		{"(cd sub && ls) && ls", "allow"},
 		{"{ echo a; echo b; } > out.txt", "write out.txt"},
@@ -209,6 +230,16 @@ func TestRead(t *testing.T) {
 		}
 		if got != c.want {
 			t.Errorf("%q: %s, want %s (%+v)", c.line, got, c.want, rd)
+		}
+	}
+}
+
+// TestReplaced checks the test runners of the programs list (C38): each is a hit, the step se test replaces.
+func TestReplaced(t *testing.T) {
+	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0,
+		"go build ./test": 0} {
+		if got := len(read(line, nil).hits); got != n {
+			t.Errorf("%q: %d hits, want %d", line, got, n)
 		}
 	}
 }

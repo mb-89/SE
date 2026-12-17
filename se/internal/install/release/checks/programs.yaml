@@ -1,7 +1,18 @@
-# The shell block list of the programs module (C38, C29). The test runners that se test replaces are the sentinel
-# rule tests.direct of the Checks manifest (PS3.7), so this list has no entry now. The form of an entry is the git
-# list's (checks/git.yaml).
+# The shell block list of the programs module (C38, C29): the test runners that se test replaces (F28, F29); refused
+# by default (step.test.manual, CK3.1). The form of an entry is the git list's (checks/git.toml).
 format: "blocklist/1"
 module: "programs"
 
-entry: []
+entry:
+  - match: "go test"
+    do: "step.test.manual"
+    cause: "go test by hand: a test run outside SE's test tool, which runs only the affected tests"
+    remedy: "se test"
+  - match: "pytest"
+    do: "step.test.manual"
+    cause: "pytest by hand: a test run outside SE's test tool, which runs only the affected tests"
+    remedy: "se test"
+  - match: "npx jest"
+    do: "step.test.manual"
+    cause: "npx jest by hand: a test run outside SE's test tool, which runs only the affected tests"
+    remedy: "se test"
