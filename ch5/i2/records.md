@@ -1706,3 +1706,18 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Why:** The person: "I want to be able to register a new module and all its functionalities just from the module
   itself. I don't want to have to put stuff in 5 places." And: "the hub can't reference any modules."
 - **Applies to:** every card and every module. An audit lists each place that breaks the rule, with a card to move it.
+
+### DEC-U89 One word for yes: Bless
+
+- **Change:** The person blesses a design input and a design output alike. SE's pages, helpers and rule texts say
+  "Bless" and "blessed" for that yes, from now on.
+  - A blessed design output gets the label `se:output-blessed`. Older issues keep `se:accepted`; it is the same
+    state, for good. SE never writes the old name.
+  - The integrator blesses an output that went to plan (DEC-U76). Its comment starts
+    "Blessed by the integrator (DEC-U76): ". An older comment with the old start counts the same.
+  - Old records, comments and closed issues stay as they are. This record gives the words for DEC-U76 and DEC-U51.
+- **Why:** The person, at CP1.7: "we don't need to call something accepted and the other thing blessed. Just call
+  them all blessed." At the bless: "It's sufficient if it doesn't have to rewrite old stuff... just from now on, use
+  bless."
+- **Applies to:** the cockpit, `check.cjs`, `tools/cards.py`, SE's issue writer, the design output check, the worker
+  brief, `HANDOVER.md`, the integrator.
