@@ -27,7 +27,7 @@ func TestIOStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(ioSuitesPath, []byte("format = \"io-suites/1\"\n\n[gitio]\nhash = \""+h+"\"\n"))
+	_ = tree.Seed(ioSuitesPath, []byte("format: io-suites/1\nsuite:\n  gitio:\n    hash: \""+h+"\"\n"))
 	if IOStale(x, "gitio", "gitio") {
 		t.Fatal("same hash")
 	}

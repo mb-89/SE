@@ -41,6 +41,9 @@ it, and note it under "Changes at bless". Then start with step 2.
    cockpit finds the summary only by them. Add a section "Interfaces" (the person asks for it): for each way in and out, who calls
    (person, agent, another module, the hub), through what exactly (CLI command and flags, NATS subject, MCP tool,
    file, HTTP route), and the request and answer message types with their fields.
+   A package of kind page (DEC-U79) also writes a clickable mockup: one HTML file on obs-html,
+   `ch7/i2/packages/<ID>.mockup.html`, with each state of the page and made-up data. Link it first under
+   "For the person". The person reviews it in a browser; never send screenshots.
    Then the first review. If your "For the person:" list is empty, go on to step 2 without stopping. Else push,
    send the report "design input ready" (bottom line first), and end your turn. The person blesses it in the
    cockpit, or sends it back with a note; the integrator passes either on to you.
