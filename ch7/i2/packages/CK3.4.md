@@ -14,13 +14,13 @@ estimate_min: 70
 ---
 # CK3.4 Affected and flaky tests as errors
 
-Outcome: The push verdict refuses work while a test that the change reaches has no pass, or while a test gave two
-different results on the same inputs.
+Outcome: The push verdict refuses work while a test that the change reaches has no pass. A test that gave two
+different results on the same inputs is a note for the repository, not an error.
 
 ## For the person
 
-1. Three test findings, each an error with its own ID: `tst-001` a test failed, `tst-002` a test the change reaches
-   has no pass since the change, `tst-003` a test is flaky.
+1. Three test findings, each with its own ID: `tst-001` a test failed (error), `tst-002` a test the change reaches
+   has no pass since the change (error), `tst-003` a test is flaky (a note for the repository, level info).
 2. Flaky means: the same test, on the same inputs hash, gave a pass once and a fail once. SE finds this from the
    results it keeps. It never runs a test twice to hunt for flakiness.
 3. A flaky finding is not cleared by the next pass. It stays open until the test or the code it builds from
@@ -34,7 +34,7 @@ different results on the same inputs.
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | F1 | Move `findings` out of `testsel.go` into `findings.go`, and split the rule: `tst-001` failed, `tst-002` affected with no pass (today the "pending" cause of `tst-001`), `tst-003` flaky. Each has a cause, an expectation and a remedy. | DEC-U81: an ID per error that a search finds; the card's `where`. | One rule with three causes. |
-| F2 | Register `finding.tst-002` and `finding.tst-003` in the Checks manifest, type text, default `error`, the levels of `finding.no-example`. | ST1.1 finding: each rule registers its own level; F26.b and F26.c say error. | Fixed levels in code. |
+| F2 | Register `finding.tst-002` and `finding.tst-003` in the Checks manifest, type text, the levels of `finding.no-example`. Default `error` for `tst-002`, `info` for `tst-003` (change at bless). | ST1.1 finding: each rule registers its own level; F26.b says error; the person: a flaky test is a note. | Fixed levels in code; flaky as an error. |
 | F3 | Flaky comes from the kept results: when a run writes a result for an id and inputs that `.se/results/` already holds with the other result (pass against fail), the test is flaky. The mark is kept with the result (`flaky: true`) until its inputs change. | 8.46 (results ledger); HANDOVER: no test runs twice to find flaky tests. | A rerun with `-count=N`; background hunting (8.47). |
 | F4 | A rewrite of the same tree's file keeps the earlier results for the same inputs, so a fail then a pass on one tree is still seen. | Today `keepResults` overwrites and loses the fail. | A separate ledger file. |
 | F5 | "Skip" and "pending" are no results for F3. Only pass and fail count. | A skip is not a different outcome of the code. | Count skips. |
@@ -54,8 +54,8 @@ different results on the same inputs.
 
 Element tests in `se/internal/testsel/findings_test.go`, programs fake with recorded `go test -json` output:
 
-- T-1 `TestDeliberatelyFlakyIsError` (the card): the fake gives fail, then pass, for one test on unchanged inputs.
-  The second run gives `tst-003` with severity error.
+- T-1 `TestDeliberatelyFlakyIsNote` (the card, changed at bless): the fake gives fail, then pass, for one test on
+  unchanged inputs. The second run gives `tst-003` with severity info, and the push verdict does not refuse on it.
 - T-2 `TestFlakyStaysUntilInputsChange`: a third pass on the same inputs keeps `tst-003`; a change of the test file
   and a pass close it.
 - T-3 `TestAffectedNoPassThenCloses` (F26.b): change a file; `Pending` gives `tst-002`; run the test to a pass; the
@@ -63,6 +63,12 @@ Element tests in `se/internal/testsel/findings_test.go`, programs fake with reco
 - T-4 `TestSkipIsNotFlaky`: skip then pass gives no `tst-003`.
 - T-5 `TestRewriteKeepsEarlierResult`: two runs on one tree keep the first fail for F3.
 - Contract, as the instance `checks`: the three `results/tests` rows of the verification list.
+
+## Changes at bless
+
+- The person: "flaky tests are a finding/note for the repo. otherwise ok". So `tst-003` is a finding at level info
+  (a note), not an error. It does not stop a push. The person can raise it with `se cfg set finding.tst-003 error`.
+  The outcome, F2 and T-1 changed to match. The rest of the design input stays.
 
 ## Open
 
