@@ -111,12 +111,11 @@ func TestTheHookTable(t *testing.T) {
 		t.Fatalf("hooks.json: %v", err)
 	}
 	const se, fwd, pre, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "/h/.se/hooks/pre.sh", "http://127.0.0.1:27190/hook/claude"
-	prompts := "Skill|CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__.*"
 	want := map[string][]string{
 		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
-		"PreToolUse":          {"|command " + pre, prompts + "|http " + url},
+		"PreToolUse":          {"|command " + pre, "|http " + url}, // T4 (PS3.7): every tool posts
 		"PostToolUse":         {"|command " + se + "PostToolUse"},
 		"PreCompact":          {"|command " + se + "PreCompact", "|http " + url},
 		"Stop":                {"|command " + se + "Stop"},

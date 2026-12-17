@@ -113,30 +113,84 @@ func (r Rules) command(c command, ps bool) *msg.Verdict {
 }
 
 // strip removes what runs the rest of the command: variable assignments, the call operator, and the programs env,
-// sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf and wsl with their options.
+// sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf and wsl with their options. An option that takes a
+// value (nice -n 5, sudo -u me) takes its value with it (ported from the old guard, PS3.7).
 func strip(c command) command {
+	c, _ = stripVars(c)
+	return c
+}
+
+// prefixValues are the short options of each prefix program that take a value in the next word (ported from
+// prefixes of se/internal/checks/guard.go).
+func prefixValues() map[string]string {
+	return map[string]string{"env": "uCS", "sudo": "ugCDhprtU", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
+		"command": "", "time": "fo", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}
+}
+
+// longValue says whether the long option w of a prefix takes its value in the next word.
+func longValue(w string) bool {
+	return slices.Contains(strings.Fields("unset chdir split-string signal kill-after adjustment user group "+
+		"max-args max-lines max-procs delimiter arg-file eof replace output distribution exec"), w)
+}
+
+// assignment says whether w is a variable assignment NAME=value.
+func assignment(w word) bool {
+	name, _, ok := strings.Cut(w.text, "=")
+	return ok && varForm.MatchString(name)
+}
+
+// varForm is the name of a shell variable.
+var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// stripVars is strip that also gives the assignments it removed: before the command and as arguments of env.
+func stripVars(c command) (command, map[string]string) {
+	vars := map[string]string{}
 	for len(c) > 0 {
 		t := c[0].text
-		if t == "&" || t == "." && len(c) > 1 || strings.Contains(t, "=") && !strings.HasPrefix(t, "-") && !c[0].quoted && c[0].text[0] != '$' {
+		if t == "&" || t == "." && len(c) > 1 {
+			c = c[1:]
+			continue
+		}
+		if assignment(c[0]) {
+			k, v, _ := strings.Cut(t, "=")
+			vars[k] = v
 			c = c[1:]
 			continue
 		}
 		p := program(t)
-		if !slices.Contains([]string{"env", "sudo", "timeout", "nohup", "nice", "exec", "command", "time", "xargs",
-			"stdbuf", "wsl"}, p) {
-			return c
+		letters, ok := prefixValues()[p]
+		if !ok {
+			return c, vars
 		}
 		c = c[1:]
-		for len(c) > 0 && (strings.HasPrefix(c[0].text, "-") || strings.Contains(c[0].text, "=") ||
-			p == "timeout" && duration(c[0].text)) {
-			if p == "timeout" && duration(c[0].text) {
+		for len(c) > 0 {
+			w := c[0].text
+			switch {
+			case p == "timeout" && duration(w):
 				c = c[1:]
-				break
+				goto next
+			case p == "env" && assignment(c[0]):
+				k, v, _ := strings.Cut(w, "=")
+				vars[k] = v
+				c = c[1:]
+			case strings.HasPrefix(w, "--"):
+				name, _, eq := strings.Cut(w[2:], "=")
+				c = c[1:]
+				if !eq && longValue(name) && len(c) > 0 {
+					c = c[1:]
+				}
+			case strings.HasPrefix(w, "-") && len(w) > 1:
+				c = c[1:]
+				if strings.ContainsRune(letters, rune(w[len(w)-1])) && len(c) > 0 {
+					c = c[1:] // the value of the option's last letter
+				}
+			default:
+				goto next
 			}
-			c = c[1:]
 		}
+	next:
 	}
-	return c
+	return c, vars
 }
 
 // durationForm is a duration of timeout (60, 1.5m).

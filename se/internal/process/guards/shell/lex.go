@@ -2,6 +2,7 @@ package shell
 
 import (
 	"errors"
+	"maps"
 	"strings"
 )
 
@@ -295,21 +296,70 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 // stripped (assignments, env, sudo, timeout and the others of strip): the words of what runs. pwsh reads the line
 // as PowerShell. A line the lexer cannot read gives an error. The block list of guard/check (PS3.1) uses it.
 func Commands(line string, pwsh bool) ([][]string, error) {
+	rs, err := Runs(line, pwsh)
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]string, len(rs))
+	for i, r := range rs {
+		out[i] = r.Words
+	}
+	return out, nil
+}
+
+// Run is one simple command of a shell line: the words of what runs, and the variables in force for it.
+type Run struct {
+	Words []string
+	Vars  map[string]string
+}
+
+// Runs gives each simple command of a shell line as Commands does, with the variables in force: those set by an
+// earlier command of the line (G=git; export K=v) and those set before the command or through env. A word that is
+// only a variable set so ($G, ${G}) is replaced by its value (ported from the old guard, PS3.7). Subshells do not
+// end a variable here: the sentinel reads more, not less.
+func Runs(line string, pwsh bool) ([]Run, error) {
 	l, err := lex(line, pwsh)
 	if err != nil {
 		return nil, err
 	}
-	var out [][]string
+	set := map[string]string{} // the variables of the line so far
+	var out []Run
 	for _, c := range l.commands {
-		c = strip(c)
-		if len(c) == 0 {
+		c, own := stripVars(c)
+		vars := maps.Clone(set)
+		maps.Copy(vars, own)
+		if len(c) == 0 { // only assignments: they stay for the rest of the line
+			maps.Copy(set, own)
 			continue
 		}
 		ws := make([]string, len(c))
 		for i, w := range c {
 			ws[i] = w.text
+			if !w.quoted || strings.HasPrefix(w.text, "$") {
+				if v, ok := vars[varName(w.text)]; ok {
+					ws[i] = v
+				}
+			}
 		}
-		out = append(out, ws)
+		if p := program(ws[0]); p == "export" || p == "declare" || p == "typeset" || p == "readonly" || p == "local" {
+			for _, a := range ws[1:] {
+				if k, v, ok := strings.Cut(a, "="); ok && !strings.HasPrefix(k, "-") {
+					set[k] = v
+				}
+			}
+		}
+		out = append(out, Run{Words: ws, Vars: vars})
 	}
 	return out, nil
+}
+
+// varName gives the name of a word that is only a variable ($G or ${G}), or "".
+func varName(w string) string {
+	if strings.HasPrefix(w, "${") && strings.HasSuffix(w, "}") {
+		return w[2 : len(w)-1]
+	}
+	if strings.HasPrefix(w, "$") && len(w) > 1 && !strings.ContainsAny(w[1:], "${}()/ ") {
+		return w[1:]
+	}
+	return ""
 }

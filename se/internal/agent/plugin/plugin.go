@@ -47,13 +47,10 @@ type Hook struct {
 // IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
 const IDInvalid = "plugin.hook.invalid"
 
-// prompts are the tools that send a prompt: AB6's sender check runs on them (SP7 finding 1). Every tool goes to
-// se-hook once a guard/check responder runs (PS3).
-const prompts = "Skill|CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__.*"
-
 // Hooks gives the hook table H of AB1.1 and AB1.5. The events of the bridgehead go to the local door as HTTP hooks;
 // SessionStart has no HTTP hook in Claude Code (SP13), so the thin forwarder se-hook posts it. The old `se hook`
-// and pre.sh keep their duties until their packages move them.
+// and pre.sh keep their duties until their packages move them: pre.sh runs the old guard's rules that the sentinel
+// does not have yet (PS3.7).
 func Hooks(install string) []Hook {
 	old := func(ev string) Hook { return Hook{Event: ev, Command: install + "/bin/se hook " + ev} }
 	door := func(ev, matcher string) Hook { return Hook{Event: ev, Matcher: matcher, HTTP: true} }
@@ -63,7 +60,7 @@ func Hooks(install string) []Hook {
 		door("UserPromptExpansion", ""),
 		door("UserPromptSubmit", ""),
 		{Event: "PreToolUse", Command: install + "/hooks/pre.sh"},
-		door("PreToolUse", prompts),
+		door("PreToolUse", ""), // every tool: the sentinel answers guard/check in the daemon (PS3.7)
 		old("PostToolUse"),
 		old("PreCompact"),
 		door("PreCompact", ""),
