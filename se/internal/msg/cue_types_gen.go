@@ -211,7 +211,15 @@ type Step struct {
 
 	Kind string `json:"kind"`
 
-	State string `json:"state"`
+	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
+	// its gate state here until PS5.1. The rule per kind is in #types.
+	State string `json:"state,omitempty"`
+
+	Inputs []string `json:"inputs,omitempty"`
+
+	Owns []string `json:"owns,omitempty"`
+
+	DefHash string `json:"def_hash,omitempty"`
 
 	Guidance []string `json:"guidance"`
 

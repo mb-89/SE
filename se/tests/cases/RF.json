@@ -955,7 +955,8 @@
     "Result"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -1232,7 +1233,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -1249,7 +1250,7 @@
    "E2.b18"
   ],
   "claims": [
-   "F10: the shell door that is not registered in the harness is a critical finding at the session start, said first"
+   "F10: SE's plugin that is not in force in the harness is a critical finding at the session start, said first"
   ],
   "level": "system",
   "reqs": [
@@ -1279,7 +1280,7 @@
     },
     {
      "file": {
-      "path": "{home}/.claude/settings.json",
+      "path": "{home}/.claude/skills/se/hooks/hooks.json",
       "text": "{}\n"
      }
     },
@@ -1300,11 +1301,11 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
-  "note": "{home} is the scratch home; the harness settings there lose SE's hooks (C23.e2).",
+  "note": "{home} is the scratch home; SE's plugin there loses its hooks (C23.e2, AB1.1).",
   "wave": 3
  },
  {
@@ -1369,7 +1370,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -1438,7 +1439,7 @@
     "RUNME setup repair"
    ],
    "files": {
-    ".se/findings.json": "se-008"
+    "{hub}/findings/checks": "se-008"
    }
   },
   "status": "ready",
@@ -2321,7 +2322,7 @@
     ".fake"
    ],
    "files": {
-    "{home}/.claude/agents/se.md": null,
+    "{home}/.claude/skills/se": null,
     "{install}/apm.lock": null,
     "{install}/hooks": null,
     "{install}/checks": null
@@ -3291,7 +3292,7 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestAdd"
+    "{hub}/findings/checks": "TestAdd"
    }
   },
   "status": "ready",
@@ -3460,7 +3461,7 @@
     "1 error"
    ],
    "files": {
-    ".se/findings.json": "TestFails failed"
+    "{hub}/findings/checks": "TestFails failed"
    }
   },
   "status": "ready",
@@ -4164,7 +4165,7 @@
    ],
    "unchanged": [
     ".se/op.log",
-    ".se/findings.json"
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -4232,7 +4233,8 @@
     "src/a_test.go"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -4293,7 +4295,8 @@
     "design/D1.md"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -4997,7 +5000,8 @@
     "gitio"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -5116,7 +5120,8 @@
     "C01.u1 "
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -5180,7 +5185,8 @@
     "gitio"
    ],
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}"
    ]
   },
   "status": "ready",
@@ -5238,7 +5244,7 @@
     "kickoff"
    ],
    "files": {
-    ".se/findings.json": "se-009"
+    "{hub}/findings/checks": "se-009"
    },
    "stdout_not_contains": [
     "critical"
@@ -5298,7 +5304,7 @@
     "kickoff"
    ],
    "files": {
-    ".se/findings.json": "C44.u7"
+    "{hub}/findings/checks": "C44.u7"
    }
   },
   "status": "ready",

@@ -23,9 +23,10 @@ func Default() Owners {
 		"process/": "E2 Session and state", "se.yaml": "E2 Session and state", ".se/sessions/": "E2 Session and state",
 		"docs/changes/": "E2 Session and state", "docs/handover.md": "E2 Session and state", ".gitignore": "E2 Session and state",
 		"AGENTS.md": "E3 Guidance", "docs/decisions/": "E3 Guidance", ".se/corrections.yaml": "E3 Guidance",
-		".se/load-ledger":   "E3 Guidance",
-		"registry/":         "E4 Registry and CLI",
-		".se/findings.json": "E6 Checks", "modules.yaml": "E6 Checks",
+		".se/load-ledger": "E3 Guidance",
+		"registry/":       "E4 Registry and CLI",
+		".se/findings":    "E6 Checks", "modules.yaml": "E6 Checks", // .se/findings names the lock of the findings set: no file
+		"se.lock":      "ST1 Settings",
 		".se/results/": "E7 Test selection", ".se/io-suites.yaml": "E7 Test selection",
 		"cliff.toml": "E8 Land and release", ".se/releases/": "E8 Land and release",
 		".se/op.log": "E9 Learning", ".se/step.log": "E9 Learning", ".se/bench/": "E9 Learning",
@@ -36,8 +37,8 @@ func Default() Owners {
 // Local gives the machine-local paths of C41's table of stored formats: ignored by Git and never committed, whether
 // a .gitignore lists them or not. A path that ends in "/" is a folder.
 func Local() []string {
-	return []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/findings.json", ".se/results/",
-		".se/load-ledger", ".se/bench/"}
+	return []string{".se/sessions/", ".se/op.log", ".se/step.log", ".se/results/",
+		".se/load-ledger", ".se/bench/", "se.local.yaml"}
 }
 
 // IsLocal says whether p is one of the Local paths.

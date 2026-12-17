@@ -22,6 +22,12 @@ func TestInstalledModelPortedFromTOML(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for i := range got { // the CUE process has a definition hash (WQ1.1); a model.toml has none
+		if got[i].DefHash == "" {
+			t.Errorf("step %s has no definition hash", got[i].ID)
+		}
+		got[i].DefHash = ""
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("installed model\n got %+v\nwant %+v", got, want)
 	}

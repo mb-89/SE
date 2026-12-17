@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"se/internal/hub/fakehub"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"se/internal/app"
+	"se/internal/checks"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -43,6 +46,8 @@ type memory struct {
 	os *osdoor.Fake
 	// releases is the fake release source (C22): what the case names, else its defaults
 	releases *releases.Fake
+	// hub is the hub on a fake machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
+	hub *hub.Lazy
 }
 
 func newMemory(t *testing.T) *memory {
@@ -57,8 +62,17 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
+	machine := hub.NewFake(m.clock)
+	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
+		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	})
+	t.Cleanup(m.hub.Close)
 	return m
 }
+
+// hubFindings is the name under which a case reads the open findings of the hub: a files want
+// "{hub}/findings/checks" checks their JSON (CK1.5).
+const hubFindings = "{hub}/findings/checks"
 
 // seeder is the case folder as a setup step writes it: by the case's author, not by an element of SE, so the owner
 // table of the files fake does not apply (as for the file step; SB1 S11).
@@ -87,7 +101,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 		env[k] = v
 	}
 	return sio.IO{Files: m.files, Git: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
-		Releases: m.releases, Home: memHome, Install: memInstall, Env: env}
+		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
 }
 
 func (m *memory) setup(c *Case, step string, v any) error {
@@ -381,6 +395,10 @@ func (m *memory) state() *state {
 		} else if !strings.HasPrefix(p, "/") && p != ".git" && !strings.HasPrefix(p, ".git/") {
 			st.Files[p] = string(b)
 		}
+	}
+	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && o.Known {
+		b, _ := json.Marshal(o.Findings)
+		st.Files[hubFindings] = string(b)
 	}
 	for dir, branch := range m.git.Made { // a repository New made holds .git/HEAD, which the fake does not keep
 		st.Files[dir+"/.git/HEAD"] = "ref: refs/heads/" + branch + "\n"

@@ -33,6 +33,7 @@ const (
 	IDMissing = "msg.rule.missing"     // a required field of another kind is missing
 	IDKind    = "msg.rule.kind"        // a value has the wrong kind
 	IDField   = "msg.rule.field"       // a field the type lacks
+	IDAbsent  = "msg.rule.absent"      // a field that a rule of #types forbids here (a step's state)
 )
 
 // Checker holds the compiled contracts.
@@ -109,17 +110,31 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 		if optional[f] {
 			sel = sel.Optional()
 		}
-		eff := def.Unify(c.ctx.CompileBytes(prefix)).LookupPath(cue.MakePath(sel))
-		if !eff.Exists() || eff.Err() != nil {
+		known := def.Unify(c.ctx.CompileBytes(prefix))
+		eff := known.LookupPath(cue.MakePath(sel))
+		// a rule of #types that forbids the field once the fields before are known (a step's state)
+		forbidden := known.Err() == nil && eff.Exists() && eff.Err() != nil
+		if !forbidden && (!eff.Exists() || eff.Err() != nil) {
 			// a rule of #types that the fields before do not settle yet (a disjunction): the type's own schema
 			eff = plain.LookupPath(cue.MakePath(sel))
 		}
+		required := !optional[f]
+		if r := known.LookupPath(cue.MakePath(cue.Str(f))); optional[f] && r.Exists() && r.Err() == nil {
+			required, eff = true, r // a rule of #types that makes an optional field regular (a gate's state)
+		}
 		val, present := raw[f]
 		if !present {
-			if optional[f] {
+			if !required {
 				continue
 			}
 			return c.describe(typ, f, eff, json.RawMessage("null"), false)
+		}
+		if forbidden {
+			return &msg.Refusal{ID: IDAbsent,
+				Cause:       fmt.Sprintf("the %s message breaks its type: field %q is %s, but a %s carries no %s", typ, f, val, typ, f),
+				Expectation: fmt.Sprintf("%s: absent, as %s defines it", f, msg.Contracts),
+				Remedy:      fmt.Sprintf("fix the sender of %s so that %s is absent", typ, f),
+				Link:        msg.Contracts}
 		}
 		if eff.Unify(c.ctx.CompileBytes(val)).Validate(cue.Concrete(true)) != nil {
 			return c.describe(typ, f, eff, val, true)

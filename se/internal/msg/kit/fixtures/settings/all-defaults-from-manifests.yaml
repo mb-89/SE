@@ -7,6 +7,12 @@
   v: 1
   value: "on"
 - by: se
+  key: finding.links.missing
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: finding.no-example
   source: default
   type: settings
@@ -78,6 +84,12 @@
   type: settings
   v: 1
   value: ""
+- by: se
+  key: plan.repos
+  source: default
+  type: settings
+  v: 1
+  value: []
 - by: se
   key: private.list
   source: default

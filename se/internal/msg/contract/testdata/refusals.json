@@ -6279,6 +6279,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6286,8 +6287,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6310,6 +6317,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6317,8 +6325,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6342,6 +6356,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6349,8 +6364,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6374,6 +6395,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6381,8 +6403,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6403,6 +6431,7 @@
     "case": "step: changes missing",
     "message": {
       "at": "2026-12-14T09:12:03.120Z",
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6410,8 +6439,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6433,6 +6468,7 @@
     "message": {
       "at": "2026-12-14T09:12:03.120Z",
       "changes": null,
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6440,8 +6476,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6471,6 +6513,7 @@
       "changes": [
         ""
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6478,8 +6521,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6506,6 +6555,7 @@
     "message": {
       "at": "2026-12-14T09:12:03.120Z",
       "changes": [],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6513,8 +6563,136 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: def_hash missing",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: def_hash empty",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"def_hash\" is empty or missing",
+      "expectation": "def_hash: text that is not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that def_hash is text that is not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
+  },
+  {
+    "case": "step: def_hash unknown word",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "zzz",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6538,12 +6716,19 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "guidance": [
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6567,13 +6752,20 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": null,
       "guidance": [
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6603,6 +6795,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         ""
       ],
@@ -6610,8 +6803,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6640,13 +6839,20 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [],
       "guidance": [
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6670,12 +6876,19 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6704,13 +6917,20 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
       "guidance": null,
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6739,6 +6959,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6746,8 +6967,14 @@
         ""
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6771,13 +6998,20 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
       "guidance": [],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6801,14 +7035,21 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
       "guidance": [
         "g"
       ],
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6837,6 +7078,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6844,8 +7086,14 @@
         "g"
       ],
       "id": "",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6874,6 +7122,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6881,8 +7130,174 @@
         "g"
       ],
       "id": "zzz",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: inputs missing",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: inputs null",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": null,
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"inputs\" is null or missing",
+      "expectation": "inputs: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that inputs is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
+  },
+  {
+    "case": "step: inputs empty entry",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        ""
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"inputs\" has an empty entry",
+      "expectation": "inputs: a list of texts that are not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that inputs is a list of texts that are not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    }
+  },
+  {
+    "case": "step: inputs empty list",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6906,6 +7321,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6913,7 +7329,13 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6942,6 +7364,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6949,8 +7372,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -6979,6 +7408,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -6986,8 +7416,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "zzz",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7016,6 +7452,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7023,7 +7460,13 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7047,6 +7490,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7054,8 +7498,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": -1,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7084,6 +7534,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7091,8 +7542,174 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: owns missing",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: owns null",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": null,
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"owns\" is null or missing",
+      "expectation": "owns: a list or a map, which may be empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that owns is a list or a map, which may be empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
+  },
+  {
+    "case": "step: owns empty entry",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        ""
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"owns\" has an empty entry",
+      "expectation": "owns: a list of texts that are not empty, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that owns is a list of texts that are not empty",
+      "link": "ch6/i2/contracts/contracts.cue"
+    }
+  },
+  {
+    "case": "step: owns empty list",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [],
       "parameters": {
         "p": true
       },
@@ -7116,6 +7733,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7123,8 +7741,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "source": "checks",
       "state": "open",
       "templates": {
@@ -7150,6 +7774,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7157,8 +7782,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": null,
       "source": "checks",
       "state": "open",
@@ -7185,6 +7816,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7192,8 +7824,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {},
       "source": "checks",
       "state": "open",
@@ -7215,6 +7853,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7222,8 +7861,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7246,6 +7891,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7253,8 +7899,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7278,6 +7930,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7285,8 +7938,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7310,6 +7969,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7317,8 +7977,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7346,6 +8012,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7353,8 +8020,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7383,6 +8056,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7390,8 +8064,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7420,6 +8100,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7427,8 +8108,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7454,6 +8141,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7461,8 +8149,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7489,6 +8183,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7496,8 +8191,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7519,6 +8220,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7526,8 +8228,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7557,6 +8265,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7564,8 +8273,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7591,6 +8306,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7598,8 +8314,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7626,6 +8348,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7633,8 +8356,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7658,6 +8387,7 @@
       "changes": [
         "CR-1"
       ],
+      "def_hash": "8a7e61c0f5d2",
       "fixes": [
         "fix"
       ],
@@ -7665,8 +8395,14 @@
         "g"
       ],
       "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
       "kind": "gate",
       "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
       "parameters": {
         "p": true
       },
@@ -7676,6 +8412,178 @@
         "feature": "1"
       },
       "tools": [],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": null
+  },
+  {
+    "case": "step: a gate in a step's state",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "gate",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "green",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"state\" is \"green\"",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "link": "ch6/i2/contracts/contracts.cue"
+    }
+  },
+  {
+    "case": "step: a step in a gate's state",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "step",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "open",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"state\" is \"open\", but a step carries no state",
+      "expectation": "state: absent, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is absent",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "the words of the expectation come from contracts.cue, not from check.go: a field that a rule of #types forbids is expected absent"
+  },
+  {
+    "case": "step: a step in a step's state",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "step",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "state": "green",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
+      "type": "step",
+      "v": 1
+    },
+    "refusal": {
+      "cause": "the step message breaks its type: field \"state\" is \"green\", but a step carries no state",
+      "expectation": "state: absent, as ch6/i2/contracts/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is absent",
+      "link": "ch6/i2/contracts/contracts.cue"
+    },
+    "changed": "the words of the expectation come from contracts.cue, not from check.go: a field that a rule of #types forbids is expected absent"
+  },
+  {
+    "case": "step: a step with no state",
+    "message": {
+      "at": "2026-12-14T09:12:03.120Z",
+      "changes": [
+        "CR-1"
+      ],
+      "def_hash": "8a7e61c0f5d2",
+      "fixes": [
+        "fix"
+      ],
+      "guidance": [
+        "g"
+      ],
+      "id": "6.3",
+      "inputs": [
+        "6.2"
+      ],
+      "kind": "step",
+      "open_points": 0,
+      "owns": [
+        "docs/"
+      ],
+      "parameters": {
+        "p": true
+      },
+      "source": "checks",
+      "templates": {
+        "feature": "1"
+      },
+      "tools": [
+        "t"
+      ],
       "type": "step",
       "v": 1
     },
@@ -8809,112 +9717,6 @@
       "link": "ch6/i2/contracts/contracts.cue"
     },
     "changed": "the words of the expectation come from contracts.cue, not from check.go: line is int \u0026 \u003e0 there; check.go checked at least 0"
-  },
-  {
-    "case": "step: a gate in a step's state",
-    "message": {
-      "at": "2026-12-14T09:12:03.120Z",
-      "changes": [
-        "CR-1"
-      ],
-      "fixes": [
-        "fix"
-      ],
-      "guidance": [
-        "g"
-      ],
-      "id": "6.3",
-      "kind": "gate",
-      "open_points": 0,
-      "parameters": {
-        "p": true
-      },
-      "source": "checks",
-      "state": "green",
-      "templates": {
-        "feature": "1"
-      },
-      "tools": [
-        "t"
-      ],
-      "type": "step",
-      "v": 1
-    },
-    "refusal": {
-      "cause": "the step message breaks its type: field \"state\" is \"green\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
-      "link": "ch6/i2/contracts/contracts.cue"
-    }
-  },
-  {
-    "case": "step: a step in a gate's state",
-    "message": {
-      "at": "2026-12-14T09:12:03.120Z",
-      "changes": [
-        "CR-1"
-      ],
-      "fixes": [
-        "fix"
-      ],
-      "guidance": [
-        "g"
-      ],
-      "id": "6.3",
-      "kind": "step",
-      "open_points": 0,
-      "parameters": {
-        "p": true
-      },
-      "source": "checks",
-      "state": "open",
-      "templates": {
-        "feature": "1"
-      },
-      "tools": [
-        "t"
-      ],
-      "type": "step",
-      "v": 1
-    },
-    "refusal": {
-      "cause": "the step message breaks its type: field \"state\" is \"open\"",
-      "expectation": "state: one of [\"not started\" \"in work\" \"green\" \"out of date\" \"unknown\"], as ch6/i2/contracts/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not started\" \"in work\" \"green\" \"out of date\" \"unknown\"]",
-      "link": "ch6/i2/contracts/contracts.cue"
-    }
-  },
-  {
-    "case": "step: a step in a step's state",
-    "message": {
-      "at": "2026-12-14T09:12:03.120Z",
-      "changes": [
-        "CR-1"
-      ],
-      "fixes": [
-        "fix"
-      ],
-      "guidance": [
-        "g"
-      ],
-      "id": "6.3",
-      "kind": "step",
-      "open_points": 0,
-      "parameters": {
-        "p": true
-      },
-      "source": "checks",
-      "state": "green",
-      "templates": {
-        "feature": "1"
-      },
-      "tools": [
-        "t"
-      ],
-      "type": "step",
-      "v": 1
-    },
-    "refusal": null
   },
   {
     "case": "verdict: allow true, no cause",

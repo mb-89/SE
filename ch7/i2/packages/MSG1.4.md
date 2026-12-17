@@ -203,6 +203,19 @@ or copy twice. **Reached.** The price is the hook's time: see the first point.
 - **`cut64.py` and `plan67.py`** fail with `KeyError: 'SB1'` before and after this package; they are stale
   chapter 6 scripts.
 
+### Merge port onto night (HUB1.5, CK1.5, HUB1.7)
+
+- Night's bucket design (HUB1.5) is kept. The bus checks each message it reads from the bucket, watches or gets as
+  an answer, and a writer checks each value before it puts it into the bucket.
+- Night's new step rule (a step carries no state; a gate does, WQ1.1) is written in `#types`, like the other rules
+  of a kind. The checker learned two cases for it: a field that a rule of `#types` makes regular (a gate's state)
+  and a field that a rule forbids (`msg.rule.absent`).
+- The step rows of the golden table were written again from night's `check.go` before it went: 57 rows, 5 of them
+  stricter in CUE and 3 with other words for the expectation ("absent" without the Go rule's reason).
+- `contracts.json` stays removed, as accepted: night's code reads only through the ported paths.
+- Deviation: HUB1.5's test "a changed contract resets the values" changed the default of `work/state` to `"!"`,
+  which the contract's own invariant refuses; CUE now compiles the defaults too. The test uses `0`.
+
 ### Time
 
 - Work: 95 min (design versions 1 to 3 with the generator probes, the golden tables, the checker, the port across

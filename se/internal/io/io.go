@@ -181,6 +181,15 @@ type VersionControl interface {
 	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
 	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
 	WorktreeHooksPath(dir string) (string, error)
+
+	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
+	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
+	RemoteTags(url string) ([]Tag, error)
+	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
+	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
+	ShowRemote(url, tag, path string) ([]byte, error)
+	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
+	Tracked(path string) (bool, error)
 }
 
 // Remote is a remote of the repository and its URL (DEC-U11: Installation finds components on them).
@@ -372,8 +381,8 @@ type Releases interface {
 	SE() ([]string, error)
 	// Package gives the newest version of the package on offer: the version an SE release requires.
 	Package(name string) (string, error)
-	// Program gives the se program of the release on offer (CR-13 #812).
-	Program() ([]byte, error)
+	// Program gives a program of the release on offer: se (CR-13 #812) or se-hook (AB1.2).
+	Program(name string) ([]byte, error)
 }
 
 // IO is what `se` main hands each element: the real modules in use, the fakes in a test.

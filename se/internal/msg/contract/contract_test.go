@@ -191,8 +191,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 58 {
-		t.Errorf("%d names, want 20 values and 38 requests", len(names))
+	if len(names) != 59 {
+		t.Errorf("%d names, want 20 values and 39 requests", len(names))
 	}
 	w, err := msg.LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
 	if err != nil {

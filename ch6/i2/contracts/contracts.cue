@@ -122,7 +122,12 @@ package msg
 	type:  "step"
 	id:    #Text @go(ID,type=string)
 	kind:  "step" | "gate"
-	state: "not started" | "in work" | "green" | "out of date" | "unknown" | "not ready" | "open" | "passed" | "failed"
+	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
+	// its gate state here until PS5.1. The rule per kind is in #types.
+	state?: "not ready" | "open" | "passed" | "failed"
+	inputs?: [...#Text] @go(,type=[]string) // the ids of the steps it reads from
+	owns?: [...#Text] @go(,type=[]string) // its owned paths: files, or folders that end in /
+	def_hash?: #Text @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
 	guidance: [...string]
 	tools: [...string]
 	parameters: {...}
@@ -202,10 +207,10 @@ package msg
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	// A step's state fits its kind.
+	// A step carries no state; a gate carries its state (WQ1.1).
 	step: #Step & {
 		kind: _
-		if kind == "step" {state: "not started" | "in work" | "green" | "out of date" | "unknown"}
+		if kind == "step" {state?: _|_}
 		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
 	}
 	trace:    #Trace
@@ -410,16 +415,16 @@ package msg
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "the step in work and each step of the process, with guidance, tools, parameters and template versions"
+	holds:     "each step of the process as it is defined: guidance, tools, parameters, template versions, inputs, owned paths and definition hash; no state (WQ1.1)"
 	invariant: #Steps
 	default:   #Empty // no step in work
 	examples: "step 6.3 in work": {
 		given: "items/changed": #Fixture & {fixture: "item/project-at-step-6.3.yaml"}
-		then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"], state: "in work"}
+		then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"]}
 	}
 	examples: "CR-4 at chapter 3": {
 		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
-		then: "3.1": {kind: "step", state: "out of date", changes: ["CR-4"]}
+		then: "3.1": {kind: "step", changes: ["CR-4"]}
 	}
 }
 
@@ -593,7 +598,7 @@ package msg
 
 #values: "work/state": {
 	type:  "state"
-	holds: "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, and the out-of-date steps"
+	holds: "the status summary (DEC-U17), one producer for every surface: Q (items waiting for the person), N (open notes), S (specification issues: trace errors, suspects, unneeded items), I W E C (open findings by severity), the step in work or a foreign project, the out-of-date steps, and the state of each step (WQ1.1: the Work queue owns the step states)"
 	commands: ["status"]
 	invariant: #State & {kind: "status", values: {
 		[ "Q" | "N" | "S" | "I" | "W" | "E" | "C"]: int & >=0 | "?"
@@ -603,6 +608,7 @@ package msg
 		step?:      #Text
 		foreign?:   #Text
 		out_of_date?: [...#Text]
+		steps?: {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 	examples: "se status": {
@@ -612,6 +618,7 @@ package msg
 			"findings/checks": #Fixture & {fixture: "finding/i2-w1.yaml"}
 			"notes/open": #Fixture & {fixture: "note/two-open.yaml"}
 			"trace/current": #Fixture & {fixture: "trace/four-issues.yaml"}
+			"work/packages": #Fixture & {fixture: "package/three-waiting.yaml"}
 		}
 		then: values: {Q: 3, N: 2, S: 4, I: 2, W: 1, E: 0, C: 0, project: "brake-test-rig", iteration: 2, step: "3.2"}
 	}
@@ -1516,12 +1523,49 @@ package msg
 #requests: "host/issues": {
 	asks:      "request"
 	answers:   "item"
-	does:      "reads and writes the host's issues and pull requests, with conditional requests (IF6)"
-	assume:    args: close({op: "read" | "write", number?: int & >0, body?: string})
+	does:      "reads and writes the host's issues and pull requests, with conditional requests (IF6); a write with hash is refused when the body changed since the caller read it; label adds and removes labels; comment adds a comment"
+	assume: args: close({
+		op:      "read" | "write" | "label" | "comment"
+		number?: int & >0
+		body?:   string
+		hash?:   #Text // write: the hash of the body the caller read (the item's hash)
+		add?: [...#Text] // label: the labels to add
+		remove?: [...#Text] // label: the labels to remove
+	})
 	guarantee: #Item
 	examples: "the field report on the package issue": {
 		outside: "git-host": {issue: 12}
 		ask: {args: {op: "write", number: 12, body: "field report of WP-12"}, actor: "worker", session: "w-12"}
+	}
+	examples: "the worker sets its state label": {
+		outside: "git-host": {issue: 12, labels: ["se:package", "se:building"]}
+		ask: {args: {op: "label", number: 12, add: ["se:wait-output"], remove: ["se:building"]}, actor: "worker", session: "w-12"}
+		answer: {path: "issues/12", fields: labels: ["se:package", "se:wait-output"]}
+	}
+	examples: "the dispatcher comments": {
+		outside: "git-host": {issue: 12}
+		ask: {args: {op: "comment", number: 12, body: "started in session w-12"}, actor: "agent", session: "s-41"}
+		answer: {path: "issues/12"}
+	}
+	errors: "the body changed since it was read": {
+		outside: "git-host": {issue: 12, body: "the person's edit"}
+		ask: {args: {op: "write", number: 12, body: "field report of WP-12", hash: "a1"}, actor: "worker", session: "w-12"}
+		outside_assume: false
+		reply: refused: {cause: "acme/app#12 changed since it was read", expectation: "a write replaces the body that was last read", remedy: "read the issue again, merge, write", detail: {number: 12}}
+	}
+}
+
+#requests: "plan/publish": {
+	asks:    "request"
+	answers: "answer"
+	commands: ["plan publish"]
+	does: "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
+	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
+	guarantee: #Answer
+	examples: "a dry run": {
+		outside: "git-host": {issues: "in step with the plan"}
+		ask: {args: {}, actor: "agent", session: "s-41"}
+		answer: {text: =~"^Dry run, nothing written", needs_person: false}
 	}
 }
 

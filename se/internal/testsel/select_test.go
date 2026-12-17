@@ -1,12 +1,16 @@
 package testsel
 
 import (
+	"encoding/json"
 	"errors"
+	"se/internal/hub/fakehub"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -49,7 +53,10 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c, Harness: harness.NewFake(nil)}, tree, p, c
+	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	t.Cleanup(h.Close)
+	return sio.IO{Files: tree, Git: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }
 
 // C19 use 1: a change in c affects b's test (b's test binary builds from c), not a's; the run keeps one result per
@@ -114,8 +121,9 @@ func TestGoAll(t *testing.T) {
 	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests failed: a/a_test.go::TestA2, b/b_test.go::TestB" {
 		t.Fatalf("warnings %+v", a.Warnings)
 	}
-	b, _ := x.Files.Read(".se/findings.json")
-	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line": 7`) || !strings.Contains(string(b), "TestB failed") {
+	o, _ := checks.Open(x)
+	b, _ := json.Marshal(o.Findings)
+	if !strings.Contains(string(b), "TestA2 failed") || !strings.Contains(string(b), `"line":7`) || !strings.Contains(string(b), "TestB failed") {
 		t.Fatalf("findings %s", b)
 	}
 	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
@@ -124,8 +132,8 @@ func TestGoAll(t *testing.T) {
 	if a := Test(x, []string{"--all"}, nil); !strings.HasPrefix(a.Result, "2 selected of 3 (changed: 1 file); 2 passed") {
 		t.Fatalf("again: %+v", a)
 	}
-	if b, _ := x.Files.Read(".se/findings.json"); strings.Contains(string(b), "tst-001") {
-		t.Fatalf("closed: %s", b)
+	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+		t.Fatalf("closed: %+v", o)
 	}
 }
 
