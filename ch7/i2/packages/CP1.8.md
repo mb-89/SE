@@ -50,3 +50,41 @@ None: one Markdown file, read by people and agents.
 ## Open
 
 - None.
+
+## Red
+
+`python3 -m unittest tools.test_cards.BoardWords` on the old board: it fails on lines 344, 482 and 910
+("accepts", three times).
+
+## Design output
+
+### For the person
+
+1. The board says "bless" in the three places where it meant the person's yes: F22 e, the 7.3 line of chapter 7,
+   and step model 7.3's "Why the step pays".
+2. "acceptance test", "accepted" (risks, debts, assumptions, decisions) and "acceptable" stay.
+3. A check in `tools/test_cards.py` fails on any other form of "accept" in the board.
+
+### What was built
+
+- `board-export/work.md`: three lines, as W1 says. No other text changed.
+- `tools/test_cards.py`: `BoardWords.test_no_accept_for_the_persons_yes`. It allows the words "acceptance",
+  "accepted" and "acceptable", and fails on "accept", "accepts" or any other form.
+
+### Differences from the design input
+
+- The check allows "accepted" in every place, not only in the RAID status column. "Accepted" also stands in the
+  "Why" of decisions (DEC19, DEC21, DEC22) and in risk text ("accepted while no Windows machine…"). Each is a
+  decision about a risk or a proposal, not the person's yes to an item.
+
+### Findings
+
+- None.
+
+### Decided without a person
+
+- The check works on word forms, not on table columns. That is simpler, and it catches a new "accepts" anywhere.
+
+### Time
+
+estimate_min: 15 (my guess at design time). I did not measure the time.
