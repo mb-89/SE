@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 
 	"se/internal/app"
 	"se/internal/hub"
@@ -115,6 +116,10 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	})
 }
 
+// IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR): the real tests of HUB1.11 wait
+// past it. The person's hub always takes hub.IdleStop.
+const IdleEnv = "SE_HUB_IDLE"
+
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
@@ -130,7 +135,11 @@ func serveHub(env map[string]string) int {
 		}
 		record = filepath.Join(home, ".se", hub.RecordFile)
 	}
-	if err := hub.Serve(hubDir(env), hub.IdleStop, done, hubDoors(), record, sentinel(), band(env), localDoor(env)); err != nil {
+	idle := hub.IdleStop
+	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
+		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
+	}
+	if err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), localDoor(env)); err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns

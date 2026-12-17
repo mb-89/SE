@@ -6,8 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/agent/plugin"
 	"se/internal/io/localdoor"
@@ -184,15 +186,7 @@ func TestRealBandShowsTheHubDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := pluginDir(t, filepath.Dir(r.bin), r.door.Port, r.door.Token)
-	cfg := filepath.Join(dir, "cfg")
-	if err := os.MkdirAll(cfg, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	trust, _ := json.Marshal(map[string]any{"hasCompletedOnboarding": true, "projects": map[string]any{
-		r.proj: map[string]bool{"hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true}}})
-	if err := os.WriteFile(filepath.Join(cfg, ".claude.json"), trust, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	cfg := trusted(t, dir, r.proj)
 	st, err := r.daemon.Standing()
 	if err != nil {
 		t.Fatal(err)
@@ -224,4 +218,83 @@ func TestRealBandShowsTheHubDown(t *testing.T) {
 		t.Errorf("40 s after the kill the band does not show the hub down; the screen:\n%s", res.After)
 	}
 	t.Logf("the band showed the hub down %.1f s after the kill", res.Seconds)
+}
+
+// idleFor is the hub's idle time in the HUB1.11 real tests (SE_HUB_IDLE).
+const idleFor = 2 * time.Second
+
+// R2 (HUB1.11, SE_REAL=1): an open session holds the daemon past its idle time; its SessionEnd lets it stop.
+func TestRealOpenSessionHoldsTheHub(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real daemon: SE_REAL=1")
+	}
+	t.Setenv("SE_HUB_IDLE", idleFor.String())
+	r := newRealRig(t)
+	r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionStart","source":"startup"}`))
+	r.release()
+	time.Sleep(3 * idleFor) // the real daemon's own clock: past its idle time
+	if !r.alive() {
+		t.Fatal("the daemon stopped while the session s-1 was open")
+	}
+	r.http([]byte(`{"session_id":"s-1","cwd":"` + r.proj + `","hook_event_name":"SessionEnd","reason":"exit"}`))
+	end := time.Now().Add(5 * idleFor)
+	for r.alive() && time.Now().Before(end) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if r.alive() {
+		t.Error("the daemon still runs after the session ended and its idle time passed")
+	}
+}
+
+// R1 (HUB1.11, card, SE_REAL=1): a real Claude Code terminal session stays quiet past the hub's idle time; the
+// next git push -f of the agent is still refused by the sentinel through the hook. Skipped where claude or
+// python3 with pyte is missing.
+func TestRealQuietSessionStillGuarded(t *testing.T) {
+	claude := liveClaude(t)
+	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
+		t.Skip("no python3 with pyte: the screen test is not run (pip install pyte)")
+	}
+	t.Setenv("SE_HUB_IDLE", idleFor.String())
+	r := newRealRig(t)
+	remote, before := pushRepos(t, r.proj)
+	dir := pluginDir(t, filepath.Dir(r.bin), r.door.Port, r.door.Token)
+	cfg := trusted(t, dir, r.proj)
+	r.release() // from here only the session's events hold the daemon
+	debug := filepath.Join(dir, "debug.log")
+	helper, _ := filepath.Abs("testdata/idle_push.py")
+	c := exec.Command("python3", "-I", helper, claude, r.proj, cfg, filepath.Join(dir, "plugin"), debug,
+		strconv.Itoa(int((4 * idleFor).Seconds())))
+	c.Env = r.env
+	out, err := c.Output()
+	if err != nil {
+		t.Fatalf("the helper: %v\n%s", err, out)
+	}
+	log, _ := os.ReadFile(debug)
+	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
+		_ = os.WriteFile(p, append(append(out, "\n--- debug\n"...), log...), 0o600)
+	}
+	if got := head(t, remote, "main"); got != before {
+		t.Errorf("the remote's main is %s, was %s: the force push ran", got, before)
+	}
+	if !strings.Contains(string(log), "permissionDecision: deny (reason: git.force-push") {
+		t.Errorf("no deny by git.force-push in the debug log; the helper: %s", out)
+	}
+	if !r.alive() {
+		t.Error("the daemon stopped during the session")
+	}
+}
+
+// trusted writes a Claude Code config folder in dir that trusts the project proj, and gives the folder.
+func trusted(t *testing.T, dir, proj string) string {
+	t.Helper()
+	cfg := filepath.Join(dir, "cfg")
+	if err := os.MkdirAll(cfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	trust, _ := json.Marshal(map[string]any{"hasCompletedOnboarding": true, "projects": map[string]any{
+		proj: map[string]bool{"hasTrustDialogAccepted": true, "hasCompletedProjectOnboarding": true}}})
+	if err := os.WriteFile(filepath.Join(cfg, ".claude.json"), trust, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return cfg
 }

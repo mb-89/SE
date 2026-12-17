@@ -128,6 +128,16 @@ type realRig struct {
 	door      localdoor.Config
 	got       chan string
 	daemon    hub.Real // the daemon's machine: its standing file names its pid
+	client    *hub.Bus // the test's own connection: a workspace client, which holds the hub up
+}
+
+// release closes the test's own connection, so that only the harness's events hold the daemon up (HUB1.11).
+func (r *realRig) release() { r.client.Close() }
+
+// alive says whether the daemon of the rig still runs: its standing file is there.
+func (r *realRig) alive() bool {
+	_, err := r.daemon.Standing()
+	return err == nil
 }
 
 func newRealRig(t *testing.T) *realRig {
@@ -193,7 +203,7 @@ func newRealRig(t *testing.T) *realRig {
 	if c.Port == 0 {
 		t.Fatal("the daemon wrote no hook.json in its runtime folder")
 	}
-	return &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, door: c, got: got, daemon: m}
+	return &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, door: c, got: got, daemon: m, client: b}
 }
 
 // http posts the event in to the daemon's door as Claude Code's HTTP hook does, and gives the answer.

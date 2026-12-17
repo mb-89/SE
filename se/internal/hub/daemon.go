@@ -133,7 +133,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	ph := &partHost{write: func(name string, b []byte) error { return files.Write(name, b, owner) }, s: s, a: a,
 		register: register, buses: map[string]*Bus{}}
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) }, Refuse: ph.refuse,
-		Each: ph.starts.each}
+		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
 	defer ph.close()
 	_ = files.Remove(RefusalsFile, owner) // the refusals of an earlier daemon are gone with it
 	for _, p := range parts {
@@ -153,6 +153,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			sup.Tick()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
+			}
+			if ph.sessions.live(c.Now()) { // an open session of the harness holds the hub (HUB1.11)
+				w.last = c.Now()
 			}
 			if w.done(c.Now(), users(s)) {
 				return nil

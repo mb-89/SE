@@ -113,7 +113,8 @@ The tests ran before the code: `Refresh` did not set the beat, `beater` was a st
   the C row. When the daemon writes again, the band is normal within 2 s.
 - Choice taken: the daemon's heartbeat in the feed, not an HTTP probe from the band. The counts also refresh every
   5 s now, not only at prompts.
-- The idle stop after 30 quiet minutes is HUB1.11 (mb-89/SE#2736), next on this branch.
+- The idle stop after 30 quiet minutes is HUB1.11 (mb-89/SE#2736), built after this. Correction from HUB1.11: in
+  a normal session SE's MCP server already holds the hub; the gap is real only without it.
 
 ### What I built
 
