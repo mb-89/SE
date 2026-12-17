@@ -77,3 +77,60 @@ part). Unchanged issues answer 304, so a quiet minute costs no rate.
 - P1: the item checks in two copies (Go, cockpit), kept equal by T2. → mb-89/SE#2592
 - P2: Q stays `?` with no token. → mb-89/SE#2592
 - Needs CK3.3's `clock` part for the minute. → mb-89/SE#2530
+
+## Red
+
+Against a stub `Refresh` that wrote nothing:
+
+- T1 `TestFailingCheckNotListed`: `Q ?; want 1` and `problems map[]; want B: has no estimate_min in its front matter`.
+- T3 `TestParkedCounts`: `Q ?; want 1`.
+- T5 `TestQuietRefreshReadsTheSame`: `a refresh made 0 reads; want 1`.
+- T2 `TestQueueMatchesTheCockpit`: `Q ?; the cockpit's Waiting for you 2`. After the first build: `Q 3; the cockpit's
+  Waiting for you 2`: an open blessed output counted as waiting (see the second difference).
+- Q4/Q5 `TestQueuePartNeedsProjectAndToken`: `a project with a token: work/packages written false; want true`.
+
+## Design output
+
+### For the person
+
+- **Outcome reached on the live path.** With a token in the daemon's environment, a session start in this repository
+  gave `SE: Q 46 …` after 140 s. GitHub's search finds 43 open package issues with `se:wait-input` and 3 with
+  `se:wait-output`: 46, the cockpit's "Waiting for you".
+- **Without a token, Q stays `?`.** This cloud session has no `GH_TOKEN` in its environment; `gh` keeps its own
+  login. For the band to show Q in a cloud session, the daemon needs `GH_TOKEN` (finding 1).
+
+### What was built
+
+- `se/internal/work/queue.go`: `Refresh(host, repo, port)` reads every iteration's plan (`plan.ReadAll`) and writes
+  `work/packages`; a waiting package with a problem is left out, so Q equals the cockpit's count.
+- `se/internal/work/plan/read.go`: `ReadAll`, `Plan.Problems` (the cockpit's two checks that need no comments: two
+  state labels, no `estimate_min`; an `se:output-blessed` item needs none).
+- `se/cmd/se/queue.go`: the daemon part `queue(env)`: in an SE project with a GitHub `origin` and a token, a refresh
+  in the background at once and at each `clock/minute`, one at a time.
+- Tests T1, T2, T3, T5 (`internal/work/queue_test.go`), Q4/Q5 (`cmd/se/queue_test.go`).
+
+### Differences from the design input
+
+- Q3: only the two checks that need no comments are ported. The third (an answer that fits an answered state) never
+  touches a waiting item, so Q does not depend on it; the forge door gets no `Comments` call.
+- Q2: a waiting package with a problem is left out of `work/packages`, and no `work.item.problem` finding is written:
+  the instance `work` has no wire to a findings value in the contract. Q5's `work.forge.no-token` finding is not
+  written for the same reason. → new card: A findings wire for the Work queue
+- WQ2.1's table changed: an open `se:output-blessed` (or `se:accepted`) package is `taken`, not `output waiting`.
+  The integrator merges it; nothing waits for the person, and the cockpit does not count it.
+- R-1 is the live run above, not a test: it needs the person's token.
+
+### Findings
+
+1. The daemon reads the token from `GH_TOKEN` or `GITHUB_TOKEN` only. In a cloud session neither is set. → new card:
+   The daemon gets a GitHub token in a cloud session
+2. The first refresh after a daemon start takes about two minutes (WQ2.1 finding 1). → mb-89/SE#2592
+
+### Decided without a person
+
+- Leave a failing waiting package out of the value (Q2 changed). Sure: medium.
+- Open blessed output → `taken`. Sure: high.
+
+### Time
+
+- **Work:** 40 min. **Overhead:** 10 min. **Lost:** 5 min (a first refresh run under the daemon's lock).
