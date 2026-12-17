@@ -1,6 +1,7 @@
 package process
 
 import (
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -45,14 +46,14 @@ uses: "6.3": #Step & {name: "Design summary", tags: {contracts: true}}
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}
-	steps := r.Steps(map[string]string{"6.3": "in work"})
+	steps := r.Steps(nil)
 	within(t, steps)
 	if len(steps) != 1 {
 		t.Fatalf("steps = %+v", steps)
 	}
 	s := steps[0]
-	// then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"], state: "in work"}
-	if s.ID != "6.3" || s.Kind != "step" || s.State != "in work" || len(s.Guidance) != 1 ||
+	// then: "6.3": {kind: "step", guidance: ["contracts first"], tools: ["contracts63"]}; a step has no state (WQ1.1)
+	if s.ID != "6.3" || s.Kind != "step" || s.State != "" || s.DefHash == "" || len(s.Guidance) != 1 ||
 		s.Guidance[0] != "contracts first" || len(s.Tools) != 1 || s.Tools[0] != "contracts63" {
 		t.Errorf("6.3 = %+v", s)
 	}
@@ -74,7 +75,8 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 	}
 }
 
-// C4: Writes within the invariant: every step of the installed process, with no state and with a state each.
+// C4: Writes within the invariant: every step of the installed process carries its definition and no state; a gate
+// carries its gate state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
 	r, fs := InstalledGuidance()
 	if len(fs) > 0 {
@@ -85,5 +87,20 @@ func TestWritesWithinTheInvariantSteps(t *testing.T) {
 		t.Fatalf("steps = %d, uses = %d", len(steps), len(r.Uses()))
 	}
 	within(t, steps)
-	within(t, r.Steps(map[string]string{"6.1": "green", "6.2": "in work"}))
+	for i, u := range r.Uses() {
+		s := steps[i]
+		if s.State != "" || s.DefHash != u.DefHash || !slices.Equal(s.Owns, u.Owns) || !slices.Equal(s.Inputs, u.Inputs) {
+			t.Errorf("%s = %+v, want no state and the use's inputs, owns and def_hash", s.ID, s)
+		}
+	}
+	g, fs := Load(fstest.MapFS{"g.cue": {Data: []byte("package model\n\nuses: \"gate-6\": #Step & {kind: \"gate\"}\n")}})
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	gr, _ := Resolve(g, fstest.MapFS{})
+	within(t, gr.Steps(nil))
+	within(t, gr.Steps(map[string]string{"gate-6": "open"}))
+	if s := gr.Steps(map[string]string{"gate-6": "open"}); s[0].State != "open" {
+		t.Errorf("gate-6 state = %q, want open", s[0].State)
+	}
 }

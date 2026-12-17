@@ -208,4 +208,18 @@ are not read yet.
 
 ## Open
 
-- The two asks of the grown card that need WQ1.1's code (above, first two findings). Nothing for the person.
+- The resolved hash in `SE-Inputs` (the second finding): WQ1.1's `InputHash` is merged now, but a new line there
+  changes the input hash of every existing checkpoint, so it is left to a package that owns `work/state`. Nothing
+  for the person.
+
+## Merge port
+
+After WQ1.1 was merged, a `step` message carries no state: the Work queue owns it (`work/state`).
+
+- `Resolution.Steps` sends no state for a step. A gate keeps its gate state (default `not ready`) until PS5.1; the
+  argument now takes only the gates' states.
+- `Steps` now fills `inputs`, `owns` and `def_hash` from the use, as the card asked (the first finding above is done).
+- Deviation from the accepted output: a step message no longer has `not started` or another state. Nothing else of
+  PS1.2's behaviour changes.
+- Checks: `gofmt`, `go vet ./...`, `GOOS=windows go vet ./...`, `go test -count=1 ./...` in `se/` and
+  `ch6/i2/verify65.py` (errors 0) pass.

@@ -291,20 +291,20 @@ func (r *Resolution) Uses() []Resolved {
 	return out
 }
 
-// Steps gives the value steps/resolved: one step per use, in the model's order. states gives the state of a use
-// from the state element; a use it does not name is not started (a gate: not ready). The use's inputs, owns,
-// hashes and step model are in Resolved: steps/resolved carries them once its contract has the fields.
-func (r *Resolution) Steps(states map[string]string) []msg.Step {
+// Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined. A step carries
+// no state: the Work queue owns the step states (work/state, WQ1.1). A gate keeps its gate state here until PS5.1:
+// gates gives it per gate id, and a gate it does not name is not ready.
+func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	out := []msg.Step{}
 	for _, u := range r.Uses() {
 		s := msg.Step{Stamp: msg.Stamp{Type: "step", V: msg.Version("step")}, ID: u.ID, Kind: u.Kind,
-			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{}}
-		s.State = "not started"
+			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
+			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash}
 		if u.Kind == "gate" {
 			s.State = "not ready"
-		}
-		if st, ok := states[u.ID]; ok {
-			s.State = st
+			if st, ok := gates[u.ID]; ok {
+				s.State = st
+			}
 		}
 		for _, n := range u.Notes {
 			if n.Kind == "tool" {
