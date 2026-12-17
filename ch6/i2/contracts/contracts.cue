@@ -93,7 +93,8 @@ package contracts
 	#Stamp
 	type:     "item"
 	path:     #Text
-	template: #Text
+	// The template version, or "" for a file that names no template: every Markdown file is an item (IT3.2).
+	template: string
 	hash:     #Text
 	fields: {...}
 	body: string

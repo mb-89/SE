@@ -408,7 +408,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 }
 
 // L6.1 (AB5.2): se status <filter> lists the counts the filter matches, one line each, with what each is and where
-// to look. The filter is DEC-U5's language; one letter is short for kind: <letter>. work/state holds no items, so a
+// to look. The filter is DEC-U5's language (IT3.2: the short form or Bases); one letter is short for kind: <letter>. work/state holds no items, so a
 // count above 0 says that its items are not known yet.
 func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
@@ -436,6 +436,9 @@ func TestStatusFilter(t *testing.T) {
 		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
 			"     the items are not known yet: work/state holds only the counts\n"},
 		{[]string{"X"}, "no count matches the filter X\n"},
+		{[]string{`kind == "S"`}, s}, // IT3.2: Bases too
+		{[]string{"count >= 2"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
+			"     the items are not known yet: work/state holds only the counts\n"},
 	} {
 		code, out, errs := run(l, append([]string{"status"}, c.words...)...)
 		if code != 0 || errs != "" || out != c.out {
@@ -447,7 +450,7 @@ func TestStatusFilter(t *testing.T) {
 		t.Errorf("se status without a filter keeps its line: %d %q %q", code, out, errs)
 	}
 	code, out, errs = run(l, "status", "(kind: S")
-	if code != 2 || out != "" || !strings.Contains(errs, "se: refused: the filter (kind: S is not complete") ||
+	if code != 2 || out != "" || !strings.Contains(errs, "se: refused: the filter (kind: S cannot be read: column 1: this bracket is not closed") ||
 		!strings.Contains(errs, "DEC-U5") {
 		t.Errorf("a filter that is not complete: %d %q %q", code, out, errs)
 	}
