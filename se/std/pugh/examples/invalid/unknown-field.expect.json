@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/candidates/1/price",
+    "rule": "doc.unknown",
+    "observed": "40",
+    "allowed": "key, label, short, what, marks"
+  }
+]

@@ -608,6 +608,113 @@
 - body: ""
   fields:
     commands:
+      - help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
+        inputs:
+          - help: the template, for example pugh
+            name: template
+            positional: true
+            required: true
+            type: text
+          - help: the Markdown home in the project, for example docs/transport.md
+            name: path
+            positional: true
+            required: true
+            type: text
+          - default: draft
+            help: draft (values may be missing) or complete (every required value)
+            name: state
+            type: text
+            values:
+              - draft
+              - complete
+          - help: the document's content as JSON text, as the template names its fields; - reads it from the input, @<path> from a file
+            name: instance
+            required: true
+            type: text
+        name: doc create
+        places:
+          shell: creates the document from JSON and prints its hash, or the wrong fields
+          tool: creates the document; a wrong value is refused with the allowed values
+        purpose: create an SE document from a template, through the write gate
+        request: doc/create
+      - help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
+        inputs:
+          - help: the Markdown home of the document
+            name: path
+            positional: true
+            required: true
+            type: text
+          - help: the JSON Patch as JSON text, a list of operations; - reads it from the input, @<path> from a file
+            name: patch
+            required: true
+            type: text
+          - help: the new state, draft or complete; without it, the state stays
+            name: state
+            type: text
+            values:
+              - draft
+              - complete
+        name: doc patch
+        places:
+          shell: applies the patch and prints the new hash, or the wrong fields
+          tool: applies the patch; a wrong value is refused with the allowed values
+        purpose: change an SE document by a JSON Patch, all or nothing
+        request: doc/patch
+      - help: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
+        inputs:
+          - help: the Markdown home of the document
+            name: path
+            positional: true
+            type: text
+          - help: a page that doc render wrote, read back from its data block
+            name: from
+            type: text
+        name: doc get
+        places:
+          shell: prints the document as JSON with its hash
+          tool: gives the agent the document and its hash
+        purpose: read an SE document with its hash
+        request: doc/get
+      - help: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+        inputs:
+          - help: the Markdown home of the document
+            name: path
+            positional: true
+            required: true
+            type: text
+          - help: the page to write; without it, the home's path with .html
+            name: out
+            type: text
+        name: doc render
+        places:
+          shell: writes the page and prints its path
+          tool: writes the page and gives its path
+        purpose: write the standalone HTML page of an SE document
+        request: doc/render
+    element: sedoc
+    help:
+      - kind: command
+        text: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
+        topic: doc create
+      - kind: command
+        text: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
+        topic: doc patch
+      - kind: command
+        text: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
+        topic: doc get
+      - kind: command
+        text: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+        topic: doc render
+    parameters: []
+    sentinel: []
+  hash: 3ab26dba3e5a
+  path: se/internal/sedoc/module.yaml
+  template: manifest/1
+  type: item
+  v: 1
+- body: ""
+  fields:
+    commands:
       - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
         inputs:
           - help: a key, or a pattern with *; * gives every setting

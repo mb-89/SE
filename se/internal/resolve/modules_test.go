@@ -58,7 +58,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 	})
 	want := []string{"internal/checks/module.yaml", "internal/cli/module.yaml", "internal/help/module.yaml",
 		"internal/learn/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml",
-		"internal/settings/module.yaml", "internal/work/module.yaml", "tools/benchmark/module.yaml"}
+		"internal/sedoc/module.yaml", "internal/settings/module.yaml", "internal/work/module.yaml", "tools/benchmark/module.yaml"}
 	if !slices.Equal(files, want) || root != "se" {
 		t.Errorf("files %v in %q; want %v in se", files, root, want)
 	}

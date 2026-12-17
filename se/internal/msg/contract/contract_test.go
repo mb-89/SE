@@ -192,15 +192,15 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 56 {
-		t.Errorf("%d names, want 17 values (one the family findings/*) and 39 requests", len(names))
+	if len(names) != 60 {
+		t.Errorf("%d names, want 17 values (one the family findings/*) and 43 requests", len(names))
 	}
 	w, err := msg.LoadWiring(read("ports.yaml"), read("wiring.yaml"), names)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(w.Instances()); got != 17 {
-		t.Errorf("%d instances, want 17", got)
+	if got := len(w.Instances()); got != 18 {
+		t.Errorf("%d instances, want 18", got)
 	}
 	for n := range names {
 		if msg.IsFamily(n) {

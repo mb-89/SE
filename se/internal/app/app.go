@@ -193,6 +193,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
+	if len(args) > 0 && args[0] == "doc" { // SET1.1: the daemon's part sedoc answers the doc requests
+		line.Answered = answeredBy(documentRequests(x))
+	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
 		line.Terminal = x.Programs.Terminal

@@ -3,7 +3,7 @@
 # refuses an unbound port, a type mismatch, two writers or two responders on one name (MSG1 D1).
 # Undo and Call listener are not wired: they are side tools outside the hub, run as `se tool` (DEC-U32, F62.b).
 
-instances: [agent, pages, shell, process, checks, learn, work, vc, items, settings, log, clock, programs, install, help, benchmark, hub]
+instances: [agent, pages, shell, process, checks, learn, work, vc, items, settings, log, clock, programs, install, help, benchmark, hub, sedoc]
 
 wires:
   # values
@@ -161,6 +161,18 @@ wires:
   pages.snapshot: pages/snapshot
   agent.snapshot: pages/snapshot
   shell.snapshot: pages/snapshot
+  sedoc.create: doc/create
+  agent.doc-create: doc/create
+  shell.doc-create: doc/create
+  sedoc.patch: doc/patch
+  agent.doc-patch: doc/patch
+  shell.doc-patch: doc/patch
+  sedoc.get: doc/get
+  agent.doc-get: doc/get
+  shell.doc-get: doc/get
+  sedoc.render: doc/render
+  agent.doc-render: doc/render
+  shell.doc-render: doc/render
   items.get: items/get
   pages.get: items/get
   items.query: items/query

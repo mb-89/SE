@@ -1,0 +1,12 @@
+{
+  "title": "Which test rig runs the brake tests",
+  "criteria": [
+    {"key": "precision", "label": "Precision", "weight": 5},
+    {"key": "setup-time", "label": "Setup time", "weight": 2}
+  ],
+  "candidates": [
+    {"key": "rig-a", "label": "Rig A", "marks": {"precision": {"mark": 0}, "setup-time": {"mark": 0}}},
+    {"key": "rig-b", "label": "Rig B", "short": "New sensor", "marks": {"precision": {"mark": 1, "because": "a second sensor"}, "setup-time": {"mark": -2, "because": "a day of calibration"}}}
+  ],
+  "datum": "rig-a"
+}

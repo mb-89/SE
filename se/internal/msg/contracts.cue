@@ -476,7 +476,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (37)
+// Requests (41)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -529,6 +529,40 @@ package msg
 	does:     "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
 	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
 	guarantee: #Answer & {text: #Text}
+}
+
+#DocPath: =~"\\.md$"
+
+#requests: "doc/create": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
+	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
+	guarantee: #Answer & {text: =~"^created ", lines: [string]}
+}
+
+#requests: "doc/patch": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "changes an SE document by a JSON Patch (RFC 6902), all or nothing, through the write gate; a test of /_hash checks the base (SET1.1)"
+	assume: args: close({path: #DocPath, patch: [...{...}] | string, state?: "draft" | "complete"})
+	guarantee: #Answer & {text: =~"^patched ", lines: [string]}
+}
+
+#requests: "doc/get": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives an SE document with its hash, read through the write gate; a home that a person broke is refused with the last good snapshot (SET1.1)"
+	assume: args: close({path?: #DocPath, from?: =~"\\.html$"}) // the home, or a page that doc/render wrote
+	guarantee: #Answer & {text: =~"^read ", lines: [string]}
+}
+
+#requests: "doc/render": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
+	assume: args: close({path: #DocPath, out?: =~"\\.html$"})
+	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.html$"}
 }
 
 #requests: "project/new": {

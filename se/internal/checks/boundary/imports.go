@@ -217,7 +217,7 @@ func DoorOutside() map[string][]string {
 	return map[string][]string{
 		"browser":   {"browser"},
 		"clock":     {"clock"},                                              // the system clock
-		"files":     {"project-files", "se-yaml"},                           // the working tree and se.yaml
+		"files":     {"project-files", "se-yaml", "se-documents"},           // the working tree, se.yaml and the SE documents
 		"vcs":       {"vcs"},                                                // Git, in SE's process or one Git process
 		"harness":   {"harness"},                                            // the agent harness: hooks and transcripts
 		"localdoor": {"harness", "local-door"},                              // SE's local port: the harness's HTTP hooks and the hook forwarder (AB1.5)

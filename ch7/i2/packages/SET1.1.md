@@ -110,3 +110,96 @@ In memory, unless named:
   package cards) should move the work-item templates into SE templates and remove the old path (DEC-U52).
   → new card: Work-item templates as SE templates
 - `se/cmd/se/` gets one more daemon part. → mb-89/SE#2760 (MOD1.12)
+
+## Red
+
+- T1 to T10 do not compile without `se/internal/sedoc` and `se/std`.
+- The gate's first form, CUE's `Validate` on the whole instance, gave only the bad weight: mark 3, the unknown key
+  `colour` and a wrong datum were not reported. That is why the gate walks the instance and repeats (see below).
+- Live, before the daemon part: `se doc create` says "not built yet: no element of this build answers doc/create".
+
+## Design output
+
+### For the person
+
+1. An agent now writes a Pugh matrix only through SE. A wrong value is refused with its place, the value, the
+   allowed values and a remedy, for example `/candidates/1/marks/cost/mark is 3; allowed: -2, -1, 0, 1, 2`.
+   Nothing is written then.
+2. The matrix lives in `<path>.md` (front matter `se:` and one block ` ```se:pugh `), with
+   `<path>.history.jsonl` beside it. `se doc render` writes one HTML page that reads back to the same matrix.
+3. **Please look at the stand-in mock** `se/std/pugh/mock.html` (P3). I drew it by hand in the OBS matrix look for the
+   example `transport.json`. The golden test T7 compares the rendered page with it.
+4. Two states as proposed (P2): `draft` may miss values, `complete` has them all.
+5. Live: a real `claude -p` with SE's MCP server sent the mark 3, read the refusal, and wrote 2. The document's
+   history holds only the right write.
+
+### What was built
+
+- `se/std/` (package `std`, embedded): `structure/structure.cue` (document, section, field, matrix),
+  `style/tokens.json` (DTCG), `pugh/content.cue`, `pugh/layout.cue`, 2 valid and 4 invalid examples with the expected
+  errors, and `pugh/mock.html`.
+- `se/internal/sedoc/`:
+  - `template.go`: `Load` reads a template of se-std.
+  - `gate.go`: `Check` gives each wrong field with the allowed values, the example value and a remedy.
+  - `patch.go`: JSON Patch add, remove, replace and test; a test of `/_hash` checks the base.
+  - `home.go`: the canonical Markdown home, `ReadHome`, `Hash` and the snapshot line.
+  - `html.go`: `Render` (inline CSS from the tokens, the matrix with totals and the suggestion, the data block)
+    and `Pull`.
+  - `service.go`: the four requests, the history, the last good snapshot, and `Owners`.
+  - `module.yaml`: the commands `doc create`, `doc patch`, `doc get` and `doc render` (shell and MCP tool).
+  - `examples.cue`: the contract examples and error cases.
+- `se/cmd/se/sedoc.go`: the daemon part `documents`, which answers in each workspace through `Host.Each`.
+- `se/internal/app`: the shell (`se doc …`) and `se mcp` count the four requests as answered while the hub is on.
+- `se/internal/hub/daemon.go`: a client's workspace now opens before the register's reply, so the first `doc` call
+  finds its responder.
+- `se/internal/io/files`: the owner key `/` (`files.Root`) owns every path that no other key names. sedoc's files
+  door has it, so a document may not go into another element's folder.
+- Contracts (authorized P1): 4 requests in the catalog and in the chapter 6 record. The instance `sedoc`
+  (element Documents, outside thing `se-documents`, through the files door). Call ports for the shell and the agent.
+  `cases.json`, `contracts.md` and `verification.md` are written again. The cut `ch6/i2/packages.yaml` gets the group
+  SET1 with SET1.1, which owns the four names.
+- Tests: T1 to T10 in `se/internal/sedoc/`, R1 `TestRealAgentCreateRefuseFix` in `se/cmd/se/` (`SE_REAL=1`).
+
+### Differences from the design input
+
+- D13's message type `doc-errors` is not built. Errors travel as the hub's refusal (Q5): the cause and the remedy
+  name each field with its allowed values, and `detail.errors` holds the list {path, rule, observed, allowed,
+  example, remedy}. The MCP tool and the shell already show refusals, and no new generated type was needed. The
+  answers are `answer` messages; `lines[0]` holds the document and its hash as JSON.
+- D6: the gate does not call `templates.Check`; its walk stops at lists, and the Pugh matrix is lists. It keeps
+  the idea: each field is checked alone against the template unified with the rest of the instance. Wrong fields
+  are removed and the check repeats (at most 6 rounds) until the list stays the same, so a wrong weight does not
+  hide the marks.
+- `instance` and `patch` are text inputs (JSON text): only text inputs read `-` and `@<path>` in the shell. The
+  contract also accepts an object.
+- `doc/patch` takes `state` to move a draft to complete.
+- The document ID is the home's file name without `.md`.
+- The layout draws the matrix and each candidate's "what". The suggestion is the highest total; when the datum is
+  highest, the page says "Keep <datum>: nothing beats it".
+- R1 registers `se mcp` with `--mcp-config` instead of installing the plugin.
+
+### Findings
+
+- The cut's scripts `plan67.py` and `red68.py` stop with `KeyError: 'MSG1.4'`. That is not caused by this card.
+  → new card: plan67 and red68 read the MOD1 packages
+- Field names that the template takes from the instance (the criterion keys) are ordered by their first mention in
+  the instance, which is a heuristic. → no issue: correct for Pugh; SET1.2 can give the layout an explicit order
+- An agent passes the instance as JSON text through MCP. → no issue: it works (R1); an object input needs `-` and `@`
+  for the `any` type in the command line, which is SET1.2's call
+- The two template systems (PS2 work items, SE templates). → new card: Work-item templates as SE templates (already
+  named in the design input)
+
+### Decided without a person
+
+- Errors as a Q5 refusal with `detail.errors`, not a new message type.
+- P2: two states, as the design input proposed.
+- P3: the stand-in mock is drawn by hand from the OBS figure's matrix (`table.pugh-matrix`, the totals row, the
+  "Suggestion:" line). The OBS page draws its matrix by script, so its file holds no table to compare.
+- The owner key `/` in the files door, and the outside thing `se-documents`, so `items` stays the one owner of
+  `project-files`.
+- The register opens the workspace before it replies (a change to HUB1.9's order).
+- The group SET1 with SET1.1 in the chapter 6 cut, so verify65 finds an owner of the four names.
+
+### Time
+
+estimate_min: 400 (my guess at design time). I did not measure the time.

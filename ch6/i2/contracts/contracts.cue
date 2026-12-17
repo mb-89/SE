@@ -366,7 +366,7 @@ package msg
 #Notes:       {[string]~(K,_): #Note & {id: K}}
 
 // ---------------------------------------------------------------------------------------------------------------
-// Values (20)
+// Values (21)
 
 #values: "session/events": {
 	type:      "session"
@@ -720,7 +720,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (37)
+// Requests (41)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -933,6 +933,82 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
 		ask: {args: question: "what do we do next?", actor: "person", proof: "typed command", session: "s-41"}
 		answer: text: =~"se next"
+	}
+}
+
+#DocPath: =~"\\.md$"
+
+#requests: "doc/create": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
+	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
+	guarantee: #Answer & {text: =~"^created ", lines: [string]}
+	commands: ["doc create"]
+	examples: "an agent creates the transport matrix": {
+		outside: "se-documents": {}
+		ask: {args: {template: "pugh", path: "docs/transport.md", state: "complete", instance: "{\"title\":\"How the team travels to the test site\",\"criteria\":[{\"key\":\"cost\",\"label\":\"Cost\",\"weight\":3}],\"candidates\":[{\"key\":\"car\",\"label\":\"Car\",\"marks\":{\"cost\":{\"mark\":0}}},{\"key\":\"train\",\"label\":\"Train\",\"marks\":{\"cost\":{\"mark\":1,\"because\":\"cheaper\"}}}],\"datum\":\"car\"}"}, actor: "agent", session: "s-41"}
+		answer: text: =~"^created docs/transport.md"
+	}
+	errors: "a mark the template does not allow": {
+		outside: "se-documents": {}
+		ask: {args: {template: "pugh", path: "docs/transport.md", state: "complete", instance: "{\"title\":\"T\",\"criteria\":[{\"key\":\"cost\",\"label\":\"Cost\",\"weight\":3}],\"candidates\":[{\"key\":\"car\",\"label\":\"Car\",\"marks\":{\"cost\":{\"mark\":0}}},{\"key\":\"train\",\"label\":\"Train\",\"marks\":{\"cost\":{\"mark\":3}}}],\"datum\":\"car\"}"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "doc.refused", cause: =~"/candidates/1/marks/cost/mark is 3; allowed: -2, -1, 0, 1, 2", expectation: #Text, remedy: #Text}
+	}
+}
+
+#requests: "doc/patch": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "changes an SE document by a JSON Patch (RFC 6902), all or nothing, through the write gate; a test of /_hash checks the base (SET1.1)"
+	assume: args: close({path: #DocPath, patch: [...{...}] | string, state?: "draft" | "complete"})
+	guarantee: #Answer & {text: =~"^patched ", lines: [string]}
+	commands: ["doc patch"]
+	examples: "an agent fixes a mark on its base": {
+		outside: "se-documents": {"docs/transport.md": "the transport matrix, hash 9f2c41d07a3b5e18"}
+		ask: {args: {path: "docs/transport.md", patch: "[{\"op\":\"test\",\"path\":\"/_hash\",\"value\":\"9f2c41d07a3b5e18\"},{\"op\":\"replace\",\"path\":\"/candidates/1/marks/cost/mark\",\"value\":2}]"}, actor: "agent", session: "s-41"}
+		answer: text: =~"^patched docs/transport.md"
+	}
+	errors: "a stale base": {
+		outside: "se-documents": {"docs/transport.md": "the transport matrix, hash 9f2c41d07a3b5e18"}
+		ask: {args: {path: "docs/transport.md", patch: "[{\"op\":\"test\",\"path\":\"/_hash\",\"value\":\"0000000000000000\"},{\"op\":\"replace\",\"path\":\"/title\",\"value\":\"New\"}]"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "doc.patch", cause: =~"base hash", expectation: #Text, remedy: #Text}
+	}
+}
+
+#requests: "doc/get": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives an SE document with its hash, read through the write gate; a home that a person broke is refused with the last good snapshot (SET1.1)"
+	assume: args: close({path?: #DocPath, from?: =~"\\.html$"}) // the home, or a page that doc/render wrote
+	guarantee: #Answer & {text: =~"^read ", lines: [string]}
+	commands: ["doc get"]
+	examples: "the agent reads the matrix": {
+		outside: "se-documents": {"docs/transport.md": "the transport matrix"}
+		ask: {args: path: "docs/transport.md", actor: "agent", session: "s-41"}
+		answer: text: "read docs/transport.md"
+	}
+	errors: "a home a person broke": {
+		outside: "se-documents": {"docs/transport.md": "the transport matrix with the mark 5"}
+		ask: {args: path: "docs/transport.md", actor: "person", proof: "typed command"}
+		outside_assume: false
+		reply: refused: {id: "doc.refused", cause: =~"is 5; allowed: -2, -1, 0, 1, 2", expectation: #Text, remedy: =~"last good snapshot"}
+	}
+}
+
+#requests: "doc/render": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
+	assume: args: close({path: #DocPath, out?: =~"\\.html$"})
+	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.html$"}
+	commands: ["doc render"]
+	examples: "the person renders the matrix": {
+		outside: "se-documents": {"docs/transport.md": "the transport matrix"}
+		ask: {args: path: "docs/transport.md", actor: "person", proof: "typed command"}
+		answer: {text: "rendered docs/transport.md to docs/transport.html", link: "docs/transport.html"}
 	}
 }
 

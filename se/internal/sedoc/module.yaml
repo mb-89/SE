@@ -1,0 +1,83 @@
+# The manifest of the element Documents (manifest/1, SET1.1). The format is in se/internal/resolve/manifest.go.
+template: manifest/1
+element: sedoc
+commands:
+  - name: doc create
+    purpose: create an SE document from a template, through the write gate
+    help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
+    places:
+      shell: creates the document from JSON and prints its hash, or the wrong fields
+      tool: creates the document; a wrong value is refused with the allowed values
+    request: doc/create
+    inputs:
+      - name: template
+        type: text
+        help: the template, for example pugh
+        positional: true
+        required: true
+      - name: path
+        type: text
+        help: the Markdown home in the project, for example docs/transport.md
+        positional: true
+        required: true
+      - name: state
+        type: text
+        help: draft (values may be missing) or complete (every required value)
+        values: [draft, complete]
+        default: draft
+      - name: instance
+        type: text
+        help: the document's content as JSON text, as the template names its fields; - reads it from the input, @<path> from a file
+        required: true
+  - name: doc patch
+    purpose: change an SE document by a JSON Patch, all or nothing
+    help: Applies a JSON Patch (RFC 6902) - add, remove, replace and test - through the write gate. One wrong operation changes nothing. A test of /_hash with the hash from doc get checks that nobody changed the document since. --state complete moves a draft on once every value is there.
+    places:
+      shell: applies the patch and prints the new hash, or the wrong fields
+      tool: applies the patch; a wrong value is refused with the allowed values
+    request: doc/patch
+    inputs:
+      - name: path
+        type: text
+        help: the Markdown home of the document
+        positional: true
+        required: true
+      - name: patch
+        type: text
+        help: the JSON Patch as JSON text, a list of operations; - reads it from the input, @<path> from a file
+        required: true
+      - name: state
+        type: text
+        help: the new state, draft or complete; without it, the state stays
+        values: [draft, complete]
+  - name: doc get
+    purpose: read an SE document with its hash
+    help: Reads a document through the write gate and gives it with its hash. A home that a person edited to a wrong value is refused with the wrong fields and the last good snapshot. --from reads a page that doc render wrote.
+    places:
+      shell: prints the document as JSON with its hash
+      tool: gives the agent the document and its hash
+    request: doc/get
+    inputs:
+      - name: path
+        type: text
+        help: the Markdown home of the document
+        positional: true
+      - name: from
+        type: text
+        help: a page that doc render wrote, read back from its data block
+  - name: doc render
+    purpose: write the standalone HTML page of an SE document
+    help: Writes one HTML page that opens from disk with no network. The page holds the document in a data block, so it reads back to the same document. The answer lists what the page does not show.
+    places:
+      shell: writes the page and prints its path
+      tool: writes the page and gives its path
+    request: doc/render
+    inputs:
+      - name: path
+        type: text
+        help: the Markdown home of the document
+        positional: true
+        required: true
+      - name: out
+        type: text
+        help: the page to write; without it, the home's path with .html

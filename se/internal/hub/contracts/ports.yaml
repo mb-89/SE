@@ -20,6 +20,7 @@ outside:
   vcs: {what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'}
   forge: {what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'}
   clock: {what: 'the system clock'}
+  se-documents: {what: 'the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)'}
   local-door: {what: 'the loopback port of SE''s local door, from hook.json, that the hub daemon listens on (AB1.5)'}
   go: {what: 'the Go tool: tests, builds'}
   vale: {what: 'Vale, the prose checker'}
@@ -62,6 +63,10 @@ agent:
     publish: call request answer
     cockpit: call request answer
     snapshot: call request answer
+    doc-create: call request answer
+    doc-patch: call request answer
+    doc-get: call request answer
+    doc-render: call request answer
     log: call log answer
 
 pages:
@@ -123,6 +128,10 @@ shell:
     history: call request answer
     cockpit: call request answer
     snapshot: call request answer
+    doc-create: call request answer
+    doc-patch: call request answer
+    doc-get: call request answer
+    doc-render: call request answer
     guard: call action verdict
 
 process:
@@ -289,6 +298,16 @@ install:
     record: out item
     findings: out finding
     vc-read: call request item
+
+sedoc:
+  element: Documents
+  io: [se-documents]
+  note: the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)
+  ports:
+    create: answer request answer
+    patch: answer request answer
+    get: answer request answer
+    render: answer request answer
 
 hub:
   element: Hub

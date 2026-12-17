@@ -56,10 +56,13 @@ func IsLocal(p string) bool {
 const Installer = "E1 Installer"
 
 // Owner names the element that owns p, or "" if no element does.
+// Root is the key of the owner of every path that no other key names: the shortest prefix (SET1.1, documents).
+const Root = "/"
+
 func (o Owners) Owner(p string) string {
 	best, owner := "", ""
 	for k, v := range o {
-		ok := p == k || (strings.HasSuffix(k, "/") && strings.HasPrefix(p, k))
+		ok := p == k || k == Root || (strings.HasSuffix(k, "/") && strings.HasPrefix(p, k))
 		if ok && len(k) > len(best) {
 			best, owner = k, v
 		}

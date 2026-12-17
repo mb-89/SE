@@ -140,7 +140,7 @@ func serveHub(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), background(env), queue(env), localDoor(env))
+	err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), background(env), queue(env), documents(env), localDoor(env))
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
 		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)

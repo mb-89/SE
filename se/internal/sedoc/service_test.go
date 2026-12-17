@@ -1,0 +1,192 @@
+package sedoc
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/msg"
+	"se/std"
+)
+
+func service(t *testing.T) (*Service, *files.Fake) {
+	t.Helper()
+	fs := files.NewFake(files.Rules{Owners: Owners(files.Default())})
+	return &Service{Files: fs, Clock: clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)), Std: std.FS}, fs
+}
+
+func req(kind string, a map[string]any) *msg.Request {
+	return &msg.Request{Kind: kind, Args: a, Actor: "agent"}
+}
+
+func transport(t *testing.T) any { return pugh(t).Valid["transport.json"] }
+
+func hashOf(t *testing.T, a *msg.Answer) string {
+	t.Helper()
+	var d struct{ Hash string }
+	if len(a.Lines) == 0 || json.Unmarshal([]byte(a.Lines[0]), &d) != nil {
+		t.Fatalf("no document in the answer %+v", a)
+	}
+	return d.Hash
+}
+
+// T4 (SET1.1): a patch of three operations, the third wrong, changes nothing; a test of a stale /_hash is refused.
+func TestPatchAllOrNothing(t *testing.T) {
+	s, fs := service(t)
+	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Complete, "instance": transport(t)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := fs.Read("docs/transport.md")
+	for name, patch := range map[string][]any{
+		"wrong third": {
+			map[string]any{"op": "replace", "path": "/title", "value": "New title"},
+			map[string]any{"op": "replace", "path": "/criteria/0/weight", "value": 4},
+			map[string]any{"op": "replace", "path": "/candidates/1/marks/cost/mark", "value": 3},
+		},
+		"bad pointer third": {
+			map[string]any{"op": "replace", "path": "/title", "value": "New title"},
+			map[string]any{"op": "replace", "path": "/criteria/0/weight", "value": 4},
+			map[string]any{"op": "remove", "path": "/candidates/9"},
+		},
+		"stale hash": {
+			map[string]any{"op": "test", "path": HashPath, "value": "0000000000000000"},
+			map[string]any{"op": "replace", "path": "/title", "value": "New title"},
+		},
+	} {
+		if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": patch})); err == nil {
+			t.Errorf("%s: the patch passed", name)
+		}
+		if after, _ := fs.Read("docs/transport.md"); !bytes.Equal(before, after) {
+			t.Errorf("%s: the home changed", name)
+		}
+	}
+	ok := []any{map[string]any{"op": "test", "path": HashPath, "value": hashOf(t, a)},
+		map[string]any{"op": "replace", "path": "/title", "value": "New title"}}
+	if _, err := s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": ok})); err != nil {
+		t.Errorf("a patch on the right base: %v", err)
+	}
+}
+
+// T5 (SET1.1): home to instance to home is byte for byte the same for every example.
+func TestHomeCanonical(t *testing.T) {
+	tp := pugh(t)
+	for name, v := range tp.Valid {
+		d := Doc{Template: tp.Ref(), ID: strings.TrimSuffix(name, ".json"), State: Complete, Instance: v}
+		home, err := tp.Home(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, err := ReadHome(home)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		again, _ := tp.Home(back)
+		if !bytes.Equal(home, again) {
+			t.Errorf("%s: home to instance to home differs:\n%s\n---\n%s", name, home, again)
+		}
+		if Hash(back.Instance) != Hash(v) {
+			t.Errorf("%s: the instance changed on the way", name)
+		}
+	}
+}
+
+// T6 (SET1.1, card): every example, home to HTML to home, is byte for byte the same.
+func TestHomeHTMLHome(t *testing.T) {
+	tp := pugh(t)
+	for name, v := range tp.Valid {
+		d := Doc{Template: tp.Ref(), ID: strings.TrimSuffix(name, ".json"), State: Complete, Instance: v}
+		home, _ := tp.Home(d)
+		read, _ := ReadHome(home)
+		page, _, err := tp.Render(read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pulled, err := Pull(page)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		again, _ := tp.Home(pulled)
+		if !bytes.Equal(home, again) {
+			t.Errorf("%s: home to HTML to home differs:\n%s\n---\n%s", name, home, again)
+		}
+	}
+	// A value that holds </script> or <!-- stays in the data block and comes back.
+	d := Doc{Template: tp.Ref(), ID: "x", State: Draft, Instance: map[string]any{"title": "a </script><!-- <script> b"}}
+	page, _, _ := tp.Render(d)
+	if bytes.Count(page, []byte("</script")) != 1 || bytes.Contains(page, []byte("<!--")) {
+		t.Error("the data block lets </script or <!-- through")
+	}
+	if back, err := Pull(page); err != nil || Hash(back.Instance) != Hash(d.Instance) {
+		t.Errorf("pull: %v", err)
+	}
+}
+
+// T8 (SET1.1): a home edited to a wrong mark gives the errors on doc/get, and the last good snapshot stays.
+func TestBrokenHomeKeepsLastGood(t *testing.T) {
+	s, fs := service(t)
+	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Complete, "instance": transport(t)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := hashOf(t, a)
+	b, _ := fs.Read("docs/transport.md")
+	broken := strings.Replace(string(b), "mark: 2", "mark: 5", 1)
+	if broken == string(b) {
+		t.Fatal("no mark 2 in the home")
+	}
+	_ = fs.Seed("docs/transport.md", []byte(broken))
+	_, err = s.Get(req(GetName, map[string]any{"path": "docs/transport.md"}))
+	r, ok := err.(*msg.Refusal)
+	if !ok {
+		t.Fatalf("doc/get of a broken home: %v; want a refusal", err)
+	}
+	if !strings.Contains(r.Cause, "is 5; allowed: -2, -1, 0, 1, 2") || !strings.Contains(r.Remedy, good) {
+		t.Errorf("refusal %+v; want the wrong mark with its allowed values and the last good snapshot %s", r, good)
+	}
+	if last, _ := s.last("docs/transport.md"); last == nil || last.Hash != good {
+		t.Errorf("the last snapshot is %+v; want %s", last, good)
+	}
+}
+
+// T9 (SET1.1): create and two patches give three lines with the right parents.
+func TestHistoryLine(t *testing.T) {
+	s, fs := service(t)
+	a, err := s.Create(req(CreateName, map[string]any{"template": "pugh", "path": "docs/transport.md", "state": Draft, "instance": transport(t)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1 := hashOf(t, a)
+	a, err = s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Two"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2 := hashOf(t, a)
+	a, err = s.Patch(req(PatchName, map[string]any{"path": "docs/transport.md", "state": Complete, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Three"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h3 := hashOf(t, a)
+	b, _ := fs.Read(HistoryPath("docs/transport.md"))
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("%d lines; want 3:\n%s", len(lines), b)
+	}
+	want := [][3]string{{h1, "", "create"}, {h2, h1, "patch"}, {h3, h2, "patch"}}
+	for i, l := range lines {
+		var sn Snapshot
+		if err := json.Unmarshal([]byte(l), &sn); err != nil {
+			t.Fatal(err)
+		}
+		if sn.Hash != want[i][0] || sn.Parent != want[i][1] || sn.Cause != want[i][2] || sn.Actor != "agent" || sn.Template != "se-std/pugh@1.0.0" {
+			t.Errorf("line %d: %+v; want %v", i+1, sn, want[i])
+		}
+	}
+	if last, _ := s.last("docs/transport.md"); last.State != Complete {
+		t.Errorf("the last state is %s", last.State)
+	}
+}
