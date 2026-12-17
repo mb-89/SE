@@ -62,6 +62,59 @@ Element tests in `se/internal/testsel/contract_test.go`, with the programs fake 
 - K-4 `TestPendingSkipsClosedUser`: `Pending` gives no finding for `work` after the change of K-1.
 - K-5 `TestSameCallStillWorks`: CK3.1's S-8 stays green with the logic moved.
 
+## Red
+
+- K-1 `TestHelperChangeKeepsUsersClosed`: `contract_test.go:129: {... Tests:[{ID:b/b_test.go::TestB Result:pass ...}] ...} <nil> ["test -json -count=1 -run ^(TestB)$ m/b"]`.
+  Right reason: `b` ran, because its inputs held the code of `c` and not the suite.
+- K-2 `TestNoKeptPassRunsUsers`: green before the build. It guards C3: with no kept pass, `b` must still run.
+- K-3 `TestFailedSuiteTestOpensUsers`: green before the build. It guards C5: a kept fail must not hold.
+- K-4 `TestPendingSkipsClosedUser`: green before the build. In `Pending`, the suite of `c` is touched, so it is in
+  the dry run. Its kept pass leaves it out as "passed before", and CK3.1's same-call rule then holds the contract.
+- K-5 is CK3.1's S-8 `TestRippleStopsAtPassingContract`, unchanged. It stays green.
+
 ## Open
 
 - None for the person. CK3.1 noted that this card could be closed. I keep it, re-scoped to C2 to C4.
+
+## Design output
+
+### For the person
+
+1. Outcome reached. You change a helper, then run `se test` on its users only. When the helper's contract suite has
+   a kept pass for the code now, the users do not run. The answer counts them under "stopped at a passing contract".
+2. With no kept pass, or with one kept fail, the users run as before. SE never starts the suite on its own.
+3. The hook (`Pending`) already gave no finding for such users before this package: there the suite is part of the
+   dry run, and its kept pass held the contract. K-4 now locks that in.
+4. Risk: a kept pass from another tree counts. The suite's inputs hash holds each file it builds from, so the same
+   hash means the same code.
+
+### What was built
+
+- `se/internal/testsel/contract.go`: `suiteOf`, `contractHeld`, `keptContracts` and `throughContract`.
+- `golang.go`: `goModuleTests` keeps the files and tests of every package with tests. Before the first group runs,
+  `keptContracts` marks each module whose suite does not run in this call and holds by its kept results. `goInputs`
+  asks `throughContract` for each file.
+- Tests K-1 to K-4 in `contract_test.go`. K-5 is CK3.1's S-8, unchanged.
+
+### Differences from the design input
+
+- C1: the same-call part of the rule (`suiteOK` filled after a group runs) stays in `golang.go`. It reads the
+  results of the run loop there. Only the kept-result rule and the file swap moved to `contract.go`.
+- `contractHeld` takes the selection, the module and the inputs per suite test, as designed. The "ran in this
+  call" case stays in the shared map, not in the function.
+- A suite's inputs can go through another module's contract. `keptContracts` repeats until nothing changes, at
+  most once per module and once more.
+
+### Findings for later packages
+
+- K-2, K-3 and K-4 were green before the build. They are guards, not red tests. Only K-1 showed the gap.
+- A suite file marked `se: suite-only` leaves a work run. Then `Pending` uses the kept-result rule too. No test
+  covers that case yet.
+- When a suite starts to hold, its users get a new inputs hash once (the suite file in place of the code). They run
+  once more. This is "in doubt, run" (F29.b) and costs one run.
+
+### Time
+
+- **Work:** 7
+- **Overhead:** 4 (reading the brief, the records and the code; the full test run)
+- **Lost:** 0
