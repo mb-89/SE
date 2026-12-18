@@ -2,12 +2,12 @@ package cli
 
 import "se/internal/resolve"
 
-// Closest gives the names nearest to name: those at the smallest edit distance, where swapping two neighbour
-// letters counts as one edit. An unknown name is refused with these (C28, C43).
+// Closest gives the names nearest to name: those at the smallest edit distance (resolve.Distance, RG1.4), where
+// swapping two neighbour letters counts as one edit. An unknown name is refused with these (C28, C43).
 func Closest(name string, names []string) []string {
 	best, out := -1, []string(nil)
 	for _, n := range names {
-		d := distance(name, n)
+		d := resolve.Distance(name, n)
 		switch {
 		case best < 0 || d < best:
 			best, out = d, []string{n}
@@ -22,11 +22,8 @@ func Closest(name string, names []string) []string {
 // differ, and at least one may. Else none: a far name is no help to the user.
 func Near(name string, names []string) []string {
 	near := Closest(name, names)
-	if len(near) == 0 || distance(name, near[0]) > max(1, len([]rune(name))/4) {
+	if len(near) == 0 || resolve.Distance(name, near[0]) > max(1, len([]rune(name))/4) {
 		return nil
 	}
 	return near
 }
-
-// distance is the edit distance of resolve.Distance (RG1.4 moved it there).
-func distance(a, b string) int { return resolve.Distance(a, b) }
