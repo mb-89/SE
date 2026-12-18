@@ -21,6 +21,16 @@ The counts are from step 1.
 | learn | internal/learn and sub-packages, internal/agent and sub-packages, se/tests (non-test files), tools/benchmark, se/std, se/process | 7,326 | 3,663 |
 | Sum | | 52,742 | 26,373 |
 
+## How the work continues
+
+Eight agents work in parallel, one per package group. Each agent works in its own git work tree under
+.claude/worktrees and commits each green step on a local branch named half-<group>. The integrator merges these
+branches into claude/happy-tesla-va0d5i-night-half about every 30 minutes, runs the gate on the result, adds one
+row per merged step below, and pushes.
+If this session stops: start from the last pushed commit, then cut one group at a time, in the order of the plan
+table. The gate is: gofmt, go vet for Linux and Windows, se test --all before each commit, and verify65.py "errors 0".
+Two tests fail already on the baseline in the cloud container: TestNoDaemonStillTakes and TestElementSuitesHubOff.
+
 ## Steps
 
 | Step | What was removed or merged | Prod before | Prod after | Test before | Test after |
