@@ -19,7 +19,8 @@ const Beat = 5 * time.Second
 // The program hands it to hub.Serve; the hub names neither the part nor the band (DEC-U88).
 func band(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(beater(clock.Real{}, func(top string) (statusbar.Files, bool) {
+		notes := bandNotes(env, clock.Real{})
+		h.Each(beater(clock.Real{}, notes, func(top string) (statusbar.Files, bool) {
 			fs := disk(env, top)
 			_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
 			return fs, err == nil
@@ -30,8 +31,12 @@ func band(env map[string]string) hub.Part {
 
 // beater gives the starter of the band part: for the workspace at top it writes the feed through files(top) on
 // the clock c, until its stop. A tick where files says the folder is no SE project writes nothing.
-func beater(c sio.Clock, files func(top string) (statusbar.Files, bool)) func(top string, h sio.Hub) func() {
+func beater(c sio.Clock, notes func(top string) func() statusbar.Notes, files func(top string) (statusbar.Files, bool)) func(top string, h sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
+		var n func() statusbar.Notes
+		if notes != nil {
+			n = notes(top)
+		}
 		done := make(chan struct{})
 		stopped := func() bool {
 			select {
@@ -46,7 +51,7 @@ func beater(c sio.Clock, files func(top string) (statusbar.Files, bool)) func(to
 				next := c.After(Beat) // asked before the write: the next beat is due 5 s after this one
 				if fs, ok := files(top); ok {
 					// A failed write leaves the beat old: the band then shows the hub as down.
-					_ = (&statusbar.Writer{Files: fs, Clock: c}).Refresh(h)
+					_ = (&statusbar.Writer{Files: fs, Clock: c, Notes: n}).Refresh(h)
 				}
 				select {
 				case <-done:

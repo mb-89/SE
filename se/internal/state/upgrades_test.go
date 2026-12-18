@@ -9,24 +9,21 @@ import (
 	sio "se/internal/io"
 )
 
-// C21 use 9 (CR-11 K5): the session start asks E1 for pending upgrades and names them; none on offer, no line.
-func TestStartNamesUpgrades(t *testing.T) {
+// AB5.7 T4: the session start names no upgrade, no due retro, no changed setting and no handover: the band shows
+// the first two (statusbar.Notes), se cfg lists the settings, and se next names the handover.
+func TestStartGivesNoNotes(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	x.Install, tree.Install = "/h/.se", "/h/.se"
 	if err := tree.Seed("/h/.se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {}}`)); err != nil {
 		t.Fatal(err)
 	}
-	ev := sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}
 	x.Releases = releases.NewFake([]string{"7.2.0", "7.3.0"}, nil)
-	if a := Start(x, schema, ev); !strings.Contains(a.Result, "\nupgrades: se 7.2.0 -> 7.3.0; run RUNME setup upgrade") {
-		t.Fatalf("got %q", a.Result)
-	}
-	x.Releases = releases.NewFake(nil, nil)
-	if a := Start(x, schema, ev); strings.Contains(a.Result, "upgrades") {
-		t.Fatalf("got %q", a.Result)
-	}
-	x.Releases = nil
-	if a := Start(x, schema, ev); strings.Contains(a.Result, "upgrades") {
-		t.Fatalf("got %q", a.Result)
+	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 6.1.\n"))
+	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 1\nrule.doc-003.on: false\n"))
+	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+	for _, w := range []string{"upgrades", "retro due", "project settings changed", "handover"} {
+		if strings.Contains(a.Result, w) {
+			t.Errorf("the start names %s: %q", w, a.Result)
+		}
 	}
 }

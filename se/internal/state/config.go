@@ -295,9 +295,9 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
 // new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
-// SE cannot run, with its remedy; the state and the next step after a compaction or a clear, when the agent lost
-// them (F6); the last handover note (F6); the project settings that differ from their defaults, each with the date
-// and the reason of the commit that set it (C33, F36); a due retro (E9, F7); and the upgrades on offer (C21 use 9).
+// SE cannot run, with its remedy; and the state, the next step and the last handover after a compaction or a clear,
+// when the agent lost them (F6). The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
+// the handover is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
@@ -321,9 +321,13 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	if st.Model != nil && restate {
 		lines = append(lines, st.Lines()...)
 	}
-	handover, herr := LastHandover(x.Files)
-	if handover != "" && (st.Model == nil || !restate || handover != handoverBody(st)) { // a note that only repeats the state is left out
-		lines = append(lines, "last handover ("+handoverPath+"):", handover)
+	var herr error
+	if restate { // the agent lost the handover with its context; at a new start se next names it (AB5.7)
+		var handover string
+		handover, herr = LastHandover(x.Files)
+		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
+			lines = append(lines, "last handover ("+handoverPath+"):", handover)
+		}
 	}
 	in := Read(x, schema, ev.Chat)
 	v := cmp.Or(x.Harness.Version(ev.Chat, ev.Transcript), harnessVersion(x, ev.Dialect), "unknown")
@@ -332,22 +336,6 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
-	project := in.ls[len(in.ls)-1] // a layer that was skipped has no keys
-	items := slices.DeleteFunc(changedSettings(x, schema.entries([]layer{project})), func(i string) bool {
-		return strings.HasPrefix(i, "project.") // the project's name: the band and se status show it (AB5.5)
-	})
-	if len(items) > 0 {
-		lines = append(lines, "project settings changed: "+strings.Join(items, "; "))
-	}
-	every, _ := in.Get("learn.retro_every")
-	if n, ok := every.Value.(int); ok {
-		if due, err := learn.RetroDue(x, n); err == nil && due {
-			lines = append(lines, "retro due: run se retro")
-		}
-	}
-	if ups := install.Upgrades(x); len(ups) > 0 { // C21 use 9
-		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; run RUNME setup upgrade")
-	}
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
 	if err != nil {

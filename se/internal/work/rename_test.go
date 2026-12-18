@@ -49,3 +49,30 @@ func TestRepeatableDoesNotBlock(t *testing.T) {
 		t.Errorf("steps %v; want 3.2 green: a repeatable input blocks no reader", got)
 	}
 }
+
+// AB5.7 T3: se next adds "handover: docs/handover.md" when the handover note is newer than the last checkpoint: committed
+// after it, or changed in the working tree. A checkpoint after the note drops the line.
+func TestHandoverInNext(t *testing.T) {
+	r := newRig(t)
+	r.checkpoint("3.1", "# 3.1\n")
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	if got := x.ask(); strings.Contains(got, "handover") {
+		t.Fatalf("no note: %q", got)
+	}
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 3.2.\n"))
+	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: docs/handover.md") {
+		t.Errorf("an uncommitted note: %q; want the handover line", got)
+	}
+	if _, err := r.g.Commit("handover", nil, []string{HandoverPath}); err != nil {
+		t.Fatal(err)
+	}
+	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: docs/handover.md") {
+		t.Errorf("a note committed after the checkpoint: %q; want the handover line", got)
+	}
+	r.checkpoint("3.2", "# 3.2\n")
+	if got := x.ask(); strings.Contains(got, "handover") {
+		t.Errorf("a checkpoint after the note: %q; want no handover line", got)
+	}
+}
