@@ -162,6 +162,17 @@ These counts are from the group agents' reports. They are estimates to within ab
 | process.Cache, NewCache, filesKey | about 35 | Its test | The process model cache (M9). |
 | Sum | about 2,060 | | |
 
+## Proposed changes to what SE does
+
+These are proposals only. The integrator does not make them; the person decides on each.
+A change at a higher level needs stronger evidence: a facet of one requirement (a claim or a story case) needs a
+large code gain and a small loss; a whole use case needs a very large gain; a value proposition almost never.
+Accepted proposals count in "To reach 26,389" as a separate line, marked "if accepted".
+
+| Level | ID | What changes for the person | Lines gained | Tests and claims that change | Why the gain justifies it |
+|---|---|---|---|---|---|
+| None yet. | | | | | |
+
 ## New dependencies
 
 A mature library may replace a hand-built part that is large and used heavily, where the library very likely does
