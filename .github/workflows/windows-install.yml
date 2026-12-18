@@ -2,11 +2,10 @@
 # daemon hands over to the new build (HUB1.10). The result shows on the commit as the check windows-install.
 name: windows-install
 
-# On the worker's branch and by hand only, until CI1.2 to CI1.5 make it green: a job that is always red on night
-# only adds noise.
+# On each push to night, and by hand (CI1.1). CI1.2 to CI1.5 made the job green.
 on:
   push:
-    branches: [claude/happy-tesla-va0d5i-night-ms1]
+    branches: [claude/happy-tesla-va0d5i-night]
   workflow_dispatch:
 
 permissions:
