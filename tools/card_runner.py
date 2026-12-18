@@ -656,8 +656,11 @@ def pull_request_of(cards: Cards, issue: dict, args: argparse.Namespace) -> str:
 def cost_line(result: dict | None, model: str) -> str:
     if not result or result.get("cost_usd") is None:
         return "Cost: not reported."
+    plugins = result.get("plugins")
+    se = "" if plugins is None else (" SE's plugin was loaded." if any(
+        str(name).split("@")[0] == "se" for name in plugins) else " SE's plugin was not loaded.")
     return (f"Cost: ${result['cost_usd']:.2f} of API credits, {result.get('turns', '?')} turns, "
-            f"{result.get('minutes', '?')} min, model `{result.get('model') or model}`.")
+            f"{result.get('minutes', '?')} min, model `{result.get('model') or model}`.{se}")
 
 
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:

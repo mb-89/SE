@@ -163,7 +163,15 @@ jobs:
           cache-dependency-path: tree/se/go.sum
       - name: Install SE as a cloud session has it
         if: steps.claim.outputs.issue && vars.SE_RUNNER_SE != 'off'
-        run: sh tree/tools/cloud-setup.sh tree
+        run: |
+          # SE registers its plugin only for a harness that it finds as a program. The agent's own
+          # Claude Code is inside a Python package, so the program is installed here too.
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code \
+            || echo "Claude Code is not installed: SE will find no harness" >&2
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sh tree/tools/cloud-setup.sh tree
+          [ ! -d "$HOME/.se/bin" ] || echo "$HOME/.se/bin" >> "$GITHUB_PATH"
       # The agent's step holds the API sign-in and no GitHub token; it commits and never pushes.
       - name: Work the card
         id: work

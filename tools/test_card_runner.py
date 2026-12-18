@@ -363,6 +363,12 @@ class Working(Folders):
         last = self.github.comments[1][-1]["body"]
         self.assertTrue(last.startswith(f"{runner.HANDED_IN} (design input)."))
         self.assertIn("Cost: $3.46 of API credits, 40 turns, 12 min", last)
+        self.assertNotIn("SE's plugin", last)
+
+    def test_the_report_says_whether_ses_plugin_was_loaded(self) -> None:
+        cost = {"cost_usd": 1, "plugins": ["cc-plugin-verbs", "se@skills-dir"]}
+        self.assertIn("SE's plugin was loaded.", runner.cost_line(cost, "m"))
+        self.assertIn("SE's plugin was not loaded.", runner.cost_line({**cost, "plugins": ["sentry"]}, "m"))
         self.assertIn(f"[#1](https://github.com/{REPO}/issues/1) handed in", (self.root / "summary").read_text())
 
     def test_a_design_input_leaves_no_branch(self) -> None:
