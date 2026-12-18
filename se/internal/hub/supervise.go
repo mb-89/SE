@@ -32,7 +32,8 @@ type Component struct {
 	Name         string   `json:"name"`
 	Version      string   `json:"version"` // the declared version, a plus and 8 hex of the program's SHA-256 (S4)
 	Program      string   `json:"program"`
-	Hub          bool     `json:"hub"` // the hub starts it; a side tool has false (S5)
+	Args         []string `json:"args,omitempty"` // the program's arguments: the module host's parts (MOD1.9.2)
+	Hub          bool     `json:"hub"`            // the hub starts it; a side tool has false (S5)
 	Names        []string `json:"names"`
 	Dependencies []string `json:"dependencies"`
 	Enabled      bool     `json:"enabled"`
@@ -79,7 +80,7 @@ type Proc = sio.Proc
 type Procs interface {
 	// Start runs program with the variables env. exited is called once, when the process ends, with its exit
 	// code and the last lines it wrote to its error stream.
-	Start(program string, env map[string]string, exited func(code int, text string)) (Proc, error)
+	Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error)
 }
 
 // SuperviseConfig is what the supervisor needs of the hub.
@@ -193,7 +194,7 @@ func (s *Supervisor) start(m *mod) {
 	m.run, m.retry = r, false
 	env := map[string]string{module.NameEnv: m.comp.Name, module.VersionEnv: m.comp.Version,
 		module.TokenEnv: m.token, module.URLEnv: s.c.URL, module.LocksEnv: s.c.Locks}
-	p, err := s.c.Procs.Start(m.comp.Program, env, func(code int, text string) { s.exited(m, r, code, text) })
+	p, err := s.c.Procs.Start(m.comp.Program, m.comp.Args, env, func(code int, text string) { s.exited(m, r, code, text) })
 	if err != nil {
 		m.run = nil
 		m.refusal = refused(m.comp.Name+" "+m.comp.Version+" does not start: "+err.Error(),

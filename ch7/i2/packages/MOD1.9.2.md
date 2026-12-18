@@ -54,3 +54,72 @@ share to 360 minutes. Two points need you: P1 and P2.
 ## Open
 
 - P1, P2 above.
+
+## Red
+
+- T1: with the forwarded watch turned off (no event published), the watch got no write.
+- The test of the integrator: with the module host's token granted to the workspace's account, the test failed.
+  The part got no workspace, because the hub serves the host subjects only in the host's own account.
+- T2: each of the three part tests failed in the module host while the forwarder answered no operation.
+- T3: the first real run failed. `se modules` never started: the hub gave it the version `1`, and the module
+  SDK's micro service needs a semantic version. With `1.0.0` it starts.
+
+## Design output
+
+### For the person
+
+- Outcome reached. The real tests of the daemon pass with the three parts in the module host. They cover the
+  sentinel (PS3.7), the band (AB5.9), the open session (HUB1.11), background checks (CK3.3) and documents.
+- The parts of Checks (background), Work (queue) and sedoc (documents) now run in the module host, `se modules
+  checks sedoc work`. Both `se hub` and `se-hub` start it through the supervisor of HUB1.4. Live: `se-hub` ran
+  with the module host as its child, `se status` joined, and both ended together.
+- `se hub` keeps the door, the band's beat, the sentinel, the steps and vc/read in its own process until MOD1.12.
+- The module host connects to an account of its own. The hub forwards each operation on a workspace's bus, and
+  the module host reaches no workspace account.
+
+### What I built
+
+- `se/internal/module/host.go`: `module.Host` (with `Env`), `module.Part`, the subjects `host.<op>.<workspace>`,
+  `host.workspaces`, `host.list`, `host.open` and the machine subjects, `Remote(link, env)`, and `RunHost`.
+- `se/internal/hub/forward.go`: the hub's side in the module host's account. `hub.Host` and `hub.Part` are now
+  the SDK's types.
+- `se/internal/hub/forwarded.go`: `hub.Forwarded`, a workspace's hub through the subjects in memory, for tests.
+- `hub.Doors.ModuleHost` and `Doors.Env`; `Component.Args`; `Procs.Start` takes the program's arguments.
+- `module.yaml` field `part: true` and `resolve.Table.Parts`. Checks, Work and sedoc have a part.
+- `Run(h module.Host)` in `internal/testsel/part`, `internal/work` and `internal/sedoc`.
+- `cmd/se/modules.go`: `se modules <module>...`. `cmd/se-hub` starts it with the parts of the module files.
+- Tests: T1 `TestForwardedPortActsAsTheInstance`, `TestHostReachesNoWorkspace` (the integrator's test), T2
+  (the clock, queue and sedoc tests run both ways), `TestHostPartsAreTheModulesParts`.
+
+### How it differs from the design input
+
+- `host.workspaces` is a request, not a stream. The module host answers after its starters ran, so a client's
+  first ask finds their responders, as in the daemon (PS3.7).
+- `module.Host` has a new field `Env`. A part in a module package gets the process environment there, and not
+  from a closure of `cmd/se`.
+- The Checks part is in `internal/testsel/part`, not in `internal/checks`. The checks package cannot import
+  `testsel`, and the programs door's tests import `testsel`.
+- The module host's version is `1.0.0`, one host per hub.
+- The merge of night brought MS1.6 into the old queue part. Its token finding and its later token now live in
+  `work.Run`, and the band's notes use `part.WorkspaceIO`.
+
+### Findings
+
+- The forwarded operations act as any instance the ask names. One module host runs the parts of several modules,
+  so the hub cannot tell which module asks. → mb-89/SE#2785
+- The Checks part writes `clock/minute` as the instance `clock`. The clock writer belongs to the clock door's own
+  part. → new card: clock part of the clock door
+- `TestRealBackgroundLive` set `tests.background` at the top of `se.yaml`. Since MOD1.13 that is a key of
+  Checks, so the background stayed off; the pushed head fails it too. I moved its setup to the new place.
+  → mb-89/SE#2761
+- `testsel` reads `se.yaml` itself while no writer answers `settings/effective`, and it still reads the old place.
+  That is a third reader of settings. → mb-89/SE#2496
+- The in-memory fake dial skips the micro service, so the in-memory tests did not catch the version error. I
+  added a test that the module host's version is a semantic version. → no issue: fixed in this card
+
+### Time
+
+- **Work:** 200 minutes: the SDK, the forwarder, the moves, the tests, the real runs.
+- **Overhead:** 15 minutes: this file and the report.
+- **Lost:** 35 minutes: the first real run with the version error, the import cycle of the programs tests, and
+  the background test that MOD1.13 broke.

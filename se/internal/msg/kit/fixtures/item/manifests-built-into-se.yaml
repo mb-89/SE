@@ -470,6 +470,7 @@
         help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
         type: int
+    part: true
     ports:
       clock:
         name:
@@ -559,7 +560,7 @@
         name: tests.direct
         remedy: se test
     title: Checks
-  hash: 3cece8b70dc3
+  hash: 18770fd092be
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1962,11 +1963,12 @@
         topic: doc render
     io:
       - se-documents
-    note: the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)
+    note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
     outside:
       se-documents:
         what: 'the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)'
     parameters: []
+    part: true
     ports:
       create:
         name:
@@ -1986,7 +1988,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 58bde6d1415d
+  hash: dd4403c17edd
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -2293,6 +2295,7 @@
         help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
         type: text
+    part: true
     ports:
       backlog:
         name:
@@ -2420,7 +2423,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 4d3cb0e1ae59
+  hash: 0ab2ae6632a8
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

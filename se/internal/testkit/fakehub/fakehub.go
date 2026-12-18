@@ -125,6 +125,30 @@ func (h *Hub) names() map[string]msg.Name {
 // Port gives the port of the instance under test.
 func (h *Hub) Port() sio.HubPort { return h.port }
 
+// Forwarded gives the port of the instance under test as a part in the module host has it (MOD1.9.2): through the
+// subjects of the module host, in memory, to this hub.
+func (h *Hub) Forwarded() sio.HubPort {
+	h.t.Helper()
+	hb, stop, err := hub.Forwarded("/work/test", busOf{h.bus})
+	if err != nil {
+		h.t.Fatalf("fakehub: %v", err)
+	}
+	if c, ok := h.t.(interface{ Cleanup(func()) }); ok {
+		c.Cleanup(stop)
+	}
+	p, err := hb.Port(h.instance)
+	if err != nil {
+		h.t.Fatalf("fakehub: %v", err)
+	}
+	return p
+}
+
+// busOf is the hub of the bus b.
+type busOf struct{ b *hub.Bus }
+
+func (o busOf) Port(i string) (sio.HubPort, error) { return o.b.Port(i) }
+func (busOf) Close()                               {}
+
 // Hub gives a sio.Hub for the element's sio.IO: it opens the port of the instance under test only.
 func (h *Hub) Hub() sio.Hub { return only{h} }
 

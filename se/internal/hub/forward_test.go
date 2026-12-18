@@ -1,0 +1,201 @@
+package hub
+
+import (
+	"errors"
+	"regexp"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/module"
+	"se/internal/msg"
+)
+
+// hostBin is the program of the module host in the tests.
+const hostBin = "/se/se"
+
+// hostRig is a hub with the module host of the module probe, whose part hands the test each workspace's hub, and
+// the bus of the workspace at top.
+type hostRig struct {
+	*rig
+	top string
+	bus *Bus
+	got chan sio.Hub
+}
+
+// newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
+func newHostRig(t *testing.T) *hostRig {
+	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
+		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
+	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4)}
+	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
+		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() {} })
+		return func() {}, nil
+	}}
+	h.procs.Program(hostBin, func(p *FakeProc) int { return module.RunHost(p.Sys(), parts, p.Args[1:]) })
+	c, err := Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.bus, err = Open(h.f, h.c, Workspace(h.top), c, Options{Wait: time.Second}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.bus.Close)
+	conn, err := h.sup.c.Dial(ModuleAccount(module.HostName, hostVersion))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
+		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(f.close)
+	h.sup.Start()
+	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
+	return h
+}
+
+// part gives the workspace's hub as the part in the module host got it.
+func (h *hostRig) part() sio.Hub {
+	h.t.Helper()
+	select {
+	case hb := <-h.got:
+		return hb
+	case <-time.After(5 * time.Second): // a hang guard only
+		h.t.Fatal("the module host's part got no workspace")
+		return nil
+	}
+}
+
+// port gives the port of instance on the bus.
+func (h *hostRig) port(instance string) sio.HubPort {
+	h.t.Helper()
+	p, err := h.bus.Port(instance)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return p
+}
+
+// T1 (MOD1.9.2): through the forwarded subjects, the part in the module host writes its value, reads, watches,
+// calls and answers in a workspace as its instance, and is refused a name its ports do not bind, as on the bus.
+func TestForwardedPortActsAsTheInstance(t *testing.T) {
+	h := newHostRig(t)
+	hb := h.part()
+	at := time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC)
+	writer, _ := hb.Port("clock")
+	if err := writer.Write(clock.Name, clock.Message(at)); err != nil {
+		t.Fatalf("write as clock: %v", err)
+	}
+	if v, err := h.port("checks").Read(clock.Name); err != nil || !v.Provided {
+		t.Fatalf("the bus did not get the write: %+v %v", v, err)
+	}
+	reader, _ := hb.Port("checks")
+	v, err := reader.Read(clock.Name)
+	if err != nil || !v.Provided || v.Messages[0].(*msg.State).Values["minute"] != "2026-01-01T09:30Z" {
+		t.Fatalf("read as checks: %+v %v", v, err)
+	}
+	seen := make(chan string, 4)
+	stop, err := reader.Watch(clock.Name, func(v sio.Value) {
+		m, _ := v.Messages[0].(*msg.State).Values["minute"].(string)
+		seen <- m
+	})
+	if err != nil {
+		t.Fatalf("watch as checks: %v", err)
+	}
+	if err := h.port("clock").Write(clock.Name, clock.Message(at.Add(time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case m := <-seen:
+		if m != "2026-01-01T09:31Z" {
+			t.Errorf("the watch got %q; want 2026-01-01T09:31Z", m)
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Error("the watch got no write")
+	}
+	stop()
+	vc, _ := hb.Port("vc")
+	stopAnswer, err := vc.Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+		return []msg.Message{&msg.Answer{Lines: []string{"REQ-7K3MQ"}}}, nil
+	})
+	if err != nil {
+		t.Fatalf("answer as vc: %v", err)
+	}
+	defer stopAnswer()
+	ask := &msg.Request{Kind: "ids/take", Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s-41"}
+	ms, err := h.port("agent").Call("ids/take", ask)
+	if err != nil || len(ms) != 1 || ms[0].(*msg.Answer).Lines[0] != "REQ-7K3MQ" {
+		t.Fatalf("a call on the bus to the part's responder: %v %v", ms, err)
+	}
+	caller, _ := hb.Port("agent")
+	ms, err = caller.Call("ids/take", ask)
+	if err != nil || len(ms) != 1 || ms[0].(*msg.Answer).Lines[0] != "REQ-7K3MQ" {
+		t.Fatalf("a call as agent through the subjects: %v %v", ms, err)
+	}
+	var r *msg.Refusal
+	if err := reader.Write("work/packages"); !errors.As(err, &r) {
+		t.Errorf("checks wrote work/packages: %v; want a refusal", err)
+	}
+}
+
+// The integrator's test of MOD1.9.2: the module host's account reads and writes no workspace subject directly.
+// Its token connects it to its own account only: a workspace's responder and values are out of its reach, and
+// only the hub's host subjects answer it.
+func TestHostReachesNoWorkspace(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	vc := h.port("vc")
+	stop, err := vc.Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+		return []msg.Message{&msg.Answer{Lines: []string{"REQ-7K3MQ"}}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	if err := h.port("clock").Write(clock.Name, clock.Message(time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC))); err != nil {
+		t.Fatal(err)
+	}
+	p := h.procs.Last(hostBin)
+	if p == nil {
+		t.Fatal("no module host started")
+	}
+	conn, err := h.f.Dial(p.Env[module.URLEnv], p.Env[module.TokenEnv])
+	if err != nil {
+		t.Fatalf("the module host's token: %v", err)
+	}
+	defer conn.Close()
+	if a := conn.(*fakeConn).account; a != ModuleAccount(module.HostName, hostVersion) {
+		t.Fatalf("the module host's token connects to %q; want its own module account", a)
+	}
+	ws := Workspace(h.top)
+	subject, _ := Subject(ws, "ids/take")
+	if _, err := conn.Request(subject, []byte(`{}`), time.Second); !errors.Is(err, ErrNoResponders) {
+		t.Errorf("the module host reached %s: %v", subject, err)
+	}
+	bk, err := conn.Bucket(BucketName(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if keys, _ := bk.Keys(); len(keys) != 0 {
+		t.Errorf("the module host reads the workspace's values: %v", keys)
+	}
+	if _, err := bk.Put("clock.minute", []byte(`{}`)); err == nil {
+		if v, _ := h.port("checks").Read(clock.Name); v.Messages[0].(*msg.State).Values["minute"] != "2026-01-01T09:30Z" {
+			t.Errorf("the module host's write reached the workspace: %+v", v)
+		}
+	}
+	if _, err := conn.Request(module.ListSubject, nil, time.Second); err != nil {
+		t.Errorf("the hub's host subjects do not answer the module host: %v", err)
+	}
+}
+
+// The module host's version is a semantic version: the module SDK serves its names as a micro service, which
+// refuses any other version, and the module host would then never start (MOD1.9.2, the first real run).
+func TestHostVersionIsSemantic(t *testing.T) {
+	if !regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`).MatchString(hostVersion) {
+		t.Errorf("the module host's version %q is no semantic version", hostVersion)
+	}
+}

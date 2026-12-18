@@ -49,6 +49,11 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
+	// daemon starts no module host.
+	ModuleHost []string
+	// Env is the environment that the daemon gives its parts (Host.Env).
+	Env map[string]string
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its three files.

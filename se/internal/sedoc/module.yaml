@@ -91,7 +91,8 @@ commands:
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"
 code: [internal/sedoc]
-note: "the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)"
+part: true
+note: "the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)"
 io: ["se-documents"]
 outside:
   se-documents: {what: "the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)"}
