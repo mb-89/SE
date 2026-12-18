@@ -2357,6 +2357,10 @@
         name:
           - plan/bless
         port: answer request verdict
+      problems:
+        name:
+          - findings/work
+        port: out finding
       publish:
         name:
           - plan/publish
@@ -2423,7 +2427,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 0ab2ae6632a8
+  hash: 5c6343d13166
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

@@ -200,8 +200,8 @@ func TestRealWiringLoads(t *testing.T) {
 	}
 	for n := range names {
 		if msg.IsFamily(n) {
-			if got := w.Members(n); len(got) != 5 {
-				t.Errorf("the family %s has the members %v, want 5 (the hub's, HUB1.9)", n, got)
+			if got := w.Members(n); len(got) != 6 {
+				t.Errorf("the family %s has the members %v, want 6 (the hub's, HUB1.9; the Work queue's, WQ5.2)", n, got)
 			}
 			continue
 		}

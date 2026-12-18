@@ -9,7 +9,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/forge"
+	forgedoor "se/internal/io/forge"
 	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
@@ -49,7 +49,12 @@ func queuePartNeedsProjectAndToken(t *testing.T, forwarded bool) {
 		want bool
 	}{{"a project with a token", true, true}, {"no token", false, false}} {
 		b := open(t)
-		start := Queuer(func(string) (issues.Host, string, bool) { return forge, "acme/app", w.ok })
+		start := Queuer(func(string) Source {
+			if !w.ok {
+				return Source{Project: true, NoToken: forgedoor.NoToken(true)}
+			}
+			return Source{Project: true, Host: forge, Repo: "acme/app"}
+		})
 		var hb sio.Hub = partHub{b}
 		if forwarded {
 			fw, end, err := hub.Forwarded("/work/proj", partHub{b})
@@ -73,8 +78,9 @@ func queuePartNeedsProjectAndToken(t *testing.T, forwarded bool) {
 	}
 }
 
-// MS1.6 T2: with no token at the start, the part writes nothing and keeps the finding forge.token.none; a token that
-// comes later is found at the next clock/minute, the queue is written and the finding cleared.
+// MS1.6 T2 and WQ5.2 T2: with no token at the start, the part writes no queue, and findings/work holds
+// work.forge.no-token with its remedy; a token that comes later is found at the next clock/minute, the queue is
+// written and the finding is gone.
 func TestQueuePartFindsALaterToken(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC))
 	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
@@ -88,22 +94,14 @@ func TestQueuePartFindsALaterToken(t *testing.T) {
 	var (
 		mu    sync.Mutex
 		token bool
-		kept  = map[string]msg.Finding{}
 	)
-	h := hub.Host{
-		Finding: func(x msg.Finding) { mu.Lock(); kept[x.ID] = x; mu.Unlock() },
-		Clear:   func(id string) { mu.Lock(); delete(kept, id); mu.Unlock() },
-	}
-	open := func(string) (issues.Host, string, bool) {
+	open := func(string) Source {
 		mu.Lock()
-		ok := token
-		mu.Unlock()
-		if !ok {
-			tokenFinding(h, nil, forge.NoToken(true))
-			return nil, "", false
+		defer mu.Unlock()
+		if !token {
+			return Source{Project: true, NoToken: forgedoor.NoToken(true)}
 		}
-		tokenFinding(h, f, nil)
-		return f, "acme/app", true
+		return Source{Project: true, Host: f, Repo: "acme/app"}
 	}
 	stop := Queuer(open)("/work/proj", partHub{b})
 	defer stop()
@@ -119,11 +117,10 @@ func TestQueuePartFindsALaterToken(t *testing.T) {
 	if written() {
 		t.Fatal("no token: work/packages was written")
 	}
-	mu.Lock()
-	x, ok := kept[forge.NoTokenID]
-	mu.Unlock()
-	if !ok || x.Severity != "warning" || !strings.Contains(x.Remedy, "GH_TOKEN") || !strings.Contains(x.Remedy, "gh auth login") {
-		t.Errorf("no token: findings %v; want %s with its remedy", kept, forge.NoTokenID)
+	fs := ids(t, p)
+	if x, ok := fs[RuleNoToken]; !ok || x.Severity != "warning" || !strings.Contains(x.Remedy, "GH_TOKEN") ||
+		!strings.Contains(x.Remedy, "gh auth login") {
+		t.Errorf("no token: findings/work %v; want %s with its remedy", fs, RuleNoToken)
 	}
 	mu.Lock()
 	token = true
@@ -140,9 +137,66 @@ func TestQueuePartFindsALaterToken(t *testing.T) {
 	if !written() {
 		t.Error("a later token: work/packages not written after the next minute")
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	if _, ok := kept[forge.NoTokenID]; ok {
-		t.Error("a later token: the finding is still kept")
+	if fs := ids(t, p); len(fs) != 0 {
+		t.Errorf("a later token: findings/work %v; want none", fs)
 	}
+}
+
+// WQ5.2 T1: a waiting item with two state labels gives work.item.problem with its remedy; once it keeps one label,
+// the finding is gone.
+func TestItemProblemIsAFinding(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	f := issues.NewFake(c.Now)
+	n := f.Add(issues.Issue{Repo: "acme/app", State: "open", Title: "WP-12 Item", Body: "---\nestimate_min: 5\n---\n",
+		Labels: []string{"se:package", "se:iter-2", "se:wait-input", "se:wait-output"}})
+	stop := Queuer(func(string) Source { return Source{Project: true, Host: f, Repo: "acme/app"} })("/work/proj", partHub{b})
+	defer stop()
+	p, _ := b.Port("work")
+	id := RuleItemProblem + "@WP-12"
+	var fs map[string]msg.Finding
+	for guard := time.Now().Add(2 * time.Second); time.Now().Before(guard); time.Sleep(10 * time.Millisecond) {
+		if fs = ids(t, p); len(fs) > 0 {
+			break
+		}
+	}
+	if x, ok := fs[id]; !ok || x.Rule != RuleItemProblem || x.Severity != "warning" ||
+		!strings.Contains(x.Cause, "two state labels") || !strings.Contains(x.Remedy, "keep one state label on acme/app#") {
+		t.Fatalf("findings/work %v; want %s with its remedy", fs, id)
+	}
+	if err := f.RemoveLabel("acme/app", n.Number, "se:wait-output"); err != nil {
+		t.Fatal(err)
+	}
+	minute := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
+		Values: map[string]any{"minute": "2026-12-17T21:01Z"}}
+	cp, _ := b.Port("clock")
+	if err := cp.Write(clock.Name, minute); err != nil {
+		t.Fatal(err)
+	}
+	for guard := time.Now().Add(2 * time.Second); time.Now().Before(guard); time.Sleep(10 * time.Millisecond) {
+		if fs = ids(t, p); len(fs) == 0 {
+			return
+		}
+	}
+	t.Errorf("one state label: findings/work %v; want none", fs)
+}
+
+// ids reads findings/work by ID; it fails the test when no value was written.
+func ids(t *testing.T, p sio.HubPort) map[string]msg.Finding {
+	t.Helper()
+	v, err := p.Read(FindingsName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]msg.Finding{}
+	for _, m := range v.Messages {
+		if x, ok := m.(*msg.Finding); ok {
+			out[x.ID] = *x
+		}
+	}
+	return out
 }

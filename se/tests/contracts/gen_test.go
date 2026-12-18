@@ -43,7 +43,11 @@ func TestListEqualsContracts63(t *testing.T) {
 	for _, p := range s.Wiring.Followers("findings/*") {
 		readers[p.Instance] = true
 	}
-	want = without(want, func(inst, name string) bool { return readers[inst] && msg.Family(name) == "findings/*" })
+	// a reader of the family that writes a member keeps that member's lines (work writes findings/work, WQ5.2)
+	want = without(want, func(inst, name string) bool {
+		lead, ok := s.Wiring.Lead(name)
+		return readers[inst] && msg.Family(name) == "findings/*" && !(ok && lead.Instance == inst)
+	})
 	got = without(got, func(inst, name string) bool { return name == "findings/*" })
 	// MOD1.2: the instances come in the order of the modules, not of wiring.yaml: compare them in one order
 	want, got = byInstance(want), byInstance(got)
@@ -142,6 +146,7 @@ func TestFamilyReaderCases(t *testing.T) {
 		`Reads example "the project needs SE 0.10" (MSG1 ` + "`Expects`)",
 		`Reads example "bad YAML in F12" (MSG1 ` + "`Expects`)",
 		`Reads example "an output of step 6.3 is missing" (MSG1 ` + "`Expects`)",
+		`Reads example "a waiting item with two state labels" (MSG1 ` + "`Expects`)",
 		"Refuses a newer major version: the example message with v: 2; a refusal with Q5",
 	}
 	for _, r := range []string{"agent", "pages", "work"} {
