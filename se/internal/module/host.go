@@ -399,41 +399,25 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 			return ExitNoHub
 		}
 	}
-	module, version := s.Env[NameEnv], s.Env[VersionEnv]
-	unlock, held, err := s.TryLock(LockPath(s.Env[LocksEnv], module, version))
-	if held {
-		return ExitHeld
-	}
-	if err != nil {
-		return ExitNoHub
-	}
-	defer unlock()
-	e, err := s.Dial(s.Env[URLEnv], s.Env[TokenEnv], Service(module), version)
-	if err != nil {
-		return ExitNoHub
-	}
-	l, ok := e.(Link)
-	if !ok {
-		return ExitNoHub
-	}
-	h := Remote(l, s.Env)
-	var stops []func()
-	for _, n := range names {
-		stop, err := parts[n](h)
-		if err != nil {
-			return ExitNoHub
+	return join(s, func(e Endpoints, hello Hello) (func(), error) {
+		l, ok := e.(Link)
+		if !ok {
+			return nil, errors.New("the connection of the module host is no Link")
 		}
-		stops = append(stops, stop)
-	}
-	defer func() {
-		for i := len(stops) - 1; i >= 0; i-- {
-			stops[i]()
+		h := Remote(l, s.Env)
+		var stops []func()
+		stopAll := func() {
+			for i := len(stops) - 1; i >= 0; i-- {
+				stops[i]()
+			}
 		}
-	}()
-	if err := e.Publish(HelloSubject, mustJSON(Hello{Protocol: Protocol, Module: module, Version: version,
-		Pid: s.Pid})); err != nil {
-		return ExitNoHub
-	}
-	<-e.Closed()
-	return 0
+		for _, n := range names {
+			stop, err := parts[n](h)
+			if err != nil {
+				return nil, err // the parts that started end with the process
+			}
+			stops = append(stops, stop)
+		}
+		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
+	})
 }

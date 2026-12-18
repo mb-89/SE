@@ -196,25 +196,26 @@ func (c natsConn) onReconnect(fn func()) {
 func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		if r := fn(m.Data); r != nil && m.Reply != "" {
-			_ = m.Respond(r)
-		}
-	})
-	if err != nil {
-		return nil, err
-	}
-	return func() { _ = s.Unsubscribe() }, nil
+	return c.subscribe(subject, fn, false)
 }
 
 // subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
 func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, fn, true)
+}
+
+func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
+	answer := func(m *nats.Msg) {
+		if r := fn(m.Data); r != nil && m.Reply != "" {
+			_ = m.Respond(r)
+		}
+	}
 	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		go func() {
-			if r := fn(m.Data); r != nil && m.Reply != "" {
-				_ = m.Respond(r)
-			}
-		}()
+		if each {
+			go answer(m)
+		} else {
+			answer(m)
+		}
 	})
 	if err != nil {
 		return nil, err
