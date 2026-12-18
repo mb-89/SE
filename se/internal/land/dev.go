@@ -72,7 +72,7 @@ func PushDev(x sio.IO, schema state.Schema) cli.Answer {
 		if len(dirty) > 1 {
 			stay = fmt.Sprintf("%d files stay", len(dirty))
 		}
-		a.Result += "; " + stay + " uncommitted: " + brief(dirty)
+		a.Result += "; " + stay + " uncommitted: " + testsel.Brief(dirty)
 	}
 	return a
 }
@@ -119,11 +119,11 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	if err := x.VCS.Checkout(work); err != nil {
 		return cli.Fail("cannot check out "+work+" again ("+vcs.Line(err)+")", "git checkout "+work)
 	}
+	merged := fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
 	if remote == "" {
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main)) +
-			"; no remote, so nothing is pushed"
+		a.Result = merged + "; no remote, so nothing is pushed"
 	} else if err := x.VCS.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
+		a.Result = merged
 		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, vcs.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
 	}
@@ -177,7 +177,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		}
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
-		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, brief(ids)),
+		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
 			"merge "+main+" into "+work+", make the tests pass, commit, then se push dev").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
 	}
 	a := cli.Result(line(id, main, r, res))
@@ -202,7 +202,7 @@ func line(id, main string, r checks.Report, res testsel.Results) string {
 	case 1:
 		s += ", 1 warning (" + warned[0] + ")"
 	default:
-		s += fmt.Sprintf(", %d warnings (%s)", len(warned), brief(warned))
+		s += fmt.Sprintf(", %d warnings (%s)", len(warned), testsel.Brief(warned))
 	}
 	return s + fmt.Sprintf(", %d of %d selected tests pass, no error finding", res.Passed, res.Selected)
 }
@@ -224,14 +224,6 @@ func at(f checks.Finding) string {
 	return f.Path
 }
 
-// brief names the first three paths and counts the rest, for one line.
-func brief(paths []string) string {
-	if len(paths) <= 3 {
-		return strings.Join(paths, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(paths[:3], ", "), len(paths)-3)
-}
-
 // number is the number of the next push to dev: one more than the last `SE-Push-Dev:` trailer on main (E9 counts them).
 func number(onMain []sio.Commit) int {
 	n := 0
@@ -246,16 +238,14 @@ func number(onMain []sio.Commit) int {
 // refusal gives the cause and the remedy of a push refused for open findings (F26): per severity the count and
 // where they are, then each remedy once.
 func refusal(found []checks.Finding) (cause, remedy string) {
-	var parts, remedies []string
+	var parts []string
+	var blocking []checks.Finding // the critical ones first: their remedies come first
 	for _, sev := range []string{"critical", "error"} {
 		var where []string
 		for _, f := range found {
-			if f.Severity != sev {
-				continue
-			}
-			where = append(where, f.Rule+" in "+at(f))
-			if !slices.Contains(remedies, f.Remedy) {
-				remedies = append(remedies, f.Remedy)
+			if f.Severity == sev {
+				where = append(where, f.Rule+" in "+at(f))
+				blocking = append(blocking, f)
 			}
 		}
 		if len(where) == 1 {
@@ -264,5 +254,16 @@ func refusal(found []checks.Finding) (cause, remedy string) {
 			parts = append(parts, fmt.Sprintf("%d %s findings (%s)", len(where), sev, strings.Join(where, ", ")))
 		}
 	}
-	return strings.Join(parts, ", "), strings.Join(remedies, "; ")
+	return strings.Join(parts, ", "), strings.Join(remedies(blocking), "; ")
+}
+
+// remedies gives the remedy of each finding, each once.
+func remedies(fs []checks.Finding) []string {
+	var out []string
+	for _, f := range fs {
+		if !slices.Contains(out, f.Remedy) {
+			out = append(out, f.Remedy)
+		}
+	}
+	return out
 }
