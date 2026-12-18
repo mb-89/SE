@@ -7,12 +7,9 @@ package testsel
 // the open tests of the quiet files whose other inputs are quiet too.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -198,8 +195,7 @@ func (b *Background) hash(p string) string {
 	if err != nil {
 		return "gone"
 	}
-	s := sha256.Sum256(data)
-	return hex.EncodeToString(s[:])
+	return hash(data)
 }
 
 // open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
@@ -210,12 +206,12 @@ func (b *Background) open(ps []string) []string {
 	}
 	var ids []string
 	for _, t := range r.tests {
-		if t.Result == "pending" && !slices.Contains(ids, t.ID) {
+		if t.Result == "pending" {
 			ids = append(ids, t.ID)
 		}
 	}
-	sort.Strings(ids)
-	return ids
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // look forgets the files of seen that are no longer changed, and notes for each of ps its content and when that
@@ -235,11 +231,11 @@ func (b *Background) look(seen map[string]touch, changed, ps []string, now time.
 
 // stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.
 func stateOf(seen map[string]touch) string {
-	h := sha256.New()
+	var b strings.Builder
 	for _, p := range slices.Sorted(maps.Keys(seen)) {
-		fmt.Fprintf(h, "%s %s\n", p, seen[p].hash)
+		fmt.Fprintf(&b, "%s %s\n", p, seen[p].hash)
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return hash([]byte(b.String()))
 }
 
 // Start runs the element on its port (instance checks): at each clock/minute it reads settings/effective and makes

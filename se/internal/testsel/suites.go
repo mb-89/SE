@@ -49,13 +49,13 @@ func moduleHash(x sio.IO, folder string) (string, error) {
 		return "", err
 	}
 	prefix := strings.TrimSuffix(folder, "/") + "/"
-	var b strings.Builder
+	var paths []string
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))) {
-		if data, err := x.Files.Read(p); err == nil && strings.HasPrefix(p, prefix) {
-			fmt.Fprintf(&b, "%s\x00%s\x00", p, hash(data))
+		if _, err := x.Files.Read(p); err == nil && strings.HasPrefix(p, prefix) {
+			paths = append(paths, p)
 		}
 	}
-	return hash([]byte(b.String())), nil
+	return filesHash(x.Files, paths)
 }
 
 // IOStaleCall is the call E7.io_stale {module, folder} -> true or false (F39).
