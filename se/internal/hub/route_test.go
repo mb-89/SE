@@ -112,8 +112,8 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if v, err := portOf(t, b, "agent").Read("findings/checks"); err != nil || len(v.Messages) != 1 {
 			t.Errorf("a reader of the family reads one member: %+v %v", v, err)
 		}
-		if _, err := portOf(t, b, "shell").Read("findings/checks"); err == nil {
-			t.Error("shell, no reader of the family, read a member; want a refusal")
+		if _, err := portOf(t, b, "log").Read("findings/checks"); err == nil {
+			t.Error("log, no reader of the family, read a member; want a refusal")
 		}
 	})
 	t.Run("a value reads its default before the first write", func(t *testing.T) {

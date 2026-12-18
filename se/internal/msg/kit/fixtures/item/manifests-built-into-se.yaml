@@ -643,6 +643,10 @@
         name:
           - doc/render
         port: call request answer
+      findings:
+        name:
+          - findings/*
+        port: in finding
       guard:
         name:
           - guard/check
@@ -698,7 +702,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 6c1f18152d86
+  hash: d9c558343b35
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
