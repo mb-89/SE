@@ -28,17 +28,10 @@ var unflat = strings.NewReplacer(`\\`, `\`, `\t`, "\t", `\n`, "\n", `\r`, "\r")
 // keeps the time (`at`) and source of its line. A gap line is a finding of the Log; when lines were cut, a last
 // finding counts them (LOG1.2 R2 to R5).
 func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
-	r, ok := ask.(*msg.Request)
-	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("log/read got a %s message", msg.NameOf(ask)),
-			Expectation: "a request message", Remedy: "send a request on log/read"}
+	if err := checkAsk(ReadName, "request", "a request", ask); err != nil {
+		return nil, err
 	}
-	if want := msg.Version("request"); r.V != 0 && r.V != want {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("request v%d is not the version this se reads (v%d)", r.V, want),
-			Expectation: fmt.Sprintf("request with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
-	}
+	r := ask.(*msg.Request)
 	s := r.Session
 	if v, ok := r.Args["session"].(string); ok && v != "" {
 		s = v
@@ -96,7 +89,7 @@ func (l *Log) Lines(session string) (Lines, error) {
 	if err != nil {
 		return Lines{}, &msg.Refusal{Cause: fmt.Sprintf("the log of session %s cannot be read: %v", session, err),
 			Expectation: "the log files in the state folder are readable",
-			Remedy:      "check the state folder (XDG_STATE_HOME, HOME or LOCALAPPDATA) and its rights"}
+			Remedy:      stateRemedy}
 	}
 	return Parse(file), nil
 }
@@ -144,28 +137,19 @@ func Parse(file string) Lines {
 	return out
 }
 
-// field gives the value of the field name of e for a filter term, and whether a term may use the name.
-func field(name string) (func(e *msg.Log) string, bool) {
-	switch name {
-	case "time":
-		return func(e *msg.Log) string { return e.At }, true
-	case "source":
-		return func(e *msg.Log) string { return e.Source }, true
-	case "kind":
-		return func(e *msg.Log) string { return e.Kind }, true
-	case "text":
-		return func(e *msg.Log) string { return e.Text }, true
-	case "step":
-		return func(e *msg.Log) string { return e.Step }, true
-	case "tokens":
-		return func(e *msg.Log) string {
-			if e.Tokens == nil {
-				return ""
-			}
-			return strconv.Itoa(*e.Tokens)
-		}, true
-	}
-	return nil, false
+// fields gives the value of each field of e that a filter term may name.
+var fields = map[string]func(e *msg.Log) string{
+	"time":   func(e *msg.Log) string { return e.At },
+	"source": func(e *msg.Log) string { return e.Source },
+	"kind":   func(e *msg.Log) string { return e.Kind },
+	"text":   func(e *msg.Log) string { return e.Text },
+	"step":   func(e *msg.Log) string { return e.Step },
+	"tokens": func(e *msg.Log) string {
+		if e.Tokens == nil {
+			return ""
+		}
+		return strconv.Itoa(*e.Tokens)
+	},
 }
 
 // parseFilter reads the part of the filter language that log/read takes until IT3.1 is built (LOG1.2 R6): terms
@@ -209,7 +193,7 @@ func parseFilter(f string) (func(*msg.Log) bool, error) {
 			terms = append(terms, func(e *msg.Log) bool { return e.At >= value })
 			continue
 		}
-		get, ok := field(name)
+		get, ok := fields[name]
 		if !ok {
 			return nil, bad("no field " + name)
 		}

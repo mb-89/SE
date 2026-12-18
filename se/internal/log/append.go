@@ -82,17 +82,10 @@ func (l *Log) AppendRaw(data []byte) ([]msg.Message, error) {
 // the session were lost before, a gap line comes first and the answer's text warns of them. A line the store does
 // not take is refused with Q5 and kept as a loss for the next line.
 func (l *Log) Append(ask msg.Message) ([]msg.Message, error) {
-	e, ok := ask.(*msg.Log)
-	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("log/append got a %s message", msg.NameOf(ask)),
-			Expectation: "a log message", Remedy: "send a log message on log/append"}
+	if err := checkAsk(Name, "log", "a log message", ask); err != nil {
+		return nil, err
 	}
-	if want := msg.Version("log"); e.V != 0 && e.V != want {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("log v%d is not the version this se reads (v%d)", e.V, want),
-			Expectation: fmt.Sprintf("log with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
-	}
+	e := ask.(*msg.Log)
 	if err := session(e.Session); err != nil {
 		return nil, err
 	}
@@ -165,3 +158,22 @@ func session(s string) error {
 		Expectation: "a session of letters, digits, \".\", \"_\" and \"-\"",
 		Remedy:      "send the session id of the harness"}
 }
+
+// checkAsk refuses an ask of the request name that is no message of the type want, or of another version than this
+// se reads (Q5). what names the message the remedy asks for.
+func checkAsk(name, want, what string, ask msg.Message) error {
+	if got := msg.NameOf(ask); got != want {
+		return &msg.Refusal{Cause: fmt.Sprintf("%s got a %s message", name, got),
+			Expectation: "a " + want + " message", Remedy: "send " + what + " on " + name}
+	}
+	if v, w := msg.StampOf(ask).V, msg.Version(want); v != 0 && v != w {
+		return &msg.Refusal{Cause: fmt.Sprintf("%s v%d is not the version this se reads (v%d)", want, v, w),
+			Expectation: fmt.Sprintf("%s with v %d", want, w),
+			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
+			Link:        msg.Contracts}
+	}
+	return nil
+}
+
+// stateRemedy is the remedy of a store fault: the files are in the state folder.
+const stateRemedy = "check the state folder (XDG_STATE_HOME, HOME or LOCALAPPDATA) and its rights"
