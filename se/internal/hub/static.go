@@ -47,12 +47,12 @@ func (s *Static) Conn() Conn {
 // OpenStatic loads the wiring of c, refuses to start on a fault, and gives the bus of workspace on router r. It
 // starts and joins no hub.
 func OpenStatic(r *Static, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
-	b, err := NewBus(r.Conn(), clock, workspace, c, o)
+	b, err := prepare(clock, workspace, c, o)
 	if err != nil {
 		return nil, err
 	}
 	b.off = true
-	return b, nil
+	return b.connect(r.Conn())
 }
 
 // router routes messages in memory, by account and subject. Delivery is synchronous: Publish returns once each

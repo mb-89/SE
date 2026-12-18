@@ -154,69 +154,44 @@ func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) 
 
 // open is Open that names the top folder of the workspace to the hub ("" when it is not known).
 func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Options) (*Bus, error) {
-	w, names, defaults, err := load(c)
+	b, err := prepare(clock, workspace, c, o)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := Subject(workspace, "a/b"); err != nil {
 		return nil, err
 	}
 	conn, token, err := startAt(m, clock, workspace, "", top)
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, workspace, w, names, defaults, c.Checker, o)
-	if err != nil {
-		return nil, err
-	}
 	b.token = token
-	return b, nil
+	return b.connect(conn)
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
 func NewBus(conn Conn, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
-	w, names, defaults, err := load(c)
+	b, err := prepare(clock, workspace, c, o)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := Subject(workspace, "a/b"); err != nil {
-		return nil, err
-	}
-	return newBus(conn, clock, workspace, w, names, defaults, c.Checker, o)
+	return b.connect(conn)
 }
 
-// newBus opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
-func newBus(conn Conn, clock sio.Clock, workspace string, w *msg.Wiring, names msg.Names,
-	defaults map[string]json.RawMessage, checker *contract.Checker, o Options) (*Bus, error) {
-	if o.Wait == 0 {
-		o.Wait = wait
-	}
-	bk, err := conn.Bucket(BucketName(workspace))
-	if err == nil {
-		err = seed(bk, defaults)
-	}
-	if err != nil {
-		conn.Close()
-		return nil, refused("the hub's value bucket of "+workspace+" cannot be opened: "+err.Error(),
-			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
-	}
-	return &Bus{conn: conn, clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: checker, o: o, values: bk, answering: map[string]bool{}}, nil
-}
+// badWorkspace is the error of prepare for a workspace that is no subject part.
+type badWorkspace struct{ error }
 
-// load reads the names and the defaults of the compiled contracts of c, and the wiring.
-func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, error) {
+// prepare gives the bus of workspace with the names, the defaults and the wiring of the compiled contracts of c, not
+// yet connected. It refuses a wiring with a fault, then a workspace that is no subject part.
+func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
 	if c.Checker == nil {
-		return nil, nil, nil, refusedID(IDNoContracts, "the bus has no compiled contracts",
+		return nil, refusedID(IDNoContracts, "the bus has no compiled contracts",
 			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	names, err := c.Checker.Names()
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	w := c.Wiring
 	if w == nil {
-		return nil, nil, nil, refusedID(IDNoContracts, "the bus has no wiring",
+		return nil, refusedID(IDNoContracts, "the bus has no wiring",
 			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	defaults := c.Checker.Defaults()
@@ -228,7 +203,29 @@ func load(c Contracts) (*msg.Wiring, msg.Names, map[string]json.RawMessage, erro
 			delete(defaults, f)
 		}
 	}
-	return w, names, defaults, nil
+	if _, err := Subject(workspace, "a/b"); err != nil {
+		return nil, badWorkspace{err}
+	}
+	if o.Wait == 0 {
+		o.Wait = wait
+	}
+	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
+		checker: c.Checker, o: o, answering: map[string]bool{}}, nil
+}
+
+// connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
+func (b *Bus) connect(conn Conn) (*Bus, error) {
+	bk, err := conn.Bucket(BucketName(b.workspace))
+	if err == nil {
+		err = seed(bk, b.defaults)
+	}
+	if err != nil {
+		conn.Close()
+		return nil, refused("the hub's value bucket of "+b.workspace+" cannot be opened: "+err.Error(),
+			"the hub keeps the values of each workspace in a bucket", "run the command again: se starts or joins the hub")
+	}
+	b.conn, b.values = conn, bk
+	return b, nil
 }
 
 // Wiring gives the loaded wiring.
@@ -442,13 +439,7 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 	}
 	ms, err := p.b.decodeList(data, n.Type)
 	if err != nil {
-		var x *msg.Refusal
-		if errors.As(err, &x) {
-			c := *x
-			c.Cause = "the value " + name + ": " + c.Cause
-			return sio.Value{}, &c
-		}
-		return sio.Value{}, err
+		return sio.Value{}, causedBy("the value "+name+": ", err)
 	}
 	return sio.Value{Name: name, Messages: ms, Provided: true}, nil
 }
@@ -623,15 +614,20 @@ func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	}
 	ms, err := b.decodeList(r.Answer, typ)
 	if err != nil {
-		var x *msg.Refusal
-		if errors.As(err, &x) {
-			c := *x
-			c.Cause = "the answer on " + name + ": " + c.Cause
-			return nil, &c
-		}
-		return nil, err
+		return nil, causedBy("the answer on "+name+": ", err)
 	}
 	return ms, nil
+}
+
+// causedBy gives a refusal err with where in front of its cause; any other error as it is.
+func causedBy(where string, err error) error {
+	var x *msg.Refusal
+	if errors.As(err, &x) {
+		c := *x
+		c.Cause = where + c.Cause
+		return &c
+	}
+	return err
 }
 
 // decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
@@ -739,38 +735,30 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 	if !Off(env) && env[TokenEnv] == "" {
 		return open(m, clock, Workspace(top), top, c, o)
 	}
-	w, names, defaults, err := load(c)
-	if err != nil {
-		return nil, err
-	}
 	ws := env[WorkspaceEnv]
 	if ws == "" {
 		ws = Workspace(top)
 	}
-	if _, err := Subject(ws, "a/b"); err != nil {
-		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+err.Error(),
+	b, err := prepare(clock, ws, c, o)
+	if bad := (badWorkspace{}); errors.As(err, &bad) {
+		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
 			"se gives its programs the workspace name and its token", "start this program from se")
+	}
+	if err != nil {
+		return nil, err
 	}
 	if Off(env) {
 		r := o.Static
 		if r == nil {
 			r = NewStatic(clock)
 		}
-		b, err := newBus(r.Conn(), clock, ws, w, names, defaults, c.Checker, o)
-		if err != nil {
-			return nil, err
-		}
 		b.off = true
-		return b, nil
+		return b.connect(r.Conn())
 	}
 	conn, err := Join(m, clock, env)
 	if err != nil {
 		return nil, err
 	}
-	b, err := newBus(conn, clock, ws, w, names, defaults, c.Checker, o)
-	if err != nil {
-		return nil, err
-	}
 	b.token = env[TokenEnv]
-	return b, nil
+	return b.connect(conn)
 }
