@@ -39,20 +39,22 @@ func TestToolPathOnly(t *testing.T) {
 	}
 }
 
-// T10, the fake: a taught tool inside the cache answers with its output and exit code, and the line is kept.
+// T10, the fake: a taught tool inside the cache answers with its output and exit code, and the line is kept. The
+// paths are built with filepath, so they are absolute on Windows too (CI1.4).
 func TestFakeTool(t *testing.T) {
 	f := NewFake()
-	f.Tools = "/copy/.build/tools"
+	f.Tools = filepath.Join(t.TempDir(), ".build", "tools")
 	f.TeachTool("undo", func(args []string, stdin string) sio.Result {
 		return sio.Result{Exit: 4, Stdout: strings.Join(args, "|") + " " + stdin, Stderr: "e"}
 	})
 	var out, errs strings.Builder
-	code, err := f.Tool("/copy/.build/tools/undo/k1/undo", []string{"a b", "c"}, nil, &out, &errs)
+	undo := filepath.Join(f.Tools, "undo", "k1", "undo")
+	code, err := f.Tool(undo, []string{"a b", "c"}, nil, &out, &errs)
 	if err != nil || code != 4 || out.String() != "a b|c "+Terminal || errs.String() != "e" ||
-		len(f.ToolLines) != 1 || f.ToolLines[0] != "/copy/.build/tools/undo/k1/undo a b c" {
+		len(f.ToolLines) != 1 || f.ToolLines[0] != undo+" a b c" {
 		t.Fatalf("%d %v %q %q %q", code, err, out.String(), errs.String(), f.ToolLines)
 	}
-	if _, err := f.Tool("/copy/.build/tools/other/k1/other", nil, nil, nil, nil); !errors.Is(err, sio.ErrNotImplemented) {
+	if _, err := f.Tool(filepath.Join(f.Tools, "other", "k1", "other"), nil, nil, nil, nil); !errors.Is(err, sio.ErrNotImplemented) {
 		t.Fatalf("an untaught tool: %v; want not taught", err)
 	}
 }
