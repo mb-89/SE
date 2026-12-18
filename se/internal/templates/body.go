@@ -1,6 +1,9 @@
 package templates
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // Parts reads a Markdown body into the value that the work item templates check (#Part, PS2.6). It only splits:
 // every rule on the parts is CUE's. A part has the text before its first heading of the next level ("lead"), those
@@ -27,7 +30,7 @@ func parts(lines []string, level int) map[string]any {
 			base, n := cur, 1
 			for _, seen := byName[cur]; seen; _, seen = byName[cur] {
 				n++
-				cur = base + " (" + itoa(n) + ")"
+				cur = base + " (" + strconv.Itoa(n) + ")"
 			}
 			names = append(names, cur)
 			byName[cur] = []string{}
@@ -48,11 +51,4 @@ func parts(lines []string, level int) map[string]any {
 		"outline":  strings.Join(names, "\n"),
 		"sections": secs,
 	}
-}
-
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return itoa(n/10) + string(rune('0'+n%10))
 }

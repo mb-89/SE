@@ -8,6 +8,7 @@ package templates
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -43,9 +44,7 @@ func NameOf(ref string) string {
 // template has a field body (the work item templates of PS2.6).
 func ItemOf(t *Template, fields map[string]any, body string) map[string]any {
 	out := make(map[string]any, len(fields)+1)
-	for k, v := range fields {
-		out[k] = v
-	}
+	maps.Copy(out, fields)
 	if t != nil && field(t.Value, cue.Str("body")).Exists() {
 		out["body"] = Parts(body)
 	}
@@ -84,7 +83,7 @@ func Check(t *Template, item map[string]any) []Problem {
 		byField[f] = pr
 	})
 	out := make([]Problem, 0, len(byField))
-	for _, f := range slices.Sorted(mapKeys(byField)) {
+	for _, f := range slices.Sorted(maps.Keys(byField)) {
 		out = append(out, *byField[f])
 	}
 	return out
@@ -205,14 +204,4 @@ func Findings(prefix, p, template string, ps []Problem, line func(field string) 
 		out = append(out, f)
 	}
 	return out
-}
-
-func mapKeys[V any](m map[string]V) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
 }

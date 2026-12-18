@@ -6,6 +6,7 @@ package templates
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -32,7 +33,7 @@ func done(state string) bool { return state == "green" || state == "passed" }
 // its id (contracts.cue #Step); a use with no state is not checked. files maps each path that exists to the template
 // name of its item ("" for a file that is no item); the caller gives the index and the other files the steps own.
 func Outputs(uses []process.Use, states map[string]string, files map[string]string) []msg.Finding {
-	paths := slices.Sorted(mapKeys(files))
+	paths := slices.Sorted(maps.Keys(files))
 	var out []msg.Finding
 	for _, u := range uses {
 		if !done(states[u.ID]) {
@@ -93,29 +94,37 @@ func under(paths []string, own string) []string {
 	return out
 }
 
-// ProcessReporter is the one writer of findings/process. It holds the findings in parts (the outputs here; PS2.3
-// adds the versions out of date) and writes their union, sorted by id, when the union changed. It writes nothing
-// before the first Set: until then the hub gives the default, unknown. Its calls are safe at the same time.
-type ProcessReporter struct {
+// Union is the one writer of a findings value. It holds the findings in parts and writes their union, sorted by
+// id, when the union changed. It writes nothing before the first Set: until then the hub gives the default,
+// unknown. Its calls are safe at the same time.
+type Union struct {
 	port sio.HubPort
+	name string // the value it writes
 
 	mu    sync.Mutex
 	parts map[string][]msg.Finding
 	last  string // the union of the last write, as JSON; "" before the first write
+	n     int    // the writes so far
 }
+
+// NewUnion gives the writer of the findings value name on the port p.
+func NewUnion(p sio.HubPort, name string) *Union {
+	return &Union{port: p, name: name, parts: map[string][]msg.Finding{}}
+}
+
+// ProcessReporter is the one writer of findings/process: the outputs here; PS2.3 adds the versions out of date.
+type ProcessReporter = Union
 
 // NewProcessReporter gives the writer of findings/process on the port of the instance process.
-func NewProcessReporter(p sio.HubPort) *ProcessReporter {
-	return &ProcessReporter{port: p, parts: map[string][]msg.Finding{}}
-}
+func NewProcessReporter(p sio.HubPort) *ProcessReporter { return NewUnion(p, ProcessFindings) }
 
 // Set replaces a part and writes the value when the union changed. A failed write is written again at the next Set.
-func (r *ProcessReporter) Set(part string, fs []msg.Finding) error {
+func (r *Union) Set(part string, fs []msg.Finding) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.parts[part] = slices.Clone(fs)
 	byID := map[string]msg.Finding{}
-	for _, p := range slices.Sorted(mapKeys(r.parts)) {
+	for _, p := range slices.Sorted(maps.Keys(r.parts)) {
 		for _, f := range r.parts[p] {
 			if _, ok := byID[f.ID]; !ok {
 				byID[f.ID] = f
@@ -123,7 +132,7 @@ func (r *ProcessReporter) Set(part string, fs []msg.Finding) error {
 		}
 	}
 	ms := make([]msg.Message, 0, len(byID))
-	for _, id := range slices.Sorted(mapKeys(byID)) {
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
 		f := byID[id]
 		ms = append(ms, &f)
 	}
@@ -134,9 +143,17 @@ func (r *ProcessReporter) Set(part string, fs []msg.Finding) error {
 	if r.last == string(b) {
 		return nil
 	}
-	if err := r.port.Write(ProcessFindings, ms...); err != nil {
+	if err := r.port.Write(r.name, ms...); err != nil {
 		return err
 	}
 	r.last = string(b)
+	r.n++
 	return nil
+}
+
+// Writes gives the number of writes so far.
+func (r *Union) Writes() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.n
 }

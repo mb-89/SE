@@ -8,7 +8,6 @@ package items
 // build them; until then this file builds them itself (finding).
 
 import (
-	"encoding/json"
 	"maps"
 	"path"
 	"slices"
@@ -47,14 +46,9 @@ const (
 const stateFindings = "items: findings"
 
 // Reporter is the one writer of findings/items. It holds the findings in parts and writes their union, sorted by
-// id, when the union changed. Its calls are safe at the same time.
+// id, when the union changed (templates.Union). Its calls are safe at the same time.
 type Reporter struct {
-	port sio.HubPort
-
-	mu    sync.Mutex
-	parts map[string][]msg.Finding
-	last  string // the union of the last write, as JSON; "" before the first write
-	n     int    // the writes so far
+	*templates.Union
 
 	tmu     sync.Mutex             // the template check: one at a time
 	set     *templates.Set         // the templates; nil: no template check
@@ -81,48 +75,7 @@ func (r *Reporter) Templates(set *templates.Set) {
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{port: p, parts: map[string][]msg.Finding{}}
-}
-
-// Set replaces a part of the findings and writes the value when the union changed. A failed write is written
-// again at the next Set.
-func (r *Reporter) Set(part string, fs []msg.Finding) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.parts[part] = slices.Clone(fs)
-	byID := map[string]msg.Finding{}
-	for _, p := range slices.Sorted(maps.Keys(r.parts)) {
-		for _, f := range r.parts[p] {
-			if _, ok := byID[f.ID]; !ok {
-				byID[f.ID] = f
-			}
-		}
-	}
-	ms := make([]msg.Message, 0, len(byID))
-	for _, id := range slices.Sorted(maps.Keys(byID)) {
-		f := byID[id]
-		ms = append(ms, &f)
-	}
-	key, err := json.Marshal(ms)
-	if err != nil {
-		return err
-	}
-	if r.last == string(key) {
-		return nil
-	}
-	if err := r.port.Write(FindingsName, ms...); err != nil {
-		return err
-	}
-	r.last = string(key)
-	r.n++
-	return nil
-}
-
-// writes gives the number of writes so far.
-func (r *Reporter) writes() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.n
+	return &Reporter{Union: templates.NewUnion(p, FindingsName)}
 }
 
 // Index reports the findings of the index x. They are computed once per change of the index (Index.State).
