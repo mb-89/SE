@@ -173,8 +173,9 @@ func tail(log string) string {
 }
 
 // R1 (AB5.4, SE_REAL=1): Claude Code with SE's plugin in a pseudo-terminal, in an SE project, with the real daemon.
-// Once the band shows, the test kills the daemon: within 30 s, with no new session, the band shows C!! and that
-// the hub does not run. Skipped with a note where claude or python3 with pyte is missing.
+// Once the band shows and the session's MCP server runs, the test kills the daemon: within 30 s, with no new
+// session, the band shows C!! and that the hub does not run. AB5.9: an MCP server that starts after the kill starts
+// a new hub, rightly, so the test waits for it first. Skipped with a note where claude or python3 with pyte is missing.
 func TestRealBandShowsTheHubDown(t *testing.T) {
 	claude := liveClaude(t)
 	if err := exec.Command("python3", "-c", "import pyte").Run(); err != nil {
@@ -200,6 +201,7 @@ func TestRealBandShowsTheHubDown(t *testing.T) {
 	}
 	var res struct {
 		BandBefore     bool    `json:"band_before"`
+		MCPBefore      bool    `json:"mcp_before"`
 		DownBeforeKill bool    `json:"down_before_kill"`
 		BandDown       bool    `json:"band_down"`
 		Seconds        float64 `json:"seconds_to_show"`
@@ -210,6 +212,9 @@ func TestRealBandShowsTheHubDown(t *testing.T) {
 	}
 	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
 		_ = os.WriteFile(p, out, 0o600)
+	}
+	if !res.MCPBefore {
+		t.Fatalf("SE's MCP server did not start in the session within 30 s; the screen:\n%s", res.Before)
 	}
 	if !res.BandBefore || res.DownBeforeKill {
 		t.Fatalf("before the kill: band shown %v, down %v; the screen:\n%s", res.BandBefore, res.DownBeforeKill, res.Before)
