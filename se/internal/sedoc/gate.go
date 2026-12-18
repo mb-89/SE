@@ -83,8 +83,44 @@ func (t *Template) Check(inst any, state string) []Error {
 			break
 		}
 	}
+	// CUE leaves out a field whose place a wrong value took away (the marks of a wrong criterion key): the gate
+	// names each such field as unknown, read against the instance without every wrong field found.
+	clean := any(root)
+	for _, p := range bad {
+		clean = without(clean, p)
+	}
+	t.unknown(root, clean, nil, func(p []any, e Error) {
+		if !seen[e.Path] {
+			seen[e.Path] = true
+			out = append(out, e)
+		}
+	})
 	slices.SortFunc(out, func(a, b Error) int { return strings.Compare(a.Path, b.Path) })
 	return out
+}
+
+// unknown walks v, the instance at the path p, and gives each field that the template, unified with clean without
+// that field, does not allow there.
+func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			kp := append(slices.Clone(p), any(k))
+			parent := t.unify(without(clean, kp)).LookupPath(selectors(p))
+			if parent.Exists() && !parent.Allows(cue.Str(k)) {
+				b, _ := json.Marshal(x[k])
+				allowed := strings.Join(t.order(fieldNames(parent), p, clean), ", ")
+				add(kp, Error{Path: pointer(kp), Rule: RuleUnknown, Observed: string(b), Allowed: allowed,
+					Remedy: "remove " + pointer(kp) + ", or use one of the fields " + t.Ref() + " has there: " + allowed})
+				continue
+			}
+			t.unknown(x[k], clean, kp, add)
+		}
+	case []any:
+		for i, e := range x {
+			t.unknown(e, clean, append(slices.Clone(p), any(i)), add)
+		}
+	}
 }
 
 // errorAt gives the error of the place p of root that CUE names with the message msg, found in clean: root
@@ -192,8 +228,10 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 		switch {
 		case oka && okb:
 			return ra - rb
-		case oka != okb:
-			return map[bool]int{true: -1, false: 1}[oka]
+		case oka:
+			return -1
+		case okb:
+			return 1
 		}
 		return strings.Compare(a, b)
 	})

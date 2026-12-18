@@ -110,14 +110,27 @@ func check(t *Template, ref string) error {
 	return nil
 }
 
-// args reads the request's arguments into out.
-func args(r *msg.Request, out any) error {
+// docArgs are the arguments of the four requests; each request reads the ones it takes.
+type docArgs struct {
+	Template string `json:"template"`
+	Path     string `json:"path"`
+	State    string `json:"state"`
+	Instance any    `json:"instance"`
+	Patch    any    `json:"patch"`
+	From     string `json:"from"`
+	Out      string `json:"out"`
+	Adapter  string `json:"adapter"`
+}
+
+// args reads the request's arguments.
+func args(r *msg.Request) (docArgs, error) {
+	var a docArgs
 	b, _ := json.Marshal(r.Args)
-	if err := json.Unmarshal(b, out); err != nil {
-		return refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
+	if err := json.Unmarshal(b, &a); err != nil {
+		return a, refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
 			"the arguments of "+r.Kind+" as the contract names them", "se doc -h shows them")
 	}
-	return nil
+	return a, nil
 }
 
 // fromText decodes an argument that the shell gives as JSON text; any other value stays as it is.
@@ -149,13 +162,8 @@ func (s *Service) home(p string) (string, error) {
 
 // Create writes a new document through the gate: doc/create {template, path, state, instance}.
 func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Template string `json:"template"`
-		Path     string `json:"path"`
-		State    string `json:"state"`
-		Instance any    `json:"instance"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
 	if a.State == "" {
@@ -192,12 +200,8 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 // Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
 // checks the base; state moves the document to draft or complete.
 func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path  string `json:"path"`
-		Patch any    `json:"patch"`
-		State string `json:"state"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
 	if err := fromText(&a.Patch, "the patch", "a JSON Patch (RFC 6902): a list of operations",
@@ -210,11 +214,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 		return nil, refuse("doc.args", "the patch is no list of operations", "a JSON Patch (RFC 6902)",
 			`give [{"op": "replace", "path": "/title", "value": "..."}]`)
 	}
-	p, err := s.home(a.Path)
-	if err != nil {
-		return nil, err
-	}
-	d, t, err := s.read(p, r.Actor)
+	p, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -242,11 +242,8 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 // Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the
 // gate: a right edit is kept as a snapshot, a wrong one is refused with the last good snapshot.
 func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path string `json:"path"`
-		From string `json:"from"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
 	if a.From != "" {
@@ -265,11 +262,7 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 		}
 		return answer("read "+a.From, d, Hash(d.Instance)), nil
 	}
-	p, err := s.home(a.Path)
-	if err != nil {
-		return nil, err
-	}
-	d, _, err := s.read(p, r.Actor)
+	p, d, _, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -278,19 +271,11 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 
 // Render writes the standalone page: doc/render {path, out}. The answer lists the content the page does not show.
 func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path    string `json:"path"`
-		Out     string `json:"out"`
-		Adapter string `json:"adapter"`
-	}
-	if err := args(r, &a); err != nil {
-		return nil, err
-	}
-	p, err := s.home(a.Path)
+	a, err := args(r)
 	if err != nil {
 		return nil, err
 	}
-	d, t, err := s.read(p, r.Actor)
+	p, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -351,24 +336,29 @@ func (s *Service) adapterOf(p string) *Adapter {
 	return nil
 }
 
-// read reads the home at p through the gate. An edit that a person made and that passes is kept as a snapshot.
-func (s *Service) read(p, actor string) (Doc, *Template, error) {
+// read reads the home at the path given through the gate, and gives its path in the project. An edit that a
+// person made and that passes is kept as a snapshot.
+func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
+	p, err := s.home(given)
+	if err != nil {
+		return "", Doc{}, nil, err
+	}
 	b, err := s.Files.Read(p)
 	if err != nil {
-		return Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
+		return "", Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
 			"create it with doc/create")
 	}
 	last, _ := s.last(p)
 	d, err := ReadHome(b)
 	if err != nil {
-		return Doc{}, nil, refusedHome(p, err.Error(), last)
+		return "", Doc{}, nil, refusedHome(p, err.Error(), last)
 	}
 	t, err := s.template(d.Template)
 	if err != nil {
-		return Doc{}, nil, err
+		return "", Doc{}, nil, err
 	}
 	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
-		return Doc{}, nil, refused(p, t, errs, last)
+		return "", Doc{}, nil, refused(p, t, errs, last)
 	}
 	if h := Hash(d.Instance); last == nil || last.Hash != h || last.State != d.State {
 		parent := ""
@@ -376,10 +366,10 @@ func (s *Service) read(p, actor string) (Doc, *Template, error) {
 			parent = last.Hash
 		}
 		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
-			return Doc{}, nil, err
+			return "", Doc{}, nil, err
 		}
 	}
-	return d, t, nil
+	return p, d, t, nil
 }
 
 func orPerson(actor string) string {

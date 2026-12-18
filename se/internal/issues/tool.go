@@ -11,23 +11,21 @@ import (
 // Text gives the report as the tool's answer: the counts first, then what is for the person (DEC-U62: no count
 // that is 0).
 func (r Report) Text() string {
-	type count struct {
+	counts := []struct {
 		n          int
 		dry, wrote string
-	}
-	counts := []count{
+	}{
 		{r.Created, "to create", "created"}, {r.Updated, "to update", "updated"}, {r.Linked, "to link", "linked"},
 		{r.Unlinked, "to unlink", "unlinked"}, {r.Closed, "to close", "closed"}, {r.Made, "labels to make", "labels made"},
 	}
 	var parts []string
 	for _, c := range counts {
-		if c.n == 0 {
-			continue
-		}
+		what := c.wrote
 		if r.Dry {
-			parts = append(parts, fmt.Sprintf("%d %s", c.n, c.dry))
-		} else {
-			parts = append(parts, fmt.Sprintf("%d %s", c.n, c.wrote))
+			what = c.dry
+		}
+		if c.n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c.n, what))
 		}
 	}
 	head := fmt.Sprintf("%s, iteration %s: ", r.Repo, r.Iter)

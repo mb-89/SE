@@ -3,6 +3,7 @@ package sedoc
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"strings"
 	"testing"
 
@@ -106,5 +107,30 @@ func TestDraftMayMissNotBreak(t *testing.T) {
 	}
 	if errs := tp.Check(draft, "done"); len(errs) != 1 || errs[0].Rule != RuleState {
 		t.Errorf("state done: %+v", errs)
+	}
+}
+
+// A wrong criterion key takes away the place of the marks that use it: the gate names the wrong key, and the mark
+// of that key in a candidate that is not the datum as unknown (SET1.1 D6: every wrong place is named).
+func TestWrongKeyNamesItsMarks(t *testing.T) {
+	tp := pugh(t)
+	var inst any
+	err := json.Unmarshal([]byte(`{"title": "T",
+		"criteria": [{"key": "Cost", "label": "C", "weight": 3}, {"key": "time", "label": "T", "weight": 2}],
+		"candidates": [{"key": "a", "label": "A", "marks": {"Cost": {"mark": 0}, "time": {"mark": 0}}},
+			{"key": "b", "label": "B", "marks": {"Cost": {"mark": 1}, "time": {"mark": 2}}}],
+		"datum": "a"}`), &inst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{Draft, Complete} {
+		got := map[string]string{}
+		for _, e := range tp.Check(inst, state) {
+			got[e.Path] = e.Rule
+		}
+		want := map[string]string{"/criteria/0/key": RuleValue, "/candidates/1/marks/Cost": RuleUnknown}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s, a wrong criterion key: %v; want %v", state, got, want)
+		}
 	}
 }

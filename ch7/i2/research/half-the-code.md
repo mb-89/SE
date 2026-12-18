@@ -171,7 +171,23 @@ Accepted proposals count in "To reach 26,389" as a separate line, marked "if acc
 
 | Level | ID | What changes for the person | Lines gained | Tests and claims that change | Why the gain justifies it |
 |---|---|---|---|---|---|
-| None yet. | | | | | |
+| Requirement facet | LOG1.2 R6 (the log/read filter) | log/read takes the full filter language of items/filter. The refusals "only \"and\" joins terms yet", "brackets are not read yet" and "regular expressions are not read yet" go away: the person can use or, brackets and patterns in a log filter. | About 90 | The filter refusal cases in internal/log/read_test.go change to cases that match. | R6 calls its subset temporary, "until IT3.1 is built". IT3.1 is built (internal/items/filter). One filter language for the log and the items removes the second parser. |
+| Requirement facet | C04, ST1 (F11.e, MOD1.13): settings messages and placement | A wrong value or an unknown key in se.yaml or the chat settings is refused in the wording of the Settings element, not of state (for example "se.yaml sets x to v; expected: x takes ..." for "x takes true or false"). A module's key under the wrong module in se.yaml is refused, as the Settings element does today; state accepts it now. | 250 to 300 | state/config_test.go (TestUnknownKeyClosest, TestConfigNamesTheWrongWord, TestSettingsAreYAML, TestOldPlaceNotRead), state/seyaml_test.go, the settings lines of the release tests in land. | Two resolvers of one thing, and they already disagree on placement. One resolver removes state's parser, its closest-word search and its text conversion of values. |
+| Requirement facet | MF1.1 (the refusal form of a broken module.yaml) | The cause and remedy of a broken module.yaml follow the CUE error, with the field path written as commands[0].purpose. The remedies per field, such as "give X a text", are lost. The example in MF1.1.md changes. | 100 to 150 (about 70 lines of CUE added) | manifest_test.go checks only that the refusal names the field; most cases stay. | A schema that CUE checks replaces a hand-written validator. The loss is the wording of a remedy, for the developer of a module only. |
+| Use case | C29 (uses 7, 8, 10, 11), C04 error 3, Q16, CR-7 G2 and G3, E6 b1 | The old guard (checks.Guard) retires; the sentinel (internal/guard) answers every tool call. The sentinel gets a small files rule: writes of Write, Edit, MultiEdit and NotebookEdit and plain shell redirects outside the repository or the temp folder, or to se.yaml or .se/sessions/. The person loses the deep reading of what a shell command writes: the targets of cp, mv, ln, rsync, tar, curl, wget, find -delete and sed w; links to outside the repository; the removal of a folder that holds the settings; git -C and --work-tree outside the repository; git config --global; and the log of unguarded commands. The push rules for dev and release and the --chat insertion move to the sentinel. | 1,600 to 1,750 | guard_test.go: TestRead (most rows), TestGuardWritingPrograms, TestGuardCopyLinks, TestGuardWholeFolders, TestGuardWritesThroughArguments, TestGuardFollowsFolders, TestGuardGitReadsElsewhere shrink or go with their claims; TestGuardPushDev and TestGuardPushRelease move to the sentinel. | Two guards answer for one action, and the old one is about 45% of the checks area. Against it: the shell-write analysis is a security property that review waves 2 to 5 examined. The integrator does not recommend this proposal unless the person accepts a weaker guard of shell writes. |
+
+### Behaviour differences found after a merge
+
+Step 11 (the option grammar table of the old guard) reads three command forms differently. No test covered them.
+The integrator keeps step 11 and asks the person to confirm the three cases. Each case now has the reading that git
+or the program itself has.
+- `rsync --link-dest DIR` (with a space) is now read as a link, as `--link-dest=DIR` was already. The guard reads more.
+- A value joined to its short option (`git push -ofoo`) no longer takes the next word as its value too. The next
+  word is now read as an argument, as git reads it.
+- In a cluster of short options, the guard now reads every letter (`install -dm 755`). The guard reads more.
+
+Step 15 (the sedoc gate on CUE) stopped naming the mark of a wrong criterion key in a candidate that is not the
+datum. Step 17 restores it, and the test TestWrongKeyNamesItsMarks now pins it.
 
 ## New dependencies
 
@@ -229,3 +245,4 @@ Two tests fail already on the baseline in the cloud container: TestNoDaemonStill
 | 14 | state (phase 2): one read of a settings layer for the chat file and se.yaml; the config verbs as one switch. Full suite green. | 51,264 | 51,181 | 50,502 | 50,502 |
 | 15 | sedoc (phase 2): the write gate validates a document with CUE instead of field-by-field checks; the JSON Patch code rewritten. Full suite green. | 51,181 | 51,109 | 50,502 | 50,502 |
 | 16 | hub (steps 5 and 6 of the hub agent): small clones in module, hub, kit, fakehub and mcp; hub.Kept replaces fakehub's copy of keptBus. Full suite green. | 51,109 | 51,076 | 50,502 | 50,502 |
+| 17 | sedoc and issues: one argument struct and one read path for the four sedoc requests; slices idioms in issues. The gate again names the mark of a wrong criterion key as unknown, as before step 15 (the walk of the old gate, run once after the CUE passes); the new test TestWrongKeyNamesItsMarks pins it. Proposals added to the log: settings wording, manifest refusals, retiring the old guard, the log/read filter. | 51,076 | X | 50,502 | Y |
