@@ -12,9 +12,9 @@ import (
 	"maps"
 	"math"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,10 +30,16 @@ type Record interface {
 	LinksOf(path string) []string     // the paths that the item at path links to
 }
 
+// LinkHolder is a record that tells at no cost whether it links to a path; file.hasLink uses it when it can.
+type LinkHolder interface {
+	HasLink(path string) bool
+}
+
 // Link is a link value: the path it reaches (or the target as written, for no item) and the text it shows.
 type Link struct{ Path, Display string }
 
-// fileOf is the file of the record a tree runs over; fileAt is another file, known by its path only.
+// fileOf is the file of the record a tree runs over; fileAt is another file, known by its path only. noteOf and
+// seOf are the roots note and se.
 type (
 	fileOf struct{}
 	fileAt struct{ path string }
@@ -41,83 +47,19 @@ type (
 	seOf   struct{}
 )
 
-// The functions, methods and file fields that SE does not run (IT3.2 Q4): the index holds no file times, and the
-// display functions give nothing a filter can test.
-const (
-	unrunGlobals = "date duration now today html image icon escapeHTML random"
-	unrunMethods = "date format relative time"
-	unrunFields  = "mtime ctime size embeds"
-)
-
-// Check refuses a tree that calls a function or reads a field that SE does not run, with its place.
-func Check(n Node) error {
-	var err error
-	walk(n, func(n Node) {
-		if err != nil {
-			return
-		}
-		switch n := n.(type) {
-		case *Call:
-			switch f := n.Fun.(type) {
-			case *Ident:
-				if listed(unrunGlobals, f.Name) {
-					err = fail(f.At, "SE does not run the function "+quote(f.Name+"()"),
-						"a filter over what the index holds: properties, file names, folders, tags and links",
-						"leave "+f.Name+"() out; SE's index holds no file times")
-				}
-			case *Member:
-				if listed(unrunMethods, f.Name) {
-					err = fail(f.At, "SE does not run the method "+quote(f.Name+"()"),
-						"a filter over what the index holds: texts, numbers, lists and links",
-						"leave "+f.Name+"() out, or compare the date as a text")
-				}
-			}
-		case *Member:
-			if x, ok := n.X.(*Ident); ok && x.Name == "file" && listed(unrunFields, n.Name) {
-				err = fail(n.At, "SE's index holds no file."+n.Name, "a file field that SE gives: name, "+
-					"basename, path, folder, ext, tags, links, backlinks, properties", "leave file."+n.Name+" out")
-			}
-		case *Ident:
-			if n.Name == "this" || n.Name == "formula" {
-				err = fail(n.At, "SE has no "+quote(n.Name)+" in a filter", "a property, file, note or se",
-					"leave "+n.Name+" out; SE runs filters without a view")
-			}
-		}
-	})
-	return err
-}
-
-// Names tells whether the tree reads the field se.<name>.
-func Names(n Node, name string) bool {
-	found := false
-	walk(n, func(n Node) {
-		switch n := n.(type) {
-		case *Member:
-			if x, ok := n.X.(*Ident); ok && x.Name == "se" && n.Name == name {
-				found = true
-			}
-		case *Index:
-			if x, ok := n.X.(*Ident); ok && x.Name == "se" {
-				if k, ok := n.Key.(*Lit); !ok || k.Value == name {
-					found = true // a computed key may name it
-				}
-			}
-		}
-	})
-	return found
-}
-
 // Run runs a checked tree over one record. An error is a run error: the record does not match.
-func Run(n Node, r Record) (bool, error) { return NewRunner(n).Match(r) }
+func Run(n *Node, r Record) (bool, error) { return NewRunner(n).Match(r) }
 
 // Runner runs one checked tree over many records, one at a time. It reuses its memory between records.
 type Runner struct {
-	n Node
+	n *Node
 	e env
 }
 
 // NewRunner gives the runner of a checked tree.
-func NewRunner(n Node) *Runner { return &Runner{n: n} }
+func NewRunner(n *Node) *Runner {
+	return &Runner{n: n, e: env{funcs: functions(), consts: map[*Node]any{}, reached: map[string]string{}}}
+}
 
 // Match runs the tree over one record. An error is a run error: the record does not match.
 func (u *Runner) Match(r Record) (ok bool, err error) {
@@ -127,76 +69,42 @@ func (u *Runner) Match(r Record) (ok bool, err error) {
 		}
 	}()
 	u.e.r, u.e.vars, u.e.stack = r, nil, u.e.stack[:0]
-	if u.e.consts == nil {
-		u.e.consts, u.e.reached = map[Node]any{}, map[string]string{}
-	}
 	v, err := u.e.eval(u.n)
-	if err != nil {
-		return false, err
-	}
-	return truthy(v), nil
-}
-
-// LinkHolder is a record that tells at no cost whether it links to a path; file.hasLink uses it when it can.
-type LinkHolder interface {
-	HasLink(path string) bool
+	return err == nil && truthy(v), err
 }
 
 // env is one run: the record, the variables value, index and acc of filter, map and reduce, and the stack of the
-// args of the calls in progress.
+// args of the calls in progress. Kept for the records of one runner: the functions, the value of each literal, and
+// the path each link text reaches (the records of one runner share one index).
 type env struct {
-	r     Record
-	vars  map[string]any
-	stack []any
-
-	// Kept for the records of one runner: the value of each literal, and the path each link text reaches (the
-	// records of one runner share one index).
-	consts  map[Node]any
+	r       Record
+	vars    map[string]any
+	stack   []any
+	funcs   map[key]function
+	consts  map[*Node]any
 	reached map[string]string
-}
-
-func (e *env) with(vars map[string]any) *env {
-	m := maps.Clone(vars)
-	for k, v := range e.vars {
-		if _, ok := vars[k]; !ok {
-			m[k] = v
-		}
-	}
-	return &env{r: e.r, vars: m, consts: e.consts, reached: e.reached}
 }
 
 func runErr(at Pos, format string, a ...any) error {
 	return fmt.Errorf("column %d: "+format, append([]any{at.Column}, a...)...)
 }
 
-func (e *env) eval(n Node) (any, error) {
-	switch n := n.(type) {
-	case *Lit:
+func (e *env) eval(n *Node) (any, error) {
+	switch n.Kind {
+	case "string", "number", "bool", "regexp":
 		if v, ok := e.consts[n]; ok {
 			return v, nil
 		}
-		v, err := lit(n)
-		if err == nil && e.consts != nil {
+		v, err := constant(n)
+		if err == nil {
 			e.consts[n] = v
 		}
 		return v, err
-	case *Regexp:
-		if v, ok := e.consts[n]; ok {
+	case "ident":
+		if v, ok := e.vars[n.Text]; ok {
 			return v, nil
 		}
-		re, err := Compile(n.Pattern, n.Flags)
-		if err != nil {
-			return nil, runErr(n.At, "%v", err)
-		}
-		if e.consts != nil {
-			e.consts[n] = re
-		}
-		return re, nil
-	case *Ident:
-		if v, ok := e.vars[n.Name]; ok {
-			return v, nil
-		}
-		switch n.Name {
+		switch n.Text {
 		case "null":
 			return nil, nil
 		case "file":
@@ -206,109 +114,72 @@ func (e *env) eval(n Node) (any, error) {
 		case "se":
 			return seOf{}, nil
 		}
-		v, _ := e.r.Property(n.Name)
-		return normal(v), nil
-	case *Member:
-		x, err := e.eval(n.X)
-		if err != nil {
-			return nil, err
-		}
-		return e.member(x, n.Name, n.At)
-	case *Index:
-		x, err := e.eval(n.X)
-		if err != nil {
-			return nil, err
-		}
-		k, err := e.eval(n.Key)
-		if err != nil {
-			return nil, err
-		}
-		if i, ok := k.(float64); ok {
-			switch x := x.(type) {
-			case []any:
-				if i >= 0 && int(i) < len(x) && i == math.Trunc(i) {
-					return x[int(i)], nil
-				}
-				return nil, nil
-			case string:
-				rs := []rune(x)
-				if i >= 0 && int(i) < len(rs) && i == math.Trunc(i) {
-					return string(rs[int(i)]), nil
-				}
-				return nil, nil
-			}
-		}
-		if s, ok := k.(string); ok {
-			return e.member(x, s, n.At)
-		}
-		return nil, runErr(n.At, "%s cannot be read with the key %s", typeOf(x), toString(k))
-	case *List:
-		out := make([]any, 0, len(n.Elems))
-		for _, el := range n.Elems {
-			v, err := e.eval(el)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, v)
-		}
-		return out, nil
-	case *Unary:
-		x, err := e.eval(n.X)
-		if err != nil {
-			return nil, err
-		}
-		if n.Op == "!" {
-			return !truthy(x), nil
-		}
-		if f, ok := x.(float64); ok {
-			return -f, nil
-		}
-		return nil, runErr(n.At, "- needs a number, not %s", typeOf(x))
-	case *Binary:
+		return e.member(noteOf{}, n.Text, n.At)
+	case "binary":
 		return e.binary(n)
-	case *Call:
+	case "call":
 		return e.call(n)
 	}
-	return nil, fmt.Errorf("a node of type %T", n)
+	kids := make([]any, 0, len(n.Kids))
+	for _, k := range n.Kids {
+		v, err := e.eval(k)
+		if err != nil {
+			return nil, err
+		}
+		kids = append(kids, v)
+	}
+	switch n.Kind {
+	case "member":
+		return e.member(kids[0], n.Text, n.At)
+	case "index":
+		return e.index(kids[0], kids[1], n.At)
+	case "unary":
+		if n.Text == "!" {
+			return !truthy(kids[0]), nil
+		}
+		if f, ok := kids[0].(float64); ok {
+			return -f, nil
+		}
+		return nil, runErr(n.At, "- needs a number, not %s", typeOf(kids[0]))
+	}
+	return kids, nil // a list
 }
 
-// lit gives the value of a literal.
-func lit(n *Lit) (any, error) {
+// constant gives the value of a literal.
+func constant(n *Node) (any, error) {
 	switch n.Kind {
 	case "number":
-		f, err := strconv.ParseFloat(n.Value, 64)
+		f, err := strconv.ParseFloat(n.Text, 64)
 		if err != nil {
-			return nil, runErr(n.At, "%s is no number", n.Value)
+			return nil, runErr(n.At, "%s is no number", n.Text)
 		}
 		return f, nil
 	case "bool":
-		return n.Value == "true", nil
+		return n.Text == "true", nil
+	case "regexp":
+		re, err := Compile(n.Text, n.Flags)
+		if err != nil {
+			return nil, runErr(n.At, "%v", err)
+		}
+		return re, nil
 	}
-	return n.Value, nil
+	return n.Text, nil
 }
 
-func (e *env) binary(n *Binary) (any, error) {
-	l, err := e.eval(n.L)
-	if err != nil {
-		return nil, err
+func (e *env) binary(n *Node) (any, error) {
+	l, err := e.eval(n.Kids[0])
+	if err != nil || n.Text == "&&" && !truthy(l) || n.Text == "||" && truthy(l) {
+		return l, err
 	}
-	switch n.Op {
-	case "&&":
-		if !truthy(l) {
-			return l, nil
-		}
-		return e.eval(n.R)
-	case "||":
-		if truthy(l) {
-			return l, nil
-		}
-		return e.eval(n.R)
+	r, err := e.eval(n.Kids[1])
+	if err != nil || n.Text == "&&" || n.Text == "||" {
+		return r, err
 	}
-	r, err := e.eval(n.R)
-	if err != nil {
-		return nil, err
-	}
-	switch n.Op {
+	a, aok := l.(float64)
+	b, bok := r.(float64)
+	_, ls := l.(string)
+	_, rs := r.(string)
+	switch n.Text {
 	case "==":
 		return e.equal(l, r), nil
 	case "!=":
@@ -318,57 +189,39 @@ func (e *env) binary(n *Binary) (any, error) {
 		if err != nil {
 			return nil, runErr(n.At, "%s", err)
 		}
-		switch n.Op {
-		case "<":
-			return c < 0, nil
-		case ">":
-			return c > 0, nil
-		case "<=":
-			return c <= 0, nil
-		}
-		return c >= 0, nil
+		op := n.Text
+		return op == "<" && c < 0 || op == ">" && c > 0 || op == "<=" && c <= 0 || op == ">=" && c >= 0, nil
 	case "+":
-		a, aok := l.(float64)
-		b, bok := r.(float64)
-		if aok && bok {
-			return a + b, nil
-		}
-		_, ls := l.(string)
-		_, rs := r.(string)
-		if ls || rs {
+		if !(aok && bok) && (ls || rs) {
 			return toString(l) + toString(r), nil
 		}
-		return nil, runErr(n.At, "+ needs numbers or a text, not %s and %s", typeOf(l), typeOf(r))
 	}
-	a, aok := l.(float64)
-	b, bok := r.(float64)
 	if !aok || !bok {
-		return nil, runErr(n.At, "%s needs numbers, not %s and %s", n.Op, typeOf(l), typeOf(r))
+		return nil, runErr(n.At, "%s needs numbers, not %s and %s", n.Text, typeOf(l), typeOf(r))
 	}
-	switch n.Op {
+	switch n.Text {
+	case "+":
+		return a + b, nil
 	case "-":
 		return a - b, nil
 	case "*":
 		return a * b, nil
 	case "/":
 		return a / b, nil
-	case "%":
-		return math.Mod(a, b), nil
 	}
-	return nil, runErr(n.At, "no operator %s", n.Op)
+	return math.Mod(a, b), nil
 }
 
 // member reads the field name of x.
 func (e *env) member(x any, name string, at Pos) (any, error) {
+	var v any
 	switch x := x.(type) {
 	case nil:
 		return nil, runErr(at, "%s of a value that is not there", name)
 	case noteOf:
-		v, _ := e.r.Property(name)
-		return normal(v), nil
+		v, _ = e.r.Property(name)
 	case seOf:
-		v, _ := e.r.SE(name)
-		return normal(v), nil
+		v, _ = e.r.SE(name)
 	case fileOf:
 		return e.fileField(name), nil
 	case fileAt:
@@ -384,7 +237,31 @@ func (e *env) member(x any, name string, at Pos) (any, error) {
 			return float64(len(x)), nil
 		}
 	}
-	return nil, nil
+	return normal(v), nil
+}
+
+// index reads x[k]: an element of a list or a text, or a field.
+func (e *env) index(x, k any, at Pos) (any, error) {
+	i, number := k.(float64)
+	whole := number && i >= 0 && i == math.Trunc(i)
+	switch x := x.(type) {
+	case []any:
+		if whole && int(i) < len(x) {
+			return x[int(i)], nil
+		} else if number {
+			return nil, nil
+		}
+	case string:
+		if rs := []rune(x); whole && int(i) < len(rs) {
+			return string(rs[int(i)]), nil
+		} else if number {
+			return nil, nil
+		}
+	}
+	if s, ok := k.(string); ok {
+		return e.member(x, s, at)
+	}
+	return nil, runErr(at, "%s cannot be read with the key %s", typeOf(x), toString(k))
 }
 
 // fileField is a field of the record's file.
@@ -392,9 +269,7 @@ func (e *env) fileField(name string) any {
 	if v, ok := e.r.File(name); ok {
 		return normal(v)
 	}
-	p, _ := e.r.File("path")
-	s, _ := p.(string)
-	return pathField(s, name)
+	return pathField(e.pathOf(fileOf{}), name)
 }
 
 // pathField gives the fields that a path holds: name, basename, path, folder, ext.
@@ -407,124 +282,11 @@ func pathField(p, name string) any {
 	case "basename":
 		return strings.TrimSuffix(path.Base(p), path.Ext(p))
 	case "folder":
-		if d := path.Dir(p); d != "." {
-			return d
-		}
-		return ""
+		return strings.TrimPrefix(path.Dir(p), ".")
 	case "ext":
 		return strings.TrimPrefix(path.Ext(p), ".")
 	}
 	return nil
-}
-
-func (e *env) call(n *Call) (any, error) {
-	switch f := n.Fun.(type) {
-	case *Ident:
-		return e.global(f.Name, n.Args, f.At)
-	case *Member:
-		x, err := e.eval(f.X)
-		if err != nil {
-			return nil, err
-		}
-		return e.method(x, f.Name, n.Args, f.At)
-	}
-	return nil, runErr(n.At, "only a function name can be called")
-}
-
-// args runs the args of a call and gives them on the stack. The caller pops them with e.stack = e.stack[:start]
-// when the call is done, and keeps no reference to the slice.
-func (e *env) args(ns []Node) (a []any, start int, err error) {
-	start = len(e.stack)
-	for _, n := range ns {
-		v, err := e.eval(n)
-		if err != nil {
-			e.stack = e.stack[:start]
-			return nil, start, err
-		}
-		e.stack = append(e.stack, v)
-	}
-	return e.stack[start:len(e.stack):len(e.stack)], start, nil
-}
-
-func (e *env) global(name string, ns []Node, at Pos) (any, error) {
-	if name == "if" {
-		if len(ns) < 2 {
-			return nil, runErr(at, "if() needs a condition and a value")
-		}
-		c, err := e.eval(ns[0])
-		if err != nil {
-			return nil, err
-		}
-		if truthy(c) {
-			return e.eval(ns[1])
-		}
-		if len(ns) > 2 {
-			return e.eval(ns[2])
-		}
-		return nil, nil
-	}
-	a, start, err := e.args(ns)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { e.stack = e.stack[:start] }()
-	switch name {
-	case "list":
-		if len(a) == 0 {
-			return []any{}, nil
-		}
-		if l, ok := a[0].([]any); ok {
-			return l, nil
-		}
-		return []any{a[0]}, nil
-	case "number":
-		if len(a) == 1 {
-			switch v := a[0].(type) {
-			case float64:
-				return v, nil
-			case bool:
-				if v {
-					return 1.0, nil
-				}
-				return 0.0, nil
-			case string:
-				if f, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil {
-					return f, nil
-				}
-			}
-		}
-		return nil, runErr(at, "number() cannot read %s", describe(a))
-	case "link":
-		if len(a) == 0 {
-			return nil, runErr(at, "link() needs a path")
-		}
-		l := Link{Path: e.pathOf(a[0])}
-		if len(a) > 1 {
-			l.Display = toString(a[1])
-		}
-		return l, nil
-	case "file":
-		if len(a) == 0 {
-			return nil, runErr(at, "file() needs a path")
-		}
-		return fileAt{e.pathOf(a[0])}, nil
-	case "max", "min":
-		if len(a) == 0 {
-			return nil, runErr(at, "%s() needs a number", name)
-		}
-		best := math.NaN()
-		for i, v := range a {
-			f, ok := v.(float64)
-			if !ok {
-				return nil, runErr(at, "%s() needs numbers, not %s", name, typeOf(v))
-			}
-			if i == 0 || (name == "max" && f > best) || (name == "min" && f < best) {
-				best = f
-			}
-		}
-		return best, nil
-	}
-	return nil, runErr(at, "SE does not run %s()", name)
 }
 
 // pathOf gives the path of a link, a file or a text.
@@ -552,167 +314,79 @@ func (e *env) reach(v any) string {
 	if r == "" {
 		r = p
 	}
-	if e.reached != nil {
-		e.reached[p] = r
-	}
+	e.reached[p] = r
 	return r
 }
 
-func (e *env) method(x any, name string, ns []Node, at Pos) (any, error) {
-	// The methods of a list that run an expression per element take their args unrun.
-	if l, ok := x.([]any); ok && (name == "filter" || name == "map" || name == "reduce") {
-		return e.perElement(l, name, ns, at)
+// call runs a global function or a method from the table of functions. if() and the methods of a list that run an
+// expression per element take their args unrun. The other args are on the stack while the call runs.
+func (e *env) call(n *Node) (any, error) {
+	fun, ns := n.Kids[0], n.Kids[1:]
+	var x any
+	recv := ""
+	if fun.Kind == "member" {
+		v, err := e.eval(fun.Kids[0])
+		if err != nil {
+			return nil, err
+		}
+		x, recv = v, receiver(v)
 	}
-	a, start, err := e.args(ns)
-	if err != nil {
-		return nil, err
+	switch {
+	case recv == "" && fun.Text == "if":
+		return e.ifCall(ns, fun.At)
+	case recv == "list" && listed("filter map reduce", fun.Text):
+		return e.perElement(x.([]any), fun.Text, ns, fun.At)
 	}
+	f, ok := e.funcs[key{recv, fun.Text}]
+	if !ok && recv != "" {
+		f, ok = e.funcs[key{"any", fun.Text}]
+	}
+	if !ok {
+		return nil, runErr(fun.At, "SE runs no %s() of %s", fun.Text, typeOf(x))
+	}
+	start := len(e.stack)
 	defer func() { e.stack = e.stack[:start] }()
-	switch name {
-	case "isEmpty":
-		switch x := x.(type) {
-		case nil:
-			return true, nil
-		case string:
-			return x == "", nil
-		case []any:
-			return len(x) == 0, nil
-		case map[string]any:
-			return len(x) == 0, nil
+	for _, arg := range ns {
+		v, err := e.eval(arg)
+		if err != nil {
+			return nil, err
 		}
-		return false, nil
-	case "isTruthy":
-		return truthy(x), nil
-	case "isType":
-		return len(a) == 1 && toString(a[0]) == typeOf(x), nil
-	case "toString":
-		if _, ok := x.(string); ok {
-			return x, nil // no new copy of the text
-		}
-		return toString(x), nil
+		e.stack = append(e.stack, v)
 	}
-	switch x := x.(type) {
-	case nil:
-		return nil, runErr(at, "%s() of a value that is not there", name)
-	case string:
-		if name == "lower" {
-			if l := strings.ToLower(x); l != x {
-				return l, nil
-			}
-			return x, nil // already lower: no new copy
-		}
-		return stringMethod(x, name, a, at)
-	case float64:
-		return numberMethod(x, name, a, at)
-	case []any:
-		return e.listMethod(x, name, a, at)
-	case map[string]any:
-		switch name {
-		case "keys", "values":
-			keys := slices.Sorted(maps.Keys(x))
-			out := make([]any, 0, len(keys))
-			for _, k := range keys {
-				if name == "keys" {
-					out = append(out, k)
-				} else {
-					out = append(out, x[k])
-				}
-			}
-			return out, nil
-		}
-	case *regexp.Regexp:
-		if name == "matches" && len(a) == 1 {
-			return x.MatchString(toString(a[0])), nil
-		}
-	case Link:
-		switch name {
-		case "linksTo":
-			if len(a) == 1 {
-				return slices.Contains(e.r.LinksOf(e.reach(x)), e.reach(a[0])), nil
-			}
-		case "asFile":
-			return fileAt{e.reach(x)}, nil
-		}
-	case fileOf:
-		return e.fileMethod(name, a, at)
-	case fileAt:
-		if name == "asLink" {
-			return asLink(x.path, a), nil
-		}
+	a := e.stack[start:len(e.stack):len(e.stack)]
+	if len(a) < f.least || f.most >= 0 && len(a) > f.most {
+		return nil, runErr(fun.At, "%s() takes %d to %d args, not %d", fun.Text, f.least, f.most, len(a))
 	}
-	return nil, runErr(at, "%s has no method %s()", typeOf(x), name)
+	v, err := f.run(e, x, a)
+	if err != nil {
+		return nil, runErr(fun.At, "%s(): %v", fun.Text, err)
+	}
+	return v, nil
 }
 
-func asLink(p string, a []any) Link {
-	l := Link{Path: p}
-	if len(a) > 0 {
-		l.Display = toString(a[0])
+func (e *env) ifCall(ns []*Node, at Pos) (any, error) {
+	if len(ns) < 2 {
+		return nil, runErr(at, "if() needs a condition and a value")
 	}
-	return l
+	c, err := e.eval(ns[0])
+	switch {
+	case err != nil:
+		return nil, err
+	case truthy(c):
+		return e.eval(ns[1])
+	case len(ns) > 2:
+		return e.eval(ns[2])
+	}
+	return nil, nil
 }
 
-func (e *env) fileMethod(name string, a []any, at Pos) (any, error) {
-	own := e.pathOf(fileOf{})
-	switch name {
-	case "hasTag":
-		tags, _ := e.fileField("tags").([]any)
-		for _, want := range a {
-			w := strings.ToLower(strings.TrimPrefix(toString(want), "#"))
-			for _, t := range tags {
-				s := strings.ToLower(strings.TrimPrefix(toString(t), "#"))
-				if s == w || strings.HasPrefix(s, w+"/") {
-					return true, nil
-				}
-			}
-		}
-		return false, nil
-	case "hasLink":
-		if len(a) != 1 {
-			return nil, runErr(at, "hasLink() needs one link")
-		}
-		want := e.reach(a[0])
-		if h, ok := e.r.(LinkHolder); ok {
-			return h.HasLink(want), nil
-		}
-		links, _ := e.fileField("links").([]any)
-		for _, l := range links {
-			if e.reach(l) == want {
-				return true, nil
-			}
-		}
-		return false, nil
-	case "hasProperty":
-		if len(a) != 1 {
-			return nil, runErr(at, "hasProperty() needs one name")
-		}
-		_, ok := e.r.Property(toString(a[0]))
-		return ok, nil
-	case "inFolder":
-		if len(a) != 1 {
-			return nil, runErr(at, "inFolder() needs one folder")
-		}
-		f := strings.Trim(toString(a[0]), "/")
-		dir, _ := pathField(own, "folder").(string)
-		return f == "" || dir == f || strings.HasPrefix(dir, f+"/"), nil
-	case "asLink":
-		return asLink(own, a), nil
-	case "linksTo":
-		if len(a) == 1 {
-			return slices.Contains(e.r.LinksOf(own), e.reach(a[0])), nil
-		}
-	}
-	return nil, runErr(at, "file has no method %s()", name)
-}
-
-func (e *env) perElement(l []any, name string, ns []Node, at Pos) (any, error) {
-	if len(ns) == 0 {
-		return nil, runErr(at, "%s() needs an expression", name)
+// perElement runs filter, map or reduce: the expression runs once per element, with value, index and acc.
+func (e *env) perElement(l []any, name string, ns []*Node, at Pos) (any, error) {
+	if len(ns) == 0 || name == "reduce" && len(ns) < 2 {
+		return nil, runErr(at, "%s() needs an expression, and reduce() a start value", name)
 	}
 	var acc any
 	if name == "reduce" {
-		if len(ns) < 2 {
-			return nil, runErr(at, "reduce() needs an expression and a start value")
-		}
 		v, err := e.eval(ns[1])
 		if err != nil {
 			return nil, err
@@ -721,18 +395,22 @@ func (e *env) perElement(l []any, name string, ns []Node, at Pos) (any, error) {
 	}
 	out := []any{}
 	for i, el := range l {
-		v, err := e.with(map[string]any{"value": el, "index": float64(i), "acc": acc}).eval(ns[0])
-		if err != nil {
-			return nil, err
+		inner := *e
+		inner.vars = maps.Clone(e.vars)
+		if inner.vars == nil {
+			inner.vars = map[string]any{}
 		}
-		switch name {
-		case "filter":
-			if truthy(v) {
-				out = append(out, el)
-			}
-		case "map":
+		inner.vars["value"], inner.vars["index"], inner.vars["acc"] = el, float64(i), acc
+		v, err := inner.eval(ns[0])
+		e.stack = inner.stack[:len(e.stack)] // the same stack, which may have grown
+		switch {
+		case err != nil:
+			return nil, err
+		case name == "filter" && truthy(v):
+			out = append(out, el)
+		case name == "map":
 			out = append(out, v)
-		case "reduce":
+		case name == "reduce":
 			acc = v
 		}
 	}
@@ -740,211 +418,6 @@ func (e *env) perElement(l []any, name string, ns []Node, at Pos) (any, error) {
 		return acc, nil
 	}
 	return out, nil
-}
-
-func texts(a []any) []string {
-	out := make([]string, 0, len(a))
-	for _, v := range a {
-		out = append(out, toString(v))
-	}
-	return out
-}
-
-func intArg(a []any, i int, def int) int {
-	if i < len(a) {
-		if f, ok := a[i].(float64); ok {
-			return int(f)
-		}
-	}
-	return def
-}
-
-// slice gives the part [start, end) of a length n, with negative places from the end, as JavaScript does.
-func slice(n int, a []any) (int, int) {
-	at := func(i int) int {
-		if i < 0 {
-			i += n
-		}
-		return max(0, min(i, n))
-	}
-	return at(intArg(a, 0, 0)), at(intArg(a, 1, n))
-}
-
-func stringMethod(s, name string, a []any, at Pos) (any, error) {
-	switch name {
-	case "contains", "startsWith", "endsWith":
-		if len(a) != 1 {
-			return nil, runErr(at, "%s() needs one text", name)
-		}
-		w := toString(a[0])
-		switch name {
-		case "contains":
-			return strings.Contains(s, w), nil
-		case "startsWith":
-			return strings.HasPrefix(s, w), nil
-		}
-		return strings.HasSuffix(s, w), nil
-	case "containsAll":
-		for _, w := range texts(a) {
-			if !strings.Contains(s, w) {
-				return false, nil
-			}
-		}
-		return true, nil
-	case "containsAny":
-		for _, w := range texts(a) {
-			if strings.Contains(s, w) {
-				return true, nil
-			}
-		}
-		return false, nil
-	case "lower":
-		return strings.ToLower(s), nil
-	case "title":
-		words := strings.Fields(s)
-		for i, w := range words {
-			r, n := utf8.DecodeRuneInString(w)
-			words[i] = strings.ToUpper(string(r)) + w[n:]
-		}
-		return strings.Join(words, " "), nil
-	case "trim":
-		return strings.TrimSpace(s), nil
-	case "reverse":
-		rs := []rune(s)
-		slices.Reverse(rs)
-		return string(rs), nil
-	case "repeat":
-		return strings.Repeat(s, max(0, intArg(a, 0, 0))), nil
-	case "slice":
-		rs := []rune(s)
-		i, j := slice(len(rs), a)
-		if j < i {
-			return "", nil
-		}
-		return string(rs[i:j]), nil
-	case "replace":
-		if len(a) != 2 {
-			return nil, runErr(at, "replace() needs a pattern and a replacement")
-		}
-		if re, ok := a[0].(*regexp.Regexp); ok {
-			return re.ReplaceAllString(s, toString(a[1])), nil
-		}
-		return strings.ReplaceAll(s, toString(a[0]), toString(a[1])), nil
-	case "split":
-		if len(a) < 1 {
-			return nil, runErr(at, "split() needs a separator")
-		}
-		var parts []string
-		if re, ok := a[0].(*regexp.Regexp); ok {
-			parts = re.Split(s, -1)
-		} else {
-			parts = strings.Split(s, toString(a[0]))
-		}
-		if n := intArg(a, 1, -1); n >= 0 && n < len(parts) {
-			parts = parts[:n]
-		}
-		out := make([]any, 0, len(parts))
-		for _, p := range parts {
-			out = append(out, p)
-		}
-		return out, nil
-	case "matches":
-		if len(a) == 1 {
-			if re, ok := a[0].(*regexp.Regexp); ok {
-				return re.MatchString(s), nil
-			}
-		}
-		return nil, runErr(at, "matches() needs a regular expression")
-	}
-	return nil, runErr(at, "a text has no method %s()", name)
-}
-
-func numberMethod(f float64, name string, a []any, at Pos) (any, error) {
-	switch name {
-	case "abs":
-		return math.Abs(f), nil
-	case "ceil":
-		return math.Ceil(f), nil
-	case "floor":
-		return math.Floor(f), nil
-	case "round":
-		p := math.Pow(10, float64(intArg(a, 0, 0)))
-		return math.Round(f*p) / p, nil
-	case "toFixed":
-		return strconv.FormatFloat(f, 'f', max(0, intArg(a, 0, 0)), 64), nil
-	}
-	return nil, runErr(at, "a number has no method %s()", name)
-}
-
-func (e *env) listMethod(l []any, name string, a []any, at Pos) (any, error) {
-	has := func(w any) bool {
-		return slices.ContainsFunc(l, func(v any) bool { return e.equal(v, w) })
-	}
-	switch name {
-	case "contains":
-		if len(a) != 1 {
-			return nil, runErr(at, "contains() needs one value")
-		}
-		return has(a[0]), nil
-	case "containsAll":
-		for _, w := range a {
-			if !has(w) {
-				return false, nil
-			}
-		}
-		return true, nil
-	case "containsAny":
-		return slices.ContainsFunc(a, has), nil
-	case "flat":
-		out := []any{}
-		for _, v := range l {
-			if inner, ok := v.([]any); ok {
-				out = append(out, inner...)
-			} else {
-				out = append(out, v)
-			}
-		}
-		return out, nil
-	case "join":
-		sep := ","
-		if len(a) > 0 {
-			sep = toString(a[0])
-		}
-		return strings.Join(texts(l), sep), nil
-	case "reverse":
-		out := slices.Clone(l)
-		slices.Reverse(out)
-		return out, nil
-	case "slice":
-		i, j := slice(len(l), a)
-		if j < i {
-			return []any{}, nil
-		}
-		return slices.Clone(l[i:j]), nil
-	case "sort":
-		out := slices.Clone(l)
-		var bad error
-		sort.SliceStable(out, func(i, j int) bool {
-			c, err := compare(out[i], out[j])
-			if err != nil && bad == nil {
-				bad = err
-			}
-			return c < 0
-		})
-		if bad != nil {
-			return nil, runErr(at, "%s", bad)
-		}
-		return out, nil
-	case "unique":
-		out := []any{}
-		for _, v := range l {
-			if !slices.ContainsFunc(out, func(w any) bool { return e.equal(v, w) }) {
-				out = append(out, v)
-			}
-		}
-		return out, nil
-	}
-	return nil, runErr(at, "a list has no method %s()", name)
 }
 
 // equal is == with no change of type. Links and files are equal when they reach the same path.
@@ -958,26 +431,10 @@ func (e *env) equal(a, b any) bool {
 		return false
 	case []any:
 		bl, ok := b.([]any)
-		if !ok || len(a) != len(bl) {
-			return false
-		}
-		for i := range a {
-			if !e.equal(a[i], bl[i]) {
-				return false
-			}
-		}
-		return true
+		return ok && slices.EqualFunc(a, bl, e.equal)
 	case map[string]any:
 		bm, ok := b.(map[string]any)
-		if !ok || len(a) != len(bm) {
-			return false
-		}
-		for k, v := range a {
-			if w, ok := bm[k]; !ok || !e.equal(v, w) {
-				return false
-			}
-		}
-		return true
+		return ok && maps.EqualFunc(a, bm, e.equal)
 	case *regexp.Regexp:
 		br, ok := b.(*regexp.Regexp)
 		return ok && a.String() == br.String()
@@ -989,23 +446,21 @@ func (e *env) equal(a, b any) bool {
 
 // compare orders two numbers or two texts.
 func compare(a, b any) (int, error) {
-	switch a := a.(type) {
-	case float64:
-		if b, ok := b.(float64); ok {
-			switch {
-			case a < b:
-				return -1, nil
-			case a > b:
-				return 1, nil
-			}
-			return 0, nil
-		}
-	case string:
-		if b, ok := b.(string); ok {
-			return strings.Compare(a, b), nil
-		}
+	x, xok := a.(float64)
+	y, yok := b.(float64)
+	s, sok := a.(string)
+	t, tok := b.(string)
+	switch {
+	case sok && tok:
+		return strings.Compare(s, t), nil
+	case !xok || !yok:
+		return 0, errors.New("only two numbers or two texts compare, not " + typeOf(a) + " and " + typeOf(b))
+	case x < y:
+		return -1, nil
+	case x > y:
+		return 1, nil
 	}
-	return 0, errors.New("only two numbers or two texts compare, not " + typeOf(a) + " and " + typeOf(b))
+	return 0, nil
 }
 
 // truthy is JavaScript's truth: null, false, 0, NaN and the empty text are false.
@@ -1036,8 +491,6 @@ func typeOf(v any) string {
 		return "string"
 	case []any:
 		return "list"
-	case map[string]any:
-		return "object"
 	case Link:
 		return "link"
 	case fileOf, fileAt:
@@ -1048,11 +501,13 @@ func typeOf(v any) string {
 	return "object"
 }
 
-func describe(a []any) string {
-	if len(a) == 0 {
-		return "nothing"
+// receiver names the type whose methods a value has: its Bases type, but another file than the record's has
+// fewer methods.
+func receiver(v any) string {
+	if _, ok := v.(fileAt); ok {
+		return "another file"
 	}
-	return typeOf(a[0]) + " " + toString(a[0])
+	return typeOf(v)
 }
 
 // toString is a value as a text. A list joins its elements with ", "; null is the empty text.
@@ -1084,37 +539,22 @@ func toString(v any) string {
 	return fmt.Sprint(v)
 }
 
-// changes tells whether normal changes a value.
-func changes(v any) bool {
-	switch v := v.(type) {
-	case nil, bool, float64, string, Link, fileAt, *regexp.Regexp:
-		return false
-	case []any:
-		return slices.ContainsFunc(v, changes)
-	case map[string]any:
-		for _, x := range v {
-			if changes(x) {
-				return true
-			}
-		}
-		return false
+func texts(a []any) []string {
+	out := make([]string, 0, len(a))
+	for _, v := range a {
+		out = append(out, toString(v))
 	}
-	return true
+	return out
 }
 
-// normal gives a value of a record as a Bases value: every number a float64, a time a text, a list []any.
+// normal gives a value of a record as a Bases value: every number a float64, a time a text, a list []any. A value
+// that is a Bases value already, the common case, is not copied.
 func normal(v any) any {
 	switch v := v.(type) {
 	case nil, bool, float64, string, Link, fileAt, *regexp.Regexp:
 		return v
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case uint64:
-		return float64(v)
-	case float32:
-		return float64(v)
+	case int, int64, uint64, float32:
+		return reflect.ValueOf(v).Convert(reflect.TypeFor[float64]()).Float()
 	case json.Number:
 		f, _ := v.Float64()
 		return f
@@ -1136,7 +576,7 @@ func normal(v any) any {
 		}
 		return out
 	case map[string]any:
-		if !slices.ContainsFunc(slices.Collect(maps.Values(v)), changes) {
+		if !changes(v) {
 			return v
 		}
 		out := make(map[string]any, len(v))
@@ -1146,4 +586,22 @@ func normal(v any) any {
 		return out
 	}
 	return fmt.Sprint(v)
+}
+
+// changes tells whether normal changes a value.
+func changes(v any) bool {
+	switch v := v.(type) {
+	case nil, bool, float64, string, Link, fileAt, *regexp.Regexp:
+		return false
+	case []any:
+		return slices.ContainsFunc(v, changes)
+	case map[string]any:
+		for _, x := range v {
+			if changes(x) {
+				return true
+			}
+		}
+		return false
+	}
+	return true
 }
