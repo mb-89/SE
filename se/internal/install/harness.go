@@ -62,8 +62,8 @@ func generated(x sio.IO, version string) (map[string][]byte, error) {
 		return nil, err
 	}
 	return plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: version, Install: x.Install, Agents: agents(),
-		Hooks: resolve.BuiltinTable().Hooks,
-		Door:  plugin.Door{Port: c.Port, Token: c.Token}})
+		Hooks: resolve.BuiltinTable().Hooks, Exe: strings.TrimPrefix(Program(x, "se"), "bin/se"),
+		Door: plugin.Door{Port: c.Port, Token: c.Token}})
 }
 
 // doorPath gives the path of hook.json on the machine of x.

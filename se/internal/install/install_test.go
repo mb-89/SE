@@ -168,14 +168,50 @@ func TestProgram(t *testing.T) {
 	}
 }
 
-// The programs and the hook scripts are executable on disk, also after a repair (the harness runs them).
+// CI1.2: on Windows the installed programs are se.exe and se-hook.exe: in the installation, in the lock, in the
+// plugin's MCP command and in its hook commands.
+func TestWindowsProgramNames(t *testing.T) {
+	x, _ := machine(t)
+	x.Programs.(*programs.Fake).GOOS = "windows"
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	l, _ := readLock(x)
+	for _, p := range []string{"bin/se.exe", "bin/se-hook.exe"} {
+		if _, err := x.Files.Read("/h/.se/" + p); err != nil || l.Files[p] == "" {
+			t.Errorf("%s: %v; in the lock %q", p, err, l.Files[p])
+		}
+	}
+	if _, ok := l.Files["bin/se"]; ok {
+		t.Errorf("the lock names bin/se: %v", l.Files)
+	}
+	b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json")
+	h, _ := x.Files.Read(claudePlugin + "hooks/hooks.json")
+	if !strings.Contains(string(b), `"/h/.se/bin/se.exe"`) || !strings.Contains(string(h), "/h/.se/bin/se.exe hook") ||
+		!strings.Contains(string(h), "/h/.se/bin/se-hook.exe --harness") {
+		t.Errorf("the plugin names the programs without .exe:\n%s\n%s", b, h)
+	}
+}
+
+// The programs and the hook scripts are executable on disk, also after a repair (the harness runs them). Windows
+// has no mode bits: a program runs by its suffix, so there each file is there under its name (CI1.2).
 func TestExecutable(t *testing.T) {
 	x, _ := machine(t)
+	windows := (programs.Real{}).File("se") != "se" // this machine's suffix, from the programs door
+	if windows {
+		x.Programs.(*programs.Fake).GOOS = "windows"
+	}
 	home := t.TempDir()
 	x.Home, x.Install = home, home+"/.se"
 	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
-		for _, p := range []string{"bin/se", "bin/se-hook", "hooks/pre.sh"} {
+		for _, p := range []string{Program(x, "se"), Program(x, "se-hook"), "hooks/pre.sh"} {
+			if windows {
+				if _, err := os.Stat(x.Install + "/" + p); err != nil {
+					t.Errorf("%s: %s is not there (%v)", when, p, err)
+				}
+				continue
+			}
 			if r, err := (osdoor.Real{}).Start(x.Install+"/"+p, nil, nil, ""); err != nil || r.Exit != 0 {
 				t.Errorf("%s: %s does not run (%v %+v)", when, p, err, r)
 			}
@@ -185,7 +221,7 @@ func TestExecutable(t *testing.T) {
 		t.Fatalf("install: %+v", a)
 	}
 	check("install")
-	_ = x.Files.Write(x.Install+"/bin/se", []byte("broken"), files.Installer)
+	_ = x.Files.Write(x.Install+"/"+Program(x, "se"), []byte("broken"), files.Installer)
 	run(x, "", "repair")
 	check("repair")
 }
@@ -221,7 +257,7 @@ func TestNoGitHook(t *testing.T) {
 	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
 		t.Fatal("hooks/pre-push is installed")
 	}
-	for _, p := range owned("se") {
+	for _, p := range owned(sio.IO{}, "se") {
 		if strings.HasPrefix(p, "components/") || p == "hooks/pre-push" {
 			t.Errorf("a file of the se component: %s", p)
 		}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -123,6 +124,17 @@ func (Real) Terminal(stdin io.Reader) bool {
 }
 
 // OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.
+// File: see sio.Programs.
+func (Real) File(name string) string { return name + Exe(runtime.GOOS) }
+
+// Exe gives the suffix of a program file on the system goos: .exe on Windows, else none (CI1.2).
+func Exe(goos string) string {
+	if goos == "windows" {
+		return ".exe"
+	}
+	return ""
+}
+
 func (Real) OnPath(name string, env map[string]string) bool {
 	for _, d := range filepath.SplitList(env["PATH"]) {
 		for _, n := range []string{name, name + ".exe"} {
@@ -282,6 +294,8 @@ type Fake struct {
 	lines     map[string]sio.Result
 	programs  map[string]Program
 	missing   map[string]bool
+	// GOOS is the system the fake stands for, for File: "" is a system with no suffix.
+	GOOS string
 }
 
 func NewFake() *Fake {
@@ -378,6 +392,9 @@ func (f *Fake) Terminal(io.Reader) bool { return !f.Headless }
 
 // OnPath answers true for every program not marked missing: the fake machine has the programs a test needs.
 func (f *Fake) OnPath(name string, _ map[string]string) bool { return !f.missing[name] }
+
+// File: see sio.Programs; the fake's system is GOOS.
+func (f *Fake) File(name string) string { return name + Exe(f.GOOS) }
 
 func (f *Fake) Detach(args []string) error {
 	f.Detached = append(f.Detached, args)

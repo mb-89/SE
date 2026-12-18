@@ -38,7 +38,7 @@ func eventEntries(t *testing.T, b []byte) map[string][]string {
 // T1 of MOD1.7 (card): the generated hooks.json holds, per event, the entries of today's hooks.json, written before
 // the hook rows moved into the modules (SE_WRITE_HOOKS=1).
 func TestHooksJSONHoldsTodaysRows(t *testing.T) {
-	b, err := HooksFile(Hooks(resolve.BuiltinTable().Hooks, "/i"), Door{Port: 27190, Token: strings.Repeat("ab", 32)})
+	b, err := HooksFile(Hooks(resolve.BuiltinTable().Hooks, "/i", ""), Door{Port: 27190, Token: strings.Repeat("ab", 32)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestNewDutyNeedsNoPluginChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := HooksFile(Hooks(append(resolve.BuiltinTable().Hooks, m.Hooks...), "/i"), Door{Port: 27190, Token: strings.Repeat("ab", 32)})
+	b, err := HooksFile(Hooks(append(resolve.BuiltinTable().Hooks, m.Hooks...), "/i", ""), Door{Port: 27190, Token: strings.Repeat("ab", 32)})
 	if err != nil {
 		t.Fatal(err)
 	}

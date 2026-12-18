@@ -270,6 +270,9 @@ type Programs interface {
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
+	// File gives the file name of the program name on this system: name.exe on Windows, else name (CI1.2). Each
+	// place that names an installed program gets its file name here.
+	File(name string) string
 }
 
 // Event is a hook event in SE's own terms (C39).
