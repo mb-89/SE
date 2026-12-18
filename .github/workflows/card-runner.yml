@@ -47,9 +47,6 @@ on:
         required: true
         default: true
         type: boolean
-  push:
-    branches: ["claude/friendly-noether-6lemwq"]
-    paths: [".github/workflows/card-runner.yml"]
 
 permissions:
   contents: write
@@ -143,9 +140,9 @@ jobs:
           TAKES: ${{ github.event_name == 'workflow_dispatch' && inputs.takes || '' }}
         run: |
           # Real: the hourly run, which runs only while the switch is on, and a run by hand with
-          # dry_run unticked. A push of this file is a dry run.
+          # dry_run unticked.
           mode=
-          if [ "$SIGN_IN" = none ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$BY_HAND_DRY" = true ]; then
+          if [ "$SIGN_IN" = none ] || [ "$BY_HAND_DRY" = true ]; then
             mode=--dry-run
           fi
           case "$WANTED" in
