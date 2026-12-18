@@ -405,18 +405,23 @@ func TestStatusReadsWorkState(t *testing.T) {
 }
 
 // L6.1 (AB5.2): se status <filter> lists the counts the filter matches, one line each, with what each is and where
-// to look. The filter is DEC-U5's language (IT3.2: the short form or Bases); one letter is short for kind: <letter>. work/state holds no items, so a
-// count above 0 says that its items are not known yet.
+// to look. The filter is DEC-U5's language (IT3.2: the short form or Bases); one letter is short for kind: <letter>.
+// Under I, W, E and C come their findings (CK3.4); work/state holds no other items, so a count above 0 says that its
+// items are not known yet.
 func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
 	h := fakehub.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
+	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "links.missing", Severity: "warning",
+		Path: "docs/plan.md", Line: 14, Cause: "a link has no target", Expectation: "each link has a target",
+		Remedy: "fix the link", Link: "se help links.missing"})
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	const (
 		s = "S00  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n"
-		w = "W01  open findings: warnings; more: not known yet\n" +
-			"     the items are not known yet: work/state holds only the counts\n"
-		e = "E00  open findings: errors; more: not known yet\n"
+		w = "W01  open findings: warnings; more: the findings below\n" +
+			"     f-1  docs/plan.md:14; remedy: fix the link\n"
+		e = "E00  open findings: errors; more: the findings below\n" +
+			"     no findings\n"
 	)
 	for _, c := range []struct {
 		words []string
@@ -453,10 +458,33 @@ func TestStatusFilter(t *testing.T) {
 	}
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
-	if code != 0 || out != "C??  open findings: critical; more: not known yet\n"+
-		"     the items are not known yet: work/state holds only the counts\n" ||
+	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
+		"     no findings\n" ||
 		!strings.Contains(errs, "no element writes work/state yet") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
+	}
+}
+
+// CK3.4 T1 and T2: with the port taken, se status C lists hub.port.taken with its place and remedy; with no
+// findings, it says there are none.
+func TestStatusListsTheFindings(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 1}})
+	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
+		Cause: "port 4222 is taken", Expectation: "the local door has its port",
+		Remedy: "stop the other program on port 4222, or set SE_LOCAL_PORT", Link: "se help hub.port.taken"})
+	code, out, errs := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C")
+	want := "C01  open findings: critical; more: the findings below\n" +
+		"     hub.port.taken  hub; remedy: stop the other program on port 4222, or set SE_LOCAL_PORT\n"
+	if code != 0 || out != want || errs != "" {
+		t.Errorf("a taken port: %d %q %q; want %q", code, out, errs, want)
+	}
+	h = fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}})
+	h.GivenMessages("findings/hub")
+	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
+		out != "C00  open findings: critical; more: the findings below\n     no findings\n" {
+		t.Errorf("no findings: %d %q", code, out)
 	}
 }
 
