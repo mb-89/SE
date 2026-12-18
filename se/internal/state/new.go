@@ -78,7 +78,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 func missing(f sio.Files, starters []Starter) ([]string, error) {
 	var paths []string
 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
-		if err := f.Write(projectFile, Schema{}.render(nil), owner); err != nil {
+		if err := f.Write(projectFile, nil, owner); err != nil {
 			return nil, err
 		}
 		paths = append(paths, projectFile)
