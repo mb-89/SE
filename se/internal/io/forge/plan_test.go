@@ -16,7 +16,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/forge"
+	"se/internal/io/programs"
 	"se/internal/issues"
+	"se/internal/msg"
 )
 
 // server is a GitHub on loopback: it records each request and answers from handlers.
@@ -383,3 +385,31 @@ func (readOnly) Comment(string, int, string) error     { return errWrite }
 func (readOnly) Link(string, int, int64) error         { return errWrite }
 func (readOnly) Unlink(string, int, int64) error       { return errWrite }
 func (readOnly) NewLabel(string, issues.Label) error   { return errWrite }
+
+// MS1.6 T1: the token comes from GH_TOKEN, else GITHUB_TOKEN, else gh auth token; with none, the refusal
+// forge.token.none names each source.
+func TestTokenSources(t *testing.T) {
+	gh := programs.NewFake()
+	gh.Teach("gh auth token", sio.Result{Stdout: "from-gh\n"})
+	for _, c := range []struct {
+		what string
+		env  map[string]string
+		p    sio.Programs
+		want string
+	}{
+		{"GH_TOKEN first", map[string]string{forge.TokenEnv: "a", forge.OtherTokenEnv: "b"}, gh, "a"},
+		{"then GITHUB_TOKEN", map[string]string{forge.OtherTokenEnv: "b"}, gh, "b"},
+		{"then gh", map[string]string{}, gh, "from-gh"},
+	} {
+		f, err := forge.NewFrom(c.env, c.p, time.Now)
+		if err != nil || f.Token != c.want {
+			t.Errorf("%s: %v; want the token %q", c.what, err, c.want)
+		}
+	}
+	_, err := forge.NewFrom(map[string]string{}, programs.NewFake(), time.Now) // gh gives none
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID != forge.NoTokenID || !strings.Contains(r.Cause, "gh auth token") ||
+		!strings.Contains(r.Remedy, forge.TokenEnv) || !strings.Contains(r.Remedy, "gh auth login") {
+		t.Errorf("no source: %v; want %s with each source", err, forge.NoTokenID)
+	}
+}

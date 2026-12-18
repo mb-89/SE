@@ -6,6 +6,7 @@ package forge
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
 )
@@ -54,16 +56,37 @@ type page struct {
 
 // New gives the door with the token of env: GH_TOKEN, else GITHUB_TOKEN. No token is a refusal.
 func New(env map[string]string, now func() time.Time) (*Real, error) {
-	t := env[TokenEnv]
-	if t == "" {
-		t = env[OtherTokenEnv]
+	return NewFrom(env, nil, now)
+}
+
+// NewFrom gives the door with the first token it finds: GH_TOKEN, else GITHUB_TOKEN, else the login of gh (gh auth
+// token) through the programs door p, when p is not nil (MS1.6). No token is the refusal NoToken. The token stays in
+// memory only: it is never written to a file or a log.
+func NewFrom(env map[string]string, p sio.Programs, now func() time.Time) (*Real, error) {
+	t := cmp.Or(env[TokenEnv], env[OtherTokenEnv])
+	if t == "" && p != nil {
+		if r, err := p.Run("gh", []string{"auth", "token"}, ""); err == nil && r.Exit == 0 {
+			t = strings.TrimSpace(r.Stdout)
+		}
 	}
 	if t == "" {
-		return nil, &msg.Refusal{Cause: "no GitHub token in " + TokenEnv + " or " + OtherTokenEnv,
-			Expectation: "a token that may read and write the issues of the repository",
-			Remedy:      "set " + TokenEnv + " to a GitHub token"}
+		return nil, NoToken(p != nil)
 	}
 	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
+}
+
+// NoTokenID is the ID of the refusal, and of the finding, that SE found no GitHub token (MS1.6).
+const NoTokenID = "forge.token.none"
+
+// NoToken is the refusal that no source gave a GitHub token; withGH says whether gh was asked too.
+func NoToken(withGH bool) *msg.Refusal {
+	where, remedy := TokenEnv+" or "+OtherTokenEnv, "set "+TokenEnv+" to a GitHub token"
+	if withGH {
+		where += ", and gh auth token gave none"
+		remedy += ", or log in with gh auth login"
+	}
+	return &msg.Refusal{ID: NoTokenID, Cause: "no GitHub token in " + where,
+		Expectation: "a token that may read and write the issues of the repository", Remedy: remedy}
 }
 
 var _ issues.Host = (*Real)(nil)
