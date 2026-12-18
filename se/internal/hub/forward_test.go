@@ -167,7 +167,7 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 		t.Fatalf("the module host's token: %v", err)
 	}
 	defer conn.Close()
-	if a := conn.(*fakeConn).account; a != ModuleAccount(module.HostName, hostVersion) {
+	if a := conn.(*memConn).account; a != ModuleAccount(module.HostName, hostVersion) {
 		t.Fatalf("the module host's token connects to %q; want its own module account", a)
 	}
 	ws := Workspace(h.top)

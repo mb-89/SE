@@ -78,6 +78,16 @@ func LockPath(dir, module, version string) string {
 // Run is a module program's main: lock, join, serve, say hello, and wait for the end of the connection. It gives
 // the exit code: 0 when the connection ended, ExitHeld when another copy holds the lock.
 func Run(s Sys, names []string, handle Handler) int {
+	return join(s, func(e Endpoints, h Hello) (func(), error) {
+		h.Names = names
+		return nil, Serve(e, h, handle)
+	})
+}
+
+// join takes the lock of the module's version, connects to its account and runs serve, which says hello h; then it
+// waits for the end of the connection and runs the stop that serve gave, before the lock goes. It gives the exit
+// code as Run does.
+func join(s Sys, serve func(e Endpoints, h Hello) (stop func(), err error)) int {
 	module, version := s.Env[NameEnv], s.Env[VersionEnv]
 	unlock, held, err := s.TryLock(LockPath(s.Env[LocksEnv], module, version))
 	if held {
@@ -91,8 +101,11 @@ func Run(s Sys, names []string, handle Handler) int {
 	if err != nil {
 		return ExitNoHub
 	}
-	h := Hello{Protocol: Protocol, Module: module, Version: version, Names: names, Pid: s.Pid}
-	if err := Serve(e, h, handle); err != nil {
+	stop, err := serve(e, Hello{Protocol: Protocol, Module: module, Version: version, Pid: s.Pid})
+	if stop != nil {
+		defer stop()
+	}
+	if err != nil {
 		return ExitNoHub
 	}
 	<-e.Closed()
