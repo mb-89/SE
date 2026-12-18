@@ -540,7 +540,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if l.Hub == nil {
 		return refuse(stderr, noHub("status"))
 	}
-	var sel filter.Node
+	var sel *filter.Node
 	if strings.TrimSpace(f) != "" {
 		var err error
 		if sel, err = filter.BoxWith(f, shortKind); err == nil {
@@ -667,7 +667,7 @@ func shortKind(w string) (string, string, bool) {
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
 // what it counts, and where to look. Under I, W, E and C come their findings, one line each: ID, place and remedy
 // (CK3.4). Q, N and S have no items in the hub yet, so a count above 0, or not known, says so.
-func counts(s *msg.State, fs map[string][]msg.Finding, sel filter.Node, f string) string {
+func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f string) string {
 	var b strings.Builder
 	run := filter.NewRunner(sel)
 	for _, k := range kinds() {

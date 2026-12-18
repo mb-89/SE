@@ -59,7 +59,7 @@ func TestEachShortFormTranslates(t *testing.T) {
 func TestBadFilterNamesThePlace(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		read   func(string) (filter.Node, error)
+		read   func(string) (*filter.Node, error)
 		text   string
 		column int
 		cause  string
@@ -124,23 +124,24 @@ func TestPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	or, ok := n.(*filter.Binary)
-	if !ok || or.Op != "||" {
+	is := func(n *filter.Node, kind, op string) bool { return n != nil && n.Kind == kind && n.Text == op }
+	or := n
+	if !is(or, "binary", "||") {
 		t.Fatalf("|| is the root, and the root is %#v", n)
 	}
-	eq, ok := or.L.(*filter.Binary)
-	if !ok || eq.Op != "==" {
-		t.Fatalf("== is under ||, and found %#v", or.L)
+	eq := or.Kids[0]
+	if !is(eq, "binary", "==") {
+		t.Fatalf("== is under ||, and found %#v", eq)
 	}
-	if plus, ok := eq.L.(*filter.Binary); !ok || plus.Op != "+" {
-		t.Fatalf("+ is under ==, and found %#v", eq.L)
-	} else if times, ok := plus.R.(*filter.Binary); !ok || times.Op != "*" {
-		t.Fatalf("* is under +, and found %#v", plus.R)
+	if plus := eq.Kids[0]; !is(plus, "binary", "+") {
+		t.Fatalf("+ is under ==, and found %#v", plus)
+	} else if times := plus.Kids[1]; !is(times, "binary", "*") {
+		t.Fatalf("* is under +, and found %#v", times)
 	}
-	if and, ok := or.R.(*filter.Binary); !ok || and.Op != "&&" {
-		t.Fatalf("&& is under ||, and found %#v", or.R)
-	} else if not, ok := and.L.(*filter.Unary); !ok || not.Op != "!" {
-		t.Fatalf("! binds to x only, and found %#v", and.L)
+	if and := or.Kids[1]; !is(and, "binary", "&&") {
+		t.Fatalf("&& is under ||, and found %#v", and)
+	} else if not := and.Kids[0]; !is(not, "unary", "!") {
+		t.Fatalf("! binds to x only, and found %#v", not)
 	}
 	for text, want := range map[string]string{
 		`(a || b) && c`:      `(a || b) && c`,
@@ -354,7 +355,7 @@ func FuzzReaders(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
-		for _, read := range []func(string) (filter.Node, error){filter.Parse, filter.Shorthand, filter.Box} {
+		for _, read := range []func(string) (*filter.Node, error){filter.Parse, filter.Shorthand, filter.Box} {
 			n, err := read(text)
 			if err != nil {
 				continue
