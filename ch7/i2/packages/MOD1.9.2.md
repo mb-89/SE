@@ -100,6 +100,8 @@ share to 360 minutes. Two points need you: P1 and P2.
 - The Checks part is in `internal/testsel/part`, not in `internal/checks`. The checks package cannot import
   `testsel`, and the programs door's tests import `testsel`.
 - The module host's version is `1.0.0`, one host per hub.
+- The merge of night brought MS1.6 into the old queue part. Its token finding and its later token now live in
+  `work.Run`, and the band's notes use `part.WorkspaceIO`.
 
 ### Findings
 

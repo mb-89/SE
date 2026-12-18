@@ -44,6 +44,9 @@ type Line struct {
 // instance is the shell's instance in the wiring.
 const instance = ModuleName
 
+// findingsName is the findings family the status reads: every writer present (CK3.4).
+const findingsName = "findings/*"
+
 // Flags of the line itself, not of a manifest.
 func helpWord(w string) bool { return w == "-h" || w == "--help" }
 
@@ -567,7 +570,11 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 	if sel == nil {
 		fmt.Fprintln(stdout, summary(s))
 	} else {
-		fmt.Fprint(stdout, counts(s, sel, f))
+		fs, err := readFindings(p)
+		if err != nil {
+			return refuse(stderr, err)
+		}
+		fmt.Fprint(stdout, counts(s, fs, sel, f))
 	}
 	if !v.Provided {
 		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
@@ -658,9 +665,9 @@ func shortKind(w string) (string, string, bool) {
 }
 
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
-// what it counts, and where to look. work/state holds no items yet, so a count above 0, or not known, says that its
-// items are not known yet.
-func counts(s *msg.State, sel filter.Node, f string) string {
+// what it counts, and where to look. Under I, W, E and C come their findings, one line each: ID, place and remedy
+// (CK3.4). Q, N and S have no items in the hub yet, so a count above 0, or not known, says so.
+func counts(s *msg.State, fs map[string][]msg.Finding, sel filter.Node, f string) string {
 	var b strings.Builder
 	run := filter.NewRunner(sel)
 	for _, k := range kinds() {
@@ -674,9 +681,19 @@ func counts(s *msg.State, sel filter.Node, f string) string {
 		}
 		more := k.more
 		if more == "" {
-			more = "not known yet"
+			more = "the findings below"
 		}
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
+		if k.more == "" { // a finding count: its items are in the findings family
+			list := fs[k.letter]
+			if len(list) == 0 {
+				b.WriteString("     no findings\n")
+			}
+			for _, x := range list {
+				fmt.Fprintf(&b, "     %s  %s; remedy: %s\n", x.ID, place(x), first(x.Remedy))
+			}
+			continue
+		}
 		if cell != "00" {
 			b.WriteString("     the items are not known yet: work/state holds only the counts\n")
 		}
@@ -685,6 +702,42 @@ func counts(s *msg.State, sel filter.Node, f string) string {
 		return "no count matches the filter " + f + "\n"
 	}
 	return b.String()
+}
+
+// letter gives the count letter of a finding severity (DEC-U17).
+func letter(severity string) string {
+	return map[string]string{"info": "I", "warning": "W", "error": "E", "critical": "C"}[severity]
+}
+
+// readFindings reads the findings family (findings/*, every writer) and sorts the findings by letter, then by ID.
+func readFindings(p sio.HubPort) (map[string][]msg.Finding, error) {
+	v, err := p.Read(findingsName)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]msg.Finding{}
+	for _, m := range v.Messages {
+		if x, ok := m.(*msg.Finding); ok {
+			out[letter(x.Severity)] = append(out[letter(x.Severity)], *x)
+		}
+	}
+	for _, l := range out {
+		slices.SortFunc(l, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
+	}
+	return out, nil
+}
+
+// place gives where a finding is: its file and line, else the writer it came from, else "this machine".
+func place(x msg.Finding) string {
+	switch {
+	case x.Path != "" && x.Line > 0:
+		return fmt.Sprintf("%s:%d", x.Path, x.Line)
+	case x.Path != "":
+		return x.Path
+	case x.Source != "":
+		return x.Source
+	}
+	return "this machine"
 }
 
 // badFilter is the refusal of a filter that cannot be read.

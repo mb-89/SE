@@ -3,6 +3,7 @@ package work
 import (
 	"cmp"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 
@@ -223,6 +224,9 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.Foreign == "" {
+		a.Handover = m.handover()
+	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
 }
 
@@ -296,4 +300,38 @@ func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 		st.Next = st.OutOfDate[0]
 	}
 	return st, true
+}
+
+// HandoverPath is the project's handover note (F6).
+const HandoverPath = "docs/handover.md"
+
+// handover gives HandoverPath when the note is newer than the last checkpoint (AB5.7): changed in the working tree,
+// or committed after the newest commit with an SE-Step trailer. It gives "" with no note, or a note the last
+// checkpoint already follows.
+func (m *Module) handover() string {
+	if m.Files == nil {
+		return ""
+	}
+	if _, err := m.Files.Read(HandoverPath); err != nil {
+		return ""
+	}
+	g := HubGit{m.Port}
+	if ch, err := g.Changed("HEAD"); err == nil && slices.Contains(ch, HandoverPath) {
+		return HandoverPath
+	}
+	log, err := g.Log("HEAD")
+	if err != nil {
+		return ""
+	}
+	for _, c := range log { // newest first: whichever comes first is the newer
+		if slices.Contains(c.Files, HandoverPath) {
+			return HandoverPath
+		}
+		for _, t := range c.Trailers {
+			if t.Key == "SE-Step" {
+				return ""
+			}
+		}
+	}
+	return ""
 }

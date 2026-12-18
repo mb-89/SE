@@ -57,17 +57,22 @@ func TestHandoverOnTheDefaultBranch(t *testing.T) {
 	}
 }
 
-// F6: the session start passes the last handover on, without its front matter; a note in another format is a
-// warning, and the start goes on.
+// F6: after a compaction, when the agent lost its context, the session start passes the last handover on, without
+// its front matter; a note in another format is a warning, and the start goes on. A new start gives no handover:
+// se next names it (AB5.7).
 func TestStartPassesTheHandoverOn(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed(handoverPath, []byte("---\nformat: handover/1\n---\n\nOpen step: none.\nNext: 6.1.\n"))
-	a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (docs/handover.md):\nOpen step: none.\nNext: 6.1.\n") {
+	if a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"}); strings.Contains(a.Result, "handover") {
+		t.Fatalf("a new start: %+v", a)
+	}
+	compact := sio.Event{Chat: "c1", Dialect: "claude", Raw: []byte(`{"source": "compact"}`)}
+	a := Start(x, schema, compact)
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (docs/handover.md):\nOpen step: none.\nNext: 6.1.") {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed(handoverPath, []byte("Next: 6.1.\n"))
-	a = Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude"})
+	a = Start(x, schema, compact)
 	if a.Kind != cli.Done || strings.Contains(a.Result, "Next: 6.1") || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
 		return strings.Contains(n.Cause, "cannot read the last handover") && strings.Contains(n.Cause, "no format line")
 	}) {

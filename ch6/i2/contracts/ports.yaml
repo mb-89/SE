@@ -115,6 +115,7 @@ shell:
   ports:
     manifests: in item
     status: {port: in state, relies: [values]}
+    findings: in finding
     release: in state
     advice: in answer
     next: call request answer

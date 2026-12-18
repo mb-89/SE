@@ -200,7 +200,7 @@
  {
   "id": "S3.1.r2",
   "source": "S3.1.r2",
-  "text": "you: Type the same command for the project | SE: Writes it into the project's marker file, records who changed it, when and why, and lists it at each session start",
+  "text": "you: Type the same command for the project | SE: Writes it into the project's marker file, records who changed it, when and why, and lists it in se config show",
   "serves": [
    "S3.1.r2",
    "UC5.v1",
@@ -213,9 +213,9 @@
   "claims": [
    "S3.1.r2: the project change is written into the marker file se.yaml",
    "S3.1.r2: who, when and why are recorded (the commit, the reason)",
-   "S3.1.r2: the next session start lists it",
+   "S3.1.r2: se config show lists it, with its source (AB5.7: the session start no longer repeats it)",
    "F11.v: project scope: the change applies and is recorded in the repository with who, when and why",
-   "F36.v: the project change shows at the next session start"
+   "F36.v: the project change shows in se config show"
   ],
   "level": "system",
   "reqs": [
@@ -243,22 +243,15 @@
      "prompt": "/se-config set rule.doc-003.on false --project --reason \"half-built\""
     },
     {
-     "hook": "SessionStart",
-     "event": {
-      "session_id": "c2",
-      "hook_event_name": "SessionStart",
-      "source": "startup"
-     }
+     "cmd": "se config show",
+     "by": "agent"
     }
    ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "project settings changed: rule.doc-003.on = false",
-    "(since ",
-    "by the person",
-    "half-built"
+    "rule.doc-003.on = false (project; default true)"
    ],
    "files": {
     "se.yaml": "doc-003"

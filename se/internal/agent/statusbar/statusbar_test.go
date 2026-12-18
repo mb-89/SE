@@ -214,3 +214,31 @@ func TestNoIteration(t *testing.T) {
 		t.Errorf("feed step %q, %v; want no iteration", f.Step, err)
 	}
 }
+
+// AB5.7 T1 and T2: the band's notes. An upgrade on offer sets update (the band shows *); a due retro adds
+// "; retro due" to the state text, and nothing in a foreign project.
+func TestRetroDueOnTheBand(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	fs := newTape()
+	h.GivenMessages("work/state", state(map[string]any{"Q": 1, "step": "3.2"}))
+	if err := (&Writer{Files: fs, Clock: fixed{beatAt}, Notes: func() Notes { return Notes{Update: true, RetroDue: true} }}).Refresh(h.Hub()); err != nil {
+		t.Fatal(err)
+	}
+	if len(fs.writes) != 1 || !strings.Contains(fs.writes[0], `"update":true`) || !strings.Contains(fs.writes[0], `"step":"3.2; retro due"`) {
+		t.Errorf("feed %q; want update and \"3.2; retro due\"", fs.writes)
+	}
+	f, _ := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"foreign": "their-app"})}, Provided: true}, sio.Value{})
+	Notes{RetroDue: true}.apply(&f)
+	if strings.Contains(f.Step, "retro") {
+		t.Errorf("a foreign project shows %q", f.Step)
+	}
+	f = Feed{}
+	Notes{RetroDue: true}.apply(&f)
+	if f.Step != "retro due" {
+		t.Errorf("no state words: %q; want retro due", f.Step)
+	}
+}
+
+type fixed struct{ t time.Time }
+
+func (f fixed) Now() time.Time { return f.t }
