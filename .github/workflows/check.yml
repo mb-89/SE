@@ -36,5 +36,7 @@ jobs:
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
+      - name: CUE for the plan check
+        run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check
         run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
