@@ -2052,6 +2052,9 @@
         text: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
         topic: cfg set
       - kind: parameter
+        text: the project's name, as the status bar and se status show it; empty shows no name
+        topic: project.name
+      - kind: parameter
         text: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         topic: component.release-notes
       - kind: term
@@ -2074,6 +2077,11 @@
       - local: true
         path: se.local.yaml
     parameters:
+      - core: true
+        default: ""
+        help: the project's name, as the status bar and se status show it; empty shows no name
+        key: project.name
+        type: text
       - default: "on"
         help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
@@ -2112,7 +2120,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: d14b519a60c1
+  hash: 7d8843bb7bb7
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2252,9 +2260,6 @@
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
         topic: status
       - kind: parameter
-        text: the project's name, as the status bar and se status show it; empty shows no name
-        topic: project.name
-      - kind: parameter
         text: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         topic: plan.repos
       - kind: parameter
@@ -2276,10 +2281,6 @@
       - path: process/
       - path: se.yaml
     parameters:
-      - default: ""
-        help: the project's name, as the status bar and se status show it; empty shows no name
-        key: project.name
-        type: text
       - default: []
         help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         key: plan.repos
@@ -2415,7 +2416,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: ab98b5e6dc51
+  hash: 4d3cb0e1ae59
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

@@ -1018,8 +1018,8 @@ func TestGuardPushRelease(t *testing.T) {
 	for _, c := range []struct{ line, toml, want string }{
 		{"git push origin release", "", "refuse"},
 		{"git push origin HEAD:release", "", "refuse"},
-		{"git push origin stable", "release.branch: stable\n", "refuse"},
-		{"git push origin release", "release.branch: stable\n", "allow"},
+		{"git push origin stable", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "refuse"},
+		{"git push origin release", "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n", "allow"},
 		{"git push origin release", "step.push-release.manual: allow\n", "warn"},
 	} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})

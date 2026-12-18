@@ -54,3 +54,52 @@ Two points need you: P1 and P2.
 - Two story cases set a module key at the top of `se.yaml`: `RF.json` (`release.branch: stable`, F15) and
   `RF.json` (`tests.background: "on"`, F30). They are tests of chapter 6, so changing their setup to the new form
   needs your yes. → mb-89/SE#2761
+
+## Red
+
+- T1: with the walk of `components.se.config` turned off, `finding.no-example` read its default.
+- T2 and T3: with the place check turned off, neither refusal came.
+- T4: with the project write turned off, `release.branch: stable` stayed at the top of `se.yaml`.
+
+## Design output
+
+### For the person
+
+- Outcome reached on the paths that exist. `settings/effective` and `se config show` give each value from its
+  new place, and a key under a module that is no candidate gives `settings.module.unknown`.
+- `se cfg get` has no responder yet; ST1.2 builds it on `settings.ParseProject`, which reads the new place.
+- Live path: in a new repository, `se.yaml` held `release.branch: old` at the top. `se config show` gave the
+  default. `se config set release.branch stable --project` wrote it under `components.se.config.checks`, removed
+  the old line and committed. `se config show` then gave `stable (project)`.
+
+### What I built
+
+- `resolve.Parameter.Core`. `project.name` moved from Work to Settings with `core: true`.
+- `settings.ParseProject` reads `components.se.config.<module>`. `Resolve` refuses a misplaced key with
+  `settings.key.moved` or `settings.module.unknown`, and the key does not apply.
+- `state`: a project set writes a module's key under its module's entry. The project layer ignores a module's key
+  at the top.
+- `RF.json`: the four `se.yaml` setups of F15 and F30 use the new place. Their steps and answers are unchanged.
+  F15 had `release.branch: stable` at the top, twice; F30 had `tests.background: "on"` and `false`. Each now
+  sits under `components.se.config.checks`.
+- `checks/guard_test.go`: the two `release.branch` rows of `TestGuardPushRelease` use the new place.
+- Tests: T1 to T3 in `settings/place_test.go`; T4 `TestCfgSetWritesNewPlace` and `TestOldPlaceNotRead` in
+  `state/config_test.go`.
+
+### How it differs from the design input
+
+- T4 sets `release.branch`, because the test schema of `state` has no `finding.*` keys.
+- `TestOldPlaceNotRead` is new. The old reader of `/se-config` must agree with `settings/effective`.
+- Keys that no module declares, such as `rule.*`, `step.*` and `learn.retro_every`, stay at the top. The other
+  story setups therefore did not change.
+
+### Findings
+
+- `se cfg get` has no responder, so the card's Outcome cannot be seen on that command yet. → mb-89/SE#2496
+- Two readers of settings exist: `state` and `settings`. Each one checks the place by itself. → mb-89/SE#2496
+
+### Time
+
+- **Work:** 110 minutes: the reader, the place check, the write, the tests, the story setups, the live run.
+- **Overhead:** 15 minutes: this file and the report.
+- **Lost:** 10 minutes: a restart of the container stopped the full suite.

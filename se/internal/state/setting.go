@@ -15,6 +15,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/resolve"
 	"se/internal/settings"
 )
 
@@ -247,8 +248,26 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	if perr != nil {
 		return l, notYAML{p, perr.Error()}
 	}
+	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
+		for k := range moved(b) {
+			delete(keys, k)
+		}
+	}
 	l.keys = keys
 	return l, nil
+}
+
+// moved gives the keys of a module that the settings file b sets at the top, not under the module's entry.
+func moved(b []byte) map[string]bool {
+	out := map[string]bool{}
+	entries, _ := settings.ParseProject(b)
+	mods := keyModules()
+	for k, e := range entries {
+		if e.Module == "" && mods[k] != "" {
+			out[k] = true
+		}
+	}
+	return out
 }
 
 // chatLayer reads the chat layer. With no chat file (gone after a restart of the machine) it is rebuilt from the
@@ -382,6 +401,27 @@ func (s Schema) scalar(key, text string) *yaml.Node {
 // rest of its key dotted.
 func (s Schema) set(b []byte, key, text string) []byte {
 	doc, top := tree(b)
+	s.put(top, key, text)
+	return encode(doc)
+}
+
+// setProject is set for se.yaml (MOD1.13): a module's key goes under components.se.config.<module>, and a copy
+// of it at the top of the file goes away; a key of the core, or one no module declares, stays at the top.
+func (s Schema) setProject(b []byte, key, text string) []byte {
+	mod := keyModules()[key]
+	if mod == "" {
+		return s.set(b, key, text)
+	}
+	doc, top := tree(b)
+	if m, _, i := find(top, key); i >= 0 && !under(top, m) {
+		m.Content = slices.Delete(m.Content, i, i+2)
+	}
+	s.put(child(top, "components", "se", "config", mod), key, text)
+	return encode(doc)
+}
+
+// put sets key to text in the map top, as set says.
+func (s Schema) put(top *yaml.Node, key, text string) {
 	m, rest, i := find(top, key)
 	switch {
 	case i >= 0 && m.Content[i+1].Kind == yaml.MappingNode:
@@ -396,7 +436,71 @@ func (s Schema) set(b []byte, key, text string) []byte {
 	default:
 		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: rest}, s.scalar(key, text))
 	}
-	return encode(doc)
+}
+
+// child gives the map at the path of keys under m; a missing or empty map on the path is made.
+func child(m *yaml.Node, path ...string) *yaml.Node {
+	for _, k := range path {
+		var next *yaml.Node
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			if m.Content[i].Value == k {
+				if m.Content[i+1].Kind != yaml.MappingNode {
+					m.Content[i+1] = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+				}
+				next = m.Content[i+1]
+			}
+		}
+		if next == nil {
+			next = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, next)
+		}
+		m = next
+	}
+	return m
+}
+
+// under says whether the map m sits in components of the map top.
+func under(top, m *yaml.Node) bool {
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		if top.Content[i].Value == "components" {
+			return contains(top.Content[i+1], m)
+		}
+	}
+	return false
+}
+
+// contains says whether the node n is m or holds m.
+func contains(n, m *yaml.Node) bool {
+	if n == m {
+		return true
+	}
+	for _, c := range n.Content {
+		if contains(c, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
+// parameters, without the keys of the core, and guard.<name> for each sentinel rule.
+func keyModules() map[string]string {
+	out := map[string]string{}
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		return out
+	}
+	for _, m := range ms {
+		for _, p := range m.Parameters {
+			if !p.Core {
+				out[p.Key] = m.Element
+			}
+		}
+		for _, r := range m.Sentinel {
+			out["guard."+r.Name] = m.Element
+		}
+	}
+	return out
 }
 
 // unset gives the settings file b without key; the rest of the file stays as it is.

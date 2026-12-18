@@ -397,3 +397,32 @@ func TestStartLeavesOutTheProjectsName(t *testing.T) {
 		t.Errorf("got %q; want no text", a.Result)
 	}
 }
+
+// T4 (MOD1.13): a project set of a module's key writes it under the module's entry of se.yaml, and moves a copy at
+// the top there; a key no module declares stays at the top.
+func TestCfgSetWritesNewPlace(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("rule.doc-003.on: false\nrelease.branch: old\n"))
+	s := NewSchema(schema, Schema{"release.branch": "release"})
+	if a := config(x, s, "", "cli", "se config set", []string{"set", "release.branch", "stable", "--project", "--reason", "r"}); a.Kind != cli.Done {
+		t.Fatalf("got %+v", a)
+	}
+	b, _ := tree.Read("se.yaml")
+	want := "rule.doc-003.on: false\ncomponents:\n  se:\n    config:\n      checks:\n        release.branch: stable\n"
+	if string(b) != want {
+		t.Fatalf("se.yaml is\n%s\nwant\n%s", b, want)
+	}
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "stable" {
+		t.Errorf("read back %v; want stable", v)
+	}
+}
+
+// T3 (MOD1.13) on the reader of /se-config: a module's key at the top of se.yaml does not apply.
+func TestOldPlaceNotRead(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("release.branch: old\n"))
+	s := NewSchema(schema, Schema{"release.branch": "release"})
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
+		t.Errorf("read %v; want the default release", v.Value)
+	}
+}

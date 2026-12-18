@@ -126,6 +126,9 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return cli.Result("already set; nothing changed")
 	}
 	data := schema.set(l.data, key, text)
+	if project {
+		data = schema.setProject(l.data, key, text)
+	}
 	var trailers sio.Trailers
 	if project {
 		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}

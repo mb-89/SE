@@ -160,7 +160,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 
 // C9, settings/effective: the kit checks every message the instance writes, and the invariant holds.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
-	files := fstest.MapFS{ProjectFile: {Data: []byte("guard:\n  no-example:\n    value: \"off\"\n    why: old requirements\nplan.deadline: 2027-03-01\n")}}
+	files := fstest.MapFS{ProjectFile: {Data: []byte("components:\n  se:\n    config:\n      checks:\n        guard:\n          no-example:\n            value: \"off\"\n            why: old requirements\n      work:\n        plan.deadline: 2027-03-01\n")}}
 	x := fakeWriter(t, files, []Override{{Key: "finding.no-example", Value: "warn", By: "person"}})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	ss := x.write(t)

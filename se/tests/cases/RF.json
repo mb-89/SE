@@ -1643,7 +1643,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "release.branch: stable\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n"
     }
    },
    {
@@ -2055,7 +2055,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "release.branch: stable\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        release.branch: stable\n"
     }
    },
    {
@@ -3961,7 +3961,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "tests.background: \"on\"\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        tests.background: \"on\"\n"
     }
    },
    {
@@ -4051,7 +4051,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "tests.background: false\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        tests.background: false\n"
     }
    },
    {
