@@ -184,6 +184,9 @@ type Parameter struct {
 	Default any      `yaml:"default" json:"default"`
 	Values  []string `yaml:"values,omitempty" json:"values,omitempty"`
 	Help    string   `yaml:"help" json:"help"`
+	// Core marks a setting of the core: it stays at the top of se.yaml. Every other setting sits under its module,
+	// components.se.config.<module> (MOD1.13).
+	Core bool `yaml:"core,omitempty" json:"core,omitempty"`
 }
 
 // The levels of a sentinel rule (PS3.1). off lets the action through, warn lets it through and tells the agent why,

@@ -46,6 +46,9 @@ type Param struct {
 	Default any
 	Values  []string
 	Guard   bool // a sentinel rule's key guard.<name>: a value above the default needs a reason
+	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
+	Module string
+	Core   bool
 }
 
 // Override is one session (chat) setting.
@@ -61,7 +64,16 @@ type Entry struct {
 	Value any
 	Why   string
 	By    string
+	// Module is the module whose entry of se.yaml holds the key, components.se.config.<module> (MOD1.13); "" at
+	// the top of the file.
+	Module string
 }
+
+// The IDs of the refusals of a setting in the wrong place of se.yaml (MOD1.13).
+const (
+	IDKeyMoved      = "settings.key.moved"      // a module's key at the top of se.yaml
+	IDModuleUnknown = "settings.module.unknown" // a key under a module that is no candidate, or not its module
+)
 
 // Params gives the registered parameters: those of the manifests (parameters, and guard.<name> for each sentinel rule),
 // then one component.<name> for each installed component that no manifest declares.
@@ -89,8 +101,9 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if typ == "" {
 				typ = "text"
 			}
+			core, _ := p["core"].(bool)
 			add(Param{Key: key, Type: typ, Default: p["default"], Values: texts(p["values"]),
-				Guard: strings.HasPrefix(key, "guard.")})
+				Guard: strings.HasPrefix(key, "guard."), Module: text(it.Fields["element"]), Core: core})
 		}
 		for _, raw := range list(it.Fields["sentinel"]) { // the sentinel rules (PS3.1): guard.<name> is the level
 			r, _ := raw.(map[string]any)
@@ -102,7 +115,8 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if def == "" {
 				def = "block"
 			}
-			add(Param{Key: "guard." + name, Type: "text", Default: def, Values: []string{"off", "warn", "block"}, Guard: true})
+			add(Param{Key: "guard." + name, Type: "text", Default: def, Values: []string{"off", "warn", "block"}, Guard: true,
+				Module: text(it.Fields["element"])})
 		}
 	}
 	for _, m := range install.Messages {
@@ -141,6 +155,7 @@ func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
 			Remedy:      "fix the line the cause names in " + ProjectFile + "; until then the defaults apply"}}
 	}
 	var probs []*msg.Refusal
+	module := "" // the module whose entry walk reads; "" at the top
 	var walk func(prefix string, m map[string]any)
 	walk = func(prefix string, m map[string]any) {
 		for _, k := range slices.Sorted(maps.Keys(m)) {
@@ -155,7 +170,7 @@ func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
 			sub, isMap := v.(map[string]any)
 			switch {
 			case isMap && hasValue(sub):
-				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"])}
+				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
 						probs = append(probs, &msg.Refusal{
@@ -168,11 +183,20 @@ func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
 			case isMap:
 				walk(key, sub)
 			default:
-				put(out, key, Entry{Value: v}, &probs)
+				put(out, key, Entry{Value: v, Module: module}, &probs)
 			}
 		}
 	}
 	walk("", top)
+	// each module's settings, under its entry (MOD1.13): components.se.config.<module>: {<key>: <value>}
+	comps, _ := top["components"].(map[string]any)
+	se, _ := comps["se"].(map[string]any)
+	config, _ := se["config"].(map[string]any)
+	for _, m := range slices.Sorted(maps.Keys(config)) {
+		sub, _ := config[m].(map[string]any)
+		module = m
+		walk("", sub)
+	}
 	return out, probs
 }
 
@@ -218,9 +242,19 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 		byKey[p.Key] = p
 	}
 	keys := slices.Sorted(maps.Keys(byKey))
+	modules := map[string]bool{}
+	for _, p := range params {
+		modules[p.Module] = true
+	}
 	for _, k := range slices.Sorted(maps.Keys(project)) {
-		if _, ok := byKey[k]; !ok {
+		p, ok := byKey[k]
+		if !ok {
 			probs = append(probs, unknown(keys, k, ProjectFile))
+			continue
+		}
+		if r := placed(p, project[k], modules); r != nil {
+			probs = append(probs, r)
+			delete(project, k) // a key in the wrong place does not apply
 		}
 	}
 	sess := map[string]Override{}
@@ -263,6 +297,31 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 }
 
 // unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
+// placed checks that the project's key sits where se.yaml keeps it (MOD1.13): a core key at the top, a module's key
+// under components.se.config.<its module>.
+func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
+	if p.Module == "" { // a key no module declares (a test's own parameter) sits where it is
+		return nil
+	}
+	where := "components.se.config." + p.Module
+	switch {
+	case e.Module == "" && !p.Core:
+		return &msg.Refusal{ID: IDKeyMoved, Cause: ProjectFile + " sets " + p.Key + " at the top; it is a key of " + p.Module,
+			Expectation: "a module's key sits under " + where, Remedy: "move " + p.Key + " under " + where + " in " + ProjectFile}
+	case e.Module != "" && p.Core:
+		return &msg.Refusal{ID: IDModuleUnknown, Cause: ProjectFile + " sets the core key " + p.Key + " under " + e.Module,
+			Expectation: "a key of the core sits at the top of " + ProjectFile, Remedy: "move " + p.Key + " to the top of " + ProjectFile}
+	case e.Module != "" && e.Module != p.Module:
+		cause := ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is not its module " + p.Module
+		if !modules[e.Module] {
+			cause = ProjectFile + " sets " + p.Key + " under " + e.Module + ", which is no module of the project"
+		}
+		return &msg.Refusal{ID: IDModuleUnknown, Cause: cause, Expectation: "a module's key sits under " + where,
+			Remedy: "move " + p.Key + " under " + where + " in " + ProjectFile}
+	}
+	return nil
+}
+
 func unknown(keys []string, key, where string) *msg.Refusal {
 	remedy := "remove " + key + " from " + where
 	if near := Closest(keys, key); len(near) > 0 {
