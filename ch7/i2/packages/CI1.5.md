@@ -21,7 +21,7 @@ No design input was written for this card; the worker wrote this short one with 
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | D1 | `realPath` first calls `long(p)`: on Windows, `GetLongPathName` on the longest part of p that exists; the rest is added as it is. Elsewhere `long` gives p unchanged. | The rules compare paths as text, and both sides (the path and the area roots) go through `realPath`. | Comparing with `os.SameFile`: the rules work on paths that do not exist yet. |
-| D2 | The test runs on Windows only (`long_windows_test.go`): `USERPROFILE` and its short name give the same real path, and a file under the short name is within the long folder. | Only Windows has 8.3 names. The runner's profile has one (RUNNER~1). | A fake: it would not show what Windows does. |
+| D2 | The Windows test lives behind the OS door (`osdoor/short_windows_test.go`, C44 use 9): `USERPROFILE` and its short name give the same real path, and a file under the short name is within the long folder. | Only Windows has 8.3 names. The runner's profile has one (RUNNER~1). | A fake: it would not show what Windows does. |
 | D3 | The workflow step "The temp folder by its long name" is removed. | The card: the job is green without it. | |
 
 ## Red
@@ -38,11 +38,13 @@ No design input was written for this card; the worker wrote this short one with 
 ### What was built
 
 - `se/internal/io/files/long_windows.go` (`long`, `longName`), `long_other.go`, and `realPath` in `real.go`.
-- Test: `TestShortNamesAreLong` (Windows). The workflow without the TEMP step.
+- Tests: `TestFilesDoorReadsShortNamesAsLong` (Windows, in the OS door, as C44 use 9 asks) and
+  `TestLongKeepsTheRest` (files, every system). The workflow without the TEMP step.
 
 ### Differences from the design input
 
-- None.
+- The first push had the Windows test in the files package; the integrator's `go test` refused it (C44 use 9: no
+  test outside the OS door is OS-specific). It now lives in the OS door, and the files package has a plain test.
 
 ### Findings
 
@@ -53,7 +55,8 @@ No design input was written for this card; the worker wrote this short one with 
 - gofmt clean; `go vet ./...` ok on Linux and Windows.
 - `se test`: 1029 selected, 931 passed, 1 failed: `TestNoDaemonStillTakes`, which fails in this session only (it
   passes in the integrator's `go test` on night).
-- The Windows job on this push runs `TestShortNamesAreLong` and the install tests without the TEMP step.
+- The Windows job runs `TestFilesDoorReadsShortNamesAsLong` in its own step, and the install tests without the TEMP
+  step.
 
 ### Decided without a person
 

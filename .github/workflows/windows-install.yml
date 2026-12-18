@@ -44,3 +44,6 @@ jobs:
         env:
           SE_REAL: "1"
         run: go test -count=1 -v -run TestRealShellGuardHook ./cmd/se-hook/
+      - name: Short 8.3 paths in the files door (CI1.5, behind the OS door)
+        if: ${{ !cancelled() }}
+        run: go test -count=1 -v -run TestFilesDoorReadsShortNamesAsLong ./internal/io/osdoor/
