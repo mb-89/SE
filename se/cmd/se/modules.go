@@ -1,9 +1,12 @@
 package main
 
 import (
+	agentpart "se/internal/agent/part"
 	"se/internal/module"
+	processpart "se/internal/process/part"
 	"se/internal/sedoc"
-	"se/internal/testsel/part"
+	checkspart "se/internal/testsel/part"
+	"se/internal/vc"
 	"se/internal/work"
 )
 
@@ -13,5 +16,6 @@ const hostCommand = "modules"
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name.
 func hostParts() map[string]module.Part {
-	return map[string]module.Part{"checks": part.Run, "work": work.Run, "sedoc": sedoc.Run}
+	return map[string]module.Part{"agent": agentpart.Run, "checks": checkspart.Run, "process": processpart.Run,
+		"sedoc": sedoc.Run, "vc": vc.Run, "work": work.Run}
 }

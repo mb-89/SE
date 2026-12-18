@@ -176,9 +176,21 @@ func (r OpReply) Err() error {
 
 // Remote gives the Host of a module host from its link to its account (P1). env is the process environment.
 func Remote(l Link, env map[string]string) Host {
+	r := newRemote(l)
+	r.begin()
+	return r.host(env)
+}
+
+// newRemote gives the module host's side of Host; it learns of no workspace before begin.
+func newRemote(l Link) *remote {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, seen: map[string]bool{}, prefix: hex.EncodeToString(b)}
+	return &remote{l: l, seen: map[string]bool{}, prefix: hex.EncodeToString(b), ready: make(chan struct{})}
+}
+
+// host gives the Host of r.
+func (r *remote) host(env map[string]string) Host {
+	l := r.l
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
@@ -201,8 +213,9 @@ type remote struct {
 	opens  []Opened
 	seen   map[string]bool
 	once   sync.Once
-	prefix string       // makes the ids of this process unique on the machine
-	ids    atomic.Int64 // numbers the watches and responders
+	ready  chan struct{} // closed by begin
+	prefix string        // makes the ids of this process unique on the machine
+	ids    atomic.Int64  // numbers the watches and responders
 }
 
 // newID gives a new id for a watch or a responder.
@@ -218,18 +231,25 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
+	<-r.ready
+	r.opened(o) // the starters run here before the caller acts in the workspace, also when the hub's ask is late
 	return remoteHub{r: r, ws: o.Workspace}, true
 }
 
-// each adds start and runs it for each workspace open now and later. The first call listens for the
-// workspaces, then asks for those open already.
+// each adds start and runs it for each workspace open now and later.
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.starts = append(r.starts, start)
 	for _, o := range r.opens {
 		start(o.Top, remoteHub{r: r, ws: o.Workspace})
 	}
-	r.mu.Unlock()
+}
+
+// begin listens for the workspaces the hub opens, then asks for those open already. The module host calls it once
+// every part gave its starters, so no workspace is served before all of them ran there (MOD1.12: the sentinel
+// before the door).
+func (r *remote) begin() {
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
@@ -245,6 +265,7 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 				r.opened(o)
 			}
 		}
+		close(r.ready)
 	})
 }
 
@@ -416,7 +437,8 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 	if !ok {
 		return ExitNoHub
 	}
-	h := Remote(l, s.Env)
+	r := newRemote(l)
+	h := r.host(s.Env)
 	var stops []func()
 	for _, n := range names {
 		stop, err := parts[n](h)
@@ -430,6 +452,7 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 			stops[i]()
 		}
 	}()
+	r.begin() // every part gave its starters: now the workspaces come
 	if err := e.Publish(HelloSubject, mustJSON(Hello{Protocol: Protocol, Module: module, Version: version,
 		Pid: s.Pid})); err != nil {
 		return ExitNoHub

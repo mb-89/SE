@@ -41,6 +41,7 @@
       - local: true
         path: .se/status.json
     parameters: []
+    part: true
     ports:
       accept:
         name:
@@ -190,7 +191,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ff485e74e4cd
+  hash: 46aa15e660f3
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1694,6 +1695,7 @@
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
     parameters: []
+    part: true
     ports:
       checks:
         name:
@@ -1847,7 +1849,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 17002f0ae00b
+  hash: 3ecb8a850bad
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2173,6 +2175,7 @@
       - local: true
         path: .se/ids.local
     parameters: []
+    part: true
     ports:
       issues:
         name:
@@ -2196,7 +2199,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: 8e5a42846627
+  hash: 6bed40720eec
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

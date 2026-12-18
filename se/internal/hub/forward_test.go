@@ -2,7 +2,9 @@ package hub
 
 import (
 	"errors"
+	"maps"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,20 +21,28 @@ const hostBin = "/se/se"
 // the bus of the workspace at top.
 type hostRig struct {
 	*rig
-	top string
-	bus *Bus
-	got chan sio.Hub
+	top    string
+	bus    *Bus
+	got    chan sio.Hub
+	opened chan struct{} // closed once the hub opened the workspace
 }
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
 func newHostRig(t *testing.T) *hostRig {
+	return newHostRigWith(t, nil, nil)
+}
+
+// newHostRigWith is newHostRig with the parts more of the module host, which it runs first, in the order names.
+// With more parts, the workspace opens when a part asks for it, as a hook's first call opens it in the daemon.
+func newHostRigWith(t *testing.T, more map[string]module.Part, names []string) *hostRig {
 	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
-		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
+		Args: append(append([]string{"modules"}, names...), "probe"), Hub: true, Enabled: true}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
 		host.Each(func(_ string, hb sio.Hub) func() { h.got <- hb; return func() {} })
 		return func() {}, nil
 	}}
+	maps.Copy(parts, more)
 	h.procs.Program(hostBin, func(p *FakeProc) int { return module.RunHost(p.Sys(), parts, p.Args[1:]) })
 	c, err := Embedded()
 	if err != nil {
@@ -46,14 +56,20 @@ func newHostRig(t *testing.T) *hostRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { return keptBus{h.bus}, true },
+	var f *forward
+	var once sync.Once
+	h.opened = make(chan struct{})
+	open := func() { once.Do(func() { t.Cleanup(f.starter(h.top, keptBus{h.bus})); close(h.opened) }) }
+	f, err = newForward(conn, Host{Workspace: func(string) (sio.Hub, bool) { open(); return keptBus{h.bus}, true },
 		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(f.close)
 	h.sup.Start()
-	t.Cleanup(f.starter(h.top, keptBus{h.bus}))
+	if more == nil {
+		open()
+	}
 	return h
 }
 
@@ -197,5 +213,41 @@ func TestHostReachesNoWorkspace(t *testing.T) {
 func TestHostVersionIsSemantic(t *testing.T) {
 	if !regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`).MatchString(hostVersion) {
 		t.Errorf("the module host's version %q is no semantic version", hostVersion)
+	}
+}
+
+// MOD1.12: a part that opens a workspace, as the door does at a hook's first call, gets it only after the starters
+// of every part ran there, also those of a part that starts after it. So no hook passes a workspace before the
+// sentinel answers there.
+func TestWorkspaceAfterEveryStarter(t *testing.T) {
+	seen := make(chan bool, 1)
+	var mu sync.Mutex
+	guarded := false
+	door := func(host module.Host) (func(), error) {
+		go func() {
+			_, ok := host.Workspace("/work/a")
+			mu.Lock()
+			seen <- ok && guarded
+			mu.Unlock()
+		}()
+		return func() {}, nil
+	}
+	var h *hostRig
+	ready := make(chan struct{})
+	sentinel := func(host module.Host) (func(), error) {
+		<-ready
+		<-h.opened // the sentinel's part starts only after the door's ask opened the workspace
+		host.Each(func(string, sio.Hub) func() { mu.Lock(); guarded = true; mu.Unlock(); return func() {} })
+		return func() {}, nil
+	}
+	h = newHostRigWith(t, map[string]module.Part{"door": door, "sentinel": sentinel}, []string{"door", "sentinel"})
+	close(ready)
+	select {
+	case ok := <-seen:
+		if !ok {
+			t.Error("the door got the workspace before the sentinel's starter ran there")
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("the door got no workspace")
 	}
 }

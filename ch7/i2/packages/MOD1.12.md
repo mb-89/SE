@@ -43,3 +43,65 @@ belong to Checks, Work and the documents module. One point needs you: P1.
 ## Open
 
 - P1 above. The card waits for MOD1.9a and MOD1.9b.
+
+## Red
+
+- `TestWorkspaceAfterEveryStarter`: with the wait for every part's starters taken out of `Host.Workspace`, the door
+  got the workspace before the sentinel's starter ran there, in 5 of 5 runs.
+- T1: the first real run after the move failed. A force push passed after 1.5 s, because the hook's guard/check
+  timed out. `TestCallInsideAnAnswer` shows the cause: with one handler at a time per subject, a call inside an
+  answer waits behind the outer call and times out.
+- T3 is `TestCoreNamesNoModule` of MOD1.9.1, which went red then.
+
+## Design output
+
+### For the person
+
+- Outcome reached. The door, the sentinel and the band's beat run in the module host, which the supervisor starts
+  from the module files. `se-hub` names none of them. All 8 real hook tests pass: the sentinel (T1), the band
+  (T2), the hub down and the open session.
+- `se hub` now runs no part: it is the core, as `se-hub` is, and starts `se modules agent checks process sedoc vc
+  work`. Every part of SE runs in the module host.
+- A hook that comes while the module host starts waits until every part ran its starters. So the sentinel answers
+  before the door lets a call through.
+
+### What I built
+
+- `internal/agent/part`: Agent's `Run`, the local door with the hook route, the band's beat and the band's notes.
+- `internal/process/part`: Process's `Run`, the sentinel first and then the steps.
+- `internal/vc/part.go`: vc's `Run`, vc/read and ids/take.
+- `part: true` in the module files of Agent, Process and vc. `cmd/se` keeps only `se modules` and its table.
+- `module.RunHost` begins to take workspaces only after every part's `Run` returned. `Host.Workspace` waits for
+  that and runs the starters of the workspace before it returns.
+- The hub serves each ask of an operation in its own goroutine. Before, a call inside an answer waited behind its
+  outer call on the same subject. The sentinel logs while it answers, so every hook call timed out and passed.
+- The tests of the parts moved with them. New: `TestWorkspaceAfterEveryStarter`, `TestCallInsideAnAnswer`.
+
+### How it differs from the design input
+
+- The card names three parts. Two more were added since then, the steps (PS1.5) and vc/read (VC2.6), and their
+  comments say MOD1.12 moves them. I moved all five, so `se hub` has no part left.
+- The parts of Agent and Process are in packages of their own, `part`, as the Checks part of MOD1.9.2 is.
+- `module.Host` has no `Refuse`. A refusal goes as `Finding`, as in the daemon today.
+- With the hub off (HUB1.3), `se` still runs the steps and vc/read in its own process, through `part.Steps` and
+  `vc.Start`.
+
+### Findings
+
+- MOD1.9.2's forwarder ran one ask of an operation at a time. Its in-memory fake runs handlers at once, so its
+  tests did not see it, and no part of MOD1.9.2 calls inside an answer. Fixed here, with a test on NATS in memory.
+  → mb-89/SE#2784
+- In the module host, the asks of one responder still come one at a time. Two hooks at once wait in turn, each a
+  few milliseconds. → no issue: no deadlock, as a responder does not call itself
+
+- `se` still spawns `se hub`, not the `se-hub` program, because the installer does not ship `se-hub`. The two now
+  run the same core. → mb-89/SE#2759
+- Each part package has its own copy of the files door's set-up, `disk`. → no issue: four short copies, until a
+  shared helper of the module SDK is needed.
+
+### Time
+
+- **Work:** 120 minutes: the moves, the wait for the starters, the goroutine per ask, the tests, the real runs.
+- **Overhead:** 15 minutes: this file and the report.
+- **Lost:** 25 minutes: the failed real run of the sentinel, a test that slept, and a test file that a checkout
+  reset.

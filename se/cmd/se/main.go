@@ -25,6 +25,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/module"
+	processpart "se/internal/process/part"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -124,8 +125,8 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's steps and vc/read parts itself (PS1.5)
-				startSteps(disk(env, top), b, clock.Real{})
-				startVCRead(env, top, b, vc.NewIDs())
+				processpart.Steps(env, top, b)
+				vc.Start(env, top, b)
 			}
 			return b, err
 		}
@@ -163,8 +164,8 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Env = env
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
-	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
+	err := hub.Serve(hubDir(env), idle, done, doors, record) // the parts run in the module host (MOD1.12)
+	if errors.Is(err, hub.ErrReplaced) {                     // a new install: the new build takes over, with the lock now free (HUB1.10)
 		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
 			return 1

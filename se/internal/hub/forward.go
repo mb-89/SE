@@ -54,7 +54,11 @@ func newForward(conn Conn, h Host) (*forward, error) {
 		},
 	}
 	for subject, fn := range serve {
-		if _, err := conn.Subscribe(subject, fn); err != nil {
+		sub := conn.Subscribe // in order: a finding and its clear keep their order
+		if subject == module.OpenSubject {
+			sub = func(s string, fn func([]byte) []byte) (func(), error) { return subscribeEach(conn, s, fn) }
+		}
+		if _, err := sub(subject, fn); err != nil {
 			return nil, err
 		}
 	}
@@ -90,7 +94,10 @@ func (f *forward) starter(top string, h sio.Hub) func() {
 	ws := Workspace(top)
 	var stops []func()
 	for _, op := range module.Ops() {
-		stop, err := f.conn.Subscribe(module.OpSubject(op, ws), f.handler(op, h))
+		// each ask in its own goroutine: a part's call waits on a responder that may call back through the same
+		// subject (the sentinel logs while it answers a hook's guard/check), and NATS runs one subscription's
+		// handler at a time
+		stop, err := subscribeEach(f.conn, module.OpSubject(op, ws), f.handler(op, h))
 		if err == nil {
 			stops = append(stops, stop)
 		}

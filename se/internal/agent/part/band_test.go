@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"encoding/json"
@@ -6,7 +6,10 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
+	"se/internal/hub"
+	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/testkit/fakehub"
 )
 
 // beats is a feed's files port that hands each write to the test.
@@ -30,14 +33,31 @@ func (b beats) next(t *testing.T) (statusbar.Feed, bool) {
 	}
 }
 
+// busHub is a sio.Hub over one bus.
+type busHub struct{ b *hub.Bus }
+
+func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
+func (h busHub) Close()                             {}
+
+// bus gives the bus of one workspace.
+func bus(t *testing.T) *hub.Bus {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
 // T2 (AB5.4): the band part writes the feed of an opened workspace at once and then every 5 s of the daemon's
 // clock, each with the beat of that time; after its stop it writes no more.
 func TestBandPartBeatsEachWorkspace(t *testing.T) {
 	start := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
 	c := clock.NewFake(start)
 	feeds := beats(make(chan statusbar.Feed, 8))
-	br, b := live(t)
-	_ = br
+	b := bus(t)
 	stop := beater(c, nil, func(string) (statusbar.Files, bool) { return feeds, true })("/work/proj", busHub{b})
 	if f, ok := feeds.next(t); !ok || f.Beat != start.UnixMilli() {
 		t.Fatalf("at the start: %+v, written %v; want the beat %d", f, ok, start.UnixMilli())
@@ -60,7 +80,7 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	feeds := beats(make(chan statusbar.Feed, 8))
 	asked := make(chan bool, 8)
-	_, b := live(t)
+	b := bus(t)
 	stop := beater(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return feeds, false })("/work/other", busHub{b})
 	defer stop()
 	select {
