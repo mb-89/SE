@@ -357,6 +357,9 @@ From `se/`:
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
+- **The card runner takes cards by itself.** A GitHub Actions job works one card at a time on API credits, with no
+  session. Its card has the label `se:runner`: do not start a worker for it, and do not change its labels. Its
+  report is a comment on the issue. `tools/card-runner.md` says what each comment asks of you.
 - **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.

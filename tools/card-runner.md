@@ -1,0 +1,106 @@
+# The card runner
+
+The card runner is a spike. It is one agent that works one work package on API credits, with no session. A
+GitHub Actions workflow starts it: `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
+
+No real run has worked a card yet. The tests cover the claim and the hand-in against a GitHub in memory. Dry runs
+on GitHub read the real cards.
+
+## For an integrator or an SE agent
+
+The runner picks and claims cards by itself. No session starts it, and no session can send it a message. It
+is in no session list. All it says is on the issue.
+
+- **What it takes.** One card at a time: an open `se:package` issue with no open blocker and without `se:parked`.
+  A blessed design input (`se:input-blessed`) goes first, then a card with no state. Each goes in issue order.
+  It does not take an `se:sent-back` card.
+- **How you see it.** The card has the label `se:runner` beside its state (`se:design` or `se:build`). A comment
+  starts "Claimed by the cloud runner" and links the run. The comments come from `github-actions[bot]`.
+- **Leave its card alone.** Do not start a worker for a card with `se:runner`. Do not change its labels. Do not
+  push to its branch, `work/<package id>`. The card counts against the worker limit.
+- **Before you start a card yourself,** read its labels again in the same step.
+- **To keep a card from the runner,** claim it first with its state label, or park it.
+
+Each run ends with one comment on the card. Its first words say what you do next.
+
+| The comment starts | The card then | What you do |
+|---|---|---|
+| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file and names the branch. | Nothing until the person answers. Merge the branch after a blessed output, as for a worker. |
+| "Stopped by the cloud runner" | Has its earlier state again. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
+| "Released by the cloud runner" | Has its earlier state again. | Nothing. The credits or the sign-in ended the run, and a later run takes the card. |
+
+The hand-in comment is the worker's report: the bottom line, "For the person", the open points and the cost.
+
+## How a run goes
+
+1. **Claim.** The run takes the first startable card. Only a card that the repository's owner or a member wrote
+   counts. Before the claim, the run sends one small request to the API. Without credits it claims nothing.
+   A blessed input is built only where the bless fits the body as it stands (the hash in the answer comment).
+2. **Work.** The agent is the Claude Agent SDK. It works in a checkout of `main` on the branch `work/<package
+   id>`. It follows the worker brief for one phase: the design input, or the build with its design output. Its step
+   has no GitHub token. It commits and does not push.
+3. **Hand-in.** The run pushes the commits. It writes the package file into the issue body, with one more version
+   row and the branch line. It sets `se:wait-input` or `se:wait-output`. It comments the agent's report and the
+   cost in dollars.
+
+A run that does not finish gives the card its earlier state and says why. "Stopped" means the ceiling was
+reached, the agent failed, or the package file is not in shape. "Released" means the credits ran out or the API
+refused the sign-in.
+
+The repository is public, so anyone can comment. The agent gets the card and the comments of the owner, the
+members and the runner. The other comments are left out and counted.
+
+## Set it up
+
+Only the person does these steps. Without a sign-in to the Claude API, every run is a dry run: it names the card
+it would claim and writes nothing.
+
+1. In claude.ai, open Settings, Billing, "API credits". Link the plan to a Console organization. The plan's
+   monthly API credits arrive there. They expire each month, and they are never charged to the plan.
+2. In the Console of that organization, open "Connect to the Claude API". Choose "CI pipeline", then GitHub
+   Actions. The Console then trusts GitHub's identity token, so no key is stored.
+   - Give the repository as GitHub spells it.
+   - Give the branch whose runs can sign in: the spike's branch now, `main` after the merge. A rule with the
+     subject `repo:<owner>/<repository>:ref:refs/heads/` covers both.
+   - Do not make the rule wider than this one repository.
+3. In the repository, open Settings, "Secrets and variables", Actions, tab Variables. Add the values that the
+   Console names. `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID` are necessary. Add
+   `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` if the Console gives them. These are identifiers,
+   not secrets.
+   - The other way is a key: choose "Somewhere else" in the Console and add the repository secret
+     `ANTHROPIC_API_KEY`. Where both are set, the workflow uses the identity token.
+4. Read the summary of the next dry run. It says "the API answers", or why the API does not.
+5. To work one card, start a run by hand with `dry_run` off. Give an issue number to choose the card. This works
+   one card and starts nothing more.
+   - "Run workflow" exists only when the workflow is on `main`. Before that, commit the file
+     `tools/card-runner.run-now` on the spike's branch. It holds the issue number, or `first`.
+6. To let the runner start by itself, add the repository variable `SE_CARD_RUNNER` with the value `on`. Then the
+   hourly run and each bless work a card.
+
+| Repository variable | Default | What it sets |
+|---|---|---|
+| `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the hourly run and each bless work a card |
+| `SE_RUNNER_BUDGET_USD` | 20 | A ceiling, not a price. A run costs what it uses. The agent stops where one run reaches the ceiling. |
+| `SE_RUNNER_MODEL` | `claude-opus-5-5` | The agent's model |
+| `SE_RUNNER_EFFORT` | the model's own | The agent's effort |
+| `SE_RUNNER_BASE` | `main` | The integration branch |
+| `SE_RUNNER_SE` | on | `off`: the agent runs without SE's plugin |
+
+To switch it off, set `SE_CARD_RUNNER` to another value, remove the sign-in's variables or secret, or disable the
+workflow.
+
+## What the spike must show
+
+- The agent signs in with GitHub's identity token for a run of hours. The workflow renews the token each minute.
+- The Console counts the Agent SDK's requests against the plan's API credits.
+- What a design input and a build cost in dollars. The hand-in comments say it.
+- SE's plugin loads in the agent. The run's log lists the loaded plugins.
+- The Actions token can push the card's branch.
+
+Known limits:
+
+- The clock and the issue events start the workflow only when it is on `main`.
+- An `se:sent-back` card is not taken.
+- The design phase always ends at the person's review, also with nothing for the person.
+- A job ends after six hours at most.
+- The runner does not merge. The integrator merges a blessed output.

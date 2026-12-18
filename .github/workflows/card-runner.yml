@@ -1,0 +1,176 @@
+# The card runner (tools/card-runner.md): one agent on API credits works one work package, with no
+# session. A run takes the first startable card (an open `se:package` issue with a blessed design
+# input, or with no state yet), claims it on its issue with the label `se:runner`, runs the agent and
+# hands the result in on the issue. Runs never overlap, so one card is worked at a time.
+#
+# It is a spike, and it needs a sign-in to the Claude API of the Console organization that holds the
+# plan's API credits. Either way works; the first one set is used:
+# - no stored key (the Console's "CI pipeline"): the repository variables ANTHROPIC_FEDERATION_RULE_ID
+#   and ANTHROPIC_ORGANIZATION_ID, with ANTHROPIC_SERVICE_ACCOUNT_ID and ANTHROPIC_WORKSPACE_ID where
+#   the Console names them. The job proves to the API who it is with GitHub's own identity token.
+# - a key: the repository secret ANTHROPIC_API_KEY.
+# Without a sign-in every run is a dry run, which says which card it would claim and writes nothing.
+# A run by hand works a card when `dry_run` is unticked. The hourly run and the run a bless starts
+# work cards only while the repository variable SE_CARD_RUNNER is `on`. A push of the runner's own
+# files to its branch is a dry run, but for one file: a commit that writes
+# `tools/card-runner.run-now` (an issue number, or `first`) works that card, so the spike can be
+# started before the workflow is on the default branch.
+#
+# Optional repository variables: SE_RUNNER_MODEL (default claude-opus-5-5), SE_RUNNER_EFFORT,
+# SE_RUNNER_BUDGET_USD (the most one run may spend, default 20), SE_RUNNER_BASE (the integration
+# branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
+#
+# Switch it off by setting SE_CARD_RUNNER to anything but `on`, or by disabling this workflow.
+name: card-runner
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Take this card only (issue number); empty: the first startable card"
+        required: false
+        type: string
+      dry_run:
+        description: "Say which card it would claim, write nothing"
+        required: true
+        default: true
+        type: boolean
+  push:
+    branches: ["claude/friendly-noether-6lemwq"]
+    paths: ["tools/card_runner.py", "tools/test_card_runner.py", "tools/card-runner.run-now", ".github/workflows/card-runner.yml"]
+
+permissions:
+  contents: write
+  issues: write
+  id-token: write # GitHub's identity token, for the sign-in without a stored key
+
+concurrency:
+  group: card-runner
+  cancel-in-progress: false
+
+jobs:
+  card:
+    # A label wakes it only when it is the bless of a design input; the hourly run finds the rest.
+    if: github.event_name != 'issues' || github.event.label.name == 'se:input-blessed'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    env:
+      SE_RUNNER_MODEL: ${{ vars.SE_RUNNER_MODEL }}
+      SE_RUNNER_EFFORT: ${{ vars.SE_RUNNER_EFFORT }}
+      SE_RUNNER_BUDGET_USD: ${{ vars.SE_RUNNER_BUDGET_USD }}
+      SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # No checkout keeps the token: the agent's step must find none on disk.
+      - uses: actions/checkout@v7
+        with:
+          path: runner
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SE_RUNNER_BASE }}
+          path: tree
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: The runner's own tests
+        run: uv run --no-project python -m unittest discover -s runner/tools -p 'test_card_runner.py'
+      # The sign-in is set for the later steps only where it exists: an empty key would hide the
+      # sign-in without one. GitHub's identity token lives about five minutes and is used once, so a
+      # loop in the background writes a fresh one every minute for as long as the job runs.
+      - name: Sign in to the Claude API
+        id: signin
+        env:
+          RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ORGANIZATION: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          SERVICE_ACCOUNT: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$RULE" ] && [ -n "$ORGANIZATION" ]; then
+            mkdir -p "$RUNNER_TEMP/identity"
+            token_file="$RUNNER_TEMP/identity/token"
+            cat > "$RUNNER_TEMP/identity/fetch.sh" <<'FETCH'
+          curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+            | python3 -c 'import json, sys; sys.stdout.write(json.load(sys.stdin)["value"])' > "$1.new" \
+            && mv "$1.new" "$1"
+          FETCH
+            sh "$RUNNER_TEMP/identity/fetch.sh" "$token_file"
+            nohup sh -c "while sleep 60; do sh '$RUNNER_TEMP/identity/fetch.sh' '$token_file'; done" \
+              > /dev/null 2>&1 &
+            {
+              echo "ANTHROPIC_FEDERATION_RULE_ID=$RULE"
+              echo "ANTHROPIC_ORGANIZATION_ID=$ORGANIZATION"
+              echo "ANTHROPIC_IDENTITY_TOKEN_FILE=$token_file"
+              [ -z "$SERVICE_ACCOUNT" ] || echo "ANTHROPIC_SERVICE_ACCOUNT_ID=$SERVICE_ACCOUNT"
+              [ -z "$WORKSPACE" ] || echo "ANTHROPIC_WORKSPACE_ID=$WORKSPACE"
+            } >> "$GITHUB_ENV"
+            echo "way=identity" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEY" ]; then
+            echo "ANTHROPIC_API_KEY=$KEY" >> "$GITHUB_ENV"
+            echo "way=key" >> "$GITHUB_OUTPUT"
+          else
+            echo "way=none" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pick one startable card and claim it
+        id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGN_IN: ${{ steps.signin.outputs.way }}
+          SWITCH: ${{ vars.SE_CARD_RUNNER }}
+          BY_HAND_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
+          # The spike's start button: a push whose last commit writes the file run-now.
+          RUN_NOW: ${{ github.event_name == 'push' && (contains(github.event.head_commit.added, 'tools/card-runner.run-now') || contains(github.event.head_commit.modified, 'tools/card-runner.run-now')) }}
+        run: |
+          mode=
+          # Real: a run by hand with dry_run unticked, a push of run-now, or any other run while the
+          # switch is on.
+          if [ "$RUN_NOW" = true ]; then
+            WANTED=$(tr -d '[:space:]' < runner/tools/card-runner.run-now)
+            GITHUB_EVENT_NAME=workflow_dispatch BY_HAND_DRY=false
+          fi
+          if [ "$SIGN_IN" = none ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$BY_HAND_DRY" = true ]; then
+            mode=--dry-run
+          elif [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ "$SWITCH" != on ]; then
+            mode=--dry-run
+          fi
+          case "$WANTED" in
+            ""|first) wanted= ;;
+            *[!0-9]*) echo "issue must be a number, not '$WANTED'" >&2; exit 2 ;;
+            *) wanted="--issue $WANTED" ;;
+          esac
+          uv run --no-project --with anthropic python runner/tools/card_runner.py claim \
+            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" $wanted $mode
+      - uses: actions/setup-go@v6
+        if: steps.claim.outputs.issue
+        with:
+          go-version-file: tree/se/go.mod
+          cache-dependency-path: tree/se/go.sum
+      - name: Install SE as a cloud session has it
+        if: steps.claim.outputs.issue && vars.SE_RUNNER_SE != 'off'
+        run: sh tree/tools/cloud-setup.sh tree
+      # The agent's step holds the API sign-in and no GitHub token; it commits and never pushes.
+      - name: Work the card
+        id: work
+        if: steps.claim.outputs.issue
+        timeout-minutes: 300
+        run: |
+          uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
+            --tree "$GITHUB_WORKSPACE/tree" --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
+      - name: Hand in on the issue
+        if: always() && steps.claim.outputs.issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --no-project python runner/tools/card_runner.py hand-in \
+            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
+            --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
+            --start "${{ steps.claim.outputs.start }}"
