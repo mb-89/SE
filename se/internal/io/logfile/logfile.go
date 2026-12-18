@@ -13,7 +13,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -108,13 +107,8 @@ func (r *Real) Read(session string) (string, error) {
 	return string(b), err
 }
 
-// fileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator.
-func fileName(s string) error {
-	if s == "" || s == "." || s == ".." || strings.ContainsAny(s, `/\:`) {
-		return fmt.Errorf("the name %q is no file name", s)
-	}
-	return nil
-}
+// fileName refuses a name that is no plain file name.
+func fileName(s string) error { return statedir.FileName("the name", s) }
 
 // Fake keeps the files in memory, with the same rules as Real.
 type Fake struct {

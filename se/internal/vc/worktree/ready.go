@@ -147,10 +147,7 @@ func findings(f facts) ([]msg.Finding, error) {
 		return nil, refusal("worktree.check.facts", "the facts of the readiness check break their shape: "+err.Error(),
 			"facts as #Facts in ready.cue defines them", "fix the collector in se/internal/vc/worktree/ready.go")
 	}
-	type finding struct {
-		ID, Rule, Severity, Path, Cause, Expectation, Remedy, Link string
-	}
-	var got []finding
+	var got []msg.Finding
 	fv := v.LookupPath(cue.ParsePath("findings"))
 	if err := fv.Validate(cue.Concrete(true)); err != nil {
 		return nil, refusal("worktree.check.rules", "the rules of the readiness check give no findings: "+err.Error(),
@@ -160,13 +157,10 @@ func findings(f facts) ([]msg.Finding, error) {
 		return nil, refusal("worktree.check.rules", "the findings of the readiness check cannot be read: "+err.Error(),
 			"findings as #Finding in ready.cue defines them", "fix se/internal/vc/worktree/ready.cue")
 	}
-	var out []msg.Finding
-	for _, g := range got {
-		m := msg.Finding{Type: "finding", V: msg.Version("finding"), ID: g.ID, Rule: g.Rule,
-			Severity: g.Severity, Path: g.Path, Cause: g.Cause, Expectation: g.Expectation, Remedy: g.Remedy, Link: g.Link}
-		out = append(out, m)
+	for i := range got {
+		got[i].Type, got[i].V = "finding", msg.Version("finding")
 	}
-	return out, nil
+	return got, nil
 }
 
 // dropped gives what Environment drops from env: each variable by its name, and each PATH folder (R6).

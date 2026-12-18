@@ -118,15 +118,13 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		seen[id], t.given[id] = true, true
 		out = append(out, id)
 	}
-	if _, err := w.Files.Head(Ledger, ledgerHead, ModuleName); err != nil {
+	_, err = w.Files.Head(Ledger, ledgerHead, ModuleName)
+	for i := 0; err == nil && i < len(out); i++ {
+		err = w.Files.Append(Ledger, out[i], ModuleName)
+	}
+	if err != nil {
 		return nil, refuse("the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
 			"check the folder .se of the project")
-	}
-	for _, id := range out {
-		if err := w.Files.Append(Ledger, id, ModuleName); err != nil {
-			return nil, refuse("the ledger "+Ledger+" cannot be written: "+firstLine(err),
-				"Take records each ID it gives", "check the folder .se of the project")
-		}
 	}
 	return out, nil
 }

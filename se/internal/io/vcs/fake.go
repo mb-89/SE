@@ -376,11 +376,7 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	var out []sio.Tag
-	for _, n := range slices.Sorted(maps.Keys(f.tags)) {
-		out = append(out, sio.Tag{Name: n, ID: f.tags[n]})
-	}
-	return out, nil
+	return tagList(f.tags, nil), nil
 }
 
 // Tag keeps the tag's commit; the fake keeps no message.
@@ -915,11 +911,7 @@ func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	if b == nil {
 		return nil, noRepoAt(url)
 	}
-	out := []sio.Tag{}
-	for _, n := range slices.Sorted(maps.Keys(b.Tags)) {
-		out = append(out, sio.Tag{Name: n, ID: b.Tags[n]})
-	}
-	return out, nil
+	return tagList(b.Tags, []sio.Tag{}), nil
 }
 
 // ShowRemote: see sio.VersionControl.
@@ -946,6 +938,14 @@ func (f *Fake) Tracked(p string) (bool, error) {
 	}
 	_, ok := f.treeOf(f.refs[f.head])[path.Clean(p)]
 	return ok, nil
+}
+
+// tagList gives the tags of names (tag -> commit), sorted by name, after out.
+func tagList(names map[string]string, out []sio.Tag) []sio.Tag {
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		out = append(out, sio.Tag{Name: n, ID: names[n]})
+	}
+	return out
 }
 
 // noRepoAt is git's error for a url that leads to no repository.

@@ -301,18 +301,11 @@ func (d *Real) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
 }
 
 func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, error) {
-	in := map[string]any{}
-	if c.Title != "" {
-		in["title"] = c.Title
-	}
-	if c.Body != "" {
-		in["body"] = c.Body
-	}
-	if c.State != "" {
-		in["state"] = c.State
-	}
-	if c.StateReason != "" {
-		in["state_reason"] = c.StateReason
+	in := map[string]any{} // only the fields the change sets
+	for k, v := range map[string]string{"title": c.Title, "body": c.Body, "state": c.State, "state_reason": c.StateReason} {
+		if v != "" {
+			in[k] = v
+		}
 	}
 	b, _, _, err := d.do(http.MethodPatch, d.repoURL(repo, fmt.Sprintf("/issues/%d", number)), in, "")
 	if err != nil {

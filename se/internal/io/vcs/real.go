@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -56,6 +55,12 @@ func (r *Real) git(stdin string, args ...string) (string, error) {
 		return o.String(), errors.New(msg)
 	}
 	return o.String(), nil
+}
+
+// run runs git as git does and gives its error only.
+func (r *Real) run(stdin string, args ...string) error {
+	_, err := r.git(stdin, args...)
+	return err
 }
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
@@ -268,8 +273,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 }
 
 func (r *Real) Tag(name, message string) error {
-	_, err := r.git(message, "tag", "-a", "-F", "-", name)
-	return err
+	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
 func (r *Real) Untracked() ([]string, error) {
@@ -406,8 +410,7 @@ func (r *Real) Stash() (bool, error) {
 
 // Unstash: see sio.VersionControl. --index gives back what was staged as staged.
 func (r *Real) Unstash() error {
-	_, err := r.git("", "stash", "pop", "-q", "--index")
-	return err
+	return r.run("", "stash", "pop", "-q", "--index")
 }
 
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
@@ -438,13 +441,11 @@ func (r *Real) Fetch(remote, branch string) error {
 }
 
 func (r *Real) CheckoutNew(branch string) error {
-	_, err := r.git("", "checkout", "-q", "-b", branch)
-	return err
+	return r.run("", "checkout", "-q", "-b", branch)
 }
 
 func (r *Real) Checkout(ref string) error {
-	_, err := r.git("", "checkout", "-q", ref)
-	return err
+	return r.run("", "checkout", "-q", ref)
 }
 
 // Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
@@ -483,13 +484,11 @@ func (r *Real) FastForward(branch, id string) error {
 	if _, err := r.git("", "merge-base", "--is-ancestor", strings.TrimSpace(old), id); err != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
-	_, err = r.git("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
-	return err
+	return r.run("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
 }
 
 func (r *Real) BranchDelete(name string) error {
-	_, err := r.git("", "branch", "-q", "-D", name)
-	return err
+	return r.run("", "branch", "-q", "-D", name)
 }
 
 func (r *Real) Branches() ([]string, error) {
@@ -529,11 +528,7 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 			ids[name] = id
 		}
 	}
-	tags := []sio.Tag{}
-	for _, n := range slices.Sorted(maps.Keys(ids)) {
-		tags = append(tags, sio.Tag{Name: n, ID: ids[n]})
-	}
-	return tags, nil
+	return tagList(ids, []sio.Tag{}), nil
 }
 
 // ShowRemote: see sio.VersionControl. It fetches the one commit into a bare repository in the temp folder, reads

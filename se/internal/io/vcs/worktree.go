@@ -15,8 +15,7 @@ func (r *Real) AddWorktree(dir, branch, base string) error {
 	if _, err := os.Lstat(dir); err == nil {
 		return fmt.Errorf("fatal: '%s' already exists", dir)
 	}
-	_, err := r.git("", "worktree", "add", "-q", "-b", branch, dir, base)
-	return err
+	return r.run("", "worktree", "add", "-q", "-b", branch, dir, base)
 }
 
 // WorktreeHooks: see sio.VersionControl. It turns on the per-worktree settings of the repository
@@ -29,14 +28,12 @@ func (r *Real) WorktreeHooks(dir, hooks string) error {
 	if hooks == "" {
 		hooks = os.DevNull
 	}
-	_, err := (&Real{Dir: dir, Env: r.Env}).git("", "config", "--worktree", "core.hooksPath", hooks)
-	return err
+	return (&Real{Dir: dir, Env: r.Env}).run("", "config", "--worktree", "core.hooksPath", hooks)
 }
 
 // RemoveWorktree: see sio.VersionControl.
 func (r *Real) RemoveWorktree(dir string) error {
-	_, err := r.git("", "worktree", "remove", "--force", "--force", dir)
-	return err
+	return r.run("", "worktree", "remove", "--force", "--force", dir)
 }
 
 // worktree is a working tree of the fake: its branch and its own hook setting.

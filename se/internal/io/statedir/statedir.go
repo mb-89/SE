@@ -90,9 +90,13 @@ func outside(dir, repo, what string) error {
 }
 
 // name refuses a file name that is not one plain name.
-func name(n string) error {
+func name(n string) error { return FileName("the state file", n) }
+
+// FileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator. what names the
+// name in the refusal.
+func FileName(what, n string) error {
 	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\:`) {
-		return fmt.Errorf("the state file %q is no file name", n)
+		return fmt.Errorf("%s %q is no file name", what, n)
 	}
 	return nil
 }
