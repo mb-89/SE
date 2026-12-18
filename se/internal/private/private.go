@@ -13,8 +13,10 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"se/internal/msg"
 )
@@ -78,7 +80,7 @@ func ParseList(text string) (*List, error) {
 			continue
 		case strings.HasPrefix(line, "off:"):
 			label := strings.Fields(strings.TrimPrefix(line, "off:"))
-			if len(label) == 0 || !hasLabel(pub, label[0]) {
+			if len(label) == 0 || !slices.ContainsFunc(pub, func(p pattern) bool { return p.label == label[0] }) {
 				return nil, listRefusal(i+1, "switches off no label of the public list")
 			}
 			off[label[0]] = true
@@ -103,15 +105,6 @@ func ParseList(text string) (*List, error) {
 	return l, nil
 }
 
-func hasLabel(ps []pattern, label string) bool {
-	for _, p := range ps {
-		if p.label == label {
-			return true
-		}
-	}
-	return false
-}
-
 // listRefusal refuses a line of the private list. It names the line, never its text.
 func listRefusal(line int, what string) error {
 	return &msg.Refusal{Cause: fmt.Sprintf("the private list, line %d, %s", line, what),
@@ -130,7 +123,8 @@ func (l *List) Scrub(text string) (string, []Hit) {
 	var spans []span
 	for _, p := range l.patterns {
 		for _, m := range p.re.FindAllStringSubmatchIndex(text, -1) {
-			if m[1] == m[0] || p.before != "" && m[0] > 0 && strings.ContainsRune(p.before, lastRune(text[:m[0]])) {
+			before, _ := utf8.DecodeLastRuneInString(text[:m[0]])
+			if m[1] == m[0] || p.before != "" && m[0] > 0 && strings.ContainsRune(p.before, before) {
 				continue
 			}
 			if p.accept != nil && !p.accept(groups(text, m)) {
@@ -166,11 +160,6 @@ func (l *List) Scrub(text string) (string, []Hit) {
 	}
 	out.WriteString(text[at:])
 	return out.String(), hits
-}
-
-func lastRune(s string) rune {
-	r := []rune(s)
-	return r[len(r)-1]
 }
 
 // groups gives the submatches of m in text; "" for a group that took no part.
