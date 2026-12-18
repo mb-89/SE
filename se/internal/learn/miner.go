@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 )
 
 // The sequence miner (E9, F23): each tool call of a transcript is normalized to its verb, and sequences of 3 to 5
@@ -48,44 +47,32 @@ type call struct {
 	input         json.RawMessage
 }
 
-// logEntry is what SE reads of one entry of a Claude Code transcript (JSONL, C31): its time, its tokens (input
-// plus output) and its tool calls.
-type logEntry struct {
-	at     time.Time
-	tokens int
-	calls  []call
-}
-
-// readEntry reads one transcript line; false when it is not JSON.
-func readEntry(l string) (logEntry, bool) {
+// entryCalls reads the tool calls of one entry of a Claude Code transcript (JSONL, C31); false when the line is not
+// JSON.
+func entryCalls(l string) ([]call, bool) {
 	var e struct {
-		Type      string    `json:"type"`
-		Timestamp time.Time `json:"timestamp"`
-		Message   struct {
-			Usage struct {
-				In  int `json:"input_tokens"`
-				Out int `json:"output_tokens"`
-			} `json:"usage"`
+		Type    string `json:"type"`
+		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
 	}
 	if err := json.Unmarshal([]byte(l), &e); err != nil {
-		return logEntry{}, false
+		return nil, false
 	}
-	out := logEntry{at: e.Timestamp, tokens: e.Message.Usage.In + e.Message.Usage.Out}
 	var blocks []struct {
 		Type  string          `json:"type"`
 		Name  string          `json:"name"`
 		Input json.RawMessage `json:"input"`
 	}
 	if e.Type != "assistant" || json.Unmarshal(e.Message.Content, &blocks) != nil {
-		return out, true // a text message has a string as content
+		return nil, true // a text message has a string as content
 	}
+	var out []call
 	for _, b := range blocks {
 		if b.Type == "tool_use" {
 			var in struct{ Command string }
 			_ = json.Unmarshal(b.Input, &in)
-			out.calls = append(out.calls, call{b.Name, in.Command, b.Input})
+			out = append(out, call{b.Name, in.Command, b.Input})
 		}
 	}
 	return out, true
@@ -94,12 +81,12 @@ func readEntry(l string) (logEntry, bool) {
 // calls gives the tool calls of a transcript, in order, and the numbers of the lines that are not JSON.
 func calls(lines []string) (cs []call, bad []int) {
 	for i, l := range lines {
-		e, ok := readEntry(l)
+		c, ok := entryCalls(l)
 		if !ok {
 			bad = append(bad, i+1)
 			continue
 		}
-		cs = append(cs, e.calls...)
+		cs = append(cs, c...)
 	}
 	return cs, bad
 }
