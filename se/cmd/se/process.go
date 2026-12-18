@@ -2,7 +2,6 @@ package main
 
 import (
 	"crypto/sha256"
-	"se/cmd/internal/start"
 	"sync"
 	"time"
 
@@ -18,7 +17,7 @@ import (
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startSteps(start.Disk(env, top), hb, clock.Real{}) })
+		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb, clock.Real{}) })
 		return func() {}, nil
 	}
 }

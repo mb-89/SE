@@ -5,21 +5,88 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"syscall"
+	"time"
 
-	"se/cmd/internal/start"
+	"se/internal/hub"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/resolve"
 )
 
-func main() { os.Exit(run(start.Environ())) }
+// IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR), as `se hub` reads it.
+const IdleEnv = "SE_HUB_IDLE"
+
+func main() { os.Exit(run(environ())) }
+
+// environ gives the program's environment as a map.
+func environ() map[string]string {
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := cutEnv(kv); ok {
+			env[k] = v
+		}
+	}
+	return env
+}
+
+func cutEnv(kv string) (string, string, bool) {
+	for i := 0; i < len(kv); i++ {
+		if kv[i] == '=' {
+			return kv[:i], kv[i+1:], i > 0
+		}
+	}
+	return "", "", false
+}
 
 // run serves the hub with no module part and gives the exit code.
 func run(env map[string]string) int {
-	doors := start.Doors()
-	doors.ModuleHost = append([]string{hostProgram(start.Self()), "modules"}, resolve.BuiltinTable().Parts...)
-	return start.Serve("se-hub", env, doors, nil)
+	done := make(chan struct{})
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() { <-sig; close(done) }()
+	record := env[hub.RecordEnv]
+	if record == "" { // the install record of the installed SE (C01, DEC-U47); MOD1.11 takes it out of the core
+		home := env["HOME"]
+		if home == "" {
+			home = env["USERPROFILE"]
+		}
+		record = filepath.Join(home, ".se", hub.RecordFile)
+	}
+	idle := hub.IdleStop
+	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
+		idle = d
+	}
+	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	start := self()
+	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Program: func() string { return programs.StampOf(start) }, Env: env,
+		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
+	err := hub.Serve(dir, idle, done, doors, record)
+	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over (HUB1.10)
+		if err := (programs.Process{}).Detached(start, nil, os.Environ()); err != nil {
+			fmt.Fprintln(os.Stderr, "se-hub: the new build did not start:", err)
+			return 1
+		}
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "se-hub:", err)
+		if hub.HubRuns(err) {
+			return hub.ExitHubRuns
+		}
+		return 1
+	}
+	return 0
 }
 
 // hostProgram gives the module host's program: the se binary beside se-hub.
@@ -29,4 +96,13 @@ func hostProgram(start string) string {
 		name += ".exe"
 	}
 	return filepath.Join(filepath.Dir(start), name)
+}
+
+// self gives the path of this program's file, which a new install has replaced with the new build.
+func self() string {
+	exe, err := programs.Process{}.Exe()
+	if err != nil {
+		return os.Args[0]
+	}
+	return exe
 }

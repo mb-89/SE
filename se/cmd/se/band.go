@@ -1,7 +1,6 @@
 package main
 
 import (
-	"se/cmd/internal/start"
 	"time"
 
 	"se/internal/agent/statusbar"
@@ -22,7 +21,7 @@ func band(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		notes := bandNotes(env, clock.Real{})
 		h.Each(beater(clock.Real{}, notes, func(top string) (statusbar.Files, bool) {
-			fs := start.Disk(env, top)
+			fs := disk(env, top)
 			_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
 			return fs, err == nil
 		}))

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"se/cmd/internal/start"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -46,7 +45,7 @@ func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func
 		_ = g.Close()
 		return func() {}
 	}
-	fs := start.Disk(env, top)
+	fs := disk(env, top)
 	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
 	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {

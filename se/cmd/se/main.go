@@ -3,16 +3,26 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
 
-	"se/cmd/internal/start"
 	"se/internal/app"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/localdoor"
+	"se/internal/io/osdoor"
 	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/resolve"
@@ -26,7 +36,12 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := start.Environ()
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
 	}
@@ -41,18 +56,43 @@ func main() {
 	os.Exit(code)
 }
 
-// modules are the real modules of the repository that holds the folder dir (start.Modules), with se's own: the
-// side tools of SE's copy (TL1.1) and the machine's hub (HUB1.2).
+// modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
+// marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
+// The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static) sio.IO {
-	return start.Modules(dir, env, opened, func(top string, x *sio.IO) {
-		copyDir := seCopy()
-		h := seHub(env, top, static)
-		x.Programs = programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))}
-		x.Copy = copyDir
-		x.CopyFiles = files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
-			Temp: os.TempDir()}, Clock: clock.Real{}}
-		x.Hub = h
-	})
+	top := vcs.Top(dir)
+	home := env["HOME"]
+	if home == "" {
+		home = env["USERPROFILE"]
+	}
+	install := home + "/.se"
+	copyDir := seCopy()
+	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
+	vc := &vcs.Real{Dir: top, Local: owned.Local}
+	*opened = append(*opened, vc)
+	h := seHub(env, top, static)
+	return sio.IO{
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
+			Clock: clock.Real{}},
+		VCS:      vc,
+		Identity: vcs.RealIdentity{},
+		Programs: programs.Real{Dir: top, Hub: h.ChildEnv, Tools: filepath.Join(copyDir, filepath.FromSlash(tools.Cache))},
+		Harness:  harness.NewReal(top, env),
+		Clock:    clock.Real{},
+		OS:       osdoor.Real{},
+		Releases: releases.Real{},
+		Home:     home,
+		Install:  install,
+		Env:      env,
+		Dir:      dir,
+		Temp:     os.TempDir(),
+		At:       func(d string) sio.IO { return modules(d, env, opened, static) },
+		Copy:     copyDir,
+		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
+			Temp: os.TempDir()}, Clock: clock.Real{}},
+		Hub:     h,
+		Answers: localdoor.Answers,
+	}
 }
 
 // seCopy gives the folder of the copy of SE that runs: the folder above the folder of this program (TL1.1 L3). Its
@@ -84,12 +124,12 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's steps and vc/read parts itself (PS1.5)
-				startSteps(start.Disk(env, top), b, clock.Real{})
+				startSteps(disk(env, top), b, clock.Real{})
 				startVCRead(env, top, b, vc.NewIDs())
 			}
 			return b, err
 		}
-		m, err := hub.ForSE(start.Dir(env), env, start.Doors())
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
 		if err != nil {
 			return nil, err
 		}
@@ -97,11 +137,69 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	})
 }
 
-// serveHub runs the machine's hub daemon with se's parts until a signal ends it or it stands idle (hub.IdleStop).
-// It is not a tool of the registry: se starts it, detached, on first use.
+// IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR): the real tests of HUB1.11 wait
+// past it. The person's hub always takes hub.IdleStop.
+const IdleEnv = "SE_HUB_IDLE"
+
+// serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
+// of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
-	doors := start.Doors()
-	doors.ModuleHost = append([]string{start.Self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	return start.Serve("se hub", env, doors, []string{"hub"},
-		sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
+	done := make(chan struct{})
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() { <-sig; close(done) }()
+	record := env[hub.RecordEnv]
+	if record == "" { // the install record of the installed SE (C01, DEC-U47)
+		home := env["HOME"]
+		if home == "" {
+			home = env["USERPROFILE"]
+		}
+		record = filepath.Join(home, ".se", hub.RecordFile)
+	}
+	idle := hub.IdleStop
+	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
+		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
+	}
+	doors := hubDoors()
+	doors.Env = env
+	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
+	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
+		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
+			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
+			return 1
+		}
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "se hub:", err)
+		if hub.HubRuns(err) {
+			return hub.ExitHubRuns
+		}
+		return 1
+	}
+	return 0
+}
+
+// hubDir is the hub's runtime folder on this machine.
+func hubDir(env map[string]string) string {
+	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
+// Windows a new install moves the running file aside (HUB1.12), so the running image's own name would show no change.
+func hubDoors() hub.Doors {
+	start := self()
+	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Program: func() string { return programs.StampOf(start) }}
+}
+
+// self gives the path of this program's file, which a new install has replaced with the new build.
+func self() string {
+	exe, err := programs.Process{}.Exe()
+	if err != nil {
+		return os.Args[0]
+	}
+	return exe
 }
