@@ -74,7 +74,7 @@ func norm(ls []Link) []Link {
 // K2: the backlinks follow a change of an item.
 func TestBacklinksFollowAPut(t *testing.T) {
 	x := sample()
-	x.set(parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n")))
+	x.apply([]Entry{parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
 	if to := x.Backlinks("docs/sub/c.md"); len(to) != 2 || to[0].From != "docs/b.md" {
 		t.Errorf("links to docs/sub/c.md after the put: %v; want the two of docs/b.md", to)
 	}
@@ -82,7 +82,7 @@ func TestBacklinksFollowAPut(t *testing.T) {
 	if to := x.Backlinks("docs/b.md"); !reflect.DeepEqual(to, want) {
 		t.Errorf("links to docs/b.md after the put: %v; want %v", to, want)
 	}
-	x.set(parse("notes/new.md", []byte("A new note on [[lonely]].\n")))
+	x.apply([]Entry{parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
 	want = []Link{{From: "docs/b.md", Target: "lonely", To: "notes/lonely.md"},
 		{From: "notes/new.md", Target: "lonely", To: "notes/lonely.md"}}
 	if to := x.Backlinks("notes/lonely.md"); !reflect.DeepEqual(to, want) {

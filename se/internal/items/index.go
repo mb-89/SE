@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -207,25 +208,15 @@ func (c *client) load() (*Index, Stats, error) {
 	}
 	x := fromEntries(sv.Entries)
 	x.base = sv.Base
-	again := map[string]bool{}
-	for _, p := range append(moved, sv.Working...) {
-		if markdown(p) {
-			again[p] = true
-		}
-	}
+	again := markdownOf(append(moved, sv.Working...))
 	var s Stats
-	for _, p := range slices.Sorted(mapKeys(again)) {
+	for _, p := range slices.Sorted(maps.Keys(again)) {
 		if err := c.fromTree(x, p); err != nil {
 			return nil, s, err
 		}
 		s.Read++
 	}
-	x.working = map[string]bool{}
-	for _, p := range moved {
-		if markdown(p) {
-			x.working[p] = true
-		}
-	}
+	x.working = markdownOf(moved)
 	if n := len(x.working); n > rebaseMin && n > len(x.entries)/rebaseShare {
 		if err := c.rebase(x); err != nil {
 			return rebuild("the new base failed: " + err.Error())
@@ -245,12 +236,7 @@ func (c *client) rebase(x *Index) error {
 	if err != nil {
 		return err
 	}
-	x.base, x.working = base, map[string]bool{}
-	for _, p := range moved {
-		if markdown(p) {
-			x.working[p] = true
-		}
-	}
+	x.base, x.working = base, markdownOf(moved)
 	return nil
 }
 
@@ -271,12 +257,7 @@ func (c *client) build(s *Stats) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	x.base = base
-	for _, p := range moved {
-		if markdown(p) {
-			x.working[p] = true
-		}
-	}
+	x.base, x.working = base, markdownOf(moved)
 	for _, p := range all {
 		if !markdown(p) || x.working[p] {
 			continue
@@ -289,7 +270,7 @@ func (c *client) build(s *Stats) (*Index, error) {
 		x.entries[p] = &e
 		s.Read++
 	}
-	for _, p := range slices.Sorted(mapKeys(x.working)) {
+	for _, p := range slices.Sorted(maps.Keys(x.working)) {
 		if err := c.fromTree(x, p); err != nil {
 			return nil, err
 		}
@@ -314,7 +295,7 @@ func (c *client) fromTree(x *Index, p string) error {
 }
 
 func (c *client) save(x *Index) error {
-	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(mapKeys(x.working)),
+	sv := saved{Version: Version, Root: c.o.Root, Base: x.base, Working: slices.Sorted(maps.Keys(x.working)),
 		Entries: x.All()}
 	data, err := json.Marshal(sv)
 	if err != nil {
@@ -378,14 +359,15 @@ func (c *client) list(op, ref string) ([]string, error) {
 
 func markdown(p string) bool { return strings.HasSuffix(p, ".md") }
 
-func mapKeys[V any](m map[string]V) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
+// markdownOf gives the Markdown paths of ps as a set.
+func markdownOf(ps []string) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range ps {
+		if markdown(p) {
+			out[p] = true
 		}
 	}
+	return out
 }
 
 // parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
@@ -498,7 +480,7 @@ func (x *Index) derive() {
 	x.byID = make(map[string]string, len(x.entries))
 	x.byName = make(map[string]string, len(x.entries))
 	x.lower = make(map[string]string, len(x.entries))
-	for _, p := range slices.Sorted(mapKeys(x.entries)) {
+	for _, p := range slices.Sorted(maps.Keys(x.entries)) {
 		e := x.entries[p]
 		if _, ok := x.byID[e.ID]; !ok {
 			x.byID[e.ID] = p

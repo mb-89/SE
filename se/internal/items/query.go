@@ -7,6 +7,7 @@ package items
 
 import (
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -62,7 +63,7 @@ func (x *Index) sorted() []string {
 	x.order.Lock()
 	defer x.order.Unlock()
 	if x.paths == nil || x.pathsGen != x.gen {
-		x.paths = slices.Sorted(mapKeys(x.entries))
+		x.paths = slices.Sorted(maps.Keys(x.entries))
 		x.pathsGen = x.gen
 	}
 	return x.paths

@@ -5,6 +5,7 @@ package items
 // so every change of the index (a start, a reconcile, a put, an update) keeps it right.
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -14,7 +15,7 @@ import (
 // write lock, after the lookups that resolve reads.
 func (x *Index) deriveLinks() {
 	x.back = make(map[string][]Link, len(x.entries))
-	for _, p := range slices.Sorted(mapKeys(x.entries)) {
+	for _, p := range slices.Sorted(maps.Keys(x.entries)) {
 		for _, t := range x.entries[p].Links {
 			if to := x.resolve(t); to != "" {
 				x.back[to] = append(x.back[to], Link{From: p, Target: t, To: to})

@@ -9,6 +9,7 @@ package items
 
 import (
 	"encoding/json"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -90,7 +91,7 @@ func (r *Reporter) Set(part string, fs []msg.Finding) error {
 	defer r.mu.Unlock()
 	r.parts[part] = slices.Clone(fs)
 	byID := map[string]msg.Finding{}
-	for _, p := range slices.Sorted(mapKeys(r.parts)) {
+	for _, p := range slices.Sorted(maps.Keys(r.parts)) {
 		for _, f := range r.parts[p] {
 			if _, ok := byID[f.ID]; !ok {
 				byID[f.ID] = f
@@ -98,7 +99,7 @@ func (r *Reporter) Set(part string, fs []msg.Finding) error {
 		}
 	}
 	ms := make([]msg.Message, 0, len(byID))
-	for _, id := range slices.Sorted(mapKeys(byID)) {
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
 		f := byID[id]
 		ms = append(ms, &f)
 	}
@@ -253,7 +254,7 @@ func IndexFindings(x *Index) []msg.Finding {
 		}
 	}
 	out := make([]msg.Finding, 0, len(byID))
-	for _, id := range slices.Sorted(mapKeys(byID)) {
+	for _, id := range slices.Sorted(maps.Keys(byID)) {
 		out = append(out, byID[id])
 	}
 	return out

@@ -11,7 +11,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -75,22 +74,21 @@ func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
 		s.rep = NewReporter(p)
 	}
 	s.mu.Unlock()
-	stopGet, err := p.Answer(GetName, s.Ask)
-	if err != nil {
-		return nil, err
+	var stops []func()
+	stopAll := func() {
+		for _, stop := range stops {
+			stop()
+		}
 	}
-	stopPut, err := p.Answer(PutName, s.Ask)
-	if err != nil {
-		stopGet()
-		return nil, err
+	for _, name := range []string{GetName, PutName, QueryName} {
+		stop, err := p.Answer(name, s.Ask)
+		if err != nil {
+			stopAll()
+			return nil, err
+		}
+		stops = append(stops, stop)
 	}
-	stopQuery, err := p.Answer(QueryName, s.Ask)
-	if err != nil {
-		stopGet()
-		stopPut()
-		return nil, err
-	}
-	return func() { stopGet(); stopPut(); stopQuery() }, nil
+	return stopAll, nil
 }
 
 // Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or
@@ -161,7 +159,7 @@ func answer(e Entry) *msg.Item {
 func args(r *msg.Request, texts, others []string) error {
 	contract := "the contract of " + r.Kind
 	all := append(slices.Clone(texts), others...)
-	for _, k := range slices.Sorted(mapKeys(r.Args)) {
+	for _, k := range slices.Sorted(maps.Keys(r.Args)) {
 		if !slices.Contains(all, k) {
 			return refuse(r.Kind+" takes no arg "+k, contract+" names the args "+strings.Join(all, ", "),
 				"leave out "+k)
@@ -185,7 +183,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 		return nil, refuse("items/put has no map fields", "the contract of items/put takes the fields as a map",
 			"give fields, {} for none")
 	}
-	for _, k := range slices.Sorted(mapKeys(fields)) {
+	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		if strings.HasPrefix(k, derivedPrefix) {
 			return nil, refuse("the field "+k+" is derived by SE", "a put writes inputs only; fields that start "+
 				"with "+derivedPrefix+" are computed on read (C11)", "leave out "+k)
@@ -229,7 +227,7 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 			"fix the cause, then put again")
 	}
 	e := parse(p, written)
-	s.x.set(e)
+	s.x.apply([]Entry{e}, nil) // a path written by SE differs from the base until the next commit
 	s.findOn()
 	return []msg.Message{answer(e)}, nil
 }
@@ -296,12 +294,7 @@ func merge(p string, old []byte, template string, fields map[string]any, body an
 		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode}}
 	}
 	m := doc.Content[0]
-	keys := make([]string, 0, len(fields))
-	for k := range fields {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(fields)) {
 		if err := setKey(m, k, fields[k]); err != nil {
 			return nil, refuse("the field "+k+" of "+p+" is no YAML value: "+err.Error(),
 				"fields hold YAML values", "give "+k+" a text, a number, a list or a map")
@@ -350,13 +343,4 @@ func (s *Server) findOn() {
 	}
 	// A failed write leaves the findings in the reporter; the next report writes them again.
 	_ = s.rep.Index(s.x)
-}
-
-// set puts the entry e in the index: a path written by SE differs from the base until the next commit.
-func (x *Index) set(e Entry) {
-	x.mu.Lock()
-	x.entries[e.Path] = &e
-	x.working[e.Path] = true
-	x.mu.Unlock()
-	x.derive()
 }
