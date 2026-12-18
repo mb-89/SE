@@ -3,6 +3,24 @@
 Goal: production Go code in se/ goes from 52,778 lines to 26,389 lines or fewer.
 The count excludes blank lines, comment lines, generated files, testdata and fixtures.
 
+## Plan per package group
+
+Each group must lose half of its lines. The targets add up to 26,373. This is below the goal of 26,389.
+One agent works on each group, in its own work tree. The integrator merges each group after its gate is green.
+The counts are from step 1.
+
+| Group | Packages | Prod lines | Target |
+|---|---|---|---|
+| checks | internal/checks and sub-packages, internal/release, internal/land, internal/testsel and testsel/part | 7,405 | 3,703 |
+| hub | internal/hub, internal/module, internal/testkit/*, internal/msg and sub-packages, internal/api, internal/mcp | 6,474 | 3,237 |
+| items | internal/items and sub-packages, internal/templates, process/templates, internal/pages/*, internal/help | 8,493 | 4,247 |
+| io | internal/io and sub-packages, internal/vc, internal/vc/worktree | 7,829 | 3,915 |
+| state | internal/state, internal/settings, internal/resolve, internal/cli | 4,937 | 2,469 |
+| app | internal/app, cmd/*, internal/runme, internal/install, internal/guard, internal/process and sub-packages, internal/guidance, internal/delegate, internal/tools | 5,058 | 2,529 |
+| work | internal/issues, internal/work and sub-packages, internal/sedoc, internal/log, internal/private | 5,220 | 2,610 |
+| learn | internal/learn and sub-packages, internal/agent and sub-packages, se/tests (non-test files), tools/benchmark, se/std, se/process | 7,326 | 3,663 |
+| Sum | | 52,742 | 26,373 |
+
 ## Steps
 
 | Step | What was removed or merged | Prod before | Prod after | Test before | Test after |
