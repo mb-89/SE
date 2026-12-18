@@ -99,6 +99,10 @@ def card_id(issue: dict) -> str:
     return found.group(1) if found else (issue.get("title") or "").split(" ")[0]
 
 
+def package_path(package: str) -> str:
+    return f"ch7/i2/packages/{package}.md"
+
+
 def branch_of(package: str) -> str:
     """The card's branch: the package branch `work/<id>` (DEC-9c, se/internal/work/push)."""
     return f"work/{package}"
@@ -177,25 +181,38 @@ def version_rows(body: str) -> list[str]:
             if re.match(r"^\| v\d+ \|", line) and line.count("|") == 5]
 
 
-def compose_body(package: str, old_body: str, event: str, what: str, branch: str, commit: str,
-                 date: str) -> str:
-    """The issue body of a worked card: the package file, with the versions list (the old rows and
-    one more) and the branch line between its front matter and its text, as the cockpit reads it."""
+def split_package(package: str) -> tuple[str, str]:
+    """A package file or an issue body as its front matter and its text. The text is without the
+    versions list and the branch line, which only the issue body has."""
     package = package.replace("\r\n", "\n")
     front = re.match(r"^---\s*\n[\s\S]*?\n---[ \t]*\n?", package)
     head, text = (front.group(0).rstrip("\n"), package[front.end():]) if front else ("", package)
     text = re.sub(r"^## Versions\n[\s\S]*?(?=^#{1,2} |\Z)", "", text, flags=re.M)
-    text = re.sub(r"^Branch: `[^`\n]*`.*\n?", "", text, flags=re.M).strip("\n")
+    return head, re.sub(r"^Branch: `[^`\n]*`.*\n?", "", text, flags=re.M).strip("\n")
+
+
+def compose_body(package: str, old_body: str, event: str, what: str, branch: str | None, commit: str,
+                 date: str) -> str:
+    """The issue body of a worked card: the package file, with the versions list (the old rows and
+    one more) between its front matter and its text, as the cockpit reads it. Where a branch holds
+    the work, the branch line follows the list."""
+    head, text = split_package(package)
     rows = version_rows(old_body)
     what = " ".join(what.replace("|", "/").split()) or "No sentence given."
     rows.append(f"| v{len(rows) + 1} | {date} | {event} | {what} |")
     lines = ([head, ""] if head else []) + VERSIONS_HEAD + rows
-    lines += ["", f"Branch: `{branch}` (commit {commit[:7]})", "", text, ""]
-    body = "\n".join(lines)
-    if len(body) > BODY_LIMIT:
+    lines += ["", f"Branch: `{branch}` (commit {commit[:7]})"] if branch else []
+    body = "\n".join([*lines, "", text, ""])
+    if len(body) > BODY_LIMIT and branch:
         note = f"\n\nCut at GitHub's limit for an issue body. The whole file is on the branch `{branch}`.\n"
         body = body[:BODY_LIMIT - len(note)] + note
     return body
+
+
+def package_of(body: str) -> str:
+    """The package file that an issue body holds: the way back from `compose_body`."""
+    head, text = split_package(body)
+    return "\n".join(([head, ""] if head else []) + [text, ""])
 
 
 def shape_problems(kind: Kind, package: str | None) -> list[str]:
@@ -391,9 +408,11 @@ def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> 
     return done.stdout.strip()
 
 
-def prepare_tree(tree: str, branch: str) -> str:
-    """Puts the agent's checkout on the card's branch: the remote one where it exists (earlier work,
-    a design input), else a new one from the checkout's commit. Answers the start commit."""
+def prepare_tree(tree: str, branch: str, design: tuple[str, str] | None = None) -> str:
+    """Puts the agent's checkout on the card's branch: the remote one where it exists (earlier
+    work), else a new one from the checkout's commit. A design input leaves no branch, so a new
+    branch for a build first gets `design`: the package file's path and its text from the issue.
+    Answers the start commit."""
     git("config", "user.name", BOT, cwd=tree)
     git("config", "user.email", BOT_EMAIL, cwd=tree)
     if git("ls-remote", "--heads", "origin", branch, cwd=tree):
@@ -401,6 +420,13 @@ def prepare_tree(tree: str, branch: str) -> str:
         git("checkout", "-q", "-B", branch, "FETCH_HEAD", cwd=tree)
     else:
         git("checkout", "-q", "-B", branch, cwd=tree)
+        if design:
+            path = Path(tree, design[0])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(design[1], encoding="utf-8")
+            git("add", "--", design[0], cwd=tree)
+            if git("status", "--porcelain", "--", design[0], cwd=tree):
+                git("commit", "-q", "-m", f"{path.stem}: the blessed design input, from the issue", cwd=tree)
     return git("rev-parse", "HEAD", cwd=tree)
 
 
@@ -434,6 +460,11 @@ def outputs(**values: object) -> None:
             handle.writelines(f"{name}={value}\n" for name, value in values.items())
 
 
+def link(repo: str, number: int) -> str:
+    """The issue as a link, for the run's summary."""
+    return f"[#{number}](https://github.com/{repo}/issues/{number})"
+
+
 def summary(text: str) -> None:
     print(text)
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -461,7 +492,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
                 raise
             raise NoRun(f"dry run ({sign_in_state(args.model)}); {none}") from None
         branch = branch_of(chosen.package)
-        line = (f"#{chosen.issue['number']} {chosen.issue.get('title', '')}: {chosen.kind.name}, "
+        line = (f"{link(args.repo, chosen.issue['number'])} {chosen.issue.get('title', '')}: {chosen.kind.name}, "
                 f"branch `{branch}`")
         if args.dry_run:
             raise NoRun(f"dry run ({sign_in_state(args.model)}); a real run would claim {line}")
@@ -478,7 +509,8 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     try:
         if states_of(cards.issue(number)) != [kind.working]:
             raise RuntimeError("another claim changed the card's state at the same time")
-        start = prepare_tree(args.tree, branch)
+        design = (package_path(chosen.package), package_of(chosen.issue.get("body") or ""))
+        start = prepare_tree(args.tree, branch, design if kind.name == "build" else None)
         inputs, outs = Path(args.work, "in"), Path(args.work, "out")
         inputs.mkdir(parents=True, exist_ok=True)
         outs.mkdir(parents=True, exist_ok=True)
@@ -491,7 +523,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
         cards.relabel(number, [kind.before], [kind.working, RUNNER])
         cards.comment(number, f"{RELEASED}: the run could not start the work ({error}). No agent ran. "
                       "A later run or a session takes the card.")
-        summary(f"**Card runner: #{number} released before the work.** {error}")
+        summary(f"**Card runner: {link(args.repo, number)} released before the work.** {error}")
         return 1
     outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start)
     summary("\n".join([f"**Card runner: claimed {line}.**", *[f"- {n}" for n in notes]]))
@@ -604,33 +636,42 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         result = json.loads((out / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         result = None
-    head = git("rev-parse", "HEAD", cwd=args.tree)
-    pushed, push_error = "", ""
-    if head != args.start:
+    committed = git("rev-parse", "HEAD", cwd=args.tree) != args.start
+    try:
+        package = git("show", f"HEAD:{package_path(args.package)}", cwd=args.tree)
+    except RuntimeError:
+        package = None
+    problems = shape_problems(kind, package)
+    if not committed:
+        problems.insert(0, "the agent committed nothing")
+    how, why = verdict(kind, result, problems, args.budget)
+    old_body = cards.issue(number).get("body") or ""
+    what = read_text(out / "what-changed.txt", 300)
+    # A finished design input leaves no branch: the issue's body carries it to the build. Only a
+    # file that does not fit into the body needs the branch.
+    body = None
+    if how == "done" and kind.name == "design":
+        body = compose_body(package, old_body, kind.event, what, None, "", args.date)
+        body = body if len(body) <= BODY_LIMIT else None
+    pushed = ""
+    if committed and body is None:
         try:
             pushed = push(args.tree, str(Path(args.work, "clean")), args.branch, args.repo,
                           os.environ.get("GH_TOKEN", ""), remote)
         except RuntimeError as error:
-            push_error = str(error)
-    try:
-        package = git("show", f"HEAD:ch7/i2/packages/{args.package}.md", cwd=args.tree)
-    except RuntimeError:
-        package = None
-    problems = shape_problems(kind, package)
-    if not pushed:
-        problems.insert(0, f"the push failed: {push_error}" if push_error else "the agent committed nothing")
-    how, why = verdict(kind, result, problems, args.budget)
+            how, why = "stopped", f"{why + '; ' if how != 'done' else ''}the push failed: {error}"
     report = read_text(out / "report.md", 6000) or "The agent left no report."
-    where = f"Branch `{args.branch}` at `{pushed[:7]}`. " if pushed else "No commit was pushed. "
+    where = (f"Branch `{args.branch}` at `{pushed[:7]}`. " if pushed else
+             "No branch: the issue's body holds the design input. " if how == "done" else
+             "No commit was pushed. ")
     tail = f"{where}{cost_line(result, args.model)} Run: {args.run_url}"
+    card = link(args.repo, number)
     if how == "done":
-        issue = cards.issue(number)
-        what = read_text(out / "what-changed.txt", 300)
-        cards.set_body(number, compose_body(package, issue.get("body") or "", kind.event, what,
-                                            args.branch, pushed, args.date))
+        cards.set_body(number, body or compose_body(package, old_body, kind.event, what, args.branch,
+                                                    pushed, args.date))
         cards.relabel(number, [kind.after], [kind.working, RUNNER])
         cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}\n\n{tail}")
-        summary(f"**Card runner: #{number} handed in ({kind.event.lower()}).** {tail}")
+        summary(f"**Card runner: {card} handed in ({kind.event.lower()}).** {tail}")
         return 0
     marked = reserved(cards.issue(number))
     cards.relabel(number, [kind.before], [kind.working, RUNNER, RESERVED if how == "stopped" else None])
@@ -642,7 +683,7 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         unmarked = f" The mark `{RESERVED}` is removed." if marked else ""
         cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again. The runner "
                       f"does not take it again; a session does.{unmarked}\n\n{report}\n\n{tail}")
-    summary(f"**Card runner: #{number} {how}.** {why}. {tail}")
+    summary(f"**Card runner: {card} {how}.** {why}. {tail}")
     return 0 if how == "released" else 1
 
 

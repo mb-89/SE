@@ -88,6 +88,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
       - name: The runner's own tests
         run: uv run --no-project python -m unittest discover -s runner/tools -p 'test_card_runner.py'
       # The sign-in is set for the later steps only where it exists: an empty key would hide the

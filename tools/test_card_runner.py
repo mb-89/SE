@@ -274,7 +274,7 @@ class Picking(Folders):
         self.github.card(1, [])
         self.assertEqual(self.claim("--dry-run"), 0)
         self.assertEqual(self.github.writes, [])
-        self.assertIn("dry run (no API sign-in is set); a real run would claim #1", (self.root / "summary").read_text())
+        self.assertIn(f"dry run (no API sign-in is set); a real run would claim [#1](https://github.com/{REPO}/issues/1) AB1.2", (self.root / "summary").read_text())
 
     def test_a_dry_run_with_a_sign_in_says_whether_the_api_answers(self) -> None:
         self.github.card(1, [])
@@ -346,12 +346,49 @@ class Working(Folders):
         self.assertEqual(runner.version_rows(body), [
             "| v1 | 2026-01-01 | Plan card | Written from the plan. |",
             "| v2 | 2026-01-03 | Design input | Design input / written. |"])
-        head = git("rev-parse", "work/AB1.2", cwd=self.remote)
-        self.assertIn(f"Branch: `work/AB1.2` (commit {head[:7]})", body)
         self.assertIn("## For the person\n\n- One command counts the words.", body)
         last = self.github.comments[1][-1]["body"]
         self.assertTrue(last.startswith(f"{runner.HANDED_IN} (design input)."))
         self.assertIn("Cost: $3.46 of API credits, 40 turns, 12 min", last)
+        self.assertIn(f"[#1](https://github.com/{REPO}/issues/1) handed in", (self.root / "summary").read_text())
+
+    def test_a_design_input_leaves_no_branch(self) -> None:
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        self.assertEqual(git("branch", "--list", "work/*", cwd=self.remote), "")
+        self.assertNotIn("Branch:", self.github.issues[1]["body"])
+        self.assertIn("No branch: the issue's body holds the design input.", self.github.comments[1][-1]["body"])
+        self.assertEqual(runner.package_of(self.github.issues[1]["body"]), runner.package_of(DESIGN_INPUT))
+
+    def test_a_design_input_too_long_for_the_body_keeps_its_branch(self) -> None:
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT + "x" * runner.BODY_LIMIT, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        head = git("rev-parse", "work/AB1.2", cwd=self.remote)
+        self.assertIn(f"Branch: `work/AB1.2` (commit {head[:7]})", self.github.issues[1]["body"])
+
+    def test_a_build_starts_from_the_design_input_in_the_issue(self) -> None:
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        self.github.issues[1]["labels"] = [{"name": n} for n in ("se:package", "se:input-blessed")]
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        (self.root / "outputs").unlink()
+        git("checkout", "-q", BASE, cwd=self.tree)
+        git("reset", "-q", "--hard", f"origin/{BASE}", cwd=self.tree)
+        self.claim()
+        self.assertEqual(self.outputs()["kind"], "build")
+        self.assertEqual((self.tree / "ch7/i2/packages/AB1.2.md").read_text(), runner.package_of(DESIGN_INPUT))
+        self.assertEqual(git("rev-parse", "HEAD", cwd=self.tree), self.outputs()["start"])
+        self.assertEqual(git("status", "--porcelain", cwd=self.tree), "")
+        self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("build"), 0)
+        head = git("rev-parse", "work/AB1.2", cwd=self.remote)
+        self.assertIn(f"Branch: `work/AB1.2` (commit {head[:7]})", self.github.issues[1]["body"])
 
     def test_a_build_is_handed_in_to_the_output_review(self) -> None:
         self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)

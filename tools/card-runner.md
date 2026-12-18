@@ -3,8 +3,8 @@
 The card runner is a spike. It is one agent that works one work package on API credits, with no session. A
 GitHub Actions workflow starts it: `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
 
-No real run has worked a card yet. The tests cover the claim and the hand-in against a GitHub in memory. Dry runs
-on GitHub read the real cards.
+One real run has worked a card: a design input. No build has run yet. The tests cover the claim and the hand-in
+against a GitHub in memory.
 
 ## For an integrator or an SE agent
 
@@ -31,7 +31,7 @@ Each run ends with one comment on the card. Its first words say what you do next
 
 | The comment starts | The card then | What you do |
 |---|---|---|
-| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file and names the branch. | Nothing until the person answers. Merge the branch after a blessed output, as for a worker. |
+| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file. After a build it names the branch. | Nothing until the person answers. Merge the branch after a blessed output, as for a worker. |
 | "Stopped by the cloud runner" | Has its earlier state again, and the mark is gone. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
 | "Released by the cloud runner" | Has its earlier state again, and keeps its mark. | Nothing. The credits or the sign-in ended the run, and a later run takes the card. |
 
@@ -45,9 +45,14 @@ The hand-in comment is the worker's report: the bottom line, "For the person", t
 2. **Work.** The agent is the Claude Agent SDK. It works in a checkout of `main` on the branch `work/<package
    id>`. It follows the worker brief for one phase: the design input, or the build with its design output. Its step
    has no GitHub token. It commits and does not push.
-3. **Hand-in.** The run pushes the commits. It writes the package file into the issue body, with one more version
-   row and the branch line. It sets `se:wait-input` or `se:wait-output`. It comments the agent's report and the
-   cost in dollars.
+3. **Hand-in.** The run writes the package file into the issue body, with one more version row. It sets
+   `se:wait-input` or `se:wait-output`. It comments the agent's report and the cost in dollars. The run's summary
+   links the issue.
+
+A design input leaves no branch. The issue body holds it, and the build starts from the body: the run commits the
+blessed text as the first commit of `work/<package id>`. Only a build pushes that branch, and the body then names
+it. The branch goes when its commits are in `main`: the workflow `branch-cleanup` deletes it. Two cases keep a
+branch earlier: a design input that is too long for an issue body, and a stopped run with commits.
 
 A run that does not finish gives the card its earlier state and says why. "Stopped" means the ceiling was
 reached, the agent failed, or the package file is not in shape. "Released" means the credits ran out or the API
@@ -99,11 +104,12 @@ workflow.
 
 ## What the spike must show
 
-- The agent signs in with GitHub's identity token for a run of hours. The workflow renews the token each minute.
-- The Console counts the Agent SDK's requests against the plan's API credits.
-- What a design input and a build cost in dollars. The hand-in comments say it.
-- SE's plugin loads in the agent. The run's log lists the loaded plugins.
-- The Actions token can push the card's branch.
+- The agent signs in with GitHub's identity token. Shown for a run of minutes; open for a run of hours. The API
+  takes each identity token once, so the workflow renews the file every 15 seconds.
+- The Console counts the Agent SDK's requests against the plan's API credits. The person reads this in the Console.
+- What a design input and a build cost in dollars. The hand-in comments say it. Open for a build.
+- SE's plugin loads in the agent. Not yet: the first run's log lists no SE plugin.
+- The Actions token can push the card's branch. Shown.
 
 Known limits:
 
