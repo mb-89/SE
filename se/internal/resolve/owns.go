@@ -31,6 +31,8 @@ type Table struct {
 	// of the file below se/ (MOD1.7).
 	Hooks  []Hook
 	Agents map[string]string
+	// Parts are the modules with a part, in the order of the modules: the module host runs them (MOD1.9.2).
+	Parts []string
 }
 
 // Owns merges the modules' owns:, door: and outside: entries. A path owned twice gives a refusal that names both
@@ -67,6 +69,9 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 			}
 		}
 		t.Hooks = append(t.Hooks, m.Hooks...)
+		if m.Part {
+			t.Parts = append(t.Parts, m.Element)
+		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
 		}

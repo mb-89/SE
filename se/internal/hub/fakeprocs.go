@@ -38,14 +38,14 @@ func (f *FakeProcs) Hold(path string) { f.mu.Lock(); f.locks[path] = true; f.mu.
 // Free frees the lock at path.
 func (f *FakeProcs) Free(path string) { f.mu.Lock(); delete(f.locks, path); f.mu.Unlock() }
 
-func (f *FakeProcs) Start(program string, env map[string]string, exited func(code int, text string)) (Proc, error) {
+func (f *FakeProcs) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (Proc, error) {
 	f.mu.Lock()
 	main, ok := f.programs[program]
 	if !ok {
 		f.mu.Unlock()
 		return nil, errors.New("no program " + program)
 	}
-	p := &FakeProc{Program: program, Env: env, Pid: 2000 + len(f.procs), procs: f, exited: exited,
+	p := &FakeProc{Program: program, Args: args, Env: env, Pid: 2000 + len(f.procs), procs: f, exited: exited,
 		dead: make(chan struct{})}
 	f.procs = append(f.procs, p)
 	f.mu.Unlock()
@@ -94,6 +94,7 @@ func (f *FakeProcs) Last(program string) *FakeProc {
 // FakeProc is one process in memory.
 type FakeProc struct {
 	Program string
+	Args    []string
 	Env     map[string]string
 	Pid     int
 	procs   *FakeProcs

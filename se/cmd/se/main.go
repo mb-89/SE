@@ -24,6 +24,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -43,6 +44,9 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
+	}
+	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
+		os.Exit(module.MainHost(hostParts(), os.Args[2:]))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -156,7 +160,10 @@ func serveHub(env map[string]string) int {
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
-	err := hub.Serve(hubDir(env), idle, done, hubDoors(), record, sentinel(), band(env), background(env), queue(env), documents(env), stepsPart(env), vcPart(env), localDoor(env))
+	doors := hubDoors()
+	doors.Env = env
+	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
+	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
 		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)

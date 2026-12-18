@@ -63,3 +63,35 @@ func (e *natsEnds) Publish(subject string, data []byte) error {
 }
 
 func (e *natsEnds) Closed() <-chan struct{} { return e.closed }
+
+func (e *natsEnds) Subscribe(subject string, fn func(data []byte) []byte) (func(), error) {
+	sub, err := e.nc.Subscribe(subject, func(m *nats.Msg) {
+		if b := fn(m.Data); b != nil && m.Reply != "" {
+			_ = m.Respond(b)
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = sub.Unsubscribe() }, e.nc.Flush()
+}
+
+func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	m, err := e.nc.Request(subject, data, timeout)
+	if err != nil {
+		return nil, err
+	}
+	return m.Data, nil
+}
+
+// MainHost is the main of the real module host: RunHost on the real machine (MOD1.9.2).
+func MainHost(parts map[string]Part, names []string) int {
+	p := osdoor.Real{}
+	env := map[string]string{}
+	for _, kv := range p.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return RunHost(Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}, parts, names)
+}

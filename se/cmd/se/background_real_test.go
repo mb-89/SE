@@ -65,7 +65,7 @@ func TestRealBackgroundLive(t *testing.T) {
 	sh("git", "init", "-q", "-b", "main")
 	sh("git", "config", "user.email", "t@example.com")
 	sh("git", "config", "user.name", "t")
-	write("se.yaml", "tests:\n  background: \"on\"\n  quiet: 1\n")
+	write("se.yaml", "components:\n  se:\n    config:\n      checks:\n        tests:\n          background: \"on\"\n          quiet: 1\n")
 	write("go.mod", "module p\n\ngo 1.24\n")
 	write("a/a.go", "// traces: a\npackage a\n\nfunc A() int { return 1 }\n")
 	write("a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A() != 1 {\n\t\tt.Fatal(\"A\")\n\t}\n}\n")
