@@ -110,7 +110,7 @@ func TestTheHookTable(t *testing.T) {
 	if err := json.Unmarshal(out["hooks/hooks.json"], &got); err != nil {
 		t.Fatalf("hooks.json: %v", err)
 	}
-	const se, fwd, pre, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "/h/.se/hooks/pre.sh", "http://127.0.0.1:27190/hook/claude"
+	const se, fwd, pre, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "/h/.se/bin/se-hook --se hook PreToolUse", "http://127.0.0.1:27190/hook/claude"
 	want := map[string][]string{
 		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
 		"UserPromptExpansion": {"|http " + url},

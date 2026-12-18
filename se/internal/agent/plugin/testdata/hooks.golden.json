@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/i/hooks/pre.sh"
+            "command": "/i/bin/se-hook --se hook PreToolUse"
           }
         ]
       },

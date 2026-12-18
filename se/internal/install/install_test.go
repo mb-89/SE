@@ -193,7 +193,7 @@ func TestWindowsProgramNames(t *testing.T) {
 	}
 }
 
-// The programs and the hook scripts are executable on disk, also after a repair (the harness runs them). Windows
+// The programs are executable on disk, also after a repair (the harness runs them). Windows
 // has no mode bits: a program runs by its suffix, so there each file is there under its name (CI1.2).
 func TestExecutable(t *testing.T) {
 	x, _ := machine(t)
@@ -205,7 +205,7 @@ func TestExecutable(t *testing.T) {
 	x.Home, x.Install = home, home+"/.se"
 	x.Files = files.Real{Root: t.TempDir(), Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: x.Install, Home: home}}
 	check := func(when string) { // the fake se is a shell script: each file runs when it is executable
-		for _, p := range []string{Program(x, "se"), Program(x, "se-hook"), "hooks/pre.sh"} {
+		for _, p := range []string{Program(x, "se"), Program(x, "se-hook")} {
 			if windows {
 				if _, err := os.Stat(x.Install + "/" + p); err != nil {
 					t.Errorf("%s: %s is not there (%v)", when, p, err)

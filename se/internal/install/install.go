@@ -165,13 +165,13 @@ func content(x sio.IO, p string) ([]byte, error) {
 	return release.ReadFile("release/" + p)
 }
 
-// write writes a release file into the installation; the programs and the hook scripts are executable.
+// write writes a release file into the installation; the programs are executable.
 func write(x sio.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
 	}
-	if _, bin := binaries(x)[p]; err == nil && (bin || strings.HasPrefix(p, "hooks/")) {
+	if _, bin := binaries(x)[p]; err == nil && bin {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
 	}
 	return b, err
