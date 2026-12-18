@@ -22,7 +22,7 @@
 # started before the workflow is on the default branch.
 #
 # Optional repository variables: SE_RUNNER_MODEL (default claude-opus-5-5), SE_RUNNER_EFFORT,
-# SE_RUNNER_BUDGET_USD (the most one run may spend, default 20), SE_RUNNER_BASE (the integration
+# SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
 #
 # Switch it off by setting SE_CARD_RUNNER to anything but `on`, or by disabling this workflow.

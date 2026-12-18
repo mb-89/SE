@@ -658,7 +658,7 @@ def make_parser() -> argparse.ArgumentParser:
         sub.add_argument("--tree", required=True, help="the agent's checkout of the base branch")
         sub.add_argument("--work", required=True, help="the folder for the agent's inputs and outputs")
         sub.add_argument("--model", default=env("SE_RUNNER_MODEL") or "claude-opus-5-5")
-        sub.add_argument("--budget", type=float, default=float(env("SE_RUNNER_BUDGET_USD") or 20),
+        sub.add_argument("--budget", type=float, default=float(env("SE_RUNNER_BUDGET_USD") or 100),
                          help="the most one run may spend, in US dollars")
         sub.add_argument("--run-url", default="", help="the address of the workflow run")
         return sub
