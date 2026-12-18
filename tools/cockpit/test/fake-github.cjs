@@ -6,6 +6,7 @@ const http = require('http');
 const crypto = require('crypto');
 
 const BASE_TIME = Date.parse('2026-01-01T00:00:00Z');
+const BASE_TIME_ISO = new Date(BASE_TIME).toISOString();
 
 function escapeHtml(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -64,7 +65,10 @@ function createFake(opts = {}) {
     appMarkOnWrite: null, // e.g. {slug: 'claude'}: comments written get this mark
     nextCommentId: 1,
     files: new Map(),    // 'owner/name@ref:path' -> text, for the contents API (ref '' is the default branch)
+    variables: new Map(), // 'owner/name' -> Map(name -> value), the repository variables
+    variablesReadOnly: new Set(), // repositories whose variables the token can read but not write (403)
   };
+  fake.variablesOf = (r) => { if (!fake.variables.has(r)) fake.variables.set(r, new Map()); return fake.variables.get(r); };
   const home = owner + '/' + repo;
   fake.issuesOf = (r) => { if (!fake.repos.has(r)) fake.repos.set(r, new Map()); return fake.repos.get(r); };
   fake.issues = fake.issuesOf(home);
@@ -206,6 +210,33 @@ function createFake(opts = {}) {
       const k = cm[1] + '/' + cm[2] + '@' + (u.searchParams.get('ref') || '') + ':' + decodeURIComponent(cm[3]);
       if (!fake.files.has(k)) return send(res, rec, 404, { message: 'Not Found' });
       return sendRaw(req, res, rec, fake.files.get(k));
+    }
+    // Repository variables (Actions variables API): GET one, PATCH one, POST a new one (CP1.10).
+    const vm = /^\/repos\/([^/]+)\/([^/]+)\/actions\/variables(?:\/([^/]+))?$/.exec(u.pathname);
+    if (vm) {
+      const rk = vm[1] + '/' + vm[2];
+      const vars = fake.variablesOf(rk);
+      const name = vm[3] ? decodeURIComponent(vm[3]) : null;
+      if (req.method === 'GET' && name) {
+        if (!vars.has(name)) return send(res, rec, 404, { message: 'Not Found' });
+        return sendGet(req, res, rec, { name, value: vars.get(name), created_at: BASE_TIME_ISO, updated_at: BASE_TIME_ISO });
+      }
+      if (req.method === 'PATCH' || req.method === 'POST') {
+        if (fake.variablesReadOnly.has(rk)) return send(res, rec, 403, { message: 'Resource not accessible by personal access token' });
+        const b = await readBody(req);
+        if (!b || typeof b.value !== 'string') return send(res, rec, 422, { message: 'Validation Failed' });
+        fake.rateUsed += 1;
+        if (req.method === 'PATCH') {
+          if (!name || !vars.has(name)) return send(res, rec, 404, { message: 'Not Found' });
+          vars.set(name, b.value);
+          return send(res, rec, 204);
+        }
+        if (name || typeof b.name !== 'string') return send(res, rec, 404, { message: 'Not Found' });
+        if (vars.has(b.name)) return send(res, rec, 409, { message: 'Already exists' });
+        vars.set(b.name, b.value);
+        return send(res, rec, 201, {});
+      }
+      return send(res, rec, 404, { message: 'Not Found' });
     }
     // The repository's comments, newest first with sort=created&direction=desc; since filters by update time.
     const rc = /^\/repos\/([^/]+)\/([^/]+)\/issues\/comments$/.exec(u.pathname);

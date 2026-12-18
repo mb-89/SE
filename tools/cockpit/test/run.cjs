@@ -720,7 +720,7 @@ test('T29 design outputs are apart from design inputs: their own part, the desig
   await until(async () => !(await page.isVisible('[data-queue="waiting"] [data-part="output"]')), 3000, 'empty part hidden');
 });
 
-test('T30 worker limit in the settings; blessed items wait in plan order, the first is next', async (b, fake) => {
+test('T30 blessed items wait in plan order, the first is next', async (b, fake) => {
   for (const [n, t] of [[1, 'AB1.1 One'], [2, 'AB1.2 Two'], [3, 'AB1.3 Three']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:build'] });
   for (const [n, t] of [[4, 'CD2.10 Later'], [5, 'CD2.2 First'], [6, 'AB9.1 Earliest group']]) fake.add({ number: n, title: t, labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
   fake.add({ number: 7, title: 'EF1 Ready', labels: ['se:package', 'se:iter-2'] });
@@ -732,12 +732,6 @@ test('T30 worker limit in the settings; blessed items wait in plan order, the fi
   assert(!(await page.textContent('[data-item="5"] .tag')).includes('next'), 'only the first');
   eq((await page.textContent('[data-queue="buffer"] [data-part="blessed"] .part-head')).trim(), 'Blessed, waiting for a free worker', 'no building n of m (DEC-U69)');
   eq(JSON.stringify(await part('ready')), '[7]', 'ready part');
-  await page.click('#menu > summary');
-  await page.click('#menu [data-action="settings"]');
-  eq(await page.inputValue('#s-workers'), '4', 'setting default 4');
-  await page.fill('#s-workers', '2');
-  await page.click('#s-save');
-  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.workers')), '2', 'setting kept');
 });
 
 test('T31 agent replies after the person\'s answer show at the top of the item, newest first', async (b, fake) => {
@@ -1112,13 +1106,6 @@ test('T43 blocked items are not in the buffer or its time; an empty queue shows 
   eq(await page.$('[data-queue] [data-item="16"]'), null, 'not in a queue');
   assert((await page.textContent('#problems')).includes('has no estimate_min'), 'a problem instead');
   eq(await page.getAttribute('#footer', 'data-blocked'), '2', 'CC2 and CC4 blocked');
-  // The worker setting does not change the times: there is no schedule.
-  await page.click('#menu > summary');
-  await page.click('#menu [data-action="settings"]');
-  await page.fill('#s-workers', '2');
-  await page.click('#s-save');
-  await ready(page);
-  eq(await page.textContent('[data-queue="buffer"] .qtime'), '1 h 30 min', 'two workers: the same sum');
   // An empty queue shows no time.
   for (const n of [1, 2]) fake.change(n, (i) => { i.state = 'closed'; });
   for (const n of [11, 12, 13, 14, 15, 16]) fake.change(n, (i) => { i.labels = ['se:package', 'se:iter-2', 'se:build']; });
@@ -1786,6 +1773,103 @@ test('T71 the header sums the rounded rows (CP1.9)', async (b, fake) => {
   await ready(page);
   await until(async () => (await qtime(page, 'buffer')) === '1 h 5 min', 5000, 'header: ' + await qtime(page, 'buffer'));
   eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2)]), '["30 min","35 min"]', 'rows');
+});
+
+// ---------- CP1.10: the worker limit is the repository variable SE_MAX_WORKERS ----------
+const LIMIT = 'SE_MAX_WORKERS';
+const limitField = (repo) => 'input[data-limit-repo="' + repo + '"]';
+async function openSettings(page) {
+  await page.click('#menu > summary');
+  await page.click('#menu [data-action="settings"]');
+  await page.waitForSelector('#settings[open]');
+}
+const limitWrites = (fake) => fake.requests((r) => r.method !== 'GET' && r.path.includes('/actions/variables'));
+
+test('T72 the person sets the limit; an agent reads it (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  fake.variablesOf('acme/proj').set(LIMIT, '4');
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openSettings(page);
+  eq(await page.inputValue(limitField('acme/proj')), '4', 'the field shows the variable');
+  await page.fill(limitField('acme/proj'), '3');
+  await page.click('#s-save');
+  await until(async () => fake.variablesOf('acme/proj').get(LIMIT) === '3', 5000, 'the variable is 3');
+  // An agent reads it with one plain call, as gh api does.
+  const r = await fetch(fake.url + '/repos/acme/proj/actions/variables/' + LIMIT, { headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json' } });
+  eq(r.status, 200, 'the agent\'s read');
+  eq(Number((await r.json()).value), 3, 'the agent reads 3');
+  // The agent block tells agents how to read it.
+  const agents = await page.textContent('#for-agents');
+  assert(agents.includes('gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value'), 'the agent block names the call');
+  assert(/not set means 4/.test(agents), 'the agent block names the default');
+});
+
+test('T73 not set means 4; nothing is written until the person saves (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  assert(fake.requests((r) => r.method === 'GET' && r.path === '/repos/acme/proj/actions/variables/' + LIMIT).length >= 1, 'the page reads the variable at start');
+  await openSettings(page);
+  eq(await page.inputValue(limitField('acme/proj')), '4', 'not set shows 4');
+  eq(limitWrites(fake).length, 0, 'no write before a save');
+  await page.click('#s-save');
+  eq(limitWrites(fake).length, 0, 'an unchanged default is not written');
+  await openSettings(page);
+  await page.fill(limitField('acme/proj'), '5');
+  await page.click('#s-save');
+  await until(async () => fake.variablesOf('acme/proj').get(LIMIT) === '5', 5000, 'the variable is made');
+  eq(limitWrites(fake).map((r) => r.method + ' ' + r.path).join(), 'POST /repos/acme/proj/actions/variables', 'a new variable is a POST');
+});
+
+test('T74 a token without the permission: the old value stays, the remedy shows (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  fake.variablesOf('acme/proj').set(LIMIT, '4');
+  fake.variablesReadOnly.add('acme/proj');
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openSettings(page);
+  await page.fill(limitField('acme/proj'), '2');
+  await page.click('#s-save');
+  await until(async () => /Variables: read and write/.test(await page.textContent('#s-limit-err')), 5000, 'the remedy');
+  assert((await page.textContent('#s-limit-err')).includes('acme/proj'), 'the error names the repository');
+  eq(fake.variablesOf('acme/proj').get(LIMIT), '4', 'the variable is unchanged');
+  eq(await page.inputValue(limitField('acme/proj')), '4', 'the field shows the old value');
+  assert(await page.isVisible('#settings[open]'), 'the settings stay open');
+  // The help says which permission the token needs.
+  assert((await page.textContent('#help')).includes('Variables'), 'the help names the permission');
+});
+
+test('T75 one limit per repository (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  fake.add({ repo: 'acme/other', number: 1, title: 'BB1 Other' });
+  fake.variablesOf('acme/proj').set(LIMIT, '2');
+  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.repos': 'acme/proj\nacme/other' } });
+  await ready(page);
+  await openSettings(page);
+  eq(await page.inputValue(limitField('acme/proj')), '2', 'the first repository');
+  eq(await page.inputValue(limitField('acme/other')), '4', 'the second repository, not set');
+  await page.fill(limitField('acme/other'), '6');
+  await page.click('#s-save');
+  await until(async () => fake.variablesOf('acme/other').get(LIMIT) === '6', 5000, 'the second variable');
+  eq(fake.variablesOf('acme/proj').get(LIMIT), '2', 'the first is unchanged');
+  eq(limitWrites(fake).length, 1, 'only the changed repository is written');
+});
+
+test('T76 no worker limit in browser storage (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  fake.variablesOf('acme/proj').set(LIMIT, '4');
+  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.workers': '7' } });
+  await ready(page);
+  await openSettings(page);
+  eq(await page.inputValue(limitField('acme/proj')), '4', 'the variable, not the old storage key');
+  await page.fill(limitField('acme/proj'), '3');
+  await page.click('#s-save');
+  await until(async () => fake.variablesOf('acme/proj').get(LIMIT) === '3', 5000, 'saved');
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => /worker/i.test(k) && localStorage.getItem(k) !== '7'));
+  eq(keys.length, 0, 'no worker key written: ' + keys.join());
+  eq(await page.$('#s-workers'), null, 'the old field is gone');
+  assert(!/se-cockpit\.workers|maxWorkers|DEFAULT_WORKERS/.test(fs.readFileSync(PAGE, 'utf8')), 'the old code is gone');
 });
 
 (async () => {

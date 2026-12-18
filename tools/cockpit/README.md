@@ -17,6 +17,13 @@ Design input and output: [`ch7/i2/packages/CP1.md`](../../ch7/i2/packages/CP1.md
 
 The menu at the top right holds the help, the settings, "Read everything again" and "Forget token".
 
+## Worker limit
+
+The worker limit is the repository variable `SE_MAX_WORKERS`, one per repository; not set means 4. The person sets
+it in the cockpit's settings. The token needs the repository permission "Variables: read and write" for that.
+Agents read it with `gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value` and start a build
+only while fewer items than that are in `se:build`.
+
 ## Writer check
 
 `node tools/cockpit/check.cjs <issue.json> [<comments.json>]` runs the cockpit's own item checks on one issue, as it
@@ -26,7 +33,7 @@ in the page says how to call it.
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T54. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T76. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.
