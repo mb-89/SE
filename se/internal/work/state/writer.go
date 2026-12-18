@@ -22,31 +22,25 @@ type Writer struct {
 // Write reads the inputs, writes work/state and gives the message it wrote.
 func (w Writer) Write() (*msg.State, error) {
 	v := map[string]any{"Q": "?", "N": "?", "S": "?", "I": "?", "W": "?", "E": "?", "C": "?"}
-	read := func(name string) (sio.Value, error) {
+	vals := map[string]sio.Value{}
+	for _, name := range []string{"work/packages", "notes/open", "trace/current", "findings/*"} {
 		val, err := w.Port.Read(name)
 		if err != nil {
-			return sio.Value{}, fmt.Errorf("read %s: %w", name, err)
+			return nil, fmt.Errorf("read %s: %w", name, err)
 		}
 		if err := newer(val); err != nil {
-			return sio.Value{}, err
+			return nil, err
 		}
-		return val, nil
+		vals[name] = val
 	}
-	val, err := read("work/packages")
-	if err != nil {
+	var err error
+	if v["Q"], err = Queue(vals["work/packages"]); err != nil {
 		return nil, err
 	}
-	if v["Q"], err = Queue(val); err != nil {
-		return nil, err
-	}
-	if val, err = read("notes/open"); err != nil {
-		return nil, err
-	} else if val.Provided {
+	if val := vals["notes/open"]; val.Provided {
 		v["N"] = len(val.Messages)
 	}
-	if val, err = read("trace/current"); err != nil {
-		return nil, err
-	} else if val.Provided {
+	if val := vals["trace/current"]; val.Provided {
 		n := 0
 		for _, m := range val.Messages {
 			if tr, ok := m.(*msg.Trace); ok {
@@ -59,9 +53,7 @@ func (w Writer) Write() (*msg.State, error) {
 		v["S"] = n
 	}
 	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C.
-	if val, err = read("findings/*"); err != nil {
-		return nil, err
-	} else if val.Provided {
+	if val := vals["findings/*"]; val.Provided {
 		by := map[string]int{}
 		for _, m := range val.Messages {
 			if f, ok := m.(*msg.Finding); ok {

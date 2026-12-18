@@ -63,6 +63,18 @@ type ran struct {
 	left          map[string]string
 }
 
+// add adds what another adapter ran.
+func (r *ran) add(o ran) {
+	r.total, r.reused = r.total+o.total, r.reused+o.reused
+	r.suiteOnly, r.tests = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...)
+	for id, why := range o.left {
+		if r.left == nil {
+			r.left = map[string]string{}
+		}
+		r.left[id] = why
+	}
+}
+
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
 // sio.ErrNotImplemented is a part not built (no answer in the fake world).
 type adapter func(x sio.IO, s selection) (ran, error)
@@ -170,6 +182,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		s.passed = passed(x.Files)
 	}
 	start := x.Clock.Now()
+	var all ran
 	for _, l := range langs {
 		var r ran
 		err := cli.Slow(x.Clock, s.progress, start, l+" tests", func() (err error) {
@@ -185,25 +198,17 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			o.failed = append(o.failed, skip{l, err.Error(), "RUNME setup repair"})
 			continue
 		}
-		o.Total += r.total
-		o.Reused += r.reused
-		o.SuiteOnly = append(o.SuiteOnly, r.suiteOnly...)
-		for id, why := range r.left {
-			if o.Left == nil {
-				o.Left = map[string]string{}
-			}
-			o.Left[id] = why
+		all.add(r)
+	}
+	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
+	o.Selected = len(o.Tests)
+	for _, t := range o.Tests {
+		switch t.Result {
+		case "pass":
+			o.Passed++
+		case "fail":
+			o.Failed++
 		}
-		o.Selected += len(r.tests)
-		for _, t := range r.tests {
-			switch t.Result {
-			case "pass":
-				o.Passed++
-			case "fail":
-				o.Failed++
-			}
-		}
-		o.Tests = append(o.Tests, r.tests...)
 	}
 	o.Took = x.Clock.Now().Sub(start)
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
@@ -369,15 +374,24 @@ func treeOf(x sio.IO, changed []string) (string, error) {
 	if len(changed) == 0 {
 		return log[0].ID, nil
 	}
+	sum, err := filesHash(x.Files, changed)
+	if err != nil {
+		return "", err
+	}
+	return log[0].ID + "-" + sum[:12], nil
+}
+
+// filesHash is the hash of the files, each by its path and bytes; a file that is gone counts as empty.
+func filesHash(f sio.Files, paths []string) (string, error) {
 	var b strings.Builder
-	for _, p := range changed {
-		data, err := x.Files.Read(p)
+	for _, p := range paths {
+		data, err := f.Read(p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return "", err
 		}
 		fmt.Fprintf(&b, "%s\x00%s\x00", p, hash(data))
 	}
-	return log[0].ID + "-" + hash([]byte(b.String()))[:12], nil
+	return hash([]byte(b.String())), nil
 }
 
 // hash is the SHA-256 of the bytes, in hex.
