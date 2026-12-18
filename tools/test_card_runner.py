@@ -78,6 +78,9 @@ class GitHub:
         self.issues: dict[int, dict] = {}
         self.comments: dict[int, list[dict]] = {}
         self.writes: list[tuple[str, str]] = []
+        self.pulls: list[dict] = []
+        self.checks: list[str] = []
+        self.refuses_pulls = False
 
     def card(self, number: int, labels: list[str], body: str = PLAN_CARD, blocked: int = 0,
              association: str = "OWNER") -> dict:
@@ -120,6 +123,16 @@ class GitHub:
         if match := re.fullmatch(rf"repos/{REPO}/issues/(\d+)/labels/(.+)", path):
             issue = self.issues[int(match.group(1))]
             issue["labels"] = [label for label in issue["labels"] if label["name"] != match.group(2)]
+            return None
+        if match := re.fullmatch(rf"repos/{REPO}/pulls(\?state=open&head=acme:(.+))?", path):
+            if method == "GET":
+                return [pull for pull in self.pulls if pull["head"] == match.group(2)]
+            if self.refuses_pulls:
+                raise RuntimeError("GitHub Actions is not permitted to create or approve pull requests")
+            self.pulls.append({**body, "html_url": f"https://github.com/{REPO}/pull/{90 + len(self.pulls)}"})
+            return self.pulls[-1]
+        if path == f"repos/{REPO}/actions/workflows/check.yml/dispatches":
+            self.checks.append(body["ref"])
             return None
         raise AssertionError(f"no route: {method} {path}")
 
@@ -178,7 +191,7 @@ class Folders(unittest.TestCase):
     def hand_in(self, kind: str) -> int:
         made = self.outputs()
         return self.run_step("hand-in", "--issue", made["issue"], "--kind", kind, "--package",
-                             made["package"], "--branch", made["branch"], "--start", made["start"],
+                             made["package"], "--branch", made["branch"], "--base", BASE, "--start", made["start"],
                              "--date", "2026-01-03", remote=str(self.remote))
 
 
@@ -399,6 +412,38 @@ class Working(Folders):
         self.assertEqual(self.hand_in("build"), 0)
         self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
         self.assertIn("## Design output", self.github.issues[1]["body"])
+
+    def test_a_build_ends_in_a_pull_request_with_its_check_started(self) -> None:
+        self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
+        self.hand_in("build")
+        self.assertEqual([(p["head"], p["base"], p["title"]) for p in self.github.pulls],
+                         [("work/AB1.2", BASE, "AB1.2 Count the words")])
+        self.assertIn("Work package: #1.", self.github.pulls[0]["body"])
+        self.assertEqual(self.github.checks, ["work/AB1.2"])
+        self.assertIn(f"Pull request: https://github.com/{REPO}/pull/90 .", self.github.comments[1][-1]["body"])
+        self.hand_in("build")
+        self.assertEqual(len(self.github.pulls), 1)
+
+    def test_a_refused_pull_request_is_said_and_the_build_is_still_handed_in(self) -> None:
+        self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
+        self.github.refuses_pulls = True
+        self.assertEqual(self.hand_in("build"), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
+        self.assertIn("No pull request was opened (GitHub Actions is not permitted",
+                      self.github.comments[1][-1]["body"])
+
+    def test_a_design_input_opens_no_pull_request(self) -> None:
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        self.assertEqual(self.github.pulls, [])
 
     def test_a_build_without_its_design_output_stops_and_keeps_the_work(self) -> None:
         self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)

@@ -51,6 +51,8 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write # a build ends in a pull request
+  actions: write # to start the check of that pull request
   id-token: write # GitHub's identity token, for the sign-in without a stored key
 
 concurrency:

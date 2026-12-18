@@ -43,6 +43,8 @@ from pathlib import Path
 PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
 # The person's mark on a card: only the runner works it. A session leaves the card alone.
 RESERVED = "se:for-runner"
+# The workflow whose check the base branch requires of a pull request.
+CHECK = "check.yml"
 STATES = ("se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output",
           "se:sent-back", "se:output-blessed", "se:accepted")
 TRUSTED = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -330,6 +332,18 @@ class Cards:
 
     def comment(self, number: int, text: str) -> None:
         self.api("POST", f"repos/{self.repo}/issues/{number}/comments", {"body": text})
+
+    def pull_request(self, branch: str, base: str, title: str, text: str) -> dict:
+        """The open pull request of the branch; a new one where it has none."""
+        owner = self.repo.split("/")[0]
+        found = self.api("GET", f"repos/{self.repo}/pulls?state=open&head={owner}:{branch}", None) or []
+        return found[0] if found else self.api(
+            "POST", f"repos/{self.repo}/pulls", {"title": title, "head": branch, "base": base, "body": text})
+
+    def start_check(self, branch: str) -> None:
+        """Starts the workflow that the base branch requires. A pull request that a workflow's token
+        opens starts no workflow by itself."""
+        self.api("POST", f"repos/{self.repo}/actions/workflows/{CHECK}/dispatches", {"ref": branch})
 
     def relabel(self, number: int, add: list[str | None], remove: list[str | None]) -> None:
         """Adds first, so the card is never without a state between the two calls."""
@@ -622,6 +636,23 @@ def push(tree: str, clean: str, branch: str, repo: str, token: str, remote: str 
     return commit
 
 
+def pull_request_of(cards: Cards, issue: dict, args: argparse.Namespace) -> str:
+    """A build ends in a pull request, which the integrator merges after the output's bless. The
+    merge deletes the branch. Answers the sentence for the report: the address, or what failed."""
+    text = (f"Work package: #{issue['number']}. The card runner built it: {args.run_url}\n\n"
+            "Merge it after the person blesses the design output on the issue. Do not merge it before.")
+    try:
+        made = cards.pull_request(args.branch, args.base, issue.get("title") or args.package, text)
+    except RuntimeError as error:
+        return f"No pull request was opened ({error}). "
+    try:
+        cards.start_check(args.branch)
+    except RuntimeError as error:
+        return (f"Pull request: {made['html_url']} . Its check did not start ({error}); start the "
+                f"workflow `{CHECK}` on the branch by hand. ")
+    return f"Pull request: {made['html_url']} . "
+
+
 def cost_line(result: dict | None, model: str) -> str:
     if not result or result.get("cost_usd") is None:
         return "Cost: not reported."
@@ -645,7 +676,8 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     if not committed:
         problems.insert(0, "the agent committed nothing")
     how, why = verdict(kind, result, problems, args.budget)
-    old_body = cards.issue(number).get("body") or ""
+    issue = cards.issue(number)
+    old_body = issue.get("body") or ""
     what = read_text(out / "what-changed.txt", 300)
     # A finished design input leaves no branch: the issue's body carries it to the build. Only a
     # file that does not fit into the body needs the branch.
@@ -661,7 +693,10 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         except RuntimeError as error:
             how, why = "stopped", f"{why + '; ' if how != 'done' else ''}the push failed: {error}"
     report = read_text(out / "report.md", 6000) or "The agent left no report."
-    where = (f"Branch `{args.branch}` at `{pushed[:7]}`. " if pushed else
+    request = ""
+    if how == "done" and pushed and kind.name == "build":
+        request = pull_request_of(cards, issue, args)
+    where = (f"Branch `{args.branch}` at `{pushed[:7]}`. {request}" if pushed else
              "No branch: the issue's body holds the design input. " if how == "done" else
              "No commit was pushed. ")
     tail = f"{where}{cost_line(result, args.model)} Run: {args.run_url}"
@@ -719,6 +754,7 @@ def make_parser() -> argparse.ArgumentParser:
     handed.add_argument("--kind", choices=sorted(KINDS), required=True)
     handed.add_argument("--package", required=True)
     handed.add_argument("--branch", required=True)
+    handed.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
     handed.add_argument("--start", required=True, help="the checkout's commit before the agent ran")
     handed.add_argument("--date", default=datetime.date.today().isoformat())
     return parser

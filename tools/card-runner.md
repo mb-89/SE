@@ -31,7 +31,7 @@ Each run ends with one comment on the card. Its first words say what you do next
 
 | The comment starts | The card then | What you do |
 |---|---|---|
-| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file. After a build it names the branch. | Nothing until the person answers. Merge the branch after a blessed output, as for a worker. |
+| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file. After a build it names the branch, and the comment links the pull request. | Nothing until the person answers. After a blessed output, merge the pull request. The merge deletes the branch. |
 | "Stopped by the cloud runner" | Has its earlier state again, and the mark is gone. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
 | "Released by the cloud runner" | Has its earlier state again, and keeps its mark. | Nothing. The credits or the sign-in ended the run, and a later run takes the card. |
 
@@ -51,8 +51,13 @@ The hand-in comment is the worker's report: the bottom line, "For the person", t
 
 A design input leaves no branch. The issue body holds it, and the build starts from the body: the run commits the
 blessed text as the first commit of `work/<package id>`. Only a build pushes that branch, and the body then names
-it. The branch goes when its commits are in `main`: the workflow `branch-cleanup` deletes it. Two cases keep a
-branch earlier: a design input that is too long for an issue body, and a stopped run with commits.
+it. Two cases keep a branch earlier: a design input that is too long for an issue body, and a stopped run with
+commits.
+
+A build ends in a pull request from `work/<package id>` to `main`. The hand-in comment and the run's summary link
+it. The run starts the workflow `check` on the branch, because a pull request that a workflow opens starts no
+workflow by itself. The integrator merges the pull request after the person blesses the output. GitHub deletes the
+branch at the merge.
 
 A run that does not finish gives the card its earlier state and says why. "Stopped" means the ceiling was
 reached, the agent failed, or the package file is not in shape. "Released" means the credits ran out or the API
@@ -85,9 +90,12 @@ it would claim and writes nothing.
    named by hand needs no mark. This works one card and starts nothing more.
    - "Run workflow" exists only when the workflow is on `main`. Before that, commit the file
      `tools/card-runner.run-now` on the spike's branch. It holds the issue number, or `first`.
-6. To let the runner start by itself, add the repository variable `SE_CARD_RUNNER` with the value `on`. Then the
+6. For the pull requests, open Settings, Actions, General in the repository. Under "Workflow permissions", tick
+   "Allow GitHub Actions to create and approve pull requests". Without it, a build is still handed in, and its
+   comment says that no pull request was opened.
+7. To let the runner start by itself, add the repository variable `SE_CARD_RUNNER` with the value `on`. Then the
    hourly run, each bless and each new mark work a card.
-7. Put the label `se:for-runner` on each card that the runner is to work.
+8. Put the label `se:for-runner` on each card that the runner is to work.
 
 | Repository variable | Default | What it sets |
 |---|---|---|
@@ -117,4 +125,4 @@ Known limits:
 - An `se:sent-back` card is not taken.
 - The design phase always ends at the person's review, also with nothing for the person.
 - A job ends after six hours at most.
-- The runner does not merge. The integrator merges a blessed output.
+- The runner does not merge. The integrator merges the pull request of a blessed output.

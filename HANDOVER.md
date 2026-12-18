@@ -359,6 +359,8 @@ From `se/`:
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
 - **The card runner takes cards by itself.** A GitHub Actions job works one card at a time on API credits, with no
   session. Its report is a comment on the issue. `tools/card-runner.md` says what each comment asks of you.
+  A design input of the runner is in the issue body and has no branch. A build of the runner ends in a pull
+  request: merge it after the person blesses the output, and not before.
 - **A card with `se:for-runner` is the runner's only.** The person sets this mark. No session starts a worker for
   a marked card, in either phase, and no session removes the mark. The same holds for a card with `se:runner`,
   which the runner works now: do not change its labels, and do not push to its branch.
