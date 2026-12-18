@@ -33,9 +33,7 @@ import (
 		for f in strings.Split(path.Dir(file, path.Unix), "/") if f != "." {(f): true}
 	}
 	ntags: len([for t, _ in set {
-		// TODO(cue-fix): under the old semantics the embedding below closed the
-		// enclosing struct when the comprehension fired; it no longer does.
-		t...
+		t
 	}])
 	digest: strings.SliceRunes(hex.Encode(sha256.Sum256('\(text)')), 0, 12)
 }
@@ -48,10 +46,7 @@ pinned: bool | *false
 
 // Two notes of one name conflict here.
 names: {for f, n in notes {
-	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-	// if the value is a closed struct, or closes a nested struct at a path which
-	// the enclosing struct also declares.
-	(n.name): f...
+	(n.name): f
 }}
 
 // A note reaches a use that has all of its tags; general before specific: fewer tags first, then by name. Uses with
@@ -59,23 +54,16 @@ names: {for f, n in notes {
 let N = notes
 _key: {for id, u in uses {
 	(id): strings.Join(list.SortStrings([for t, _ in u.tags {
-		// TODO(cue-fix): under the old semantics the embedding below closed the
-		// enclosing struct when the comprehension fired; it no longer does.
-		t...
+		t
 	}]), " ")
 }}
 _sets: {for id, u in uses {
-	// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-	// if the value is a closed struct, or closes a nested struct at a path which
-	// the enclosing struct also declares.
-	(_key[id]): u.tags...
+	(_key[id]): u.tags
 }}
 _picks: {
 	for k, ts in _sets {
 		(k): list.Sort([for f, n in N if len([for t, _ in n.set if (*ts[t] | false) == false {
-			// TODO(cue-fix): under the old semantics the embedding below closed the
-			// enclosing struct when the comprehension fired; it no longer does.
-			t...
+			t
 		}]) == 0 {
 			{file: f, name: n.name, ntags: n.ntags, digest: n.digest}
 		}], {x: _, y: _, less: x.ntags < y.ntags || (x.ntags == y.ntags && x.name < y.name)})
@@ -86,28 +74,17 @@ resolved: {
 		(id): {
 			// Each picked note by its file, name and digest; Go reads the notes themselves from `notes`.
 			//
-			// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-			// if the value is a closed struct, or closes a nested struct at a path which
-			// the enclosing struct also declares.
-			notes: _picks[_key[id]]...
+			notes: _picks[_key[id]]
 			_have: {for n in notes {
-				// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-				// if the value is a closed struct, or closes a nested struct at a path which
-				// the enclosing struct also declares.
-				(n.name): n.digest...
+				(n.name): n.digest
 			}}
-			// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-			// if the value is a closed struct, or closes a nested struct at a path which
-			// the enclosing struct also declares.
-			_pin: (*pins[id] | {})...
+			_pin: (*pins[id] | {})
 			_drift: {
 				if pinned for n, d in _have if (*_pin[n] | "") != d {(n): true}
 				if pinned for n, _ in _pin if (*_have[n] | "") == "" {(n): true}
 			}
 			drift: list.SortStrings([for n, _ in _drift {
-				// TODO(cue-fix): under the old semantics the embedding below closed the
-				// enclosing struct when the comprehension fired; it no longer does.
-				n...
+				n
 			}])
 		}
 	}
@@ -116,7 +93,5 @@ resolved: {
 // The notes no use gets, by file.
 _reached: {for _, r in resolved for n in r.notes {(n.file): true}}
 orphans: list.SortStrings([for f, _ in notes if (*_reached[f] | false) == false {
-	// TODO(cue-fix): under the old semantics the embedding below closed the
-	// enclosing struct when the comprehension fired; it no longer does.
-	f...
+	f
 }])

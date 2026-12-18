@@ -115,6 +115,9 @@ type VersionControl interface {
 
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
+	// ref with no commit gives ErrNotFound.
+	Head(ref string) (Commit, error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted.

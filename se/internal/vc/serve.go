@@ -17,7 +17,7 @@ import (
 )
 
 // The ops of each name and the args they take (contracts.cue, `assume`).
-func readOps() []string { return []string{"log", "show", "files", "changed", "remotes"} }
+func readOps() []string { return []string{"log", "head", "show", "files", "changed", "remotes"} }
 func writeOps() []string {
 	return []string{"init", "commit", "branch", "merge", "fetch", "push", "tag"}
 }
@@ -114,6 +114,27 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			log = append(log, e)
 		}
 		fields["log"], where = log, where+" "+ref
+	case "head": // the newest commit of ref, with no files: its cost does not grow with the history (VC1.5)
+		c, err := v.Head(ref)
+		if errors.Is(err, sio.ErrNotFound) {
+			r := refuse(ref+" has no commit", "head reads the newest commit of a ref that has one",
+				"give a branch, a tag or a commit ID that exists; vc/read log lists the commits")
+			r.ID = "vc.ref.unknown"
+			return nil, r
+		}
+		if err != nil {
+			return nil, failed(op, err)
+		}
+		h := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
+			"message": c.Message}
+		if len(c.Trailers) > 0 {
+			ts := []any{}
+			for _, t := range c.Trailers {
+				ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
+			}
+			h["trailers"] = ts
+		}
+		fields["head"], where = h, where+" "+ref
 	case "show":
 		if p == "" {
 			return nil, refuse("show names no path", "show reads one file at a ref", "give the path")

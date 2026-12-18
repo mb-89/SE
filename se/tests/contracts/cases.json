@@ -3288,6 +3288,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.checks.vc/read.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/read: Takes the answer of example \"the newest commit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/read: Passes on the refusal of error case \"a ref with no commit\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/read.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.checks.vc/write.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "checks vc/write: Takes the answer of example \"merge WP-12 onto main\": the fake responder gives it; the caller does not fail",
@@ -5376,6 +5424,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.install.vc/read.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "install vc/read: Takes the answer of example \"the newest commit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.install.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.install.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "install vc/read: Passes on the refusal of error case \"a ref with no commit\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.install.vc/read.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.items.findings/items.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "items findings/items: Writes example \"bad YAML in F12\": the value holds a message that meets then and the invariant",
@@ -5772,6 +5868,54 @@
   "run": {
    "args": {
     "case": "CT.items.vc/read.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.vc/read.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items vc/read: Takes the answer of example \"the newest commit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.items.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "items vc/read: Passes on the refusal of error case \"a ref with no commit\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.items.vc/read.3"
    },
    "call": "pending"
   },
@@ -11450,7 +11594,7 @@
  {
   "id": "CT.vc.vc/read.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/read: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "vc vc/read: Answers example \"the newest commit\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -11460,6 +11604,54 @@
   "run": {
    "args": {
     "case": "CT.vc.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/read: Refuses error case \"a ref with no commit\": a refusal with Q5 that meets the case; nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/read.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/read.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/read: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/read.4"
    },
    "call": "pending"
   },
@@ -13164,6 +13356,54 @@
   "run": {
    "args": {
     "case": "CT.work.vc/read.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/read.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/read: Takes the answer of example \"the newest commit\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/read.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/read.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/read: Passes on the refusal of error case \"a ref with no commit\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/read.3"
    },
    "call": "pending"
   },

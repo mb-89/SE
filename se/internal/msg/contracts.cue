@@ -793,7 +793,7 @@ package msg
 	asks:    "request"
 	answers: "item"
 	does:    "log, show, files, changed, remotes (DEC-U11)"
-	assume: args: close({op: "log" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -927,45 +927,21 @@ keeps: {
 
 requests: {for n, r in #requests {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		asks: r.asks...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		answers: r.answers...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		does: r.does...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		reserved: r.reserved...
+		asks: r.asks
+		answers: r.answers
+		does: r.does
+		reserved: r.reserved
 	}
 }}
 
 values: {for n, v in #values {
 	(n): {
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		type: v.type...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		holds: v.holds...
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		many: v.many...
+		type: v.type
+		holds: v.holds
+		many: v.many
 		if v.many == "set" {key: v.key}
 
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		default: v.default...
+		default: v.default
 	}
 }}
 

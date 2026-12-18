@@ -310,6 +310,22 @@ func lastTrailers(msg string) sio.Trailers {
 	return trailers(last)
 }
 
+// Head gives the newest commit of ref, with no files (VC1.5).
+func (f *Fake) Head(ref string) (sio.Commit, error) {
+	if ref == "" {
+		ref = "HEAD"
+	}
+	id, err := f.resolve(ref)
+	if err != nil {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	c, ok := f.commits[id]
+	if !ok {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}, nil
+}
+
 func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	id, err := f.resolve(ref)
 	if err != nil {

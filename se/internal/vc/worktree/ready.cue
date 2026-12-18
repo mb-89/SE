@@ -42,9 +42,7 @@ _unknownFlag: "unexpected argument|unknown option|unrecognized option|unknown fl
 _wouldChange: "Would create project environment|Would install|Would uninstall"
 
 _want: [if facts.hooks.tracked {
-	// TODO(cue-fix): under the old semantics the embedding below closed the
-	// enclosing struct when the comprehension fired; it no longer does.
-	facts.hooks.own...
+	facts.hooks.own
 }, facts.hooks.none][0]
 
 _identity: [if facts.identity.name == "" || facts.identity.email == "" {
@@ -71,10 +69,7 @@ _deps: [for d in facts.deps if !d.started || d.exit != 0 || d.output =~ _wouldCh
 		id:       "worktree.unchecked@\(d.path)"
 		rule:     "worktree.unchecked"
 		severity: "info"
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		path:        d.path...
+		path:        d.path
 		cause:       "\(d.ask) cannot answer in \(d.folder), so the dependencies of \(d.path) are not checked: \(d.output)"
 		expectation: "\(d.program) installed, in a version that answers offline"
 		remedy:      "install or update \(d.program) with RUNME setup repair"
@@ -83,10 +78,7 @@ _deps: [for d in facts.deps if !d.started || d.exit != 0 || d.output =~ _wouldCh
 		id:       "worktree.deps@\(d.path)"
 		rule:     "worktree.deps"
 		severity: "critical"
-		// NOTE(cue-fix): the spread operator below may not be needed: it only matters
-		// if the value is a closed struct, or closes a nested struct at a path which
-		// the enclosing struct also declares.
-		path:        d.path...
+		path:        d.path
 		cause:       "the dependencies of \(d.path) are not installed: \(d.ask) failed in \(d.folder) (exit \(d.exit)): \(d.output)"
 		expectation: "every dependency of \(d.path) installed from its lock file"
 		remedy:      "run \(d.install) in \(d.folder)"
