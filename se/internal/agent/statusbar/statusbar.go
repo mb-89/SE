@@ -101,9 +101,29 @@ func Render(state, record sio.Value) (Feed, error) {
 	return f, nil
 }
 
+// Notes are what the band shows beside the values (AB5.7): a newer SE is out, and a retro is due. The daemon's part
+// reads them from the machine and the project, which the band's writer does not reach.
+type Notes struct {
+	Update   bool // a newer SE or package is on offer (install.Upgrades): the band shows *
+	RetroDue bool // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
+}
+
+// apply adds the notes to the feed. A foreign project gets no retro.
+func (n Notes) apply(f *Feed) {
+	if n.Update {
+		f.Update = true
+	}
+	if n.RetroDue && !strings.HasPrefix(f.Step, "foreign project ") {
+		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
+	}
+}
+
 // Refresh reads work/state and install/record on h and writes the feed to fs, with now as its beat. With no hub, or a value it cannot
 // read, the feed still holds SE's version, so the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files, now time.Time) error {
+func Refresh(h sio.Hub, fs Files, now time.Time) error { return RefreshNotes(h, fs, now, Notes{}) }
+
+// RefreshNotes is Refresh with the notes n on the band (AB5.7).
+func RefreshNotes(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -119,6 +139,7 @@ func Refresh(h sio.Hub, fs Files, now time.Time) error {
 		}
 	}
 	f, err := Render(state, record)
+	n.apply(&f)
 	f.Beat = now.UnixMilli() // only the daemon writes the feed: the beat says that it runs (AB5.4)
 	errs = append(errs, err)
 	b, _ := json.Marshal(f)
@@ -128,14 +149,22 @@ func Refresh(h sio.Hub, fs Files, now time.Time) error {
 	return errors.Join(errs...)
 }
 
-// Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing.
+// Writer writes the feed with the daemon's clock (AB5.4). A nil Writer writes nothing. Notes, when set, gives the
+// band's notes (AB5.7).
 type Writer struct {
 	Files Files
 	Clock interface{ Now() time.Time }
+	Notes func() Notes
 }
 
 // Refresh writes the feed from h at the writer's time.
-func (w *Writer) Refresh(h sio.Hub) error { return Refresh(h, w.Files, w.Clock.Now()) }
+func (w *Writer) Refresh(h sio.Hub) error {
+	var n Notes
+	if w.Notes != nil {
+		n = w.Notes()
+	}
+	return RefreshNotes(h, w.Files, w.Clock.Now(), n)
+}
 
 // count gives a count of work/state as a number; "?" or anything else is not known.
 func count(v any) (int, bool) {

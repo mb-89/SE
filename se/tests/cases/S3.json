@@ -11,10 +11,10 @@
    "F6.v"
   ],
   "claims": [
-   "S3.r1: on a clone (commits and the committed handover only, no .se/), the session start identifies SE",
-   "S3.r1: it reads the project's state and its last handover from the repository",
-   "F2.v: the first message names SE on a clone",
-   "F6.v: on a clone (another machine), the session start reads the state and the last handover"
+   "S3.r1: on a clone (commits and the committed handover only, no .se/), a new session start adds no text: the band shows the state (AB5.5)",
+   "S3.r1: se next names the handover when it is newer than the last checkpoint (AB5.7, TestHandoverInNext)",
+   "F2.v: the band names SE on a clone",
+   "F6.v: on a clone (another machine), the state and the last handover are read from the repository: the band and se next"
   ],
   "level": "system",
   "reqs": [
@@ -61,19 +61,16 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "6.1",
-    "ch5/flows.md"
+   "stdout_not_contains": [
+    "ch5/flows.md",
+    "a systematic engineering agent"
    ],
    "unchanged": [
     ".se"
-   ],
-   "stdout_not_contains": [
-    "a systematic engineering agent"
    ]
   },
   "status": "ready",
-  "note": "Moved from UC2.v1. A fragment only the handover has (ch5/flows.md) shows the handover was read. Assumes the process model of the E2 evidence sketch (kickoff, then 6.1). \"green: kickoff\" comes from the commits, not from the handover (lookback-1 #29); the SE line comes first (C25.u1).",
+  "note": "Moved from UC2.v1. AB5.7: the handover moved to se next (work T3); this case checks that a new start no longer repeats it.",
   "wave": 2
  },
  {

@@ -51,3 +51,56 @@ new owner for each, built on what runs live today. Two choices need your word be
 ## Open
 
 - Choices 2 and 3. → mb-89/SE#2740
+
+## Red
+
+- T3 failed before the build: `next/get` had no handover line. T2 failed: the feed had no "; retro due". T4 failed:
+  the start gave the handover, settings, retro and upgrade lines.
+
+## Design output
+
+### For the person
+
+- The start of a new session now adds no notes. It gives the handover only after a compaction or a clear (AB4.3).
+- The band shows `*` when an upgrade is on offer, and "; retro due" after the step words when a retro is due.
+- `se next` adds the line `handover: docs/handover.md` when the note is newer than the last checkpoint.
+
+### What was built
+
+- `se/internal/state/config.go`: `Start` gives the handover only on a restate; the settings, retro and upgrade
+  lines are gone.
+- `se/internal/agent/statusbar`: `Notes{Update, RetroDue}`, set on the feed by `Writer.Notes`. A foreign project
+  shows no retro.
+- `se/cmd/se/notes.go`: `bandNotes` reads `install.Upgrades` and `learn.RetroDue` (with `learn.retro_every` from
+  `se.yaml`) at most once per minute per workspace. The band's writer in the daemon uses it.
+- `se/internal/work/module.go`: `handover()` is true when `docs/handover.md` changed in the tree, or a commit after
+  the newest checkpoint changed it. `next.go` adds the line.
+- Tests: T1 and T2 in `TestRetroDueOnTheBand` (statusbar); T3 `TestHandoverInNext` (work); T4
+  `TestStartGivesNoNotes` (state); `TestStartPassesTheHandoverOn` now uses a compaction.
+- Cases S7.r2 (no retro line at the start), S3.1.r2 (`se config show` gives the setting with its source), S3.r1 (no
+  handover at a new start) are written again. Their claims name the new tests.
+
+### Differences from the design input
+
+- T1 uses a given `Notes{Update: true}`, not a release source: `readNotes` asks the real release source, which a
+  unit test does not reach.
+- The handover stays in the start after a compaction or a clear, as AB4.3 asks. Only a new session loses it.
+
+### Findings
+
+- `readNotes` has no test with a fake release source; it is checked only live. → no issue: `install.Upgrades` has its
+  own tests, and `readNotes` only joins them
+
+### Decided without a person
+
+- The cache of one minute per workspace for the band's notes.
+- The handover counts as newer when it is changed in the tree and not yet committed.
+
+### Live check
+
+- A new project with this build's daemon (own hub folder): `se next` gave no handover line; after
+  `docs/handover.md` was written, it gave `handover: docs/handover.md`. The daemon wrote `.se/status.json`.
+
+### Time
+
+estimate_min: 90 (my guess at design time). I did not measure the time.

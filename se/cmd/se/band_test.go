@@ -38,7 +38,7 @@ func TestBandPartBeatsEachWorkspace(t *testing.T) {
 	feeds := beats(make(chan statusbar.Feed, 8))
 	br, b := live(t)
 	_ = br
-	stop := beater(c, func(string) (statusbar.Files, bool) { return feeds, true })("/work/proj", busHub{b})
+	stop := beater(c, nil, func(string) (statusbar.Files, bool) { return feeds, true })("/work/proj", busHub{b})
 	if f, ok := feeds.next(t); !ok || f.Beat != start.UnixMilli() {
 		t.Fatalf("at the start: %+v, written %v; want the beat %d", f, ok, start.UnixMilli())
 	}
@@ -61,7 +61,7 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	feeds := beats(make(chan statusbar.Feed, 8))
 	asked := make(chan bool, 8)
 	_, b := live(t)
-	stop := beater(c, func(string) (statusbar.Files, bool) { asked <- true; return feeds, false })("/work/other", busHub{b})
+	stop := beater(c, nil, func(string) (statusbar.Files, bool) { asked <- true; return feeds, false })("/work/other", busHub{b})
 	defer stop()
 	select {
 	case <-asked:

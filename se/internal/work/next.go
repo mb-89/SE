@@ -22,6 +22,8 @@ type Answer struct {
 	Broken []Fault
 	// Foreign is the folder of a foreign project (no se.yaml, DEC-U13): SE keeps no state there (WQ1.7).
 	Foreign string
+	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
+	Handover string
 }
 
 // Next gives the answer for the derived states st of the steps (N1). It is computed each time and changes nothing
@@ -164,6 +166,9 @@ func (a Answer) Text() string {
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
+	}
+	if a.Handover != "" && a.Foreign == "" {
+		lines = append(lines, "handover: "+a.Handover)
 	}
 	return strings.Join(lines, "\n")
 }
