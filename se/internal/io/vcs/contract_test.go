@@ -1162,16 +1162,14 @@ func TestFake(t *testing.T) {
 				}
 				tree := maps.Clone(f.treeOf(parent))
 				tree["elsewhere.md"] = []byte(m + "\n")
-				head := f.refs[f.head]
-				id := f.add([]string{parent}, m, tree, []string{"elsewhere.md"})
-				f.refs[f.head] = head // another worker's commit: the local branch stays where it is
+				id := f.add([]string{parent}, m, tree, []string{"elsewhere.md"}) // another worker's commit: no local ref moves
 				b.Refs[branch] = id
 				return id
 			},
 			spare: func() string { spares++; return fmt.Sprintf("/state/worktrees/w%d", spares) },
 			worktree: func(dir string) (string, string, string, bool, bool) {
 				branch, hooks, set, ok := f.Worktree(dir)
-				return branch, f.refs[branch], hooks, set, ok
+				return branch, f.refs["refs/heads/"+branch], hooks, set, ok
 			},
 			occupy: f.Occupy,
 			tagElsewhere: func(remote, name string) {
