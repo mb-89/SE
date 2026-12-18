@@ -1,9 +1,7 @@
 package vcs
 
 import (
-	"bytes"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -213,34 +211,10 @@ func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 		f.refs[into] = theirs
 		return theirs, nil, nil
 	}
-	a, b := f.ancestors(ours), f.ancestors(theirs)
-	if a[theirs] {
+	if f.ancestors(ours)[theirs] {
 		return ours, nil, nil
 	}
-	base := ""
-	for c := range a {
-		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
-			base = c
-		}
-	}
-	o, t, bt := f.treeOf(ours), f.treeOf(theirs), f.treeOf(base)
-	tree := maps.Clone(o)
-	var conflicts []string
-	for _, p := range diff(bt, t) {
-		x, inO := o[p]
-		y, inT := t[p]
-		z, inB := bt[p]
-		switch {
-		case inO == inB && bytes.Equal(x, z):
-			if inT {
-				tree[p] = y
-			} else {
-				delete(tree, p)
-			}
-		case inO != inT || !bytes.Equal(x, y):
-			conflicts = append(conflicts, p)
-		}
-	}
+	tree, conflicts := f.merged(ours, theirs)
 	if len(conflicts) > 0 {
 		return "", conflicts, nil
 	}

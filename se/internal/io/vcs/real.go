@@ -161,12 +161,24 @@ func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error
 	return r.id("HEAD")
 }
 
+// format is the log format of a commit: id, date, author, message and trailers, each closed by \x1f.
+const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
+
+// commitOf reads the fields of format, the id first.
+func commitOf(f []string) (sio.Commit, error) {
+	date, err := time.Parse(time.RFC3339, f[1])
+	if err != nil {
+		return sio.Commit{}, err
+	}
+	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
+		Trailers: trailers(f[4])}, nil
+}
+
 func (r *Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "--format=%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only",
-		"--no-renames", "-z", ref, "--")
+	out, err := r.git("", "log", "--format=%x1e"+format, "--name-only", "--no-renames", "-z", ref, "--")
 	if err != nil {
 		return nil, err
 	}
@@ -176,11 +188,10 @@ func (r *Real) Log(ref string) ([]sio.Commit, error) {
 		if len(f) < 6 {
 			continue
 		}
-		date, err := time.Parse(time.RFC3339, f[1])
+		c, err := commitOf(f)
 		if err != nil {
 			return nil, err
 		}
-		c := sio.Commit{ID: f[0], Date: date, Author: f[2], Message: strings.TrimSpace(f[3]), Trailers: trailers(f[4])}
 		for _, n := range names(f[5]) {
 			c.Files = append(c.Files, strings.TrimPrefix(n, "\n")) // a line break comes before the first name
 		}
@@ -195,7 +206,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "-1", "--format=%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", ref, "--")
+	out, err := r.git("", "log", "-1", "--format="+format, ref, "--")
 	if err != nil {
 		if s := err.Error(); strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
@@ -207,12 +218,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if len(f) < 5 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	date, err := time.Parse(time.RFC3339, f[1])
-	if err != nil {
-		return sio.Commit{}, err
-	}
-	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
-		Trailers: trailers(f[4])}, nil
+	return commitOf(f)
 }
 
 // trailers reads "Key: value" lines, in their order.
