@@ -40,9 +40,10 @@ wires:
   process.findings: findings/process
   install.findings: findings/install
   hub.findings: findings/hub
-  agent.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub]
-  shell.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub]
-  pages.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub]
+  work.problems: findings/work
+  agent.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub, findings/work]
+  shell.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub, findings/work]
+  pages.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub, findings/work]
   work.findings: [findings/checks, findings/items, findings/process, findings/install, findings/hub]
   checks.trace: trace/current
   pages.trace: trace/current

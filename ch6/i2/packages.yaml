@@ -739,7 +739,7 @@ groups:
     element: Work queue
     review: person
     packages:
-      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], estimate_min: 60, do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages]}
+      WQ5.1: {title: The person's queue, kind: feature, serves: [F56.a, DEC21], in: [WQ2.1, DI1.1], estimate_min: 60, do: "List waiting items in plan order once their checks pass.", out: person's queue, where: [se/internal/work/queue.go], test: "an item with a failing check is not listed", names: [work/packages, findings/work]}
       WQ5.2: {title: Input bless, kind: feature, serves: [F56.b], in: [WQ5.1, PS3.5], estimate_min: 45, do: "Freeze the design input on the person's bless.", out: input bless, where: [se/internal/work/bless/input.go], test: "a blessed input refuses changes", names: [work/bless]}
       WQ5.3: {title: Output bless, kind: feature, serves: [F56.c, DEC-9b], in: [WQ5.2, DI1.2], estimate_min: 60, do: "Bind the output bless to its content hash; refuse it while tests fail.", out: output bless, where: [se/internal/work/bless/output.go], test: "a failing test run blocks the bless; a deviation is listed"}
       WQ5.4: {title: Send back, kind: feature, serves: [F56.d], in: [WQ5.3], estimate_min: 45, do: "Send a tab back with a note and count the round.", out: send back, where: [se/internal/work/bless/sendback.go], test: "a sent-back tab is reworked and counted", names: [work/send-back]}

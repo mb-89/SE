@@ -531,6 +531,18 @@ package msg
 	}
 }
 
+#values: "findings/work": {
+	type:      "finding"
+	many:      "set"
+	key:       "id"
+	holds:     "the findings of the Work queue: no GitHub token, or a waiting item that fails the item checks of the cockpit (WQ5.2)"
+	invariant: #Findings
+	default:   #Unknown
+	examples: "a waiting item with two state labels": {
+		then: "work.item.problem@WP-12": #Q5Finding & {rule: "work.item.problem", severity: "warning", remedy: "keep one state label on acme/app#12"}
+	}
+}
+
 #values: "trace/current": {
 	type:      "trace"
 	holds:     "the trace derived from what exists: links, orphans, suspects, clipped branches, per requirement"

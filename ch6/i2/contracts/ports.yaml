@@ -216,6 +216,7 @@ work:
     steps: in step
     gates: in step
     findings: in finding
+    problems: out finding
     trace: in trace
     results: in result
     notes: in note

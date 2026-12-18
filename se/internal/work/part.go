@@ -17,38 +17,37 @@ import (
 
 // Run is the part of the Work module (MOD1.9.2 H2): it keeps the person's queue, work/packages, in each SE project
 // with a GitHub origin (WQ5.1), at once and then at each clock/minute. Conditional requests make a quiet minute
-// free (DEC18). With no GitHub token the part writes nothing, so Q stays "?": SE cannot know. Then the machine
-// finding forge.token.none names what to set, and the part asks again each minute (MS1.6).
+// free (DEC18). With no GitHub token the part writes no queue, so Q stays "?": SE cannot know. Its findings,
+// findings/work, then name what to set, and the part asks again each minute (MS1.6, WQ5.2).
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(Queuer(func(top string) (issues.Host, string, bool) {
-		f, repo, err := forgeOf(env, top)
-		tokenFinding(h, f, err)
-		return f, repo, f != nil
-	}))
+	h.Each(Queuer(func(top string) Source { return sourceOf(env, top) }))
 	return func() {}, nil
 }
 
-// tokenFinding keeps the machine finding forge.token.none while no source gives a token (err), and clears it once
-// one does (f). A project with no GitHub origin tells nothing.
-func tokenFinding(h module.Host, f issues.Host, err error) {
-	var r *msg.Refusal
-	switch {
-	case errors.As(err, &r) && h.Finding != nil:
-		h.Finding(msg.Finding{ID: r.ID, Rule: r.ID, Severity: "warning", Cause: r.Cause, Expectation: r.Expectation,
-			Remedy: r.Remedy, Link: "se help " + r.ID})
-	case f != nil && h.Clear != nil:
-		h.Clear(forge.NoTokenID)
+// Source is what the queue of a workspace reads: the forge and the repository, or why there is none.
+type Source struct {
+	Project bool         // the workspace is an SE project: the part writes its findings there
+	Host    issues.Host  // the forge door; nil: none
+	Repo    string       // owner/name
+	NoToken *msg.Refusal // no source gave a GitHub token (forge.NoToken)
+}
+
+// sourceOf gives the source of the queue of the workspace at top.
+func sourceOf(env map[string]string, top string) Source {
+	if !isProject(top) {
+		return Source{}
 	}
+	f, repo, err := forgeOf(env, top)
+	s := Source{Project: true, Host: f, Repo: repo}
+	errors.As(err, &s.NoToken)
+	return s
 }
 
 // forgeOf gives the forge door and the repository of the SE project at top. The token is GH_TOKEN, else
-// GITHUB_TOKEN, else gh's login (MS1.6). A foreign project, or one with no GitHub origin, gives no door and no
-// error; no token gives the refusal forge.NoToken.
+// GITHUB_TOKEN, else gh's login (MS1.6). A project with no GitHub origin gives no door and no error; no token gives
+// the refusal forge.NoToken.
 func forgeOf(env map[string]string, top string) (issues.Host, string, error) {
-	if !isProject(top) {
-		return nil, "", nil
-	}
 	g := &vcs.Real{Dir: top}
 	defer func() { _ = g.Close() }()
 	rs, err := g.Remotes()
@@ -80,8 +79,10 @@ func isProject(top string) bool {
 
 // Queuer gives the starter of the queue part: in the workspace at top, where open gives the forge and the
 // repository, it refreshes work/packages at once and at each clock/minute, one refresh at a time, until its stop.
-// While open gives none, each minute asks it again: a token may come later (MS1.6).
-func Queuer(open func(top string) (issues.Host, string, bool)) func(string, sio.Hub) func() {
+// While open gives none, each minute asks it again: a token may come later (MS1.6). In an SE project it writes
+// its findings, findings/work, after each refresh: no token, or the waiting items that fail the item checks; an
+// empty list says there are none (WQ5.2). A failed read of the forge keeps the last values.
+func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		p, err := h.Port(ModuleName)
 		if err != nil {
@@ -90,8 +91,7 @@ func Queuer(open func(top string) (issues.Host, string, bool)) func(string, sio.
 		var (
 			mu   sync.Mutex
 			busy bool
-			f    issues.Host
-			repo string
+			src  Source
 		)
 		refresh := func() {
 			mu.Lock()
@@ -100,18 +100,21 @@ func Queuer(open func(top string) (issues.Host, string, bool)) func(string, sio.
 				return
 			}
 			busy = true
-			at, r := f, repo
+			at := src
 			mu.Unlock()
-			if at == nil {
-				if g, gr, ok := open(top); ok {
-					at, r = g, gr
-				}
+			if at.Host == nil {
+				at = open(top)
 			}
-			if at != nil {
-				_, _ = Refresh(at, r, p) // a failed read keeps the last value
+			switch {
+			case at.Host != nil:
+				if left, err := Refresh(at.Host, at.Repo, p); err == nil {
+					_ = p.Write(FindingsName, Findings(nil, left)...)
+				}
+			case at.Project:
+				_ = p.Write(FindingsName, Findings(at.NoToken, nil)...)
 			}
 			mu.Lock()
-			busy, f, repo = false, at, r
+			busy, src = false, at
 			mu.Unlock()
 		}
 		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)

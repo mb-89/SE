@@ -48,7 +48,11 @@ func q(t *testing.T, h issues.Host) (any, map[string][]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return n, problems
+	byID := map[string][]string{}
+	for _, l := range problems {
+		byID[l.ID] = l.Problems
+	}
+	return n, byID
 }
 
 // WQ5.1 T1 (card): of two waiting items, the one without estimate_min is not counted, and its problem is named.

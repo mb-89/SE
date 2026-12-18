@@ -75,6 +75,7 @@ ports:
   steps: {port: in step, name: steps/resolved}
   gates: {port: in step, name: steps/gates}
   findings: {port: in finding, name: "findings/*"}
+  problems: {port: out finding, name: findings/work}
   trace: {port: in trace, name: trace/current}
   results: {port: in result, name: results/tests}
   notes: {port: in note, name: notes/open}
