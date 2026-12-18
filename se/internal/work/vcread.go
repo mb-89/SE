@@ -52,6 +52,23 @@ func (h HubGit) Log(ref string) ([]sio.Commit, error) {
 	return out, nil
 }
 
+// Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history.
+func (h HubGit) Head(ref string) (sio.Commit, error) {
+	it, err := h.call(map[string]any{"op": "head", "ref": ref})
+	if err != nil {
+		return sio.Commit{}, err
+	}
+	m, _ := it.Fields["head"].(map[string]any)
+	c := sio.Commit{ID: text(m, "id"), Author: text(m, "author"), Message: text(m, "message")}
+	c.Date, _ = time.Parse("2006-01-02T15:04:05Z", text(m, "date"))
+	ts, _ := m["trailers"].([]any)
+	for _, t := range ts {
+		tm, _ := t.(map[string]any)
+		c.Trailers = append(c.Trailers, sio.Trailer{Key: text(tm, "key"), Value: text(tm, "value")})
+	}
+	return c, nil
+}
+
 // Show gives the bytes of a file at ref, or sio.ErrNotFound when the ref does not hold it.
 func (h HubGit) Show(ref, p string) ([]byte, error) {
 	it, err := h.call(map[string]any{"op": "show", "ref": ref, "path": p})

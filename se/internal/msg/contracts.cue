@@ -793,7 +793,7 @@ package msg
 	asks:    "request"
 	answers: "item"
 	does:    "log, show, files, changed, remotes (DEC-U11)"
-	assume: args: close({op: "log" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 

@@ -52,3 +52,47 @@ check (`moved()`) uses it. This is a contract change of the `vc/read` op list.
 ## Open
 
 - P1: `head` in `vc/read`, a contract change. → mb-89/SE#2722
+
+## Red
+
+- T1 and T2 on the old serve: "vc/read has no op "head"".
+- T3 with the old `moved()`: "the minute check asked [log]; want one head".
+- T4 with the old `moved()`: 10 000 commits cost 2 544 331 049 instructions, 10 commits 4 589 583: a ratio of 554.
+
+## Design output
+
+### For the person
+
+1. The minute check of What next now reads one commit: `vc/read` op `head`. With 10 000 commits it costs what it costs
+   with 10 (about 1.9 million instructions each, within 2 %); before, 10 000 commits cost 554 times more.
+2. The contract change (P1, authorized): `head` joins `vc/read`'s ops, with the example "the newest commit" and the
+   error case "a ref with no commit" (`vc.ref.unknown`).
+
+### What was built
+
+- `sio.VersionControl.Head(ref)`; `vcs.Real.Head` runs one `git log -1` with no file list, and an unknown ref gives
+  `sio.ErrNotFound`; `vcs.Fake.Head` gives the newest commit.
+- `se/internal/vc/serve.go`: the op `head` answers `fields.head` {id, date, author, message, trailers}; an unknown
+  ref is the refusal `vc.ref.unknown` with its remedy.
+- `se/internal/work`: `HubGit.Head`; `Module.moved()` uses it.
+- The contract in both copies (catalog and chapter 6 record), with its example and error case; `cases.json` (611),
+  `contracts.md` and the refusals golden (20 error cases).
+- Tests: T1 and T2 in `se/internal/vc/head_test.go` (T1 also on real git with `SE_REAL=1`), T3 and T4 in
+  `se/internal/work/head_test.go`.
+
+### Differences from the design input
+
+- T4 counts with the collector off and takes the smaller of two counts per size. A collection during the count marks
+  the fake's 10 000 commits, which is the test's memory, not the check's work; one count varies by about 2 %.
+
+### Findings
+
+- None.
+
+### Decided without a person
+
+- How T4 keeps the count to the check's own work (above).
+
+### Time
+
+estimate_min: 60 (my guess at design time). I did not measure the time.
