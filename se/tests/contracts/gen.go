@@ -41,10 +41,7 @@ const (
 func exampleDirs() []string { return []string{"se/internal", "se/internal/io", "se/tools"} }
 
 // Reader reads the sources; files.Real and files.Fake fit it.
-type Reader interface {
-	List(dir string) ([]string, error)
-	Read(path string) ([]byte, error)
-}
+type Reader = casegen.Reader
 
 // keyed is a JSON object with the order of its keys kept: the examples and error cases in the order of the
 // contracts, as contracts63.py lists them.

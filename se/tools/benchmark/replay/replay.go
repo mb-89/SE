@@ -352,7 +352,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 			ev = sio.Event{Kind: "unknown"}
 		}
 		start := o.Clock.Now()
-		code, out, errs := bridgehead.Run(raw, nil, h, noFiles{})
+		code, _, errs := bridgehead.Run(raw, nil, h, noFiles{})
 		d := o.Clock.Now().Sub(start)
 		durations[ev.Kind] = append(durations[ev.Kind], d)
 		if d > Budget {
@@ -367,7 +367,6 @@ func Run(rec *Recording, o Options) (*Report, error) {
 			c.today = refuser(errs)
 			r.Refused.Today++
 		}
-		_ = out
 		calls = append(calls, c)
 	}
 	r.ToolCalls = len(calls)
