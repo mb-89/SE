@@ -120,6 +120,20 @@ func args(r *msg.Request, out any) error {
 	return nil
 }
 
+// fromText decodes an argument that the shell gives as JSON text; any other value stays as it is.
+func fromText(v *any, what, expectation, remedy string) error {
+	txt, ok := (*v).(string)
+	if !ok {
+		return nil
+	}
+	x, err := decode([]byte(txt))
+	if err != nil {
+		return refuse("doc.args", what+" is no JSON: "+err.Error(), expectation, remedy)
+	}
+	*v = x
+	return nil
+}
+
 // home checks the path of a home: a Markdown file of the project.
 func (s *Service) home(p string) (string, error) {
 	if !strings.HasSuffix(p, ".md") {
@@ -147,13 +161,9 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 	if a.State == "" {
 		a.State = Draft
 	}
-	if s, ok := a.Instance.(string); ok { // the shell gives the instance as JSON text
-		v, err := decode([]byte(s))
-		if err != nil {
-			return nil, refuse("doc.args", "the instance is no JSON: "+err.Error(), "the instance as one JSON object",
-				"give the instance as JSON, for example from a file with -")
-		}
-		a.Instance = v
+	if err := fromText(&a.Instance, "the instance", "the instance as one JSON object",
+		"give the instance as JSON, for example from a file with -"); err != nil {
+		return nil, err
 	}
 	t, err := s.template(a.Template)
 	if err != nil {
@@ -167,7 +177,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 		return nil, refuse("doc.exists", p+" exists", "doc/create makes a new document",
 			"change it with doc/patch, or give another path")
 	}
-	inst := normal(a.Instance)
+	inst := clone(a.Instance)
 	if errs := t.Check(inst, a.State); len(errs) > 0 {
 		return nil, refused(p, t, errs, nil)
 	}
@@ -190,13 +200,9 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 	if err := args(r, &a); err != nil {
 		return nil, err
 	}
-	if txt, ok := a.Patch.(string); ok {
-		v, err := decode([]byte(txt))
-		if err != nil {
-			return nil, refuse("doc.args", "the patch is no JSON: "+err.Error(), "a JSON Patch (RFC 6902): a list of operations",
-				"give the patch as JSON")
-		}
-		a.Patch = v
+	if err := fromText(&a.Patch, "the patch", "a JSON Patch (RFC 6902): a list of operations",
+		"give the patch as JSON"); err != nil {
+		return nil, err
 	}
 	var ops []Op
 	b, _ := json.Marshal(a.Patch)
@@ -461,24 +467,30 @@ func refused(p string, t *Template, errs []Error, last *Snapshot) *msg.Refusal {
 		}
 		remedy = append(remedy, e.Remedy)
 	}
-	detail := map[string]any{"errors": errs}
-	if last != nil {
-		detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
-		remedy = append(remedy, "or restore the last good snapshot "+last.Hash+" from "+HistoryPath(p))
-	}
-	return &msg.Refusal{ID: "doc.refused",
+	r := &msg.Refusal{ID: "doc.refused",
 		Cause:       fmt.Sprintf("%s: %d wrong field(s): %s", p, len(errs), strings.Join(cause, "; ")),
 		Expectation: "every field of a document has a value its template " + t.Ref() + " allows",
-		Remedy:      strings.Join(remedy, "; "), Detail: detail}
+		Remedy:      strings.Join(remedy, "; "), Detail: map[string]any{"errors": errs}}
+	return withLast(r, p, last, "; or")
 }
 
 // refusedHome refuses a home that cannot be read, with the last good snapshot.
 func refusedHome(p, cause string, last *Snapshot) *msg.Refusal {
 	r := refuse("doc.refused", p+": "+cause, "a home with the front matter se: and one block ```se:<template>```",
 		"repair "+p)
-	if last != nil {
-		r.Detail = map[string]any{"last_good": map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}}
-		r.Remedy += ", or restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
+	return withLast(r, p, last, ", or")
+}
+
+// withLast adds the last good snapshot of the home at p to the refusal r: in its detail, and as the remedy's
+// alternative after sep. With no snapshot, r stays as it is.
+func withLast(r *msg.Refusal, p string, last *Snapshot, sep string) *msg.Refusal {
+	if last == nil {
+		return r
 	}
+	if r.Detail == nil {
+		r.Detail = map[string]any{}
+	}
+	r.Detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
+	r.Remedy += sep + " restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
 	return r
 }

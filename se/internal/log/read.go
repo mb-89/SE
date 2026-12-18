@@ -138,18 +138,20 @@ func Parse(file string) Lines {
 }
 
 // fields gives the value of each field of e that a filter term may name.
-var fields = map[string]func(e *msg.Log) string{
-	"time":   func(e *msg.Log) string { return e.At },
-	"source": func(e *msg.Log) string { return e.Source },
-	"kind":   func(e *msg.Log) string { return e.Kind },
-	"text":   func(e *msg.Log) string { return e.Text },
-	"step":   func(e *msg.Log) string { return e.Step },
-	"tokens": func(e *msg.Log) string {
-		if e.Tokens == nil {
-			return ""
-		}
-		return strconv.Itoa(*e.Tokens)
-	},
+func fields() map[string]func(e *msg.Log) string {
+	return map[string]func(e *msg.Log) string{
+		"time":   func(e *msg.Log) string { return e.At },
+		"source": func(e *msg.Log) string { return e.Source },
+		"kind":   func(e *msg.Log) string { return e.Kind },
+		"text":   func(e *msg.Log) string { return e.Text },
+		"step":   func(e *msg.Log) string { return e.Step },
+		"tokens": func(e *msg.Log) string {
+			if e.Tokens == nil {
+				return ""
+			}
+			return strconv.Itoa(*e.Tokens)
+		},
+	}
 }
 
 // parseFilter reads the part of the filter language that log/read takes until IT3.1 is built (LOG1.2 R6): terms
@@ -193,7 +195,7 @@ func parseFilter(f string) (func(*msg.Log) bool, error) {
 			terms = append(terms, func(e *msg.Log) bool { return e.At >= value })
 			continue
 		}
-		get, ok := fields[name]
+		get, ok := fields()[name]
 		if !ok {
 			return nil, bad("no field " + name)
 		}
