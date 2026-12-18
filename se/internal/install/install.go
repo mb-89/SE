@@ -113,7 +113,7 @@ func sum(b []byte) string {
 }
 
 // owned gives the release files of a component: the se component has every file but those of components/.
-func owned(name string) []string {
+func owned(x sio.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -129,19 +129,38 @@ func owned(name string) []string {
 		return nil
 	})
 	if name == "se" {
-		out = append(out, binaries()...)
+		for _, n := range programNames() {
+			out = append(out, Program(x, n))
+		}
 	}
 	return out
 }
 
 // binaries are the programs in the installation: se (CR-13 #812) and the hook client se-hook (AB1.2), side by side.
-// The release source gives them.
-func binaries() []string { return []string{"bin/se", "bin/se-hook"} }
+// The release source gives them. It maps each path to the program's name; the file name is the system's (CI1.2).
+func binaries(x sio.IO) map[string]string {
+	out := map[string]string{}
+	for _, n := range programNames() {
+		out[Program(x, n)] = n
+	}
+	return out
+}
+
+// programNames are the names of the installed programs.
+func programNames() []string { return []string{"se", "se-hook"} }
+
+// Program gives the path in the installation of the program name: bin/<name>, with .exe on Windows (CI1.2).
+func Program(x sio.IO, name string) string {
+	if x.Programs == nil {
+		return "bin/" + name
+	}
+	return "bin/" + x.Programs.File(name)
+}
 
 // content gives the text of a release file: a program from the release source, the others embedded.
 func content(x sio.IO, p string) ([]byte, error) {
-	if slices.Contains(binaries(), p) {
-		return x.Releases.Program(strings.TrimPrefix(p, "bin/"))
+	if n, ok := binaries(x)[p]; ok {
+		return x.Releases.Program(n)
 	}
 	return release.ReadFile("release/" + p)
 }
@@ -152,7 +171,7 @@ func write(x sio.IO, p string) ([]byte, error) {
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
 	}
-	if err == nil && (slices.Contains(binaries(), p) || strings.HasPrefix(p, "hooks/")) {
+	if _, bin := binaries(x)[p]; err == nil && (bin || strings.HasPrefix(p, "hooks/")) {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
 	}
 	return b, err
@@ -160,7 +179,7 @@ func write(x sio.IO, p string) ([]byte, error) {
 
 // put writes the release files of a component into the installation and records them in the lock.
 func put(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(name) {
+	for _, p := range owned(x, name) {
 		b, err := write(x, p)
 		if err != nil {
 			return err
@@ -173,7 +192,7 @@ func put(x sio.IO, l *lock, name string) error {
 // rebuilt gives the files of SE whose release content differs from the lock: another build of the same release.
 func rebuilt(x sio.IO, l lock) ([]string, error) {
 	var out []string
-	for _, p := range owned("se") {
+	for _, p := range owned(x, "se") {
 		b, err := content(x, p)
 		if err != nil {
 			return nil, err
@@ -187,7 +206,7 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 
 // drop removes the files of a component from the installation and the lock.
 func drop(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(name) {
+	for _, p := range owned(x, name) {
 		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
 			return err
 		}

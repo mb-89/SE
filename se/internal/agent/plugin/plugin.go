@@ -30,6 +30,7 @@ type Input struct {
 	Agents  map[string][]byte // the modules' agent files, by file name (MOD1.7)
 	Door    Door              // the local door the HTTP hooks post to (AB1.5)
 	Hooks   []resolve.Hook    // the rows of the hook table: the modules' hooks: (MOD1.7)
+	Exe     string            // the suffix of an installed program's file: .exe on Windows, else "" (CI1.2)
 }
 
 // Door is the port and token of SE's local door (localdoor.Config, H3).
@@ -49,20 +50,25 @@ type Hook struct {
 const IDInvalid = "plugin.hook.invalid"
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
-// installation folder. A row with door posts its event to the local door as an HTTP hook.
-func Hooks(rows []resolve.Hook, install string) []Hook {
+// installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
+// its event to the local door as an HTTP hook.
+func Hooks(rows []resolve.Hook, install, exe string) []Hook {
 	out := make([]Hook, 0, len(rows))
 	for _, r := range rows {
+		c := installed().ReplaceAllString(r.Command, "${1}"+exe)
 		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door,
-			Command: strings.ReplaceAll(r.Command, "{install}", install)})
+			Command: strings.ReplaceAll(c, "{install}", install)})
 	}
 	return out
 }
 
+// installed finds an installed program in a hook command: {install}/bin/<name>.
+func installed() *regexp.Regexp { return regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`) }
+
 // Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
 // hook entry that fails the check gives the error and no files (H13).
 func Generate(in Input) (map[string][]byte, error) {
-	hooks, err := HooksFile(Hooks(in.Hooks, in.Install), in.Door)
+	hooks, err := HooksFile(Hooks(in.Hooks, in.Install, in.Exe), in.Door)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +77,7 @@ func Generate(in Input) (map[string][]byte, error) {
 			"name":        Name,
 			"version":     in.Version,
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
-			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se", "args": []string{"mcp"}}},
+			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se" + in.Exe, "args": []string{"mcp"}}},
 			"types":       "./types/index.d.ts",
 		}),
 		"hooks/hooks.json": hooks,
