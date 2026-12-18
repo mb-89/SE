@@ -266,10 +266,8 @@ func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	// tree marks a rule that reads the whole tree: its findTree reads the run's tree index (CK1.6).
-	tree     bool
-	findTree func(x sio.IO, t *treeIndex, p string, b []byte) []Finding
+	find  func(x sio.IO, t *treeIndex, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	tree  bool                                                       // it reads the run's tree index (CK1.6)
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -279,15 +277,15 @@ func fileRules(formats map[string]string) []rule {
 	return []rule{
 		{id: "des-004", reads: contracts, find: noUsers},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *treeIndex, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
 		{id: "tst-003", reads: isCode, find: staleSuite},
-		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, findTree: untraced, tree: true},
-		{id: "tst-002", reads: contracts, findTree: untested, tree: true},
-		{id: "ids-001", reads: md, findTree: duplicateID, tree: true},
-		{id: "ids-002", reads: md, findTree: notTaken, tree: true},
+		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: "tst-002", reads: contracts, find: untested, tree: true},
+		{id: "ids-001", reads: md, find: duplicateID, tree: true},
+		{id: "ids-002", reads: md, find: notTaken, tree: true},
 	}
 }
 
@@ -366,13 +364,7 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Findi
 		if !on {
 			continue
 		}
-		var fs []Finding
-		if r.findTree != nil {
-			fs = r.findTree(x, t, p, b)
-		} else {
-			fs = r.find(x, p, b)
-		}
-		for _, f := range fs {
+		for _, f := range r.find(x, t, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
@@ -384,7 +376,7 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Findi
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ sio.IO, _ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ *treeIndex, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
