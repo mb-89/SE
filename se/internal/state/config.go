@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -50,25 +49,24 @@ func PersonOnly(args []string) (cause, remedy string) {
 
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
-	switch {
-	case len(args) == 1 && args[0] == "show":
-		return show(x, schema, chat)
-	case len(args) == 2 && args[0] == "show" && !strings.HasPrefix(args[1], "-"):
-		return showKey(x, schema, chat, args[1])
-	case len(args) > 0 && args[0] == "set":
-		return set(x, schema, chat, source, op, args[1:])
-	case len(args) > 0 && args[0] == "reset":
-		return reset(x, schema, chat, source, op, args[1:])
-	}
+	verbs := "show, set <key> <value> or reset <key>"
 	switch {
 	case len(args) == 0:
-		return cli.Refuse("no verb", "show, set <key> <value> or reset <key>")
-	case args[0] == "show" && strings.HasPrefix(args[1], "-"):
+		return cli.Refuse("no verb", verbs)
+	case args[0] == "set":
+		return set(x, schema, chat, source, op, args[1:])
+	case args[0] == "reset":
+		return reset(x, schema, chat, source, op, args[1:])
+	case args[0] != "show":
+		return cli.Refuse("unknown verb "+args[0], verbs)
+	case len(args) == 1:
+		return show(x, schema, chat)
+	case len(args) == 2 && !strings.HasPrefix(args[1], "-"):
+		return showKey(x, schema, chat, args[1])
+	case strings.HasPrefix(args[1], "-"):
 		return cli.Refuse("unknown option "+args[1]+" for show", "show, with nothing after it")
-	case args[0] == "show":
-		return cli.Refuse("unknown word "+args[1]+" after show", "show, with nothing after it")
 	}
-	return cli.Refuse("unknown verb "+args[0], "show, set <key> <value> or reset <key>")
+	return cli.Refuse("unknown word "+args[1]+" after show", "show, with nothing after it")
 }
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
@@ -99,15 +97,16 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if err == nil {
 		text = fmt.Sprint(v)
 	}
+	toProject := "/se-config set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
 		return cli.Refuse(err.Error(), schema.nearest(key, text))
 	case err != nil:
 		return cli.Refuse(err.Error(), usage)
 	case project && reason == "":
-		return cli.Refuse("a project setting needs a reason", "/se-config set "+key+" "+text+" --project --reason \"why\"")
+		return cli.Refuse("a project setting needs a reason", toProject)
 	case !project && chatPath(chat) == "":
-		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
+		return cli.Refuse("no chat to set it for", toProject)
 	}
 	scope, p, done := "chat", chatPath(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
@@ -155,27 +154,24 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	return store(x, p, schema.unset(l.data, key), nil, "", source, op, "reset for this chat")
 }
 
+// keysOf gives the keys of a settings file as it is, a module's key at the top included; none for a file that is
+// no settings YAML.
+func keysOf(b []byte) map[string]string {
+	keys, _ := settingKeys(b)
+	return keys
+}
+
 // layerFor reads the layer of the scope for a change (the chat layer: of the chat). A layer SE cannot read gives
-// the answer to return.
+// the answer to return: a refusal for a newer format or a file that is no settings YAML, else SE's failure.
 func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) {
 	l, err := read(x, scope, projectFile)
 	if scope == "chat" {
 		l, err = chatLayer(x, schema, chat)
 	}
-	p := l.path
-	var nw Newer
-	var nt notYAML
-	var a cli.Answer
-	switch {
-	case errors.As(err, &nw):
-		a = cli.Refuse(nw.Refusal())
-	case errors.As(err, &nt):
-		a = cli.Refuse(nt.Refusal())
-	case err != nil:
-		a = cli.Fail("cannot read "+p+" ("+err.Error()+")", "type the command again")
-	default:
+	if err == nil {
 		return l, nil
 	}
+	a := unreadable(fmt.Errorf("cannot read %s (%w)", l.path, err), "type the command again")
 	return l, &a
 }
 
@@ -213,15 +209,15 @@ func (s Schema) entries(ls []layer) []entry {
 	var out []entry
 	seen := map[string]bool{}
 	for _, l := range ls {
-		for _, k := range slices.Sorted(maps.Keys(l.keys)) {
+		for k, text := range l.keys {
 			if seen[k] {
 				continue
 			}
 			seen[k] = true
-			v, err := s.parse(k, l.keys[k])
+			v, err := s.parse(k, text)
 			switch {
 			case err != nil:
-				out = append(out, entry{k, l.keys[k], l.scope, err.Error()})
+				out = append(out, entry{k, text, l.scope, err.Error()})
 			case v != s[k]:
 				out = append(out, entry{k, fmt.Sprint(v), l.scope, fmt.Sprintf("default %v", s[k])})
 			}
@@ -234,9 +230,8 @@ func (s Schema) entries(ls []layer) []entry {
 // show is `show` (C33, F36): each setting that differs from its default, with its scope.
 func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	in := Read(x, schema, chat)
-	err := in.err
 	var nw Newer
-	if errors.As(err, &nw) {
+	if errors.As(errors.Join(in.errs...), &nw) {
 		return cli.Refuse(nw.Refusal())
 	}
 	var lines []string
@@ -261,7 +256,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	if len(lines) > 0 {
 		a = cli.Result(strings.Join(lines, "\n"))
 	}
-	for _, e := range flat(err) {
+	for _, e := range in.errs {
 		remedy := "/se-config set <key> <value> sets the layer again"
 		if nt, ok := e.(notYAML); ok {
 			_, remedy = nt.Refusal()
