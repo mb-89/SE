@@ -155,7 +155,7 @@ jobs:
             *) takes= ;;
           esac
           uv run --no-project --with anthropic python runner/tools/card_runner.py claim \
-            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" $wanted $takes $mode
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" $wanted $takes $mode
       - uses: actions/setup-go@v6
         if: steps.claim.outputs.issue
         with:
@@ -184,7 +184,7 @@ jobs:
             sh "$RUNNER_TEMP/identity/fetch.sh" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           fi
           uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
-            --tree "$GITHUB_WORKSPACE/tree" --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --tree "$GITHUB_WORKSPACE/tree" --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
       - name: Hand in on the issue
         if: always() && steps.claim.outputs.issue
@@ -192,7 +192,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           uv run --no-project python runner/tools/card_runner.py hand-in \
-            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
             --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
             --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
             --start "${{ steps.claim.outputs.start }}"

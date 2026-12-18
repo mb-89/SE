@@ -282,6 +282,7 @@ Changes to the brief for this run:
 - The report of the brief's section "Report" goes into the file `{outputs}/report.md`: Markdown,
   bottom line first, at most 300 words. It is posted on the issue as it is.
 - Write one sentence into `{outputs}/what-changed.txt`: what this run changed, for the versions list.
+- The two files' folder is the runner's own, inside your checkout. Git leaves it out; do not commit it.
 - Do not write a `## Versions` table or a `Branch:` line into the package file. The runner adds both.
 - No session gives you attribution lines. End each commit message with the line
   `SE-Runner: {run_url}`.
@@ -422,6 +423,17 @@ def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> 
     return done.stdout.strip()
 
 
+def keep_out_of_commits(tree: str, work: str) -> None:
+    """The work folder is inside the checkout, because SE's guard lets the agent write only there.
+    Git is told to leave it out, so no commit of the agent holds it."""
+    inside = os.path.relpath(os.path.abspath(work), os.path.abspath(tree))
+    if not inside.startswith(".."):
+        exclude = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write(f"/{inside}/\n")
+
+
 def prepare_tree(tree: str, branch: str, design: tuple[str, str] | None = None) -> str:
     """Puts the agent's checkout on the card's branch: the remote one where it exists (earlier
     work), else a new one from the checkout's commit. A design input leaves no branch, so a new
@@ -526,6 +538,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
         design = (package_path(chosen.package), package_of(chosen.issue.get("body") or ""))
         start = prepare_tree(args.tree, branch, design if kind.name == "build" else None)
         inputs, outs = Path(args.work, "in"), Path(args.work, "out")
+        keep_out_of_commits(args.tree, args.work)
         inputs.mkdir(parents=True, exist_ok=True)
         outs.mkdir(parents=True, exist_ok=True)
         (inputs / "card.md").write_text(chosen.issue.get("body") or "", encoding="utf-8")
@@ -695,7 +708,8 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
                           os.environ.get("GH_TOKEN", ""), remote)
         except RuntimeError as error:
             how, why = "stopped", f"{why + '; ' if how != 'done' else ''}the push failed: {error}"
-    report = read_text(out / "report.md", 6000) or "The agent left no report."
+    report = (read_text(out / "report.md", 6000) or str((result or {}).get("result") or "").strip()[:6000]
+              or "The agent left no report.")
     request = ""
     if how == "done" and pushed and kind.name == "build":
         request = pull_request_of(cards, issue, args)

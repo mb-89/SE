@@ -371,6 +371,23 @@ class Working(Folders):
         self.assertIn("SE's plugin was loaded.", runner.cost_line(cost, "m"))
         self.assertIn("SE's plugin was not loaded.", runner.cost_line({**cost, "plugins": ["sentry"]}, "m"))
 
+    def test_a_work_folder_inside_the_checkout_stays_out_of_the_commits(self) -> None:
+        self.work = self.tree / ".card-runner"
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False})
+        self.assertEqual(git("ls-files", ".card-runner", cwd=self.tree), "")
+        self.assertEqual(self.hand_in("design"), 0)
+        self.assertIn("one command counts the words", self.github.comments[1][-1]["body"])
+
+    def test_without_a_report_file_the_agents_last_words_are_the_report(self) -> None:
+        self.github.card(1, [])
+        self.claim()
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False, "result": "My last words."})
+        (self.work / "out" / "report.md").unlink()
+        self.hand_in("design")
+        self.assertIn("My last words.", self.github.comments[1][-1]["body"])
+
     def test_a_design_input_leaves_no_branch(self) -> None:
         self.github.card(1, [])
         self.claim()
