@@ -115,6 +115,35 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 	}
 }
 
+// CI1.3 T2 (SE_REAL=1): the built se-hook --se hook PreToolUse, the shell guard's hook row, gives the verdict of
+// the built se hook PreToolUse, on every system, with the real daemon.
+func TestRealShellGuardHook(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real daemon and the built programs: SE_REAL=1")
+	}
+	r := newRealRig(t)
+	run := func(prog string, args []string, in []byte) (int, string) {
+		c := exec.Command(filepath.Join(r.bin, prog+r.exe), args...)
+		c.Dir, c.Env, c.Stdin = r.proj, r.env, bytes.NewReader(in)
+		out, err := c.Output()
+		code := 0
+		if e, ok := err.(*exec.ExitError); ok {
+			code = e.ExitCode()
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		return code, string(out)
+	}
+	for _, line := range []string{"git status", "git push --force origin main"} {
+		in := r.pre(line)
+		wc, wout := run("se", []string{"hook", "PreToolUse"}, in)
+		gc, gout := run("se-hook", []string{"--se", "hook", "PreToolUse"}, in)
+		if gc != wc || gout != wout || strings.Contains(gout, "critical: SE is not running") {
+			t.Errorf("%s: se-hook --se gave %d %q; se hook gave %d %q", line, gc, gout, wc, wout)
+		}
+	}
+}
+
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // realRig is the built se and se-hook with a real daemon in a runtime folder of the test (SE_HUB_DIR): its door

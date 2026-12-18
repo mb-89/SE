@@ -45,7 +45,7 @@
      "call": "E6.report_finding",
      "args": {
       "rule": "se-008",
-      "path": "hooks/pre.sh",
+      "path": "README.md",
       "line": 1,
       "severity": "critical",
       "remedy": "RUNME setup repair"

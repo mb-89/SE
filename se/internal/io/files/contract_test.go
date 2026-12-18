@@ -139,7 +139,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("remove: the file is gone; a missing file is no error; the same owners", func(t *testing.T) {
 		f, r := make(t)
-		p := r.Install + "/hooks/pre.sh"
+		p := r.Install + "/README.md"
 		if err := f.Write(p, []byte("x"), Installer); err != nil {
 			t.Fatal(err)
 		}

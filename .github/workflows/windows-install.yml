@@ -44,3 +44,8 @@ jobs:
         env:
           SE_REAL: "1"
         run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/
+      - name: The shell guard's hook (CI1.3, PS3.7)
+        if: ${{ !cancelled() }}
+        env:
+          SE_REAL: "1"
+        run: go test -count=1 -v -run TestRealShellGuardHook ./cmd/se-hook/

@@ -1675,7 +1675,7 @@
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
     hooks:
-      - command: '{install}/hooks/pre.sh'
+      - command: '{install}/bin/se-hook --se hook PreToolUse'
         event: PreToolUse
       - door: true
         event: PreToolUse
@@ -1847,7 +1847,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 17002f0ae00b
+  hash: b8eca76049b5
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

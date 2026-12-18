@@ -80,7 +80,7 @@ func TestNewDutyNeedsNoPluginChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, duty := range []string{"se-hook", "pre.sh", "bin/se hook"} { // the events are Claude Code's words; the duties are not
+	for _, duty := range []string{"se-hook", "--se", "bin/se hook"} { // the events are Claude Code's words; the duties are not
 		if strings.Contains(string(src), duty) {
 			t.Errorf("plugin.go names the duty %s; want it in a module's hooks:", duty)
 		}

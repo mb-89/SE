@@ -970,7 +970,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre.sh",
+      "path": "{install}/README.md",
       "text": "changed by hand\n"
      }
     },
@@ -991,7 +991,7 @@
    "exit": 0,
    "stdout_starts": "critical: installed SE differs from its lockfile",
    "stdout_contains": [
-    "hooks/pre.sh"
+    "README.md"
    ]
   },
   "status": "ready",
