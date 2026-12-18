@@ -103,7 +103,7 @@ type FakeProc struct {
 	dead    chan struct{}
 	ended   bool // guarded by procs.mu
 	code    int
-	conns   []*fakeConn
+	conns   []*memConn
 	locks   []string
 }
 
@@ -126,7 +126,7 @@ func (p *FakeProc) Sys() module.Sys {
 			if err != nil {
 				return nil, err
 			}
-			fc := c.(*fakeConn)
+			fc := c.(*memConn)
 			p.procs.mu.Lock()
 			p.conns = append(p.conns, fc)
 			ended := p.ended

@@ -60,7 +60,7 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
 		return nil, err
 	}
 	t := newTally()
-	publish := func(subject string, data []byte) { _ = nc.Publish(subject, data) }
+	publish := func(c counted) { _ = nc.Publish(c.subject, c.data) }
 	var subs []*nats.Subscription
 	stop := func() {
 		for _, x := range subs {
@@ -77,9 +77,7 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
 			reply, changed := t.answer(m.Subject, m.Data, holder)
 			_ = m.Respond(reply)
 			if changed != nil {
-				var a countAnswer
-				_ = json.Unmarshal(changed, &a)
-				publish(CountSubject(a.Resource), changed)
+				publish(*changed)
 			}
 		})
 		if err != nil {
@@ -98,8 +96,8 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
 		if json.Unmarshal(m.Data, &e) != nil {
 			return
 		}
-		for subject, data := range t.drop(holderOf(&e.Client)) {
-			publish(subject, data)
+		for _, c := range t.drop(holderOf(&e.Client)) {
+			publish(c)
 		}
 	}); err != nil {
 		sc.Close()
