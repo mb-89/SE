@@ -3,8 +3,8 @@
 The card runner is one agent that works one work package on API credits, with no session. A GitHub Actions
 workflow starts it each hour: `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
 
-It began as a spike. Real runs have written design inputs. No build has run yet. The tests cover the claim and
-the hand-in against a GitHub in memory. The card RUN1 holds the rules that are still to build: the trivial mark,
+It began as a spike. Real runs have written design inputs and built one card to its pull request. The tests
+cover the claim and the hand-in against a GitHub in memory. The card RUN1 holds the rules that are still to build: the trivial mark,
 the runner's second setting, and the cockpit's part.
 
 ## For an integrator or an SE agent
@@ -114,13 +114,18 @@ workflow.
 - The agent signs in with GitHub's identity token. Shown for a run of minutes; open for a run of hours. The API
   takes each identity token once, so the workflow renews the file every 15 seconds.
 - The Console counts the Agent SDK's requests against the plan's API credits. The person reads this in the Console.
-- What a design input and a build cost in dollars. The hand-in comments say it. Open for a build.
-- SE's plugin loads in the agent. Not yet: the first run's log lists no SE plugin.
-- The Actions token can push the card's branch. Shown.
+- What a design input and a build cost in dollars. The hand-in comments say it. Design inputs cost under one
+  dollar each. The first build, of a card with an estimate of 60 minutes, cost a little over one dollar.
+- SE's plugin loads in the agent. Shown: the workflow installs Claude Code as a program first, because SE's
+  installer registers the plugin only for a harness that it finds. Each report says whether the plugin was loaded.
+- SE's guard lets the agent write only inside the repository. So the agent's work folder is `.card-runner` in
+  the checkout, and Git leaves it out.
+- The Actions token can push the card's branch and open the pull request, and the run starts the check. Shown.
 
 Known limits:
 
 - The cycle works one card each hour, and no more.
+- The runner's machine has no Playwright. An agent that needs it for the cockpit's tests installs it in its run.
 - An `se:sent-back` card is not taken.
 - The design phase always ends at the person's review, also with nothing for the person.
 - A job ends after six hours at most.
