@@ -197,6 +197,9 @@ func (p *partHost) close() {
 // keptBus is a bus that a part may not close: the daemon closes it.
 type keptBus struct{ b *Bus }
 
+// Kept gives the hub of the bus b, whose Close leaves b open: the owner of b closes it.
+func Kept(b *Bus) sio.Hub { return keptBus{b} }
+
 func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
 func (keptBus) Close()                                      {}
 

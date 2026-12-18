@@ -69,11 +69,9 @@ func New(t kit.T, instance string) *Hub {
 	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
 	// suites, and no suite is copied.
 	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
-	contracts, err := hub.Embedded()
-	if err != nil {
-		t.Fatalf("fakehub: %v", err)
-	}
+	contracts := Contracts(t)
 	var b *hub.Bus
+	var err error
 	if off {
 		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	} else {
@@ -129,7 +127,7 @@ func (h *Hub) Port() sio.HubPort { return h.port }
 // subjects of the module host, in memory, to this hub.
 func (h *Hub) Forwarded() sio.HubPort {
 	h.t.Helper()
-	hb, stop, err := hub.Forwarded("/work/test", busOf{h.bus})
+	hb, stop, err := hub.Forwarded("/work/test", hub.Kept(h.bus))
 	if err != nil {
 		h.t.Fatalf("fakehub: %v", err)
 	}
@@ -142,12 +140,6 @@ func (h *Hub) Forwarded() sio.HubPort {
 	}
 	return p
 }
-
-// busOf is the hub of the bus b.
-type busOf struct{ b *hub.Bus }
-
-func (o busOf) Port(i string) (sio.HubPort, error) { return o.b.Port(i) }
-func (busOf) Close()                               {}
 
 // Hub gives a sio.Hub for the element's sio.IO: it opens the port of the instance under test only.
 func (h *Hub) Hub() sio.Hub { return only{h} }
