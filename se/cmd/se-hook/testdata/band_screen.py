@@ -1,7 +1,7 @@
-# AB5.4 R1: run Claude Code in a pseudo-terminal in the project, wait until SE's band shows, kill the hub daemon,
-# and read the screen until the band shows the hub down. Prints one JSON line: what the screen showed.
+# AB5.4 R1: run Claude Code in a pseudo-terminal in the project, wait until SE's band shows and the session's MCP
+# server runs (AB5.9), kill the hub daemon, and read the screen until the band shows the hub down. Prints one JSON line: what the screen showed.
 # Usage: python3 -I band_screen.py <claude> <project> <config dir> <plugin dir> <daemon pid>   Needs pyte.
-import fcntl, json, os, pty, select, signal, struct, sys, termios, time
+import fcntl, json, os, pty, select, signal, struct, subprocess, sys, termios, time
 import pyte
 
 claude, proj, cfg, plugin, daemon = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
@@ -34,8 +34,17 @@ def pump(secs, until=None):
     return False
 
 
+def mcp_up():
+    # SE's MCP server, a child of the session, started at least 2 s ago: Claude Code starts it a few seconds after
+    # the band shows, and an MCP server that starts after the kill rightly starts a new hub (AB5.9).
+    out = subprocess.run(["ps", "-o", "etimes=,args=", "--ppid", str(pid)], capture_output=True, text=True).stdout
+    return any(l.split(None, 1)[0].isdigit() and int(l.split(None, 1)[0]) >= 2 and " mcp" in l
+               for l in out.splitlines() if l.strip())
+
+
 res = {}
 res["band_before"] = pump(40, lambda s: "STATE" in s and "SE7" in s)
+res["mcp_before"] = pump(30, lambda s: mcp_up())
 res["before"] = text()
 res["down_before_kill"] = "C!!" in res["before"]
 os.kill(daemon, signal.SIGKILL)
