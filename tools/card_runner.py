@@ -359,7 +359,8 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
 
 def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
          takes: str = "marked") -> Pick:
-    """The card this run takes, or NoRun with the reason. A card named by hand needs no mark."""
+    """The card this run takes, or NoRun with the reason. A card named by hand needs no mark, and
+    an earlier stop does not keep it back."""
     ready = candidates(issues, "all" if wanted is not None else takes)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
@@ -371,7 +372,7 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
         comments = cards.comments(number) if issue.get("comments") else []
         if not SAFE_ID.match(card_id(issue)):
             say(f"#{number} skipped: its id `{card_id(issue)}` is no safe branch name")
-        elif stopped(comments):
+        elif stopped(comments) and wanted is None:
             say(f"#{number} skipped: a run stopped on it before")
         elif kind.name == "build" and not blessed_as_it_stands(issue, answer_of(comments)):
             say(f"#{number} skipped: no bless comment fits its body as it stands")
@@ -560,6 +561,8 @@ def verdict(kind: Kind, result: dict | None, problems: list[str], budget: float)
         return "released", "the API credits are used up"
     if result.get("api_error_status") in (401, 403):
         return "released", f"the API refused the key ({result['api_error_status']})"
+    if "token exchange failed" in said or "authentication_error" in said:
+        return "released", "the API refused the sign-in"
     if result.get("subtype") == "error_max_budget_usd":
         return "stopped", f"the run's budget of ${budget:.2f} was used up before the work was done"
     if result.get("crash") or result.get("is_error") or not result.get("ended"):

@@ -233,6 +233,17 @@ class Picking(Folders):
         self.claim()
         self.assertEqual(self.outputs()["issue"], "2")
 
+    def test_a_card_named_by_hand_is_taken_after_a_stop(self) -> None:
+        self.github.card(1, [])
+        self.github.say(1, f"{runner.STOPPED}: the budget was used up.", "NONE", runner.BOT)
+        self.claim("--issue", "1")
+        self.assertEqual(self.outputs()["issue"], "1")
+
+    def test_a_refused_sign_in_releases_the_card(self) -> None:
+        crash = {"ended": False, "crash": "ResultError: API Error: Token exchange failed with status 401"}
+        self.assertEqual(runner.verdict(runner.KINDS["design"], crash, [], 20),
+                         ("released", "the API refused the sign-in"))
+
     def test_a_stop_comment_by_a_stranger_stops_nothing(self) -> None:
         self.github.card(1, [])
         self.github.say(1, f"{runner.STOPPED}: not really.", "NONE", "mallory")

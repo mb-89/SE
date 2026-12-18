@@ -114,7 +114,8 @@ jobs:
             && mv "$1.new" "$1"
           FETCH
             sh "$RUNNER_TEMP/identity/fetch.sh" "$token_file"
-            nohup sh -c "while sleep 60; do sh '$RUNNER_TEMP/identity/fetch.sh' '$token_file'; done" \
+            # The API takes each identity token once, so every sign-in needs a new one in the file.
+            nohup sh -c "while sleep 15; do sh '$RUNNER_TEMP/identity/fetch.sh' '$token_file'; done" \
               > /dev/null 2>&1 &
             {
               echo "ANTHROPIC_FEDERATION_RULE_ID=$RULE"
@@ -175,6 +176,11 @@ jobs:
         if: steps.claim.outputs.issue
         timeout-minutes: 300
         run: |
+          # The claim's test request used the identity token in the file; the agent needs a new one.
+          if [ -n "${ANTHROPIC_IDENTITY_TOKEN_FILE:-}" ]; then
+            echo "identity token age: $(( $(date +%s) - $(stat -c %Y "$ANTHROPIC_IDENTITY_TOKEN_FILE") )) s"
+            sh "$RUNNER_TEMP/identity/fetch.sh" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          fi
           uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
             --tree "$GITHUB_WORKSPACE/tree" --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
