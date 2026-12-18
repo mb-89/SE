@@ -5,6 +5,7 @@ package items
 // findings to the index findings (IT1.5). Nothing here is stored: the uses are derived on read (C11).
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -124,9 +125,7 @@ func (x *Index) derived(e Entry) *msg.Item {
 		return it
 	}
 	fields := make(map[string]any, len(it.Fields)+3)
-	for k, v := range it.Fields {
-		fields[k] = v
-	}
+	maps.Copy(fields, it.Fields)
 	if len(us) > 0 {
 		list := make([]any, 0, len(us))
 		for _, u := range us {
@@ -166,7 +165,7 @@ func (x *Index) valueFindings(p string, e *Entry, byID map[string]msg.Finding) {
 		for _, h := range headings(e.Body) {
 			hs[slug(h)] = h
 		}
-		for _, n := range slices.Sorted(mapKeys(vs)) {
+		for _, n := range slices.Sorted(maps.Keys(vs)) {
 			if h, ok := hs[n]; ok {
 				id := RuleValueClash + "@" + p + "#" + n
 				byID[id] = finding(RuleValueClash, id, p,

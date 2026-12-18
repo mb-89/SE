@@ -4,11 +4,14 @@ import "unicode"
 
 // Box reads the text of a search box: a Bases statement when the text has a Bases operator or call, else the short
 // form (design input B4). Quoted texts and /patterns/ are skipped when the form is chosen.
-func Box(text string) (Node, error) {
+func Box(text string) (Node, error) { return BoxWith(text, nil) }
+
+// BoxWith reads a box text as Box does. In the short form, short may turn one bare word into name: value.
+func BoxWith(text string, short func(word string) (field, value string, ok bool)) (Node, error) {
 	if looksBases([]rune(text)) {
 		return Parse(text)
 	}
-	return Shorthand(text)
+	return shorthand(text, short)
 }
 
 // looksBases tells whether the text has ==, !=, <, >, &&, ||, a leading !, or a name directly before (.

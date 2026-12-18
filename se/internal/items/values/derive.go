@@ -57,19 +57,8 @@ func (c *Checker) Compile(calc string) (*Derivation, error) {
 		return nil, err
 	}
 	byLink := map[string]string{}
-	var b strings.Builder
-	rest := calc
-	for {
-		open := strings.Index(rest, "[[")
-		if open < 0 {
-			break
-		}
-		shut := strings.Index(rest[open+2:], "]]")
-		if shut < 0 {
-			break
-		}
-		b.WriteString(rest[:open])
-		link := strings.TrimSpace(rest[open+2 : open+2+shut])
+	src := replaceLinks(calc, func(inner string) (string, bool) {
+		link := strings.TrimSpace(inner)
 		name, ok := byLink[link]
 		if !ok {
 			name = prefix + strconv.Itoa(len(d.inputs))
@@ -77,11 +66,9 @@ func (c *Checker) Compile(calc string) (*Derivation, error) {
 			d.names[name] = link
 			d.inputs = append(d.inputs, link)
 		}
-		b.WriteString(" " + name + " ")
-		rest = rest[open+2+shut+2:]
-	}
-	b.WriteString(rest)
-	expr, err := parser.ParseExpr("calculation", b.String())
+		return " " + name + " ", true
+	})
+	expr, err := parser.ParseExpr("calculation", src)
 	if err != nil {
 		return nil, fmt.Errorf("the calculation does not parse: %v", err)
 	}

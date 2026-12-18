@@ -107,14 +107,6 @@ func Names(n Node, name string) bool {
 	return found
 }
 
-// BoxWith reads a box text as Box does. In the short form, short may turn one bare word into name: value.
-func BoxWith(text string, short func(word string) (field, value string, ok bool)) (Node, error) {
-	if looksBases([]rune(text)) {
-		return Parse(text)
-	}
-	return shorthand(text, short)
-}
-
 // Run runs a checked tree over one record. An error is a run error: the record does not match.
 func Run(n Node, r Record) (bool, error) { return NewRunner(n).Match(r) }
 
@@ -164,12 +156,11 @@ type env struct {
 }
 
 func (e *env) with(vars map[string]any) *env {
-	m := map[string]any{}
+	m := maps.Clone(vars)
 	for k, v := range e.vars {
-		m[k] = v
-	}
-	for k, v := range vars {
-		m[k] = v
+		if _, ok := vars[k]; !ok {
+			m[k] = v
+		}
 	}
 	return &env{r: e.r, vars: m, consts: e.consts, reached: e.reached}
 }
@@ -618,11 +609,7 @@ func (e *env) method(x any, name string, ns []Node, at Pos) (any, error) {
 	case map[string]any:
 		switch name {
 		case "keys", "values":
-			keys := make([]string, 0, len(x))
-			for k := range x {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
+			keys := slices.Sorted(maps.Keys(x))
 			out := make([]any, 0, len(keys))
 			for _, k := range keys {
 				if name == "keys" {

@@ -254,7 +254,7 @@ func TestTraceFields(t *testing.T) {
 	if traceOf(x) != first {
 		t.Error("two queries with no change between them computed the trace twice")
 	}
-	x.set(parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n")))
+	x.apply([]Entry{parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n"))}, nil)
 	es, _ := Query(x, "", "se.downstreamOf: I-1")
 	if !slices.Contains(pathsOf(es), "new.md") {
 		t.Errorf("after the put: %v", pathsOf(es))
