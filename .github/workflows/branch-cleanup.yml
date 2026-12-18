@@ -1,0 +1,70 @@
+# Deletes each branch whose work is already in main, so the branch list shows only open work.
+# - A branch whose tip is in main's history loses nothing when it goes: main keeps its commits.
+# - A branch with commits that main does not have stays. The run lists it in its summary, with its age.
+# - A branch at main's tip stays: a new session may have just made it.
+# - A branch that is the head of an open pull request stays.
+# - The delete happens only while the branch still points at the commit the check read.
+# It runs on each push to main, once a day and by hand. A cloud session cannot delete a branch itself,
+# so this workflow does it with the run's token.
+name: branch-cleanup
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Delete the branches that main holds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          main=$(git rev-parse origin/main)
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[].head.ref')
+          deleted=""; kept=""
+          for b in $(git for-each-ref --format='%(refname:strip=3)' refs/remotes/origin/); do
+            case "$b" in HEAD|main) continue;; esac
+            sha=$(git rev-parse "origin/$b")
+            if printf '%s\n' "$open" | grep -qxF "$b"; then
+              kept="$kept$b (open pull request)\n"; continue
+            fi
+            if [ "$sha" != "$main" ] && git merge-base --is-ancestor "$sha" "$main"; then
+              if git push -q origin --force-with-lease="refs/heads/$b:$sha" ":refs/heads/$b"; then
+                deleted="$deleted$b\n"
+              else
+                kept="$kept$b (delete refused; it moved or is protected)\n"
+              fi
+            elif [ "$sha" = "$main" ]; then
+              kept="$kept$b (at main's tip)\n"
+            else
+              ahead=$(git rev-list --count "$main..$sha")
+              age=$(git log -1 --format=%cr "$sha")
+              kept="$kept$b ($ahead commits not in main; last commit $age)\n"
+            fi
+          done
+          {
+            echo "## Branch cleanup"
+            echo
+            echo "Deleted, all commits in main: $(printf "$deleted" | grep -c . || true)"
+            printf "$deleted" | sed 's/^/- /'
+            echo
+            echo "Kept: $(printf "$kept" | grep -c . || true)"
+            printf "$kept" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

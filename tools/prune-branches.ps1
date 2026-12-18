@@ -13,7 +13,7 @@
 
 $ErrorActionPreference = 'Continue'  # native git errors are checked through $LASTEXITCODE
 $Repo = 'https://github.com/mb-89/SE.git'
-$Keep = @('main', 'claude/happy-tesla-va0d5i', 'claude/happy-tesla-va0d5i-night')
+$Keep = @('main')
 $Reports = @(
   'claude/check-62', 'claude/contract-language-research', 'claude/keen-newton-fko91v',
   'claude/project-thread-e64949', 'claude/project-thread-ulmpyl', 'claude/review-63', 'gate5-round2-review',

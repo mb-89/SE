@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'ch6', 'i2'))
 import verify65  # noqa: E402  (one reader of the plan, with its refusals)
 
 SE, SB = 'mb-89/SE', 'mb-89/se-sandbox'
-REF = 'origin/claude/happy-tesla-va0d5i-night'
+REF = 'origin/main'
 # se:accepted is the old name of se:output-blessed on older issues: the same state, for good (CP1.7, DEC-U89).
 STATES = ('se:design', 'se:wait-input', 'se:input-blessed', 'se:build', 'se:wait-output', 'se:sent-back',
           'se:output-blessed', 'se:accepted')
@@ -79,7 +79,7 @@ def card_body(pid, p, done, date, rows=None):
     rows = list(rows or [])
     event, what = ('Plan card', 'Written from the plan.') if not rows else ('Plan card again', 'Written again from the plan.')
     rows.append(f'| v{len(rows) + 1} | {date} | {event} | {what} |')
-    status = ('Done: built and merged in the night branch.' if done else
+    status = ('Done: built and merged into main.' if done else
               'Not designed yet. This is the plan card; a worker writes the design input when the package is ready.')
     L = ['---'] + [f'{k}: {_flow(v)}' for k, v in fm.items() if v is not None] + ['---']
     L += VERSIONS_HEAD + rows + ['', f'# {pid} {p["title"]}', '', f'**Outcome:** {_sentence(p.get("do"))}', '',

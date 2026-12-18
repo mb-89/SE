@@ -2,10 +2,10 @@
 # daemon hands over to the new build (HUB1.10). The result shows on the commit as the check windows-install.
 name: windows-install
 
-# On each push to night, and by hand (CI1.1). CI1.2 to CI1.5 made the job green.
+# On each push to main, and by hand (CI1.1). CI1.2 to CI1.5 made the job green.
 on:
   push:
-    branches: [claude/happy-tesla-va0d5i-night]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -6,7 +6,7 @@
 #      the tag archive/<branch>, then deleted. To get it back: git push origin archive/<b>:refs/heads/<b>
 #   3. Every other branch stays and is listed.
 set -euo pipefail
-KEEP="main claude/happy-tesla-va0d5i claude/happy-tesla-va0d5i-night"
+KEEP="main"
 REPORTS="claude/check-62 claude/contract-language-research claude/keen-newton-fko91v
 claude/project-thread-e64949 claude/project-thread-ulmpyl claude/review-63 gate5-round2-review
 claude/gate5-review claude/project-thread-12xpm0 claude/project-thread-19d4l3 claude/project-thread-1mg5ye
