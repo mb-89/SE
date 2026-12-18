@@ -6,6 +6,9 @@
 # - The delete happens only while the branch still points at the commit the check read.
 # It runs on each push to main, once a day and by hand. A cloud session cannot delete a branch itself,
 # so this workflow does it with the run's token.
+# By hand, the input "archive" names branches that hold own commits but are no longer needed. Each one
+# is kept as the tag archive/<branch> and then deleted. To get one back:
+#   git push origin archive/<branch>:refs/heads/<branch>
 name: branch-cleanup
 
 on:
@@ -14,6 +17,11 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      archive:
+        description: Branches to keep as tags archive/<branch> and then delete, separated by spaces
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -30,6 +38,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Archive the branches named by hand
+        if: ${{ inputs.archive != '' }}
+        env:
+          ARCHIVE: ${{ inputs.archive }}
+        run: |
+          set -eu
+          git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          echo "## Archived" >> "$GITHUB_STEP_SUMMARY"
+          for b in $ARCHIVE; do
+            case "$b" in main) echo "- $b: refused, main is never archived" >> "$GITHUB_STEP_SUMMARY"; continue;; esac
+            if ! sha=$(git rev-parse -q --verify "refs/remotes/origin/$b"); then
+              echo "- $b: no such branch" >> "$GITHUB_STEP_SUMMARY"; continue
+            fi
+            git push -q origin "$sha:refs/tags/archive/$b"
+            git push -q origin --force-with-lease="refs/heads/$b:$sha" ":refs/heads/$b"
+            echo "- $b: tag archive/$b at ${sha:0:8}, branch deleted" >> "$GITHUB_STEP_SUMMARY"
+          done
       - name: Delete the branches that main holds
         env:
           GH_TOKEN: ${{ github.token }}
