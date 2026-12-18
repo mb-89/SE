@@ -82,7 +82,7 @@ var machines sync.Map
 // process model, and vc/read over x's Git, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
-	var b sio.Hub = x.Hub // a bus that stays open for the test serves the parts itself
+	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
 	if v, ok := machines.Load(x.Hub); ok { // a hub that each command closes: a bus of their own
 		mc := v.(machine)
 		own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
