@@ -4,6 +4,7 @@ package filter
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -15,9 +16,9 @@ func Parse(expr string) (Node, error) {
 
 // parseAt reads a statement whose first character stands at base (line, column). A zero base is a one-line text.
 func parseAt(expr string, base Pos) (Node, error) {
-	toks, err := lexBases([]rune(expr))
+	toks, err := lexBases([]rune(expr), base)
 	if err != nil {
-		return nil, shift(err, base)
+		return nil, err
 	}
 	if len(toks) == 1 { // only the end
 		return &Lit{At: place(Pos{Column: 1}, base), Kind: "bool", Value: "true"}, nil
@@ -38,9 +39,9 @@ func parseAt(expr string, base Pos) (Node, error) {
 		err = check(n)
 	}
 	if err != nil {
-		return nil, shift(err, base)
+		return nil, err
 	}
-	return reposition(n, base), nil
+	return n, nil
 }
 
 const (
@@ -60,8 +61,9 @@ type btoken struct {
 	at    Pos
 }
 
-// lexBases cuts a statement into tokens. A / starts a regular expression where an operand is expected.
-func lexBases(rs []rune) ([]btoken, error) {
+// lexBases cuts a statement into tokens, each at its place in a text whose first character stands at base. A /
+// starts a regular expression where an operand is expected.
+func lexBases(rs []rune, base Pos) ([]btoken, error) {
 	var out []btoken
 	operand := func() bool {
 		if len(out) == 0 {
@@ -78,7 +80,7 @@ func lexBases(rs []rune) ([]btoken, error) {
 	}
 	for i := 0; i < len(rs); {
 		c := rs[i]
-		at := Pos{Column: i + 1}
+		at := place(Pos{Column: i + 1}, base)
 		two := ""
 		if i+1 < len(rs) {
 			two = string(rs[i : i+2])
@@ -134,7 +136,7 @@ func lexBases(rs []rune) ([]btoken, error) {
 				"a name, a value or an operator", "remove it, or put the text in quotes")
 		}
 	}
-	return append(out, btoken{kind: tEnd, at: Pos{Column: len(rs) + 1}}), nil
+	return append(out, btoken{kind: tEnd, at: place(Pos{Column: len(rs) + 1}, base)}), nil
 }
 
 func nameStart(c rune) bool { return c == '_' || c == '$' || unicode.IsLetter(c) }
@@ -416,14 +418,7 @@ const (
 )
 
 // listed tells whether w is one of the words.
-func listed(words, w string) bool {
-	for _, x := range strings.Fields(words) {
-		if x == w {
-			return true
-		}
-	}
-	return false
-}
+func listed(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // check refuses a call of a function that the Bases pages do not list.
 func check(n Node) error {
@@ -487,42 +482,4 @@ func place(at, base Pos) Pos {
 		return at
 	}
 	return Pos{Line: base.Line, Column: base.Column + at.Column - 1}
-}
-
-func shift(err error, base Pos) error {
-	if e, ok := err.(*Error); ok {
-		at := place(Pos{Line: e.Line, Column: e.Column}, base)
-		e.Line, e.Column = at.Line, at.Column
-	}
-	return err
-}
-
-// reposition moves each place of the tree to its place in a larger text.
-func reposition(n Node, base Pos) Node {
-	if base == (Pos{}) {
-		return n
-	}
-	walk(n, func(n Node) {
-		switch n := n.(type) {
-		case *Lit:
-			n.At = place(n.At, base)
-		case *Regexp:
-			n.At = place(n.At, base)
-		case *Ident:
-			n.At = place(n.At, base)
-		case *Member:
-			n.At = place(n.At, base)
-		case *Index:
-			n.At = place(n.At, base)
-		case *Call:
-			n.At = place(n.At, base)
-		case *List:
-			n.At = place(n.At, base)
-		case *Unary:
-			n.At = place(n.At, base)
-		case *Binary:
-			n.At = place(n.At, base)
-		}
-	})
-	return n
 }
