@@ -13,7 +13,11 @@ import (
 	"github.com/nats-io/nats.go"
 
 	sio "se/internal/io"
+	"se/internal/module"
 )
+
+// hostVersion is the version of the module host in the install record: one module host per hub.
+const hostVersion = "1.0.0"
 
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
@@ -74,7 +78,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: readRecordFile(d, record),
+	rec := readRecordFile(d, record)
+	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
+		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
+	}
+	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: s.ClientURL(), Locks: dir, Read: d.read,
 		Dial: func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
 			c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
@@ -138,8 +147,22 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}()
 	var touched atomic.Int64 // the last post through a part, in Unix nanoseconds (H11)
 	host := Host{Workspace: ph.workspace, Touch: func() { touched.Store(c.Now().UnixNano()) },
-		Finding: ph.finding, Clear: ph.clear,
+		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.sessions.seen(id, open, c.Now()) }}
+	if len(d.ModuleHost) > 0 {
+		hc, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+ModuleAccount(module.HostName, hostVersion),
+			a.admin), nats.Name(hubUser), nats.InProcessServer(s))
+		if err != nil {
+			return err
+		}
+		defer hc.Close()
+		f, err := newForward(natsConn{nc: hc}, host)
+		if err != nil {
+			return err
+		}
+		defer f.close()
+		ph.starts.each(f.starter)
+	}
 	for _, p := range parts {
 		stop, err := p(host)
 		if err != nil {

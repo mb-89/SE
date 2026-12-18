@@ -11,35 +11,17 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 )
 
 // Part is a part that the program hands the daemon to run beside its modules (AB1.5): SE's local door with the
 // routes of its modules. The hub names no part and relies on none (DEC-U88). stop ends the part with the daemon.
-type Part func(h Host) (stop func(), err error)
+// It is the module SDK's Part, so one part runs in the daemon or in the module host (MOD1.9.2 H1).
+type Part = module.Part
 
-// Host is what the daemon offers a part.
-type Host struct {
-	// Workspace gives the hub of the workspace whose top folder is top, as the daemon's own connection into its
-	// account. A workspace the hub has not seen is registered first, as a client's first call does; false when
-	// that fails.
-	Workspace func(top string) (sio.Hub, bool)
-	// Touch marks a call through the part as activity: the hub does not stop idle under it (AB1.5 H11).
-	Touch func()
-	// Finding keeps a finding of the machine that the daemon runs on with, such as a taken port (DEC-U81, HUB1.9).
-	// The daemon writes its machine findings as MachineFindings into every workspace it opens, now and later. A
-	// finding with the ID of a kept one replaces it.
-	Finding func(msg.Finding)
-	// Clear removes the machine finding with the ID id from every workspace.
-	Clear func(id string)
-	// Session tells the daemon that the harness session id is open (true) or ended (false). While a session is open,
-	// the daemon does not stop idle (HUB1.11).
-	Session func(id string, open bool)
-	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).
-	// A part that answers a name in every workspace, such as the sentinel, starts its responder so. The stop that
-	// start gives runs when the daemon ends.
-	Each func(start func(top string, h sio.Hub) (stop func()))
-}
+// Host is what the daemon offers a part: the module SDK's Host (MOD1.9.2 H1).
+type Host = module.Host
 
 // PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
 const PartWait = 1500 * time.Millisecond

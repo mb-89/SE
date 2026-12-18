@@ -11,6 +11,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/settings"
+	"se/internal/testsel/part"
 )
 
 // notesEvery is how long the band's notes of a workspace stay: an upgrade and a due retro change rarely, and the
@@ -42,7 +43,7 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 
 // readNotes reads the notes of the workspace at top.
 func readNotes(env map[string]string, top string) statusbar.Notes {
-	x, ok := workspaceIO(env, top)
+	x, ok := part.WorkspaceIO(env, top)
 	if !ok {
 		return statusbar.Notes{}
 	}

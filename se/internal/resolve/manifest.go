@@ -64,6 +64,8 @@ type Manifest struct {
 	// Hooks are the module's hook duties (MOD1.7): rows of the hook table H; Agents its agent files, from its folder.
 	Hooks  []Hook   `yaml:"hooks,omitempty" json:"hooks,omitempty"`
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
+	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
+	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file

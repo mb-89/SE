@@ -20,8 +20,8 @@ type Modules struct {
 
 // Start runs program with this process's environment and the variables env. exited is called once, when the
 // process ends, with its exit code and the last line it wrote to its error stream.
-func (r *Modules) Start(program string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
-	cmd := exec.Command(program)
+func (r *Modules) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
+	cmd := exec.Command(program, args...)
 	cmd.Env = os.Environ()
 	for k, v := range env {
 		cmd.Env = append(cmd.Env, k+"="+v)
