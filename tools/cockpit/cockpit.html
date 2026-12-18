@@ -93,8 +93,10 @@ with mechanical numbers from the labels.
 
 ## Workers
 
-Start a build only while fewer items than the person's worker limit (by default 4) are in `se:build`. Take the
-buffer items in plan order: the cockpit marks the first blessed one "next".
+The person sets the worker limit in the cockpit, one per repository. It is the repository variable
+`SE_MAX_WORKERS`. Read the limit with `gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value`;
+not set means 4. Start a build only while fewer items than that are in `se:build`. Take the buffer items in plan
+order: the cockpit marks the first blessed one "next".
 
 ## Blocked
 
@@ -549,10 +551,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>Resource owner:</b> the owner of the project repository.</li>
       <li><b>Repository access:</b> <b>All repositories</b>, or <b>Only select repositories</b> and then the project
           repository. Fewer repositories limit the harm if the token leaks.</li>
-      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, and <b>Contents</b> to
-          <b>Read-only</b>. <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. Contents lets the page read
-          the estimate calibration and see a newer cockpit in Git; without it, the times are not calibrated and no
-          star shows. No other repository permission is needed.</li>
+      <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, <b>Variables</b> to
+          <b>Read and write</b>, and <b>Contents</b> to <b>Read-only</b>. <b>Metadata</b> is <b>Read-only</b>; GitHub
+          sets it for you. Contents lets the page read the estimate calibration and see a newer cockpit in Git;
+          without it, the times are not calibrated and no star shows. Variables lets the page show and set the
+          worker limit; without write, the page shows the limit but cannot change it. No other repository
+          permission is needed.</li>
       <li><b>Account permissions:</b> none. "Issue fields" and "Issue types" are not needed.</li>
       <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
       <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
@@ -763,8 +767,11 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <textarea id="s-repo" rows="4" autocomplete="off" spellcheck="false"></textarea>
   <p class="err" id="s-err"></p>
   <button type="button" id="s-clear">Clear cache</button>
-  <label for="s-workers">Workers: at most this many packages in se:build at once</label>
-  <input id="s-workers" type="number" min="1" step="1">
+  <fieldset id="s-limits">
+    <legend>Workers: at most this many packages in se:build at once, per repository. Kept on GitHub as the
+      repository variable SE_MAX_WORKERS, where the agents read it.</legend>
+  </fieldset>
+  <p class="err" id="s-limit-err"></p>
   <label for="s-iter">Iteration</label>
   <select id="s-iter"></select>
   <label for="s-interval">Poll every (seconds, at least 2)</label>
@@ -842,15 +849,16 @@ var SEChecks = (function () {
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
   // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
-  const PAGE_VERSION = '1.7';
+  const PAGE_VERSION = '1.8';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
-  // At most this many packages in se:build at once (the person's setting, default 4).
-  const DEFAULT_WORKERS = 4;
-  function maxWorkers() { return Math.max(1, Number(load(KEY.workers)) || DEFAULT_WORKERS); }
+  // The worker limit: at most this many packages in se:build at once. One repository variable per repository, where
+  // the agents read it (CP1.10). Not set: 4.
+  const LIMIT_VAR = 'SE_MAX_WORKERS';
+  const DEFAULT_LIMIT = 4;
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -1172,7 +1180,7 @@ var SEChecks = (function () {
   // 3. Comments, links and events per item, a few at once, in the order of the queues: "Waiting for you" first,
   //    then "Being worked on", then the buffer. Each item is drawn as it comes.
   async function fullRead() {
-    issues.clear(); proof.clear(); notes.clear(); repoState.clear(); calFiles.clear();
+    issues.clear(); proof.clear(); notes.clear(); repoState.clear(); calFiles.clear(); limits.clear();
     loading = true;
     document.body.dataset.loading = '1';
     drawWhere();
@@ -1188,7 +1196,7 @@ var SEChecks = (function () {
       await each('open', ['se:wait-input', 'se:wait-output']);
       await each('open');
       // The poll's open list (its ETag is the base of the polls) and the calibration file.
-      await Promise.all(ok.filter((repo) => !rs(repo).error).map((repo) => Promise.all([openList(repo), readCalibration(repo)])));
+      await Promise.all(ok.filter((repo) => !rs(repo).error).map((repo) => Promise.all([openList(repo), readCalibration(repo), readLimit(repo)])));
       for (const repo of ok) if (!rs(repo).error) rs(repo).read = true;
       await fillDetails(true);
     } finally {
@@ -1836,7 +1844,7 @@ var SEChecks = (function () {
         if (await openList(repo)) { renderSoon(); changed = true; }
         st.conn = 'ok'; st.error = null;
         connected();
-        await readCalibration(repo);
+        await Promise.all([readCalibration(repo), readLimit(repo)]);
       } catch (e) {
         if (!repoError(e)) throw e;
         st.error = repoErrorText(e); st.conn = 'error';
@@ -1965,6 +1973,59 @@ var SEChecks = (function () {
       calFiles.delete(repo);
     }
     calibrate();
+  }
+  // ---------- The worker limit, a repository variable (CP1.10) ----------
+  const limits = new Map();        // repo -> {etag, value: n or null when not set, error}
+  const limitPath = (repo) => repoPath(repo) + '/actions/variables';
+  const LIMIT_REMEDY = 'give the token the repository permission Variables: read and write (help, chapter 1)';
+  function limitOf(repo) { const l = limits.get(repo); return l && l.value != null ? l.value : DEFAULT_LIMIT; }
+  async function readLimit(repo) {
+    const old = limits.get(repo);
+    try {
+      const r = await gh(limitPath(repo) + '/' + LIMIT_VAR, { etag: old && old.etag });
+      if (r.status !== 304) limits.set(repo, { etag: r.etag, value: Math.max(1, Math.floor(Number(r.data.value))) || null });
+    } catch (e) {
+      if (e.status === 404) { limits.set(repo, { etag: null, value: null }); return; }
+      if (!repoError(e)) throw e;
+      limits.set(repo, { etag: null, value: null, error: 'cannot read: ' + e.message + '; ' + LIMIT_REMEDY });
+    }
+  }
+  // Writes a changed limit: PATCH, or POST when the variable is not set. Returns null, or the reason it failed.
+  async function writeLimit(repo, n) {
+    const l = limits.get(repo);
+    try {
+      if (l && l.value != null) await gh(limitPath(repo) + '/' + LIMIT_VAR, { method: 'PATCH', body: { name: LIMIT_VAR, value: String(n) } });
+      else await gh(limitPath(repo), { method: 'POST', body: { name: LIMIT_VAR, value: String(n) } });
+    } catch (e) {
+      return repo + ': not saved (' + (e.status > 0 ? e.status + ' ' : '') + e.message + ')' + (e.status === 403 || e.status === 404 ? '; ' + LIMIT_REMEDY : '') + '.';
+    }
+    limits.set(repo, { etag: null, value: n });
+    return null;
+  }
+  function drawLimits() {
+    const box = $('#s-limits');
+    for (const x of box.querySelectorAll('.limit')) x.remove();
+    $('#s-limit-err').textContent = '';
+    for (const repo of repos()) {
+      const l = limits.get(repo) || {};
+      const id = 's-limit-' + repo.replace(/[^\w-]/g, '_');
+      const inp = el('input', { id, type: 'number', min: '1', step: '1', 'data-limit-repo': repo });
+      inp.value = String(limitOf(repo));
+      box.append(el('div', { class: 'limit' }, el('label', { for: id, text: repo }), inp, l.error ? el('span', { class: 'meta', text: l.error }) : null));
+    }
+  }
+  async function saveLimits() {
+    const errs = [];
+    for (const inp of $('#s-limits').querySelectorAll('input[data-limit-repo]')) {
+      const repo = inp.dataset.limitRepo;
+      const n = Math.max(1, Math.floor(Number(inp.value)) || DEFAULT_LIMIT);
+      if (n === limitOf(repo)) { inp.value = String(n); continue; }
+      const err = await writeLimit(repo, n);
+      if (err) errs.push(err);
+      inp.value = String(limitOf(repo));
+    }
+    $('#s-limit-err').textContent = errs.join(' ');
+    return !errs.length;
   }
   function calibrate() {
     const seen = new Map();
@@ -2326,7 +2387,7 @@ var SEChecks = (function () {
   function showSettings() {
     $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
-    $('#s-workers').value = String(maxWorkers());
+    drawLimits();
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -2349,7 +2410,8 @@ var SEChecks = (function () {
     store(KEY.oldRepo, null);
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
-    store(KEY.workers, String(Math.max(1, Math.floor(Number($('#s-workers').value)) || DEFAULT_WORKERS)));
+    // A refused write keeps the old value and the settings open, with the cause and the remedy.
+    if (!(await saveLimits())) return;
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
