@@ -1695,6 +1695,18 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Applies to:** every card, design input and design output from now on. The cards HUB1.5, LOG1.4, IT1.6 and CK1.5
   are renamed.
 
+### DEC-U88 A module brings everything; the core names no module
+
+- **Change:** Everything that belongs to a module lives in the module. A new module is added from the module alone.
+  - The module brings its commands, settings, sentinel rules, ports, owned paths, formats and help.
+  - The hub and the other core parts reach modules only through generic mechanisms, such as registration.
+  - The core never names a module and never relies on a module being present.
+  - No shared file lists modules or holds a module's part. Examples to remove: the shared guards folder, the
+    wiring file, the table of path owners.
+- **Why:** The person: "I want to be able to register a new module and all its functionalities just from the module
+  itself. I don't want to have to put stuff in 5 places." And: "the hub can't reference any modules."
+- **Applies to:** every card and every module. An audit lists each place that breaks the rule, with a card to move it.
+
 ### DEC-U89 One word for yes: Bless
 
 - **Change:** The person blesses a design input and a design output alike. SE's pages, helpers and rule texts say
