@@ -78,6 +78,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: runner
+          # Two commits: the claim step asks whether the last commit wrote the file run-now.
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -136,14 +138,15 @@ jobs:
           SWITCH: ${{ vars.SE_CARD_RUNNER }}
           BY_HAND_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
-          # The spike's start button: a push whose last commit writes the file run-now.
-          RUN_NOW: ${{ github.event_name == 'push' && (contains(github.event.head_commit.added, 'tools/card-runner.run-now') || contains(github.event.head_commit.modified, 'tools/card-runner.run-now')) }}
         run: |
           mode=
           # Real: a run by hand with dry_run unticked, a push of run-now, or any other run while the
           # switch is on.
-          if [ "$RUN_NOW" = true ]; then
-            WANTED=$(tr -d '[:space:]' < runner/tools/card-runner.run-now)
+          # The spike's start button: a push whose last commit writes the file run-now. Its first
+          # word is the issue number, or `first`. The push event does not list a commit's files.
+          if [ "$GITHUB_EVENT_NAME" = push ] && git -C runner diff-tree --no-commit-id --name-only -r HEAD \
+              | grep -qx 'tools/card-runner.run-now' && [ -f runner/tools/card-runner.run-now ]; then
+            WANTED=$(awk 'NR == 1 { print $1 }' runner/tools/card-runner.run-now)
             GITHUB_EVENT_NAME=workflow_dispatch BY_HAND_DRY=false
           fi
           if [ "$SIGN_IN" = none ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$BY_HAND_DRY" = true ]; then
