@@ -34,7 +34,7 @@ func Apply(doc any, ops []Op, hash string) (any, error) {
 			}
 		case o.Op == "test":
 			var got any
-			if got, err = get(out, o.Path); err == nil && !reflect.DeepEqual(normal(got), normal(o.Value)) {
+			if got, err = get(out, o.Path); err == nil && !reflect.DeepEqual(clone(got), clone(o.Value)) {
 				err = fmt.Errorf("the value at %s is not the one the test gives", o.Path)
 			}
 		case o.Op == "add", o.Op == "replace", o.Op == "remove":
@@ -101,7 +101,7 @@ func change(doc any, o Op) (any, error) {
 		if o.Op == "remove" {
 			return nil, fmt.Errorf("the whole document cannot be removed")
 		}
-		return normal(o.Value), nil
+		return clone(o.Value), nil
 	}
 	return set(doc, ts, o)
 }
@@ -122,7 +122,7 @@ func set(cur any, ts []string, o Op) (any, error) {
 			if o.Op == "remove" {
 				delete(x, t)
 			} else {
-				x[t] = normal(o.Value)
+				x[t] = clone(o.Value)
 			}
 			return x, nil
 		}
@@ -143,9 +143,9 @@ func set(cur any, ts []string, o Op) (any, error) {
 			}
 			switch o.Op {
 			case "add":
-				x = append(x[:i], append([]any{normal(o.Value)}, x[i:]...)...)
+				x = append(x[:i], append([]any{clone(o.Value)}, x[i:]...)...)
 			case "replace":
-				x[i] = normal(o.Value)
+				x[i] = clone(o.Value)
 			case "remove":
 				x = append(x[:i], x[i+1:]...)
 			}
@@ -180,12 +180,9 @@ func index(t string, n int, add bool) (int, error) {
 	return i, nil
 }
 
-// clone copies a JSON value deeply.
+// clone copies a JSON value deeply, as decode gives JSON: float64 numbers, maps and lists of any.
 func clone(v any) any {
 	b, _ := json.Marshal(v)
 	out, _ := decode(b)
 	return out
 }
-
-// normal gives v as decode gives JSON: float64 numbers, maps and lists of any.
-func normal(v any) any { return clone(v) }

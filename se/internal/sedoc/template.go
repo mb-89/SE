@@ -134,35 +134,10 @@ func (t *Template) example(p []any) string {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		if v, ok := at(t.Valid[n], p); ok {
+		if v, err := get(t.Valid[n], pointer(p)); err == nil {
 			b, _ := json.Marshal(v)
 			return string(b)
 		}
 	}
 	return ""
-}
-
-// at gives the value at the path p of v.
-func at(v any, p []any) (any, bool) {
-	for _, s := range p {
-		switch x := v.(type) {
-		case map[string]any:
-			k, ok := s.(string)
-			if !ok {
-				return nil, false
-			}
-			if v, ok = x[k]; !ok {
-				return nil, false
-			}
-		case []any:
-			i, ok := s.(int)
-			if !ok || i < 0 || i >= len(x) {
-				return nil, false
-			}
-			v = x[i]
-		default:
-			return nil, false
-		}
-	}
-	return v, true
 }

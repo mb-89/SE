@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -67,7 +68,7 @@ func (t *Template) node(v any, p []any, inst any) (*yaml.Node, error) {
 	switch x := v.(type) {
 	case map[string]any:
 		n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-		for _, k := range t.order(slices.Sorted(keys(x)), p, inst) {
+		for _, k := range t.order(slices.Sorted(maps.Keys(x)), p, inst) {
 			c, err := t.node(x[k], append(slices.Clone(p), any(k)), inst)
 			if err != nil {
 				return nil, err

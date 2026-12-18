@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -250,7 +251,7 @@ func Rows(v any, at string) []Row {
 	visit = func(v any, p string, label []string) {
 		switch x := v.(type) {
 		case map[string]any:
-			for _, k := range slices.Sorted(keys(x)) {
+			for _, k := range slices.Sorted(maps.Keys(x)) {
 				visit(x[k], p+"/"+escapeToken(k), append(slices.Clone(label), k))
 			}
 		case []any:

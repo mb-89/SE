@@ -5,7 +5,6 @@ package plan
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"se/internal/issues"
@@ -21,31 +20,11 @@ type Plan struct {
 	Problems map[string][]string
 }
 
-// stateLabels are the cockpit's state labels, in its order (cockpit.html, item-checks: STATES).
-func stateLabels() []string {
-	return []string{"se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output", "se:sent-back",
-		"se:output-blessed"}
-}
-
-// oldNames are the cockpit's old names of a state label (item-checks: OLD_NAMES, CP1.7).
-func oldNames() map[string]string { return map[string]string{"se:accepted": "se:output-blessed"} }
-
 // StateLabel gives the state label of an issue's labels as the cockpit reads it: each old name as its new one, the
 // first label of the cockpit's states; "" when none. TestSameStatesAsTheCockpit keeps it equal to the cockpit's code.
 func StateLabel(labels []string) string {
-	var canon []string
-	for _, l := range labels {
-		if n, ok := oldNames()[l]; ok {
-			l = n
-		}
-		if !slices.Contains(canon, l) {
-			canon = append(canon, l)
-		}
-	}
-	for _, l := range canon {
-		if slices.Contains(stateLabels(), l) {
-			return l
-		}
+	if s := issues.StatesIn(labels, issues.StateLabels()); len(s) > 0 {
+		return s[0]
 	}
 	return ""
 }
@@ -127,15 +106,7 @@ func problems(i issues.Issue) []string {
 	if i.State == "closed" {
 		return nil
 	}
-	var states []string
-	for _, l := range i.Labels {
-		if n, ok := oldNames()[l]; ok {
-			l = n
-		}
-		if slices.Contains(stateLabels(), l) && !slices.Contains(states, l) {
-			states = append(states, l)
-		}
-	}
+	states := issues.StatesIn(i.Labels, issues.StateLabels())
 	if len(states) > 1 {
 		return []string{"two state labels: " + strings.Join(states, ", ")}
 	}

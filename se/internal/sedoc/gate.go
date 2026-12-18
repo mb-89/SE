@@ -9,6 +9,7 @@ package sedoc
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,7 +112,7 @@ func (t *Template) Check(inst any, state string) []Error {
 func (t *Template) walk(v, clean any, p []any, add func([]any, Error)) {
 	switch x := v.(type) {
 	case map[string]any:
-		for _, k := range slices.Sorted(keys(x)) {
+		for _, k := range slices.Sorted(maps.Keys(x)) {
 			kp := append(slices.Clone(p), any(k))
 			parent := t.unify(without(clean, kp)).LookupPath(selectors(p))
 			if !parent.Allows(cue.Str(k)) {
@@ -162,7 +163,7 @@ func (t *Template) missing(clean, root any) []Error {
 						Remedy: "add " + pointer(mp) + ": a complete " + t.Ref() + " needs it; or keep the state draft"})
 				}
 			}
-			for _, k := range slices.Sorted(keys(x)) {
+			for _, k := range slices.Sorted(maps.Keys(x)) {
 				visit(x[k], append(slices.Clone(p), any(k)))
 			}
 		case []any:
@@ -210,7 +211,7 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 	mention = func(v any) {
 		switch x := v.(type) {
 		case map[string]any:
-			for _, k := range slices.Sorted(keys(x)) {
+			for _, k := range slices.Sorted(maps.Keys(x)) {
 				mention(x[k])
 			}
 		case []any:
@@ -379,14 +380,4 @@ func pointer(p []any) string {
 		}
 	}
 	return b.String()
-}
-
-func keys[V any](m map[string]V) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
 }
