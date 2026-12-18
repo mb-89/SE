@@ -115,8 +115,8 @@ was not run, because no Go file changed.
 
 ### Findings
 
-- The value of the variable is text. A value that is not a whole number of at least 1 shows as 4 in the page, but
-  an agent reads the text as it is. → no issue: only the cockpit writes it, and it writes whole numbers only.
+- The value of the variable is text. The page shows a bad value, for example "abc", as 4. An agent reads the text
+  as it is. → no issue: only the cockpit writes it, and it writes whole numbers only.
 - The runner has no Playwright, so the cockpit suite cannot run there as it is. This run installed it outside the
   checkout. → new card: Card runner: Playwright for the cockpit tests
 - `se test --all` selects no test for a change in `tools/cockpit/`. → new card: se test: run the cockpit suite for
