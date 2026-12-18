@@ -25,11 +25,6 @@ jobs:
       - name: Line ends as in the repository
         working-directory: .
         run: git config --global core.autocrlf false
-      # The temp folder by its long name: the runner's default is an 8.3 short name (RUNNER~1), which the files
-      # door does not match against the long name of the same folder (new card: the files door and 8.3 short paths).
-      - name: The temp folder by its long name
-        working-directory: .
-        run: echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV" && echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -49,3 +44,6 @@ jobs:
         env:
           SE_REAL: "1"
         run: go test -count=1 -v -run TestRealShellGuardHook ./cmd/se-hook/
+      - name: Short 8.3 paths in the files door (CI1.5, behind the OS door)
+        if: ${{ !cancelled() }}
+        run: go test -count=1 -v -run TestFilesDoorReadsShortNamesAsLong ./internal/io/osdoor/
