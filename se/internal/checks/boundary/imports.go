@@ -3,7 +3,6 @@ package boundary
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"io/fs"
 	"maps"
@@ -77,32 +76,10 @@ type hit struct {
 func Imports(fsys fs.FS) ([]msg.Finding, error) {
 	module := moduleName(fsys)
 	var out []msg.Finding
-	fset := token.NewFileSet()
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if n := d.Name(); p != "." && (n == "testdata" || n == "vendor" || strings.HasPrefix(n, ".")) {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-			return nil
-		}
-		src, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return err
-		}
-		f, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
-		if err != nil {
-			return fmt.Errorf("the import check cannot read %s: %w", p, err)
-		}
+	err := walkGo(fsys, "the import check", func(fset *token.FileSet, p string, f *ast.File) {
 		for _, h := range breaks(fset, f, p, module) {
-			out = append(out, importFinding(p, h))
+			out = append(out, newFinding(ImportRule, p, h.line, "", h.cause, h.expectation, h.remedy))
 		}
-		return nil
 	})
 	return out, err
 }
@@ -194,22 +171,6 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 	return out
 }
 
-// importFinding gives the error finding of a break.
-func importFinding(p string, h hit) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: 1,
-		ID:          fmt.Sprintf("%s@%s:%d", ImportRule, p, h.line), // CK1.1, checks.ID
-		Rule:        ImportRule,
-		Severity:    "error",
-		Path:        p,
-		Line:        h.line,
-		Cause:       h.cause,
-		Expectation: h.expectation,
-		Remedy:      h.remedy,
-		Link:        "se help " + ImportRule,
-	}
-}
-
 // DoorTable reads the door map of the module at fsys (MOD1.5): the door: of each door folder's module.yaml (the
 // outside things it leads to and its files that may run git), and the reason of each outside thing with no door.
 func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]string, err error) {
@@ -280,17 +241,9 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	}
 	var out []msg.Finding
 	add := func(p, cause, remedy string) {
-		out = append(out, msg.Finding{
-			Type: "finding", V: 1,
-			ID:          ImportRule + "@" + p + "#" + cause, // CK1.1
-			Rule:        ImportRule,
-			Severity:    "error",
-			Path:        p,
-			Cause:       cause,
-			Expectation: "each door leads to outside things of the modules, and each outside thing has a door or a reason (AT1.5 B5)",
-			Remedy:      remedy,
-			Link:        "se help " + ImportRule,
-		})
+		out = append(out, newFinding(ImportRule, p, 0, cause, cause,
+			"each door leads to outside things of the modules, and each outside thing has a door or a reason (AT1.5 B5)",
+			remedy))
 	}
 	const here = "se/internal/checks/boundary/imports.go"
 	folders := map[string]bool{}
