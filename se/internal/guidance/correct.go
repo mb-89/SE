@@ -19,9 +19,6 @@ const (
 	correctionsFormat = "corrections/1"
 )
 
-// correction is one kept correction (C08): its id, the person's words and the check it became ("" for none yet).
-type correction struct{ id, words, check string }
-
 // Correct is `se correct "<words>"` (C08): it keeps the person's correction in .se/corrections.yaml. The same
 // correction a second time is the DEC4 tripwire: it is not kept again, and the answer says so. Only in an SE
 // project (C13). The check a correction becomes is derived from the words (a model's work): SE proposes none.
@@ -41,11 +38,11 @@ func Correct(x sio.IO, args []string) cli.Answer {
 		}
 		top := 0
 		for _, c := range kept {
-			if same(c.words, words) {
-				a = cli.Result(c.id + " already kept; " + checkOf(c)).Log("repeated=" + c.id)
+			if same(c.Words, words) {
+				a = cli.Result(c.ID + " already kept; " + checkOf(c)).Log("repeated=" + c.ID)
 				return nil, nil
 			}
-			n, _ := strconv.Atoi(strings.TrimPrefix(c.id, "c-"))
+			n, _ := strconv.Atoi(strings.TrimPrefix(c.ID, "c-"))
 			top = max(top, n)
 		}
 		id := fmt.Sprintf("c-%03d", top+1)
@@ -63,10 +60,10 @@ func Correct(x sio.IO, args []string) cli.Answer {
 
 // checkOf says what became of the check of a kept correction.
 func checkOf(c correction) string {
-	if c.check == "" {
+	if c.Check == "" {
 		return "it has no check yet"
 	}
-	return "its check is " + c.check
+	return "its check is " + c.Check
 }
 
 // same says whether two corrections have the same words: letter case, blanks and the stop at the end do not count.
@@ -75,8 +72,9 @@ func same(a, b string) bool {
 	return strings.EqualFold(norm(a), norm(b))
 }
 
-// kept is one correction as the file keeps it: other keys of an entry are allowed and kept (C08).
-type kept struct {
+// correction is one kept correction (C08) as the file keeps it: its id, the person's words and the check it became
+// ("" for none yet). Other keys of an entry are allowed and kept.
+type correction struct {
 	ID    string         `yaml:"id"`
 	Words string         `yaml:"words"`
 	Check string         `yaml:"check"`
@@ -90,17 +88,13 @@ func corrections(b []byte) ([]correction, error) {
 		return nil, nil
 	}
 	var file struct {
-		Format     string `yaml:"format"`
-		Correction []kept `yaml:"correction"`
+		Format     string       `yaml:"format"`
+		Correction []correction `yaml:"correction"`
 	}
 	if err := api.YAML(correctionsPath, correctionsFormat, b, &file); err != nil {
 		return nil, err
 	}
-	out := []correction{}
-	for _, e := range file.Correction {
-		out = append(out, correction{e.ID, e.Words, e.Check})
-	}
-	return out, nil
+	return file.Correction, nil
 }
 
 // appendCorrection adds the entry {id, words} at the end of the list `correction:` in the YAML tree of the file, so
