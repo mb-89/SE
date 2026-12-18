@@ -11,29 +11,35 @@ on GitHub read the real cards.
 The runner picks and claims cards by itself. No session starts it, and no session can send it a message. It
 is in no session list. All it says is on the issue.
 
-- **What it takes.** One card at a time: an open `se:package` issue with no open blocker and without `se:parked`.
-  A blessed design input (`se:input-blessed`) goes first, then a card with no state. Each goes in issue order.
-  It does not take an `se:sent-back` card.
+- **The mark `se:for-runner`.** The person puts this label on a card to give it to the runner. Only the runner
+  works a marked card. Do not start a worker for it, in either phase, and do not remove the mark. The mark stays
+  for the card's whole life, so the runner does the design input and later the build.
+- **What it takes.** One card at a time: a marked, open `se:package` issue with no open blocker and without
+  `se:parked`. A blessed design input (`se:input-blessed`) goes first, then a card with no state. Each goes in
+  issue order. It does not take an `se:sent-back` card.
+- **Cards without the mark are yours.** The runner does not take them. It takes them only where the person set
+  the variable `SE_RUNNER_TAKES` to `all`; then it takes the marked cards first.
 - **How you see it.** The card has the label `se:runner` beside its state (`se:design` or `se:build`). A comment
   starts "Claimed by the cloud runner" and links the run. The comments come from `github-actions[bot]`.
 - **Leave its card alone.** Do not start a worker for a card with `se:runner`. Do not change its labels. Do not
   push to its branch, `work/<package id>`. The card counts against the worker limit.
 - **Before you start a card yourself,** read its labels again in the same step.
-- **To keep a card from the runner,** claim it first with its state label, or park it.
+- **To keep a card from the runner,** leave it unmarked. Where the runner takes all cards, claim the card first
+  with its state label, or park it.
 
 Each run ends with one comment on the card. Its first words say what you do next.
 
 | The comment starts | The card then | What you do |
 |---|---|---|
 | "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file and names the branch. | Nothing until the person answers. Merge the branch after a blessed output, as for a worker. |
-| "Stopped by the cloud runner" | Has its earlier state again. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
-| "Released by the cloud runner" | Has its earlier state again. | Nothing. The credits or the sign-in ended the run, and a later run takes the card. |
+| "Stopped by the cloud runner" | Has its earlier state again, and the mark is gone. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
+| "Released by the cloud runner" | Has its earlier state again, and keeps its mark. | Nothing. The credits or the sign-in ended the run, and a later run takes the card. |
 
 The hand-in comment is the worker's report: the bottom line, "For the person", the open points and the cost.
 
 ## How a run goes
 
-1. **Claim.** The run takes the first startable card. Only a card that the repository's owner or a member wrote
+1. **Claim.** The run takes the first startable card that has the mark. Only a card that the repository's owner or a member wrote
    counts. Before the claim, the run sends one small request to the API. Without credits it claims nothing.
    A blessed input is built only where the bless fits the body as it stands (the hash in the answer comment).
 2. **Work.** The agent is the Claude Agent SDK. It works in a checkout of `main` on the branch `work/<package
@@ -70,16 +76,18 @@ it would claim and writes nothing.
    - The other way is a key: choose "Somewhere else" in the Console and add the repository secret
      `ANTHROPIC_API_KEY`. Where both are set, the workflow uses the identity token.
 4. Read the summary of the next dry run. It says "the API answers", or why the API does not.
-5. To work one card, start a run by hand with `dry_run` off. Give an issue number to choose the card. This works
-   one card and starts nothing more.
+5. To work one card, start a run by hand with `dry_run` off. Give an issue number to choose the card; a card
+   named by hand needs no mark. This works one card and starts nothing more.
    - "Run workflow" exists only when the workflow is on `main`. Before that, commit the file
      `tools/card-runner.run-now` on the spike's branch. It holds the issue number, or `first`.
 6. To let the runner start by itself, add the repository variable `SE_CARD_RUNNER` with the value `on`. Then the
-   hourly run and each bless work a card.
+   hourly run, each bless and each new mark work a card.
+7. Put the label `se:for-runner` on each card that the runner is to work.
 
 | Repository variable | Default | What it sets |
 |---|---|---|
-| `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the hourly run and each bless work a card |
+| `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the hourly run, each bless and each new mark work a card |
+| `SE_RUNNER_TAKES` | `marked`: only cards with `se:for-runner` | `all`: every startable card, the marked ones first |
 | `SE_RUNNER_BUDGET_USD` | 20 | A ceiling, not a price. A run costs what it uses. The agent stops where one run reaches the ceiling. |
 | `SE_RUNNER_MODEL` | `claude-opus-5-5` | The agent's model |
 | `SE_RUNNER_EFFORT` | the model's own | The agent's effort |

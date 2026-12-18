@@ -3,6 +3,10 @@
 # input, or with no state yet), claims it on its issue with the label `se:runner`, runs the agent and
 # hands the result in on the issue. Runs never overlap, so one card is worked at a time.
 #
+# The person marks a card for the runner with the label `se:for-runner`. A session leaves a marked
+# card alone, and the runner takes marked cards only. The repository variable SE_RUNNER_TAKES with
+# the value `all` lets it take unmarked cards too, after the marked ones.
+#
 # It is a spike, and it needs a sign-in to the Claude API of the Console organization that holds the
 # plan's API credits. Either way works; the first one set is used:
 # - no stored key (the Console's "CI pipeline"): the repository variables ANTHROPIC_FEDERATION_RULE_ID
@@ -54,8 +58,11 @@ concurrency:
 
 jobs:
   card:
-    # A label wakes it only when it is the bless of a design input; the hourly run finds the rest.
-    if: github.event_name != 'issues' || github.event.label.name == 'se:input-blessed'
+    # A label wakes it only when it is the bless of a design input or the person's mark; the hourly
+    # run finds the rest.
+    if: >-
+      github.event_name != 'issues' || github.event.label.name == 'se:input-blessed'
+      || github.event.label.name == 'se:for-runner'
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     env:
@@ -63,6 +70,7 @@ jobs:
       SE_RUNNER_EFFORT: ${{ vars.SE_RUNNER_EFFORT }}
       SE_RUNNER_BUDGET_USD: ${{ vars.SE_RUNNER_BUDGET_USD }}
       SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
+      SE_RUNNER_TAKES: ${{ vars.SE_RUNNER_TAKES }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       # No checkout keeps the token: the agent's step must find none on disk.

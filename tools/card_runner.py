@@ -41,6 +41,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
+# The person's mark on a card: only the runner works it. A session leaves the card alone.
+RESERVED = "se:for-runner"
 STATES = ("se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output",
           "se:sent-back", "se:output-blessed", "se:accepted")
 TRUSTED = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
@@ -121,11 +123,18 @@ def kind_of(issue: dict) -> Kind | None:
     return KINDS["build"] if states == [KINDS["build"].before] else None
 
 
-def candidates(issues: list[dict]) -> list[tuple[Kind, dict]]:
-    """The startable cards in the runner's order: blessed inputs first, then new designs, each in
-    issue order, which is the plan's."""
-    ready = [(kind, issue) for issue in issues if (kind := kind_of(issue))]
-    return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
+def reserved(issue: dict) -> bool:
+    """Whether the card has the person's mark `se:for-runner`."""
+    return RESERVED in labels_of(issue)
+
+
+def candidates(issues: list[dict], takes: str = "marked") -> list[tuple[Kind, dict]]:
+    """The startable cards in the runner's order. `marked` keeps the cards with `se:for-runner` only;
+    `all` keeps every startable card and puts the marked ones first. Then blessed inputs go before
+    new designs, each in issue order, which is the plan's."""
+    ready = [(kind, issue) for issue in issues
+             if (kind := kind_of(issue)) and (takes == "all" or reserved(issue))]
+    return sorted(ready, key=lambda pair: (not reserved(pair[1]), pair[0].name != "build", pair[1]["number"]))
 
 
 def stopped(comments: list[dict]) -> bool:
@@ -331,7 +340,7 @@ class Pick:
 
 def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[[str], None]) -> None:
     """Runs of the workflow never overlap, so a card that still has `se:runner` belongs to a run that
-    died. It gets its state back and a stop comment, and is left to a session."""
+    died. It gets its state back and a stop comment, loses its mark, and is left to a session."""
     for issue in issues:
         labels = labels_of(issue)
         if RUNNER not in labels:
@@ -342,15 +351,16 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
         if dry:
             continue
         cards.relabel(issue["number"], [kind.before if kind else None],
-                      [kind.working if kind else None, RUNNER])
+                      [kind.working if kind else None, RUNNER, RESERVED])
         cards.comment(issue["number"], f"{STOPPED}: the run that claimed this card ended without a "
                       "report. The card has its earlier state again. Its branch may hold partial work. "
                       "The runner does not take it again; a session does.")
 
 
-def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None]) -> Pick:
-    """The card this run takes, or NoRun with the reason."""
-    ready = candidates(issues)
+def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
+         takes: str = "marked") -> Pick:
+    """The card this run takes, or NoRun with the reason. A card named by hand needs no mark."""
+    ready = candidates(issues, "all" if wanted is not None else takes)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
         if not ready:
@@ -367,7 +377,10 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
             return Pick(kind, issue, comments)
-    raise NoRun(f"no startable card among {len(issues)} open packages")
+    if takes == "all" or wanted is not None:
+        raise NoRun(f"no startable card among {len(issues)} open packages")
+    raise NoRun(f"no startable card with the mark `{RESERVED}` among {len(issues)} open packages"
+                f" ({len(candidates(issues, 'all'))} startable without it)")
 
 
 def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> str:
@@ -433,7 +446,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     notes: list[str] = []
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
-        chosen = pick(cards, issues, args.issue, notes.append)
+        chosen = pick(cards, issues, args.issue, notes.append, args.takes)
         branch = branch_of(chosen.package)
         line = (f"#{chosen.issue['number']} {chosen.issue.get('title', '')}: {chosen.kind.name}, "
                 f"branch `{branch}`")
@@ -606,13 +619,16 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}\n\n{tail}")
         summary(f"**Card runner: #{number} handed in ({kind.event.lower()}).** {tail}")
         return 0
-    cards.relabel(number, [kind.before], [kind.working, RUNNER])
+    marked = reserved(cards.issue(number))
+    cards.relabel(number, [kind.before], [kind.working, RUNNER, RESERVED if how == "stopped" else None])
     if how == "released":
-        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and a later "
-                      f"run or a session takes it.\n\n{tail}")
+        later = "a later run takes it" if marked else "a later run or a session takes it"
+        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and {later}."
+                      f"\n\n{tail}")
     else:
+        unmarked = f" The mark `{RESERVED}` is removed." if marked else ""
         cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again. The runner "
-                      f"does not take it again; a session does.\n\n{report}\n\n{tail}")
+                      f"does not take it again; a session does.{unmarked}\n\n{report}\n\n{tail}")
     summary(f"**Card runner: #{number} {how}.** {why}. {tail}")
     return 0 if how == "released" else 1
 
@@ -636,7 +652,9 @@ def make_parser() -> argparse.ArgumentParser:
 
     taken = step("claim", "pick one startable card, claim it on its issue, prepare the checkout")
     taken.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
-    taken.add_argument("--issue", type=int, help="take this card only")
+    taken.add_argument("--issue", type=int, help="take this card only; it needs no mark")
+    taken.add_argument("--takes", choices=["marked", "all"], default=env("SE_RUNNER_TAKES") or "marked",
+                       help=f"marked: only cards with the label {RESERVED}; all: every startable card")
     taken.add_argument("--dry-run", action="store_true", help="say what a run would claim; write nothing")
     worked = step("work", "run the agent on the claimed card; needs the API sign-in, no GitHub token")
     worked.add_argument("--effort", default=env("SE_RUNNER_EFFORT") or "")

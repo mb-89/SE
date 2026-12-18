@@ -155,9 +155,9 @@ class Folders(unittest.TestCase):
              "--run-url", "https://example.com/run/1", *words[1:]])
         return {"claim": runner.claim, "hand-in": runner.hand_in}[words[0]](args, self.github.api, **more)
 
-    def claim(self, *words: str) -> int:
+    def claim(self, *words: str, takes: str = "all") -> int:
         with mock.patch.object(runner, "probe", return_value=None):
-            return self.run_step("claim", "--base", BASE, *words)
+            return self.run_step("claim", "--base", BASE, "--takes", takes, *words)
 
     def outputs(self) -> dict[str, str]:
         path = self.root / "outputs"
@@ -186,8 +186,33 @@ class Picking(Folders):
     def test_a_blessed_input_goes_before_a_new_design_and_each_in_issue_order(self) -> None:
         for number, labels in ((5, []), (3, []), (9, ["se:input-blessed"]), (7, ["se:input-blessed"])):
             self.github.card(number, labels)
-        order = [(kind.name, issue["number"]) for kind, issue in runner.candidates(list(self.github.issues.values()))]
+        order = [(kind.name, issue["number"])
+                 for kind, issue in runner.candidates(list(self.github.issues.values()), "all")]
         self.assertEqual(order, [("build", 7), ("build", 9), ("design", 3), ("design", 5)])
+
+    def test_only_a_marked_card_is_taken_unless_the_runner_takes_all(self) -> None:
+        self.github.card(1, [])
+        self.github.card(2, ["se:input-blessed"])
+        self.assertEqual(self.claim(takes="marked"), 0)
+        self.assertEqual(self.github.writes, [])
+        self.assertIn("no startable card with the mark `se:for-runner` among 2 open packages (2 startable without it)",
+                      (self.root / "summary").read_text())
+        self.github.card(3, ["se:for-runner"])
+        self.claim(takes="marked")
+        self.assertEqual(self.outputs()["issue"], "3")
+        self.assertIn("se:for-runner", self.github.labels(3))
+
+    def test_a_marked_card_goes_first_when_the_runner_takes_all(self) -> None:
+        self.github.card(1, ["se:input-blessed"])
+        self.github.card(2, ["se:for-runner"])
+        cards = list(self.github.issues.values())
+        self.assertEqual([issue["number"] for _, issue in runner.candidates(cards, "all")], [2, 1])
+        self.assertEqual([issue["number"] for _, issue in runner.candidates(cards)], [2])
+
+    def test_a_card_named_by_hand_needs_no_mark(self) -> None:
+        self.github.card(1, [])
+        self.claim("--issue", "1", takes="marked")
+        self.assertEqual(self.outputs()["issue"], "1")
 
     def test_what_is_not_startable_is_left(self) -> None:
         self.github.card(1, ["se:wait-input"])
@@ -196,7 +221,7 @@ class Picking(Folders):
         self.github.card(4, [], association="NONE")
         self.github.card(5, ["se:input-blessed", "se:build"])
         self.github.card(6, ["se:sent-back"])
-        self.assertEqual(runner.candidates(list(self.github.issues.values())), [])
+        self.assertEqual(runner.candidates(list(self.github.issues.values()), "all"), [])
         self.assertEqual(self.claim(), 0)
         self.assertEqual(self.github.writes, [])
         self.assertIn("no startable card among 6", (self.root / "summary").read_text())
@@ -250,12 +275,12 @@ class Picking(Folders):
     def test_without_credits_nothing_is_claimed(self) -> None:
         self.github.card(1, [])
         with mock.patch.object(runner, "probe", return_value="the API answers 400: credit balance is too low"):
-            self.assertEqual(self.run_step("claim", "--base", BASE), 0)
+            self.assertEqual(self.run_step("claim", "--base", BASE, "--takes", "all"), 0)
         self.assertEqual(self.github.writes, [])
         self.assertIn("nothing is claimed", (self.root / "summary").read_text())
 
     def test_a_claim_left_by_a_dead_run_is_released_and_left_to_a_session(self) -> None:
-        self.github.card(1, ["se:build", "se:runner"], DESIGN_INPUT)
+        self.github.card(1, ["se:build", "se:runner", "se:for-runner"], DESIGN_INPUT)
         self.assertEqual(self.claim(), 0)
         self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package"])
         self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.STOPPED))
@@ -335,24 +360,26 @@ class Working(Folders):
         self.assertTrue(git("rev-parse", "work/AB1.2", cwd=self.remote))
 
     def test_credits_that_run_out_release_the_card_for_a_later_run(self) -> None:
-        self.github.card(1, [])
+        self.github.card(1, ["se:for-runner"])
         self.claim()
         self.agent_writes("AB1.2", "half a file", {
             "ended": True, "is_error": True, "subtype": "error_during_execution",
             "errors": ["Your credit balance is too low to access the Anthropic API."]})
         self.assertEqual(self.hand_in("design"), 0)
-        self.assertEqual(self.github.labels(1), ["se:package"])
+        self.assertEqual(self.github.labels(1), ["se:for-runner", "se:package"])
+        self.assertIn("a later run takes it", self.github.comments[1][-1]["body"])
         self.assertTrue(self.github.comments[1][-1]["body"].startswith(f"{runner.RELEASED}: the API credits are used up"))
         self.assertFalse(runner.stopped(self.github.comments[1]))
 
     def test_a_spent_budget_and_a_missing_result_stop_the_card(self) -> None:
         self.assertEqual(runner.verdict(runner.KINDS["design"], {"ended": True, "is_error": True,
                                                                 "subtype": "error_max_budget_usd"}, [], 20)[0], "stopped")
-        self.github.card(1, [])
+        self.github.card(1, ["se:for-runner"])
         self.claim()
         self.assertEqual(self.hand_in("design"), 1)
         self.assertEqual(self.github.labels(1), ["se:package"])
         last = self.github.comments[1][-1]["body"]
+        self.assertIn("The mark `se:for-runner` is removed.", last)
         self.assertIn("ended without a result", last)
         self.assertIn("No commit was pushed.", last)
 
