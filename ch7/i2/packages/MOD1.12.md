@@ -105,3 +105,9 @@ belong to Checks, Work and the documents module. One point needs you: P1.
 - **Overhead:** 15 minutes: this file and the report.
 - **Lost:** 25 minutes: the failed real run of the sentinel, a test that slept, and a test file that a checkout
   reset.
+
+## Status: partial
+
+- This work is partial. The person stopped all design work before the card was finished.
+- Before the merge of night, the suite and all real tests passed. After the merge, the suite passes. Four real hook
+  tests fail, three of them because `claude -p` exits with status 1. I did not find the cause.

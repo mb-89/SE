@@ -129,7 +129,7 @@ part: true
 # Process's hook duties (MOD1.7): the shell guard's script, and every tool call to the sentinel through the door
 # (PS3.7).
 hooks:
-  - {event: PreToolUse, command: "{install}/hooks/pre.sh"}
+  - {event: PreToolUse, command: "{install}/bin/se-hook --se hook PreToolUse"}
   - {event: PreToolUse, door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).
 agents: [agents/se-prose-review.md]

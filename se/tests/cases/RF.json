@@ -1069,7 +1069,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre.sh",
+      "path": "{install}/README.md",
       "text": "#!/bin/sh\nexit 0\n"
      }
     },
@@ -1087,7 +1087,7 @@
    "exit": 0,
    "stdout_starts": "critical: installed SE differs from its lockfile",
    "stdout_contains": [
-    "hooks/pre.sh",
+    "README.md",
     "RUNME setup repair"
    ]
   },
@@ -1135,7 +1135,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre.sh",
+      "path": "{install}/README.md",
       "text": "#!/bin/sh\nexit 0\n"
      }
     },
@@ -1417,7 +1417,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre.sh",
+      "path": "{install}/README.md",
       "text": "#!/bin/sh\nexit 1\n"
      }
     },
@@ -1435,7 +1435,7 @@
    "exit": 0,
    "stdout_starts": "critical:",
    "stdout_contains": [
-    "hooks/pre.sh",
+    "README.md",
     "RUNME setup repair"
    ],
    "files": {
@@ -3061,7 +3061,7 @@
     },
     {
      "file": {
-      "path": "{install}/hooks/pre.sh",
+      "path": "{install}/README.md",
       "text": "#!/bin/sh\nexit 0\n"
      }
     },
