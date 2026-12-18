@@ -1,4 +1,4 @@
-# Half the code: design input
+# RD1: Half the code
 
 ## Bottom line
 
@@ -10,9 +10,11 @@ Each spike rewrites a package area fresh from its tests, at 41% of its size. No 
 The risk is high. The agents of phase 2 rewrote parts of each area, and each agent reported that 41% is not
 reachable without a change of what SE does. The spikes test this claim with a full rewrite. A spike that stops
 short reports what blocked it.
+The named measures below cover about 6,600 of the 24,129 lines. The rest (about 17,500) is the "rest of the
+fresh rewrite" row of each spike. That part has no named move yet, and it carries the most risk.
 Some changes of what SE does would remove much code. They are proposals for the person, below. None is made.
 
-## All moves
+## The spikes
 
 The unwired packages keep their size: 9,246 lines (see "Low value, high cost"). Every other package goes to 41% of
 its size today. The spike files are in ch7/i2/research/half-spikes/.
@@ -33,6 +35,95 @@ its size today. The spike files are in ch7/i2/research/half-spikes/.
 | Sum | | 52,778 | 26,344 | 26,434 | 4,380 |
 
 The gains of the spikes are targets, not measured cuts.
+
+## All measures and ideas
+
+Each item has its estimated gain and its status: done, the spike that carries it, or "idea only". An idea only
+has no spike file yet: it needs more detail before a box can run it alone. The gains of the spikes are
+targets; the gains of single items are estimates of the agents who looked at the code. The rows "rest of
+the fresh rewrite" carry what a spike must add to reach its target.
+
+| Measure or idea | Estimated gain | Status |
+|---|---|---|
+| Steps 1 to 10: dead functions, merged duplicate helpers in eight groups | 889 | done |
+| Steps 11 and 18: one option grammar table for the old guard | 404 | done |
+| Step 12: the vcs fake on one commit graph | 94 | done |
+| Step 13: the Go test adapter rewritten; work decoders | 144 | done |
+| Steps 14 to 17: one settings layer read; the sedoc gate on CUE (its lost case restored in step 17); small hub clones | 181 | done |
+| Step 19: items/filter rewritten on one node, one parser and one call table | 593 | done |
+| Generate the message type registry from contracts.cue (branch half-hub, commit 8b25717a, not merged) | 57 | RD1.1 |
+| Generate the op protocol of the module host (Op, OpReply, remotePort and forward.do) | 80 | RD1.1 |
+| Fold the lock map of FakeProcs into the fake machine's lock map | 15 | RD1.1 |
+| One Cachegrind runner in testkit/cost; one check helper in msg/kit | 25 | RD1.1 |
+| mcp reuses the value correction of internal/cli | 15 | RD1.1 |
+| One router for the daemon, the static router and the fake hub (continue phase 1) | 300 | RD1.1 |
+| Rewrite supervise.go fresh: one state table for start, crash, restart and stop | 250 | RD1.1 |
+| Routes of each module read from module.yaml through the resolver | 300 | RD1.1 |
+| RD1.1: rest of the fresh rewrite of its packages, to reach its target | 2,647 | RD1.1 |
+| vcs real: one git command table; Head reads through the Log parser | 60 | RD1.2 |
+| programs: one path for Real.run, Fake.Run and Interactive | 40 | RD1.2 |
+| harness: Real and Fake share Path, Export and Transcript | 40 | RD1.2 |
+| statedir reuses files.Replace and the real-path resolver | 20 | RD1.2 |
+| forge: decode the GitHub issue JSON straight into issues.Issue | 25 | RD1.2 |
+| vcs fake: each world-building method in a few lines on the commit graph | 400 | RD1.2 |
+| RD1.2: rest of the fresh rewrite of its packages, to reach its target | 2,623 | RD1.2 |
+| One shell lexer for both guards (or mvdan.cc/sh/v3/syntax for bash, PowerShell mode ours) | 400 | RD1.3 |
+| Per-program effects as rows of the option grammar table | 300 | RD1.3 |
+| Rewrite verdict.go, findings.go and check.go fresh | 250 | RD1.3 |
+| items helpers for links (bracketed, linkName) in checks | 40 | RD1.3 |
+| Fold the prose path into fileRules | 25 | RD1.3 |
+| boundary: one rule table | 30 | RD1.3 |
+| RD1.3: rest of the fresh rewrite of its packages, to reach its target | 1,961 | RD1.3 |
+| One settings resolver for state and settings (full gain needs the proposal on settings wording) | 300 | RD1.4 |
+| module.yaml checked by a CUE schema and one error mapper | 150 | RD1.4 |
+| cli/line.go: one generic path driven by the manifests | 100 | RD1.4 |
+| Smaller compactions in change.go, status.go, oldtools.go, registry.go | 50 | RD1.4 |
+| Merge state.Step with work/state.Step (blocked by the JSON names of E2.step) | 20 | RD1.4 |
+| RD1.4: rest of the fresh rewrite of its packages, to reach its target | 2,204 | RD1.4 |
+| Merge internal/release into the E8 package internal/land; one push path for dev and release | 60 | RD1.5 |
+| vc host and issues arguments checked by the CUE contract | 60 | RD1.5 |
+| Merge work/plan and work/state into work | 30 | RD1.5 |
+| vc resume: Short and Lines from one list of facts | 30 | RD1.5 |
+| vc commits encoded with the HubGit wire struct | 15 | RD1.5 |
+| testsel: one tracker of quiet files for background tests and checks | 60 | RD1.5 |
+| RD1.5: rest of the fresh rewrite of its packages, to reach its target | 2,554 | RD1.5 |
+| The hook and command switch of app as a table read from the manifests | 200 | RD1.6 |
+| One start-up path for the four mains, behind the OS door | 100 | RD1.6 |
+| install: one plan-and-apply loop for install, upgrade, repair and remove | 300 | RD1.6 |
+| process: decode the process model straight from CUE | 200 | RD1.6 |
+| oldHelp of app/old.go into internal/resolve/old-tools.yaml | 21 | RD1.6 |
+| app/work.go writeSettings uses settings.Writer.Write | 30 | RD1.6 |
+| RD1.6: rest of the fresh rewrite of its packages, to reach its target | 1,292 | RD1.6 |
+| Generate the contract test cases from contracts.cue | 400 | RD1.7 |
+| tests/pages: page rules as YAML read by one checker | 300 | RD1.7 |
+| tests/runner: one case runner for real and fake runs | 250 | RD1.7 |
+| tools/benchmark: run and replay share one reader and one refusal builder | 150 | RD1.7 |
+| RD1.7: rest of the fresh rewrite of its packages, to reach its target | 1,009 | RD1.7 |
+| issues/write.go: rules D6 to D15 as one table | 150 | RD1.8 |
+| issues fake host and io/forge share one issue model | 100 | RD1.8 |
+| sedoc: one handler pipeline; manifests decoded from CUE | 90 | RD1.8 |
+| sedoc HTML adapter on an embedded html/template | 70 | RD1.8 |
+| log shares the filter of items/filter (needs the proposal on LOG1.2 R6) | 90 | RD1.8 |
+| RD1.8: rest of the fresh rewrite of its packages, to reach its target | 1,551 | RD1.8 |
+| learn: one log reader for the retro and the miner | 150 | RD1.9 |
+| agent: hook events and answers as one table; plugin generated in one loop | 250 | RD1.9 |
+| statusbar and bridgehead: one renderer of the band values | 80 | RD1.9 |
+| RD1.9: rest of the fresh rewrite of its packages, to reach its target | 931 | RD1.9 |
+| Short-form error texts from one noun | 20 | RD1.10 |
+| Check and known as one rule table | 25 | RD1.10 |
+| eval and binary with one operator table | 30 | RD1.10 |
+| One path reader (pathOf, reach, fileField, pathField) | 20 | RD1.10 |
+| ifCall and perElement as lazy rows of the call table | 25 | RD1.10 |
+| RD1.10: rest of the fresh rewrite of its packages, to reach its target | 759 | RD1.10 |
+| golang.org/x/term for the four terminal files (new dependency for a small part: against the rule) | 60 | idea only |
+| go-git for the vcs door (refused: no worktree, no three-way merge, no pre-receive refusal) | none | idea only |
+| golang.org/x/tools/go/packages for the Go test adapter (refused: runs go outside the programs door) | none | idea only |
+| expr-lang/expr or a JS engine for the filter language (refused: SE's type rules and error places differ) | none | idea only |
+| Write se.yaml without keeping its comments and layout (breaks TestSetKeepsTheLayout and ST1.5 T4) | 90 | idea only |
+| Sum of done and spikes (ideas only not counted) | 26,434 | |
+
+Done (2,305) plus the spikes (24,129) give 26,434: from 52,778 to 26,344 lines. The goal is 26,389 or fewer.
+The proposals to change what SE does (below) are ideas only. No proposal is counted.
 
 ## Low value, high cost
 
@@ -83,6 +174,8 @@ These counts are from the group agents' reports. They are estimates to within ab
 | Sum | about 2,060 | | |
 
 ## Proposals to change what SE does
+
+Status of each proposal: idea only.
 
 These are proposals only. The person decides on each. A higher level needs stronger evidence: a facet of one
 requirement needs a large gain and a small loss; a whole use case needs a very large gain; a value proposition
