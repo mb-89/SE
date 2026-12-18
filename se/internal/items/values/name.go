@@ -283,8 +283,19 @@ func Show(body string, uses []Use) string {
 	for _, u := range uses {
 		by[u.Link] = u
 	}
+	return replaceLinks(body, func(inner string) (string, bool) {
+		if u, ok := by[strings.TrimSpace(inner)]; ok && !strings.Contains(inner, "\n") {
+			return u.Markdown(), true
+		}
+		return "", false
+	})
+}
+
+// replaceLinks gives s with each [[inner]] replaced by what f gives for inner; f gives false to keep the link as
+// written. An [[ with no ]] after it ends the links.
+func replaceLinks(s string, f func(inner string) (string, bool)) string {
 	var b strings.Builder
-	rest := body
+	rest := s
 	for {
 		open := strings.Index(rest, "[[")
 		if open < 0 {
@@ -294,11 +305,9 @@ func Show(body string, uses []Use) string {
 		if shut < 0 {
 			break
 		}
-		inner := rest[open+2 : open+2+shut]
 		end := open + 2 + shut + 2
-		if u, ok := by[strings.TrimSpace(inner)]; ok && !strings.Contains(inner, "\n") {
-			b.WriteString(rest[:open])
-			b.WriteString(u.Markdown())
+		if text, ok := f(rest[open+2 : open+2+shut]); ok {
+			b.WriteString(rest[:open] + text)
 		} else {
 			b.WriteString(rest[:end])
 		}
