@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -16,6 +18,17 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 )
+
+// The fake is one commit graph: every commit of a machine, of the machines cloned from it or made by New, and of
+// their bare remotes lives in one store. A ref is a full name (refs/heads/<branch>, refs/remotes/<remote>/<branch>,
+// refs/tags/<tag>, and HEAD while detached) that names a commit of the store, so a push, a fetch or a clone moves
+// refs only. A merge works on whole files: a file both sides changed is a conflict, where git may merge the lines.
+
+// FakeAuthor is the author of every commit of the fake.
+const FakeAuthor = "SE Fake <fake@example.invalid>"
+
+// fixedDate is the date of a commit when the fake has no Clock, and of a release.
+func fixedDate() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 
 type commit struct {
 	id      string
@@ -27,14 +40,16 @@ type commit struct {
 	files   []string
 }
 
-// FakeAuthor is the author of every commit of the fake.
-const FakeAuthor = "SE Fake <fake@example.invalid>"
+// graph is the one store of commits.
+type graph struct {
+	commits map[string]*commit
+	n       int
+}
 
 // Bare is a bare repository in memory: the far side of a remote.
 type Bare struct {
-	Refs    map[string]string  // branch -> commit
-	Tags    map[string]string  // tag -> commit: a pushed tag (git push <remote> <tag>)
-	commits map[string]*commit // the commits pushed to it, so that a clone or a fetch on another machine has them
+	Refs    map[string]string // branch -> commit
+	Tags    map[string]string // tag -> commit: a pushed tag (git push <remote> <tag>)
 	refused bool
 	reason  string
 }
@@ -43,39 +58,55 @@ type Bare struct {
 // The reason may be empty.
 func (b *Bare) Refuse(reason string) { b.refused, b.reason = true, reason }
 
+// Accept makes the remote take pushes again, after Refuse.
+func (b *Bare) Accept() { b.refused, b.reason = false, "" }
+
+// worktree is a working tree of the fake: its branch and its own hook setting.
+type worktree struct {
+	branch string
+	hooks  string
+	set    bool
+}
+
 // Fake is git in memory. Its working tree is a files fake; a commit takes a copy of it. Init, CommitAll,
-// CheckoutNew, InitBare, AddRemote, SetConfig and SetRemoteHEAD are for the test that builds the world. A merge
-// works on whole files: a file both sides changed is a conflict, where git may merge the lines. A commit is dated
-// by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC.
+// CheckoutNew, InitBare, AddRemote, SetConfig and SetRemoteHEAD are for the test that builds the world. A commit
+// is dated by Clock, or with no Clock at 1 Jan 2026, 00:00 UTC.
 type Fake struct {
 	Tree  *files.Fake
 	Clock sio.Clock
 	// Global holds the writes to Git's global settings (SetIdentity); identity is the identity Git commits with.
-	Global    map[string]string
+	Global map[string]string
+	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
+	// keeps no .git folder).
+	Made      map[string]string
 	identity  *[2]string
+	graph     *graph
 	repo      bool
-	head      string // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
-	refs      map[string]string
-	commits   map[string]*commit
+	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
+	refs      map[string]string   // full ref name -> commit
 	remotes   map[string]string   // name -> url
 	bares     map[string]*Bare    // url -> bare repository
 	config    map[string]string   // git config: init.defaultBranch, branch.<name>.remote
 	heads     map[string]string   // remote -> the branch its HEAD names (origin/HEAD)
-	tags      map[string]string   // tag name -> the commit it names
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
-	n         int
-	worktrees map[string]*worktree // folder -> working tree (AddWorktree)
-	occupied  map[string]bool      // folders that are there (Occupy)
-	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
-	// keeps no .git folder).
-	Made map[string]string
+	worktrees map[string]*worktree
+	occupied  map[string]bool // folders that are there (Occupy)
 }
 
 // NewFake is a folder that is not yet a repository.
 func NewFake(tree *files.Fake) *Fake {
-	return &Fake{Tree: tree, refs: map[string]string{}, commits: map[string]*commit{}, remotes: map[string]string{},
-		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{}, tags: map[string]string{},
-		Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"}}
+	return &Fake{Tree: tree, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
+		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
+		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
+		worktrees: map[string]*worktree{}, occupied: map[string]bool{}}
+}
+
+// machine is another repository on this machine's commit store and global settings, on tree and the branch.
+func (f *Fake) machine(tree *files.Fake, branch string) *Fake {
+	g := NewFake(tree)
+	g.Clock, g.Global, g.identity, g.graph = f.Clock, f.Global, f.identity, f.graph
+	g.Init(branch)
+	return g
 }
 
 // NoIdentity makes the fake a Git with no identity, as on a host where Git was just installed (CR-13 #846). The
@@ -103,10 +134,13 @@ func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
-	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}, commits: map[string]*commit{}}
+	b := &Bare{Refs: map[string]string{}, Tags: map[string]string{}}
 	f.bares[path.Clean(url)] = b
 	return b
 }
+
+// Bare answers the bare repository at url, or nil.
+func (f *Fake) Bare(url string) *Bare { return f.bares[path.Clean(url)] }
 
 // RemoteURL gives the url of a remote, as `git remote get-url` does.
 func (f *Fake) RemoteURL(name string) (string, bool) {
@@ -114,31 +148,30 @@ func (f *Fake) RemoteURL(name string) (string, bool) {
 	return u, ok
 }
 
-// Refs gives every ref by its full name with the commit it names, as `git for-each-ref` does with tags peeled:
-// refs/heads/<branch>, refs/remotes/<remote>/<branch> (what a push leaves), refs/tags/<tag>. A detached HEAD is
-// no ref. For the test that reads the world.
+// Refs gives every ref by its full name with the commit it names, as `git for-each-ref` does with tags peeled. A
+// detached HEAD is no ref. For the test that reads the world.
 func (f *Fake) Refs() map[string]string {
-	out := map[string]string{}
-	for k, id := range f.refs {
-		if k == "HEAD" {
-			continue
-		}
-		if r, _, ok := strings.Cut(k, "/"); ok {
-			if _, remote := f.remotes[r]; remote {
-				out["refs/remotes/"+k] = id
-				continue
-			}
-		}
-		out["refs/heads/"+k] = id
-	}
-	for k, id := range f.tags {
-		out["refs/tags/"+k] = id
-	}
+	out := maps.Clone(f.refs)
+	delete(out, "HEAD")
 	return out
 }
 
-// Bare answers the bare repository at url, or nil.
-func (f *Fake) Bare(url string) *Bare { return f.bares[path.Clean(url)] }
+// DropRef removes a ref, as `git update-ref -d` does: a branch, or a remote-tracking ref <remote>/<branch>.
+func (f *Fake) DropRef(ref string) {
+	delete(f.refs, "refs/heads/"+ref)
+	delete(f.refs, "refs/remotes/"+ref)
+}
+
+// under gives the refs whose full name starts with prefix, by the rest of the name.
+func (f *Fake) under(prefix string) map[string]string {
+	out := map[string]string{}
+	for k, id := range f.refs {
+		if name, ok := strings.CutPrefix(k, prefix); ok {
+			out[name] = id
+		}
+	}
+	return out
+}
 
 // AddRemote names a remote. The url need not hold a repository; a push then fails as git's does.
 func (f *Fake) AddRemote(name, url string) error {
@@ -152,31 +185,34 @@ func (f *Fake) AddRemote(name, url string) error {
 	return nil
 }
 
+// headRef is the full name of the ref HEAD stands for.
+func (f *Fake) headRef() string {
+	if f.head == "HEAD" {
+		return "HEAD"
+	}
+	return "refs/heads/" + f.head
+}
+
+// tip is the commit of HEAD, "" before the first commit.
+func (f *Fake) tip() string { return f.refs[f.headRef()] }
+
+// resolve gives the commit a name stands for, as git takes it: HEAD, a full ref name, a branch, <remote>/<branch>,
+// a tag or a commit id.
 func (f *Fake) resolve(ref string) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
 	}
-	if ref == "" || ref == "HEAD" {
+	if (ref == "" || ref == "HEAD") && f.head != "HEAD" {
 		ref = f.head
+	} else if ref == "" {
+		ref = "HEAD"
 	}
-	// A full ref name, as git takes it: refs/heads/<branch>, refs/remotes/<remote>/<branch>, refs/tags/<tag>.
-	if t, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
-		ref = t
-		if id, ok := f.tags[t]; ok {
+	for _, name := range []string{ref, "refs/heads/" + ref, "refs/remotes/" + ref, "refs/tags/" + ref} {
+		if id, ok := f.refs[name]; ok {
 			return id, nil
 		}
-	} else if b, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
-		ref = b
-	} else if b, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
-		ref = b
 	}
-	if id, ok := f.refs[ref]; ok {
-		return id, nil
-	}
-	if id, ok := f.tags[ref]; ok {
-		return id, nil
-	}
-	if _, ok := f.commits[ref]; ok {
+	if f.graph.commits[ref] != nil {
 		return ref, nil
 	}
 	if ref == f.head {
@@ -186,12 +222,13 @@ func (f *Fake) resolve(ref string) (string, error) {
 }
 
 func (f *Fake) treeOf(id string) map[string][]byte {
-	if c, ok := f.commits[id]; ok {
+	if c, ok := f.graph.commits[id]; ok {
 		return c.tree
 	}
 	return map[string][]byte{}
 }
 
+// diff gives the paths whose files differ between the trees a and b.
 func diff(a, b map[string][]byte) []string {
 	var out []string
 	for p, x := range b {
@@ -208,10 +245,18 @@ func diff(a, b map[string][]byte) []string {
 	return out
 }
 
-// CommitAll commits the whole working tree with the message as given ("git add -A; git commit"), local paths
-// included: the test that builds the world commits as git does with no .gitignore.
-func (f *Fake) CommitAll(message string, allowEmpty bool) (string, error) {
-	return f.commit(message, f.Tree.Snapshot(), allowEmpty)
+// add makes a commit in the store; no ref moves.
+func (f *Fake) add(parents []string, message string, tree map[string][]byte, changed []string) string {
+	f.graph.n++
+	h := sha1.Sum([]byte(fmt.Sprintf("%v\x00%s\x00%d", parents, message, f.graph.n)))
+	id := hex.EncodeToString(h[:])
+	date := fixedDate()
+	if f.Clock != nil {
+		date = f.Clock.Now()
+	}
+	f.graph.commits[id] = &commit{id: id, parents: parents, n: f.graph.n, date: date,
+		message: strings.TrimSpace(message), tree: tree, files: changed}
+	return id
 }
 
 // commit commits tree on HEAD.
@@ -219,7 +264,7 @@ func (f *Fake) commit(message string, tree map[string][]byte, allowEmpty bool) (
 	if !f.repo {
 		return "", ErrNoRepo
 	}
-	parent := f.refs[f.head]
+	parent := f.tip()
 	changed := diff(f.treeOf(parent), tree)
 	if len(changed) == 0 && !allowEmpty {
 		return "", fmt.Errorf("nothing to commit, working tree clean")
@@ -228,36 +273,15 @@ func (f *Fake) commit(message string, tree map[string][]byte, allowEmpty bool) (
 	if parent != "" {
 		parents = []string{parent}
 	}
-	return f.add(parents, message, tree, changed), nil
+	id := f.add(parents, message, tree, changed)
+	f.refs[f.headRef()] = id
+	return id, nil
 }
 
-// add makes a commit and moves HEAD to it.
-func (f *Fake) add(parents []string, message string, tree map[string][]byte, changed []string) string {
-	f.n++
-	h := sha1.Sum([]byte(fmt.Sprintf("%v\x00%s\x00%d", parents, message, f.n)))
-	id := hex.EncodeToString(h[:])
-	date := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	if f.Clock != nil {
-		date = f.Clock.Now()
-	}
-	f.commits[id] = &commit{id: id, parents: parents, n: f.n, date: date, message: strings.TrimSpace(message), tree: tree, files: changed}
-	f.refs[f.head] = id
-	return id
-}
-
-// ancestors are id and every commit it descends from.
-func (f *Fake) ancestors(id string) map[string]bool {
-	seen := map[string]bool{}
-	todo := []string{id}
-	for len(todo) > 0 {
-		c := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		if c != "" && !seen[c] {
-			seen[c] = true
-			todo = append(todo, f.commits[c].parents...)
-		}
-	}
-	return seen
+// CommitAll commits the whole working tree with the message as given ("git add -A; git commit"), local paths
+// included: the test that builds the world commits as git does with no .gitignore.
+func (f *Fake) CommitAll(message string, allowEmpty bool) (string, error) {
+	return f.commit(message, f.Tree.Snapshot(), allowEmpty)
 }
 
 // Commit commits the named paths of the working tree on HEAD's tree: a path (a file or a folder) takes its files
@@ -267,7 +291,7 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 		return "", ErrNoRepo
 	}
 	now := f.Tree.Snapshot()
-	tree := maps.Clone(f.treeOf(f.refs[f.head]))
+	tree := maps.Clone(f.treeOf(f.tip()))
 	in := func(p string) bool {
 		return !f.Tree.IsLocal(p) && slices.ContainsFunc(paths, func(n string) bool {
 			n = strings.TrimSuffix(path.Clean(n), "/")
@@ -288,10 +312,7 @@ func (f *Fake) Commit(message string, trailers sio.Trailers, paths []string) (st
 }
 
 func (f *Fake) CommitEmpty(message string, trailers sio.Trailers) (string, error) {
-	if !f.repo {
-		return "", ErrNoRepo
-	}
-	return f.commit(Message(message, trailers), maps.Clone(f.treeOf(f.refs[f.head])), true)
+	return f.commit(Message(message, trailers), maps.Clone(f.treeOf(f.tip())), true)
 }
 
 // lastTrailers reads the trailers of a message: its last paragraph, if every line is "Key: value".
@@ -310,25 +331,36 @@ func lastTrailers(msg string) sio.Trailers {
 	return trailers(last)
 }
 
-// Head gives the newest commit of ref, with no files (VC1.5).
-func (f *Fake) Head(ref string) (sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
-	id, err := f.resolve(ref)
-	if err != nil {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	c, ok := f.commits[id]
-	if !ok {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	return c.out(), nil
-}
-
 // out is the commit as the port gives it, with no files.
 func (c *commit) out() sio.Commit {
 	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
+}
+
+// Head gives the newest commit of ref, with no files (VC1.5).
+func (f *Fake) Head(ref string) (sio.Commit, error) {
+	id, err := f.resolve(ref)
+	if err != nil {
+		if ref == "" {
+			ref = "HEAD"
+		}
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return f.graph.commits[id].out(), nil
+}
+
+// ancestors are id and every commit it descends from.
+func (f *Fake) ancestors(id string) map[string]bool {
+	seen := map[string]bool{}
+	todo := []string{id}
+	for len(todo) > 0 {
+		c := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		if c != "" && !seen[c] {
+			seen[c] = true
+			todo = append(todo, f.graph.commits[c].parents...)
+		}
+	}
+	return seen
 }
 
 func (f *Fake) Log(ref string) ([]sio.Commit, error) {
@@ -336,32 +368,33 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	if err != nil {
 		return nil, err
 	}
-	var cs []*commit
-	for a := range f.ancestors(id) {
-		cs = append(cs, f.commits[a])
+	var out []sio.Commit
+	for _, a := range f.sorted(f.ancestors(id)) {
+		c := f.graph.commits[a]
+		out = append(out, c.out())
+		out[len(out)-1].Files = slices.Clone(c.files)
 	}
-	sort.Slice(cs, func(i, j int) bool { return cs[i].n > cs[j].n })
-	out := make([]sio.Commit, len(cs))
-	for i, c := range cs {
-		out[i] = c.out()
-		out[i].Files = slices.Clone(c.files)
-	}
+	slices.Reverse(out)
 	return out, nil
+}
+
+// sorted gives the commits of the set, oldest first.
+func (f *Fake) sorted(ids map[string]bool) []string {
+	out := slices.Collect(maps.Keys(ids))
+	sort.Slice(out, func(i, j int) bool { return f.graph.commits[out[i]].n < f.graph.commits[out[j]].n })
+	return out
 }
 
 func (f *Fake) Show(ref, p string) ([]byte, error) {
 	id, err := f.resolve(ref)
-	if err != nil {
-		if !f.repo {
-			return nil, err
-		}
-		return nil, sio.ErrNotFound
+	if err != nil && !f.repo {
+		return nil, err
 	}
 	b, ok := f.treeOf(id)[path.Clean(p)]
-	if !ok {
+	if err != nil || !ok {
 		return nil, sio.ErrNotFound
 	}
-	return append([]byte(nil), b...), nil
+	return bytes.Clone(b), nil
 }
 
 func (f *Fake) Files(ref string) ([]string, error) {
@@ -376,7 +409,7 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	return tagList(f.tags, nil), nil
+	return tagList(f.under("refs/tags/"), nil), nil
 }
 
 // Tag keeps the tag's commit; the fake keeps no message.
@@ -385,10 +418,10 @@ func (f *Fake) Tag(name, _ string) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := f.tags[name]; ok {
+	if _, ok := f.refs["refs/tags/"+name]; ok {
 		return fmt.Errorf("fatal: tag '%s' already exists", name)
 	}
-	f.tags[name] = id
+	f.refs["refs/tags/"+name] = id
 	return nil
 }
 
@@ -405,7 +438,7 @@ func (f *Fake) Untracked() ([]string, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	head := f.treeOf(f.refs[f.head])
+	head := f.treeOf(f.tip())
 	var out []string
 	for p := range f.Tree.Snapshot() {
 		if _, ok := head[p]; !ok && !f.Tree.IsLocal(p) {
@@ -414,6 +447,15 @@ func (f *Fake) Untracked() ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
+func (f *Fake) Tracked(p string) (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	_, ok := f.treeOf(f.tip())[path.Clean(p)]
+	return ok, nil
 }
 
 // New: see sio.VersionControl. The new repository's working tree is the folder dir of this one's tree.
@@ -425,19 +467,15 @@ func (f *Fake) New(dir string) (sio.VersionControl, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := NewFake(t)
-	g.Clock = f.Clock
-	g.Global, g.identity = f.Global, f.identity // one machine: the global settings are shared
 	branch := f.config["init.defaultBranch"]
 	if branch == "" {
 		branch = "main"
 	}
-	g.Init(branch)
 	if f.Made == nil {
 		f.Made = map[string]string{}
 	}
 	f.Made[dir] = branch
-	return g, nil
+	return f.machine(t, branch), nil
 }
 
 func (f *Fake) Branch() (string, error) {
@@ -450,25 +488,32 @@ func (f *Fake) Branch() (string, error) {
 	return f.head, nil
 }
 
+func (f *Fake) Branches() ([]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	return slices.Sorted(maps.Keys(f.under("refs/heads/"))), nil
+}
+
 // Checkout moves to a branch, or to a commit with no branch. The files of the old commit leave the working tree, the
 // files of the new one come in; files no commit holds stay, as with git.
 func (f *Fake) Checkout(ref string) error {
 	if !f.repo {
 		return ErrNoRepo
 	}
-	id, ok := f.refs[ref]
-	if _, c := f.commits[ref]; c {
-		id, ok = ref, true
-	}
-	if !ok || ref == "HEAD" {
+	id, branch := f.refs["refs/heads/"+ref]
+	if !branch && f.graph.commits[ref] == nil {
 		return fmt.Errorf("error: pathspec '%s' did not match any file(s) known to git", ref)
 	}
-	if err := f.move(f.treeOf(f.refs[f.head]), f.treeOf(id), "checkout"); err != nil {
+	if !branch {
+		id = ref
+	}
+	if err := f.move(f.treeOf(f.tip()), f.treeOf(id), "checkout"); err != nil {
 		return err
 	}
 	delete(f.refs, "HEAD")
 	f.head = ref
-	if id == ref {
+	if !branch {
 		f.head, f.refs["HEAD"] = "HEAD", id
 	}
 	return nil
@@ -489,14 +534,19 @@ func (f *Fake) move(old, new map[string][]byte, by string) error {
 			return fmt.Errorf("error: your local changes to %s would be overwritten by %s", p, by)
 		}
 	}
+	f.put(new, paths)
+	return nil
+}
+
+// put writes the paths of the tree into the working tree; a path the tree does not hold is deleted.
+func (f *Fake) put(tree map[string][]byte, paths []string) {
 	for _, p := range paths {
-		if b, ok := new[p]; ok {
+		if b, ok := tree[p]; ok && b != nil {
 			_ = f.Tree.Seed(p, b)
 		} else {
 			f.Tree.Delete(p)
 		}
 	}
-	return nil
 }
 
 // CheckoutNew makes a branch at the current commit and moves to it.
@@ -504,12 +554,13 @@ func (f *Fake) CheckoutNew(branch string) error {
 	if !f.repo {
 		return ErrNoRepo
 	}
-	if _, ok := f.refs[branch]; ok {
+	if _, ok := f.refs["refs/heads/"+branch]; ok {
 		return fmt.Errorf("fatal: a branch named '%s' already exists", branch)
 	}
-	if id, ok := f.refs[f.head]; ok {
-		f.refs[branch] = id
+	if id := f.tip(); id != "" {
+		f.refs["refs/heads/"+branch] = id
 	}
+	delete(f.refs, "HEAD")
 	f.head = branch
 	return nil
 }
@@ -519,14 +570,10 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	if !f.repo {
 		return "", "", ErrNoRepo
 	}
-	exists := func(b string) bool { _, ok := f.refs[b]; return b != "" && b != "HEAD" && ok }
 	branch := f.heads["origin"]
-	if branch == "" {
-		for _, b := range []string{f.config["init.defaultBranch"], "main", "master"} {
-			if exists(b) {
-				branch = b
-				break
-			}
+	for _, b := range []string{f.config["init.defaultBranch"], "main", "master"} {
+		if _, ok := f.refs["refs/heads/"+b]; branch == "" && b != "" && ok {
+			branch = b
 		}
 	}
 	if branch == "" {
@@ -534,9 +581,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	}
 	remote := f.config["branch."+branch+".remote"]
 	if remote == "" && len(f.remotes) == 1 {
-		for r := range f.remotes {
-			remote = r
-		}
+		remote = slices.Collect(maps.Keys(f.remotes))[0]
 	}
 	return branch, remote, nil
 }
@@ -546,19 +591,18 @@ func (f *Fake) Stash() (bool, error) {
 	if !f.repo {
 		return false, ErrNoRepo
 	}
-	head := f.treeOf(f.refs[f.head])
+	head := f.treeOf(f.tip())
 	now := f.Tree.Snapshot()
 	aside := map[string][]byte{}
 	for _, p := range diff(head, now) {
-		if _, tracked := head[p]; !tracked || f.Tree.IsLocal(p) {
-			continue
+		if _, tracked := head[p]; tracked && !f.Tree.IsLocal(p) {
+			aside[p] = now[p]
 		}
-		aside[p] = now[p]
-		_ = f.Tree.Seed(p, head[p])
 	}
 	if len(aside) == 0 {
 		return false, nil
 	}
+	f.put(head, slices.Collect(maps.Keys(aside)))
 	f.stashes = append(f.stashes, aside)
 	return true, nil
 }
@@ -570,14 +614,24 @@ func (f *Fake) Unstash() error {
 	}
 	aside := f.stashes[len(f.stashes)-1]
 	f.stashes = f.stashes[:len(f.stashes)-1]
-	for p, b := range aside {
-		if b == nil {
-			f.Tree.Delete(p)
-		} else {
-			_ = f.Tree.Seed(p, b)
-		}
-	}
+	f.put(aside, slices.Collect(maps.Keys(aside)))
 	return nil
+}
+
+// far gives the bare repository of a remote (a name or a url) and its url, or git's error for a remote that leads
+// to none.
+func (f *Fake) far(remote string) (*Bare, string, error) {
+	if !f.repo {
+		return nil, "", ErrNoRepo
+	}
+	url, ok := f.remotes[remote]
+	if !ok {
+		url = remote
+	}
+	if b := f.Bare(url); b != nil {
+		return b, url, nil
+	}
+	return nil, url, noRepoAt(url)
 }
 
 func (f *Fake) Push(remote, ref string) error {
@@ -585,13 +639,9 @@ func (f *Fake) Push(remote, ref string) error {
 	if err != nil {
 		return err
 	}
-	b, err := f.far(remote)
+	b, url, err := f.far(remote)
 	if err != nil {
 		return err
-	}
-	url, ok := f.remotes[remote]
-	if !ok {
-		url = remote
 	}
 	if b.refused {
 		msg := ""
@@ -600,10 +650,8 @@ func (f *Fake) Push(remote, ref string) error {
 		}
 		return fmt.Errorf("%sTo %s\n ! [remote rejected] %s -> %s (pre-receive hook declined)\nerror: failed to push some refs to '%s'", msg, url, ref, ref, url)
 	}
-	if t, isTag := strings.CutPrefix(ref, "refs/tags/"); isTag || (f.tags[ref] != "" && f.refs[ref] == "") {
-		if !isTag {
-			t = ref
-		}
+	_, branch := f.refs["refs/heads/"+ref]
+	if t, isTag := strings.CutPrefix(ref, "refs/tags/"); isTag || f.refs["refs/tags/"+ref] != "" && !branch {
 		b.Tags[t] = id // a tag goes to the remote's tags, not its branches
 		return nil
 	}
@@ -611,59 +659,24 @@ func (f *Fake) Push(remote, ref string) error {
 		return fmt.Errorf("To %s\n ! [rejected]        %s -> %s (non-fast-forward)\nerror: failed to push some refs to '%s'", url, ref, ref, url)
 	}
 	b.Refs[ref] = id
-	if b.commits == nil {
-		b.commits = map[string]*commit{}
+	if _, named := f.remotes[remote]; named {
+		f.refs["refs/remotes/"+remote+"/"+ref] = id
 	}
-	for a := range f.ancestors(id) {
-		b.commits[a] = f.commits[a]
-	}
-	if ok {
-		f.refs[remote+"/"+ref] = id
-	}
-	return nil
-}
-
-// far gives the bare repository of a remote, or git's error for a remote that leads to none.
-func (f *Fake) far(remote string) (*Bare, error) {
-	if !f.repo {
-		return nil, ErrNoRepo
-	}
-	url, ok := f.remotes[remote]
-	if !ok {
-		url = remote
-	}
-	if b := f.Bare(url); b != nil {
-		return b, nil
-	}
-	return nil, noRepoAt(url)
-}
-
-// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
-func (f *Fake) Fetch(remote, branch string) error {
-	b, err := f.far(remote)
-	if err != nil {
-		return err
-	}
-	id, ok := b.Refs[branch]
-	if !ok {
-		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
-	}
-	f.take(b, id)
-	f.refs[remote+"/"+branch] = id
 	return nil
 }
 
 // PushWithLease: see sio.VersionControl. As the real module: expect must be in the local branch (a lease push is
 // a force push, SP10), and the lease holds when the remote's branch is at expect.
 func (f *Fake) PushWithLease(remote, branch, expect string) error {
-	b, err := f.far(remote)
+	b, _, err := f.far(remote)
 	if err != nil {
 		return err
 	}
-	if expect != "" && !f.ancestors(f.refs[branch])[expect] {
+	id, ok := f.refs["refs/heads/"+branch]
+	if expect != "" && !f.ancestors(id)[expect] {
 		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
 	}
-	if id, ok := f.refs[branch]; ok && b.Refs[branch] == id {
+	if ok && b.Refs[branch] == id {
 		return nil // git: "up to date"; with nothing to send it does not look at the lease
 	}
 	if now := b.Refs[branch]; now != expect {
@@ -672,15 +685,28 @@ func (f *Fake) PushWithLease(remote, branch, expect string) error {
 	return f.Push(remote, branch)
 }
 
+// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
+func (f *Fake) Fetch(remote, branch string) error {
+	b, _, err := f.far(remote)
+	if err != nil {
+		return err
+	}
+	id, ok := b.Refs[branch]
+	if !ok {
+		return fmt.Errorf("fatal: couldn't find remote ref %s: %w", branch, sio.ErrNotFound)
+	}
+	f.refs["refs/remotes/"+remote+"/"+branch] = id
+	return nil
+}
+
 func (f *Fake) Remotes() ([]sio.Remote, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	out := make([]sio.Remote, 0, len(f.remotes))
-	for n, u := range f.remotes {
-		out = append(out, sio.Remote{Name: n, URL: u})
+	out := []sio.Remote{}
+	for _, n := range slices.Sorted(maps.Keys(f.remotes)) {
+		out = append(out, sio.Remote{Name: n, URL: f.remotes[n]})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
@@ -703,26 +729,53 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	if err := f.move(f.treeOf(ours), tree, "merge"); err != nil {
 		return "", nil, err
 	}
-	return f.add([]string{ours, theirs}, Message(message, trailers), tree, nil), nil, nil
+	id := f.add([]string{ours, theirs}, Message(message, trailers), tree, nil)
+	f.refs[f.headRef()] = id
+	return id, nil, nil
+}
+
+// MergeInto: see sio.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
+func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
+	if !f.repo {
+		return "", nil, ErrNoRepo
+	}
+	if into == f.head || f.inWorktree(into) {
+		return "", nil, fmt.Errorf("fatal: %s is checked out", into)
+	}
+	theirs, err := f.resolve(branch)
+	if err != nil {
+		return "", nil, fmt.Errorf("merge: %s - not something we can merge", branch)
+	}
+	ours, ok := f.refs["refs/heads/"+into]
+	switch {
+	case !ok:
+		f.refs["refs/heads/"+into] = theirs
+		return theirs, nil, nil
+	case f.ancestors(ours)[theirs]:
+		return ours, nil, nil
+	}
+	tree, conflicts := f.merged(ours, theirs)
+	if len(conflicts) > 0 {
+		return "", conflicts, nil
+	}
+	id := f.add([]string{ours, theirs}, Message(message, trailers), tree, nil)
+	f.refs["refs/heads/"+into] = id
+	return id, nil, nil
 }
 
 // merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
 // gives the merged tree, or the paths that both sides changed.
 func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
 	a, b := f.ancestors(ours), f.ancestors(theirs)
-	base := ""
-	for c := range a {
-		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
-			base = c
-		}
-	}
-	o, t, bt := f.treeOf(ours), f.treeOf(theirs), f.treeOf(base)
+	maps.DeleteFunc(a, func(c string, _ bool) bool { return !b[c] })
+	common := append([]string{""}, f.sorted(a)...) // "": unrelated histories merge from an empty tree
+	o, t, base := f.treeOf(ours), f.treeOf(theirs), f.treeOf(common[len(common)-1])
 	tree := maps.Clone(o)
 	var conflicts []string
-	for _, p := range diff(bt, t) {
+	for _, p := range diff(base, t) {
 		x, inO := o[p]
 		y, inT := t[p]
-		z, inB := bt[p]
+		z, inB := base[p]
 		switch {
 		case inO == inB && bytes.Equal(x, z): // only theirs changed p
 			if inT {
@@ -738,81 +791,57 @@ func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
 }
 
 func (f *Fake) FastForward(branch, id string) error {
-	old, ok := f.refs[branch]
+	old, ok := f.refs["refs/heads/"+branch]
 	switch {
 	case !f.repo:
 		return ErrNoRepo
 	case branch == "HEAD":
 		return fmt.Errorf("fatal: no branch %s", branch)
-	case !ok && f.commits[id] != nil: // a missing branch starts at id
-		f.refs[branch] = id
-		return nil
+	case !ok && f.graph.commits[id] != nil: // a missing branch starts at id
 	case branch == f.head:
 		return fmt.Errorf("fatal: %s is checked out", branch)
-	case f.commits[id] == nil:
+	case f.graph.commits[id] == nil:
 		return fmt.Errorf("fatal: bad revision '%s'", id)
 	case !f.ancestors(id)[old]:
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
-	f.refs[branch] = id
+	f.refs["refs/heads/"+branch] = id
 	return nil
 }
 
 // BranchDelete deletes a branch, merged or not (git branch -D); never the branch checked out.
 func (f *Fake) BranchDelete(name string) error {
-	switch _, ok := f.refs[name]; {
+	switch _, ok := f.refs["refs/heads/"+name]; {
 	case !f.repo:
 		return ErrNoRepo
-	case name == "HEAD" || f.isRemoteRef(name) || !ok:
+	case !ok:
 		return fmt.Errorf("error: branch '%s' not found", name)
 	case name == f.head || f.inWorktree(name):
 		return fmt.Errorf("error: cannot delete branch '%s' checked out", name)
 	}
-	delete(f.refs, name)
+	delete(f.refs, "refs/heads/"+name)
 	return nil
-}
-
-func (f *Fake) isRemoteRef(k string) bool {
-	r, _, ok := strings.Cut(k, "/")
-	_, remote := f.remotes[r]
-	return ok && remote
-}
-
-func (f *Fake) Branches() ([]string, error) {
-	if !f.repo {
-		return nil, ErrNoRepo
-	}
-	var out []string
-	for k := range f.refs {
-		if k != "HEAD" && !f.isRemoteRef(k) {
-			out = append(out, k)
-		}
-	}
-	sort.Strings(out)
-	return out, nil
 }
 
 // change is what a commit changes against its first parent: path -> new bytes, deleted as nil.
 func (f *Fake) change(id string) map[string]string {
-	c := f.commits[id]
+	c := f.graph.commits[id]
 	var old map[string][]byte
 	if len(c.parents) > 0 {
 		old = f.treeOf(c.parents[0])
 	}
 	out := map[string]string{}
-	for p, b := range c.tree {
-		if o, ok := old[p]; !ok || !bytes.Equal(o, b) {
+	for _, p := range diff(old, c.tree) {
+		out[p] = "-"
+		if b, ok := c.tree[p]; ok {
 			out[p] = "+" + string(b)
-		}
-	}
-	for p := range old {
-		if _, ok := c.tree[p]; !ok {
-			out[p] = "-"
 		}
 	}
 	return out
 }
 
+// Unpushed: see sio.VersionControl. As git cherry: a commit of branch whose change a commit of base has is
+// pushed.
 func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	b, err := f.resolve(base)
 	if err != nil {
@@ -830,80 +859,42 @@ func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 		}
 	}
 	var out []string
-	for id := range onBranch {
-		if onBase[id] {
-			continue
-		}
+	for _, id := range f.sorted(onBranch) {
 		ch := f.change(id)
-		if !slices.ContainsFunc(baseOnly, func(m map[string]string) bool { return maps.Equal(m, ch) }) {
+		if !onBase[id] && !slices.ContainsFunc(baseOnly, func(m map[string]string) bool { return maps.Equal(m, ch) }) {
 			out = append(out, id)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return f.commits[out[i]].n < f.commits[out[j]].n })
 	return out, nil
 }
 
-// take copies the commit id and its ancestors from the bare b into the fake: what a fetch brings. A commit the bare
-// lacks (another worker's commit, made in this fake by the rig) is this fake's already.
-func (f *Fake) take(b *Bare, id string) {
-	todo := []string{id}
-	for len(todo) > 0 {
-		c := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		if c == "" || f.commits[c] != nil {
-			continue
-		}
-		cm := b.commits[c]
-		if cm == nil {
-			continue
-		}
-		f.commits[c] = cm
-		f.n = max(f.n, cm.n)
-		todo = append(todo, cm.parents...)
-	}
-}
-
 // Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake
-// works on tree, shares the bare, names it origin, has origin/<branch> for each branch of the bare, and has main
-// checked out. The commits come from the bare, else from this fake (the rig's commits pushed not through a push).
+// works on tree, shares the bare and the commit store, names it origin, has origin/<branch> for each branch of
+// the bare, and has main checked out.
 func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 	b := f.Bare(url)
 	if b == nil {
 		return nil, fmt.Errorf("fatal: repository '%s' does not exist", url)
 	}
-	c := NewFake(tree)
-	c.Clock, c.Global, c.identity = f.Clock, f.Global, f.identity
-	c.Init("main")
-	c.bares[path.Clean(url)] = b
-	c.remotes["origin"] = url
-	for branch, id := range b.Refs {
-		for a := range f.ancestors(id) {
-			if b.commits[a] == nil {
-				b.commits[a] = f.commits[a]
-			}
-		}
-		c.take(b, id)
-		c.refs["origin/"+branch] = id
-	}
 	id, ok := b.Refs["main"]
 	if !ok {
 		return nil, fmt.Errorf("fatal: Remote branch main not found in upstream origin")
 	}
-	c.refs["main"] = id
+	c := f.machine(tree, "main")
+	c.bares[path.Clean(url)] = b
+	c.remotes["origin"] = url
+	for branch, at := range b.Refs {
+		c.refs["refs/remotes/origin/"+branch] = at
+	}
+	c.refs["refs/heads/main"] = id
 	c.config["branch.main.remote"] = "origin"
-	for p, data := range c.commits[id].tree {
+	for p, data := range c.treeOf(id) {
 		if err := tree.Seed(p, data); err != nil {
 			return nil, err
 		}
 	}
 	return c, nil
 }
-
-// Accept makes the remote take pushes again, after Refuse.
-func (b *Bare) Accept() { b.refused, b.reason = false, "" }
-
-// DropRef removes a ref, as `git update-ref -d` does: a branch, or a remote-tracking ref <remote>/<branch>.
-func (f *Fake) DropRef(ref string) { delete(f.refs, ref) }
 
 // RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
 func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
@@ -928,16 +919,7 @@ func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
 	if !ok {
 		return nil, sio.ErrNotFound
 	}
-	return append([]byte(nil), data...), nil
-}
-
-// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
-func (f *Fake) Tracked(p string) (bool, error) {
-	if !f.repo {
-		return false, ErrNoRepo
-	}
-	_, ok := f.treeOf(f.refs[f.head])[path.Clean(p)]
-	return ok, nil
+	return bytes.Clone(data), nil
 }
 
 // tagList gives the tags of names (tag -> commit), sorted by name, after out.
@@ -964,11 +946,87 @@ func (f *Fake) Release(url, tag string, tree map[string]string) string {
 	for p, s := range tree {
 		t[p] = []byte(s)
 	}
-	f.n++
-	h := sha1.Sum([]byte(fmt.Sprintf("%s\x00%s\x00%d", url, tag, f.n)))
-	id := hex.EncodeToString(h[:])
-	f.commits[id] = &commit{id: id, n: f.n, date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), message: tag,
-		tree: t, files: slices.Sorted(maps.Keys(t))}
+	id := f.add(nil, url+"\x00"+tag, t, slices.Sorted(maps.Keys(t)))
+	c := f.graph.commits[id]
+	c.message, c.date = tag, fixedDate()
 	b.Tags[tag] = id
 	return id
+}
+
+// AddWorktree: see sio.VersionControl.
+func (f *Fake) AddWorktree(dir, branch, base string) error {
+	if !f.repo {
+		return ErrNoRepo
+	}
+	dir = filepath.Clean(dir)
+	if _, ok := f.worktrees[dir]; ok || f.occupied[dir] {
+		return fmt.Errorf("fatal: '%s' already exists", dir)
+	}
+	if _, ok := f.refs["refs/heads/"+branch]; ok || branch == "" || branch == "HEAD" || strings.ContainsAny(branch, " ~^:") {
+		return fmt.Errorf("fatal: a branch named '%s' already exists", branch)
+	}
+	id, err := f.resolve(base)
+	if err != nil {
+		return err
+	}
+	f.refs["refs/heads/"+branch] = id
+	f.worktrees[dir] = &worktree{branch: branch}
+	return nil
+}
+
+// tree gives the working tree in dir, or git's error for none.
+func (f *Fake) tree(dir string) (*worktree, error) {
+	if w, ok := f.worktrees[filepath.Clean(dir)]; ok {
+		return w, nil
+	}
+	return nil, fmt.Errorf("fatal: '%s' is not a working tree", dir)
+}
+
+// WorktreeHooks: see sio.VersionControl.
+func (f *Fake) WorktreeHooks(dir, hooks string) error {
+	w, err := f.tree(dir)
+	if err == nil {
+		w.hooks, w.set = hooks, true
+	}
+	return err
+}
+
+// RemoveWorktree: see sio.VersionControl.
+func (f *Fake) RemoveWorktree(dir string) error {
+	_, err := f.tree(dir)
+	delete(f.worktrees, filepath.Clean(dir))
+	return err
+}
+
+// WorktreeHooksPath: see sio.VersionControl. The fake's repository settings (SetConfig) stand for every scope
+// below the tree's own.
+func (f *Fake) WorktreeHooksPath(dir string) (string, error) {
+	w, err := f.tree(dir)
+	switch {
+	case err != nil:
+		return "", err
+	case w.set && w.hooks == "":
+		return os.DevNull, nil
+	case w.set:
+		return w.hooks, nil
+	}
+	return f.config["core.hooksPath"], nil
+}
+
+// Worktree gives the branch and the hook setting of the working tree in dir; set is false while WorktreeHooks
+// was not called. For the test that reads the world.
+func (f *Fake) Worktree(dir string) (branch, hooks string, set, ok bool) {
+	w, err := f.tree(dir)
+	if err != nil {
+		return "", "", false, false
+	}
+	return w.branch, w.hooks, w.set, true
+}
+
+// Occupy makes the folder dir one that is there already, as a folder another program made.
+func (f *Fake) Occupy(dir string) { f.occupied[filepath.Clean(dir)] = true }
+
+// inWorktree says whether a working tree is on the branch.
+func (f *Fake) inWorktree(branch string) bool {
+	return slices.ContainsFunc(slices.Collect(maps.Values(f.worktrees)), func(w *worktree) bool { return w.branch == branch })
 }
