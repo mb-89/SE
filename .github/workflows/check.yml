@@ -1,0 +1,40 @@
+# The check that main requires (the ruleset of main names the status check "check").
+# It runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
+# plan check verify65.py. It runs on each push to main, on each pull request and by hand.
+name: check
+
+on:
+  push:
+    branches: [main, claude/happy-tesla-va0d5i-night]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Git identity for the tests' repositories
+        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
+      - name: Format
+        working-directory: se
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Vet on Linux and Windows
+        working-directory: se
+        run: go vet ./... && GOOS=windows go vet ./...
+      - name: Tests
+        working-directory: se
+        run: go test -count=1 ./...
+      - name: Plan check
+        run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
