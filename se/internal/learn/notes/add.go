@@ -6,7 +6,7 @@ package notes
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -122,16 +122,9 @@ func ID(session, text string) string {
 
 // Add answers one ask of notes/add (N2 to N8).
 func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
-	r, ok := ask.(*msg.Request)
-	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/add got a %s message", msg.NameOf(ask)),
-			Expectation: "a request message", Remedy: "send a request on notes/add"}
-	}
-	if want := msg.Version("request"); r.V != 0 && r.V != want {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("request v%d is not the version this se reads (v%d)", r.V, want),
-			Expectation: fmt.Sprintf("request with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
+	r, err := request(AddName, ask)
+	if err != nil {
+		return nil, err
 	}
 	text, _ := r.Args["text"].(string)
 	if strings.TrimSpace(text) == "" {
@@ -169,13 +162,8 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 
 // write writes notes/open: the open notes, sorted by id, never with their text.
 func (l *Learn) write() error {
-	ids := make([]string, 0, len(l.open))
-	for id := range l.open {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	ms := make([]msg.Message, 0, len(ids))
-	for _, id := range ids {
+	ms := make([]msg.Message, 0, len(l.open))
+	for _, id := range slices.Sorted(maps.Keys(l.open)) {
 		ms = append(ms, l.open[id])
 	}
 	return l.port.Write(OpenName, ms...)

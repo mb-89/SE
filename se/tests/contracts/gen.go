@@ -15,6 +15,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -273,12 +275,7 @@ func writes(e Example) string {
 // in the order of the plan, per name in sorted order, per binding the rule of its direction.
 func Generate(s Source) []Case {
 	per := map[string]map[string][]Case{} // instance -> name -> cases
-	names := make([]string, 0, len(s.Contracts))
-	for n := range s.Contracts {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
+	for _, n := range slices.Sorted(maps.Keys(s.Contracts)) {
 		c := s.Contracts[n]
 		for _, b := range bindings(s.Wiring, n) {
 			if per[b.inst] == nil {
@@ -345,12 +342,7 @@ func Generate(s Source) []Case {
 	}
 	var out []Case
 	for _, inst := range s.Wiring.Instances() {
-		ns := make([]string, 0, len(per[inst]))
-		for n := range per[inst] {
-			ns = append(ns, n)
-		}
-		sort.Strings(ns)
-		for _, n := range ns {
+		for _, n := range slices.Sorted(maps.Keys(per[inst])) {
 			k := 0
 			for _, c := range per[inst][n] {
 				if !c.Always {
@@ -370,9 +362,9 @@ func Relies(s Source) []Case {
 	var out []Case
 	for _, inst := range s.Wiring.Instances() {
 		var refs []msg.PortRef
-		for _, n := range sortedNames(s) {
+		for _, n := range slices.Sorted(maps.Keys(s.Contracts)) {
 			for _, p := range s.Wiring.Followers(n) {
-				if p.Instance == inst && !containsRef(refs, p) {
+				if p.Instance == inst && !slices.Contains(refs, p) {
 					refs = append(refs, p)
 				}
 			}
@@ -402,24 +394,6 @@ func Relies(s Source) []Case {
 		}
 	}
 	return out
-}
-
-func sortedNames(s Source) []string {
-	out := make([]string, 0, len(s.Contracts))
-	for n := range s.Contracts {
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func containsRef(rs []msg.PortRef, p msg.PortRef) bool {
-	for _, r := range rs {
-		if r == p {
-			return true
-		}
-	}
-	return false
 }
 
 // Markdown gives the cases as contracts63.py lists them in contracts.md, section "Contract tests per instance".

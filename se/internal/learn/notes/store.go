@@ -1,6 +1,7 @@
 package notes
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -93,12 +94,7 @@ func (s *Shared) Move(session string) {
 	if s.quiet[session] {
 		return
 	}
-	ids := make([]string, 0, len(s.moving))
-	for id := range s.moving {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	for _, id := range ids {
+	for _, id := range slices.Sorted(maps.Keys(s.moving)) {
 		of := s.moving[id]
 		if _, err := s.port.Call(ArtifactName, &msg.Note{Op: "return", ID: id, Session: of}); err == nil {
 			if _, err := s.port.Call(LocalName, &msg.Note{Op: "delete", ID: id, Session: of}); err == nil {
@@ -121,24 +117,16 @@ func (s *Shared) resend(id, session string) {
 	if !ok || strings.TrimSpace(n.Text) == "" {
 		return
 	}
-	if _, err := s.port.Call(ArtifactName, &msg.Note{Op: "keep", ID: id, Session: n.Session, Step: n.Step,
-		Path: n.Path, Text: n.Text}); err != nil {
-		if r, ok := err.(*msg.Refusal); ok && r.Cause == noArtifacts {
-			return // the agent binding has no session with artifact tools now; a later session moves it
-		}
-	}
+	// A refusal leaves the note moving: with no session with artifact tools now, a later session moves it.
+	_, _ = s.port.Call(ArtifactName, &msg.Note{Op: "keep", ID: id, Session: n.Session, Step: n.Step,
+		Path: n.Path, Text: n.Text})
 }
 
 // Moving gives the ids of the notes whose local copy is still the source, sorted.
 func (s *Shared) Moving() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ids := make([]string, 0, len(s.moving))
-	for id := range s.moving {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	return ids
+	return slices.Sorted(maps.Keys(s.moving))
 }
 
 // optOut tells whether the project keeps its notes local: settings/effective holds notes.store local (S6).
