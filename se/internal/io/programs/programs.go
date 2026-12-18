@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -31,10 +30,8 @@ func List() []string {
 }
 
 func onList(list []string, name string) error {
-	for _, p := range list {
-		if p == name {
-			return nil
-		}
+	if slices.Contains(list, name) {
+		return nil
 	}
 	return &sio.Refused{Msg: name + " is not on the program list of SE; a new program needs a new adapter in SE"}
 }
@@ -74,7 +71,12 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 		return 0, err
 	}
 	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	err = c.Run()
+	return exitOf(c.Run())
+}
+
+// exitOf gives the exit code of a program that ran to its end and failed, else 0 and the error of the run: a
+// failing program is an exit code, not an error.
+func exitOf(err error) (int, error) {
 	var x *exec.ExitError
 	if errors.As(err, &x) {
 		return x.ExitCode(), nil
@@ -93,12 +95,7 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	}
 	c.Dir = "" // the caller's own folder: a side tool runs where the person called it (F62.a)
 	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	err = c.Run()
-	var x *exec.ExitError
-	if errors.As(err, &x) {
-		return x.ExitCode(), nil
-	}
-	return 0, err
+	return exitOf(c.Run())
 }
 
 // inCache refuses a path that is not a file below the tool cache: a relative path, a path that climbs out with ..,
@@ -181,15 +178,8 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 
 // Detach starts this program with the arguments in its own process group, its output discarded, and does not wait.
 func (r Real) Detach(args []string) error {
-	self, err := os.Executable()
+	c, err := r.startSelf(args)
 	if err != nil {
-		return err
-	}
-	c, err := r.command("se", self, args, nil)
-	if err != nil {
-		return err
-	}
-	if err := c.Start(); err != nil {
 		return err
 	}
 	return c.Process.Release()
@@ -198,19 +188,25 @@ func (r Real) Detach(args []string) error {
 // RunSelf starts this program with the arguments at a low priority, its output discarded, and waits for its end
 // (CK3.3: a background check). A failing run is an error.
 func (r Real) RunSelf(args []string) error {
-	self, err := os.Executable()
+	c, err := r.startSelf(args)
 	if err != nil {
-		return err
-	}
-	c, err := r.command("se", self, args, nil)
-	if err != nil {
-		return err
-	}
-	if err := c.Start(); err != nil {
 		return err
 	}
 	lower(c.Process.Pid)
 	return c.Wait()
+}
+
+// startSelf starts this program with the arguments.
+func (r Real) startSelf(args []string) (*exec.Cmd, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	c, err := r.command("se", self, args, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c, c.Start()
 }
 
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
@@ -263,14 +259,8 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
-	err = c.Run()
-	res := sio.Result{Stdout: o.String(), Stderr: e.String()}
-	var x *exec.ExitError
-	if errors.As(err, &x) {
-		res.Exit = x.ExitCode()
-		return res, nil
-	}
-	return res, err
+	exit, err := exitOf(c.Run())
+	return sio.Result{Exit: exit, Stdout: o.String(), Stderr: e.String()}, err
 }
 
 // Program is a taught program that answers any arguments.
@@ -317,19 +307,6 @@ func (f *Fake) TeachProgram(name string, p Program) { f.programs[name] = p }
 // Missing marks a program as not installed.
 func (f *Fake) Missing(name string) { f.missing[name] = true }
 
-// Taught lists the taught command lines and programs, for a test's message.
-func (f *Fake) Taught() []string {
-	var out []string
-	for l := range f.lines {
-		out = append(out, l)
-	}
-	for p := range f.programs {
-		out = append(out, p+" *")
-	}
-	sort.Strings(out)
-	return out
-}
-
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
 	f.SealedLines = append(f.SealedLines, Line(name, args))
 	f.sealing = true
@@ -352,13 +329,18 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 		return 0, err
 	}
 	f.Interactives = append(f.Interactives, Line(name, args))
-	if stdout != nil { // a nil stream takes nothing, as os/exec does
+	write(r, stdout, stderr)
+	return r.Exit, nil
+}
+
+// write writes the output of r to the streams; a nil stream takes nothing, as os/exec does.
+func write(r sio.Result, stdout, stderr io.Writer) {
+	if stdout != nil {
 		_, _ = io.WriteString(stdout, r.Stdout)
 	}
 	if stderr != nil {
 		_, _ = io.WriteString(stderr, r.Stderr)
 	}
-	return r.Exit, nil
 }
 
 // TeachTool gives the program that answers Tool for every built program of that file name (a path ends in /name).
@@ -378,12 +360,7 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 	f.mu.Lock()
 	f.ToolLines = append(f.ToolLines, Line(path, args))
 	f.mu.Unlock()
-	if stdout != nil {
-		_, _ = io.WriteString(stdout, r.Stdout)
-	}
-	if stderr != nil {
-		_, _ = io.WriteString(stderr, r.Stderr)
-	}
+	write(r, stdout, stderr)
 	return r.Exit, nil
 }
 

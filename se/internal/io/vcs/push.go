@@ -9,8 +9,7 @@ import (
 
 // Push pushes ref; a refused push answers the remote's reason, unchanged (C26).
 func (r *Real) Push(remote, ref string) error {
-	_, err := r.git("", "push", "-q", remote, ref)
-	return err
+	return r.run("", "push", "-q", remote, ref)
 }
 
 // PushWithLease: see sio.VersionControl (VC1.2).

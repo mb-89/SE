@@ -1,8 +1,9 @@
 package files
 
 import (
+	"maps"
 	"path"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -201,12 +202,7 @@ func (f *Fake) List(dir string) ([]string, error) {
 	if len(seen) == 0 {
 		return nil, sio.ErrNotFound
 	}
-	out := make([]string, 0, len(seen))
-	for k := range seen {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out, nil
+	return slices.Sorted(maps.Keys(seen)), nil
 }
 
 // Seed writes a file as the world does (no owner check).
@@ -241,15 +237,9 @@ func (f *Fake) Remove(p, by string) error {
 	}
 	k, _ := f.at(p)
 	if _, file := f.m[k]; !file && f.isDir(k) {
-		for d := range f.dirs {
-			if strings.HasPrefix(d, k+"/") {
-				return &sio.Refused{Msg: p + " is a folder with files in it"}
-			}
-		}
-		for q := range f.m {
-			if strings.HasPrefix(q, k+"/") {
-				return &sio.Refused{Msg: p + " is a folder with files in it"}
-			}
+		inside := func(q string) bool { return strings.HasPrefix(q, k+"/") }
+		if slices.ContainsFunc(slices.Collect(maps.Keys(f.dirs)), inside) || slices.ContainsFunc(slices.Collect(maps.Keys(f.m)), inside) {
+			return &sio.Refused{Msg: p + " is a folder with files in it"}
 		}
 		delete(f.dirs, k)
 	}

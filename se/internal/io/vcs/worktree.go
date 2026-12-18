@@ -1,9 +1,7 @@
 package vcs
 
 import (
-	"bytes"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,8 +15,7 @@ func (r *Real) AddWorktree(dir, branch, base string) error {
 	if _, err := os.Lstat(dir); err == nil {
 		return fmt.Errorf("fatal: '%s' already exists", dir)
 	}
-	_, err := r.git("", "worktree", "add", "-q", "-b", branch, dir, base)
-	return err
+	return r.run("", "worktree", "add", "-q", "-b", branch, dir, base)
 }
 
 // WorktreeHooks: see sio.VersionControl. It turns on the per-worktree settings of the repository
@@ -31,14 +28,12 @@ func (r *Real) WorktreeHooks(dir, hooks string) error {
 	if hooks == "" {
 		hooks = os.DevNull
 	}
-	_, err := (&Real{Dir: dir, Env: r.Env}).git("", "config", "--worktree", "core.hooksPath", hooks)
-	return err
+	return (&Real{Dir: dir, Env: r.Env}).run("", "config", "--worktree", "core.hooksPath", hooks)
 }
 
 // RemoveWorktree: see sio.VersionControl.
 func (r *Real) RemoveWorktree(dir string) error {
-	_, err := r.git("", "worktree", "remove", "--force", "--force", dir)
-	return err
+	return r.run("", "worktree", "remove", "--force", "--force", dir)
 }
 
 // worktree is a working tree of the fake: its branch and its own hook setting.
@@ -213,34 +208,10 @@ func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 		f.refs[into] = theirs
 		return theirs, nil, nil
 	}
-	a, b := f.ancestors(ours), f.ancestors(theirs)
-	if a[theirs] {
+	if f.ancestors(ours)[theirs] {
 		return ours, nil, nil
 	}
-	base := ""
-	for c := range a {
-		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
-			base = c
-		}
-	}
-	o, t, bt := f.treeOf(ours), f.treeOf(theirs), f.treeOf(base)
-	tree := maps.Clone(o)
-	var conflicts []string
-	for _, p := range diff(bt, t) {
-		x, inO := o[p]
-		y, inT := t[p]
-		z, inB := bt[p]
-		switch {
-		case inO == inB && bytes.Equal(x, z):
-			if inT {
-				tree[p] = y
-			} else {
-				delete(tree, p)
-			}
-		case inO != inT || !bytes.Equal(x, y):
-			conflicts = append(conflicts, p)
-		}
-	}
+	tree, conflicts := f.merged(ours, theirs)
 	if len(conflicts) > 0 {
 		return "", conflicts, nil
 	}

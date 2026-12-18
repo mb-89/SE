@@ -323,7 +323,12 @@ func (f *Fake) Head(ref string) (sio.Commit, error) {
 	if !ok {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}, nil
+	return c.out(), nil
+}
+
+// out is the commit as the port gives it, with no files.
+func (c *commit) out() sio.Commit {
+	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
 }
 
 func (f *Fake) Log(ref string) ([]sio.Commit, error) {
@@ -338,8 +343,8 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	sort.Slice(cs, func(i, j int) bool { return cs[i].n > cs[j].n })
 	out := make([]sio.Commit, len(cs))
 	for i, c := range cs {
-		out[i] = sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message),
-			Files: append([]string(nil), c.files...)}
+		out[i] = c.out()
+		out[i].Files = slices.Clone(c.files)
 	}
 	return out, nil
 }
@@ -371,11 +376,7 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 	if !f.repo {
 		return nil, ErrNoRepo
 	}
-	var out []sio.Tag
-	for _, n := range slices.Sorted(maps.Keys(f.tags)) {
-		out = append(out, sio.Tag{Name: n, ID: f.tags[n]})
-	}
-	return out, nil
+	return tagList(f.tags, nil), nil
 }
 
 // Tag keeps the tag's commit; the fake keeps no message.
@@ -584,13 +585,13 @@ func (f *Fake) Push(remote, ref string) error {
 	if err != nil {
 		return err
 	}
+	b, err := f.far(remote)
+	if err != nil {
+		return err
+	}
 	url, ok := f.remotes[remote]
 	if !ok {
 		url = remote
-	}
-	b := f.Bare(url)
-	if b == nil {
-		return fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
 	}
 	if b.refused {
 		msg := ""
@@ -634,7 +635,7 @@ func (f *Fake) far(remote string) (*Bare, error) {
 	if b := f.Bare(url); b != nil {
 		return b, nil
 	}
-	return nil, fmt.Errorf("fatal: '%s' does not appear to be a git repository\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.", url)
+	return nil, noRepoAt(url)
 }
 
 // Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
@@ -692,10 +693,23 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	if err != nil {
 		return "", nil, fmt.Errorf("merge: %s - not something we can merge", ref)
 	}
-	a, b := f.ancestors(ours), f.ancestors(theirs)
-	if a[theirs] {
+	if f.ancestors(ours)[theirs] {
 		return "", nil, fmt.Errorf("already up to date")
 	}
+	tree, conflicts := f.merged(ours, theirs)
+	if len(conflicts) > 0 {
+		return "", conflicts, nil
+	}
+	if err := f.move(f.treeOf(ours), tree, "merge"); err != nil {
+		return "", nil, err
+	}
+	return f.add([]string{ours, theirs}, Message(message, trailers), tree, nil), nil, nil
+}
+
+// merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
+// gives the merged tree, or the paths that both sides changed.
+func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
+	a, b := f.ancestors(ours), f.ancestors(theirs)
 	base := ""
 	for c := range a {
 		if b[c] && (base == "" || f.commits[c].n > f.commits[base].n) {
@@ -720,13 +734,7 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 			conflicts = append(conflicts, p)
 		}
 	}
-	if len(conflicts) > 0 {
-		return "", conflicts, nil
-	}
-	if err := f.move(o, tree, "merge"); err != nil {
-		return "", nil, err
-	}
-	return f.add([]string{ours, theirs}, Message(message, trailers), tree, nil), nil, nil
+	return tree, conflicts
 }
 
 func (f *Fake) FastForward(branch, id string) error {
@@ -903,11 +911,7 @@ func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	if b == nil {
 		return nil, noRepoAt(url)
 	}
-	out := []sio.Tag{}
-	for _, n := range slices.Sorted(maps.Keys(b.Tags)) {
-		out = append(out, sio.Tag{Name: n, ID: b.Tags[n]})
-	}
-	return out, nil
+	return tagList(b.Tags, []sio.Tag{}), nil
 }
 
 // ShowRemote: see sio.VersionControl.
@@ -934,6 +938,14 @@ func (f *Fake) Tracked(p string) (bool, error) {
 	}
 	_, ok := f.treeOf(f.refs[f.head])[path.Clean(p)]
 	return ok, nil
+}
+
+// tagList gives the tags of names (tag -> commit), sorted by name, after out.
+func tagList(names map[string]string, out []sio.Tag) []sio.Tag {
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		out = append(out, sio.Tag{Name: n, ID: names[n]})
+	}
+	return out
 }
 
 // noRepoAt is git's error for a url that leads to no repository.

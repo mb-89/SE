@@ -58,18 +58,17 @@ func answerIssues(o *issues.Once, repo string, m msg.Message) ([]msg.Message, er
 	switch {
 	case a.op == "write":
 		i, err = o.Write(repo, a.number, a.body, a.hash)
-		is = []issues.Issue{i}
 	case a.op == "label":
 		i, err = o.Label(repo, a.number, a.add, a.remove)
-		is = []issues.Issue{i}
 	case a.op == "comment":
 		i, err = o.Comment(repo, a.number, a.body)
-		is = []issues.Issue{i}
 	case a.number > 0:
 		i, err = o.Read(repo, a.number)
-		is = []issues.Issue{i}
 	default:
 		is, err = o.Host.List(repo, []string{Package})
+	}
+	if a.op != "read" || a.number > 0 { // one issue, not the list
+		is = []issues.Issue{i}
 	}
 	if err != nil {
 		return nil, hostFailed(a.op, a.number, err)

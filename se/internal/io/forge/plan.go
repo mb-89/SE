@@ -214,7 +214,8 @@ func (d *Real) limited(resp *http.Response) (time.Duration, bool) {
 
 var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
-// list reads all pages from u on, each with the ETag of its last 200.
+// list reads all pages from u on (one page when the answer links no next page), each with the ETag of its
+// last 200.
 func (d *Real) list(u string) ([][]byte, error) {
 	var out [][]byte
 	for u != "" {
@@ -300,18 +301,11 @@ func (d *Real) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
 }
 
 func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, error) {
-	in := map[string]any{}
-	if c.Title != "" {
-		in["title"] = c.Title
-	}
-	if c.Body != "" {
-		in["body"] = c.Body
-	}
-	if c.State != "" {
-		in["state"] = c.State
-	}
-	if c.StateReason != "" {
-		in["state_reason"] = c.StateReason
+	in := map[string]any{} // only the fields the change sets
+	for k, v := range map[string]string{"title": c.Title, "body": c.Body, "state": c.State, "state_reason": c.StateReason} {
+		if v != "" {
+			in[k] = v
+		}
 	}
 	b, _, _, err := d.do(http.MethodPatch, d.repoURL(repo, fmt.Sprintf("/issues/%d", number)), in, "")
 	if err != nil {

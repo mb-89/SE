@@ -35,21 +35,10 @@ type Pushed struct {
 // A push that fails is a finding, never an error: the gate and its commit stand.
 func PushGate(g sio.VersionControl, gate string) Pushed {
 	p := Pushed{}
-	branch, err := g.Branch()
-	if err != nil {
-		p.Finding = finding(gate, RuleFailed, "no branch is checked out ("+firstLine(err)+")",
-			"switch to the work branch, then push it with git push")
-		return p
-	}
+	branch, remote, f := target(g, gate)
 	p.Branch = branch
-	_, remote, err := g.DefaultBranch()
-	if err != nil {
-		p.Finding = finding(gate, RuleFailed, "the remote is not known: "+firstLine(err),
-			"name the default branch with git config init.defaultBranch <branch>, then push "+branch)
-		return p
-	}
-	if remote == "" {
-		p.Finding = noRemote(gate)
+	if f != nil {
+		p.Finding = f
 		return p
 	}
 	p.Remote = remote
@@ -57,7 +46,7 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 	if l, err := g.Log("refs/remotes/" + remote + "/" + branch); err == nil && len(l) > 0 {
 		expect = l[0].ID
 	}
-	err = g.PushWithLease(remote, branch, expect)
+	err := g.PushWithLease(remote, branch, expect)
 	var moved *sio.Moved
 	if errors.As(err, &moved) && moved.Now != expect {
 		err = g.PushWithLease(remote, branch, moved.Now) // the remote moved to a commit this branch may hold (G4)
@@ -87,24 +76,33 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 // GateFinding derives the gate push finding of gate, whose verdict commit is id: none while the remote's branch,
 // as this machine last saw it, holds id; else a finding. Nothing stores it: a later push that passes clears it.
 func GateFinding(g sio.VersionControl, gate, id string) *msg.Finding {
-	branch, err := g.Branch()
-	if err != nil {
-		return finding(gate, RuleFailed, "no branch is checked out ("+firstLine(err)+")",
-			"switch to the work branch, then push it with git push")
-	}
-	_, remote, err := g.DefaultBranch()
-	switch {
-	case err != nil:
-		return finding(gate, RuleFailed, "the remote is not known: "+firstLine(err),
-			"name the default branch with git config init.defaultBranch <branch>, then push "+branch)
-	case remote == "":
-		return noRemote(gate)
+	branch, remote, f := target(g, gate)
+	if f != nil {
+		return f
 	}
 	if left, err := g.Unpushed("refs/remotes/"+remote+"/"+branch, id); err == nil && len(left) == 0 {
 		return nil
 	}
 	return finding(gate, RuleMissing, remote+"/"+branch+" does not hold the commit "+short(id)+" of gate "+gate,
 		"push "+branch+" with git push "+remote+" "+branch+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
+}
+
+// target gives the branch checked out and the remote of the default branch, or the finding why there is none.
+func target(g sio.VersionControl, gate string) (branch, remote string, f *msg.Finding) {
+	branch, err := g.Branch()
+	if err != nil {
+		return "", "", finding(gate, RuleFailed, "no branch is checked out ("+firstLine(err)+")",
+			"switch to the work branch, then push it with git push")
+	}
+	_, remote, err = g.DefaultBranch()
+	switch {
+	case err != nil:
+		return branch, "", finding(gate, RuleFailed, "the remote is not known: "+firstLine(err),
+			"name the default branch with git config init.defaultBranch <branch>, then push "+branch)
+	case remote == "":
+		return branch, "", noRemote(gate)
+	}
+	return branch, remote, nil
 }
 
 func noRemote(gate string) *msg.Finding {

@@ -102,15 +102,8 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		}
 		log := []any{}
 		for _, c := range cs {
-			e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
-				"message": c.Message, "files": orEmpty(c.Files)}
-			if len(c.Trailers) > 0 {
-				ts := []any{}
-				for _, t := range c.Trailers {
-					ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
-				}
-				e["trailers"] = ts
-			}
+			e := commitFields(c)
+			e["files"] = orEmpty(c.Files)
 			log = append(log, e)
 		}
 		fields["log"], where = log, where+" "+ref
@@ -125,16 +118,7 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		if err != nil {
 			return nil, failed(op, err)
 		}
-		h := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
-			"message": c.Message}
-		if len(c.Trailers) > 0 {
-			ts := []any{}
-			for _, t := range c.Trailers {
-				ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
-			}
-			h["trailers"] = ts
-		}
-		fields["head"], where = h, where+" "+ref
+		fields["head"], where = commitFields(c), where+" "+ref
 	case "show":
 		if p == "" {
 			return nil, refuse("show names no path", "show reads one file at a ref", "give the path")
@@ -147,18 +131,16 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 			return nil, failed(op, err)
 		}
 		fields["ref"], fields["path"], body, where = ref, p, string(b), where+" "+ref+":"+p
-	case "files":
-		fs, err := v.Files(ref)
+	case "files", "changed":
+		paths := v.Files
+		if op == "changed" {
+			paths = v.Changed
+		}
+		fs, err := paths(ref)
 		if err != nil {
 			return nil, failed(op, err)
 		}
-		fields["files"], where = orEmpty(fs), where+" "+ref
-	case "changed":
-		fs, err := v.Changed(ref)
-		if err != nil {
-			return nil, failed(op, err)
-		}
-		fields["changed"], where = orEmpty(fs), where+" "+ref
+		fields[op], where = orEmpty(fs), where+" "+ref
 	case "remotes":
 		rs, err := v.Remotes()
 		if err != nil {
@@ -171,6 +153,20 @@ func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
 		fields["remotes"] = m
 	}
 	return &msg.Item{Path: where, Template: "vc/" + op, Hash: hash(fields, body), Fields: fields, Body: body}, nil
+}
+
+// commitFields gives the fields of a commit, without its files.
+func commitFields(c sio.Commit) map[string]any {
+	e := map[string]any{"id": c.ID, "date": c.Date.UTC().Format("2006-01-02T15:04:05Z"), "author": c.Author,
+		"message": c.Message}
+	if len(c.Trailers) > 0 {
+		ts := []any{}
+		for _, t := range c.Trailers {
+			ts = append(ts, map[string]any{"key": t.Key, "value": t.Value})
+		}
+		e["trailers"] = ts
+	}
+	return e
 }
 
 func orEmpty(s []string) []string {

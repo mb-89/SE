@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // Root gives the state folder of a workspace: $XDG_STATE_HOME/se/<workspace>, else $HOME/.local/state/se/<workspace>;
@@ -89,9 +90,13 @@ func outside(dir, repo, what string) error {
 }
 
 // name refuses a file name that is not one plain name.
-func name(n string) error {
+func name(n string) error { return FileName("the state file", n) }
+
+// FileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator. what names the
+// name in the refusal.
+func FileName(what, n string) error {
 	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\:`) {
-		return fmt.Errorf("the state file %q is no file name", n)
+		return fmt.Errorf("%s %q is no file name", what, n)
 	}
 	return nil
 }
@@ -137,21 +142,7 @@ func (r *Real) Write(n string, data []byte) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	f, err := os.CreateTemp(r.dir, "."+n+".*")
-	if err != nil {
-		return err
-	}
-	_, werr := f.Write(data)
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(f.Name(), filepath.Join(r.dir, n))
-	}
-	if werr != nil {
-		os.Remove(f.Name())
-	}
-	return werr
+	return files.Replace(filepath.Join(r.dir, n), data, 0o600)
 }
 
 // Delete removes the file name, or gives sio.ErrNotFound.
