@@ -19,11 +19,10 @@ type Writer struct {
 
 	mu   sync.Mutex
 	last string
-	err  error
 }
 
 // Start writes the minute of c on port at once, then again each time the minute turns, until Stop. An error of the
-// first write is returned; a later one is kept for Err and the writer tries again at the next turn.
+// first write is returned; after a later one the writer tries again at the next turn.
 func Start(c sio.Clock, port sio.HubPort) (*Writer, error) { return start(c, port, nil) }
 
 // start is Start with the hook ready.
@@ -47,10 +46,9 @@ func (w *Writer) write(now time.Time) error {
 		return nil
 	}
 	if err := w.port.Write(Name, m); err != nil {
-		w.err = err
 		return err
 	}
-	w.last, w.err = minute, nil
+	w.last = minute
 	return nil
 }
 
@@ -73,15 +71,8 @@ func (w *Writer) run(now time.Time) {
 		case <-wake:
 		}
 		now = w.c.Now()
-		_ = w.write(now) // kept for Err; the next turn tries again
+		_ = w.write(now) // a failed write: the next turn tries again
 	}
-}
-
-// Err gives the error of the last write, or nil.
-func (w *Writer) Err() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.err
 }
 
 // Stop ends the writes and waits for the writer to end. The last value stays with the port.

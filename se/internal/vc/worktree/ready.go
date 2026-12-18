@@ -3,6 +3,7 @@ package worktree
 import (
 	_ "embed"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -117,7 +118,7 @@ func Check(o CheckOptions) ([]msg.Finding, error) {
 		return nil, port("the files of "+o.Branch, err)
 	}
 	f.Hooks.Tracked = slices.ContainsFunc(tracked, func(p string) bool { return strings.HasPrefix(p, ".githooks/") })
-	f.Hooks.Own, f.Hooks.None = filepath.Join(o.Dir, ".githooks"), devNull
+	f.Hooks.Own, f.Hooks.None = filepath.Join(o.Dir, ".githooks"), os.DevNull
 	for _, s := range deps(tracked) {
 		program, args, extra := ask(s.marker)
 		dir := filepath.Join(o.Dir, filepath.FromSlash(s.folder))

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -186,11 +187,11 @@ func (f *Fake) Env(key string) (string, bool, error) {
 
 // Lock takes the lock of the path; a second lock before unlock is an error (the fake does not wait).
 func (f *Fake) Lock(path string) (func(), error) {
-	if f.locked[path] {
+	unlock, held, _ := f.TryLock(path)
+	if held {
 		return nil, fmt.Errorf("%s is locked", path)
 	}
-	f.locked[path] = true
-	return func() { delete(f.locked, path) }, nil
+	return unlock, nil
 }
 
 // TryLock takes the lock of the path at once; held when it is taken and not unlocked.
@@ -202,7 +203,6 @@ func (f *Fake) TryLock(path string) (func(), bool, error) {
 	return func() { delete(f.locked, path) }, false, nil
 }
 
-// Mode sets the mode of the file on disk: the files a test hands the fake are real temporary files.
 // Mode sets the mode of a file on disk; a path that is not on disk is a file of the files fake: nothing to set.
 func (f *Fake) Mode(path string, mode uint32) error {
 	if err := chmod(path, mode); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -242,11 +242,7 @@ func (f *Fake) Remove(pkg string) error {
 
 // Packages gives the packages on the machine.
 func (f *Fake) Packages() (map[string]string, error) {
-	out := map[string]string{}
-	for k, v := range f.Installed {
-		out[k] = v
-	}
-	return out, nil
+	return maps.Clone(f.Installed), nil
 }
 
 // op runs one package operation ("install git"): refused with no package manager, failed as told, after the fake

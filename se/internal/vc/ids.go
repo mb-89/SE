@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -83,7 +84,7 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	if _, ok := known[prefix]; !ok {
 		if description == "" {
 			return nil, refuse("the prefix "+prefix+" is not known", "a new prefix comes with a description",
-				"give a description of what "+prefix+" names, or use one of "+strings.Join(sortedKeys(known), ", "))
+				"give a description of what "+prefix+" names, or use one of "+strings.Join(slices.Sorted(maps.Keys(known)), ", "))
 		}
 		if err := addPrefix(w, prefix, description); err != nil {
 			return nil, err
@@ -189,10 +190,7 @@ func prefixForm(p string) bool {
 
 // projectPrefixes gives SE's prefixes and the project's own from se.yaml (ids.prefixes.<P>, dotted or nested).
 func projectPrefixes(f sio.Files) (map[string]string, error) {
-	out := map[string]string{}
-	for k, v := range Prefixes() {
-		out[k] = v
-	}
+	out := Prefixes()
 	b, err := f.Read(settingsFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return out, nil
@@ -417,15 +415,6 @@ func rank(age map[string]int, p string) int {
 		return a
 	}
 	return int(^uint(0) >> 1) // not committed: the newest
-}
-
-func sortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // TakeAsk answers one ask of ids/take (VC2.6): {prefix, n (1 by default), for}. The answer lists the IDs, one per

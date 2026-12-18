@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // Root gives the state folder of a workspace: $XDG_STATE_HOME/se/<workspace>, else $HOME/.local/state/se/<workspace>;
@@ -137,21 +138,7 @@ func (r *Real) Write(n string, data []byte) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	f, err := os.CreateTemp(r.dir, "."+n+".*")
-	if err != nil {
-		return err
-	}
-	_, werr := f.Write(data)
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(f.Name(), filepath.Join(r.dir, n))
-	}
-	if werr != nil {
-		os.Remove(f.Name())
-	}
-	return werr
+	return files.Replace(filepath.Join(r.dir, n), data, 0o600)
 }
 
 // Delete removes the file name, or gives sio.ErrNotFound.

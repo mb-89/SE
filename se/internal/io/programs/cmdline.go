@@ -1,8 +1,8 @@
 package programs
 
 import (
+	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -98,12 +98,7 @@ func ChildEnv(base []string, hub map[string]string) []string {
 		_, ok := hub[k]
 		return ok
 	})
-	keys := make([]string, 0, len(hub))
-	for k := range hub {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(hub)) {
 		out = append(out, k+"="+hub[k])
 	}
 	return out

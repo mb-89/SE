@@ -214,7 +214,8 @@ func (d *Real) limited(resp *http.Response) (time.Duration, bool) {
 
 var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
-// list reads all pages from u on, each with the ETag of its last 200.
+// list reads all pages from u on (one page when the answer links no next page), each with the ETag of its
+// last 200.
 func (d *Real) list(u string) ([][]byte, error) {
 	var out [][]byte
 	for u != "" {

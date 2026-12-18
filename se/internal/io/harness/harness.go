@@ -7,10 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,11 +99,7 @@ func parse(stdin []byte) (sio.Event, error) {
 // of a tool event goes to the agent as JSON `hookSpecificOutput.additionalContext` (C43).
 func answer(a sio.Answer) (int, string, string) {
 	if a.Block { // a typed command's answer: shown to the person, no model turn (AB6 T4, SP7 t7 and t12)
-		var out strings.Builder
-		enc := json.NewEncoder(&out)
-		enc.SetEscapeHTML(false)
-		_ = enc.Encode(map[string]any{"decision": "block", "reason": a.Reason})
-		return 0, out.String(), ""
+		return 0, encode(map[string]any{"decision": "block", "reason": a.Reason}), ""
 	}
 	if a.Refuse {
 		msg := a.Reason
@@ -163,11 +160,7 @@ func door(ev sio.Event, cmd string) (string, error) {
 		return "", nil
 	}
 	in["command"] = cmd
-	var out strings.Builder
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	err := enc.Encode(in)
-	return strings.TrimSpace(out.String()), err
+	return strings.TrimSpace(encode(in)), nil
 }
 
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
@@ -217,9 +210,21 @@ func folders(env map[string]string) []string {
 	return out
 }
 
+// dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
+type dialect struct{}
+
+func (dialect) Event(stdin []byte) (sio.Event, error)          { return parse(stdin) }
+func (dialect) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
+func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
+func (dialect) Folders(env map[string]string) []string         { return folders(env) }
+
 // Real is the Claude Code adapter of the repository with the top folder Root (absolute). Config is Claude Code's
 // folder (~/.claude); the transcripts of a project are <Config>/projects/<folder>/<chat>.jsonl (C39).
-type Real struct{ Root, Config string }
+type Real struct {
+	dialect
+	Root, Config string
+}
 
 // NewReal gives the adapter of the repository root under the environment env.
 func NewReal(root string, env map[string]string) Real {
@@ -249,15 +254,7 @@ func (r Real) folders(at string) []string {
 	return out
 }
 
-func (Real) Event(stdin []byte) (sio.Event, error)         { return parse(stdin) }
-func (Real) Answer(a sio.Answer) (int, string, string)     { return answer(a) }
-func (Real) Caller(env map[string]string) sio.Caller       { return caller(env) }
-func (Real) Door(ev sio.Event, cmd string) (string, error) { return door(ev, cmd) }
-func (Real) SpawnDepth(env map[string]string) (int, string) {
-	return spawnDepth(env)
-}
-
-func (Real) Folders(env map[string]string) []string { return folders(env) }
+func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 
 func (Real) Export(env map[string]string) (string, error) {
 	p := env[exportVar]
@@ -372,6 +369,7 @@ func lines(s string) []string {
 // answer SE gave; Exports the files of Copilot's OpenTelemetry
 // export that exist.
 type Fake struct {
+	dialect
 	Recorded map[string][]byte
 	Chats    map[string][]string
 	Answers  []sio.Answer
@@ -447,26 +445,15 @@ func (f *Fake) Make(name string, fields map[string]any) ([]byte, error) {
 
 // Names lists the recorded events.
 func (f *Fake) Names() []string {
-	var out []string
-	for k := range f.Recorded {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(f.Recorded))
 }
-
-func (f *Fake) Event(stdin []byte) (sio.Event, error) { return parse(stdin) }
 
 func (f *Fake) Answer(a sio.Answer) (int, string, string) {
 	f.Answers = append(f.Answers, a)
 	return answer(a)
 }
 
-func (f *Fake) Caller(env map[string]string) sio.Caller        { return caller(env) }
-func (f *Fake) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
-func (f *Fake) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
-func (f *Fake) Version(chat, _ string) string                  { return version(f.Chats[chat]) }
-func (f *Fake) Folders(env map[string]string) []string         { return folders(env) }
+func (f *Fake) Version(chat, _ string) string { return version(f.Chats[chat]) }
 
 func (f *Fake) Transcript(chat string) ([]string, error) {
 	t, ok := f.Chats[chat]

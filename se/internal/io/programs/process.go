@@ -71,13 +71,5 @@ var ErrSessionsUnknown = errors.New("no process sessions on this system")
 func (Process) Sibling(exe string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	c := exec.Command(exe, args...)
 	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	err := c.Run()
-	var x *exec.ExitError
-	if errors.As(err, &x) {
-		return x.ExitCode(), nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return 0, nil
+	return exitOf(c.Run())
 }

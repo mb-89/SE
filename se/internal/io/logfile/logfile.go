@@ -9,7 +9,6 @@
 package logfile
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/statedir"
 )
 
@@ -95,25 +95,7 @@ func (r *Real) create(p string) error {
 	if _, err := os.Stat(p); err == nil {
 		return nil
 	}
-	tmp, err := os.CreateTemp(r.dir, ".new-*.log")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.WriteString(r.head + "\n")
-	if cerr := tmp.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		return werr
-	}
-	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
-		return err
-	}
-	if err := os.Link(tmp.Name(), p); err != nil && !errors.Is(err, os.ErrExist) {
-		return err
-	}
-	return nil
+	return files.Create(p, r.head+"\n", 0o600)
 }
 
 // Read gives the whole file of session; a missing file is fs.ErrNotExist. A session that is no file name is
