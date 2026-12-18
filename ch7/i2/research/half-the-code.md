@@ -227,3 +227,4 @@ Two tests fail already on the baseline in the cloud container: TestNoDaemonStill
 | 12 | io (phase 2): the vcs fake rewritten on one commit graph with full ref names; worktree.go folded into it. The contract test's adapter reads the new ref names (no check removed). Full suite green. | 51,502 | 51,408 | 50,504 | 50,502 |
 | 13 | flow (phase 2): the Go test adapter of testsel rewritten with the contract shortcut folded in (contract.go gone); work reads vc/read answers through one decoder; the work/state writer has one read loop. Full suite green. | 51,408 | 51,264 | 50,502 | 50,502 |
 | 14 | state (phase 2): one read of a settings layer for the chat file and se.yaml; the config verbs as one switch. Full suite green. | 51,264 | 51,181 | 50,502 | 50,502 |
+| 15 | sedoc (phase 2): the write gate validates a document with CUE instead of field-by-field checks; the JSON Patch code rewritten. Full suite green. | 51,181 | 51,109 | 50,502 | 50,502 |
