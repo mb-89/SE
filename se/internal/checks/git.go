@@ -28,26 +28,49 @@ func gitValued(a string) bool {
 	return oneOf("-C -c --git-dir --work-tree --namespace --super-prefix --attr-source", a)
 }
 
-// gitSub finds the subcommand of git after its global options, the arguments after it, and the settings that
-// -c and --config-env give.
-func gitSub(args []string) (sub string, rest, configs []string) {
+// gitCall is a git command read past git's own options: its subcommand and the arguments after it, the settings
+// -c and --config-env give, the folders of -C in their order, and the work tree and Git folder that --work-tree and
+// --git-dir name.
+type gitCall struct {
+	sub                           string
+	rest, configs, chdirs, places []string
+}
+
+// gitOf reads the arguments of git (git itself left out).
+func gitOf(args []string) gitCall {
+	var g gitCall
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		name, v, inline := strings.Cut(a, "=")
 		switch {
 		case gitValued(a) && i+1 < len(args):
-			if a == "-c" {
-				configs = append(configs, args[i+1])
-			}
 			i++
+			switch a {
+			case "-c":
+				g.configs = append(g.configs, args[i])
+			case "-C":
+				g.chdirs = append(g.chdirs, args[i])
+			case "--git-dir", "--work-tree":
+				g.places = append(g.places, args[i])
+			}
+		case inline && (name == "--git-dir" || name == "--work-tree"):
+			g.places = append(g.places, v)
 		case strings.HasPrefix(a, "-c"):
-			configs = append(configs, a[2:])
-		case strings.HasPrefix(a, "--config-env="):
-			configs = append(configs, strings.TrimPrefix(a, "--config-env="))
+			g.configs = append(g.configs, a[2:])
+		case inline && name == "--config-env":
+			g.configs = append(g.configs, v)
 		case !strings.HasPrefix(a, "-"):
-			return a, args[i+1:], configs
+			g.sub, g.rest = a, args[i+1:]
+			return g
 		}
 	}
-	return "", nil, configs
+	return g
+}
+
+// gitSub gives the subcommand of git, the arguments after it, and the settings that -c and --config-env give.
+func gitSub(args []string) (sub string, rest, configs []string) {
+	g := gitOf(args)
+	return g.sub, g.rest, g.configs
 }
 
 // gitFolder gives the folder a git command works in: at, moved by each `git -C <dir>`; moved says it was.
@@ -55,16 +78,11 @@ func gitFolder(at string, args []string) (dir string, moved bool) {
 	if len(args) == 0 || path.Base(args[0]) != "git" {
 		return at, false
 	}
-	for i := 1; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch {
-		case args[i] == "-C":
-			at, moved = cd(at, args[i+1:i+2], ""), true
-			i++
-		case gitValued(args[i]):
-			i++
-		}
+	g := gitOf(args[1:])
+	for _, d := range g.chdirs {
+		at = cd(at, []string{d}, "")
 	}
-	return at, moved
+	return at, len(g.chdirs) > 0
 }
 
 // gitPlaces gives the work tree and the Git folder a git command names (--work-tree, --git-dir, GIT_WORK_TREE,
@@ -76,20 +94,7 @@ func gitPlaces(args []string, vars map[string]string) []string {
 			out = append(out, v)
 		}
 	}
-	for i := 1; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		name, v, inline := strings.Cut(args[i], "=")
-		place := name == "--work-tree" || name == "--git-dir"
-		switch {
-		case place && inline:
-			out = append(out, v)
-		case place && i+1 < len(args):
-			out = append(out, args[i+1])
-			i++
-		case gitValued(args[i]):
-			i++
-		}
-	}
-	return out
+	return append(out, gitOf(args[1:]).places...)
 }
 
 // gitTargets gives the files and folders a git command writes through its arguments, as given (relative to the
@@ -98,43 +103,35 @@ func gitPlaces(args []string, vars map[string]string) []string {
 // it writes ("" when it can): git apply writes the files its patch names, git grep -O runs a pager.
 func gitTargets(args []string, vars map[string]string) (targets []string, unread string) {
 	sub, rest, _ := gitSub(args[1:])
-	var plain []string
-	flags := map[string]bool{}
-	for i := 0; i < len(rest); i++ {
-		name, v, inline := strings.Cut(rest[i], "=")
-		value := func() string {
-			if inline || i+1 == len(rest) {
-				return v
-			}
-			i++
-			return rest[i]
-		}
-		switch {
-		case name == "--output" || sub == "init" && name == "--separate-git-dir" || sub == "config" && (name == "-f" || name == "--file"):
-			targets = append(targets, value())
-		case sub == "init" && oneOf("--template --object-format --ref-format -b --initial-branch", name),
-			sub == "config" && oneOf("--blob --type --default --comment --value", name):
-			value()
-		case strings.HasPrefix(name, "-"):
-			flags[name] = true
-		default:
-			plain = append(plain, rest[i])
-		}
+	g := grammar{long: "output"}
+	switch sub {
+	case "init":
+		g = grammar{short: "b", long: "output separate-git-dir template object-format ref-format initial-branch"}
+	case "config":
+		g = grammar{short: "f", long: "output file blob type default comment value"}
+	}
+	c := g.read(rest)
+	targets = c.values("output")
+	if sub == "config" {
+		targets = append(targets, c.values("f", "file")...)
 	}
 	switch {
-	case sub == "init" && len(plain) > 0:
-		targets = append(targets, plain[0])
+	case sub == "init":
+		targets = append(targets, c.values("separate-git-dir")...)
+		if len(c.plain) > 0 {
+			targets = append(targets, c.plain[0])
+		}
 	case sub == "config" && !configWrites(rest):
 		targets = nil
-	case sub == "config" && flags["--global"]:
+	case sub == "config" && c.has("global"):
 		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); path.IsAbs(f) {
 			targets = append(targets, f)
 		} else {
 			unread = "git config --global, the guard does not know HOME"
 		}
-	case sub == "config" && flags["--system"]:
+	case sub == "config" && c.has("system"):
 		targets = append(targets, cmp.Or(vars["GIT_CONFIG_SYSTEM"], "/etc/gitconfig"))
-	case sub == "apply" && !flags["--cached"] && !(flags["--check"] || flags["--stat"] || flags["--numstat"] || flags["--summary"]) || flags["--apply"]:
+	case sub == "apply" && !c.has("cached") && !c.has("check", "stat", "numstat", "summary") || c.has("apply"):
 		unread = "git apply, the guard cannot see which files the patch writes"
 	case sub == "grep" && slices.ContainsFunc(rest, func(a string) bool {
 		return strings.HasPrefix(a, "-O") || strings.HasPrefix(a, "--open-files-in-pager")
@@ -226,92 +223,42 @@ func gitWrites(args []string) []string {
 		return nil
 	}
 	sub, rest, _ := gitSub(args[1:])
-	values := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}
-	takes, ok := values[sub]
+	short, ok := map[string]string{"checkout": "bB", "restore": "s", "rm": "", "mv": ""}[sub]
 	if !ok {
 		return nil
 	}
-	var out []string
-	staged, worktree, cached := false, false, false
-	for i := 0; i < len(rest); i++ {
-		a := rest[i]
-		switch {
-		case a == "--":
-			out = append(out, rest[i+1:]...)
-			i = len(rest)
-		case a == "--staged" || a == "-S":
-			staged = true
-		case a == "--worktree" || a == "-W":
-			worktree = true
-		case a == "--cached":
-			cached = true
-		case a == "--source" || a == "--orphan":
-			i++
-		case len(a) == 2 && a[0] == '-' && strings.ContainsRune(takes, rune(a[1])):
-			i++
-		case strings.HasPrefix(a, "-"):
-		default:
-			out = append(out, a)
-		}
-	}
-	if sub == "restore" && staged && !worktree || sub == "rm" && cached {
+	c := grammar{short: short, long: "source orphan"}.read(rest)
+	if sub == "restore" && c.has("S", "staged") && !c.has("W", "worktree") || sub == "rm" && c.has("cached") {
 		return nil
 	}
-	return out
+	return c.plain
 }
 
-// gitArgs splits the arguments of a git subcommand into its plain words and its options with their values
-// (a short cluster gives each letter); valued are the options that take a value, in the next word or, for a long
-// option, after "=" (a short one: the rest of its word). After "--" every word is plain; dashed says "--" was there.
-func gitArgs(rest []string, valued string) (plain []string, opts map[string]string, dashed bool) {
-	opts = map[string]string{}
-	for i := 0; i < len(rest); i++ {
-		a := rest[i]
-		next := func() string {
-			if i+1 < len(rest) {
-				i++
-				return rest[i]
-			}
-			return ""
-		}
-		switch {
-		case a == "--":
-			return append(plain, rest[i+1:]...), opts, true
-		case strings.HasPrefix(a, "--"):
-			name, v, inline := strings.Cut(a, "=")
-			if !inline && oneOf(valued, name) {
-				v = next()
-			}
-			opts[name] = v
-		case len(a) > 1 && a[0] == '-':
-			for j := 1; j < len(a); j++ {
-				n := "-" + a[j:j+1]
-				if oneOf(valued, n) {
-					opts[n] = cmp.Or(a[j+1:], next())
-					break
-				}
-				opts[n] = ""
-			}
-		default:
-			plain = append(plain, a)
-		}
-	}
-	return plain, opts, false
+// gitEmpties says whether a git command takes the untracked files of its folder: git stash --all, git clean -d
+// with -x or -X (not --dry-run).
+func gitEmpties(args []string) bool {
+	sub, rest, _ := gitSub(args[1:])
+	c := grammar{}.read(rest)
+	stash := sub == "stash" && (len(rest) == 0 || oneOf("push save", rest[0]) || strings.HasPrefix(rest[0], "-"))
+	return stash && c.has("a", "all") || sub == "clean" && c.has("d") && c.has("x", "X") && !c.has("n", "dry-run")
 }
 
-// landValued are the options that take a value of the git subcommands that may write the default branch.
-func landValued(sub string) string {
-	return map[string]string{
-		"push":       "-o --push-option --repo --receive-pack --exec",
-		"fetch":      "-o --server-option --depth --deepen --shallow-since --shallow-exclude -j --jobs --upload-pack --refmap --negotiation-tip --filter",
-		"commit":     "-m -F -C -c -t --message --file --reuse-message --reedit-message --template --author --date --fixup --squash --cleanup",
-		"merge":      "-m -F -s -X --message --file --strategy --strategy-option --cleanup",
-		"pull":       "-s -X --strategy --strategy-option --depth --upload-pack",
-		"rebase":     "-s -X -x --onto --strategy --strategy-option --exec",
-		"branch":     "-u --set-upstream-to",
-		"checkout":   "-b -B --orphan",
-		"switch":     "-c -C --create --force-create --orphan",
-		"update-ref": "-m",
+// landGrammar is the grammar of the git subcommands that may write the default branch: their options that take a
+// value.
+func landGrammar(sub string) grammar {
+	return map[string]grammar{
+		"push": {short: "o", long: "push-option repo receive-pack exec"},
+		"fetch": {short: "oj", long: "server-option depth deepen shallow-since shallow-exclude jobs upload-pack " +
+			"refmap negotiation-tip filter"},
+		"commit": {short: "mFCct", long: "message file reuse-message reedit-message template author date fixup " +
+			"squash cleanup"},
+		"merge":      {short: "mFsX", long: "message file strategy strategy-option cleanup"},
+		"pull":       {short: "sX", long: "strategy strategy-option depth upload-pack"},
+		"rebase":     {short: "sXx", long: "onto strategy strategy-option exec"},
+		"branch":     {short: "u", long: "set-upstream-to"},
+		"checkout":   {short: "bB", long: "orphan"},
+		"switch":     {short: "cC", long: "create force-create orphan"},
+		"update-ref": {short: "m"},
 	}[sub]
 }
 
@@ -321,19 +268,17 @@ func landValued(sub string) string {
 // revert, am and a reset to a commit write the branch checked out (a rebase with a branch, that branch); git branch
 // -f, -m, -c, update-ref, checkout -B, switch -C and a fetch into a local branch move the branch they name.
 func landed(sub string, rest []string) []string {
-	plain, opts, dashed := gitArgs(rest, landValued(sub))
-	has := func(names ...string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { _, ok := opts[n]; return ok })
-	}
+	c := landGrammar(sub).read(rest)
+	plain := c.plain
 	switch sub {
 	case "push", "fetch":
-		if sub == "push" && has("--all", "--branches", "--mirror") {
+		if sub == "push" && c.has("all", "branches", "mirror") {
 			return []string{"*"}
 		}
-		if _, ok := opts["--repo"]; !ok && len(plain) > 0 {
+		if !c.has("repo") && len(plain) > 0 {
 			plain = plain[1:] // the remote
 		}
-		if sub == "push" && len(plain) == 0 && !has("--tags") {
+		if sub == "push" && len(plain) == 0 && !c.has("tags") {
 			return []string{"HEAD"}
 		}
 		var out []string
@@ -355,15 +300,15 @@ func landed(sub string, rest []string) []string {
 		}
 		return []string{"HEAD"}
 	case "reset":
-		if dashed || len(plain) != 1 || plain[0] == "HEAD" || has("-p", "--patch") {
+		if c.dashed || len(plain) != 1 || plain[0] == "HEAD" || c.has("p", "patch") {
 			return nil // a reset of the index or of paths, or to HEAD itself: the branch stays
 		}
 		return []string{"HEAD"}
 	case "branch":
 		switch {
-		case len(plain) > 0 && has("-m", "-M", "-c", "-C", "--move", "--copy"):
+		case len(plain) > 0 && c.has("m", "M", "c", "C", "move", "copy"):
 			return plain[len(plain)-1:]
-		case len(plain) > 0 && has("-f", "--force"):
+		case len(plain) > 0 && c.has("f", "force"):
 			return plain[:1]
 		}
 	case "update-ref":
@@ -371,13 +316,21 @@ func landed(sub string, rest []string) []string {
 			return plain[:1]
 		}
 	case "checkout", "switch":
-		for _, o := range []string{"-B", "-C", "--force-create"} {
-			if b, ok := opts[o]; ok {
-				return []string{b}
-			}
+		if b, ok := created(c, "B", "C", "force-create"); ok {
+			return []string{b}
 		}
 	}
 	return nil
+}
+
+// created gives the branch the first of the options that create one names.
+func created(c command, names ...string) (string, bool) {
+	for _, n := range names {
+		if c.has(n) {
+			return c.last(n), true
+		}
+	}
+	return "", false
 }
 
 // switched gives the branch a git checkout or switch leaves checked out ("" for none: --detach, or "-", which the
@@ -386,21 +339,19 @@ func switched(sub string, rest []string) (string, bool) {
 	if sub != "checkout" && sub != "switch" {
 		return "", false
 	}
-	plain, opts, dashed := gitArgs(rest, landValued(sub))
-	for _, o := range []string{"-b", "-B", "-c", "-C", "--create", "--force-create", "--orphan"} {
-		if b, ok := opts[o]; ok {
-			return b, true
-		}
+	c := landGrammar(sub).read(rest)
+	if b, ok := created(c, "b", "B", "c", "C", "create", "force-create", "orphan"); ok {
+		return b, true
 	}
-	switch _, detach := opts["--detach"]; {
-	case detach:
+	switch {
+	case c.has("detach"):
 		return "", true
-	case dashed || len(plain) != 1 || plain[0] == "HEAD":
+	case c.dashed || len(c.plain) != 1 || c.plain[0] == "HEAD":
 		return "", false
-	case plain[0] == "-":
+	case c.plain[0] == "-":
 		return "", true
 	}
-	return plain[0], true
+	return c.plain[0], true
 }
 
 // writesBranch says whether the name a git command writes (as landed gives it) is the branch def, with cur the
