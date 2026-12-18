@@ -18,6 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // crockford is the alphabet of an ID's body: no I, L, O or U.
@@ -25,6 +26,13 @@ const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 // MaxTake is the most IDs one take gives.
 const MaxTake = 100
+
+// Ledger is the file of the IDs that Take gave on this machine (VC2.6 I5): one ID per line, machine-local. The rule
+// ids-002 finds an item ID of a known prefix that it does not hold.
+const Ledger = ".se/ids.local"
+
+// ledgerHead is the first line of the ledger.
+const ledgerHead = "# The IDs that se id gave on this machine (VC2.6). Machine-local: never committed."
 
 // settingsFile is the project's settings; its keys ids.prefixes.<P> hold the project's own prefixes (U6).
 const settingsFile = "se.yaml"
@@ -109,7 +117,32 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 		seen[id], t.given[id] = true, true
 		out = append(out, id)
 	}
+	if _, err := w.Files.Head(Ledger, ledgerHead, ModuleName); err != nil {
+		return nil, refuse("the ledger "+Ledger+" cannot be written: "+firstLine(err), "Take records each ID it gives",
+			"check the folder .se of the project")
+	}
+	for _, id := range out {
+		if err := w.Files.Append(Ledger, id, ModuleName); err != nil {
+			return nil, refuse("the ledger "+Ledger+" cannot be written: "+firstLine(err),
+				"Take records each ID it gives", "check the folder .se of the project")
+		}
+	}
 	return out, nil
+}
+
+// Taken gives the IDs of the ledger, and whether the ledger exists.
+func Taken(f sio.Files) (map[string]bool, bool) {
+	b, err := f.Read(Ledger)
+	if err != nil {
+		return nil, false
+	}
+	out := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			out[NormalID(l)] = true
+		}
+	}
+	return out, true
 }
 
 // NormalID gives id in its one written form: upper case, with I and L read as 1 and O as 0 in the body (U1).
@@ -393,4 +426,44 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// TakeAsk answers one ask of ids/take (VC2.6): {prefix, n (1 by default), for}. The answer lists the IDs, one per
+// line.
+func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
+	r, ok := ask.(*msg.Request)
+	if !ok {
+		return nil, refuse("ids/take got no request", "a request message", "send a request")
+	}
+	prefix, _ := r.Args["prefix"].(string)
+	n := 1
+	switch v := r.Args["n"].(type) {
+	case float64:
+		n = int(v)
+	case int:
+		n = v
+	}
+	what, _ := r.Args["for"].(string)
+	ids, err := Take(w, prefix, n, what)
+	if err != nil {
+		return nil, err
+	}
+	return []msg.Message{&msg.Answer{Lines: ids}}, nil
+}
+
+// ItemID gives the ID that an item's front matter names, or "".
+func ItemID(b []byte) string { return frontID(b) }
+
+// TakenPrefix says whether id has the form of an ID that Take gives, of a prefix SE or the project knows.
+func TakenPrefix(f sio.Files, id string) bool {
+	pre, body, ok := strings.Cut(NormalID(id), "-")
+	if !ok || !prefixForm(pre) || !isBody(body) || len(body) < 5 {
+		return false
+	}
+	known, err := projectPrefixes(f)
+	if err != nil {
+		return false
+	}
+	_, ok = known[pre]
+	return ok
 }

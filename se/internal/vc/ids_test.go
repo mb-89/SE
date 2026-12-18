@@ -30,7 +30,7 @@ func idSpace(t *testing.T) (Workspace, *vcs.Fake, *files.Fake) {
 	t.Helper()
 	o := files.Owners(resolve.BuiltinTable().Owners)
 	o["docs/decisions/"], o["docs/changes/"], o["se.yaml"] = by, by, by
-	tree := files.NewFake(files.Rules{Owners: o})
+	tree := files.NewFake(files.Rules{Owners: o, Local: resolve.BuiltinTable().Local})
 	seed(t, tree, "se.yaml", "{}\n")
 	f := vcs.NewFake(tree)
 	f.Init("main")
@@ -219,5 +219,25 @@ func TestIDInputCaseInsensitive(t *testing.T) {
 		if got := NormalID(in); got != want {
 			t.Errorf("NormalID(%q) = %q; want %q", in, got, want)
 		}
+	}
+}
+
+// VC2.6 T4: a new decision record takes its ID from the service: the ledger holds it.
+func TestWritersTake(t *testing.T) {
+	w, _, _ := idSpace(t)
+	ids, err := Take(w, "D", 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	taken, ok := Taken(w.Files)
+	if !ok || !taken[ids[0]] {
+		t.Errorf("the ledger %v does not hold %s", taken, ids[0])
+	}
+	r, err := Decide(w, photos())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if taken, _ := Taken(w.Files); !taken[r.ID] {
+		t.Errorf("the record %s is not in the ledger", r.ID)
 	}
 }

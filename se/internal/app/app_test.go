@@ -82,7 +82,7 @@ var machines sync.Map
 // process model, and vc/read over x's Git, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
-	var b sio.Hub = x.Hub // a bus that stays open for the test serves the parts itself
+	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
 	if v, ok := machines.Load(x.Hub); ok { // a hub that each command closes: a bus of their own
 		mc := v.(machine)
 		own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
@@ -126,6 +126,12 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
+	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stopTake)
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {

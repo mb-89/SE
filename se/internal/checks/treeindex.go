@@ -26,6 +26,10 @@ type treeIndex struct {
 	dups     []vc.Duplicate
 	dupsRead bool
 	head     []string // the committed tree, read once per run
+	// ledger and changed are the taken IDs and the changed files for ids-002, read once per run
+	ledger   map[string]bool
+	changed  map[string]bool
+	idRead   bool
 	headRead bool
 }
 
