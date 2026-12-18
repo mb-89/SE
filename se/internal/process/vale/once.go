@@ -2,8 +2,9 @@ package vale
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"se/internal/msg"
@@ -26,25 +27,22 @@ type place struct {
 	line int
 }
 
+// sentence is one sentence of prose: its words in lower case joined by one space, and the line it starts on.
+type sentence struct {
+	words string
+	line  int
+}
+
 // sentencesOf gives each sentence of the prose of a Markdown text with the line it starts on, as its words in
 // lower case joined by one space. Front matter, fenced code and code spans are no prose. A sentence ends at ".",
 // "!" or "?" before a space, at a table cell, and at the end of its block (a blank line, a heading, a list item).
-func sentencesOf(text []byte) []struct {
-	words string
-	line  int
-} {
-	var out []struct {
-		words string
-		line  int
-	}
+func sentencesOf(text []byte) []sentence {
+	var out []sentence
 	var cur []string
 	start := 0
 	end := func() {
 		if len(cur) > 0 {
-			out = append(out, struct {
-				words string
-				line  int
-			}{strings.Join(cur, " "), start})
+			out = append(out, sentence{strings.Join(cur, " "), start})
 		}
 		cur = nil
 	}
@@ -92,15 +90,10 @@ func Repeats(texts map[string][]byte, levels Levels) []msg.Finding {
 	if sev == "" {
 		return nil
 	}
-	paths := make([]string, 0, len(texts))
-	for p := range texts {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
 	first := map[string]place{}
 	var out []msg.Finding
 	seen := map[string]bool{}
-	for _, p := range paths {
+	for _, p := range slices.Sorted(maps.Keys(texts)) {
 		for _, s := range sentencesOf(texts[p]) {
 			if strings.Count(s.words, " ")+1 < minOnce {
 				continue

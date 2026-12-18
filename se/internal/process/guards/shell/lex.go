@@ -341,7 +341,7 @@ func Runs(line string, pwsh bool) ([]Run, error) {
 				}
 			}
 		}
-		if p := program(ws[0]); p == "export" || p == "declare" || p == "typeset" || p == "readonly" || p == "local" {
+		if p := Program(ws[0]); p == "export" || p == "declare" || p == "typeset" || p == "readonly" || p == "local" {
 			for _, a := range ws[1:] {
 				if k, v, ok := strings.Cut(a, "="); ok && !strings.HasPrefix(k, "-") {
 					set[k] = v
