@@ -3,6 +3,32 @@
 Chapters 1 to 5 are walked, and Gates 1 to 5 passed. The next session walks chapter 6 with the person.
 Start from this file alone. Each chapter gets a fresh integrator session, so that no session runs long.
 
+## Current state (read this first)
+
+The text below this section is older. Where it differs, this section is right.
+
+- **main is the working branch.** It holds SE iteration 2: the plan (chapters 4 to 8) and the Go code in `se/`.
+  Work merges into main. The night branch and the plan branch are gone; their history is in main.
+- **v6 is iteration 1.** The branch `v6` holds the old main (SE 24.0.0, Python). Old branches are kept as tags
+  `archive/<branch>`. To get one back: `git push origin archive/<branch>:refs/heads/<branch>`.
+- **Branches clean themselves.** The workflow `branch-cleanup` deletes each branch whose commits are all in main, on
+  each push to main and once a day. By hand, its input `archive` keeps named branches as tags and deletes them.
+- **CI.** `check` (gofmt, vet on Linux and Windows, full go test, verify65) and `windows-install` run on each push to
+  main. The ruleset of main is off, by the person's choice.
+- **Start a session in the SE environment.** Its setup script fetches `tools/cloud-setup.sh` from main and installs SE
+  from main. Cloud sessions cannot delete branches; the cleanup workflow does it.
+- **The card runner** works cards marked `se:for-runner` on API credits (see the rules below and
+  `tools/card-runner.md`).
+- **Half the code (RD1, mb-89/SE#2799) is parked until the end of the iteration.** Steps 1 to 19 are in main
+  (52,778 to 50,473 production lines). The spikes RD1.1 to RD1.11 (#2800 to #2810) start from main. The person has
+  not yet decided on the proposals in RD1. Integrator view: yes to the log filter, one settings resolver and the CUE
+  schema for module.yaml; no to retiring the old guard, in-process modules and dropping the kept git process.
+- **Open from the implementation front:** MOD1.12 (#2760) is partly designed; its work is the tag
+  `archive/claude/happy-tesla-va0d5i-night-ps3-7`. MOD1.14 (#2762) waits on CK6.1 (#2542). WQ5.9 (#2798) gives the
+  findings wire its own ID. The Pugh mock (`se/std/pugh/mock.html`) is the golden test of SET1.1 (#2742).
+- **Story claims changed in the builds** (chapter 6 stories): F10.vd and F10.vg now name the installed file, not a
+  block list; S3.r1, S7.r2, F2.v and F6.v name the band and `se next`, not the session start (AB5.7).
+
 ## Start here
 
 1. Read this file.
