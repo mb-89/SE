@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,8 +37,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	defer unlock()
 	b, _ := files.Read(bookFile)
-	a := &auth{admin: newToken(), sys: newToken(), book: loadBook(b), grants: map[string]string{},
-		imported: map[string]bool{}}
+	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
 	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
 	store := filepath.Join(dir, jsFolder)
@@ -93,32 +91,21 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 			return natsConn{nc: c}, nil
 		},
-		Grant: func(token, account string) { a.mu.Lock(); a.grants[token] = account; a.mu.Unlock() }})
+		Grant: a.grant})
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
 	register := func(data []byte) []byte {
-		a.mu.Lock()
-		reply, changed := a.book.register(data, newToken)
-		var werr error
-		if changed {
-			werr = files.Write(bookFile, a.book.bytes(), owner)
-		}
-		if ws := workspaceOf(data); werr == nil && ws != "" {
-			werr = a.values(ws)
-		}
-		a.mu.Unlock()
-		if werr != nil {
-			return nil // no answer: the caller's request times out, and no token is given that a restart would lose
-		}
-		if ws, modules, token, ok := registered(data, reply); ok {
-			a.mu.Lock()
-			acc, _ := a.book.account(token)
-			a.mu.Unlock()
-			if err := sup.Register(ws, acc, modules); err != nil {
-				reply = refusedReply(asRefusal(err, registerSubject, "the hub"))
+		return a.register(data, func(changed bool) error {
+			if changed {
+				if err := files.Write(bookFile, a.book.bytes(), owner); err != nil {
+					return err
+				}
 			}
-		}
-		return reply
+			if ws := workspaceOf(data); ws != "" {
+				return a.values(ws)
+			}
+			return nil
+		}, sup)
 	}
 	ph := &partHost{s: s, a: a, register: register, buses: map[string]*Bus{}}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
@@ -267,27 +254,16 @@ func ready(s *server.Server, c sio.Clock) bool {
 // auth binds a connection to the account of its token; an unknown token is refused. A module token goes to its
 // module account (S7); the hub's own connections name their account and give the admin token as password.
 type auth struct {
-	srv      *server.Server
-	admin    string
-	sys      string // the token of the daemon's own connection to the system account (HUB1.7)
-	mu       sync.Mutex
-	book     book
-	grants   map[string]string // module token -> module account
-	imported map[string]bool   // the workspace accounts that import the claims
+	*accounts // its mu also guards imported
+	srv       *server.Server
+	sys       string          // the token of the daemon's own connection to the system account (HUB1.7)
+	imported  map[string]bool // the workspace accounts that import the claims
 }
 
 func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
-	a.mu.Lock()
-	acc, ok := a.book.account(t)
-	if g, granted := a.grants[t]; granted && t != "" {
-		acc, ok = g, true
-	}
-	a.mu.Unlock()
-	if t == a.admin {
-		acc, ok = adminAccount, true
-	}
+	acc, ok := a.of(t)
 	if t == a.sys && a.sys != "" {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true

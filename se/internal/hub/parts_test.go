@@ -85,7 +85,7 @@ func newMachineRig(t *testing.T) *machineRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &auth{book: book{}}
+	a := &auth{accounts: newAccounts(book{})}
 	r := &machineRig{started: map[string]int{}}
 	r.ph = &partHost{a: a, buses: map[string]*Bus{}, c: contracts,
 		register: func(ask []byte) []byte {

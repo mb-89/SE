@@ -129,33 +129,24 @@ func (f *Fake) Spawn() error {
 		return nil // the daemon started and stopped at its lock; the caller does not wait for it
 	}
 	h := newFakeHub()
-	h.url, h.admin, h.book = fmt.Sprintf("fake://hub/%d", f.spawns), newToken(), loadBook(f.disk)
+	h.url, h.accounts = fmt.Sprintf("fake://hub/%d", f.spawns), newAccounts(loadBook(f.disk))
 	h.unlock = func() { f.mu.Lock(); unlock(); f.mu.Unlock() }
 	h.subs[adminAccount+" "+registerSubject] = []*sub{{fn: func(ask []byte) []byte {
-		h.mu.Lock()
-		reply, changed := h.book.register(ask, newToken)
-		h.mu.Unlock()
-		if changed {
-			f.mu.Lock()
-			f.disk = h.book.bytes()
-			f.mu.Unlock()
-		}
 		f.mu.Lock()
 		sup := f.sup
 		f.mu.Unlock()
-		if ws, modules, token, ok := registered(ask, reply); ok && sup != nil {
-			h.mu.Lock()
-			acc, _ := h.book.account(token)
-			h.mu.Unlock()
-			if err := sup.Register(ws, acc, modules); err != nil {
-				return refusedReply(asRefusal(err, registerSubject, "the hub"))
+		return h.register(ask, func(changed bool) error {
+			if changed {
+				f.mu.Lock()
+				f.disk = h.book.bytes()
+				f.mu.Unlock()
 			}
-		}
-		return reply
+			return nil
+		}, sup)
 	}}}
 	f.hubs = append(f.hubs, h)
 	if !f.Silent {
-		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.admin}
+		f.standing = &Standing{URL: h.url, Pid: 1000 + f.spawns, Admin: h.accounts.admin}
 	}
 	return nil
 }
@@ -172,18 +163,12 @@ func (f *Fake) Dial(url, token string) (Conn, error) {
 	if h == nil {
 		return nil, fmt.Errorf("no hub answers at %s", url)
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	acc, ok := h.book.account(token)
-	if token == h.admin {
-		acc, ok = adminAccount, true
-	}
-	if a, granted := h.grants[token]; granted {
-		acc, ok = a, true
-	}
+	acc, ok := h.of(token)
 	if !ok {
 		return nil, ErrUnknownToken
 	}
+	h.router.mu.Lock()
+	defer h.router.mu.Unlock()
 	return h.conn(acc), nil
 }
 
@@ -202,18 +187,14 @@ func (f *Fake) Supervise(c SuperviseConfig) *Supervisor {
 		panic("no hub runs")
 	}
 	c.Dial = func(account string) (Conn, error) {
-		h.mu.Lock()
-		defer h.mu.Unlock()
+		h.router.mu.Lock()
+		defer h.router.mu.Unlock()
 		if h.down {
 			return nil, h.closed
 		}
 		return h.conn(account), nil
 	}
-	c.Grant = func(token, account string) {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		h.grants[token] = account
-	}
+	c.Grant = h.grant
 	c.URL = h.url
 	s := NewSupervisor(c)
 	f.mu.Lock()
@@ -235,16 +216,15 @@ func newToken() string {
 // grants of module tokens.
 type fakeHub struct {
 	*router
+	*accounts
 	url    string
-	admin  string
-	book   book              // guarded by router.mu
-	grants map[string]string // module token -> module account; guarded by router.mu
 	unlock func()
 }
 
-// newFakeHub gives a hub in memory with no accounts but the module host's (Forwarded).
+// newFakeHub gives a hub in memory with an empty book (Forwarded).
 func newFakeHub() *fakeHub {
-	return &fakeHub{router: newRouter("the fake hub", errors.New("nats: connection closed")), grants: map[string]string{}}
+	return &fakeHub{router: newRouter("the fake hub", errors.New("nats: connection closed")),
+		accounts: newAccounts(book{})}
 }
 
 // end ends the hub as a kill does: its connections end and its lock goes.
