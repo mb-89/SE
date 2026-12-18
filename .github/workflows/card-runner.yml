@@ -3,42 +3,45 @@
 # input, or with no state yet), claims it on its issue with the label `se:runner`, runs the agent and
 # hands the result in on the issue. Runs never overlap, so one card is worked at a time.
 #
-# The person marks a card for the runner with the label `se:for-runner`. A session leaves a marked
-# card alone, and the runner takes marked cards only. The repository variable SE_RUNNER_TAKES with
-# the value `all` lets it take unmarked cards too, after the marked ones.
+# Start and stop: the hourly run works a card only while the repository variable SE_CARD_RUNNER is
+# `on`. With any other value the hourly run does nothing. A run by hand ("Run workflow") works a card
+# when `dry_run` is unticked, whatever the variable says. Disabling this workflow stops both.
 #
-# It is a spike, and it needs a sign-in to the Claude API of the Console organization that holds the
-# plan's API credits. Either way works; the first one set is used:
+# Which cards: the person marks a card for the runner with the label `se:for-runner`. A session
+# leaves a marked card alone, and the runner takes marked cards only. The repository variable
+# SE_RUNNER_TAKES with the value `all` lets it take unmarked cards too, after the marked ones. A run
+# by hand can choose this for itself, and a card named by its issue number needs no mark.
+#
+# The sign-in to the Claude API is to the Console organization that holds the plan's API credits.
+# Either way works; the first one set is used:
 # - no stored key (the Console's "CI pipeline"): the repository variables ANTHROPIC_FEDERATION_RULE_ID
 #   and ANTHROPIC_ORGANIZATION_ID, with ANTHROPIC_SERVICE_ACCOUNT_ID and ANTHROPIC_WORKSPACE_ID where
 #   the Console names them. The job proves to the API who it is with GitHub's own identity token.
-#   Repository secrets of the same names work too.
+#   Repository secrets of the same names work too. The Console's rule must allow the events
+#   `schedule` and `workflow_dispatch`.
 # - a key: the repository secret ANTHROPIC_API_KEY.
 # Without a sign-in every run is a dry run, which says which card it would claim and writes nothing.
-# A run by hand works a card when `dry_run` is unticked. The hourly run and the run a bless starts
-# work cards only while the repository variable SE_CARD_RUNNER is `on`. A push of the runner's own
-# files to its branch is a dry run, but for one file: a commit that writes
-# `tools/card-runner.run-now` (an issue number, or `first`) works that card, so the spike can be
-# started before the workflow is on the default branch.
 #
 # Optional repository variables: SE_RUNNER_MODEL (default claude-opus-5-5), SE_RUNNER_EFFORT,
 # SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
-#
-# Switch it off by setting SE_CARD_RUNNER to anything but `on`, or by disabling this workflow.
 name: card-runner
 
 on:
   schedule:
     - cron: "17 * * * *"
-  issues:
-    types: [labeled]
   workflow_dispatch:
     inputs:
       issue:
         description: "Take this card only (issue number); empty: the first startable card"
         required: false
         type: string
+      takes:
+        description: "Which cards: as the variable SE_RUNNER_TAKES says, only marked ones, or all"
+        required: true
+        default: as set
+        type: choice
+        options: [as set, marked, all]
       dry_run:
         description: "Say which card it would claim, write nothing"
         required: true
@@ -46,7 +49,7 @@ on:
         type: boolean
   push:
     branches: ["claude/friendly-noether-6lemwq"]
-    paths: ["tools/card_runner.py", "tools/test_card_runner.py", "tools/card-runner.run-now", ".github/workflows/card-runner.yml"]
+    paths: [".github/workflows/card-runner.yml"]
 
 permissions:
   contents: write
@@ -55,17 +58,14 @@ permissions:
   actions: write # to start the check of that pull request
   id-token: write # GitHub's identity token, for the sign-in without a stored key
 
-concurrency:
-  group: card-runner
-  cancel-in-progress: false
-
 jobs:
   card:
-    # A label wakes it only when it is the bless of a design input or the person's mark; the hourly
-    # run finds the rest.
-    if: >-
-      github.event_name != 'issues' || github.event.label.name == 'se:input-blessed'
-      || github.event.label.name == 'se:for-runner'
+    # The hourly run is the cycle, and the variable is its switch.
+    if: github.event_name != 'schedule' || vars.SE_CARD_RUNNER == 'on'
+    # One card at a time: a second run waits for the first.
+    concurrency:
+      group: card-runner
+      cancel-in-progress: false
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     env:
@@ -80,8 +80,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: runner
-          # Two commits: the claim step asks whether the last commit wrote the file run-now.
-          fetch-depth: 2
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -140,23 +138,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SIGN_IN: ${{ steps.signin.outputs.way }}
-          SWITCH: ${{ vars.SE_CARD_RUNNER }}
           BY_HAND_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
+          TAKES: ${{ github.event_name == 'workflow_dispatch' && inputs.takes || '' }}
         run: |
+          # Real: the hourly run, which runs only while the switch is on, and a run by hand with
+          # dry_run unticked. A push of this file is a dry run.
           mode=
-          # Real: a run by hand with dry_run unticked, a push of run-now, or any other run while the
-          # switch is on.
-          # The spike's start button: a push whose last commit writes the file run-now. Its first
-          # word is the issue number, or `first`. The push event does not list a commit's files.
-          if [ "$GITHUB_EVENT_NAME" = push ] && git -C runner diff-tree --no-commit-id --name-only -r HEAD \
-              | grep -qx 'tools/card-runner.run-now' && [ -f runner/tools/card-runner.run-now ]; then
-            WANTED=$(awk 'NR == 1 { print $1 }' runner/tools/card-runner.run-now)
-            GITHUB_EVENT_NAME=workflow_dispatch BY_HAND_DRY=false
-          fi
           if [ "$SIGN_IN" = none ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$BY_HAND_DRY" = true ]; then
-            mode=--dry-run
-          elif [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ "$SWITCH" != on ]; then
             mode=--dry-run
           fi
           case "$WANTED" in
@@ -164,8 +153,12 @@ jobs:
             *[!0-9]*) echo "issue must be a number, not '$WANTED'" >&2; exit 2 ;;
             *) wanted="--issue $WANTED" ;;
           esac
+          case "$TAKES" in
+            marked|all) takes="--takes $TAKES" ;;
+            *) takes= ;;
+          esac
           uv run --no-project --with anthropic python runner/tools/card_runner.py claim \
-            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" $wanted $mode
+            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" $wanted $takes $mode
       - uses: actions/setup-go@v6
         if: steps.claim.outputs.issue
         with:

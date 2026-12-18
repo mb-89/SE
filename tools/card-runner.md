@@ -1,10 +1,11 @@
 # The card runner
 
-The card runner is a spike. It is one agent that works one work package on API credits, with no session. A
-GitHub Actions workflow starts it: `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
+The card runner is one agent that works one work package on API credits, with no session. A GitHub Actions
+workflow starts it each hour: `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
 
-One real run has worked a card: a design input. No build has run yet. The tests cover the claim and the hand-in
-against a GitHub in memory.
+It began as a spike. Real runs have written design inputs. No build has run yet. The tests cover the claim and
+the hand-in against a GitHub in memory. The card RUN1 holds the rules that are still to build: the trivial mark,
+the runner's second setting, and the cockpit's part.
 
 ## For an integrator or an SE agent
 
@@ -73,34 +74,32 @@ it would claim and writes nothing.
 
 1. In claude.ai, open Settings, Billing, "API credits". Link the plan to a Console organization. The plan's
    monthly API credits arrive there. They expire each month, and they are never charged to the plan.
-2. In the Console of that organization, open "Connect to the Claude API". Choose "CI pipeline", then GitHub
-   Actions. The Console then trusts GitHub's identity token, so no key is stored.
-   - Give the repository as GitHub spells it.
-   - Give the branch whose runs can sign in: the spike's branch now, `main` after the merge. A rule with the
-     subject `repo:<owner>/<repository>:ref:refs/heads/` covers both.
-   - Do not make the rule wider than this one repository.
+2. In the Console of that organization, open "Get API key". Choose "CI pipeline", then GitHub Actions. The
+   Console then trusts GitHub's identity token, so no key is stored.
+   - Give the owner of the repository, and the repository where only one is to sign in.
+   - Allow the events `schedule` and `workflow_dispatch`. A rule for push events only refuses the hourly run and
+     the run by hand.
 3. In the repository, open Settings, "Secrets and variables", Actions, tab Variables. Add the values that the
    Console names. `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID` are necessary. Add
    `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` if the Console gives them. These are identifiers,
    not secrets. Repository secrets of the same names work too.
    - The other way is a key: choose "Somewhere else" in the Console and add the repository secret
      `ANTHROPIC_API_KEY`. Where both are set, the workflow uses the identity token.
-4. Read the summary of the next dry run. It says "the API answers", or why the API does not.
-5. To work one card, start a run by hand with `dry_run` off. Give an issue number to choose the card; a card
+4. In the repository's Actions tab, choose `card-runner` and "Run workflow" with `dry_run` ticked. The run's
+   summary says "the API answers", or why the API does not.
+5. To work one card, start a run by hand with `dry_run` unticked. Give an issue number to choose the card; a card
    named by hand needs no mark. This works one card and starts nothing more.
-   - "Run workflow" exists only when the workflow is on `main`. Before that, commit the file
-     `tools/card-runner.run-now` on the spike's branch. It holds the issue number, or `first`.
 6. For the pull requests, open Settings, Actions, General in the repository. Under "Workflow permissions", tick
    "Allow GitHub Actions to create and approve pull requests". Without it, a build is still handed in, and its
    comment says that no pull request was opened.
-7. To let the runner start by itself, add the repository variable `SE_CARD_RUNNER` with the value `on`. Then the
-   hourly run, each bless and each new mark work a card.
+7. To start the hourly cycle, add the repository variable `SE_CARD_RUNNER` with the value `on`. Each hour, one
+   run then works one card. To stop the cycle, give the variable another value.
 8. Put the label `se:for-runner` on each card that the runner is to work.
 
 | Repository variable | Default | What it sets |
 |---|---|---|
-| `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the hourly run, each bless and each new mark work a card |
-| `SE_RUNNER_TAKES` | `marked`: only cards with `se:for-runner` | `all`: every startable card, the marked ones first |
+| `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the hourly run works a card |
+| `SE_RUNNER_TAKES` | `marked`: only cards with `se:for-runner` | `all`: every startable card, the marked ones first. A run by hand can choose this for itself. |
 | `SE_RUNNER_BUDGET_USD` | 100 | A ceiling against a run that does not end, not a price or a target. A run costs what it uses. The agent is not told the number. |
 | `SE_RUNNER_MODEL` | `claude-opus-5-5` | The agent's model |
 | `SE_RUNNER_EFFORT` | the model's own | The agent's effort |
@@ -110,7 +109,7 @@ it would claim and writes nothing.
 To switch it off, set `SE_CARD_RUNNER` to another value, remove the sign-in's variables or secret, or disable the
 workflow.
 
-## What the spike must show
+## What the spike showed, and what is open
 
 - The agent signs in with GitHub's identity token. Shown for a run of minutes; open for a run of hours. The API
   takes each identity token once, so the workflow renews the file every 15 seconds.
@@ -121,7 +120,7 @@ workflow.
 
 Known limits:
 
-- The clock and the issue events start the workflow only when it is on `main`.
+- The cycle works one card each hour, and no more.
 - An `se:sent-back` card is not taken.
 - The design phase always ends at the person's review, also with nothing for the person.
 - A job ends after six hours at most.
