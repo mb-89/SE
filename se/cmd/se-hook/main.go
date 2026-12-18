@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"se/cmd/internal/start"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 )
@@ -69,11 +70,5 @@ func main() {
 		}
 	}
 	in, _ := io.ReadAll(io.LimitReader(os.Stdin, localdoor.MaxBody)) // an unreadable input passes
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
-	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(harness, env, spawn(os.Environ())), in))
+	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(harness, start.Environ(), spawn(os.Environ())), in))
 }

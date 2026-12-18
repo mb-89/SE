@@ -37,3 +37,4 @@ Two tests fail already on the baseline in the cloud container: TestNoDaemonStill
 |---|---|---|---|---|---|
 | 0 | Baseline on claude/happy-tesla-va0d5i-night. | 52,778 | 52,778 | 50,504 | 50,504 |
 | 1 | Removed five functions that nothing calls, also no test: install.File, install.Installed, msg.sortedKeys, resolve.Owner, Benchmark.Advice. | 52,778 | 52,742 | 50,504 | 50,504 |
+| 2 | Group app: one shared start package for se, se-hub, se-hook and runme (environment, home, own path, hub doors, daemon run); guard calls shell.Program instead of its copy; vale names its sentence struct once; guidance keeps one corrections struct. | 52,742 | 52,629 | 50,504 | 50,504 |

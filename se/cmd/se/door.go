@@ -1,22 +1,19 @@
 package main
 
 import (
-	"os"
+	"se/cmd/internal/start"
 	"sync"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	"se/internal/resolve"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -48,7 +45,7 @@ func localDoor(env map[string]string) hub.Part {
 			if !ok { // not cached: the workspace may register later
 				return bridgehead.Place{}, false
 			}
-			fs := disk(env, top)
+			fs := start.Disk(env, top)
 			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}}
 			mu.Lock()
 			places[cwd] = p
@@ -69,15 +66,6 @@ func machineFinding(r *msg.Refusal) msg.Finding {
 	}
 	return msg.Finding{ID: r.ID, Rule: r.ID, Severity: "critical", Cause: r.Cause, Expectation: r.Expectation,
 		Remedy: r.Remedy, Link: link}
-}
-
-// disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route
-// reads through it (AB1.3), and writes the status band's feed (AB5).
-func disk(env map[string]string, top string) sio.Files {
-	h := bridgehead.Home(env)
-	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	return files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
-		Clock: clock.Real{}}
 }
 
 // stateNotes opens the state folder of the project at top for the agent's note (AB6 T5); nil when it cannot.
