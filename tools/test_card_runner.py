@@ -272,6 +272,12 @@ class Picking(Folders):
         self.assertIn("dry run (the API answers)", (self.root / "summary").read_text())
         self.assertEqual(self.github.writes, [])
 
+    def test_a_dry_run_without_a_card_still_says_whether_the_api_answers(self) -> None:
+        self.github.card(1, [])
+        with mock.patch.dict(os.environ, {"ANTHROPIC_FEDERATION_RULE_ID": "rule"}):
+            self.claim("--dry-run", takes="marked")
+        self.assertIn("dry run (the API answers); no startable card with the mark", (self.root / "summary").read_text())
+
     def test_without_credits_nothing_is_claimed(self) -> None:
         self.github.card(1, [])
         with mock.patch.object(runner, "probe", return_value="the API answers 400: credit balance is too low"):

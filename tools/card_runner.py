@@ -440,20 +440,30 @@ def summary(text: str) -> None:
             handle.write(text + "\n\n")
 
 
+def sign_in_state(model: str) -> str:
+    """What a dry run says about the API: no sign-in, an answer, or why the API does not answer."""
+    if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_FEDERATION_RULE_ID")):
+        return "no API sign-in is set"
+    return probe(model) or "the API answers"
+
+
 def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     cards = Cards(api, args.repo)
     issues = cards.open_packages()
     notes: list[str] = []
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
-        chosen = pick(cards, issues, args.issue, notes.append, args.takes)
+        try:
+            chosen = pick(cards, issues, args.issue, notes.append, args.takes)
+        except NoRun as none:
+            if not args.dry_run:
+                raise
+            raise NoRun(f"dry run ({sign_in_state(args.model)}); {none}") from None
         branch = branch_of(chosen.package)
         line = (f"#{chosen.issue['number']} {chosen.issue.get('title', '')}: {chosen.kind.name}, "
                 f"branch `{branch}`")
         if args.dry_run:
-            signed_in = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_FEDERATION_RULE_ID")
-            api = (probe(args.model) or "the API answers") if signed_in else "no API sign-in is set"
-            raise NoRun(f"dry run ({api}); a real run would claim {line}")
+            raise NoRun(f"dry run ({sign_in_state(args.model)}); a real run would claim {line}")
         if why := probe(args.model):
             raise NoRun(f"{why}; nothing is claimed. It would have been {line}")
     except NoRun as none:

@@ -72,7 +72,7 @@ it would claim and writes nothing.
 3. In the repository, open Settings, "Secrets and variables", Actions, tab Variables. Add the values that the
    Console names. `ANTHROPIC_FEDERATION_RULE_ID` and `ANTHROPIC_ORGANIZATION_ID` are necessary. Add
    `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID` if the Console gives them. These are identifiers,
-   not secrets.
+   not secrets. Repository secrets of the same names work too.
    - The other way is a key: choose "Somewhere else" in the Console and add the repository secret
      `ANTHROPIC_API_KEY`. Where both are set, the workflow uses the identity token.
 4. Read the summary of the next dry run. It says "the API answers", or why the API does not.

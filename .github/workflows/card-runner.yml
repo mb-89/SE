@@ -12,6 +12,7 @@
 # - no stored key (the Console's "CI pipeline"): the repository variables ANTHROPIC_FEDERATION_RULE_ID
 #   and ANTHROPIC_ORGANIZATION_ID, with ANTHROPIC_SERVICE_ACCOUNT_ID and ANTHROPIC_WORKSPACE_ID where
 #   the Console names them. The job proves to the API who it is with GitHub's own identity token.
+#   Repository secrets of the same names work too.
 # - a key: the repository secret ANTHROPIC_API_KEY.
 # Without a sign-in every run is a dry run, which says which card it would claim and writes nothing.
 # A run by hand works a card when `dry_run` is unticked. The hourly run and the run a bless starts
@@ -93,10 +94,12 @@ jobs:
       - name: Sign in to the Claude API
         id: signin
         env:
-          RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
-          ORGANIZATION: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
-          SERVICE_ACCOUNT: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
-          WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          # The four identifiers are no secrets. They are read from the variables, and from the
+          # secrets where the person stored them there.
+          RULE: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID || secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          ORGANIZATION: ${{ vars.ANTHROPIC_ORGANIZATION_ID || secrets.ANTHROPIC_ORGANIZATION_ID }}
+          SERVICE_ACCOUNT: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID || secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE_ID || secrets.ANTHROPIC_WORKSPACE_ID }}
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ -n "$RULE" ] && [ -n "$ORGANIZATION" ]; then
