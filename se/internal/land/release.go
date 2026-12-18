@@ -239,17 +239,6 @@ func findingsCause(fs []checks.Finding) string {
 	return "no tag: " + n + ": " + strings.Join(each, ", ")
 }
 
-// remedies gives each remedy once, then how to release.
-func remedies(fs []checks.Finding) string {
-	var out []string
-	for _, f := range fs {
-		if !slices.Contains(out, f.Remedy) {
-			out = append(out, f.Remedy)
-		}
-	}
-	return strings.Join(out, "; ") + "; then se push release"
-}
-
 // lastTag gives the newest version tag ("v1.2.3" or "1.2.3") on HEAD's history and the commits since it, newest
 // first; with none, "" and every commit.
 func lastTag(tags []sio.Tag, log []sio.Commit) (string, []sio.Commit) {
@@ -425,7 +414,7 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 	ids := suite.FailedIDs()
 	switch {
 	case len(open) > 0:
-		a = cli.Refuse(findingsCause(open), remedies(open)).Log(fmt.Sprintf("findings=%d", len(open)))
+		a = cli.Refuse(findingsCause(open), strings.Join(remedies(open), "; ")+"; then se push release").Log(fmt.Sprintf("findings=%d", len(open)))
 	case len(ids) > 0:
 		a = cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
 			"make them pass on a work branch, se push dev, then se push release")

@@ -119,11 +119,11 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	if err := x.VCS.Checkout(work); err != nil {
 		return cli.Fail("cannot check out "+work+" again ("+vcs.Line(err)+")", "git checkout "+work)
 	}
+	merged := fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
 	if remote == "" {
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main)) +
-			"; no remote, so nothing is pushed"
+		a.Result = merged + "; no remote, so nothing is pushed"
 	} else if err := x.VCS.Push(remote, main); err != nil { // the merge stands, not pushed (C18 error 3)
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, main) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, main))
+		a.Result = merged
 		a = a.Warn(fmt.Sprintf("merged %.6s into %s; not pushed: %s", id, main, vcs.Line(err)),
 			"fix what the remote names, then git push "+remote+" "+main)
 	}
@@ -246,16 +246,14 @@ func number(onMain []sio.Commit) int {
 // refusal gives the cause and the remedy of a push refused for open findings (F26): per severity the count and
 // where they are, then each remedy once.
 func refusal(found []checks.Finding) (cause, remedy string) {
-	var parts, remedies []string
+	var parts []string
+	var blocking []checks.Finding // the critical ones first: their remedies come first
 	for _, sev := range []string{"critical", "error"} {
 		var where []string
 		for _, f := range found {
-			if f.Severity != sev {
-				continue
-			}
-			where = append(where, f.Rule+" in "+at(f))
-			if !slices.Contains(remedies, f.Remedy) {
-				remedies = append(remedies, f.Remedy)
+			if f.Severity == sev {
+				where = append(where, f.Rule+" in "+at(f))
+				blocking = append(blocking, f)
 			}
 		}
 		if len(where) == 1 {
@@ -264,5 +262,16 @@ func refusal(found []checks.Finding) (cause, remedy string) {
 			parts = append(parts, fmt.Sprintf("%d %s findings (%s)", len(where), sev, strings.Join(where, ", ")))
 		}
 	}
-	return strings.Join(parts, ", "), strings.Join(remedies, "; ")
+	return strings.Join(parts, ", "), strings.Join(remedies(blocking), "; ")
+}
+
+// remedies gives the remedy of each finding, each once.
+func remedies(fs []checks.Finding) []string {
+	var out []string
+	for _, f := range fs {
+		if !slices.Contains(out, f.Remedy) {
+			out = append(out, f.Remedy)
+		}
+	}
+	return out
 }
