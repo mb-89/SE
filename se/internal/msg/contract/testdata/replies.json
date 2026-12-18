@@ -17,5 +17,6 @@
   "project/new / the folder is already a Git repository": "\t\tcause:       \"a Git repository exists here\"\n\t\texpectation: \"se new starts in a folder without Git\"\n\t\tremedy:      \"run se new in an empty folder\"\n\trefused: {\n\t}\n{\n}",
   "push/package / an open error finding": "\t\tallow:       false\n\t\tcause:       =~\"F99\"\n\t\texpectation: string\n\t\treason:      string\n\t\tremedy:      string\n\t\ttype:        \"verdict\"\n\t\tv:           1\n\tanswer: {\n\t}\n{\n}",
   "push/package / main moved": "\t\tallow:       true\n\t\tcause:       string\n\t\texpectation: string\n\t\treason:      string\n\t\tremedy:      string\n\t\ttype:        \"verdict\"\n\t\tv:           1\n\tanswer: {\n\t}\n{\n}",
+  "vc/read / a ref with no commit": "\t\tcause:       \"nowhere has no commit\"\n\t\texpectation: !=\"\"\n\t\tid:          \"vc.ref.unknown\"\n\t\tremedy:      !=\"\"\n\trefused: {\n\t}\n{\n}",
   "vc/write / the remote moved": "\t\t\tbranch: \"main\"\n\t\t\tnow:    \"7b3e90\"\n\t\t\tremote: \"origin\"\n\t\tcause:       \"the remote moved\"\n\t\tdetail: {\n\t\texpectation: \"main is at 3a9f01 on origin\"\n\t\tremedy:      \"fetch, merge, retest\"\n\t\t}\n\trefused: {\n\t}\n{\n}"
 }

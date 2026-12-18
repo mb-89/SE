@@ -25,6 +25,7 @@ type bus struct {
 	shell   sio.HubPort
 	m       *Module
 	vcCalls int
+	vcOps   []string // the op of each vc/read ask (VC1.5)
 }
 
 func newBus(t *testing.T, r *rig) *bus {
@@ -43,6 +44,10 @@ func newBus(t *testing.T, r *rig) *bus {
 	x.work, x.shell = x.port("work"), x.port("shell")
 	stop, err := x.port("vc").Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		x.vcCalls++
+		if r, ok := ask.(*msg.Request); ok {
+			op, _ := r.Args["op"].(string)
+			x.vcOps = append(x.vcOps, op)
+		}
 		data, err := msg.Encode(ask)
 		if err != nil {
 			return nil, err

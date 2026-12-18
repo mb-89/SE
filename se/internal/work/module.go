@@ -92,10 +92,10 @@ func (m *Module) Run() (stop func(), err error) {
 
 // moved says whether the head commit differs from the one of the last derivation.
 func (m *Module) moved() bool {
-	log, err := HubGit{m.Port}.Log("HEAD")
+	c, err := HubGit{m.Port}.Head("HEAD") // one commit, not the history (VC1.5)
 	head := ""
-	if err == nil && len(log) > 0 {
-		head = log[0].ID
+	if err == nil {
+		head = c.ID
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

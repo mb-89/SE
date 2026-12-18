@@ -72,8 +72,8 @@ func TestSameRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := replies(t, c)
-	if len(want) != 19 {
-		t.Fatalf("%d error cases in the golden file; want the 19 of the contracts", len(want))
+	if len(want) != 20 {
+		t.Fatalf("%d error cases in the golden file; want the 20 of the contracts", len(want))
 	}
 	for k, w := range want {
 		if got[k] != w {

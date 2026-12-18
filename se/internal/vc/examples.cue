@@ -7,6 +7,17 @@ package msg
 		outside: vcs: {remotes: {origin: "https://example.org/rig.git"}}
 		ask: {args: op: "remotes", actor: "agent", session: "s-41"}
 	}
+	examples: "the newest commit": {
+		outside: vcs: {head: "7b3e90", commits: 10000}
+		ask:    {args: {op: "head", ref: "main"}, actor: "agent", session: "s-41"}
+		answer: fields: head: {id: "7b3e90", date: #Text, author: #Text, message: #Text}
+	}
+	errors: "a ref with no commit": {
+		outside: vcs: {branches: ["main"]}
+		ask:            {args: {op: "head", ref: "nowhere"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "vc.ref.unknown", cause: "nowhere has no commit", expectation: #Text, remedy: #Text}
+	}
 }
 
 #requests: "vc/write": {

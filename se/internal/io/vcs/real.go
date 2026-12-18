@@ -190,6 +190,31 @@ func (r *Real) Log(ref string) ([]sio.Commit, error) {
 	return cs, nil
 }
 
+// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5).
+func (r *Real) Head(ref string) (sio.Commit, error) {
+	if ref == "" {
+		ref = "HEAD"
+	}
+	out, err := r.git("", "log", "-1", "--format=%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", ref, "--")
+	if err != nil {
+		if s := err.Error(); strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
+			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
+			return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		}
+		return sio.Commit{}, err
+	}
+	f := strings.Split(out, "\x1f")
+	if len(f) < 5 {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	date, err := time.Parse(time.RFC3339, f[1])
+	if err != nil {
+		return sio.Commit{}, err
+	}
+	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
+		Trailers: trailers(f[4])}, nil
+}
+
 // trailers reads "Key: value" lines, in their order.
 func trailers(s string) sio.Trailers {
 	var out sio.Trailers
