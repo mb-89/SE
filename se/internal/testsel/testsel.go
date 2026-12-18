@@ -343,7 +343,7 @@ func Tell(a cli.Answer, o Outcome) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
-		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), brief(ids)), "fix them, then se test")
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), "fix them, then se test")
 	}
 	return a
 }
@@ -393,8 +393,8 @@ func plural(n int, word string) string {
 	return word + "s"
 }
 
-// brief names the first three and counts the rest, for one line.
-func brief(ids []string) string {
+// Brief names the first three and counts the rest, for one line.
+func Brief(ids []string) string {
 	if len(ids) <= 3 {
 		return strings.Join(ids, ", ")
 	}

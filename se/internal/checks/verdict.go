@@ -4,13 +4,13 @@
 package checks
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -180,7 +180,7 @@ func keyOf(tree, target string, items []msg.Message, settings sio.Value) string 
 			levels = append(levels, fmt.Sprintf("s\x00%s\x00%v\x00", s.Key, s.Value))
 		}
 	}
-	sort.Strings(levels)
+	slices.Sort(levels)
 	for _, l := range levels {
 		h.Write([]byte(l))
 	}
@@ -243,11 +243,8 @@ func Judge(tree, target string, fs []msg.Finding) *msg.Verdict {
 		out.Reason = fmt.Sprintf("%s: %s for %s (%s)", tree, what, target, counts)
 		return out
 	}
-	sort.SliceStable(stop, func(i, j int) bool {
-		if rank(stop[i].Severity) != rank(stop[j].Severity) {
-			return rank(stop[i].Severity) < rank(stop[j].Severity)
-		}
-		return stop[i].ID < stop[j].ID
+	slices.SortStableFunc(stop, func(a, b msg.Finding) int {
+		return cmp.Or(rank(a.Severity)-rank(b.Severity), strings.Compare(a.ID, b.ID))
 	})
 	first := stop[0]
 	lower := fmt.Sprintf("se cfg set finding.%s warning --why <reason>", first.Rule)

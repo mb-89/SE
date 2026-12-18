@@ -48,7 +48,7 @@ func PushRelease(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	case err != nil:
 		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se push release again")
 	case len(dirty) > 0:
-		return cli.Refuse(fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), brief(dirty)),
+		return cli.Refuse(fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
 			"commit them and se push dev, or stash them, then se push release")
 	}
 	start, err := x.VCS.Branch()
@@ -416,7 +416,7 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 	case len(open) > 0:
 		a = cli.Refuse(findingsCause(open), strings.Join(remedies(open), "; ")+"; then se push release").Log(fmt.Sprintf("findings=%d", len(open)))
 	case len(ids) > 0:
-		a = cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, brief(ids)),
+		a = cli.Refuse(fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
 			"make them pass on a work branch, se push dev, then se push release")
 	default:
 		return cli.Result("")
