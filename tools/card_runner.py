@@ -254,7 +254,8 @@ def prompt_for(kind: Kind, issue: dict, repo: str, package: str, branch: str, ba
         "design": (
             "- Phase: design. Do step 1 of the brief only: write the design input, "
             f"`ch7/i2/packages/{package}.md`, commit it, and stop. Stop there also when your "
-            "\"For the person\" list is empty: this run never builds."),
+            "\"For the person\" list is empty: this run never builds. The runner keeps a finished design "
+            "input in the issue's body and pushes no branch, so name no branch in your report."),
         "build": (
             "- Phase: build. The design input in the card is blessed. Do steps 2 to 5 of the brief: red "
             "first, build, design output, merge the base branch and test again. Where the bless in the "
