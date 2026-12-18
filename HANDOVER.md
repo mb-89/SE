@@ -17,6 +17,8 @@ The text below this section is older. Where it differs, this section is right.
   main. The ruleset of main is off, by the person's choice.
 - **Start a session in the SE environment.** Its setup script fetches `tools/cloud-setup.sh` from main and installs SE
   from main. Cloud sessions cannot delete branches; the cleanup workflow does it.
+- **Releases.** A release is only a push to the release branch through `se push release`, which tags its tip.
+  No workflow or agent creates GitHub releases. The 139 releases of iteration 1 are to be deleted; their tags stay.
 - **The card runner** works cards marked `se:for-runner` on API credits (see the rules below and
   `tools/card-runner.md`).
 - **Half the code (RD1, mb-89/SE#2799) is parked until the end of the iteration.** Steps 1 to 19 are in main
