@@ -12,7 +12,6 @@ import (
 	"maps"
 	"math"
 	"path"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -393,16 +392,17 @@ func (e *env) perElement(l []any, name string, ns []*Node, at Pos) (any, error) 
 		}
 		acc = v
 	}
+	// The variables of an outer filter, map or reduce stay seen; its own are back when this one ends.
+	outer := e.vars
+	defer func() { e.vars = outer }()
+	e.vars = maps.Clone(outer)
+	if e.vars == nil {
+		e.vars = map[string]any{}
+	}
 	out := []any{}
 	for i, el := range l {
-		inner := *e
-		inner.vars = maps.Clone(e.vars)
-		if inner.vars == nil {
-			inner.vars = map[string]any{}
-		}
-		inner.vars["value"], inner.vars["index"], inner.vars["acc"] = el, float64(i), acc
-		v, err := inner.eval(ns[0])
-		e.stack = inner.stack[:len(e.stack)] // the same stack, which may have grown
+		e.vars["value"], e.vars["index"], e.vars["acc"] = el, float64(i), acc
+		v, err := e.eval(ns[0])
 		switch {
 		case err != nil:
 			return nil, err
@@ -548,60 +548,35 @@ func texts(a []any) []string {
 }
 
 // normal gives a value of a record as a Bases value: every number a float64, a time a text, a list []any. A value
-// that is a Bases value already, the common case, is not copied.
+// that is a Bases value already, the common case, is not copied; another one is read back from its JSON.
 func normal(v any) any {
-	switch v := v.(type) {
-	case nil, bool, float64, string, Link, fileAt, *regexp.Regexp:
+	if plain(v) {
 		return v
-	case int, int64, uint64, float32:
-		return reflect.ValueOf(v).Convert(reflect.TypeFor[float64]()).Float()
-	case json.Number:
-		f, _ := v.Float64()
-		return f
-	case time.Time:
-		return v.Format(time.RFC3339)
-	case []string:
-		out := make([]any, 0, len(v))
-		for _, s := range v {
-			out = append(out, s)
-		}
-		return out
-	case []any:
-		if !slices.ContainsFunc(v, changes) {
-			return v
-		}
-		out := make([]any, 0, len(v))
-		for _, x := range v {
-			out = append(out, normal(x))
-		}
-		return out
-	case map[string]any:
-		if !changes(v) {
-			return v
-		}
-		out := make(map[string]any, len(v))
-		for k, x := range v {
-			out[k] = normal(x)
-		}
-		return out
 	}
-	return fmt.Sprint(v)
+	if t, ok := v.(time.Time); ok {
+		return t.Format(time.RFC3339)
+	}
+	var out any
+	if b, err := json.Marshal(v); err != nil || json.Unmarshal(b, &out) != nil {
+		return fmt.Sprint(v)
+	}
+	return out
 }
 
-// changes tells whether normal changes a value.
-func changes(v any) bool {
+// plain tells whether a value is a Bases value already.
+func plain(v any) bool {
 	switch v := v.(type) {
 	case nil, bool, float64, string, Link, fileAt, *regexp.Regexp:
-		return false
+		return true
 	case []any:
-		return slices.ContainsFunc(v, changes)
+		return !slices.ContainsFunc(v, func(x any) bool { return !plain(x) })
 	case map[string]any:
 		for _, x := range v {
-			if changes(x) {
-				return true
+			if !plain(x) {
+				return false
 			}
 		}
-		return false
+		return true
 	}
-	return true
+	return false
 }

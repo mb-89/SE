@@ -68,21 +68,11 @@ func functions() map[key]function {
 		{"any", "toString"}: {0, 0, func(e *env, x any, a []any) (any, error) { return toString(x), nil }},
 
 		// Texts.
-		{"string", "contains"}: {1, 1, func(e *env, x any, a []any) (any, error) {
-			return strings.Contains(x.(string), toString(a[0])), nil
-		}},
-		{"string", "startsWith"}: {1, 1, func(e *env, x any, a []any) (any, error) {
-			return strings.HasPrefix(x.(string), toString(a[0])), nil
-		}},
-		{"string", "endsWith"}: {1, 1, func(e *env, x any, a []any) (any, error) {
-			return strings.HasSuffix(x.(string), toString(a[0])), nil
-		}},
-		{"string", "containsAll"}: {0, -1, func(e *env, x any, a []any) (any, error) {
-			return !slices.ContainsFunc(texts(a), func(w string) bool { return !strings.Contains(x.(string), w) }), nil
-		}},
-		{"string", "containsAny"}: {0, -1, func(e *env, x any, a []any) (any, error) {
-			return slices.ContainsFunc(texts(a), func(w string) bool { return strings.Contains(x.(string), w) }), nil
-		}},
+		{"string", "contains"}:    {1, 1, holds(true, textHas(strings.Contains))},
+		{"string", "startsWith"}:  {1, 1, holds(true, textHas(strings.HasPrefix))},
+		{"string", "endsWith"}:    {1, 1, holds(true, textHas(strings.HasSuffix))},
+		{"string", "containsAll"}: {0, -1, holds(true, textHas(strings.Contains))},
+		{"string", "containsAny"}: {0, -1, holds(false, textHas(strings.Contains))},
 		{"string", "lower"}: {0, 0, func(e *env, x any, a []any) (any, error) {
 			return strings.ToLower(x.(string)), nil // a text in lower case already is not copied
 		}},
@@ -145,13 +135,9 @@ func functions() map[key]function {
 		}},
 
 		// Lists; filter(), map() and reduce() run in call. An element is found with ==.
-		{"list", "contains"}: {1, 1, func(e *env, x any, a []any) (any, error) { return e.has(x, a[0]), nil }},
-		{"list", "containsAll"}: {0, -1, func(e *env, x any, a []any) (any, error) {
-			return !slices.ContainsFunc(a, func(w any) bool { return !e.has(x, w) }), nil
-		}},
-		{"list", "containsAny"}: {0, -1, func(e *env, x any, a []any) (any, error) {
-			return slices.ContainsFunc(a, func(w any) bool { return e.has(x, w) }), nil
-		}},
+		{"list", "contains"}:    {1, 1, holds(true, (*env).has)},
+		{"list", "containsAll"}: {0, -1, holds(true, (*env).has)},
+		{"list", "containsAny"}: {0, -1, holds(false, (*env).has)},
 		{"list", "flat"}: {0, 0, func(e *env, x any, a []any) (any, error) {
 			out := []any{}
 			for _, v := range x.([]any) {
@@ -261,6 +247,19 @@ func functions() map[key]function {
 		{"file", "asLink"}:         {0, 1, asLink},
 		{"another file", "asLink"}: {0, 1, asLink},
 	}
+}
+
+// holds runs has(x, w) for each arg w: true when all hold (all) or when one holds (not all).
+func holds(all bool, has func(e *env, x, w any) bool) func(e *env, x any, a []any) (any, error) {
+	return func(e *env, x any, a []any) (any, error) {
+		found := slices.ContainsFunc(a, func(w any) bool { return has(e, x, w) != all })
+		return found != all, nil
+	}
+}
+
+// textHas makes a test of two texts a test of a text receiver and a value.
+func textHas(test func(s, w string) bool) func(e *env, x, w any) bool {
+	return func(e *env, x, w any) bool { return test(x.(string), toString(w)) }
 }
 
 func asLink(e *env, x any, a []any) (any, error) {
