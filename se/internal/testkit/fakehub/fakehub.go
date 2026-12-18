@@ -69,11 +69,9 @@ func New(t kit.T, instance string) *Hub {
 	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
 	// suites, and no suite is copied.
 	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
-	contracts, err := hub.Embedded()
-	if err != nil {
-		t.Fatalf("fakehub: %v", err)
-	}
+	contracts := Contracts(t)
 	var b *hub.Bus
+	var err error
 	if off {
 		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	} else {

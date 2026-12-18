@@ -207,17 +207,9 @@ func inSomeFixture(t T, name, f string) bool {
 // gives the first refusal, or nil. It compiles the contracts once per call.
 func Check(t T, ms ...msg.Message) error {
 	t.Helper()
-	c, err := contract.New()
-	if err != nil {
-		t.Fatalf("kit: %v", err)
-		return err
-	}
+	check := Checker(t)
 	for _, m := range ms {
-		b, err := msg.Encode(m)
-		if err == nil {
-			err = c.Check(b)
-		}
-		if err != nil {
+		if err := check(m); err != nil {
 			return err
 		}
 	}

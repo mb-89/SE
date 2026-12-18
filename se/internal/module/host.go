@@ -325,8 +325,7 @@ func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 }
 
 func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
-	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(EventSubject(id), func(b []byte) []byte {
+	return p.serve(name, OpWatch, OpUnwatch, EventSubject, func(b []byte) []byte {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
@@ -335,19 +334,10 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := p.do(OpWatch, Op{Name: name, ID: id}); err != nil {
-		stopSub()
-		return nil, err
-	}
-	return func() { _, _ = p.do(OpUnwatch, Op{Name: name, ID: id}); stopSub() }, nil
 }
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
-	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(AskSubject(id), func(b []byte) []byte {
+	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, func(b []byte) []byte {
 		ask, err := msg.Decode(b)
 		if err != nil {
 			return mustJSON(ErrorReply(err))
@@ -362,14 +352,22 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 		}
 		return mustJSON(OpReply{Messages: raw})
 	})
+}
+
+// serve subscribes handle to the subject of a new id, then asks the hub for op on name with that id. Its stop asks
+// for undo and ends the subscription.
+func (p remotePort) serve(name, op, undo string, subject func(id string) string,
+	handle func([]byte) []byte) (func(), error) {
+	id := p.r.newID()
+	stopSub, err := p.r.l.Subscribe(subject(id), handle)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.do(OpAnswer, Op{Name: name, ID: id}); err != nil {
+	if _, err := p.do(op, Op{Name: name, ID: id}); err != nil {
 		stopSub()
 		return nil, err
 	}
-	return func() { _, _ = p.do(OpUnanswer, Op{Name: name, ID: id}); stopSub() }, nil
+	return func() { _, _ = p.do(undo, Op{Name: name, ID: id}); stopSub() }, nil
 }
 
 // valueOf gives the value of name in the reply r.
