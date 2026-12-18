@@ -261,7 +261,7 @@ func write(x sio.IO, paths []entry, t string) *refusal {
 	p, err := x.Files.Rel(abs)
 	switch {
 	case err == nil:
-		if e := pathEntry(paths, p); e != nil {
+		if e := named(paths, path.Clean(p)); e != nil {
 			return pathRefusal(*e, p)
 		}
 		return nil
@@ -429,7 +429,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			if p, ok := rd.rel(join(at, f)); ok && slices.ContainsFunc(rd.paths, func(e entry) bool {
 				return reaches(p, inside(e))
-			}) && rd.named(p) == nil {
+			}) && named(rd.paths, p) == nil {
 				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
 			}
 		}
@@ -617,19 +617,6 @@ func cd(dir string, args []string, home string) string {
 	return path.Join(dir, args[0])
 }
 
-// pathEntry gives the entry of the files list that names the path p of the repository: the file, or a path in the
-// folder (a match that ends in "/"); nil for none.
-func pathEntry(paths []entry, p string) *entry {
-	p = path.Clean(p)
-	for i, e := range paths {
-		m := path.Clean(e.Match)
-		if p == m || strings.HasSuffix(e.Match, "/") && strings.HasPrefix(p, m+"/") {
-			return &paths[i]
-		}
-	}
-	return nil
-}
-
 // pathRefusal refuses a write to the path p that the entry e names.
 func pathRefusal(e entry, p string) *refusal {
 	return &refusal{e.module, e.Match, "a write to " + p + ": " + e.Cause, e.Remedy}
@@ -653,15 +640,15 @@ func matches(p, q string) bool {
 	return ok && strings.ContainsAny(p, "*?[")
 }
 
-// named gives the entry of the files list that the path p of the repository, with its patterns, names; nil for
-// none.
-func (rd *reading) named(p string) *entry {
+// named gives the entry of the files list paths that the path p of the repository, with its patterns, names: the
+// file, or a path in the folder (a match that ends in "/"); nil for none.
+func named(paths []entry, p string) *entry {
 	parts := strings.Split(p, "/")
-	for i, e := range rd.paths {
+	for i, e := range paths {
 		m := path.Clean(e.Match)
 		k := len(strings.Split(m, "/"))
 		if matches(p, m) || strings.HasSuffix(e.Match, "/") && len(parts) >= k && matches(path.Join(parts[:k]...), m) {
-			return &rd.paths[i]
+			return &paths[i]
 		}
 	}
 	return nil
@@ -686,7 +673,7 @@ func reaches(p, q string) bool {
 func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 	for _, t := range written {
 		if p, ok := rd.rel(t); ok {
-			if e := rd.named(p); e != nil {
+			if e := named(rd.paths, p); e != nil {
 				return pathRefusal(*e, p)
 			}
 		}
