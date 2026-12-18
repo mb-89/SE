@@ -228,6 +228,10 @@ type Step struct {
 
 	DefHash string `json:"def_hash,omitzero"`
 
+	Repeatable bool `json:"repeatable,omitzero"`
+
+	RenamedFrom []string `json:"renamed_from,omitzero"`
+
 	Guidance []string `json:"guidance"`
 
 	Tools []string `json:"tools"`

@@ -82,7 +82,7 @@ func (x *bus) resolved() {
 	for _, s := range x.steps {
 		ms = append(ms, &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
 			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
-			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash})
+			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom})
 	}
 	if err := x.port("process").Write("steps/resolved", ms...); err != nil {
 		x.t.Fatal(err)

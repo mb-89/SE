@@ -12,6 +12,7 @@ import (
 // of the installed process has no checkpoint, so it is next. Two asks give the same text, and change nothing.
 func TestSeNext(t *testing.T) {
 	x, tree := world(t, true)
+	daemon(t, x)
 	snap := tree.Snapshot()
 	code, out, errs := run(x, "", "next")
 	if code != 0 || !strings.HasPrefix(out, "next: ") || !strings.Contains(out, "no checkpoint yet") {
@@ -29,6 +30,7 @@ func TestSeNext(t *testing.T) {
 // WQ1.2, contract case "/se:next in story 3": the agent's tool se_next reaches the Work module through se mcp.
 func TestNextTool(t *testing.T) {
 	x, _ := publishWorld(t, "")
+	daemon(t, x)
 	text, isErr := callTool(t, x, nil, "se_next", "{}")
 	if isErr || !strings.HasPrefix(text, "next: ") {
 		t.Fatalf("se_next: %q, error %v", text, isErr)

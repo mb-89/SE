@@ -299,7 +299,7 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	for _, u := range r.Uses() {
 		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
-			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash}
+			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom}
 		if u.Kind == "gate" {
 			s.State = "not ready"
 			if st, ok := gates[u.ID]; ok {
