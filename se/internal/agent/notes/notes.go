@@ -436,31 +436,36 @@ func (b *Binding) read(result string) {
 	if json.Unmarshal([]byte(result), &v) != nil {
 		return
 	}
-	var walk func(any)
-	walk = func(x any) {
-		switch t := x.(type) {
-		case []any:
+	eachObject(v, func(t map[string]any) bool {
+		id, _ := t["doc_id"].(string)
+		data, ok := t["data"].(map[string]any)
+		if id == "" || !ok {
+			return true
+		}
+		raw, _ := json.Marshal(data)
+		var d Doc
+		_ = json.Unmarshal(raw, &d)
+		d.ID = id
+		ver, _ := t["version"].(float64)
+		b.mirror[id] = &entry{doc: d, version: int(ver)}
+		return false
+	})
+}
+
+// eachObject calls f on each JSON object in x, depth first; when f gives true, it goes on into the object's members.
+func eachObject(x any, f func(map[string]any) bool) {
+	switch t := x.(type) {
+	case []any:
+		for _, y := range t {
+			eachObject(y, f)
+		}
+	case map[string]any:
+		if f(t) {
 			for _, y := range t {
-				walk(y)
+				eachObject(y, f)
 			}
-		case map[string]any:
-			id, _ := t["doc_id"].(string)
-			data, ok := t["data"].(map[string]any)
-			if id == "" || !ok {
-				for _, y := range t {
-					walk(y)
-				}
-				return
-			}
-			raw, _ := json.Marshal(data)
-			var d Doc
-			_ = json.Unmarshal(raw, &d)
-			d.ID = id
-			ver, _ := t["version"].(float64)
-			b.mirror[id] = &entry{doc: d, version: int(ver)}
 		}
 	}
-	walk(v)
 }
 
 // found takes the link of the one artifact titled "SE notes" from an Artifact list result (A8, A9).
@@ -473,24 +478,13 @@ func (b *Binding) found(s *session, result string) {
 	}
 	var v any
 	if json.Unmarshal([]byte(result), &v) == nil {
-		var walk func(any)
-		walk = func(x any) {
-			switch t := x.(type) {
-			case []any:
-				for _, y := range t {
-					walk(y)
-				}
-			case map[string]any:
-				if t["title"] == Title {
-					u, _ := t["url"].(string)
-					add(u)
-				}
-				for _, y := range t {
-					walk(y)
-				}
+		eachObject(v, func(t map[string]any) bool {
+			if t["title"] == Title {
+				u, _ := t["url"].(string)
+				add(u)
 			}
-		}
-		walk(v)
+			return true
+		})
 	} else {
 		for _, line := range strings.Split(result, "\n") {
 			if titleRe.MatchString(line) {

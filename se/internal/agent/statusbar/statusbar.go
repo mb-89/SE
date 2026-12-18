@@ -118,12 +118,10 @@ func (n Notes) apply(f *Feed) {
 	}
 }
 
-// Refresh reads work/state and install/record on h and writes the feed to fs, with now as its beat. With no hub, or a value it cannot
-// read, the feed still holds SE's version, so the band shows from the session start; the error says what failed.
-func Refresh(h sio.Hub, fs Files, now time.Time) error { return RefreshNotes(h, fs, now, Notes{}) }
-
-// RefreshNotes is Refresh with the notes n on the band (AB5.7).
-func RefreshNotes(h sio.Hub, fs Files, now time.Time, n Notes) error {
+// Refresh reads work/state and install/record on h and writes the feed to fs, with now as its beat and the notes n
+// on the band (AB5.7). With no hub, or a value it cannot read, the feed still holds SE's version, so the band shows
+// from the session start; the error says what failed.
+func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	var state, record sio.Value
 	var errs []error
 	if h == nil {
@@ -163,7 +161,7 @@ func (w *Writer) Refresh(h sio.Hub) error {
 	if w.Notes != nil {
 		n = w.Notes()
 	}
-	return RefreshNotes(h, w.Files, w.Clock.Now(), n)
+	return Refresh(h, w.Files, w.Clock.Now(), n)
 }
 
 // count gives a count of work/state as a number; "?" or anything else is not known.

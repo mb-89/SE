@@ -37,17 +37,7 @@ func (e entry) impact() int { n, _ := strconv.Atoi(e[4]); return n }
 
 // prefix gives the id prefix of a type of entry; "" for no such type.
 func prefix(kind string) string {
-	switch kind {
-	case "risk":
-		return "R"
-	case "assumption":
-		return "A"
-	case "issue":
-		return "I"
-	case "dependency":
-		return "D"
-	}
-	return ""
+	return map[string]string{"risk": "R", "assumption": "A", "issue": "I", "dependency": "D"}[kind]
 }
 
 // Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
@@ -272,6 +262,17 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	return rows, closed, nil
 }
 
+// loadRaid reads the register from f; no register: no rows.
+func loadRaid(f sio.Files) ([]entry, map[string]bool, error) {
+	b, err := f.Read(raidPath)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	return readRaid(b)
+}
+
 // cellsOf gives the cells of a Markdown table row, or none for another line. "\|" is a "|" in a cell.
 func cellsOf(l string) []string {
 	l = strings.TrimSpace(l)
@@ -298,14 +299,7 @@ func cellsOf(l string) []string {
 // HighRisks gives the open high risks of the RAID register (C09) for the release report (E8): each risk with
 // impact 4 or more that is not closed, as "R3 <entry> (P2 I4; tripwire: <sign>)". No register: none.
 func HighRisks(f sio.Files) ([]string, error) {
-	b, err := f.Read(raidPath)
-	switch {
-	case errors.Is(err, sio.ErrNotFound):
-		return nil, nil
-	case err != nil:
-		return nil, err
-	}
-	rows, closed, err := readRaid(b)
+	rows, closed, err := loadRaid(f)
 	if err != nil {
 		return nil, err
 	}
@@ -321,13 +315,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 // cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
 // came true, "RAID came true: R1" (F22). A check that cannot run is an error that names the entry.
 func cameTrue(x sio.IO) ([]string, error) {
-	b, err := x.Files.Read(raidPath)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	rows, closed, err := readRaid(b)
+	rows, closed, err := loadRaid(x.Files)
 	var out []string
 	for _, r := range rows {
 		if r[8] == "" || closed[r[0]] {

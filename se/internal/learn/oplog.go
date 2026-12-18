@@ -65,18 +65,25 @@ const (
 
 // unwritten gives the cause of each open se-003 finding (E6, C05): the log has lines that were not written.
 func unwritten(x sio.IO) []string {
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+unwrittenRule+`"}`))
-	if err != nil {
+	var fs []struct{ Cause string }
+	if callInto(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
 		return nil
 	}
-	b, _ := json.Marshal(r)
-	var fs []struct{ Cause string }
-	_ = json.Unmarshal(b, &fs)
 	var out []string
 	for _, f := range fs {
 		out = append(out, f.Cause)
 	}
 	return out
+}
+
+// callInto makes the call name with args and reads its result into out, through JSON.
+func callInto(x sio.IO, name, args string, out any) error {
+	r, err := api.Call(x, name, json.RawMessage(args))
+	if err != nil {
+		return err
+	}
+	b, _ := json.Marshal(r)
+	return json.Unmarshal(b, out)
 }
 
 // logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused
@@ -90,12 +97,20 @@ func logLines(x sio.IO) ([]string, error) {
 		return nil, err
 	}
 	ls := strings.Split(string(b), "\n")
-	if f, ok := strings.CutPrefix(ls[0], formatLine); ok {
-		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
-			return nil, fmt.Errorf("%s: %w", opLogPath, err)
-		}
+	if err := checkFormat(ls[0]); err != nil {
+		return nil, err
 	}
 	return ls, nil
+}
+
+// checkFormat checks the first line of the log: a format line of a newer major format is refused (C41 use 2).
+func checkFormat(first string) error {
+	if f, ok := strings.CutPrefix(first, formatLine); ok {
+		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
+			return fmt.Errorf("%s: %w", opLogPath, err)
+		}
+	}
+	return nil
 }
 
 // last gives the sha256 of the last write of p that the log names, or "", and whether a gap line follows it.
@@ -117,13 +132,11 @@ func last(x sio.IO, p string) (hash string, gap bool, err error) {
 // (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
 func write(x sio.IO, add ...[]string) error {
 	first, err := x.Files.Head(opLogPath, formatLine+opLogFormat, owner)
+	if err == nil {
+		err = checkFormat(first)
+	}
 	if err != nil {
 		return err
-	}
-	if f, ok := strings.CutPrefix(first, formatLine); ok {
-		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
-			return fmt.Errorf("%s: %w", opLogPath, err)
-		}
 	}
 	for _, fields := range add {
 		for i, f := range fields {
