@@ -478,7 +478,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (41)
+// Requests (42)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -565,6 +565,14 @@ package msg
 	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
 	assume: args: close({path: #DocPath, out?: =~"\\.(html|md)$", adapter?: "html" | "markdown"})
 	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.(html|md)$"} // lines: the coverage report (SET1.2)
+}
+
+#requests: "ids/take": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
+	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
+	guarantee: #Answer & {lines: [_, ...]}
 }
 
 #requests: "project/new": {

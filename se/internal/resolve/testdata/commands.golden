@@ -16,6 +16,7 @@ settings|cfg get|show settings with their value and source|session=prints the se
 settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=changes a chat setting for the agent; a project setting or a guard is refused
 shell|tool call-listener start|let the agent follow a video call|shell=sets up the recording device for the call
 shell|tool call-listener stop|stop following the call|shell=restores the audio settings
+vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
 work|next|propose the next step toward the goal, with its reason|session=proposes the step; a yes starts it;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role
 work|plan publish|keep the package issues of the forge in step with the blessed plan|tool=publishes the plan to the package issues, or counts what it would write
 work|push|push the agent's work onto the default branch, once the checks pass|tool=merges, asks the checks and pushes the agent's work

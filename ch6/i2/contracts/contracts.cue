@@ -716,7 +716,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (41)
+// Requests (42)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -1005,6 +1005,26 @@ package msg
 		outside: "se-documents": {"docs/transport.md": "the transport matrix"}
 		ask: {args: path: "docs/transport.md", actor: "person", proof: "typed command"}
 		answer: {text: "rendered docs/transport.md to docs/transport.html", link: "docs/transport.html"}
+	}
+}
+
+#requests: "ids/take": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
+	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
+	guarantee: #Answer & {lines: [_, ...]}
+	commands: ["id"]
+	examples: "two requirement IDs": {
+		outside: vcs: {ids: ["REQ-7K3MQ"]}
+		ask:    {args: {prefix: "REQ", n: 2}, actor: "agent", session: "s-41"}
+		answer: lines: [=~"^REQ-[0-9A-Z]{5}$", =~"^REQ-[0-9A-Z]{5}$"]
+	}
+	errors: "an unknown prefix with no description": {
+		outside: vcs: {ids: []}
+		ask:            {args: {prefix: "XYZ"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "the prefix XYZ is not known", expectation: #Text, remedy: #Text}
 	}
 }
 

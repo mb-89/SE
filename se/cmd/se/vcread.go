@@ -3,6 +3,7 @@ package main
 import (
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -10,17 +11,20 @@ import (
 )
 
 // vcPart is the part of the daemon that answers vc/read in each workspace it opens, over the workspace's Git
-// (PS1.5): the Work module reads the history through it, with no command line in between. MOD1.12 moves it into the
-// vc module program.
-func vcPart() hub.Part {
+// (PS1.5): the Work module reads the history through it, with no command line in between. It also answers ids/take
+// (VC2.6), with one set of given IDs for the daemon, so two takers never get one ID. MOD1.12 moves it into the vc
+// module program.
+func vcPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(top, hb) })
+		ids := vc.NewIDs()
+		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(env, top, hb, ids) })
 		return func() {}, nil
 	}
 }
 
-// startVCRead answers vc/read on h over the Git of the workspace at top, and gives the stop.
-func startVCRead(top string, h sio.Hub) func() {
+// startVCRead answers vc/read and ids/take on h over the Git and the files of the workspace at top, and gives the
+// stop.
+func startVCRead(env map[string]string, top string, h sio.Hub, ids *vc.IDs) func() {
 	p, err := h.Port(vc.ModuleName)
 	if err != nil {
 		return func() {}
@@ -41,5 +45,13 @@ func startVCRead(top string, h sio.Hub) func() {
 		_ = g.Close()
 		return func() {}
 	}
-	return func() { stop(); _ = g.Close() }
+	fs := disk(env, top)
+	w := vc.Workspace{Files: fs, VCS: g, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	if err != nil {
+		stop()
+		_ = g.Close()
+		return func() {}
+	}
+	return func() { stopTake(); stop(); _ = g.Close() }
 }

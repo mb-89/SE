@@ -84,6 +84,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "ids/take": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "install/record": {
     "Kind": "value",
     "Type": "item",

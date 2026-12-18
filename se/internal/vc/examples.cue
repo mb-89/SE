@@ -55,3 +55,18 @@ package msg
 		reply: refused: {cause: "acme/app#12 changed since it was read", expectation: "a write replaces the body that was last read", remedy: "read the issue again, merge, write", detail: {number: 12}}
 	}
 }
+
+#requests: "ids/take": {
+	commands: ["id"]
+	examples: "two requirement IDs": {
+		outside: vcs: {ids: ["REQ-7K3MQ"]}
+		ask:    {args: {prefix: "REQ", n: 2}, actor: "agent", session: "s-41"}
+		answer: lines: [=~"^REQ-[0-9A-Z]{5}$", =~"^REQ-[0-9A-Z]{5}$"]
+	}
+	errors: "an unknown prefix with no description": {
+		outside: vcs: {ids: []}
+		ask:            {args: {prefix: "XYZ"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "the prefix XYZ is not known", expectation: #Text, remedy: #Text}
+	}
+}

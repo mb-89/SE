@@ -126,6 +126,12 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
+	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stopTake)
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {

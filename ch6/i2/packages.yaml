@@ -340,6 +340,7 @@ groups:
       VC2.3: {title: Push at every gate, kind: feature, serves: [F4.b], in: [VC2.1, VC1.2], estimate_min: 40, do: "Push the state at every gate.", out: gate push, where: [se/internal/vc/gatepush.go], test: "a new machine gets the state of the last gate", trivial: true}
       VC2.4: {title: Decision and change request records, kind: feature, serves: [F8.d, F37.a, F37.g], in: [VC1.1, IT1.3], estimate_min: 60, do: "Record decisions and change requests as files at once.", out: records, where: [se/internal/vc/records.go], test: "a decision keeps options and reason; a dropped idea's request is closed, not deleted"}
       VC2.5: {title: Unique IDs, kind: feature, serves: [F8.d, F37.a, DEC-U85], in: [VC2.4], estimate_min: 120, do: "Give out unique IDs for a known prefix, atomic and offline; records take their IDs from it.", out: id service, where: [se/internal/vc/ids.go], test: "two takers at once never get the same ID; it works with no hub and no network; an unknown prefix is refused unless it comes with a description; records no longer claim numbers"}
+      VC2.6: {title: Agents take an ID, kind: feature, serves: [F8.d, F37.a, DEC-U85, DEC-U88], in: [VC2.5], estimate_min: 120, do: "Give agents and people new IDs through se id and the request ids/take; find an ID made by hand.", out: id command and request, where: [se/internal/vc/ids.go, se/cmd/se/], test: "se id REQ gives a new ID; a hand-made ID gives ids-002", names: [ids/take]}
 
   VC3:
     title: The host port

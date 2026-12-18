@@ -65,3 +65,55 @@ risks and notes call `Take`. A new check rule finds an item ID that `Take` did n
 - P1: `ids/take`, a contract change. → mb-89/SE#2725
 - P2: the local ledger and the rule `ids.not-taken`. → mb-89/SE#2725
 - Builds on VC2.5's branch until it is on night. → mb-89/SE#2669
+
+## Red
+
+- T1 and T2 before the build: `se id` is no command, and `se_id` is no tool.
+- T3: there is no rule `ids-002`. T4: `Taken` does not exist. T5: with the hub off, no part answers `ids/take`.
+
+## Design output
+
+### For the person
+
+1. `se id REQ` prints a new ID such as `REQ-AA606`; `se id RSK 3` gives three; a new prefix needs `--for "<what it
+   names>"`. The agent's tool `se_id` gives the same. Live, a real `claude -p` took `RSK-X2GX2` through it.
+2. Each ID that SE gives goes into `.se/ids.local` (machine-local). A changed item whose ID is not there shows the
+   warning `ids-002`: "REQ-ABCDE was not taken from the ID service on this machine".
+3. Contract change (P1, authorized): the request `ids/take` {prefix, n, for}.
+
+### What was built
+
+- `se/internal/vc/ids.go`: `Take` writes each ID to the ledger `.se/ids.local`, which vc owns as a local file; `Taken`
+  reads it; `TakeAsk` answers `ids/take`; `ItemID` and `TakenPrefix` serve the rule.
+- `se/internal/vc/module.yaml`: the command `id`, the port `take`, the owned ledger. The agent and the command line
+  call `ids/take`.
+- `se/cmd/se/vcread.go`: the vc part answers `ids/take` with one set of given IDs per daemon; with the hub off, `se`
+  runs it itself.
+- `se/internal/checks`: the rule `ids-002` (warning), on the tree index (read once per run).
+- The contract in both copies, its example and error case; the chapter 6 cut has VC2.6 owning `ids/take`; the
+  generated lists and goldens are written again.
+- Tests: T1, T2 in `se/internal/app/id_test.go`; T3 in `se/internal/checks/ids_test.go`; T4 in
+  `se/internal/vc/ids_test.go`; T5 in `se/cmd/se/id_test.go`.
+
+### Differences from the design input
+
+- I1: the argument for a new prefix is `for`, as the command's flag, not `description`.
+- I3: the command is in the vc manifest, the module that answers it, not in the process manifest.
+- I4: notes keep their own IDs (`n-` and a hash of the text), which find a note written twice; they take no ID.
+  Records take their IDs since VC2.5. Requirements and risks have no writer in SE yet: an agent takes their IDs with
+  `se id`.
+- I5: the rule checks only files changed since `HEAD`. A committed file was checked when it changed, and another
+  machine's IDs are in that machine's ledger. So the ledger needs no start time.
+
+### Findings
+
+- Requirements and risks have no writer in SE that could take an ID itself. → no issue: the item templates of
+  SET1.4 (#2765) bring them
+
+### Decided without a person
+
+- The four differences above.
+
+### Time
+
+estimate_min: 120 (my guess at design time). I did not measure the time.

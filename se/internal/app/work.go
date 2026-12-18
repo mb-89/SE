@@ -172,3 +172,12 @@ func documentRequests(x sio.IO) []string {
 	}
 	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName}
 }
+
+// idRequests gives ids/take (VC2.6) when there is a hub: the daemon's vc part answers it, and with the hub off this
+// process runs that part itself.
+func idRequests(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	return []string{"ids/take"}
+}
