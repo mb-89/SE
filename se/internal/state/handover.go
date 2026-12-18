@@ -41,7 +41,7 @@ func Handover(x sio.IO) cli.Answer {
 		return cli.Fail("cannot write "+handoverPath+" ("+err.Error()+")", "check the folder docs/, then se state")
 	}
 	a := cli.Result("handover written: " + handoverPath).Report(st.Found...)
-	if cause, fix, ok := onDefault(x.VCS); ok {
+	if cause, fix, ok := OnDefault(x.VCS); ok {
 		return a.Warn("handover not committed: "+cause, fix+", then commit "+handoverPath+" with a checkpoint")
 	}
 	changed, err := x.VCS.Changed("HEAD")

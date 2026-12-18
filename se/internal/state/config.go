@@ -109,14 +109,15 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	case !project && chatPath(chat) == "":
 		return cli.Refuse("no chat to set it for", "/se-config set "+key+" "+text+" --project --reason \"why\"")
 	}
+	scope, p, done := "chat", chatPath(chat), "set for this chat"
+	write, trailers := schema.set, sio.Trailers(nil)
 	if project {
-		if cause, fix, ok := onDefault(x.VCS); ok {
+		if cause, fix, ok := OnDefault(x.VCS); ok {
 			return cli.Refuse(cause, fix+", then type the command again")
 		}
-	}
-	scope, p, done := "chat", chatPath(chat), "set for this chat"
-	if project {
 		scope, p, done = "project", projectFile, "set for the project; committed"
+		write = schema.setProject
+		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
 	}
 	l, refused := layerFor(x, schema, scope, chat)
 	if refused != nil {
@@ -125,15 +126,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if old, ok := keysOf(l.data)[key]; ok && old == text {
 		return cli.Result("already set; nothing changed")
 	}
-	data := schema.set(l.data, key, text)
-	if project {
-		data = schema.setProject(l.data, key, text)
-	}
-	var trailers sio.Trailers
-	if project {
-		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
-	}
-	return store(x, p, data, trailers, "settings: "+key+" = "+text, source, op, done, nil)
+	return store(x, p, write(l.data, key, text), trailers, "settings: "+key+" = "+text, source, op, done)
 }
 
 // reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
@@ -159,7 +152,7 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	if _, ok := keysOf(l.data)[key]; !ok {
 		return cli.Result(key + " is not set for this chat; nothing changed")
 	}
-	return store(x, p, schema.unset(l.data, key), nil, "", source, op, "reset for this chat", nil)
+	return store(x, p, schema.unset(l.data, key), nil, "", source, op, "reset for this chat")
 }
 
 // layerFor reads the layer of the scope for a change (the chat layer: of the chat). A layer SE cannot read gives
@@ -187,7 +180,7 @@ func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) 
 }
 
 // store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
-func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string, warn []cli.Note) cli.Answer {
+func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string) cli.Answer {
 	if err := x.Files.Write(p, data, owner); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
@@ -208,9 +201,6 @@ func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, sour
 		a = cli.Result(done).Warn("not logged ("+err.Error()+")", "se state")
 	}
 	a.Logged = true
-	for _, n := range warn {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
 	return a.Report(found...)
 }
 
@@ -246,8 +236,7 @@ func show(x sio.IO, schema Schema, chat string) cli.Answer {
 	in := Read(x, schema, chat)
 	err := in.err
 	var nw Newer
-	switch {
-	case errors.As(err, &nw):
+	if errors.As(err, &nw) {
 		return cli.Refuse(nw.Refusal())
 	}
 	var lines []string

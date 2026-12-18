@@ -97,8 +97,8 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 // add writes a new change request, state open, with the next free number (C34 use 4). It commits nothing: the
 // open step stays open.
 func add(x sio.IO, model []Step, idea, enters string) cli.Answer {
-	if !slices.ContainsFunc(model, func(s Step) bool { return s.ID == enters }) {
-		return cli.Refuse("no step "+enters+" in the process model", "use "+strings.Join(cli.Closest(enters, ids(model)), " or "))
+	if _, ok := findStep(model, enters); !ok {
+		return noStep(model, enters)
 	}
 	names, err := x.Files.List(changesDir)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
