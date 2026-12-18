@@ -59,11 +59,76 @@ In `tools/cockpit/test/run.cjs`, on the fake GitHub API (which gains the variabl
 - T75 `per repository`: two repositories, two fields, two variables.
 - T76 `no browser storage`: after a save, `localStorage` holds no worker key.
 
+## Changes at bless
+
+None. The integrator blessed the design input as it stands (DEC-U76); P1 stays the person's step.
+
+## Red
+
+Run on the fake API before the build (`node tools/cockpit/test/run.cjs CP1.10`):
+
+- T72: `page.inputValue: Timeout 30000ms exceeded.` (no field per repository)
+- T73: `assert: the page reads the variable at start`
+- T74: `page.fill: Timeout 30000ms exceeded.` (no field per repository)
+- T75: `page.inputValue: Timeout 30000ms exceeded.` (no field per repository)
+- T76: `page.inputValue: Timeout 30000ms exceeded.` (no field per repository)
+
 ## Open
 
 - P1: the token permission "Variables: read and write". → mb-89/SE#2764
 - The integrator's and the dispatcher's rule "fewer than the limit in se:build" reads the variable from now on.
   → no issue: L5 puts it in the agent block, which every agent reads
+
+## Design output
+
+### For the person
+
+1. **Outcome not reached on the live path:** not checked, because this run has no GitHub access. On the fake
+   GitHub API it is reached (T72). On real GitHub, the token also needs "Variables: read and write" (P1).
+   → mb-89/SE#2764
+2. **Built as blessed:** the settings show one worker field per repository. A save writes the repository variable
+   `SE_MAX_WORKERS`. Not set shows 4 and writes nothing.
+3. **Agents:** the agent block in the page tells them to read the limit with one `gh api` call.
+4. **Refused write:** the old value stays, the settings stay open, and a line names the repository and the remedy.
+5. **Gone:** the worker field in browser storage. An old key in a browser is left as it is (DEC-U66).
+
+### What was built
+
+- `tools/cockpit/cockpit.html`: `readLimit`, `writeLimit`, `drawLimits`, `saveLimits`. The read runs with the
+  calibration read, at a full read and at a cache start, with its ETag. The help, chapter 1, names the permission
+  "Variables". The agent block, "Workers", has the L5 text. Page version 1.8, so open cockpits show the star.
+- `tools/cockpit/test/fake-github.cjs`: the variables routes (`GET`, `PATCH`, `POST`), and a read-only set for 403.
+- `tools/cockpit/test/run.cjs`: T72 to T76. T30 and T43 lost their steps on the old field; T72 to T76 replace them.
+- `tools/cockpit/README.md`: a section "Worker limit"; the test range is T1 to T11 and T13 to T76.
+
+### Differences from the design input
+
+- A refused write shows the remedy on a 404 too, not only on a 403. GitHub answers 404 to some tokens that lack a
+  permission. A refused read shows the cause next to the field.
+- A save writes only the repositories whose number changed (T75).
+
+### Tests
+
+`node tools/cockpit/test/run.cjs`: 74 passed, 0 failed (T12 is the real-GitHub probe, not in the suite). In `se/`:
+`gofmt -l` lists nothing and `go vet ./...` passes. `se test --all` selected no test for these files; the Go suite
+was not run, because no Go file changed.
+
+### Findings
+
+- The value of the variable is text. A value that is not a whole number of at least 1 shows as 4 in the page, but
+  an agent reads the text as it is. → no issue: only the cockpit writes it, and it writes whole numbers only.
+- The runner has no Playwright, so the cockpit suite cannot run there as it is. This run installed it outside the
+  checkout. → new card: Card runner: Playwright for the cockpit tests
+- `se test --all` selects no test for a change in `tools/cockpit/`. → new card: se test: run the cockpit suite for
+  changes in tools/cockpit
+- The integrator's and the dispatcher's rule reads the variable from now on. → no issue: L5 puts it in the agent
+  block, which every agent reads
+
+### Time
+
+- **Work:** 35 min: tests, page, fake API, README, this file.
+- **Overhead:** 15 min: reading in, installing Playwright and its browser, the Go checks, the report.
+- **Lost:** 3 min: two commands the SE hook refused (inline `node -e`, `go test` by hand).
 
 
 ---
