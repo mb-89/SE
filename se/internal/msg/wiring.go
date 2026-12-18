@@ -328,15 +328,6 @@ func ParsePort(spec string, relies []string) (Port, string) {
 	return p, ""
 }
 
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func refs(rs []PortRef) string {
 	s := make([]string, len(rs))
 	for i, r := range rs {

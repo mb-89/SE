@@ -121,16 +121,6 @@ func (b *Benchmark) Serve() (stop func(), err error) {
 	return func() { s1(); s2() }, nil
 }
 
-// Advice writes the advice at each write of release/status until stop. A failed advice goes to the log.
-func (b *Benchmark) Advice() (stop func(), err error) {
-	return b.port.Watch(ReleaseName, func(sio.Value) {
-		if err := b.Advise(); err != nil {
-			_, _ = b.port.Call("log/append", &msg.Log{Type: "log", V: msg.Version("log"),
-				Session: Instance, Kind: "finding", Text: "benchmark/advice: " + err.Error()})
-		}
-	})
-}
-
 // checked checks that ask is a request of kind whose args are only the names in allowed.
 func checked(ask msg.Message, kind string, allowed ...string) (*msg.Request, error) {
 	r, ok := ask.(*msg.Request)

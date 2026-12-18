@@ -105,15 +105,3 @@ func BuiltinTable() Table {
 	t, _ := Owns(ms)
 	return t
 }
-
-// Owner gives the module that owns p in the table owners: the longest path that is p or a folder above it.
-func Owner(owners map[string]string, p string) string {
-	best, owner := "", ""
-	for k, o := range owners {
-		ok := p == k || len(k) > 0 && k[len(k)-1] == '/' && len(p) > len(k) && p[:len(k)] == k
-		if ok && len(k) > len(best) {
-			best, owner = k, o
-		}
-	}
-	return owner
-}

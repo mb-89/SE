@@ -663,15 +663,6 @@ func (s *setup) removeAll() cli.Answer {
 	return a
 }
 
-// File gives a file of the installed SE, the path relative to the installation (C01: an element reads its own
-// files from the installed path); with no SE installed (a work tree, a test), the file of this build's release.
-func File(x sio.IO, p string) ([]byte, error) {
-	if Installed(x) == "" {
-		return release.ReadFile("release/" + p)
-	}
-	return x.Files.Read(x.Install + "/" + p)
-}
-
 // Upgrades gives the pending upgrades of the installation ("se 7.2.0 -> 7.3.0"), as RUNME setup list names them
 // (C21 use 9: the session start shows them). None with no installation or no release source.
 func Upgrades(x sio.IO) []string {
@@ -700,12 +691,6 @@ func upgrades(x sio.IO, l lock) []string {
 		}
 	}
 	return ups
-}
-
-// Installed gives the SE release that is installed, or "" for none (C01).
-func Installed(x sio.IO) string {
-	l, _ := readLock(x)
-	return l.SE
 }
 
 // Verify gives what of the installation is not in force (C01 installed.verify, C25 use 3): the installed files
