@@ -13,8 +13,6 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
-	"se/internal/state"
-	"se/internal/vc"
 	"se/internal/work"
 )
 
@@ -90,9 +88,9 @@ func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err err
 	return append([]string{"plan/publish"}, n...), func() { stopNext(); s() }, nil
 }
 
-// serveNext runs the Work module on the hub of x (WQ1.2): its writer of work/state and its answer to next/get. Until
-// the elements run in the hub, it also hosts what the module reads: vc/read over the Git door, and steps/resolved
-// from the project's process model. It gives the requests it answers and the stop. With no hub, it answers none.
+// serveNext runs the Work module on the hub of x (WQ1.2): its writer of work/state and its answer to next/get. What
+// the module reads, vc/read and steps/resolved, the daemon's parts give (PS1.5). It gives the requests it answers and
+// the stop. With no hub, it answers none.
 func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.VCS == nil {
 		return nil, func() {}, nil
@@ -104,28 +102,7 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 		}
 	}
 	fail := func(err error) ([]string, func(), error) { stop(); return nil, nil, err }
-	vcPort, err := x.Hub.Port("vc")
-	if err != nil {
-		return fail(err)
-	}
-	s, err := vcPort.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
-		data, err := msg.Encode(ask)
-		if err != nil {
-			return nil, err
-		}
-		m, err := vc.Serve(x.VCS, data)
-		if err != nil {
-			return nil, err
-		}
-		return []msg.Message{m}, nil
-	})
-	if err != nil {
-		return fail(err)
-	}
-	stops = append(stops, s)
-	if err := writeSteps(x); err != nil {
-		return fail(err)
-	}
+	var s func()
 	if err := writeSettings(x); err != nil {
 		return fail(err)
 	}
@@ -146,30 +123,6 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	}
 	stops = append(stops, s)
 	return []string{work.NextName}, stop, nil
-}
-
-// writeSteps writes steps/resolved from the project's process model, as the Process element will (PS1.1): the
-// static definition of each step. A model SE cannot read writes nothing: next/get then names steps/resolved.
-func writeSteps(x sio.IO) error {
-	model, err := state.Model(x.Files)
-	if err != nil {
-		return nil
-	}
-	ms := []msg.Message{}
-	for _, s := range model {
-		m := &msg.Step{Type: "step", V: msg.Version("step"), ID: s.ID, Kind: "step",
-			Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{}, Templates: map[string]string{},
-			Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash}
-		if s.Gate {
-			m.Kind, m.State = "gate", "not ready"
-		}
-		ms = append(ms, m)
-	}
-	p, err := x.Hub.Port("process")
-	if err != nil {
-		return err
-	}
-	return p.Write("steps/resolved", ms...)
 }
 
 // writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will
@@ -218,4 +171,13 @@ func documentRequests(x sio.IO) []string {
 		return nil
 	}
 	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName}
+}
+
+// idRequests gives ids/take (VC2.6) when there is a hub: the daemon's vc part answers it, and with the hub off this
+// process runs that part itself.
+func idRequests(x sio.IO) []string {
+	if x.Hub == nil {
+		return nil
+	}
+	return []string{"ids/take"}
 }

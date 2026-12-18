@@ -70,6 +70,7 @@ func expectations() map[string]string {
 		"se-008":  "SE's own machinery (its hooks and installed files) is in force",
 		"se-009":  "the suite of the OS door passes on this machine",
 		"ids-001": "each ID names one item of the project",
+		"ids-002": "each item ID was taken from the ID service (se id)",
 	}
 }
 

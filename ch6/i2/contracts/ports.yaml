@@ -67,6 +67,7 @@ agent:
     doc-patch: call request answer
     doc-get: call request answer
     doc-render: call request answer
+    id: call request answer
     log: call log answer
 
 pages:
@@ -132,6 +133,7 @@ shell:
     doc-patch: call request answer
     doc-get: call request answer
     doc-render: call request answer
+    id: call request answer
     guard: call action verdict
 
 process:
@@ -243,6 +245,7 @@ vc:
     read: answer request item
     write: answer request answer
     issues: answer request item
+    take: answer request answer
     log: call log answer
 
 items:

@@ -1056,6 +1056,54 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.ids/take.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent ids/take: Takes the answer of example \"two requirement IDs\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.ids/take.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.ids/take.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent ids/take: Passes on the refusal of error case \"an unknown prefix with no description\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.ids/take.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.install/record.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent install/record: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
@@ -4284,6 +4332,54 @@
   "run": {
    "args": {
     "case": "CT.shell.help/ask.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.ids/take.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell ids/take: Takes the answer of example \"two requirement IDs\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.ids/take.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.ids/take.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell ids/take: Passes on the refusal of error case \"an unknown prefix with no description\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.ids/take.2"
    },
    "call": "pending"
   },
@@ -11532,6 +11628,78 @@
   "run": {
    "args": {
     "case": "CT.vc.host/issues.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.ids/take.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc ids/take: Answers example \"two requirement IDs\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.ids/take.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.ids/take.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc ids/take: Refuses error case \"an unknown prefix with no description\": a refusal with Q5 that meets the case; nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.ids/take.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.ids/take.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc ids/take: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.ids/take.3"
    },
    "call": "pending"
   },

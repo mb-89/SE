@@ -106,6 +106,10 @@
         name:
           - benchmark/history
         port: call request answer
+      id:
+        name:
+          - ids/take
+        port: call request answer
       install:
         name:
           - install/record
@@ -186,7 +190,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: d59d71b08246
+  hash: ff485e74e4cd
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -651,6 +655,10 @@
         name:
           - benchmark/history
         port: call request answer
+      id:
+        name:
+          - ids/take
+        port: call request answer
       manifests:
         name:
           - registry/manifests
@@ -690,7 +698,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 40c0adcf50f5
+  hash: 6c1f18152d86
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -2121,9 +2129,32 @@
   fields:
     code:
       - internal/vc
-    commands: []
+    commands:
+      - help: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
+        inputs:
+          - help: the prefix, for example REQ, RSK or D
+            name: prefix
+            positional: true
+            required: true
+            type: text
+          - help: how many IDs, 1 to 100; without it, one
+            name: "n"
+            positional: true
+            type: int
+          - help: what a new prefix names; needed only for a prefix SE does not know
+            name: for
+            type: text
+        name: id
+        places:
+          shell: prints the new IDs, one per line
+          tool: gives the agent new IDs of the prefix
+        purpose: take new unique IDs of a prefix, such as REQ or RSK
+        request: ids/take
     element: vc
-    help: []
+    help:
+      - kind: command
+        text: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
+        topic: id
     io:
       - vcs
       - forge
@@ -2132,6 +2163,9 @@
         what: 'the forge: the code host with its issues and pull requests, GitHub today (IF6, DEC-U67)'
       vcs:
         what: 'version control, Git today: in SE''s process where it can, else one Git process (Q21, DEC-U67)'
+    owns:
+      - local: true
+        path: .se/ids.local
     parameters: []
     ports:
       issues:
@@ -2146,13 +2180,17 @@
         name:
           - vc/read
         port: answer request item
+      take:
+        name:
+          - ids/take
+        port: answer request answer
       write:
         name:
           - vc/write
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: e67f99ed2261
+  hash: 8e5a42846627
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

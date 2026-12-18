@@ -8,6 +8,7 @@ import (
 	"se/internal/testkit/fakehub"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,7 +23,10 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/state"
+	"se/internal/vc"
 )
 
 // world is a repository in memory; with se it is an SE project.
@@ -61,7 +65,73 @@ func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	m := hub.NewFake(c)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
+	machines.Store(h, machine{m, c})
 	return h
+}
+
+// machine is the fake machine of a test's hub, for the daemon's parts (daemon).
+type machine struct {
+	m *hub.Fake
+	c *clock.Fake
+}
+
+// machines maps each test hub to its fake machine.
+var machines sync.Map
+
+// daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
+// process model, and vc/read over x's Git, on a bus of their own that stays open for the test.
+func daemon(t *testing.T, x sio.IO) {
+	t.Helper()
+	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
+	if v, ok := machines.Load(x.Hub); ok { // a hub that each command closes: a bus of their own
+		mc := v.(machine)
+		own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(own.Close)
+		b = own
+	}
+	steps, fs := process.ProjectSteps(x.Files)
+	if steps == nil {
+		t.Fatalf("no steps: %v", fs)
+	}
+	ms := make([]msg.Message, len(steps))
+	for i := range steps {
+		ms[i] = &steps[i]
+	}
+	p, err := b.Port(process.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Write("steps/resolved", ms...); err != nil {
+		t.Fatal(err)
+	}
+	vp, err := b.Port(vc.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := vp.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
+		data, err := msg.Encode(ask)
+		if err != nil {
+			return nil, err
+		}
+		m, err := vc.Serve(x.VCS, data)
+		if err != nil {
+			return nil, err
+		}
+		return []msg.Message{m}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: vc.NewIDs(), By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml")}
+	stopTake, err := vp.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stopTake)
 }
 
 func run(x sio.IO, stdin string, args ...string) (int, string, string) {

@@ -40,3 +40,36 @@ type indexed struct {
 }
 
 func (f indexed) Read(p string) ([]byte, error) { return f.t.read(p) }
+
+// notTaken is ids-002 (VC2.6 I5): an item ID of a known prefix that the ID service did not give on this machine.
+// It checks the files changed since HEAD only: a committed file was checked when it changed, and another machine's
+// IDs are in its own ledger. With no ledger (se id never ran here), nothing is checked.
+func notTaken(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
+	ledger, changed := t.idState(x)
+	if ledger == nil || !changed[p] {
+		return nil
+	}
+	id := vc.ItemID(b)
+	if id == "" || ledger[vc.NormalID(id)] || !vc.TakenPrefix(x.Files, id) {
+		return nil
+	}
+	pre, _, _ := strings.Cut(id, "-")
+	return []Finding{{Cause: id + " was not taken from the ID service on this machine",
+		Remedy: "take an ID with se id " + pre + ", and give it to " + p}}
+}
+
+// idState gives the ledger of taken IDs (nil when there is none) and the files changed since HEAD, read once per
+// run (CK1.6).
+func (t *treeIndex) idState(x sio.IO) (map[string]bool, map[string]bool) {
+	if !t.idRead {
+		t.idRead = true
+		t.ledger, _ = vc.Taken(x.Files)
+		t.changed = map[string]bool{}
+		if ch, err := x.VCS.Changed("HEAD"); err == nil {
+			for _, p := range ch {
+				t.changed[p] = true
+			}
+		}
+	}
+	return t.ledger, t.changed
+}

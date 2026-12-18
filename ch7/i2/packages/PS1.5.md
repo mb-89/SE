@@ -69,3 +69,57 @@ SE workspace at open and when `items/changed` names a file of the model, and wri
 
 - P1: the two fields in `#Step`, a contract change. → mb-89/SE#2723
 - MOD1.12 later moves the `process` and `vc` parts into their module programs. → mb-89/SE#2760
+
+## Red
+
+- T1 to T3 with `Module.steps()` as it was (no `Repeatable`, no `RenamedFrom`): all three fail. 3.1b is not green, the
+  answer is broken, and 3.2 is not green.
+- T4 on the old `app`: `work.go` names `"vc/read"` and `writeSteps`.
+- T5 does not compile without the steps part.
+
+## Design output
+
+### For the person
+
+1. A step renamed with `renamed_from` keeps its state, and What next names no old trailer as broken. A repeatable
+   step no longer blocks the steps that read it.
+2. The daemon writes the steps (`steps/resolved`) and answers Git reads (`vc/read`) in each workspace. The command line
+   holds no step code. With the hub off (the benchmark), `se` runs the same two parts in its own process.
+3. Contract change (P1, authorized): `#Step` has `repeatable?` and `renamed_from?`, in both copies.
+
+### What was built
+
+- The contract `#Step` in the catalog and in the chapter 6 record; `msg.Step` generated again.
+- `se/internal/process`: `Resolution.Steps` fills the two fields; `ProjectSteps(files)` resolves the project's
+  `process/*.cue`, else the installed process with its guidance; `ModelFile`.
+- `se/cmd/se/process.go`: the part `stepsPart` writes the steps at open, after `items/changed` names a model file, and
+  each minute when the model's files differ. `se/cmd/se/vcread.go`: the part `vcPart` answers `vc/read` over the
+  workspace's Git. Both are in `hub.Serve`; with the hub off, `seHub` starts them on the static router.
+- `se/internal/work`: `steps()` maps `Repeatable` and `RenamedFrom`.
+- `se/internal/app/work.go`: `writeSteps` and the `vc/read` host are gone. The app tests of `se next` stand in for the
+  daemon's parts with a helper, `daemon`.
+- Tests: T1 to T3 in `se/internal/work/rename_test.go`, T4 in `se/internal/app/nostep_test.go`, T5 in
+  `se/cmd/se/process_test.go`.
+
+### Differences from the design input
+
+- S5: `state.Model` stays for its other callers (`app.go`, `checks/rules.go`, `guidance/context.go`). It already reads
+  through `process.Load`, so it is no second parser; only `writeSteps` fed the hub, and it is gone.
+- S2: the part also reads the model's files each minute. Nothing in the daemon writes `items/changed` yet, so a hand
+  edit of the model would else wait for the next start.
+
+### Findings
+
+- No element of the daemon writes `items/changed`, so the steps part relies on its minute check. → no issue: the
+  items module program (MOD1.12) brings the writer
+- `state.Model` and `process.ProjectSteps` both read `process/*.cue` into a file system. → new card: one reader of the
+  project's model files
+
+### Decided without a person
+
+- The minute check of the model files, and keeping `state.Model` for its other callers.
+- With the hub off, the command starts the two parts itself, so `se next` works there too.
+
+### Time
+
+estimate_min: 120 (my guess at design time). I did not measure the time.

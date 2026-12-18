@@ -197,6 +197,9 @@ wires:
   work.vc-write: vc/write
   process.vc-write: vc/write
   vc.issues: host/issues
+  vc.take: ids/take
+  agent.id: ids/take
+  shell.id: ids/take
   work.issues: host/issues
   learn.issues: host/issues
   log.append: log/append
