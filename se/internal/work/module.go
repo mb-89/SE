@@ -72,14 +72,12 @@ func (m *Module) Run() (stop func(), err error) {
 			derive()
 		}
 	}
-	for name, fn := range map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute, settingsName: count} {
-		if err := watch(name, fn); err != nil {
-			stopAll()
-			return nil, err
-		}
-	}
+	watches := map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute, settingsName: count}
 	for _, name := range counted() {
-		if err := watch(name, count); err != nil {
+		watches[name] = count
+	}
+	for name, fn := range watches {
+		if err := watch(name, fn); err != nil {
 			stopAll()
 			return nil, err
 		}

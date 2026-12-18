@@ -40,13 +40,8 @@ func (h HubGit) Log(ref string) ([]sio.Commit, error) {
 	out := make([]sio.Commit, 0, len(list))
 	for _, e := range list {
 		m, _ := e.(map[string]any)
-		c := sio.Commit{ID: text(m, "id"), Author: text(m, "author"), Message: text(m, "message"), Files: texts(m["files"])}
-		c.Date, _ = time.Parse("2006-01-02T15:04:05Z", text(m, "date"))
-		ts, _ := m["trailers"].([]any)
-		for _, t := range ts {
-			tm, _ := t.(map[string]any)
-			c.Trailers = append(c.Trailers, sio.Trailer{Key: text(tm, "key"), Value: text(tm, "value")})
-		}
+		c := commitOf(m)
+		c.Files = texts(m["files"])
 		out = append(out, c)
 	}
 	return out, nil
@@ -59,6 +54,11 @@ func (h HubGit) Head(ref string) (sio.Commit, error) {
 		return sio.Commit{}, err
 	}
 	m, _ := it.Fields["head"].(map[string]any)
+	return commitOf(m), nil
+}
+
+// commitOf gives a commit of the wire with its trailers, without its files.
+func commitOf(m map[string]any) sio.Commit {
 	c := sio.Commit{ID: text(m, "id"), Author: text(m, "author"), Message: text(m, "message")}
 	c.Date, _ = time.Parse("2006-01-02T15:04:05Z", text(m, "date"))
 	ts, _ := m["trailers"].([]any)
@@ -66,7 +66,7 @@ func (h HubGit) Head(ref string) (sio.Commit, error) {
 		tm, _ := t.(map[string]any)
 		c.Trailers = append(c.Trailers, sio.Trailer{Key: text(tm, "key"), Value: text(tm, "value")})
 	}
-	return c, nil
+	return c
 }
 
 // Show gives the bytes of a file at ref, or sio.ErrNotFound when the ref does not hold it.

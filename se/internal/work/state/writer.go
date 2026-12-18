@@ -10,10 +10,6 @@ import (
 // Name is the value the writer writes: the status summary (DEC-U17).
 const Name = "work/state"
 
-// findingNames are the values whose open findings make I, W, E and C.
-// It is the family findings/*: every writer present (MOD1 D13).
-func findingNames() []string { return []string{"findings/*"} }
-
 // Writer writes work/state: the seven counts of the status bar from the values it reads, the step in work, each
 // step's state and the out-of-date steps (W7). A count with no source is "?".
 type Writer struct {
@@ -62,22 +58,16 @@ func (w Writer) Write() (*msg.State, error) {
 		}
 		v["S"] = n
 	}
-	by, provided := map[string]int{}, false
-	for _, name := range findingNames() {
-		if val, err = read(name); err != nil {
-			return nil, err
-		}
-		if !val.Provided {
-			continue
-		}
-		provided = true
+	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C.
+	if val, err = read("findings/*"); err != nil {
+		return nil, err
+	} else if val.Provided {
+		by := map[string]int{}
 		for _, m := range val.Messages {
 			if f, ok := m.(*msg.Finding); ok {
 				by[f.Severity]++
 			}
 		}
-	}
-	if provided {
 		v["I"], v["W"], v["E"], v["C"] = by["info"], by["warning"], by["error"], by["critical"]
 	}
 	if w.Project != "" {
