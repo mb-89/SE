@@ -5,6 +5,8 @@ The count excludes blank lines, comment lines, generated files, testdata and fix
 
 ## Plan per package
 
+This plan is from step 10. The design input (ch7/i2/research/half-design-input.md) and the spike files replace it.
+
 Bottom line: the targets add up to 26,354. This is below the goal of 26,389.
 The unwired packages keep their size (9,246 lines; see "Low value, high cost"). All other packages carry the cut:
 each goes to 40% of its size at step 10. The move next to each target is how to get there.
@@ -172,9 +174,12 @@ Accepted proposals count in "To reach 26,389" as a separate line, marked "if acc
 | Level | ID | What changes for the person | Lines gained | Tests and claims that change | Why the gain justifies it |
 |---|---|---|---|---|---|
 | Requirement facet | LOG1.2 R6 (the log/read filter) | log/read takes the full filter language of items/filter. The refusals "only \"and\" joins terms yet", "brackets are not read yet" and "regular expressions are not read yet" go away: the person can use or, brackets and patterns in a log filter. | About 90 | The filter refusal cases in internal/log/read_test.go change to cases that match. | R6 calls its subset temporary, "until IT3.1 is built". IT3.1 is built (internal/items/filter). One filter language for the log and the items removes the second parser. |
-| Requirement facet | C04, ST1 (F11.e, MOD1.13): settings messages and placement | A wrong value or an unknown key in se.yaml or the chat settings is refused in the wording of the Settings element, not of state (for example "se.yaml sets x to v; expected: x takes ..." for "x takes true or false"). A module's key under the wrong module in se.yaml is refused, as the Settings element does today; state accepts it now. | 250 to 300 | state/config_test.go (TestUnknownKeyClosest, TestConfigNamesTheWrongWord, TestSettingsAreYAML, TestOldPlaceNotRead), state/seyaml_test.go, the settings lines of the release tests in land. | Two resolvers of one thing, and they already disagree on placement. One resolver removes state's parser, its closest-word search and its text conversion of values. |
+| Requirement facet | C04, ST1 (F11.e, MOD1.13): settings messages and placement | A wrong value or an unknown key in se.yaml or the chat settings is refused in the wording of the Settings element, not of state (for example "se.yaml sets x to v; expected: x takes ..." for "x takes true or false"). A module's key under the wrong module in se.yaml is refused, as the Settings element does today; state accepts it now. | 250 to 300 | state/config_test.go (TestUnknownKeyClosest, TestConfigNamesTheWrongWord, TestSettingsAreYAML, TestOldPlaceNotRead), state/seyaml_test.go, the settings lines of the release tests of E8 (push and release). | Two resolvers of one thing, and they already disagree on placement. One resolver removes state's parser, its closest-word search and its text conversion of values. |
 | Requirement facet | MF1.1 (the refusal form of a broken module.yaml) | The cause and remedy of a broken module.yaml follow the CUE error, with the field path written as commands[0].purpose. The remedies per field, such as "give X a text", are lost. The example in MF1.1.md changes. | 100 to 150 (about 70 lines of CUE added) | manifest_test.go checks only that the refusal names the field; most cases stay. | A schema that CUE checks replaces a hand-written validator. The loss is the wording of a remedy, for the developer of a module only. |
 | Use case | C29 (uses 7, 8, 10, 11), C04 error 3, Q16, CR-7 G2 and G3, E6 b1 | The old guard (checks.Guard) retires; the sentinel (internal/guard) answers every tool call. The sentinel gets a small files rule: writes of Write, Edit, MultiEdit and NotebookEdit and plain shell redirects outside the repository or the temp folder, or to se.yaml or .se/sessions/. The person loses the deep reading of what a shell command writes: the targets of cp, mv, ln, rsync, tar, curl, wget, find -delete and sed w; links to outside the repository; the removal of a folder that holds the settings; git -C and --work-tree outside the repository; git config --global; and the log of unguarded commands. The push rules for dev and release and the --chat insertion move to the sentinel. | 1,600 to 1,750 | guard_test.go: TestRead (most rows), TestGuardWritingPrograms, TestGuardCopyLinks, TestGuardWholeFolders, TestGuardWritesThroughArguments, TestGuardFollowsFolders, TestGuardGitReadsElsewhere shrink or go with their claims; TestGuardPushDev and TestGuardPushRelease move to the sentinel. | Two guards answer for one action, and the old one is about 45% of the checks area. Against it: the shell-write analysis is a security property that review waves 2 to 5 examined. The integrator does not recommend this proposal unless the person accepts a weaker guard of shell writes. |
+| Requirement facet | MOD1.9.2 (H1 to H3, P1), HUB1.4 | The module parts run in the hub daemon's own process, with no module host process. A part that crashes takes the hub down, not only the module host. | About 450 | forward_test.go, the module host tests of the module and cmd suites, TestHostPartsAreTheModulesParts; the MOD1.9.2 claims on process isolation go. | A large gain. Against it: the isolation of faults is lost, and no evidence shows that it is not needed. Not recommended. |
+| Requirement facet | VC1.1 B7, SP10 (the kept git cat-file process) | Show and Files start one git process per call, and do not keep one alive. Reads are slower on large trees. | About 190 (and about 85 test lines) | TestKeptStartsOnFirstRead, TestKeptEndsOnClose, TestKeptRestartsOnceWhenItsPipeBreaks; the B7 and SP10 performance claim. | SP10 measured a real speed gain. Not recommended unless a profile shows that the reads do not matter. |
+| Requirement facet | VC2.1, VC2.2, VC2.3, records R2 and R3 | The checkpoint, resume, gate push and records of vc, and ServeIssues, retire. No program reaches them today; only their tests do. | About 750 (and about 1,050 test lines) | The tests of these parts in internal/vc. | No program imports them. The person decides whether they are planned function or not. |
 
 ### Behaviour differences found after a merge
 
@@ -210,19 +215,12 @@ The generated size is given here once, as information.
 
 ## How the work continues
 
-Phase 1 (steps 1 to 10) trimmed duplication and dead code in eight groups. It is closed.
-Phase 2 rewrites one package at a time, the largest wired package first: internal/checks, then internal/hub,
-internal/items/filter, internal/state and so on down the plan table. A package is rewritten fresh from its tests and
-its contract, to its target. Each package is one step or a few small steps; each step is pushed when it is green.
-An agent may do one package in its own work tree; the integrator merges and gates it.
-If this session stops: start from the last pushed commit, and take the next package of the plan table that is still
-above its target.
-The gate is: gofmt, go vet for Linux and Windows, se test --all before each commit, verify65.py "errors 0", and the
-tree-wide boundary test TestTodaysTree, which se test selects only when its own file changes. The gate script adds
-a line to that test file for the run and removes it after. A gate log with "0 selected" is a failure.
-Each merge into the branch runs the full suite: the gate marks every test file for the run (FULL=1), so se test
-selects all of them, with TestTodaysTree and the contract tests.
-Two tests fail already on the baseline in the cloud container: TestNoDaemonStillTakes and TestElementSuitesHubOff.
+The implementation stopped after step 19, on the person's order. Nothing more is merged here.
+The rest of the plan runs as ten rewrite spikes, RD1.1 to RD1.10, in ch7/i2/research/half-spikes/. Each spike file
+stands alone: packages, lines today, target, moves, steps, gates, risks, done, branch and estimate.
+The whole plan for the person is in ch7/i2/research/half-design-input.md.
+The branches of the helper agents (half-*, half2-*) were local to the cloud container. Their merged steps are in
+this branch; the rest of their work is not kept, except as moves in the spike files.
 
 ## Steps
 
@@ -235,7 +233,7 @@ Two tests fail already on the baseline in the cloud container: TestNoDaemonStill
 | 4 | Group work: two helpers carry the lock, find and log of the fake issue host; work/plan uses the state labels of issues; one ask check in log; sedoc uses maps.Keys, a generic getter and the JSON Pointer reader; one commit reader in work; private uses slices and utf8. | 52,531 | 52,401 | 50,504 | 50,504 |
 | 5 | Group state: one step lookup for checkpoints, steps and se change add; one layer merge in settings.Resolve; cli calls resolve.Distance; cli.Timer is an alias of resolve.Timer. | 52,401 | 52,376 | 50,504 | 50,504 |
 | 6 | Reverted the shared start package of step 2. It used os outside a main, which the boundary rule (AT1.5 B10) refuses: TestTodaysTree failed. The step 2 gate did not select that tree-wide test; the gate now always runs it. | 52,376 | 52,460 | 50,504 | 50,504 |
-| 7 | Group checks: one Go-file walker and one finding builder in boundary; standard library key sorts in verdict; one remedies helper in land; one change tracker and one state hash in testsel/background; land uses testsel.Brief. | 52,460 | 52,362 | 50,504 | 50,504 |
+| 7 | Group checks: one Go-file walker and one finding builder in boundary; standard library key sorts in verdict; one remedies helper in internal/land; one change tracker and one state hash in testsel/background; internal/land uses testsel.Brief. | 52,460 | 52,362 | 50,504 | 50,504 |
 | 8 | Group io: one three-way merge and one commit reader in the vcs fake and real; one exit-code reader in programs; one lock helper in osdoor; one dialect for real and fake harness; statedir and logfile use files.Replace and files.Create; forge Get reads through the page cache; dead Taught and Writer.Err removed; shared lookups in vc. vc/worktree kept as before: os.DevNull breaks the boundary rule. | 52,362 | 52,159 | 50,504 | 50,504 |
 | 9 | Group items: the Bases lexer places each token at once, so the second placing pass is gone; standard maps helpers and one Markdown path filter in items; one findings-union writer (templates.Union) for items and templates; one link replacer in items/values. | 52,159 | 52,025 | 50,504 | 50,504 |
 | 10 | Group hub (steps 1 to 4 of the hub agent, still running): one in-memory router for the fake hub and the static router; one way to open a bus; one join of a module program; one NATS subscribe; one token rule for the daemon and the fake hub. | 52,025 | 51,889 | 50,504 | 50,504 |
