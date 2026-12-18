@@ -134,11 +134,7 @@ func Home(env map[string]string) string {
 // compaction; else the notice for the person and the context for the agent.
 func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	a := sio.Answer{Event: ev.Kind}
-	var m struct {
-		Source string `json:"source"`
-	}
-	_ = json.Unmarshal(ev.Raw, &m)
-	if ev.Kind != "session-start" || m.Source == "compact" || start.BarShows(ev.Dialect, env, fs) {
+	if ev.Kind != "session-start" || source(ev) == "compact" || start.BarShows(ev.Dialect, env, fs) {
 		return a
 	}
 	id := start.Identify(releases.This, Home(env)+"/.se", fs)
@@ -146,21 +142,27 @@ func identify(ev sio.Event, env map[string]string, fs start.Reader) sio.Answer {
 	return a
 }
 
-// restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other
-// event or source.
-func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
+// source gives the source of a session start: startup, resume, clear or compact.
+func source(ev sio.Event) string {
 	var m struct {
 		Source string `json:"source"`
 	}
 	_ = json.Unmarshal(ev.Raw, &m)
-	if ev.Kind != "session-start" || (m.Source != "compact" && m.Source != "resume") {
+	return m.Source
+}
+
+// restate gives SE's state for the session start after a compaction or a resume (AB4.3 D1); none for any other
+// event or source.
+func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
+	src := source(ev)
+	if ev.Kind != "session-start" || (src != "compact" && src != "resume") {
 		return nil, nil
 	}
 	p, err := h.Port(Instance)
 	if err != nil {
 		return nil, err
 	}
-	return doors.Restate(p, m.Source, env["SE_PACKAGE"])
+	return doors.Restate(p, src, env["SE_PACKAGE"])
 }
 
 // write writes the session message on session/events.
@@ -197,12 +199,8 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	var event string
 	switch ev.Kind {
 	case "session-start":
-		var m struct {
-			Source string `json:"source"`
-		}
-		_ = json.Unmarshal(ev.Raw, &m)
 		event = "start"
-		if m.Source == "resume" || m.Source == "compact" {
+		if src := source(ev); src == "resume" || src == "compact" {
 			event = "resume"
 		}
 	case "pre-compact":

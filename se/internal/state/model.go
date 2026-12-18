@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 	"testing/fstest"
 
@@ -149,8 +148,8 @@ func StepCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == a.ID }); i >= 0 {
-		return model[i], nil
+	if s, ok := findStep(model, a.ID); ok {
+		return s, nil
 	}
 	return nil, fmt.Errorf("no step %s in the process model", a.ID)
 }

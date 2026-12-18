@@ -31,7 +31,7 @@ const FileRoute = "write the script to a file in the session's scratch folder an
 // dialect gives the dialect of a shell tool: "bash", "ps", "old" for a shell with the old argument passing, or ""
 // for a tool that is no shell.
 func dialect(tool string) string {
-	switch program(tool) {
+	switch Program(tool) {
 	case "bash", "sh", "zsh", "dash", "ksh", "git-bash":
 		return "bash"
 	case "pwsh":
@@ -42,8 +42,8 @@ func dialect(tool string) string {
 	return ""
 }
 
-// program gives the program name of a word: the base name, lower case, without `.exe`.
-func program(w string) string {
+// Program gives the program name of a word: the base name, lower case, without `.exe`.
+func Program(w string) string {
 	w = strings.ToLower(path.Base(strings.ReplaceAll(w, `\`, "/")))
 	return strings.TrimSuffix(w, ".exe")
 }
@@ -98,7 +98,7 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 			out = append(out, v)
 		}
 	}
-	prog := program(c[0].text)
+	prog := Program(c[0].text)
 	add(nested(prog, c))
 	if prog == "powershell" || prog == "cmd" {
 		add(refuse("old-shell", prog+" is started as a program"))
@@ -176,7 +176,7 @@ func stripVars(c command) (command, map[string]string) {
 			c = c[1:]
 			continue
 		}
-		p := program(t)
+		p := Program(t)
 		letters, ok := prefixValues()[p]
 		if !ok {
 			return c, vars
@@ -309,7 +309,7 @@ func wrongShell(c command, ps bool) *msg.Verdict {
 		}
 		return nil
 	}
-	if p := program(c[0].text); p == "export" || p == "source" {
+	if p := Program(c[0].text); p == "export" || p == "source" {
 		return refuse("wrong-shell", p+" is bash syntax; the shell is PowerShell")
 	}
 	for _, w := range c {

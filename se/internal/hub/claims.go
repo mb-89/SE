@@ -59,9 +59,18 @@ type tally struct {
 
 func newTally() *tally { return &tally{held: map[string]map[string]bool{}} }
 
-// answer answers one request of the claims from holder. It gives the reply and, when the count changed, the
-// message to publish on the resource's CountSubject.
-func (t *tally) answer(subject string, data []byte, holder string) (reply, changed []byte) {
+// counted is a count to publish: the resource's CountSubject and the message on it.
+type counted struct {
+	subject string
+	data    []byte
+}
+
+// countOf gives the count c to publish on its resource's CountSubject.
+func countOf(c countAnswer) counted { return counted{CountSubject(c.Resource), mustJSON(c)} }
+
+// answer answers one request of the claims from holder. It gives the reply and, when the count changed, the count
+// to publish.
+func (t *tally) answer(subject string, data []byte, holder string) (reply []byte, changed *counted) {
 	var a claimAsk
 	if err := json.Unmarshal(data, &a); err != nil || a.Resource == "" {
 		return mustJSON(msg.Reply{Refused: refused("the ask on "+subject+" names no resource",
@@ -91,16 +100,17 @@ func (t *tally) answer(subject string, data []byte, holder string) (reply, chang
 	c := countAnswer{Resource: a.Resource, Count: len(t.held[a.Resource])}
 	reply = mustJSON(msg.Reply{Answer: c})
 	if c.Count != before {
-		changed = mustJSON(c)
+		x := countOf(c)
+		changed = &x
 	}
 	return reply, changed
 }
 
-// drop removes every claim of holder, as when its connection ends. It gives the messages to publish, by subject.
-func (t *tally) drop(holder string) map[string][]byte {
+// drop removes every claim of holder, as when its connection ends. It gives the counts to publish.
+func (t *tally) drop(holder string) []counted {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := map[string][]byte{}
+	var out []counted
 	for r, hs := range t.held {
 		if !hs[holder] {
 			continue
@@ -109,7 +119,7 @@ func (t *tally) drop(holder string) map[string][]byte {
 		if len(hs) == 0 {
 			delete(t.held, r)
 		}
-		out[CountSubject(r)] = mustJSON(countAnswer{Resource: r, Count: len(hs)})
+		out = append(out, countOf(countAnswer{Resource: r, Count: len(hs)}))
 	}
 	return out
 }

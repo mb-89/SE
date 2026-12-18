@@ -98,7 +98,6 @@ func Explain(x sio.IO) cli.Answer {
 	if len(loaded) == 0 {
 		st, _ := state.ReadStatus(x) // a state it cannot read has no open step
 		steps := st.Open
-		next = ""
 		if len(steps) == 0 && st.Next != nil { // se <step> opens nothing: the step SE names as next is the one at work
 			steps = []string{st.Next.ID}
 		}

@@ -255,13 +255,7 @@ func Args(t resolve.Tool, given map[string]any) (map[string]any, []resolve.Corre
 	for _, in := range t.Inputs {
 		byKey[key(in)] = in
 	}
-	names := slices.Sorted(func(yield func(string) bool) {
-		for k := range given {
-			if !yield(k) {
-				return
-			}
-		}
-	})
+	names := slices.Sorted(maps.Keys(given))
 	keys := slices.Sorted(maps.Keys(byKey))
 	args := map[string]any{}
 	var fixes []resolve.Correction

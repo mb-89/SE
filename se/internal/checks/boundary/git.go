@@ -56,8 +56,58 @@ type call struct {
 func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 	var out []msg.Finding
 	runs := map[string]bool{}
+	err := walkGo(fsys, "the Git boundary check", func(fset *token.FileSet, p string, f *ast.File) {
+		calls := gitCalls(fset, f)
+		if len(calls) > 0 {
+			runs[p] = true
+		}
+		if strings.HasPrefix(p, VCSPort) || doors[p] != "" {
+			return
+		}
+		for _, c := range calls {
+			out = append(out, finding(p, c))
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range slices.Sorted(maps.Keys(doors)) {
+		if !runs[p] {
+			out = append(out, newFinding(GitRule, p, 0, "door", "the door "+p+" runs no git any more",
+				"each door of the Git boundary runs git, so the list of doors only shrinks",
+				"take "+p+" off the git: of its door's module.yaml"))
+		}
+	}
+	return out, nil
+}
+
+// finding gives the error finding of a Git call outside the port.
+func finding(p string, c call) msg.Finding {
+	return newFinding(GitRule, p, c.line, "", p+" runs git directly: "+c.why,
+		"only the version control port se/"+VCSPort+" runs git (DEC28, VC1.3)",
+		"call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in "+
+			"the git: of its door's module.yaml")
+}
+
+// newFinding gives an error finding of the rule in the one shape (CK1.1): its id is checks.ID's, its link the
+// rule's help entry. This package cannot import checks, whose tests import it.
+func newFinding(rule, p string, line int, part, cause, expectation, remedy string) msg.Finding {
+	id := rule + "@" + p
+	switch {
+	case part != "":
+		id += "#" + part
+	case line > 0:
+		id += fmt.Sprintf(":%d", line)
+	}
+	return msg.Finding{Type: "finding", V: 1, ID: id, Rule: rule, Severity: "error", Path: p, Line: line,
+		Cause: cause, Expectation: expectation, Remedy: remedy, Link: "se help " + rule}
+}
+
+// walkGo parses each Go file of the module at fsys and gives it to each. Test files and the folders testdata,
+// vendor and hidden folders are not read. A file that does not parse is an error of the check named.
+func walkGo(fsys fs.FS, check string, each func(fset *token.FileSet, p string, f *ast.File)) error {
 	fset := token.NewFileSet()
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+	return fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -76,56 +126,11 @@ func Git(fsys fs.FS, doors map[string]string) ([]msg.Finding, error) {
 		}
 		f, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
 		if err != nil {
-			return fmt.Errorf("the Git boundary check cannot read %s: %w", p, err)
+			return fmt.Errorf("%s cannot read %s: %w", check, p, err)
 		}
-		calls := gitCalls(fset, f)
-		if len(calls) > 0 {
-			runs[p] = true
-		}
-		if strings.HasPrefix(p, VCSPort) || doors[p] != "" {
-			return nil
-		}
-		for _, c := range calls {
-			out = append(out, finding(p, c))
-		}
+		each(fset, p, f)
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range slices.Sorted(maps.Keys(doors)) {
-		if !runs[p] {
-			out = append(out, msg.Finding{
-				Type: "finding", V: 1,
-				ID:          GitRule + "@" + p + "#door", // CK1.1, checks.ID
-				Rule:        GitRule,
-				Severity:    "error",
-				Path:        p,
-				Cause:       "the door " + p + " runs no git any more",
-				Expectation: "each door of the Git boundary runs git, so the list of doors only shrinks",
-				Remedy:      "take " + p + " off the git: of its door's module.yaml",
-				Link:        "se help " + GitRule,
-			})
-		}
-	}
-	return out, nil
-}
-
-// finding gives the error finding of a Git call outside the port.
-func finding(p string, c call) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: 1,
-		ID:          fmt.Sprintf("%s@%s:%d", GitRule, p, c.line), // CK1.1, checks.ID
-		Rule:        GitRule,
-		Severity:    "error",
-		Path:        p,
-		Line:        c.line,
-		Cause:       p + " runs git directly: " + c.why,
-		Expectation: "only the version control port se/" + VCSPort + " runs git (DEC28, VC1.3)",
-		Remedy: "call the port sio.VersionControl (vc/read, vc/write) instead, or name a door with its reason in " +
-			"the git: of its door's module.yaml",
-		Link: "se help " + GitRule,
-	}
 }
 
 // gitCalls gives the Git calls of a parsed file (VC1.3 G2): an import of a Git library; a call of a starter whose

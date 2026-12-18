@@ -7,34 +7,28 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ParseYAML reads the YAML text of a filters value. The empty text is true.
-func ParseYAML(src []byte) (Node, error) {
+// ParseYAML reads the YAML text of a filters value. The empty text is true. Errors carry the line and column in
+// the YAML file.
+func ParseYAML(src []byte) (*Node, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(src, &doc); err != nil {
 		return nil, &Error{Line: 1, Column: 1, Cause: "the YAML cannot be read: " + err.Error(),
 			Expectation: "a statement, or an object with and, or or not", Remedy: "correct the YAML"}
 	}
-	return FromYAML(&doc)
+	if len(doc.Content) == 0 {
+		return node("bool", Pos{}, "true"), nil
+	}
+	return fromYAML(doc.Content[0])
 }
 
-// FromYAML reads a filters value from its YAML node. Errors carry the line and column in the YAML file.
-func FromYAML(n *yaml.Node) (Node, error) {
-	if n == nil || n.Kind == 0 {
-		return &Lit{Kind: "bool", Value: "true"}, nil
-	}
+func fromYAML(n *yaml.Node) (*Node, error) {
 	at := Pos{Line: n.Line, Column: n.Column}
 	switch n.Kind {
-	case yaml.DocumentNode:
-		if len(n.Content) == 0 {
-			return &Lit{At: at, Kind: "bool", Value: "true"}, nil
-		}
-		return FromYAML(n.Content[0])
 	case yaml.ScalarNode:
-		base := at
 		if n.Style == yaml.SingleQuotedStyle || n.Style == yaml.DoubleQuotedStyle {
-			base.Column++
+			at.Column++
 		}
-		return parseAt(n.Value, base)
+		return parseAt(n.Value, at)
 	case yaml.MappingNode:
 		if len(n.Content) != 2 {
 			return nil, fail(at, "a filter object has more than one key", "one key: and, or or not",
@@ -50,23 +44,23 @@ func FromYAML(n *yaml.Node) (Node, error) {
 			return nil, fail(Pos{Line: list.Line, Column: list.Column}, "the value of "+key.Value+" is not a list",
 				"a list of statements or objects", "write each statement as a list item, starting with -")
 		}
-		var out Node
+		var out *Node
 		for _, item := range list.Content {
-			x, err := FromYAML(item)
+			x, err := fromYAML(item)
 			if err != nil {
 				return nil, err
 			}
 			if out == nil {
 				out = x
 			} else {
-				out = &Binary{At: x.Pos(), Op: op, L: out, R: x}
+				out = node("binary", x.At, op, out, x)
 			}
 		}
 		if out == nil { // an empty group keeps every item
-			return &Lit{At: at, Kind: "bool", Value: "true"}, nil
+			return node("bool", at, "true"), nil
 		}
 		if key.Value == "not" { // none of them
-			return &Unary{At: at, Op: "!", X: out}, nil
+			return node("unary", at, "!", out), nil
 		}
 		return out, nil
 	}

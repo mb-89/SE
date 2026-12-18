@@ -245,7 +245,7 @@ func TestReportOncePerChange(t *testing.T) {
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
 	}
-	writes := rep.writes()
+	writes := rep.Writes()
 	x.mu.RLock()
 	k, kept := x.states[stateFindings]
 	x.mu.RUnlock()
@@ -255,8 +255,8 @@ func TestReportOncePerChange(t *testing.T) {
 	if err := rep.Index(x); err != nil {
 		t.Fatal(err)
 	}
-	if rep.writes() != writes {
-		t.Errorf("a second report with no change: %d writes; want none", rep.writes()-writes)
+	if rep.Writes() != writes {
+		t.Errorf("a second report with no change: %d writes; want none", rep.Writes()-writes)
 	}
 	if got := IndexFindings(x); len(got) != 1 || got[0].ID != "items.link-missing@docs/F12.md#gone" {
 		t.Errorf("IndexFindings: %+v", got)

@@ -1,6 +1,8 @@
 package hub
 
 import (
+	"sync"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -73,4 +75,58 @@ func workspaceOf(ask []byte) string {
 	}
 	_ = json.Unmarshal(ask, &a)
 	return a.Workspace
+}
+
+// accounts are the accounts of one hub: the token book, the admin token and the grants of module tokens. The
+// daemon's auth and the fake hub both bind a token to its account by them.
+type accounts struct {
+	mu     sync.Mutex
+	admin  string
+	book   book
+	grants map[string]string // module token -> module account
+}
+
+func newAccounts(b book) *accounts {
+	return &accounts{admin: newToken(), book: b, grants: map[string]string{}}
+}
+
+// of gives the account of token: a workspace's, a module's or the admin's.
+func (a *accounts) of(token string) (string, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	acc, ok := a.book.account(token)
+	if g, granted := a.grants[token]; granted && token != "" {
+		acc, ok = g, true
+	}
+	if token == a.admin {
+		acc, ok = adminAccount, true
+	}
+	return acc, ok
+}
+
+// grant lets token connect to account.
+func (a *accounts) grant(token, account string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.grants[token] = account
+}
+
+// register answers an ask on hub.register. keep runs while the book is held, after the register: it keeps a
+// changed book, and its error gives no answer, so that no token is given that a restart would lose. The
+// supervisor sup, when there is one, then answers the workspace's module names.
+func (a *accounts) register(ask []byte, keep func(changed bool) error, sup *Supervisor) []byte {
+	a.mu.Lock()
+	reply, changed := a.book.register(ask, newToken)
+	err := keep(changed)
+	a.mu.Unlock()
+	if err != nil {
+		return nil
+	}
+	if ws, modules, token, ok := registered(ask, reply); ok && sup != nil {
+		acc, _ := a.of(token)
+		if err := sup.Register(ws, acc, modules); err != nil {
+			return refusedReply(asRefusal(err, registerSubject, "the hub"))
+		}
+	}
+	return reply
 }

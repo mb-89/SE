@@ -40,17 +40,10 @@ func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(
 // is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
 // and answers its id and session, also when it is gone already (N6).
 func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
-	a, ok := ask.(*msg.Note)
-	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/local got a %s message", msg.NameOf(ask)),
-			Expectation: "a note message", Remedy: "send a note message on notes/local"}
+	if err := checkAsk(NotesName, "note", "a note message", ask); err != nil {
+		return nil, err
 	}
-	if want := msg.Version("note"); a.V != 0 && a.V != want {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("note v%d is not the version this se reads (v%d)", a.V, want),
-			Expectation: fmt.Sprintf("note with v %d", want),
-			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
-			Link:        msg.Contracts}
-	}
+	a := ask.(*msg.Note)
 	if err := noteID(a.ID); err != nil {
 		return nil, err
 	}
@@ -136,7 +129,7 @@ func (n *Notes) load(id string) (*msg.Note, error) {
 func storeRefusal(id string, err error) error {
 	return &msg.Refusal{Cause: fmt.Sprintf("the local note %s: %v", id, err),
 		Expectation: "the notes folder in the state folder is readable and writable",
-		Remedy:      "check the state folder (XDG_STATE_HOME, HOME or LOCALAPPDATA) and its rights"}
+		Remedy:      stateRemedy}
 }
 
 // noteID refuses an id that is no file name, as session does for a session.

@@ -5,6 +5,7 @@ package sedoc
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
@@ -27,18 +28,27 @@ func Apply(doc any, ops []Op, hash string) (any, error) {
 	out := clone(doc)
 	for i, o := range ops {
 		var err error
-		switch {
-		case o.Op == "test" && o.Path == HashPath:
-			if o.Value != hash {
-				err = fmt.Errorf("the base hash is %v; the document's hash is %s: read it again with doc/get", o.Value, hash)
+		switch o.Op {
+		case "test":
+			if o.Path == HashPath {
+				if o.Value != hash {
+					err = fmt.Errorf("the base hash is %v; the document's hash is %s: read it again with doc/get", o.Value, hash)
+				}
+				break
 			}
-		case o.Op == "test":
 			var got any
-			if got, err = get(out, o.Path); err == nil && !reflect.DeepEqual(normal(got), normal(o.Value)) {
+			if got, err = get(out, o.Path); err == nil && !reflect.DeepEqual(clone(got), clone(o.Value)) {
 				err = fmt.Errorf("the value at %s is not the one the test gives", o.Path)
 			}
-		case o.Op == "add", o.Op == "replace", o.Op == "remove":
-			out, err = change(out, o)
+		case "add", "replace", "remove":
+			var ts []string
+			if ts, err = tokens(o.Path); err == nil {
+				if len(ts) == 0 && o.Op == "remove" {
+					err = errors.New("the whole document cannot be removed")
+				} else {
+					out, err = change(out, ts, o)
+				}
+			}
 		default:
 			err = fmt.Errorf("the operation %q is not one of add, remove, replace, test", o.Op)
 		}
@@ -64,98 +74,69 @@ func tokens(p string) ([]string, error) {
 	return ts, nil
 }
 
+// get gives the value at the pointer p of doc.
 func get(doc any, p string) (any, error) {
 	ts, err := tokens(p)
-	if err != nil {
-		return nil, err
-	}
-	cur := doc
 	for _, t := range ts {
-		switch x := cur.(type) {
+		if err != nil {
+			break
+		}
+		switch x := doc.(type) {
 		case map[string]any:
-			v, ok := x[t]
-			if !ok {
-				return nil, fmt.Errorf("no member %q", t)
+			var ok bool
+			if doc, ok = x[t]; !ok {
+				err = fmt.Errorf("no member %q", t)
 			}
-			cur = v
 		case []any:
-			i, err := index(t, len(x), false)
-			if err != nil {
-				return nil, err
+			var i int
+			if i, err = index(t, len(x), false); err == nil {
+				doc = x[i]
 			}
-			cur = x[i]
 		default:
-			return nil, fmt.Errorf("nothing at %q", t)
+			err = fmt.Errorf("nothing at %q", t)
 		}
 	}
-	return cur, nil
-}
-
-// change does add, replace or remove at o.Path and gives the new document.
-func change(doc any, o Op) (any, error) {
-	ts, err := tokens(o.Path)
 	if err != nil {
 		return nil, err
 	}
-	if len(ts) == 0 {
-		if o.Op == "remove" {
-			return nil, fmt.Errorf("the whole document cannot be removed")
-		}
-		return normal(o.Value), nil
-	}
-	return set(doc, ts, o)
+	return doc, nil
 }
 
-func set(cur any, ts []string, o Op) (any, error) {
-	t := ts[0]
-	last := len(ts) == 1
+// change does the add, replace or remove o at the tokens ts of cur, and gives the new cur.
+func change(cur any, ts []string, o Op) (any, error) {
+	if len(ts) == 0 {
+		return clone(o.Value), nil
+	}
+	t, rest := ts[0], ts[1:]
+	last := len(rest) == 0
 	switch x := cur.(type) {
 	case map[string]any:
 		v, ok := x[t]
-		if last {
-			switch {
-			case o.Op == "remove" || o.Op == "replace":
-				if !ok {
-					return nil, fmt.Errorf("no member %q", t)
-				}
-			}
-			if o.Op == "remove" {
-				delete(x, t)
-			} else {
-				x[t] = normal(o.Value)
-			}
-			return x, nil
-		}
-		if !ok {
+		if !ok && !(last && o.Op == "add") {
 			return nil, fmt.Errorf("no member %q", t)
 		}
-		nv, err := set(v, ts[1:], o)
+		if last && o.Op == "remove" {
+			delete(x, t)
+			return x, nil
+		}
+		nv, err := change(v, rest, o)
 		if err != nil {
 			return nil, err
 		}
 		x[t] = nv
 		return x, nil
 	case []any:
-		if last {
-			i, err := index(t, len(x), o.Op == "add")
-			if err != nil {
-				return nil, err
-			}
-			switch o.Op {
-			case "add":
-				x = append(x[:i], append([]any{normal(o.Value)}, x[i:]...)...)
-			case "replace":
-				x[i] = normal(o.Value)
-			case "remove":
-				x = append(x[:i], x[i+1:]...)
-			}
-			return x, nil
-		}
-		i, err := index(t, len(x), false)
+		i, err := index(t, len(x), last && o.Op == "add")
 		if err != nil {
 			return nil, err
 		}
-		nv, err := set(x[i], ts[1:], o)
+		switch {
+		case last && o.Op == "add":
+			return append(x[:i], append([]any{clone(o.Value)}, x[i:]...)...), nil
+		case last && o.Op == "remove":
+			return append(x[:i], x[i+1:]...), nil
+		}
+		nv, err := change(x[i], rest, o)
 		if err != nil {
 			return nil, err
 		}
@@ -180,12 +161,9 @@ func index(t string, n int, add bool) (int, error) {
 	return i, nil
 }
 
-// clone copies a JSON value deeply.
+// clone copies a JSON value deeply, as decode gives JSON: float64 numbers, maps and lists of any.
 func clone(v any) any {
 	b, _ := json.Marshal(v)
 	out, _ := decode(b)
 	return out
 }
-
-// normal gives v as decode gives JSON: float64 numbers, maps and lists of any.
-func normal(v any) any { return clone(v) }

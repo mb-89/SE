@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -56,6 +55,12 @@ func (r *Real) git(stdin string, args ...string) (string, error) {
 		return o.String(), errors.New(msg)
 	}
 	return o.String(), nil
+}
+
+// run runs git as git does and gives its error only.
+func (r *Real) run(stdin string, args ...string) error {
+	_, err := r.git(stdin, args...)
+	return err
 }
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
@@ -161,12 +166,24 @@ func (r *Real) CommitEmpty(message string, trailers sio.Trailers) (string, error
 	return r.id("HEAD")
 }
 
+// format is the log format of a commit: id, date, author, message and trailers, each closed by \x1f.
+const format = "%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f"
+
+// commitOf reads the fields of format, the id first.
+func commitOf(f []string) (sio.Commit, error) {
+	date, err := time.Parse(time.RFC3339, f[1])
+	if err != nil {
+		return sio.Commit{}, err
+	}
+	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
+		Trailers: trailers(f[4])}, nil
+}
+
 func (r *Real) Log(ref string) ([]sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "--format=%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", "--name-only",
-		"--no-renames", "-z", ref, "--")
+	out, err := r.git("", "log", "--format=%x1e"+format, "--name-only", "--no-renames", "-z", ref, "--")
 	if err != nil {
 		return nil, err
 	}
@@ -176,11 +193,10 @@ func (r *Real) Log(ref string) ([]sio.Commit, error) {
 		if len(f) < 6 {
 			continue
 		}
-		date, err := time.Parse(time.RFC3339, f[1])
+		c, err := commitOf(f)
 		if err != nil {
 			return nil, err
 		}
-		c := sio.Commit{ID: f[0], Date: date, Author: f[2], Message: strings.TrimSpace(f[3]), Trailers: trailers(f[4])}
 		for _, n := range names(f[5]) {
 			c.Files = append(c.Files, strings.TrimPrefix(n, "\n")) // a line break comes before the first name
 		}
@@ -195,7 +211,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	out, err := r.git("", "log", "-1", "--format=%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f%(trailers:only,unfold)%x1f", ref, "--")
+	out, err := r.git("", "log", "-1", "--format="+format, ref, "--")
 	if err != nil {
 		if s := err.Error(); strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
@@ -207,12 +223,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if len(f) < 5 {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	date, err := time.Parse(time.RFC3339, f[1])
-	if err != nil {
-		return sio.Commit{}, err
-	}
-	return sio.Commit{ID: strings.TrimSpace(f[0]), Date: date, Author: f[2], Message: strings.TrimSpace(f[3]),
-		Trailers: trailers(f[4])}, nil
+	return commitOf(f)
 }
 
 // trailers reads "Key: value" lines, in their order.
@@ -262,8 +273,7 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 }
 
 func (r *Real) Tag(name, message string) error {
-	_, err := r.git(message, "tag", "-a", "-F", "-", name)
-	return err
+	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
 func (r *Real) Untracked() ([]string, error) {
@@ -400,8 +410,7 @@ func (r *Real) Stash() (bool, error) {
 
 // Unstash: see sio.VersionControl. --index gives back what was staged as staged.
 func (r *Real) Unstash() error {
-	_, err := r.git("", "stash", "pop", "-q", "--index")
-	return err
+	return r.run("", "stash", "pop", "-q", "--index")
 }
 
 // Push answers the remote's reason, unchanged, when the push is refused (C26).
@@ -432,13 +441,11 @@ func (r *Real) Fetch(remote, branch string) error {
 }
 
 func (r *Real) CheckoutNew(branch string) error {
-	_, err := r.git("", "checkout", "-q", "-b", branch)
-	return err
+	return r.run("", "checkout", "-q", "-b", branch)
 }
 
 func (r *Real) Checkout(ref string) error {
-	_, err := r.git("", "checkout", "-q", ref)
-	return err
+	return r.run("", "checkout", "-q", ref)
 }
 
 // Merge answers the conflicting paths of a merge that stops on a conflict, and undoes it.
@@ -477,13 +484,11 @@ func (r *Real) FastForward(branch, id string) error {
 	if _, err := r.git("", "merge-base", "--is-ancestor", strings.TrimSpace(old), id); err != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
-	_, err = r.git("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
-	return err
+	return r.run("", "update-ref", "refs/heads/"+branch, id, strings.TrimSpace(old))
 }
 
 func (r *Real) BranchDelete(name string) error {
-	_, err := r.git("", "branch", "-q", "-D", name)
-	return err
+	return r.run("", "branch", "-q", "-D", name)
 }
 
 func (r *Real) Branches() ([]string, error) {
@@ -523,11 +528,7 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 			ids[name] = id
 		}
 	}
-	tags := []sio.Tag{}
-	for _, n := range slices.Sorted(maps.Keys(ids)) {
-		tags = append(tags, sio.Tag{Name: n, ID: ids[n]})
-	}
-	return tags, nil
+	return tagList(ids, []sio.Tag{}), nil
 }
 
 // ShowRemote: see sio.VersionControl. It fetches the one commit into a bare repository in the temp folder, reads

@@ -6,6 +6,7 @@ package issues
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -27,14 +28,7 @@ type Issue struct {
 }
 
 // Has says whether the issue carries the label.
-func (i Issue) Has(label string) bool {
-	for _, l := range i.Labels {
-		if l == label {
-			return true
-		}
-	}
-	return false
-}
+func (i Issue) Has(label string) bool { return slices.Contains(i.Labels, label) }
 
 // Ref gives owner/name#number.
 func (i Issue) Ref() string { return fmt.Sprintf("%s#%d", i.Repo, i.Number) }

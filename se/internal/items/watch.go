@@ -8,6 +8,7 @@ package items
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -158,19 +159,12 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	}
 	w.x.mu.RLock()
 	base := w.x.base
-	working := slices.Collect(mapKeys(w.x.working))
+	working := slices.Collect(maps.Keys(w.x.working))
 	w.x.mu.RUnlock()
 	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
 	changedAtBase := func() map[string]bool {
 		if moved == nil {
-			moved = map[string]bool{}
-			ps, err := w.c.list("changed", base)
-			if err != nil {
-				fail(fmt.Errorf("items: vc/read changed: %w", err))
-			}
-			for _, p := range ps {
-				moved[p] = true
-			}
+			moved = w.c.pathSet("changed", base, fail)
 		}
 		return moved
 	}
@@ -190,7 +184,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 
 	var put []Entry
 	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
-	for _, p := range slices.Sorted(mapKeys(paths)) {
+	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := w.o.Tree.Read(p)
 		_, known := w.x.Get(p)
 		if errors.Is(err, sio.ErrNotFound) {
@@ -217,14 +211,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		var atBase map[string]bool
 		for _, e := range fresh {
 			if !ok[e.Path] && atBase == nil {
-				atBase = map[string]bool{}
-				ps, err := w.c.list("files", base)
-				if err != nil {
-					fail(fmt.Errorf("items: vc/read files: %w", err))
-				}
-				for _, p := range ps {
-					atBase[p] = true
-				}
+				atBase = w.c.pathSet("files", base, fail)
 			}
 			if ok[e.Path] || atBase[e.Path] {
 				put = append(put, e)
@@ -326,7 +313,7 @@ func (x *Index) generation() uint64 {
 func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
 	var out []msg.Message
 	now := w.x.views()
-	for _, p := range slices.Sorted(mapKeys(now)) {
+	for _, p := range slices.Sorted(maps.Keys(now)) {
 		if v, ok := was[p]; !ok || v == now[p] || slices.Contains(b.Changed, p) {
 			continue
 		}
@@ -338,4 +325,17 @@ func (w *Watcher) shown(b *Burst, was map[string]string) []msg.Message {
 		out = append(out, w.x.derived(e))
 	}
 	return out
+}
+
+// pathSet gives the paths of vc/read op at ref as a set. A failed vc/read goes to fail and gives the empty set.
+func (c *client) pathSet(op, ref string, fail func(error)) map[string]bool {
+	ps, err := c.list(op, ref)
+	if err != nil {
+		fail(fmt.Errorf("items: vc/read %s: %w", op, err))
+	}
+	set := map[string]bool{}
+	for _, p := range ps {
+		set[p] = true
+	}
+	return set
 }

@@ -12,7 +12,10 @@ import (
 
 // Main is the main of a real module program: Run on the real machine, whose environment and process id come
 // through the OS door (AT1.5). It gives the exit code.
-func Main(names []string, handle Handler) int {
+func Main(names []string, handle Handler) int { return Run(realSys(), names, handle) }
+
+// realSys gives the real machine as Run needs it.
+func realSys() Sys {
 	p := osdoor.Real{}
 	env := map[string]string{}
 	for _, kv := range p.Environ() {
@@ -20,7 +23,7 @@ func Main(names []string, handle Handler) int {
 			env[k] = v
 		}
 	}
-	return Run(Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}, names, handle)
+	return Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}
 }
 
 // dial connects to the hub with no reconnect: the module ends when its connection closes (S15). Its names are
@@ -85,13 +88,4 @@ func (e *natsEnds) Request(subject string, data []byte, timeout time.Duration) (
 }
 
 // MainHost is the main of the real module host: RunHost on the real machine (MOD1.9.2).
-func MainHost(parts map[string]Part, names []string) int {
-	p := osdoor.Real{}
-	env := map[string]string{}
-	for _, kv := range p.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
-	return RunHost(Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}, parts, names)
-}
+func MainHost(parts map[string]Part, names []string) int { return RunHost(realSys(), parts, names) }

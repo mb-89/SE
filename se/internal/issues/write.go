@@ -80,22 +80,30 @@ const (
 	droppedLabel = "se:dropped"
 )
 
-// stateLabels gives the state labels of the issue protocol (CP1); an open issue has at most one.
-func stateLabels() []string {
+// StateLabels gives the state labels of the issue protocol (CP1) in the cockpit's order (cockpit.html,
+// item-checks: STATES); an open issue has at most one.
+func StateLabels() []string {
 	return []string{"se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output", "se:sent-back",
-		outputBlessed, droppedLabel}
+		outputBlessed}
 }
 
 // outputBlessed is the state of a blessed design output (CP1.7).
 const outputBlessed = "se:output-blessed"
 
-// newName gives the name of a state label: an old name, which older issues carry, gives its new name. It is the
-// same state, for good (DEC-U89). SE never writes an old name.
-func newName(l string) string {
-	if l == "se:accepted" {
-		return outputBlessed
+// StatesIn gives the labels of known among labels, once each, in the order of labels. An old name of a state
+// label, which older issues carry, counts as its new name: it is the same state, for good (DEC-U89, item-checks:
+// OLD_NAMES). SE never writes an old name.
+func StatesIn(labels, known []string) []string {
+	var out []string
+	for _, l := range labels {
+		if l == "se:accepted" {
+			l = outputBlessed
+		}
+		if slices.Contains(known, l) && !slices.Contains(out, l) {
+			out = append(out, l)
+		}
 	}
-	return l
+	return out
 }
 
 // labelSet gives the labels IS1.1 makes sure of, with a colour and a description (D7).
@@ -267,11 +275,8 @@ func (x *run) write(do func() error) error {
 
 // state gives the state label of an issue, or "". An old name gives its new name.
 func state(i Issue) string {
-	for _, l := range i.Labels {
-		l = newName(l)
-		if slices.Contains(stateLabels(), l) {
-			return l
-		}
+	if s := StatesIn(i.Labels, append(StateLabels(), droppedLabel)); len(s) > 0 {
+		return s[0]
 	}
 	return ""
 }

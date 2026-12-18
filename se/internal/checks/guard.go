@@ -73,19 +73,6 @@ func quiet(w string) bool {
 	return oneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
 }
 
-// prefixes are programs that run the rest of the line, each with the letters of its short options that take a
-// value; the guard strips them and reads the rest.
-func prefixes() map[string]string {
-	return map[string]string{"env": "uCS", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
-		"command": "", "builtin": "", "time": "fo", "sudo": "ugCDhprtU", "doas": "uC", "xargs": "IndLPsaE", "stdbuf": "ioe"}
-}
-
-// longValue are the long options of the prefixes that take a value in the next word.
-func longValue(w string) bool {
-	return oneOf("unset chdir split-string signal kill-after adjustment user group max-args max-lines max-procs "+
-		"delimiter arg-file eof replace output", w)
-}
-
 // shells run the line after their option -c.
 func shells(w string) bool {
 	return oneOf("sh bash zsh dash ksh ash mksh", w)
@@ -93,9 +80,6 @@ func shells(w string) bool {
 
 // maxDepth bounds the shells within shells the guard reads (sh -c "sh -c '...'").
 const maxDepth = 8
-
-// oneOf says whether w is one of the words.
-func oneOf(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // reading is what the guard reads in one shell line.
 type reading struct {
@@ -277,7 +261,7 @@ func write(x sio.IO, paths []entry, t string) *refusal {
 	p, err := x.Files.Rel(abs)
 	switch {
 	case err == nil:
-		if e := pathEntry(paths, p); e != nil {
+		if e := named(paths, path.Clean(p)); e != nil {
 			return pathRefusal(*e, p)
 		}
 		return nil
@@ -391,12 +375,17 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 				written = append(written, t)
 			}
 		}
+		ef := effects(args)
 		add(dir, targets) // the shell opens a redirect in its own folder
 		add(at, outs)     // time -o
-		add(at, writes(args))
-		for _, l := range linked(args) {
-			if at != unknownDir {
+		add(at, ef.writes)
+		var trees []tree
+		if at != unknownDir {
+			for _, l := range ef.links {
 				rd.links = append(rd.links, [2]string{join(at, l[0]), join(at, l[1])})
+			}
+			for _, t := range ef.trees {
+				trees = append(trees, tree{join(at, t.dir), t.names, t.untracked})
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
@@ -421,23 +410,26 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			if _, in := rd.rel(gitAt); in { // a git command in this repository
 				rd.git(args, vars)
 			}
+			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
+				trees = append(trees, tree{dir: gitAt, untracked: true})
+			}
 		}
 		for _, t := range gitWrites(args) { // the settings check only: git's own changes elsewhere stay allowed
 			if gitAt != unknownDir {
 				written = append(written, join(gitAt, t))
 			}
 		}
-		if r := rd.settings(written, astray, trees(at, args)); r != nil {
+		if r := rd.settings(written, astray, trees); r != nil {
 			rd.refuse = r
 			return false
 		}
-		for _, f := range fills(args) {
+		for _, f := range ef.fills {
 			if at == unknownDir && !path.IsAbs(f) {
 				continue // a write the guard cannot place: unguarded already
 			}
 			if p, ok := rd.rel(join(at, f)); ok && slices.ContainsFunc(rd.paths, func(e entry) bool {
 				return reaches(p, inside(e))
-			}) && rd.named(p) == nil {
+			}) && named(rd.paths, p) == nil {
 				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
 			}
 		}
@@ -484,7 +476,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 				rd.hits = append(rd.hits, hit{entry: e, words: args})
 			}
 		}
-		if u := unguarded(args); u != "" {
+		if u := unguarded(args, ef); u != "" {
 			rd.unguarded = append(rd.unguarded, u)
 		}
 	}
@@ -561,8 +553,8 @@ func wrapped(args []string) (string, bool) {
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, xargs bool) {
 	for len(args) > 0 {
 		prog := path.Base(args[0])
-		takes, ok := prefixes()[prog]
-		if !ok {
+		g := grammars()[prog]
+		if !g.prefix {
 			break
 		}
 		xargs = xargs || prog == "xargs"
@@ -570,18 +562,23 @@ func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, 
 		duration := prog == "timeout"
 	options:
 		for len(args) > 0 {
-			name, value, n := option(args, takes)
+			opts, n := g.option(args)
+			if args[0] == "-" || args[0] == "--" {
+				n = 1
+			}
 			if n > 0 {
 				args = args[n:]
-				switch {
-				case name == "u" || name == "unset":
-					delete(vars, value)
-				case name == "S" || name == "split-string":
-					args = append(strings.Fields(value), args...)
-				case name == "chdir" || prog == "env" && name == "C" || prog == "sudo" && name == "D":
-					chdirs = append(chdirs, value)
-				case prog == "time" && (name == "o" || name == "output"):
-					outs = append(outs, value)
+				for _, o := range opts {
+					switch {
+					case o.name == "u" || o.name == "unset":
+						delete(vars, o.value)
+					case o.name == "S" || o.name == "split-string":
+						args = append(strings.Fields(o.value), args...)
+					case o.name == "chdir" || prog == "env" && o.name == "C" || prog == "sudo" && o.name == "D":
+						chdirs = append(chdirs, o.value)
+					case prog == "time" && (o.name == "o" || o.name == "output"):
+						outs = append(outs, o.value)
+					}
 				}
 				continue
 			}
@@ -598,44 +595,6 @@ func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, 
 		}
 	}
 	return args, chdirs, outs, xargs
-}
-
-// option reads the option at the start of args: its name, its value when it takes one (a short option letter in
-// takes, a long option in longValue or with "="), and the number of words it fills; 0 when args[0] is no option.
-func option(args []string, takes string) (name, value string, n int) {
-	a := args[0]
-	next := func() (string, int) {
-		if len(args) > 1 {
-			return args[1], 2
-		}
-		return "", 1
-	}
-	switch {
-	case a == "-" || a == "--":
-		return "", "", 1
-	case strings.HasPrefix(a, "--"):
-		name, v, inline := strings.Cut(a[2:], "=")
-		if inline {
-			return name, v, 1
-		}
-		if longValue(name) {
-			v, n = next()
-			return name, v, n
-		}
-		return name, "", 1
-	case strings.HasPrefix(a, "-"):
-		for i := 1; i < len(a); i++ {
-			if strings.IndexByte(takes, a[i]) >= 0 {
-				if i+1 < len(a) {
-					return a[i : i+1], a[i+1:], 1
-				}
-				v, n := next()
-				return a[i : i+1], v, n
-			}
-		}
-		return a[1:], "", 1
-	}
-	return "", "", 0
 }
 
 // unknownDir is the folder of a line after a cd the guard cannot follow (cd -, cd with no HOME known).
@@ -656,233 +615,6 @@ func cd(dir string, args []string, home string) string {
 		return path.Clean(args[0])
 	}
 	return path.Join(dir, args[0])
-}
-
-// writers are the programs that write the files they name, each with the letters of its short options that take a
-// value (C04 error 3; E6: the last argument, -t, sed -i).
-func writers() map[string]string {
-	return map[string]string{"cp": "St", "mv": "St", "ln": "St", "install": "gmoSt", "rsync": "efBMT",
-		"tee": "", "sed": "efl", "dd": "", "truncate": "sr", "rm": "", "shred": "ns", "touch": "drt", "mkdir": "m",
-		"rmdir": "", "chmod": "", "chown": "", "chgrp": ""}
-}
-
-// writerLong are the long options of the writers that take a value in the next word.
-func writerLong(w string) bool {
-	return oneOf("suffix target-directory group mode owner rsh filter exclude include temp-dir expression file "+
-		"line-length size reference iterations random-source", w)
-}
-
-// writes gives the files a command writes or removes: the destination of cp, mv, ln, install and rsync (the last
-// argument, a file of the same name in a folder destination, or the files in the -t folder), the sources mv
-// removes, the files of tee, sed -i, truncate, rm, shred, touch, mkdir, rmdir, chmod, chown and chgrp, the of=
-// file of dd, `sort -o <file>` and the output file of `uniq <in> <out>`.
-func writes(args []string) []string {
-	if len(args) == 0 {
-		return nil
-	}
-	prog := path.Base(args[0])
-	if takes, ok := writers()[prog]; ok {
-		out := written(prog, takes, args[1:])
-		if prog == "sed" {
-			files, _ := sed(args[1:])
-			out = append(out, files...)
-		}
-		return out
-	}
-	switch prog {
-	case "curl":
-		return curl(args[1:])
-	case "wget":
-		files, into := wget(args[1:])
-		return appendSome(files, into)
-	case "tar":
-		files, into := tar(args[1:])
-		return appendSome(files, into)
-	case "unzip":
-		return appendSome(nil, unzip(args[1:]))
-	case "find":
-		f := found(args)
-		if f.del {
-			return append(f.starts, f.files...)
-		}
-		return f.files
-	case "sort", "uniq":
-	default:
-		return nil
-	}
-	var out, plain []string
-	for i := 1; i < len(args); i++ {
-		a := args[i]
-		next := func() string {
-			if i+1 < len(args) {
-				i++
-				return args[i]
-			}
-			return ""
-		}
-		switch {
-		case a == "--":
-			plain = append(plain, args[i+1:]...)
-			i = len(args)
-		case strings.HasPrefix(a, "--"):
-			// a long option, or a unique start of one, with its value after "=" or in the next word
-			name, v, inline := strings.Cut(a[2:], "=")
-			takes := func(opts ...string) bool {
-				return slices.ContainsFunc(opts, func(o string) bool { return strings.HasPrefix(o, name) })
-			}
-			switch {
-			case prog == "sort" && takes("output") && inline:
-				out = append(out, v)
-			case prog == "sort" && takes("output"):
-				out = append(out, next())
-			case !inline && (prog == "uniq" && takes("skip-fields", "skip-chars", "check-chars") ||
-				prog == "sort" && takes("key", "field-separator", "buffer-size", "temporary-directory")):
-				next()
-			}
-		case prog == "sort" && strings.HasPrefix(a, "-"):
-			// a cluster of short options: o takes the rest or the next word as the file; k, t, S, T take theirs
-			if j := strings.IndexAny(a, "oktST"); j > 0 && a[j] == 'o' {
-				if j+1 < len(a) {
-					out = append(out, a[j+1:])
-				} else {
-					out = append(out, next())
-				}
-			} else if j > 0 && j+1 == len(a) {
-				next()
-			}
-		case prog == "uniq" && (a == "-f" || a == "-s" || a == "-w"):
-			next()
-		case strings.HasPrefix(a, "-") && a != "-":
-		default:
-			plain = append(plain, a)
-		}
-	}
-	if prog == "uniq" && len(plain) > 1 {
-		out = append(out, plain[1])
-	}
-	return out
-}
-
-// appendSome appends to list each word that is not "".
-func appendSome(list []string, words ...string) []string {
-	for _, w := range words {
-		if w != "" {
-			list = append(list, w)
-		}
-	}
-	return list
-}
-
-// written gives the files the writer prog writes with the arguments args; takes are its short options with a value.
-func written(prog, takes string, args []string) []string {
-	var plain []string
-	folder, inPlace, script, dirs := "", false, false, false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			plain = append(plain, args[i+1:]...)
-			i = len(args)
-		case prog == "dd":
-			if f, ok := strings.CutPrefix(a, "of="); ok {
-				return []string{f}
-			}
-		case prog == "sed" && (a == "--in-place" || strings.HasPrefix(a, "--in-place=")):
-			inPlace = true
-		case prog == "sed" && len(a) > 1 && a[0] == '-' && a[1] != '-':
-			// a cluster of short options: i takes the rest as a suffix; e, f, l take the rest or the next word
-			for j := 1; j < len(a); j++ {
-				if a[j] == 'i' {
-					inPlace = true
-					break
-				}
-				if strings.IndexByte(takes, a[j]) >= 0 {
-					script = script || a[j] != 'l'
-					if j+1 == len(a) {
-						i++
-					}
-					break
-				}
-			}
-		case strings.HasPrefix(a, "-") && a != "-":
-			name, value, n := writerOption(args[i:], takes)
-			i += n - 1
-			switch name {
-			case "t", "target-directory":
-				folder = value
-			case "expression", "file":
-				script = true
-			case "d", "directory":
-				dirs = prog == "install"
-			}
-		default:
-			plain = append(plain, a)
-		}
-	}
-	switch {
-	case dirs || oneOf("tee truncate rm shred touch mkdir rmdir", prog):
-		return plain
-	case oneOf("chmod chown chgrp", prog):
-		if len(plain) > 0 {
-			plain = plain[1:] // the mode or the owner
-		}
-		return plain
-	case prog == "sed":
-		if !inPlace {
-			return nil
-		}
-		if !script && len(plain) > 0 {
-			plain = plain[1:] // the script
-		}
-		return plain
-	case prog == "dd":
-		return nil
-	}
-	sources, dest := plain, folder
-	if folder == "" {
-		if len(plain) == 0 {
-			return nil
-		}
-		sources, dest = plain[:len(plain)-1], plain[len(plain)-1]
-		if prog == "ln" && len(plain) == 1 {
-			sources, dest = plain, "."
-		}
-	}
-	out := []string{dest}
-	c := path.Clean(dest)
-	if folder != "" || c == "." || c == ".." || strings.HasSuffix(dest, "/") || strings.HasSuffix("/"+c, "/.se/sessions") {
-		for _, s := range sources {
-			out = append(out, path.Join(dest, path.Base(s)))
-		}
-	}
-	if prog == "mv" {
-		out = append(out, sources...)
-	}
-	return out
-}
-
-// writerOption reads the option at the start of args as option does, with the long options of the writers.
-func writerOption(args []string, takes string) (name, value string, n int) {
-	if a := args[0]; strings.HasPrefix(a, "--") && !strings.Contains(a, "=") && writerLong(a[2:]) {
-		if len(args) > 1 {
-			return a[2:], args[1], 2
-		}
-		return a[2:], "", 1
-	}
-	return option(args, takes)
-}
-
-// pathEntry gives the entry of the files list that names the path p of the repository: the file, or a path in the
-// folder (a match that ends in "/"); nil for none.
-func pathEntry(paths []entry, p string) *entry {
-	p = path.Clean(p)
-	for i, e := range paths {
-		m := path.Clean(e.Match)
-		if p == m || strings.HasSuffix(e.Match, "/") && strings.HasPrefix(p, m+"/") {
-			return &paths[i]
-		}
-	}
-	return nil
 }
 
 // pathRefusal refuses a write to the path p that the entry e names.
@@ -908,15 +640,15 @@ func matches(p, q string) bool {
 	return ok && strings.ContainsAny(p, "*?[")
 }
 
-// named gives the entry of the files list that the path p of the repository, with its patterns, names; nil for
-// none.
-func (rd *reading) named(p string) *entry {
+// named gives the entry of the files list paths that the path p of the repository, with its patterns, names: the
+// file, or a path in the folder (a match that ends in "/"); nil for none.
+func named(paths []entry, p string) *entry {
 	parts := strings.Split(p, "/")
-	for i, e := range rd.paths {
+	for i, e := range paths {
 		m := path.Clean(e.Match)
 		k := len(strings.Split(m, "/"))
 		if matches(p, m) || strings.HasSuffix(e.Match, "/") && len(parts) >= k && matches(path.Join(parts[:k]...), m) {
-			return &rd.paths[i]
+			return &paths[i]
 		}
 	}
 	return nil
@@ -941,7 +673,7 @@ func reaches(p, q string) bool {
 func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 	for _, t := range written {
 		if p, ok := rd.rel(t); ok {
-			if e := rd.named(p); e != nil {
+			if e := named(rd.paths, p); e != nil {
 				return pathRefusal(*e, p)
 			}
 		}
@@ -972,19 +704,14 @@ func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 	return nil
 }
 
-// unguarded says why the guard cannot read a simple command, or "" when it can.
-func unguarded(args []string) string {
+// unguarded says why the guard cannot read the simple command args, with what it does ef, or "" when it can.
+func unguarded(args []string, ef effect) string {
 	prog := path.Base(args[0])
-	_, writer := writers()[prog]
+	_, known := grammars()[prog]
 	switch {
-	case prog == "find":
-		return found(args).unread
-	case prog == "sed":
-		_, why := sed(args[1:])
-		return why
-	case runs(args) != "":
-		return runs(args)
-	case readOnly(prog) || writer || fetchers(prog) || prog == "se": // se checks its own writes
+	case ef.unread != "":
+		return ef.unread
+	case readOnly(prog) || known || prog == "find" || prog == "se": // se checks its own writes
 		return ""
 	case prog == "git":
 		if sub, _, _ := gitSub(args[1:]); !gitKnown(sub) {

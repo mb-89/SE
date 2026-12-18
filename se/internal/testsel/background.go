@@ -7,12 +7,9 @@ package testsel
 // the open tests of the quiet files whose other inputs are quiet too.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -159,22 +156,10 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 		return nil, nil
 	}
 	var quiet, busy []string
-	for p := range b.seen {
-		if !slices.Contains(changed, p) {
-			delete(b.seen, p)
-		}
-	}
-	for _, p := range changed {
-		if language(p) != "go" {
-			continue
-		}
-		h := b.hash(p)
-		t, ok := b.seen[p]
-		if !ok || t.hash != h {
-			t = touch{hash: h, at: now}
-			b.seen[p] = t
-		}
-		if now.Sub(t.at) >= m.Quiet {
+	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return language(p) != "go" })
+	b.look(b.seen, changed, gos, now)
+	for _, p := range gos {
+		if now.Sub(b.seen[p].at) >= m.Quiet {
 			quiet = append(quiet, p)
 		} else {
 			busy = append(busy, p)
@@ -188,7 +173,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 		held := b.open(busy)
 		ids = slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(held, id) })
 	}
-	state := b.state()
+	state := stateOf(b.seen)
 	ids = slices.DeleteFunc(ids, func(id string) bool { return b.started[id] == state })
 	if len(ids) == 0 {
 		return nil, nil
@@ -210,8 +195,7 @@ func (b *Background) hash(p string) string {
 	if err != nil {
 		return "gone"
 	}
-	s := sha256.Sum256(data)
-	return hex.EncodeToString(s[:])
+	return hash(data)
 }
 
 // open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
@@ -222,26 +206,36 @@ func (b *Background) open(ps []string) []string {
 	}
 	var ids []string
 	for _, t := range r.tests {
-		if t.Result == "pending" && !slices.Contains(ids, t.ID) {
+		if t.Result == "pending" {
 			ids = append(ids, t.ID)
 		}
 	}
-	sort.Strings(ids)
-	return ids
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
-// state is one hash of the changed files the element sees, with their hashes: the state of the inputs.
-func (b *Background) state() string {
-	ps := make([]string, 0, len(b.seen))
-	for p := range b.seen {
-		ps = append(ps, p)
+// look forgets the files of seen that are no longer changed, and notes for each of ps its content and when that
+// content was first seen.
+func (b *Background) look(seen map[string]touch, changed, ps []string, now time.Time) {
+	for p := range seen {
+		if !slices.Contains(changed, p) {
+			delete(seen, p)
+		}
 	}
-	sort.Strings(ps)
-	h := sha256.New()
 	for _, p := range ps {
-		fmt.Fprintf(h, "%s %s\n", p, b.seen[p].hash)
+		if h := b.hash(p); seen[p].hash != h { // a file not seen yet has no hash
+			seen[p] = touch{hash: h, at: now}
+		}
 	}
-	return hex.EncodeToString(h.Sum(nil))
+}
+
+// stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.
+func stateOf(seen map[string]touch) string {
+	var b strings.Builder
+	for _, p := range slices.Sorted(maps.Keys(seen)) {
+		fmt.Fprintf(&b, "%s %s\n", p, seen[p].hash)
+	}
+	return hash([]byte(b.String()))
 }
 
 // Start runs the element on its port (instance checks): at each clock/minute it reads settings/effective and makes
@@ -263,31 +257,21 @@ func (b *Background) Start(p sio.HubPort, report func([]api.Finding)) (func(), e
 // last check get `se check <paths>`. One run at a time: while a run goes, a look starts nothing. Nothing runs while
 // a file is busy: the person's rule.
 func (b *Background) checks(changed []string, now time.Time, quiet time.Duration) {
-	for p := range b.cseen {
-		if !slices.Contains(changed, p) {
-			delete(b.cseen, p)
-		}
-	}
+	b.look(b.cseen, changed, changed, now)
 	all, due := true, map[string]string{}
 	for _, p := range changed {
-		h := b.hash(p)
-		t, ok := b.cseen[p]
-		if !ok || t.hash != h {
-			t = touch{hash: h, at: now}
-			b.cseen[p] = t
-		}
-		switch {
+		switch t := b.cseen[p]; {
 		case now.Sub(t.at) < quiet:
 			all = false
-		case b.checked[p] != h:
-			due[p] = h
+		case b.checked[p] != t.hash:
+			due[p] = t.hash
 		}
 	}
 	if b.checking {
 		return
 	}
 	if !b.first {
-		key := b.head() + " " + b.checkState()
+		key := b.head() + " " + stateOf(b.cseen)
 		if !all || key == b.firstKey {
 			return
 		}
@@ -335,13 +319,4 @@ func (b *Background) head() string {
 		return ""
 	}
 	return log[0].ID
-}
-
-// checkState is one hash of the changed files the checks see, with their hashes.
-func (b *Background) checkState() string {
-	h := sha256.New()
-	for _, p := range slices.Sorted(maps.Keys(b.cseen)) {
-		fmt.Fprintf(h, "%s %s\n", p, b.cseen[p].hash)
-	}
-	return hex.EncodeToString(h.Sum(nil))
 }

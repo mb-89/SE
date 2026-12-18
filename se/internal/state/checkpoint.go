@@ -21,29 +21,13 @@ const Version = releases.This
 // step's inputs, C42). Only E2 commits, on the work branch. A step commits and never pushes, a gate step neither:
 // the gate's bless pushes (DEC-U82, VC2.3).
 func CommitStep(x sio.IO, stepID string) cli.Answer {
-	args := []string{"--step", stepID}
-	if Mode(x) != "SE" {
-		return Foreign(x, "SE does not commit here", "commit with git")
+	model, step, refused := stepFor(x, stepID, "se "+stepID)
+	if refused != nil {
+		return *refused
 	}
-	if cause, fix, ok := onDefault(x.VCS); ok {
-		return cli.Refuse(cause, fix+", then se "+args[1])
-	}
-	model, err := Model(x.Files)
-	if err != nil {
-		return unreadable(err, "check "+modelPath)
-	}
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == args[1] })
-	if i < 0 {
-		ids := make([]string, len(model))
-		for j, s := range model {
-			ids[j] = s.ID
-		}
-		return cli.Refuse("no step "+args[1]+" in the process model", "use "+strings.Join(cli.Closest(args[1], ids), " or "))
-	}
-	step := model[i]
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
-		return cli.Refuse(err.Error(), "run se "+args[1]+" in a Git repository with a commit")
+		return cli.Refuse(err.Error(), "run se "+stepID+" in a Git repository with a commit")
 	}
 	for _, p := range changed {
 		if !step.owned(p) && !elementOnly(model, p) {
@@ -78,12 +62,47 @@ func trailers(id, hash string) sio.Trailers {
 	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
 }
 
-// onDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
+// stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
+// process model. It gives the model and the step, or the answer to return; again names the command to type again.
+func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
+	refuse := func(a cli.Answer) ([]Step, Step, *cli.Answer) { return nil, Step{}, &a }
+	if Mode(x) != "SE" {
+		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
+	}
+	if cause, fix, ok := OnDefault(x.VCS); ok {
+		return refuse(cli.Refuse(cause, fix+", then "+again))
+	}
+	model, err := Model(x.Files)
+	if err != nil {
+		return refuse(unreadable(err, "check "+modelPath))
+	}
+	step, ok := findStep(model, id)
+	if !ok {
+		return refuse(noStep(model, id))
+	}
+	return model, step, nil
+}
+
+// findStep gives the step id of the model, or false.
+func findStep(model []Step, id string) (Step, bool) {
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	if i < 0 {
+		return Step{}, false
+	}
+	return model[i], true
+}
+
+// noStep is the refusal of a step id the process model does not have, with the closest ids.
+func noStep(model []Step, id string) cli.Answer {
+	return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids(model)), " or "))
+}
+
+// OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
 // well, as se push dev refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
-func onDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
 	if _, err := g.Log("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
@@ -134,29 +153,15 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
 	id := args[1]
-	if Mode(x) != "SE" {
-		return Foreign(x, "SE does not commit here", "commit with git")
+	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
+	if refused != nil {
+		return *refused
 	}
-	if cause, fix, ok := onDefault(x.VCS); ok {
-		return cli.Refuse(cause, fix+", then se step done "+id+" --reason <why>")
-	}
-	model, err := Model(x.Files)
-	if err != nil {
-		return unreadable(err, "check "+modelPath)
-	}
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
-	if i < 0 {
-		ids := make([]string, len(model))
-		for j, s := range model {
-			ids[j] = s.ID
-		}
-		return cli.Refuse("no step "+id+" in the process model", "use "+strings.Join(cli.Closest(id, ids), " or "))
-	}
-	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, model[i]) {
+	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
-			"write the step's output in "+strings.Join(model[i].Owns, ", ")+" and commit it with se "+id)
+			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
-	_, hash, err := Inputs(x.Files, model, model[i])
+	_, hash, err := Inputs(x.Files, model, step)
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
@@ -166,6 +171,3 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
 }
-
-// OnDefault is onDefault for the step targets: they name the work branch before the checkpoint is refused.
-func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) { return onDefault(g) }

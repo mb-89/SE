@@ -4,13 +4,12 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"se/internal/resolve"
 )
 
-// Timer is the part of the clock module (C36) a progress line needs.
-type Timer interface {
-	Now() time.Time
-	After(d time.Duration) <-chan time.Time
-}
+// Timer is the part of the clock module (C36) a progress line needs: the one resolve.Progress needs.
+type Timer = resolve.Timer
 
 // Slow runs op and prints "se: progress: <what>, <n> s" on w each whole minute since start until op ends (C43
 // use 8, Q15). A nil w prints nothing.

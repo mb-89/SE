@@ -165,7 +165,7 @@ func headings(b []byte) []string {
 
 // templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, p string, b []byte) []Finding {
+func templateGap(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -193,7 +193,7 @@ func templateGap(x sio.IO, p string, b []byte) []Finding {
 }
 
 // blockUse is mod-001 (C17, F38): an entry of another module's block list in a code file.
-func blockUse(x sio.IO, p string, b []byte) []Finding {
+func blockUse(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
 	ms, _ := Modules(x.Files)
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
@@ -210,7 +210,7 @@ func blockUse(x sio.IO, p string, b []byte) []Finding {
 
 // staleSuite is tst-003 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
-func staleSuite(x sio.IO, p string, _ []byte) []Finding {
+func staleSuite(x sio.IO, _ *treeIndex, p string, _ []byte) []Finding {
 	ms, _ := Modules(x.Files)
 	m, ok := ModuleOf(ms, p)
 	if !ok || !m.IO {

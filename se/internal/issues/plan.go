@@ -268,14 +268,7 @@ func withText(body, id, iter, text string) string {
 // chars counts the characters of a body, as GitHub's limit does (SP4: characters, not bytes).
 func chars(s string) int { return len([]rune(s)) }
 
-// ids gives the IDs of the packages.
-func (p Plan) ids() []string {
-	var out []string
-	for _, pk := range p.Packages {
-		out = append(out, pk.ID)
-	}
-	return out
-}
-
 // has says whether the cut holds the package.
-func (p Plan) has(id string) bool { return slices.Contains(p.ids(), id) }
+func (p Plan) has(id string) bool {
+	return slices.ContainsFunc(p.Packages, func(pk Package) bool { return pk.ID == id })
+}

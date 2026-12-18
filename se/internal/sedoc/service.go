@@ -110,13 +110,40 @@ func check(t *Template, ref string) error {
 	return nil
 }
 
-// args reads the request's arguments into out.
-func args(r *msg.Request, out any) error {
+// docArgs are the arguments of the four requests; each request reads the ones it takes.
+type docArgs struct {
+	Template string `json:"template"`
+	Path     string `json:"path"`
+	State    string `json:"state"`
+	Instance any    `json:"instance"`
+	Patch    any    `json:"patch"`
+	From     string `json:"from"`
+	Out      string `json:"out"`
+	Adapter  string `json:"adapter"`
+}
+
+// args reads the request's arguments.
+func args(r *msg.Request) (docArgs, error) {
+	var a docArgs
 	b, _ := json.Marshal(r.Args)
-	if err := json.Unmarshal(b, out); err != nil {
-		return refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
+	if err := json.Unmarshal(b, &a); err != nil {
+		return a, refuse("doc.args", r.Kind+": the arguments cannot be read: "+err.Error(),
 			"the arguments of "+r.Kind+" as the contract names them", "se doc -h shows them")
 	}
+	return a, nil
+}
+
+// fromText decodes an argument that the shell gives as JSON text; any other value stays as it is.
+func fromText(v *any, what, expectation, remedy string) error {
+	txt, ok := (*v).(string)
+	if !ok {
+		return nil
+	}
+	x, err := decode([]byte(txt))
+	if err != nil {
+		return refuse("doc.args", what+" is no JSON: "+err.Error(), expectation, remedy)
+	}
+	*v = x
 	return nil
 }
 
@@ -135,25 +162,16 @@ func (s *Service) home(p string) (string, error) {
 
 // Create writes a new document through the gate: doc/create {template, path, state, instance}.
 func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Template string `json:"template"`
-		Path     string `json:"path"`
-		State    string `json:"state"`
-		Instance any    `json:"instance"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
 	if a.State == "" {
 		a.State = Draft
 	}
-	if s, ok := a.Instance.(string); ok { // the shell gives the instance as JSON text
-		v, err := decode([]byte(s))
-		if err != nil {
-			return nil, refuse("doc.args", "the instance is no JSON: "+err.Error(), "the instance as one JSON object",
-				"give the instance as JSON, for example from a file with -")
-		}
-		a.Instance = v
+	if err := fromText(&a.Instance, "the instance", "the instance as one JSON object",
+		"give the instance as JSON, for example from a file with -"); err != nil {
+		return nil, err
 	}
 	t, err := s.template(a.Template)
 	if err != nil {
@@ -167,7 +185,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 		return nil, refuse("doc.exists", p+" exists", "doc/create makes a new document",
 			"change it with doc/patch, or give another path")
 	}
-	inst := normal(a.Instance)
+	inst := clone(a.Instance)
 	if errs := t.Check(inst, a.State); len(errs) > 0 {
 		return nil, refused(p, t, errs, nil)
 	}
@@ -182,21 +200,13 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 // Patch applies a JSON Patch through the gate, all or nothing: doc/patch {path, patch, state}. A test of /_hash
 // checks the base; state moves the document to draft or complete.
 func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path  string `json:"path"`
-		Patch any    `json:"patch"`
-		State string `json:"state"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
-	if txt, ok := a.Patch.(string); ok {
-		v, err := decode([]byte(txt))
-		if err != nil {
-			return nil, refuse("doc.args", "the patch is no JSON: "+err.Error(), "a JSON Patch (RFC 6902): a list of operations",
-				"give the patch as JSON")
-		}
-		a.Patch = v
+	if err := fromText(&a.Patch, "the patch", "a JSON Patch (RFC 6902): a list of operations",
+		"give the patch as JSON"); err != nil {
+		return nil, err
 	}
 	var ops []Op
 	b, _ := json.Marshal(a.Patch)
@@ -204,11 +214,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 		return nil, refuse("doc.args", "the patch is no list of operations", "a JSON Patch (RFC 6902)",
 			`give [{"op": "replace", "path": "/title", "value": "..."}]`)
 	}
-	p, err := s.home(a.Path)
-	if err != nil {
-		return nil, err
-	}
-	d, t, err := s.read(p, r.Actor)
+	p, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -236,11 +242,8 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 // Get gives a document: doc/get {path} or {from: page.html}. A home that a person edited is read through the
 // gate: a right edit is kept as a snapshot, a wrong one is refused with the last good snapshot.
 func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path string `json:"path"`
-		From string `json:"from"`
-	}
-	if err := args(r, &a); err != nil {
+	a, err := args(r)
+	if err != nil {
 		return nil, err
 	}
 	if a.From != "" {
@@ -259,11 +262,7 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 		}
 		return answer("read "+a.From, d, Hash(d.Instance)), nil
 	}
-	p, err := s.home(a.Path)
-	if err != nil {
-		return nil, err
-	}
-	d, _, err := s.read(p, r.Actor)
+	p, d, _, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -272,19 +271,11 @@ func (s *Service) Get(r *msg.Request) (*msg.Answer, error) {
 
 // Render writes the standalone page: doc/render {path, out}. The answer lists the content the page does not show.
 func (s *Service) Render(r *msg.Request) (*msg.Answer, error) {
-	var a struct {
-		Path    string `json:"path"`
-		Out     string `json:"out"`
-		Adapter string `json:"adapter"`
-	}
-	if err := args(r, &a); err != nil {
-		return nil, err
-	}
-	p, err := s.home(a.Path)
+	a, err := args(r)
 	if err != nil {
 		return nil, err
 	}
-	d, t, err := s.read(p, r.Actor)
+	p, d, t, err := s.read(a.Path, r.Actor)
 	if err != nil {
 		return nil, err
 	}
@@ -345,24 +336,29 @@ func (s *Service) adapterOf(p string) *Adapter {
 	return nil
 }
 
-// read reads the home at p through the gate. An edit that a person made and that passes is kept as a snapshot.
-func (s *Service) read(p, actor string) (Doc, *Template, error) {
+// read reads the home at the path given through the gate, and gives its path in the project. An edit that a
+// person made and that passes is kept as a snapshot.
+func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
+	p, err := s.home(given)
+	if err != nil {
+		return "", Doc{}, nil, err
+	}
 	b, err := s.Files.Read(p)
 	if err != nil {
-		return Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
+		return "", Doc{}, nil, refuse("doc.missing-home", "no document "+p+": "+err.Error(), "a document that doc/create made",
 			"create it with doc/create")
 	}
 	last, _ := s.last(p)
 	d, err := ReadHome(b)
 	if err != nil {
-		return Doc{}, nil, refusedHome(p, err.Error(), last)
+		return "", Doc{}, nil, refusedHome(p, err.Error(), last)
 	}
 	t, err := s.template(d.Template)
 	if err != nil {
-		return Doc{}, nil, err
+		return "", Doc{}, nil, err
 	}
 	if errs := t.Check(d.Instance, d.State); len(errs) > 0 {
-		return Doc{}, nil, refused(p, t, errs, last)
+		return "", Doc{}, nil, refused(p, t, errs, last)
 	}
 	if h := Hash(d.Instance); last == nil || last.Hash != h || last.State != d.State {
 		parent := ""
@@ -370,10 +366,10 @@ func (s *Service) read(p, actor string) (Doc, *Template, error) {
 			parent = last.Hash
 		}
 		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
-			return Doc{}, nil, err
+			return "", Doc{}, nil, err
 		}
 	}
-	return d, t, nil
+	return p, d, t, nil
 }
 
 func orPerson(actor string) string {
@@ -461,24 +457,30 @@ func refused(p string, t *Template, errs []Error, last *Snapshot) *msg.Refusal {
 		}
 		remedy = append(remedy, e.Remedy)
 	}
-	detail := map[string]any{"errors": errs}
-	if last != nil {
-		detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
-		remedy = append(remedy, "or restore the last good snapshot "+last.Hash+" from "+HistoryPath(p))
-	}
-	return &msg.Refusal{ID: "doc.refused",
+	r := &msg.Refusal{ID: "doc.refused",
 		Cause:       fmt.Sprintf("%s: %d wrong field(s): %s", p, len(errs), strings.Join(cause, "; ")),
 		Expectation: "every field of a document has a value its template " + t.Ref() + " allows",
-		Remedy:      strings.Join(remedy, "; "), Detail: detail}
+		Remedy:      strings.Join(remedy, "; "), Detail: map[string]any{"errors": errs}}
+	return withLast(r, p, last, "; or")
 }
 
 // refusedHome refuses a home that cannot be read, with the last good snapshot.
 func refusedHome(p, cause string, last *Snapshot) *msg.Refusal {
 	r := refuse("doc.refused", p+": "+cause, "a home with the front matter se: and one block ```se:<template>```",
 		"repair "+p)
-	if last != nil {
-		r.Detail = map[string]any{"last_good": map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}}
-		r.Remedy += ", or restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
+	return withLast(r, p, last, ", or")
+}
+
+// withLast adds the last good snapshot of the home at p to the refusal r: in its detail, and as the remedy's
+// alternative after sep. With no snapshot, r stays as it is.
+func withLast(r *msg.Refusal, p string, last *Snapshot, sep string) *msg.Refusal {
+	if last == nil {
+		return r
 	}
+	if r.Detail == nil {
+		r.Detail = map[string]any{}
+	}
+	r.Detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
+	r.Remedy += sep + " restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
 	return r
 }

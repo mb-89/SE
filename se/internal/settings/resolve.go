@@ -5,6 +5,7 @@
 package settings
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -269,27 +270,20 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	for _, k := range keys {
 		p := byKey[k]
 		s := &msg.Settings{Key: k, Value: p.Default, Source: FromDefault, By: "se"}
-		if e, ok := project[k]; ok {
-			if v, r := p.take(e.Value, e.Why, ProjectFile); r != nil {
+		// apply takes a layer's value over the one below; a value the parameter does not take leaves that one
+		apply := func(v any, by, why, where, source string) {
+			v, r := p.take(v, why, where)
+			if r != nil {
 				probs = append(probs, r)
-			} else {
-				by := e.By
-				if by == "" {
-					by = "person" // DEC-7a: only a person writes the project's settings
-				}
-				s = &msg.Settings{Key: k, Value: v, Source: FromProject, By: by, Why: e.Why}
+				return
 			}
+			s = &msg.Settings{Key: k, Value: v, Source: source, By: cmp.Or(by, "person"), Why: why} // DEC-7a: only a person writes the settings
+		}
+		if e, ok := project[k]; ok {
+			apply(e.Value, e.By, e.Why, ProjectFile, FromProject)
 		}
 		if o, ok := sess[k]; ok {
-			if v, r := p.take(o.Value, o.Why, "the session"); r != nil {
-				probs = append(probs, r)
-			} else {
-				by := o.By
-				if by == "" {
-					by = "person"
-				}
-				s = &msg.Settings{Key: k, Value: v, Source: FromSession, By: by, Why: o.Why}
-			}
+			apply(o.Value, o.By, o.Why, "the session", FromSession)
 		}
 		out = append(out, s)
 	}

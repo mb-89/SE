@@ -124,7 +124,7 @@ func (t *Template) cssTokens() string {
 func drawStructure(b *bytes.Buffer, t *Template, n Node, inst any) {
 	switch n.Node {
 	case "document":
-		title, _ := getString(inst, n.Title)
+		title, _ := getAs[string](inst, n.Title)
 		fmt.Fprintf(b, "<h1>%s</h1>\n", html.EscapeString(title))
 	case "section":
 		fmt.Fprintf(b, "<h2>%s</h2>\n", html.EscapeString(n.Heading))
@@ -143,14 +143,14 @@ func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
 		}
 		return
 	}
-	list, _ := getList(inst, n.Each)
+	list, _ := getAs[[]any](inst, n.Each)
 	b.WriteString("<dl>\n")
 	for _, it := range list {
 		v, err := get(it, n.At)
 		if err != nil {
 			continue
 		}
-		label, _ := getString(it, "/label")
+		label, _ := getAs[string](it, "/label")
 		fmt.Fprintf(b, "<dt>%s</dt><dd>%s</dd>\n", html.EscapeString(label), html.EscapeString(fmt.Sprint(v)))
 	}
 	b.WriteString("</dl>\n")
@@ -159,14 +159,14 @@ func (t *Template) field(b *bytes.Buffer, n Node, inst any) {
 // matrix writes a decision matrix: a row per criterion with its weight, a column per candidate with its marks and
 // reasons, the totals (weight times mark), and the suggestion: the candidate with the highest total.
 func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
-	rows, _ := getList(inst, n.Rows)
-	cols, _ := getList(inst, n.Columns)
-	datum, _ := getString(inst, n.Datum)
+	rows, _ := getAs[[]any](inst, n.Rows)
+	cols, _ := getAs[[]any](inst, n.Columns)
+	datum, _ := getAs[string](inst, n.Datum)
 	b.WriteString("<div class=\"pugh-scroll\" role=\"region\" aria-label=\"Decision matrix\">\n<table class=\"pugh-matrix\">\n<thead>\n<tr><th>Criterion</th><th>Weight</th>")
 	for _, c := range cols {
-		label, _ := getString(c, "/label")
+		label, _ := getAs[string](c, "/label")
 		head := label
-		if short, ok := getString(c, "/short"); ok && short != "" {
+		if short, ok := getAs[string](c, "/short"); ok && short != "" {
 			head += " · " + short
 		}
 		fmt.Fprintf(b, "<th>%s</th>", html.EscapeString(head))
@@ -174,10 +174,9 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 	b.WriteString("</tr>\n</thead>\n<tbody>\n")
 	totals := make([]float64, len(cols))
 	for _, r := range rows {
-		key, _ := getString(r, "/key")
-		label, _ := getString(r, "/label")
-		w, _ := get(r, "/weight")
-		weight, _ := w.(float64)
+		key, _ := getAs[string](r, "/key")
+		label, _ := getAs[string](r, "/label")
+		weight, _ := getAs[float64](r, "/weight")
 		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td>", html.EscapeString(label), num(weight))
 		for j, c := range cols {
 			at := "/marks/" + escapeToken(key)
@@ -196,7 +195,7 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 				class = " class=\"pugh-worse\""
 			}
 			title := ""
-			if because, ok := getString(c, at+"/because"); ok {
+			if because, ok := getAs[string](c, at+"/because"); ok {
 				title = " title=\"" + html.EscapeString(because) + "\""
 			}
 			fmt.Fprintf(b, "<td%s%s>%s</td>", class, title, signed(mark))
@@ -210,9 +209,9 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 	b.WriteString("</tr>\n</tbody>\n</table>\n</div>\n")
 	best, datumLabel := -1, ""
 	for j, c := range cols {
-		k, _ := getString(c, "/key")
+		k, _ := getAs[string](c, "/key")
 		if k == datum {
-			datumLabel, _ = getString(c, "/label")
+			datumLabel, _ = getAs[string](c, "/label")
 		}
 		if best < 0 || totals[j] > totals[best] {
 			best = j
@@ -221,8 +220,8 @@ func (t *Template) matrix(b *bytes.Buffer, n Node, inst any) {
 	if best < 0 {
 		return
 	}
-	label, _ := getString(cols[best], "/label")
-	if k, _ := getString(cols[best], "/key"); k == datum || totals[best] <= 0 {
+	label, _ := getAs[string](cols[best], "/label")
+	if k, _ := getAs[string](cols[best], "/key"); k == datum || totals[best] <= 0 {
 		fmt.Fprintf(b, "<p class=\"pugh-suggestion\">Keep %s: nothing beats it</p>\n", html.EscapeString(datumLabel))
 		return
 	}
@@ -243,22 +242,11 @@ func escapeToken(k string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1")
 }
 
-func getList(v any, p string) ([]any, bool) {
-	x, err := get(v, p)
-	if err != nil {
-		return nil, false
-	}
-	l, ok := x.([]any)
-	return l, ok
-}
-
-func getString(v any, p string) (string, bool) {
-	x, err := get(v, p)
-	if err != nil {
-		return "", false
-	}
-	s, ok := x.(string)
-	return s, ok
+// getAs gives the value at the pointer p of v as a T, and whether it is one.
+func getAs[T any](v any, p string) (T, bool) {
+	x, _ := get(v, p)
+	t, ok := x.(T)
+	return t, ok
 }
 
 var (

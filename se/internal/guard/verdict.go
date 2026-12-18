@@ -12,7 +12,6 @@ package guard
 
 import (
 	"fmt"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -172,7 +171,7 @@ func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 			v.Override = override(v.Guard)
 			out = append(out, v)
 		}
-		rs, err := shell.Runs(strings.Join(a.Args, " "), program(a.Tool) == "pwsh")
+		rs, err := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh")
 		if err != nil {
 			return out // the rule shell.unparsed refuses the line
 		}
@@ -229,23 +228,17 @@ func override(name string) string {
 	return `se cfg set guard.` + name + ` off --why "<why>"`
 }
 
-// program gives the program name of a word: the base name, lower case, without .exe.
-func program(w string) string {
-	w = strings.ToLower(path.Base(strings.ReplaceAll(w, `\`, "/")))
-	return strings.TrimSuffix(w, ".exe")
-}
-
 // Match says whether the simple command args is the command the match m names (blocklist/1 of
 // se/internal/checks/blocklist.go, ported): the program, then the first word as the first argument that is no
 // option (git's subcommand after git's own options), then each later word in order anywhere after it. `-c <key>`
 // after git is a setting git gets for the one command (-c or --config-env).
 func Match(m string, args []string) bool {
 	words := strings.Fields(m)
-	if len(words) == 0 || len(args) == 0 || program(args[0]) != words[0] {
+	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] {
 		return false
 	}
 	rest, words := args[1:], words[1:]
-	if program(args[0]) == "git" {
+	if shell.Program(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)
 		for len(words) > 1 && words[0] == "-c" {
 			if !configured(words[1], configs) {
@@ -278,7 +271,7 @@ func Match(m string, args []string) bool {
 // gitConfig gives the words of r, with git's settings from the variables in force as -c options after git: each
 // GIT_CONFIG_KEY_<n> and each key of GIT_CONFIG_PARAMETERS (ported from the old guard, PS3.7).
 func gitConfig(r shell.Run) []string {
-	if len(r.Words) == 0 || program(r.Words[0]) != "git" {
+	if len(r.Words) == 0 || shell.Program(r.Words[0]) != "git" {
 		return r.Words
 	}
 	var keys []string

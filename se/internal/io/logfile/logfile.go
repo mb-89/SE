@@ -9,15 +9,14 @@
 package logfile
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/statedir"
 )
 
@@ -95,25 +94,7 @@ func (r *Real) create(p string) error {
 	if _, err := os.Stat(p); err == nil {
 		return nil
 	}
-	tmp, err := os.CreateTemp(r.dir, ".new-*.log")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.WriteString(r.head + "\n")
-	if cerr := tmp.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		return werr
-	}
-	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
-		return err
-	}
-	if err := os.Link(tmp.Name(), p); err != nil && !errors.Is(err, os.ErrExist) {
-		return err
-	}
-	return nil
+	return files.Create(p, r.head+"\n", 0o600)
 }
 
 // Read gives the whole file of session; a missing file is fs.ErrNotExist. A session that is no file name is
@@ -126,13 +107,8 @@ func (r *Real) Read(session string) (string, error) {
 	return string(b), err
 }
 
-// fileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator.
-func fileName(s string) error {
-	if s == "" || s == "." || s == ".." || strings.ContainsAny(s, `/\:`) {
-		return fmt.Errorf("the name %q is no file name", s)
-	}
-	return nil
-}
+// fileName refuses a name that is no plain file name.
+func fileName(s string) error { return statedir.FileName("the name", s) }
 
 // Fake keeps the files in memory, with the same rules as Real.
 type Fake struct {

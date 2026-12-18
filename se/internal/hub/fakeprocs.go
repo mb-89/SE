@@ -55,24 +55,21 @@ func (f *FakeProcs) Start(program string, args []string, env map[string]string, 
 
 // Started counts the processes of program that were started; "" counts all.
 func (f *FakeProcs) Started(program string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, p := range f.procs {
-		if program == "" || p.Program == program {
-			n++
-		}
-	}
-	return n
+	return f.count(program, func(*FakeProc) bool { return true })
 }
 
 // Live counts the processes of program that run; "" counts all.
 func (f *FakeProcs) Live(program string) int {
+	return f.count(program, func(p *FakeProc) bool { return !p.ended })
+}
+
+// count counts the processes of program ("" for all) that also fit.
+func (f *FakeProcs) count(program string, fit func(*FakeProc) bool) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0
 	for _, p := range f.procs {
-		if (program == "" || p.Program == program) && !p.ended {
+		if (program == "" || p.Program == program) && fit(p) {
 			n++
 		}
 	}
@@ -103,7 +100,7 @@ type FakeProc struct {
 	dead    chan struct{}
 	ended   bool // guarded by procs.mu
 	code    int
-	conns   []*fakeConn
+	conns   []*memConn
 	locks   []string
 }
 
@@ -126,7 +123,7 @@ func (p *FakeProc) Sys() module.Sys {
 			if err != nil {
 				return nil, err
 			}
-			fc := c.(*fakeConn)
+			fc := c.(*memConn)
 			p.procs.mu.Lock()
 			p.conns = append(p.conns, fc)
 			ended := p.ended

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -267,9 +268,14 @@ func disabled(n *html.Node) bool {
 }
 
 func described(doc *html.Node, n *html.Node) string {
+	return byIDs(doc, attr(n, "aria-describedby"))
+}
+
+// byIDs gives the texts of the elements under root whose ids the attribute value ids lists, joined.
+func byIDs(root *html.Node, ids string) string {
 	var parts []string
-	for _, id := range strings.Fields(attr(n, "aria-describedby")) {
-		if d := first(doc, func(c *html.Node) bool { return attr(c, "id") == id }); d != nil {
+	for _, id := range strings.Fields(ids) {
+		if d := first(root, func(c *html.Node) bool { return attr(c, "id") == id }); d != nil {
 			parts = append(parts, strings.TrimSpace(text(d)))
 		}
 	}
@@ -299,16 +305,8 @@ func name(n *html.Node) string {
 	for root.Parent != nil {
 		root = root.Parent
 	}
-	if ids := strings.Fields(attr(n, "aria-labelledby")); len(ids) > 0 {
-		var parts []string
-		for _, id := range ids {
-			if l := first(root, func(c *html.Node) bool { return attr(c, "id") == id }); l != nil {
-				parts = append(parts, strings.TrimSpace(text(l)))
-			}
-		}
-		if s := strings.TrimSpace(strings.Join(parts, " ")); s != "" {
-			return s
-		}
+	if s := byIDs(root, attr(n, "aria-labelledby")); s != "" {
+		return s
 	}
 	if s := strings.TrimSpace(attr(n, "aria-label")); s != "" {
 		return s
@@ -370,12 +368,7 @@ func attr(n *html.Node, key string) string {
 }
 
 func has(n *html.Node, key string) bool {
-	for _, a := range n.Attr {
-		if a.Key == key {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(n.Attr, func(a html.Attribute) bool { return a.Key == key })
 }
 
 func tag(name string) func(*html.Node) bool { return func(n *html.Node) bool { return n.Data == name } }

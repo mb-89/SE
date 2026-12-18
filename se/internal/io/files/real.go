@@ -163,22 +163,34 @@ func (r Real) replace(full string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(data)
-	err = errors.Join(err, f.Close())
+	return Replace(full, data, fmode)
+}
+
+// Replace writes data to a temp file next to the file full, with the mode, and renames it over full: a reader sees
+// the old or the new bytes whole. The folder must be there.
+func Replace(full string, data []byte, mode os.FileMode) error {
+	f, err := tempFile(full, string(data), mode)
 	if err == nil {
-		err = os.Chmod(f.Name(), fmode)
+		err = swap(f, full, os.Rename)
 	}
-	if err == nil {
-		err = swap(f.Name(), full, os.Rename)
-	}
-	if err != nil {
-		_ = os.Remove(f.Name())
+	if err != nil && f != "" {
+		_ = os.Remove(f)
 	}
 	return err
+}
+
+// tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
+// made).
+func tempFile(full, data string, mode os.FileMode) (string, error) {
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(data)
+	if err = errors.Join(err, f.Close()); err == nil {
+		err = os.Chmod(f.Name(), mode)
+	}
+	return f.Name(), err
 }
 
 // Update reads, changes and replaces the file while it holds the file's lock.
@@ -356,19 +368,21 @@ func (r Real) create(full, data string) error {
 	if err := os.MkdirAll(filepath.Dir(full), dmode); err != nil {
 		return err
 	}
-	t, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	return Create(full, data, fmode)
+}
+
+// Create makes the file full whole with data and the mode, unless it is there already: a temp file is written and
+// linked into place, so no reader sees a part of it. A file made at the same time by another process wins. The
+// folder must be there.
+func Create(full, data string, mode os.FileMode) error {
+	t, err := tempFile(full, data, mode)
+	if t != "" {
+		defer os.Remove(t)
+	}
 	if err != nil {
 		return err
 	}
-	defer os.Remove(t.Name())
-	_, err = t.WriteString(data)
-	if err = errors.Join(err, t.Close()); err != nil {
-		return err
-	}
-	if err := os.Chmod(t.Name(), fmode); err != nil {
-		return err
-	}
-	if err := os.Link(t.Name(), full); err != nil && !errors.Is(err, os.ErrExist) {
+	if err := os.Link(t, full); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
 	}
 	return nil

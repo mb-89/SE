@@ -325,8 +325,7 @@ func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 }
 
 func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
-	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(EventSubject(id), func(b []byte) []byte {
+	return p.serve(name, OpWatch, OpUnwatch, EventSubject, func(b []byte) []byte {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
@@ -335,19 +334,10 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := p.do(OpWatch, Op{Name: name, ID: id}); err != nil {
-		stopSub()
-		return nil, err
-	}
-	return func() { _, _ = p.do(OpUnwatch, Op{Name: name, ID: id}); stopSub() }, nil
 }
 
 func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
-	id := p.r.newID()
-	stopSub, err := p.r.l.Subscribe(AskSubject(id), func(b []byte) []byte {
+	return p.serve(name, OpAnswer, OpUnanswer, AskSubject, func(b []byte) []byte {
 		ask, err := msg.Decode(b)
 		if err != nil {
 			return mustJSON(ErrorReply(err))
@@ -362,14 +352,22 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 		}
 		return mustJSON(OpReply{Messages: raw})
 	})
+}
+
+// serve subscribes handle to the subject of a new id, then asks the hub for op on name with that id. Its stop asks
+// for undo and ends the subscription.
+func (p remotePort) serve(name, op, undo string, subject func(id string) string,
+	handle func([]byte) []byte) (func(), error) {
+	id := p.r.newID()
+	stopSub, err := p.r.l.Subscribe(subject(id), handle)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.do(OpAnswer, Op{Name: name, ID: id}); err != nil {
+	if _, err := p.do(op, Op{Name: name, ID: id}); err != nil {
 		stopSub()
 		return nil, err
 	}
-	return func() { _, _ = p.do(OpUnanswer, Op{Name: name, ID: id}); stopSub() }, nil
+	return func() { _, _ = p.do(undo, Op{Name: name, ID: id}); stopSub() }, nil
 }
 
 // valueOf gives the value of name in the reply r.
@@ -399,41 +397,25 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 			return ExitNoHub
 		}
 	}
-	module, version := s.Env[NameEnv], s.Env[VersionEnv]
-	unlock, held, err := s.TryLock(LockPath(s.Env[LocksEnv], module, version))
-	if held {
-		return ExitHeld
-	}
-	if err != nil {
-		return ExitNoHub
-	}
-	defer unlock()
-	e, err := s.Dial(s.Env[URLEnv], s.Env[TokenEnv], Service(module), version)
-	if err != nil {
-		return ExitNoHub
-	}
-	l, ok := e.(Link)
-	if !ok {
-		return ExitNoHub
-	}
-	h := Remote(l, s.Env)
-	var stops []func()
-	for _, n := range names {
-		stop, err := parts[n](h)
-		if err != nil {
-			return ExitNoHub
+	return join(s, func(e Endpoints, hello Hello) (func(), error) {
+		l, ok := e.(Link)
+		if !ok {
+			return nil, errors.New("the connection of the module host is no Link")
 		}
-		stops = append(stops, stop)
-	}
-	defer func() {
-		for i := len(stops) - 1; i >= 0; i-- {
-			stops[i]()
+		h := Remote(l, s.Env)
+		var stops []func()
+		stopAll := func() {
+			for i := len(stops) - 1; i >= 0; i-- {
+				stops[i]()
+			}
 		}
-	}()
-	if err := e.Publish(HelloSubject, mustJSON(Hello{Protocol: Protocol, Module: module, Version: version,
-		Pid: s.Pid})); err != nil {
-		return ExitNoHub
-	}
-	<-e.Closed()
-	return 0
+		for _, n := range names {
+			stop, err := parts[n](h)
+			if err != nil {
+				return nil, err // the parts that started end with the process
+			}
+			stops = append(stops, stop)
+		}
+		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
+	})
 }

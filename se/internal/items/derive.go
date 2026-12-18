@@ -219,7 +219,7 @@ func (x *Index) stale(p, name string) []string {
 func (x *Index) derivedList(e Entry) []any {
 	vs, _ := x.values().Parse(e.Fields)
 	var out []any
-	for _, n := range slices.Sorted(mapKeys(vs)) {
+	for _, n := range slices.Sorted(maps.Keys(vs)) {
 		if vs[n].Kind != values.Derived {
 			continue
 		}
@@ -236,7 +236,7 @@ func (x *Index) derivedList(e Entry) []any {
 // deriveFindings adds a finding for each derived value of the item e at p that does not compute. The caller holds
 // the read lock.
 func (x *Index) deriveFindings(p string, e *Entry, vs map[string]values.Value, byID map[string]msg.Finding) {
-	for _, n := range slices.Sorted(mapKeys(vs)) {
+	for _, n := range slices.Sorted(maps.Keys(vs)) {
 		if vs[n].Kind != values.Derived {
 			continue
 		}

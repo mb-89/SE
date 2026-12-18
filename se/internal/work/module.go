@@ -52,37 +52,29 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // step states again; a write of a counted value writes the counts; each minute of clock/minute checks the head
 // commit, and a new one derives the states again. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
+	derive := func() { _ = m.Refresh(true) }
+	count := func() { _ = m.Refresh(false) }
+	watches := map[string]func(){itemsName: derive, stepsName: derive, settingsName: count, minuteName: func() {
+		if m.moved() {
+			derive()
+		}
+	}}
+	for _, name := range counted() {
+		watches[name] = count
+	}
 	var stops []func()
 	stopAll := func() {
 		for _, s := range stops {
 			s()
 		}
 	}
-	watch := func(name string, fn func()) error {
+	for name, fn := range watches {
 		s, err := m.Port.Watch(name, func(sio.Value) { fn() })
-		if err == nil {
-			stops = append(stops, s)
-		}
-		return err
-	}
-	derive := func() { _ = m.Refresh(true) }
-	count := func() { _ = m.Refresh(false) }
-	minute := func() {
-		if m.moved() {
-			derive()
-		}
-	}
-	for name, fn := range map[string]func(){itemsName: derive, stepsName: derive, minuteName: minute, settingsName: count} {
-		if err := watch(name, fn); err != nil {
+		if err != nil {
 			stopAll()
 			return nil, err
 		}
-	}
-	for _, name := range counted() {
-		if err := watch(name, count); err != nil {
-			stopAll()
-			return nil, err
-		}
+		stops = append(stops, s)
 	}
 	if err := m.Refresh(true); err != nil {
 		stopAll()
@@ -327,10 +319,8 @@ func (m *Module) handover() string {
 		if slices.Contains(c.Files, HandoverPath) {
 			return HandoverPath
 		}
-		for _, t := range c.Trailers {
-			if t.Key == "SE-Step" {
-				return ""
-			}
+		if c.Trailers.Get("SE-Step") != "" {
+			return ""
 		}
 	}
 	return ""

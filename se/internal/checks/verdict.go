@@ -4,12 +4,13 @@
 package checks
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -68,13 +69,7 @@ func (v *Verdicts) tree() []msg.Message {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	out := make([]msg.Message, 0, len(v.held))
-	for _, p := range slices.Sorted(func(yield func(string) bool) {
-		for p := range v.held {
-			if !yield(p) {
-				return
-			}
-		}
-	}) {
+	for _, p := range slices.Sorted(maps.Keys(v.held)) {
 		out = append(out, v.held[p])
 	}
 	return out
@@ -185,7 +180,7 @@ func keyOf(tree, target string, items []msg.Message, settings sio.Value) string 
 			levels = append(levels, fmt.Sprintf("s\x00%s\x00%v\x00", s.Key, s.Value))
 		}
 	}
-	sort.Strings(levels)
+	slices.Sort(levels)
 	for _, l := range levels {
 		h.Write([]byte(l))
 	}
@@ -227,9 +222,7 @@ func Level(settings sio.Value, rule, reported string) (string, bool) {
 }
 
 // rank orders the levels, the most severe first.
-func rank(level string) int {
-	return map[string]int{"critical": 0, "error": 1, "warning": 2, "info": 3}[level]
-}
+func rank(level string) int { return slices.Index(severities(), level) }
 
 // Judge gives the verdict on the findings fs of tree for target (C5). A refusal with one blocking finding carries
 // that finding's cause, expectation and remedy; with more, it names the first three by level and id.
@@ -250,11 +243,8 @@ func Judge(tree, target string, fs []msg.Finding) *msg.Verdict {
 		out.Reason = fmt.Sprintf("%s: %s for %s (%s)", tree, what, target, counts)
 		return out
 	}
-	sort.SliceStable(stop, func(i, j int) bool {
-		if rank(stop[i].Severity) != rank(stop[j].Severity) {
-			return rank(stop[i].Severity) < rank(stop[j].Severity)
-		}
-		return stop[i].ID < stop[j].ID
+	slices.SortStableFunc(stop, func(a, b msg.Finding) int {
+		return cmp.Or(rank(a.Severity)-rank(b.Severity), strings.Compare(a.ID, b.ID))
 	})
 	first := stop[0]
 	lower := fmt.Sprintf("se cfg set finding.%s warning --why <reason>", first.Rule)
@@ -287,7 +277,7 @@ func Judge(tree, target string, fs []msg.Finding) *msg.Verdict {
 // countsOf gives the counts per level, the most severe first: "1 error, 2 warnings", or "no findings".
 func countsOf(count map[string]int) string {
 	var parts []string
-	for _, l := range []string{"critical", "error", "warning", "info"} {
+	for _, l := range severities() {
 		if n := count[l]; n > 0 {
 			name := l
 			if n > 1 && l != "info" {
@@ -367,13 +357,7 @@ func linksOf(it *msg.Item) []string {
 			}
 		}
 	}
-	for _, k := range slices.Sorted(func(yield func(string) bool) {
-		for k := range it.Fields {
-			if !yield(k) {
-				return
-			}
-		}
-	}) {
+	for _, k := range slices.Sorted(maps.Keys(it.Fields)) {
 		if k != "links" {
 			out = append(out, textLinks(it.Fields[k])...)
 		}
@@ -394,13 +378,7 @@ func textLinks(v any) []string {
 		return out
 	case map[string]any:
 		var out []string
-		for _, k := range slices.Sorted(func(yield func(string) bool) {
-			for k := range x {
-				if !yield(k) {
-					return
-				}
-			}
-		}) {
+		for _, k := range slices.Sorted(maps.Keys(x)) {
 			out = append(out, textLinks(x[k])...)
 		}
 		return out

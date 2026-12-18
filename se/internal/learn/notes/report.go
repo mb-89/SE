@@ -71,6 +71,15 @@ func (r Report) Path() string {
 	return "docs/findings/field-report-" + r.Package + ".md"
 }
 
+// notes gives the note ids of the entries of r, in their order.
+func (r Report) notes() []string {
+	ids := make([]string, 0, len(r.Entries))
+	for _, e := range r.Entries {
+		ids = append(ids, e.Note)
+	}
+	return ids
+}
+
 // name gives the package or the gate or retro of r, for the title.
 func (r Report) name() string {
 	if r.Package == "" {
@@ -177,11 +186,7 @@ type front struct {
 // section per entry, headed by the note id, with the line "disposition:" and one "key: value" line per field. The
 // agent fills the empty values of a draft. The file never holds the text of a note.
 func (r Report) Render() string {
-	ids := make([]string, 0, len(r.Entries))
-	for _, e := range r.Entries {
-		ids = append(ids, e.Note)
-	}
-	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: ids})
+	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
 	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
@@ -308,11 +313,7 @@ func (rp Reporter) put(r Report) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	ids := make([]string, 0, len(r.Entries))
-	for _, e := range r.Entries {
-		ids = append(ids, e.Note)
-	}
-	fields := map[string]any{"notes": ids}
+	fields := map[string]any{"notes": r.notes()}
 	if r.Package != "" {
 		fields["package"] = r.Package
 	} else {

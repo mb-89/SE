@@ -2,7 +2,6 @@ package programs
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -33,12 +32,8 @@ func (r *Modules) Start(program string, args []string, env map[string]string, ex
 	}
 	r.job.contain(cmd.Process)
 	go func() {
-		err := cmd.Wait()
-		code := 0
-		var x *exec.ExitError
-		if errors.As(err, &x) {
-			code = x.ExitCode()
-		} else if err != nil {
+		code, err := exitOf(cmd.Wait())
+		if err != nil {
 			code = -1
 		}
 		exited(code, tail.last())

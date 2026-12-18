@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -306,12 +307,7 @@ func (c Check) vale(md []string, levels Levels) ([]msg.Finding, error) {
 			_ = c.Files.Remove(p, by)
 		}
 	}()
-	keys := make([]string, 0, len(put))
-	for k := range put {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(put)) {
 		p := path.Join(dir, k)
 		if err := c.Files.Write(p, put[k], by); err != nil {
 			return nil, fmt.Errorf("the prose check writes %s: %w", p, err)
@@ -355,12 +351,7 @@ func (c Check) folder(put map[string][]byte) string {
 	}
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00", c.Session)
-	keys := make([]string, 0, len(put))
-	for k := range put {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(put)) {
 		fmt.Fprintf(h, "%s\x00%d\x00", k, len(put[k]))
 		h.Write(put[k])
 	}

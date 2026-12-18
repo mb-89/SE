@@ -3,7 +3,6 @@ package learn
 import (
 	"bufio"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,7 +15,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
@@ -300,13 +298,11 @@ func cleanup(x sio.IO, t cli.Term) ([]string, error) {
 }
 
 func setting(x sio.IO, key string) (value any, scope string) {
-	r, _ := api.Call(x, "E2.setting", json.RawMessage(`{"key": "`+key+`", "release": true}`)) // a value always comes
-	b, _ := json.Marshal(r)
 	var v struct {
 		Value any
 		Scope string
 	}
-	_ = json.Unmarshal(b, &v)
+	_ = callInto(x, "E2.setting", `{"key": "`+key+`", "release": true}`, &v) // a value always comes
 	return v.Value, v.Scope
 }
 
@@ -326,10 +322,8 @@ func switchedOff(x sio.IO, rules []string) []string {
 // overhaul proposes to switch off (F25, Q10).
 func neverFired(x sio.IO, rules []string) []string {
 	ls, _ := logLines(x)
-	r, _ := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": ""}`))
-	b, _ := json.Marshal(r)
 	var open []struct{ Rule string }
-	_ = json.Unmarshal(b, &open)
+	_ = callInto(x, "E6.open_findings", `{"rule": ""}`, &open)
 	var out []string
 	for _, id := range rules {
 		k := "rule." + id + ".on"

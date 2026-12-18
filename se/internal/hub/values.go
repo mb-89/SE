@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 )
@@ -70,13 +71,7 @@ func seed(bk Bucket, defaults map[string]json.RawMessage) error {
 	} else if err != nil && !errors.Is(err, ErrNoKey) {
 		return err
 	}
-	for _, name := range slices.Sorted(func(yield func(string) bool) {
-		for n := range defaults {
-			if !yield(n) {
-				return
-			}
-		}
-	}) {
+	for _, name := range slices.Sorted(maps.Keys(defaults)) {
 		if _, err := bk.Put(name, defaultEntry(defaults[name])); err != nil {
 			return err
 		}
