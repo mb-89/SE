@@ -5,7 +5,7 @@ name: check
 
 on:
   push:
-    branches: [main, claude/happy-tesla-va0d5i-night]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
