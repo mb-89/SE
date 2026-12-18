@@ -3,7 +3,9 @@ package resolve
 import (
 	"fmt"
 	"maps"
+	"path"
 	"slices"
+	"strings"
 
 	"se/internal/msg"
 )
@@ -22,13 +24,20 @@ type Table struct {
 	Doors   map[string][]string // door folder -> the outside things it leads to
 	NoDoor  map[string]string   // outside thing -> the reason it has no door
 	Git     map[string]string   // file (from se/) -> the reason it may run git
+	// Blocklists are the doors' shell block lists (MOD1.6), in the order of the modules: the files door's lists
+	// paths, the others commands.
+	Blocklists []Blocklist
+	// Hooks are the rows of the hook table H, in the order of the modules; Agents the agent files: name -> the path
+	// of the file below se/ (MOD1.7).
+	Hooks  []Hook
+	Agents map[string]string
 }
 
 // Owns merges the modules' owns:, door: and outside: entries. A path owned twice gives a refusal that names both
 // modules; the table then holds the first.
 func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 	t := Table{Owners: map[string]string{}, Formats: map[string]string{}, Items: map[string]string{}, Remedy: map[string]string{},
-		Doors: map[string][]string{}, NoDoor: map[string]string{}, Git: map[string]string{}}
+		Doors: map[string][]string{}, Agents: map[string]string{}, NoDoor: map[string]string{}, Git: map[string]string{}}
 	var errs []*msg.Refusal
 	twice := func(p, a, b string) {
 		errs = append(errs, &msg.Refusal{ID: IDOwnedTwice,
@@ -56,6 +65,13 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 			if o.Local {
 				t.Local = append(t.Local, o.Path)
 			}
+		}
+		t.Hooks = append(t.Hooks, m.Hooks...)
+		for _, a := range m.Agents {
+			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
+		}
+		if m.Blocklist != nil {
+			t.Blocklists = append(t.Blocklists, *m.Blocklist)
 		}
 		if m.Door != nil {
 			t.Doors[m.Element] = slices.Clone(m.Door.Leads)

@@ -1,17 +1,14 @@
 package checks
 
 import (
-	"fmt"
 	"path"
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"se/internal/api"
 	"se/internal/cli"
-	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/resolve"
 )
 
 // entry is an entry of a shell block list (C29 notes, blocklist/1): match (the command, or the path in the files
@@ -36,10 +33,6 @@ type hit struct {
 	moved  bool
 }
 
-// shellModules are the I/O modules with a shell block list in the installation, checks/<module>.yaml (C36 files,
-// C37 git, C38 programs, C39 harness).
-func shellModules() []string { return []string{"files", "git", "programs", "harness"} }
-
 // listFormat is the format line of a shell block list (C29, C41).
 const listFormat = "blocklist/1"
 
@@ -50,39 +43,21 @@ const (
 	relBranch = "{release}"
 )
 
-// lists reads the shell block lists of the installed SE (C01, C29): the entries of the files list (paths) and of
-// the others (commands). A list that is missing or cannot be read blocks nothing and gives the critical finding
-// se-008 (C29 error 2).
-func lists(x sio.IO) (paths, commands []entry, found []api.Finding) {
-	for _, m := range shellModules() {
-		p := "checks/" + m + ".yaml"
-		var l struct {
-			Format string  `yaml:"format"`
-			Entry  []entry `yaml:"entry"`
-		}
-		b, err := install.File(x, p)
-		if err == nil {
-			err = yaml.Unmarshal(b, &l)
-		}
-		if err == nil && l.Format != listFormat {
-			err = fmt.Errorf("format %q, not %s", l.Format, listFormat)
-		}
-		if err != nil {
-			found = append(found, api.Finding{Rule: "se-008", Path: "installed SE", Severity: "critical",
-				Cause:  "the shell block list " + p + " cannot be read (" + err.Error() + "); the door does not apply it",
-				Remedy: "RUNME setup repair"})
-			continue
-		}
-		for _, e := range l.Entry {
-			e.module = m
-			if m == "files" {
+// lists gives the shell block lists of the doors (C29), from their module.yaml built into se (MOD1.6): the
+// entries of the files list (paths) and of the others (commands). A list built in cannot go missing, so it gives
+// no finding.
+func lists(_ sio.IO) (paths, commands []entry, found []api.Finding) {
+	for _, l := range resolve.BuiltinTable().Blocklists {
+		for _, b := range l.Entry {
+			e := entry{Match: b.Match, Do: b.Do, Cause: b.Cause, Remedy: b.Remedy, module: l.Module}
+			if l.Module == "files" {
 				paths = append(paths, e)
 			} else {
 				commands = append(commands, e)
 			}
 		}
 	}
-	return paths, commands, found
+	return paths, commands, nil
 }
 
 // match says whether the simple command args, with the variables vars in force, is the command m names (the form

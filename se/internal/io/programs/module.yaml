@@ -19,3 +19,13 @@ door:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/io/programs]
+
+# The shell block list of the door (C29, MOD1.6), moved from the installation's checks/programs.yaml:
+# The shell block list of the programs module (C38, C29): the test runners that se test replaces (F28, F29); refused
+# by default (step.test.manual, CK3.1). The form of an entry is the git list's (checks/git.toml).
+blocklist:
+  module: "programs"
+  entry:
+    - {match: "go test", do: "step.test.manual", cause: "go test by hand: a test run outside SE's test tool, which runs only the affected tests", remedy: "se test"}
+    - {match: "pytest", do: "step.test.manual", cause: "pytest by hand: a test run outside SE's test tool, which runs only the affected tests", remedy: "se test"}
+    - {match: "npx jest", do: "step.test.manual", cause: "npx jest by hand: a test run outside SE's test tool, which runs only the affected tests", remedy: "se test"}

@@ -41,6 +41,7 @@ type Checker struct {
 	ctx   *cue.Context
 	root  cue.Value
 	types cue.Value
+	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
 }
 
 // New compiles the contracts SE is built with.
@@ -59,7 +60,15 @@ func Compile(src string) (*Checker, error) {
 			Remedy:      "fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg",
 			Link:        msg.Contracts}
 	}
-	return &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types"))}, nil
+	c := &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{}}
+	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
+	for it != nil && it.Next() {
+		var k [2][]string
+		_ = it.Value().LookupPath(cue.ParsePath("always")).Decode(&k[0])
+		_ = it.Value().LookupPath(cue.ParsePath("answer")).Decode(&k[1])
+		c.keeps[it.Selector().Unquoted()] = k
+	}
+	return c, nil
 }
 
 // Check checks one encoded message against the CUE definition of its type. It gives nil, or a *msg.Refusal that
@@ -350,6 +359,13 @@ func (c *Checker) Defaults() map[string]json.RawMessage {
 		}
 	}
 	return out
+}
+
+// Keeps gives the stamp fields the type typ keeps (MOD1.10): always on every send, answer in an answer when all of
+// them are set. A type with no entry keeps none.
+func (c *Checker) Keeps(typ string) (always, answer []string) {
+	k := c.keeps[typ]
+	return k[0], k[1]
 }
 
 // Export gives the concrete view of the contracts as JSON, as `cue export` writes it: the names, their examples

@@ -163,7 +163,7 @@ func TestIdentifyCost(t *testing.T) {
 
 // T11: the agent file asks for the identity only when the session start asks for it (I7).
 func TestAgentFileAsksOnlyWhenTold(t *testing.T) {
-	b, err := os.ReadFile("../../install/release/agents/se.md")
+	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,4 +39,39 @@ the compiled catalog which stamp fields a type keeps. It is a contract change (D
 
 ## Open
 
-- P1 above.
+- None. P1 was blessed, as a contract change.
+
+## Red
+
+- T3 on `route.go` before the change: `route.go:329:64: route.go names the message type "log"` and
+  `route.go:333:22: route.go names the message type "settings"`.
+
+## Design output
+
+### For the person
+
+- Outcome reached. A log line read back in an answer keeps the time and source it was written with, and a
+  settings message keeps its source: both by the catalog's new field `keeps:`, not by code in the hub. `route.go`
+  names no message type (T3). The bus suite on the real hub passes (`SE_REAL=1`).
+
+### What I built
+
+- `se/internal/msg/contracts.cue`: `keeps: {settings: always: ["source"], log: answer: ["at", "source"]}`.
+- `contract.Checker.Keeps(type)`, read once per compile.
+- `hub`'s `stamp` asks the checker which fields a type keeps.
+- T3 `TestRouteNamesNoType` (`hub`). T1 and T2 are the bus suite's tests "a log answer keeps the times of its
+  lines" and the settings stamp test; both pass unchanged.
+
+### How it differs from the design input
+
+- T1 and T2 were already there; I kept them, not new copies.
+
+### Findings
+
+- None.
+
+### Time
+
+- **Work:** 20 minutes: the field, the reader, the stamp, the test, this file.
+- **Overhead:** 15 minutes: the full suite, the real bus suite, the report.
+- **Lost:** none.

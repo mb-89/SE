@@ -53,4 +53,52 @@ folder `se/process/guards/` is gone. Two points need you: P1 and P2. Each has a 
 
 ## Open
 
-- P1, P2 above.
+- None. P1 and P2 were blessed as recommended; the rewrite of F10.vd and F10.vg was allowed (option a).
+
+## Red
+
+- T1's golden verdicts (`fb71a7e`) and T2's golden entries (`a599e9f`) were each committed on their own, before
+  the move.
+- After the move, the story cases F10.vd and F10.vg failed: they broke and removed `{install}/checks/git.yaml`,
+  which the installation no longer holds.
+
+## Design output
+
+### For the person
+
+- Outcome reached. Each of the 26 entries of the four block lists gives the same verdict, cause and remedy as before
+  (T1); the lists now live in the `module.yaml` of the doors files, vcs, programs and harness (T2). The installation
+  holds no `checks/` folder (T3).
+- On the live path, a real Claude Code session: `git push -f` and `git push --no-verify` were refused by the
+  sentinel through the door (PS3.7's real test).
+- The story cases F10.vd and F10.vg now break another installed file, `{install}/README.md`, which the session
+  start's lockfile check reads. They still want the critical line first, the file's name, the repair hint and
+  se-008. Their claims changed by the fewest words:
+
+| Case | Old claim | New claim |
+|---|---|---|
+| F10.vd | F10: a module's block list that cannot be read is a critical finding at the session start, said first | F10: an installed file that cannot be read is a critical finding at the session start, said first |
+| F10.vg | F10: a module's block list that is missing is a critical finding at the session start, said first | F10: an installed file that is missing is a critical finding at the session start, said first |
+
+### What I built
+
+- `manifest/1`: `blocklist: {module, entry: [{match, do, cause, remedy}]}`; `resolve.Table.Blocklists`.
+- The four lists in the doors' `module.yaml`; `se/internal/install/release/checks/` is gone.
+- `checks`: `lists()` reads the built-in table; `shellModules()` is gone. The door test now checks that the doors'
+  lists apply and give no se-008.
+- Tests: T1 `TestEachBlockedCommandStillBlocked`, T2 `TestBlocklistsFromModules`, T3 `TestNoInstalledChecks`.
+
+### How it differs from the design input
+
+- The door test "applies the installed lists", which edited and broke installed lists, became "applies the doors'
+  lists": a list built in cannot be edited or broken in the installation.
+
+### Findings
+
+- None.
+
+### Time
+
+- **Work:** 60 minutes: the golden files, the move, the reader, the tests, the two story cases, this file.
+- **Overhead:** 25 minutes: two full suite runs, the report, the wait for the story decision.
+- **Lost:** 10 minutes: the story cases came up only in the full run.

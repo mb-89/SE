@@ -76,7 +76,7 @@ func TestRealClaudeAcceptsHooks(t *testing.T) {
 	}
 	dir := t.TempDir()
 	out, err := plugin.Generate(plugin.Input{Tools: reg.Tools(), Version: releases.This, Install: dir,
-		Door: plugin.Door{Port: localdoor.First, Token: strings.Repeat("ab", 32)}})
+		Door: plugin.Door{Port: localdoor.First, Token: strings.Repeat("ab", 32)}, Hooks: resolve.BuiltinTable().Hooks})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,8 +27,9 @@ type Input struct {
 	Tools   []resolve.Tool    // the registry's tools
 	Version string            // SE's version
 	Install string            // SE's installed folder
-	Agents  map[string][]byte // the release's agent files, by file name
+	Agents  map[string][]byte // the modules' agent files, by file name (MOD1.7)
 	Door    Door              // the local door the HTTP hooks post to (AB1.5)
+	Hooks   []resolve.Hook    // the rows of the hook table: the modules' hooks: (MOD1.7)
 }
 
 // Door is the port and token of SE's local door (localdoor.Config, H3).
@@ -47,33 +48,21 @@ type Hook struct {
 // IDInvalid is the ID of the error of a hook entry that fails the check (H13, DEC-U81).
 const IDInvalid = "plugin.hook.invalid"
 
-// Hooks gives the hook table H of AB1.1 and AB1.5. The events of the bridgehead go to the local door as HTTP hooks;
-// SessionStart has no HTTP hook in Claude Code (SP13), so the thin forwarder se-hook posts it. The old `se hook`
-// and pre.sh keep their duties until their packages move them: pre.sh runs the old guard's rules that the sentinel
-// does not have yet (PS3.7).
-func Hooks(install string) []Hook {
-	old := func(ev string) Hook { return Hook{Event: ev, Command: install + "/bin/se hook " + ev} }
-	door := func(ev, matcher string) Hook { return Hook{Event: ev, Matcher: matcher, HTTP: true} }
-	return []Hook{
-		old("SessionStart"),
-		{Event: "SessionStart", Command: install + "/bin/se-hook --harness claude"},
-		door("UserPromptExpansion", ""),
-		door("UserPromptSubmit", ""),
-		{Event: "PreToolUse", Command: install + "/hooks/pre.sh"},
-		door("PreToolUse", ""), // every tool: the sentinel answers guard/check in the daemon (PS3.7)
-		old("PostToolUse"),
-		old("PreCompact"),
-		door("PreCompact", ""),
-		old("Stop"),
-		old("SessionEnd"),
-		door("SessionEnd", ""),
+// Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
+// installation folder. A row with door posts its event to the local door as an HTTP hook.
+func Hooks(rows []resolve.Hook, install string) []Hook {
+	out := make([]Hook, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door,
+			Command: strings.ReplaceAll(r.Command, "{install}", install)})
 	}
+	return out
 }
 
 // Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
 // hook entry that fails the check gives the error and no files (H13).
 func Generate(in Input) (map[string][]byte, error) {
-	hooks, err := HooksFile(Hooks(in.Install), in.Door)
+	hooks, err := HooksFile(Hooks(in.Hooks, in.Install), in.Door)
 	if err != nil {
 		return nil, err
 	}

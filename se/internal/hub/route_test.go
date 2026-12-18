@@ -2,7 +2,11 @@ package hub
 
 import (
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -670,4 +674,22 @@ func TestNoLookup(t *testing.T) {
 	if len(spy.sent) == 0 {
 		t.Error("the call sent nothing")
 	}
+}
+
+// T3 of MOD1.10 (card): route.go holds no string literal that is a message type; the stamp rules of a type are
+// in the catalog (keeps:).
+func TestRouteNamesNoType(t *testing.T) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "route.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if b, ok := n.(*ast.BasicLit); ok && b.Kind == token.STRING {
+			if v, err := strconv.Unquote(b.Value); err == nil && msg.Version(v) > 0 {
+				t.Errorf("%s: route.go names the message type %q", fset.Position(b.Pos()), v)
+			}
+		}
+		return true
+	})
 }
