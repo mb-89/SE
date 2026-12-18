@@ -162,6 +162,25 @@ These counts are from the group agents' reports. They are estimates to within ab
 | process.Cache, NewCache, filesKey | about 35 | Its test | The process model cache (M9). |
 | Sum | about 2,060 | | |
 
+## New dependencies
+
+A mature library may replace a hand-built part that is large and used heavily, where the library very likely does
+the work better. Libraries that SE uses already (CUE, NATS) come first. A library does not replace a small part
+of about 200 lines or less. Each new dependency gets a row here.
+
+| Dependency and version | What it replaces | Lines removed | Why it is better than ours |
+|---|---|---|---|
+| None yet. | | | |
+
+## Generated code
+
+Code that a generator writes does not count toward the goal. The generator's own lines count.
+The generated size is given here once, as information.
+
+| Generator | Output | Generated lines |
+|---|---|---|
+| None yet. | | |
+
 ## How the work continues
 
 Phase 1 (steps 1 to 10) trimmed duplication and dead code in eight groups. It is closed.
@@ -174,6 +193,8 @@ above its target.
 The gate is: gofmt, go vet for Linux and Windows, se test --all before each commit, verify65.py "errors 0", and the
 tree-wide boundary test TestTodaysTree, which se test selects only when its own file changes. The gate script adds
 a line to that test file for the run and removes it after. A gate log with "0 selected" is a failure.
+Each merge into the branch runs the full suite: the gate marks every test file for the run (FULL=1), so se test
+selects all of them, with TestTodaysTree and the contract tests.
 Two tests fail already on the baseline in the cloud container: TestNoDaemonStillTakes and TestElementSuitesHubOff.
 
 ## Steps
