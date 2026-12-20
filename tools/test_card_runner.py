@@ -205,6 +205,7 @@ class Folders(unittest.TestCase):
         made = self.outputs()
         return self.run_step("hand-in", "--issue", made["issue"], "--kind", kind, "--package",
                              made["package"], "--branch", made["branch"], "--base", BASE, "--start", made["start"],
+                             "--base-commit", made.get("base_commit", ""),
                              "--date", "2026-01-03", remote=str(self.remote))
 
 
@@ -589,6 +590,30 @@ class Working(Folders):
         self.assertEqual(self.hand_in("build"), 0)
         self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
         self.assertIn("## Design output", self.github.issues[1]["body"])
+
+    def test_a_build_that_drops_the_base_is_refused(self) -> None:
+        """20 Dec: every agent gets up to date first; a branch without the base it started from is old work."""
+        git("checkout", "-q", "-b", "work/AB1.2", cwd=self.tree)
+        (self.tree / "old.txt").write_text("work\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "earlier work", cwd=self.tree)
+        git("push", "-q", "origin", "work/AB1.2", cwd=self.tree)
+        old = git("rev-parse", "HEAD", cwd=self.tree)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        (self.tree / "check.txt").write_text("new check\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "a new check on the base", cwd=self.tree)
+        git("push", "-q", "origin", BASE, cwd=self.tree)
+        self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.claim()
+        made = self.outputs()
+        self.assertEqual(made["base_commit"], git("rev-parse", BASE, cwd=self.tree))
+        self.assertEqual(json.loads((self.work / "in/ticket.json").read_text())["base_commit"], made["base_commit"])
+        git("reset", "-q", "--hard", old, cwd=self.tree)
+        self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
+        self.assertNotEqual(self.hand_in("build"), 0)
+        self.assertIn("does not hold the base it started from", self.github.comments[1][-1]["body"])
 
     def test_a_build_ends_in_a_pull_request_with_its_check_started(self) -> None:
         self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)

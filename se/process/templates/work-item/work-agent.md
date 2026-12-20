@@ -81,6 +81,12 @@ Before you write an open point, answer these questions in order. The first `yes`
 
 ## The work
 
+0. Get up to date first, before you read anything else: the card may have been written, and its branch
+   made, against an older base. Merge the base (`base` in `ticket.json`, else `main`) into your branch:
+   `git fetch origin <base>` and `git merge FETCH_HEAD`, and resolve every conflict. On the runner, the
+   runner has merged it already; where `git status` shows a merge still open, resolve it and commit. Tools
+   you run, the writer check among them, are the base's from then on. The hand-in refuses a branch that
+   does not hold the base it started from.
 1. Read the format: the section `## The work item template` of `tools/cockpit/cockpit.html` (find it with
    `grep -n`; read only that section, about 50 lines) and the example `tools/cockpit/test/work-item.md`.
    Read `RULES.md`, the person's standing rules.
