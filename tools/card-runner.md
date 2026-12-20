@@ -17,6 +17,9 @@ runner is in no session list, and no session can send it a message. All it says 
 - **What either box takes.** One card at a time: an open `se:package` issue with no open blocker and without
   `se:parked`. A blessed design input (`se:input-blessed`) goes first, then a card with no state. Each goes in
   issue order. Neither takes an `se:sent-back` card.
+- **A design is written only on a card in the template** (PS2.10): a card with the chapter `## Overview`. A
+  card in the old form waits for the sweep (RUN3). A blessed design input is built in either form. A card
+  named by hand is taken in either form.
 - **`se:with-person` keeps a card from the runner.** The card's next phase needs the person while it runs. A cloud
   session may take it; the runner does not. The label is used sparingly: most cards have no tag and go to either
   box. At each hand-in the runner sets it for the next phase in two cases. A line of the chapter is red, or more
