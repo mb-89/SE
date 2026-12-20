@@ -111,6 +111,10 @@ type VersionControl interface {
 	// init.defaultBranch names, else main, and gives its port.
 	New(dir string) (VersionControl, error)
 
+	// Init makes the working folder a repository with no commit, on branch. A repository there already is left as
+	// it is (VC1.4).
+	Init(branch string) error
+
 	// Read.
 
 	// Log gives the commits of ref and its ancestors, newest first.
@@ -163,6 +167,8 @@ type VersionControl interface {
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
+	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
+	AddRemote(name, url string) error
 	// Fetch brings one branch of the remote into refs/remotes/<remote>/<branch>: no other branch and no tag
 	// (DEC-U60). A branch the remote does not have answers ErrNotFound.
 	Fetch(remote, branch string) error

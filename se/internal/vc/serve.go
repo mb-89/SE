@@ -29,7 +29,10 @@ const remote = "origin"
 
 // Serve answers one ask, the JSON bytes of a request: vc/read answers an item, vc/write an answer. A refusal is a
 // *msg.Refusal (Q5). An ask with a newer major version, or outside assume, is refused and nothing is written.
-func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) {
+func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) { return ServeWith(v, nil, ask) }
+
+// ServeWith is Serve with the forge door f for the op init (VC1.4). A nil f means no GitHub token.
+func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 	m, err := msg.Decode(ask)
 	if err != nil {
 		return nil, err
@@ -48,7 +51,7 @@ func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) {
 		if err := assume(req, writeOps(), writeArg()); err != nil {
 			return nil, err
 		}
-		return write(v, req.Args)
+		return write(v, f, req.Args)
 	}
 	return nil, refuse("vc does not answer "+req.Kind, "vc answers vc/read and vc/write", "ask the element that answers "+req.Kind)
 }
@@ -195,16 +198,16 @@ func firstLine(err error) string {
 }
 
 // write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty.
-func write(v sio.VersionControl, args map[string]any) (msg.Message, error) {
+func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, error) {
 	op, branch, into, name, message := text(args, "op"), text(args, "branch"), text(args, "into"), text(args, "name"), text(args, "message")
 	id := ""
 	switch op {
 	case "init":
-		if _, err := v.Branch(); err == nil {
-			return nil, refuse("a Git repository exists here", "se new starts in a folder without Git", "run se new in an empty folder")
+		a, err := Create(v, f, name)
+		if err != nil {
+			return nil, err
 		}
-		// VC1.1 Open 3: the port's New makes a repository in a folder below this one; VC1.4 builds se new on it.
-		return nil, refuse("init is not built yet", "VC1.4 makes the repository of a new project", "make the repository with git init")
+		return a, nil
 	case "commit":
 		if message == "" {
 			return nil, refuse("a commit without a message", "a commit names its message", "give the message")
