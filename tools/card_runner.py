@@ -51,6 +51,10 @@ PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
 # A card whose next phase needs the person while it runs (RUN1, 20 Dec): the API box leaves it to a
 # cloud session. A card without it may go to either box.
 WITH_PERSON = "se:with-person"
+SENT_BACK = "se:sent-back"
+# A card the person sent back this often in one phase goes no more to a worker of the API box: a cloud
+# session or the integrator takes it, else it stays with the person (20 Dec).
+SENT_BACK_LIMIT = 2
 BOXES = ("api", "cloud")
 # The workflow whose check the base branch requires of a pull request.
 CHECK = "check.yml"
@@ -141,7 +145,10 @@ def trusted(item: dict) -> bool:
 
 def kind_of(issue: dict) -> Kind | None:
     """The work a card is ready for, or None: an open package of a trusted author, not parked, not
-    held by the runner, with no open blocker, and with no state (design) or a blessed input (build)."""
+    held by the runner, with no open blocker, and with no state (design) or a blessed input (build).
+    A card the person sent back is back in the queue of its phase, as if the work had not been done
+    (20 Dec): a design without its Implementation chapter, a build with it. pick() reads the phase from
+    the send-back itself."""
     labels = labels_of(issue)
     if (issue.get("state") != "open" or issue.get("pull_request") or PACKAGE not in labels
             or PARKED in labels or RUNNER in labels or not trusted(issue)
@@ -150,6 +157,9 @@ def kind_of(issue: dict) -> Kind | None:
     states = states_of(issue)
     if not states:
         return KINDS["design"]
+    if states == [SENT_BACK]:
+        built = re.search(r"^## Implementation\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M)
+        return KINDS["build"] if built else KINDS["design"]
     return KINDS["build"] if states == [KINDS["build"].before] else None
 
 
@@ -566,6 +576,7 @@ class Pick:
     kind: Kind
     issue: dict
     comments: list[dict]
+    rework: bool = False  # the person sent the card back: the worker reworks the lines sent back
 
     @property
     def package(self) -> str:
@@ -591,10 +602,43 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
                       "The runner does not take it again; a session does.")
 
 
+def sent_backs(comments: list[dict], tab: str | None) -> int:
+    """How often the person sent the card back in one phase: `input` (the design) or `output`."""
+    count = 0
+    for comment in comments:
+        machine = re.match(r"^<!-- se:answer (\{.*?\}) -->", (comment.get("body") or "").replace("\r\n", "\n"))
+        if not machine or not trusted(comment):
+            continue
+        try:
+            answer = json.loads(machine.group(1))
+        except ValueError:
+            continue
+        count += answer.get("act") == "send-back" and answer.get("tab") == tab
+    return count
+
+
+def rework_of(kind: Kind, comments: list[dict]) -> tuple[Kind, bool]:
+    """The phase of a card whose newest answer sends it back, read from that answer: the design input
+    (`input`) goes back to the design, the design output to the build. Any other card: as it is."""
+    answer = answer_of(comments)
+    if not answer or answer.get("act") != "send-back":
+        return kind, False
+    return (KINDS["build"] if answer.get("tab") == "output" else KINDS["design"]), True
+
+
+def escalate(cards: Cards, number: int, times: int) -> None:
+    """A card sent back SENT_BACK_LIMIT times in a phase goes to a session or the integrator."""
+    cards.relabel(number, [WITH_PERSON], [])
+    cards.comment(number, f"{ESCALATED}: the person sent this card back {times} times in this phase. "
+                  "A worker of the API box does not take it again; a cloud session or the integrator does, "
+                  f"and the person where none runs. Label `{WITH_PERSON}`.")
+
+
 def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
-         box: str = "api") -> Pick:
+         box: str = "api", escalated: list[tuple[int, int]] | None = None) -> Pick:
     """The card this box takes, or NoRun with the reason. A card named by hand may have
-    `se:with-person`, and an earlier stop does not keep it back."""
+    `se:with-person`, and an earlier stop does not keep it back. A card sent back too often in a phase
+    is left to a session and listed in `escalated`, for the caller to tag."""
     ready = candidates(issues, "cloud", by_hand=True) if wanted is not None else candidates(issues, box)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
@@ -604,14 +648,20 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
     for kind, issue in ready:
         number = issue["number"]
         comments = cards.comments(number) if issue.get("comments") else []
+        kind, rework = rework_of(kind, comments)
+        times = sent_backs(comments, "output" if kind.name == "build" else "input") if rework else 0
         if not SAFE_ID.match(card_id(issue)):
             say(f"#{number} skipped: its id `{card_id(issue)}` is no safe branch name")
         elif stopped(comments) and wanted is None:
             say(f"#{number} skipped: a run stopped on it before")
-        elif kind.name == "build" and not blessed_as_it_stands(issue, answer_of(comments)):
+        elif times >= SENT_BACK_LIMIT and box == "api" and wanted is None:
+            say(f"#{number} skipped: sent back {times} times in its {kind.name}; a session or the integrator takes it")
+            if escalated is not None and not with_person(issue):
+                escalated.append((number, times))
+        elif kind.name == "build" and not rework and not blessed_as_it_stands(issue, answer_of(comments)):
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
-            return Pick(kind, issue, comments)
+            return Pick(kind, issue, comments, rework)
     kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
     old = waiting_for_the_sweep(issues)
     why = [f"{kept} kept for a session by `{WITH_PERSON}`"] if kept else []
@@ -713,10 +763,11 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     cards = Cards(api, args.repo)
     issues = cards.open_packages()
     notes: list[str] = []
+    escalated: list[tuple[int, int]] = []
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
         try:
-            chosen = pick(cards, issues, args.issue, notes.append, "api")
+            chosen = pick(cards, issues, args.issue, notes.append, "api", escalated)
         except NoRun as none:
             if not args.dry_run:
                 raise
@@ -731,8 +782,12 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     except NoRun as none:
         summary("\n".join(["**Card runner: no card taken.** " + str(none), *[f"- {n}" for n in notes]]))
         return 0
+    finally:
+        if not args.dry_run:
+            for number, times in escalated:
+                escalate(cards, number, times)
     number, kind = chosen.issue["number"], chosen.kind
-    cards.relabel(number, [kind.working, RUNNER], [kind.before])
+    cards.relabel(number, [kind.working, RUNNER], [kind.before, SENT_BACK])
     cards.comment(number, f"{CLAIMED} ({kind.name}): {args.run_url}\n\nA GitHub Actions job works this "
                   "card on API credits, with no session. Do not start a worker for it. The job reports "
                   f"here when it ends, and then removes the label `{RUNNER}`.")
@@ -748,11 +803,11 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
         outs.mkdir(parents=True, exist_ok=True)
         (inputs / "card.md").write_text(chosen.issue.get("body") or "", encoding="utf-8")
         (inputs / "comments.md").write_text(comments_text(chosen.comments), encoding="utf-8")
-        labels = sorted((set(labels_of(chosen.issue)) - {kind.before}) | {kind.working, RUNNER})
+        labels = sorted((set(labels_of(chosen.issue)) - {kind.before, SENT_BACK}) | {kind.working, RUNNER})
         (inputs / "ticket.json").write_text(json.dumps({
             "repo": args.repo, "number": number, "title": chosen.issue.get("title", ""), "labels": labels,
-            "phase": kind.name, "branch": branch, "base": args.base, "run_url": args.run_url}, indent=1),
-            encoding="utf-8")
+            "phase": kind.name, "rework": chosen.rework, "branch": branch, "base": args.base,
+            "run_url": args.run_url}, indent=1), encoding="utf-8")
         (inputs / "prompt.md").write_text(prompt_for(
             kind, chosen.issue, args.repo, chosen.package, branch, args.base, str(inputs), str(outs),
             args.run_url), encoding="utf-8")
@@ -903,7 +958,7 @@ def take(args: argparse.Namespace, api: Api = gh_api) -> int:
     if args.dry_run:
         print(json.dumps({**found, "dry_run": True}))
         return 0
-    cards.relabel(number, [kind.working], [kind.before])
+    cards.relabel(number, [kind.working], [kind.before, SENT_BACK])
     if states_of(cards.issue(number)) != [kind.working]:
         cards.relabel(number, [kind.before], [kind.working])
         print(f"#{number} was claimed by another box at the same time; nothing is taken. Run take again.")
