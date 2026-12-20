@@ -71,6 +71,12 @@ test('T1g the mockup question is asked of a page only', () => {
   const p = probs(edit(BODY, 'kind: port', 'kind: page'));
   assert(has(p, 'D6', 'missing'), 'a page needs D6: ' + p);
 });
+test('T1i a body with the chapter Overview is a work item, as the card runner reads it; it needs its template line', () => {
+  const b = edit(BODY, 'template: work-item\n', '');
+  assert(C.isWorkItem(b), 'Overview makes it a work item');
+  assert(has(probs(b), 'template', 'work-item'), 'names the missing template line: ' + probs(b));
+  assert(!C.isWorkItem('---\nestimate_min: 5\n---\n# X\n\n## For the person\n\n- One.\n'), 'the old form is no work item');
+});
 test('T2 a Met other than yes needs an explanation', () => {
   const p = probs(edit(BODY, '| O3 | Do the run flags follow the criteria? | partly | | Implementation not trivial: texts reach the person. |', '| O3 | Do the run flags follow the criteria? | partly | | |'));
   assert(has(p, 'O3', 'explanation'), 'names O3: ' + p);

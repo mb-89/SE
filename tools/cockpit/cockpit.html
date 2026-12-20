@@ -169,7 +169,8 @@ for an issue body); split the work item if it does not fit.
 
 ## The work item template
 
-A body whose front matter has `template: work-item` is a work item. The cockpit then reads no "For the person": it
+A body whose front matter has `template: work-item` is a work item; so is a body with the chapter `## Overview`,
+and the check then asks for the line. The cockpit reads no "For the person" in a work item: it
 generates the Bottom line itself. Write no summary, do not argue choices the plan made, and do not type what the
 cockpit can read. The template's rows and values are the line `const TEMPLATE = ...` in this file; its source is
 `se/process/templates/work-item/work-item.cue`. The writer check refuses a body that breaks the rules below.
@@ -933,7 +934,13 @@ var SEChecks = (function () {
     }
     return { fields, rest: text.slice(m[0].length) };
   }
-  const isWorkItem = (body) => String(frontOf(body).fields.template || '').split('@')[0] === TEMPLATE.name;
+  // A work item says `template: work-item`. A body with the chapter `## Overview` is one too: the card runner takes a
+  // card as in the template by that chapter alone, so the two never differ. The check then asks for the line.
+  const templateOf = (fields) => String(fields.template || '').split('@')[0];
+  function isWorkItem(body) {
+    const { fields, rest } = frontOf(body);
+    return templateOf(fields) === TEMPLATE.name || /^## Overview\s*$/m.test(rest);
+  }
   // The cells of one table line: the outer pipes off, split at each pipe that is not escaped.
   function cellsOf(line) {
     let s = line.trim();
@@ -1017,6 +1024,7 @@ var SEChecks = (function () {
     const w = workItem(body);
     const out = [];
     const kind = w.front.kind;
+    if (templateOf(w.front) !== TEMPLATE.name) out.push('metadata template is missing: write `template: ' + TEMPLATE.name + '` in the front matter');
     for (const f of TEMPLATE.metadata) {
       // estimate_min has its own problem line, for every item (DEC-U68).
       if (f.required && f.key !== 'estimate_min' && (w.front[f.key] == null || w.front[f.key] === '')) out.push('metadata ' + f.key + ' (' + f.label + ') is missing in the front matter');

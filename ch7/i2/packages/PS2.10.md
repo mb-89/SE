@@ -96,7 +96,7 @@ The retro owns this list: it decides what goes in, and collects the answers by q
 
 | # | Test | Red line before the build | Result |
 |---|---|---|---|
-| T1 | a body with a missing chapter, an extra section or a row without its Met is refused, with the row's ID | accepted today | pass: `workitem.cjs` T1a to T1h |
+| T1 | a body with a missing chapter, an extra section or a row without its Met is refused, with the row's ID | accepted today | pass: `workitem.cjs` T1a to T1i |
 | T2 | a Met other than yes with no explanation is refused | no such field today | pass: `workitem.cjs` T2 |
 | T3 | the Bottom line lists exactly the red and yellow lines, the points and the ! rows, most critical first | no generated chapter today | pass: `workitem.cjs` T3a to T3c, `run.cjs` T72 |
 | T4 | an unanswered red line or a sent-back line disables Bless and names the lines in its tooltip; with none, Bless blesses all lines | no per-line answers today | pass: `workitem.cjs` T4a, `run.cjs` T73 |
@@ -136,7 +136,7 @@ traffic-light shares and the lines to answer, then four chapters. Reached in the
 
 ### For the person
 
-1. **Outcome not reached on a real issue.** The cockpit shows a work item as designed, but no issue uses the template yet. This run cannot write issues. → new card: "Write the first work items in the template, and let the runner hand out only the ticket".
+1. **Outcome not reached on a real issue.** The cockpit shows a work item as designed, but no issue uses the template yet. This run cannot write issues. The sweep writes the cards in the template. → mb-89/SE#2818
 2. **What you bless:** a body with `template: work-item` opens on its Bottom line. It has the status bar, the lines to answer (most critical first) and each chapter's bottom line. The four chapters fold below it.
 3. **Per line:** Bless, Send back and Comment. A red line you have not blessed, or a line you sent back, greys out the item's Bless; its tooltip names the lines. The answer comment names each line by its ID.
 4. **Deviation (DV1):** the cockpit file grows from 140 KB to 180 KB, so T1's limit goes from 150 KB to 200 KB. CP1 raised it the same way before.
@@ -160,7 +160,7 @@ traffic-light shares and the lines to answer, then four chapters. Reached in the
   - The agent block has a chapter "The work item template"; help chapter 4 explains the Bottom line.
 - `se/process/templates/work-item/work-agent.md`: the work agent (D5). It goes from "work on ticket N" to a
   submitted chapter, and checks with `check.cjs` before each write.
-- Tests: `tools/cockpit/test/workitem.cjs` (14 tests, no browser), `run.cjs` T72 to T74, fixture
+- Tests: `tools/cockpit/test/workitem.cjs` (15 tests, no browser), `run.cjs` T72 to T74, fixture
   `test/work-item.md`.
 
 ### Differs from the design input
@@ -168,12 +168,14 @@ traffic-light shares and the lines to answer, then four chapters. Reached in the
 | ID | Deviation | Criticality | Disposition |
 |---|---|---|---|
 | DV1 | T6 was "existing tests pass unchanged". T1's file limit changed from 150 KB to 200 KB; no other old test changed. | to do | none: the limit guards "one file, no install"; CP1 raised it the same way |
-| DV2 | The old format (For the person, design input and output) stays beside the new one, against DEC-U52 and DEC-U66. The queue heads still say "Design inputs" and "Design outputs". | risk | → new card: "Move open items and package files to the work item template, then remove the old path from the cockpit and #DesignInput" |
+| DV2 | The old format (For the person, design input and output) stays beside the new one, against DEC-U52 and DEC-U66. The queue heads still say "Design inputs" and "Design outputs". | risk | → mb-89/SE#2818: the sweep moves the cards; the old path and `#DesignInput` go after it |
 | DV3 | The work agent is a file beside the template, not yet an installed plugin agent. Its install changes a recorded fixture, which needs `go test -update`; SE's hook allows only `se test`. | to do | → new card: "Install se-work as an agent of SE's plugin" |
 | DV4 | The Design review lists the Overview and Design lines; the Implementation review lists Implementation and Field report. The mockup listed only the chapter under review. | to do | none: the Overview has no other review |
 | DV5 | The per-line answers and notes stay in the page until the item's answer. A reload loses them. | to do | none: the mockup kept them the same way |
 
 ### Findings
+
+- The card runner takes a card as in the template when it has `## Overview` (#2821, merged during this build). The cockpit now takes such a body as a work item too, and its check asks for `template: work-item`. → no issue: aligned here.
 
 - The card runner's `line_colours()` (`tools/card_runner.py`, RUN1) and the cockpit's `colourOf()` hold the same colour rule twice. They agree on a valid body. → mb-89/SE#2815: the engine owns the rule.
 - `se test` selects no Go test after a change to `cockpit.html`, though `TestWorkItemTemplateInCockpit` reads it. `se test --all` selected 0 tests too. → new card: "se test: select a test by the files it reads, and make --all run all".
