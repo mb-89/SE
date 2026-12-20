@@ -143,16 +143,16 @@ help:
     see: [release]
   - topic: issuerefs
     kind: topic
-    text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no #.
-    see: [issuerefs.defers, issuerefs.bare]
+    text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
+    see: [release]
   - topic: issuerefs.defers
     kind: rule
     text: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away. Say in the sentence what the issue says, and keep the reference only as a pointer, as in "Values live in memory (#2649)."
-    see: [issuerefs]
+    see: [release]
   - topic: issuerefs.bare
     kind: rule
     text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
-    see: [issuerefs]
+    see: [release]
   - topic: prose.vale
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
