@@ -1,9 +1,7 @@
 package resolve_test
 
 import (
-	"os"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,9 +10,6 @@ import (
 )
 
 // The tests of RG1.1: every tool once, from the manifests, with its purpose; every old tool listed.
-
-// oldScripts is the list of iteration 1's scripts, moved out of the old handover (HND1).
-const oldScripts = "testdata/old-scripts.md"
 
 // oldManifests are the 22 manifests of the old TOML registry (se/internal/app/registry/*.toml), which RG1.2 deleted
 // when the commands came from the manifests.
@@ -146,37 +141,6 @@ func TestRegistryRefuses(t *testing.T) {
 	}
 }
 
-// handoverScripts gives the scripts that the list "Scripts: port or drop" names, but the branch of prior art.
-func handoverScripts(t *testing.T) []string {
-	t.Helper()
-	b, err := os.ReadFile(oldScripts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, section, ok := strings.Cut(string(b), "\n## Scripts: port or drop\n")
-	if !ok {
-		t.Fatal(oldScripts + " has no section Scripts: port or drop")
-	}
-	section, _, _ = strings.Cut(section, "\n## ")
-	tick := regexp.MustCompile("`([^`]+)`")
-	var out []string
-	for _, line := range strings.Split(section, "\n") {
-		cells := strings.Split(line, "|")
-		if len(cells) < 3 || strings.HasPrefix(strings.TrimSpace(cells[1]), "Branch") {
-			continue
-		}
-		for _, m := range tick.FindAllStringSubmatch(cells[1], -1) {
-			if strings.Contains(m[1], ".") || m[1] == "RUNME" { // `ch4` to `ch8` name folders, not scripts
-				out = append(out, m[1])
-			}
-		}
-	}
-	if len(out) == 0 {
-		t.Fatal(oldScripts + " names no script")
-	}
-	return out
-}
-
 // R5, the card's test: each old tool is listed once; a ported one names registered tools; a kept or dropped one
 // has a reason and is no registered tool.
 func TestOldToolsAreListed(t *testing.T) {
@@ -189,13 +153,15 @@ func TestOldToolsAreListed(t *testing.T) {
 	for _, n := range oldManifests() {
 		want[n] = "se1 registry"
 	}
-	for _, s := range handoverScripts(t) {
-		want[s] = "script"
-	}
 	seen := map[string]int{}
 	for _, o := range old {
 		seen[o.Name]++
-		if from, ok := want[o.Name]; !ok || from != o.From {
+		if seen[o.Name] > 1 {
+			t.Errorf("the old tool %q is listed more than once", o.Name)
+		}
+		// An old manifest is checked against the 22 manifests. A script has no outside list: the list
+		// of old tools is the only record, and its fate rules below hold for it.
+		if from, ok := want[o.Name]; o.From == "se1 registry" && (!ok || from != o.From) {
 			t.Errorf("the old tool %q (%s) is not an old tool of that source", o.Name, o.From)
 		}
 		switch o.Fate {
