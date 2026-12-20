@@ -386,6 +386,17 @@ test('T16 the plan tab shows every package of the iteration in plan order, with 
   eq(fake.rateUsed, rate0, 'switching tabs costs no rate');
 });
 
+test('T16b a card parked for a later iteration does not make that iteration the one shown (20 Dec)', async (b, fake) => {
+  seedPlan(fake);
+  fake.add({ number: 9, title: 'PS2.12 Later', labels: ['se:package', 'se:iter-3', 'se:parked'] });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  assert((await page.textContent('header .conn')).includes('iteration 2'), 'iteration 2 is shown: ' + await page.textContent('header .conn'));
+  await page.click('#tabs [data-tab="plan"]');
+  await page.waitForSelector('#plan:not([hidden])');
+  eq(JSON.stringify(await planRows(page)), '[6,2,1,5,3,7]', 'the plan of iteration 2');
+});
+
 test('T17 help has chapters the person can pick', async (b, fake) => {
   seedStates(fake);
   const { page } = await open(b, fake);

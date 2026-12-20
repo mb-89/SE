@@ -1173,7 +1173,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
-  const PAGE_VERSION = '1.9';
+  const PAGE_VERSION = '1.10';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1321,17 +1321,23 @@ var SEChecks = (function () {
     return ls.filter((l) => !rm.includes(l)).concat(ad.filter((l) => !ls.includes(l)));
   }
   function stateOf(i) { const s = labelsOf(i).filter((l) => STATES.includes(l)); return s; }
-  function iterations(repo) {
+  // The iterations of a repository's packages; with live, only those of a package that is not parked.
+  function iterations(repo, live) {
     const set = new Set();
-    for (const i of issues.values()) if (!repo || i._repo === repo) for (const l of labelsOf(i)) { const m = /^se:iter-(\d+)$/.exec(l); if (m) set.add(Number(m[1])); }
+    for (const i of issues.values()) {
+      if (repo && i._repo !== repo) continue;
+      if (live && labelsOf(i).includes('se:parked')) continue;
+      for (const l of labelsOf(i)) { const m = /^se:iter-(\d+)$/.exec(l); if (m) set.add(Number(m[1])); }
+    }
     return [...set].sort((a, b) => a - b);
   }
-  // The iteration shown for a repository: the setting, or else the newest one of that repository.
+  // The iteration shown for a repository: the setting, or else the newest one of that repository. A card parked for a
+  // later iteration does not make that iteration the newest.
   function currentIter(repo) {
     const s = load(KEY.iter);
     if (s === 'all') return null;
     if (s && /^\d+$/.test(s)) return Number(s);
-    const its = iterations(repo);
+    const its = iterations(repo, true);
     return its.length ? its[its.length - 1] : null;
   }
   function inIter(i, it) { return it == null || labelsOf(i).includes('se:iter-' + it); }
