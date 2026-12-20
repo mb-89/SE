@@ -5,12 +5,14 @@
 #
 # Start and stop: the hourly run works a card only while the repository variable SE_CARD_RUNNER is
 # `on`. With any other value the hourly run does nothing. A run by hand ("Run workflow") works a card
-# when `dry_run` is unticked, whatever the variable says. Disabling this workflow stops both.
+# when `dry_run` is unticked (the default), whatever the variable says. Disabling this workflow stops
+# both. A run that hands a card in, or stops on it, starts the next run at once, so cards run one
+# after another; a run that takes no card starts none, and the chain ends.
 #
-# Which cards: the person marks a card for the runner with the label `se:for-runner`. A session
-# leaves a marked card alone, and the runner takes marked cards only. The repository variable
-# SE_RUNNER_TAKES with the value `all` lets it take unmarked cards too, after the marked ones. A run
-# by hand can choose this for itself, and a card named by its issue number needs no mark.
+# Which cards (RUN1, 20 Dec): agents pull their own cards. This runner is the API box; a cloud session
+# takes its cards with `card_runner.py take`. A card with no tag may go to either box. The label
+# `se:with-person` keeps a card from this runner: its next phase needs the person while it runs. A
+# card named by its issue number in a run by hand is taken even with that label.
 #
 # The sign-in to the Claude API is to the Console organization that holds the plan's API credits.
 # Either way works; the first one set is used:
@@ -36,16 +38,10 @@ on:
         description: "Take this card only (issue number); empty: the first startable card"
         required: false
         type: string
-      takes:
-        description: "Which cards: as the variable SE_RUNNER_TAKES says, only marked ones, or all"
-        required: true
-        default: as set
-        type: choice
-        options: [as set, marked, all]
       dry_run:
         description: "Say which card it would claim, write nothing"
         required: true
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -70,7 +66,6 @@ jobs:
       SE_RUNNER_EFFORT: ${{ vars.SE_RUNNER_EFFORT }}
       SE_RUNNER_BUDGET_USD: ${{ vars.SE_RUNNER_BUDGET_USD }}
       SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
-      SE_RUNNER_TAKES: ${{ vars.SE_RUNNER_TAKES }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       # No checkout keeps the token: the agent's step must find none on disk.
@@ -137,7 +132,6 @@ jobs:
           SIGN_IN: ${{ steps.signin.outputs.way }}
           BY_HAND_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
-          TAKES: ${{ github.event_name == 'workflow_dispatch' && inputs.takes || '' }}
         run: |
           # Real: the hourly run, which runs only while the switch is on, and a run by hand with
           # dry_run unticked.
@@ -150,12 +144,8 @@ jobs:
             *[!0-9]*) echo "issue must be a number, not '$WANTED'" >&2; exit 2 ;;
             *) wanted="--issue $WANTED" ;;
           esac
-          case "$TAKES" in
-            marked|all) takes="--takes $TAKES" ;;
-            *) takes= ;;
-          esac
           uv run --no-project --with anthropic python runner/tools/card_runner.py claim \
-            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" $wanted $takes $mode
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" $wanted $mode
       - uses: actions/setup-go@v6
         if: steps.claim.outputs.issue
         with:
@@ -187,6 +177,7 @@ jobs:
             --tree "$GITHUB_WORKSPACE/tree" --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
       - name: Hand in on the issue
+        id: handin
         if: always() && steps.claim.outputs.issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -196,3 +187,12 @@ jobs:
             --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
             --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
             --start "${{ steps.claim.outputs.start }}"
+      # The chain: the next card starts now, not at the next hour. A run that GitHub's own token
+      # starts by workflow_dispatch is allowed to start workflows.
+      - name: Start the next run
+        if: always() && steps.handin.outputs.chain == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/card-runner.yml/dispatches" \
+            -f ref="${{ github.ref_name }}" -f "inputs[dry_run]=false"
