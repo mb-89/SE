@@ -104,7 +104,7 @@ it would claim and writes nothing.
 | Repository variable | Default | What it sets |
 |---|---|---|
 | `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the scheduled run works a card |
-| `SE_RUNNER_BUDGET_USD` | 100 | A ceiling against a run that does not end, not a price or a target. A run costs what it uses. The agent is not told the number. |
+| `SE_RUNNER_BUDGET_USD` | 20 | A ceiling against a run that does not end, not a price or a target. A run costs what it uses. The agent is not told the number. |
 | `SE_RUNNER_MODEL` | `claude-opus-5-5` | The agent's model |
 | `SE_RUNNER_EFFORT` | the model's own | The agent's effort |
 | `SE_RUNNER_BASE` | `main` | The integration branch |

@@ -29,7 +29,7 @@
 # haiku or sonnet where trivial). A stop below opus raises the tier, and the next run takes the card again.
 #
 # Optional repository variables: SE_RUNNER_MODEL (cards in the old form; default claude-opus-5-5), SE_RUNNER_EFFORT,
-# SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
+# SE_RUNNER_BUDGET_USD (the most one run may spend, default 20), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
 name: card-runner
 
