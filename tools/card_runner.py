@@ -375,8 +375,16 @@ def template_problems(kind: Kind, body: str | None, issue: dict, labels: list[st
                               check=False)
     if done.returncode == 2:
         out.append("the writer check could not read the body: " + done.stderr.strip()[:200])
-    out += [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
-    return out
+    return out + check_lines(done.stdout, issue)
+
+
+def check_lines(stdout: str, issue: dict) -> list[str]:
+    """The problems of check.cjs's output, without the "#N <title>: " each line starts with; a title may
+    hold ": " itself."""
+    number = issue.get("number")
+    prefix = f"#{number if number is not None else '?'}" + (f" {issue['title']}" if issue.get("title") else "") + ": "
+    return [line[len(prefix):] if line.startswith(prefix) else line.split(": ", 1)[-1]
+            for line in stdout.splitlines() if line.strip()]
 
 
 def shape_problems(kind: Kind, package: str | None) -> list[str]:

@@ -55,6 +55,10 @@ class Sweep(unittest.TestCase):
         card = issue(labels=("se:package", "se:input-blessed"))
         self.assertEqual(sweep.check(TREE, card, EXAMPLE, [{"body": "Blessed by the person", "user": {"login": "a"}}]), [])
 
+    def test_a_title_with_a_colon_keeps_the_answer_record_out(self):
+        card = dict(issue(labels=("se:package", "se:input-blessed")), title="SET1.3 SE templates: modules on remotes")
+        self.assertEqual(sweep.check(TREE, card, EXAMPLE, [{"body": "Blessed by the person", "user": {"login": "a"}}]), [])
+
     def test_old_cards_only_once_and_not_while_a_run_works_them(self):
         cards = [issue(1), issue(2, body=EXAMPLE), issue(3, labels=("se:package", "se:runner")),
                  issue(4, labels=("work",)), dict(issue(5), pull_request={})]
