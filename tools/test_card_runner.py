@@ -329,6 +329,9 @@ class Picking(Folders):
         crash = {"ended": False, "crash": "ResultError: API Error: Token exchange failed with status 401"}
         self.assertEqual(runner.verdict(runner.KINDS["design"], crash, [], 20),
                          ("released", "the API refused the sign-in"))
+        lost = {"ended": True, "is_error": True, "crash": "ResultError: Claude Code returned an error result: "
+                "Not logged in · Please run /login (exit code: 1)"}
+        self.assertEqual(runner.verdict(runner.KINDS["build"], lost, [], 20)[0], "released")
 
     def test_a_stop_comment_by_a_stranger_stops_nothing(self) -> None:
         self.github.card(1, [])
