@@ -38,8 +38,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -64,6 +66,15 @@ HANDED_IN = "Handed in by the cloud runner"
 STOPPED = "Stopped by the cloud runner"
 RELEASED = "Released by the cloud runner"
 SESSION_CLAIMED = "Claimed by a cloud session"
+
+#: The worker of a card in the work item template (PS2.10, RUN2): its prompt is one line, and
+#: everything else a worker does is in this definition.
+WORK_AGENT = "se/process/templates/work-item/work-agent.md"
+#: The cockpit's writer check, from the runner's own checkout: the agent's checkout could change it.
+WRITER_CHECK = Path(__file__).resolve().parent / "cockpit" / "check.cjs"
+#: The names of the two phases in a work item (PS2.10): Design and Implementation.
+TEMPLATE_EVENTS = {"design": "Design", "build": "Implementation"}
+TEMPLATE_CHAPTERS = {"design": ["Overview", "Design"], "build": ["Overview", "Design", "Implementation", "Field report"]}
 
 VERSIONS_HEAD = ["## Versions", "", "| Version | Date | Event | What changed |", "|---|---|---|---|"]
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
@@ -309,6 +320,35 @@ def package_of(body: str) -> str:
     return "\n".join(([head, ""] if head else []) + [text, ""])
 
 
+def is_work_item(body: str) -> bool:
+    """Whether the card is a work item of the template (PS2.10): `template: work-item` in its front
+    matter. Its worker is the work agent, and its body is the whole card."""
+    front = re.match(r"^---\s*\n([\s\S]*?)\n---", (body or "").replace("\r\n", "\n"))
+    return bool(front and re.search(r"^template:\s*work-item\s*$", front.group(1), re.M))
+
+
+def template_problems(kind: Kind, body: str | None, issue: dict, labels: list[str]) -> list[str]:
+    """What the new body of a work item lacks: its chapters, and what the cockpit's writer check
+    refuses, judged with the labels the card will have."""
+    if not body:
+        return ["the agent wrote no `card.md` into the out folder"]
+    heads = re.findall(r"^## (.+?)\s*$", body.replace("\r\n", "\n"), re.M)
+    out = [f"no chapter `## {name}`" for name in TEMPLATE_CHAPTERS[kind.name] if name not in heads]
+    if not shutil.which("node") or not WRITER_CHECK.exists():
+        return out
+    new = {"number": issue.get("number"), "title": issue.get("title", ""), "state": "open",
+           "labels": [{"name": name} for name in labels], "body": body}
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "issue.json")
+        path.write_text(json.dumps(new), encoding="utf-8")
+        done = subprocess.run(["node", str(WRITER_CHECK), str(path)], capture_output=True, text=True,
+                              check=False)
+    if done.returncode == 2:
+        out.append("the writer check could not read the body: " + done.stderr.strip()[:200])
+    out += [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
+    return out
+
+
 def shape_problems(kind: Kind, package: str | None) -> list[str]:
     """What the package file lacks for the cockpit and the review it goes to; none when it fits."""
     if package is None:
@@ -342,6 +382,9 @@ def comments_text(comments: list[dict]) -> str:
 
 def prompt_for(kind: Kind, issue: dict, repo: str, package: str, branch: str, base: str,
                inputs: str, outputs: str, run_url: str) -> str:
+    if is_work_item(issue.get("body") or ""):
+        # RUN2: one line. Where the ticket lies on this runner and what to leave is in the definition.
+        return f"You are a worker as defined in `{WORK_AGENT}`. Do your work on ticket {repo}#{issue['number']}.\n"
     phase = {
         "design": (
             "- Phase: design. Do step 1 of the brief only: write the design input, "
@@ -634,14 +677,20 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     try:
         if states_of(cards.issue(number)) != [kind.working]:
             raise RuntimeError("another claim changed the card's state at the same time")
+        template = is_work_item(chosen.issue.get("body") or "")
         design = (package_path(chosen.package), package_of(chosen.issue.get("body") or ""))
-        start = prepare_tree(args.tree, branch, design if kind.name == "build" else None)
+        start = prepare_tree(args.tree, branch, design if kind.name == "build" and not template else None)
         inputs, outs = Path(args.work, "in"), Path(args.work, "out")
         keep_out_of_commits(args.tree, args.work)
         inputs.mkdir(parents=True, exist_ok=True)
         outs.mkdir(parents=True, exist_ok=True)
         (inputs / "card.md").write_text(chosen.issue.get("body") or "", encoding="utf-8")
         (inputs / "comments.md").write_text(comments_text(chosen.comments), encoding="utf-8")
+        labels = sorted((set(labels_of(chosen.issue)) - {kind.before}) | {kind.working, RUNNER})
+        (inputs / "ticket.json").write_text(json.dumps({
+            "repo": args.repo, "number": number, "title": chosen.issue.get("title", ""), "labels": labels,
+            "phase": kind.name, "branch": branch, "base": args.base, "run_url": args.run_url}, indent=1),
+            encoding="utf-8")
         (inputs / "prompt.md").write_text(prompt_for(
             kind, chosen.issue, args.repo, chosen.package, branch, args.base, str(inputs), str(outs),
             args.run_url), encoding="utf-8")
@@ -810,22 +859,32 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     except (OSError, ValueError):
         result = None
     committed = git("rev-parse", "HEAD", cwd=args.tree) != args.start
-    try:
-        package = git("show", f"HEAD:{package_path(args.package)}", cwd=args.tree)
-    except RuntimeError:
-        package = None
-    problems = shape_problems(kind, package)
-    if not committed:
-        problems.insert(0, "the agent committed nothing")
-    how, why = verdict(kind, result, problems, args.budget)
     issue = cards.issue(number)
     old_body = issue.get("body") or ""
+    template = is_work_item(old_body)
+    event = TEMPLATE_EVENTS[kind.name] if template else kind.event
+    if template:
+        # A work item: the agent's new body is the whole card; the writer check judges it.
+        package = read_text(out / "card.md", 4 * BODY_LIMIT) or None
+        after = sorted((set(labels_of(issue)) - {kind.working, RUNNER}) | {kind.after})
+        problems = template_problems(kind, package, issue, after)
+        if kind.name == "build" and not committed:
+            problems.insert(0, "the agent committed nothing")
+    else:
+        try:
+            package = git("show", f"HEAD:{package_path(args.package)}", cwd=args.tree)
+        except RuntimeError:
+            package = None
+        problems = shape_problems(kind, package)
+        if not committed:
+            problems.insert(0, "the agent committed nothing")
+    how, why = verdict(kind, result, problems, args.budget)
     what = read_text(out / "what-changed.txt", 300)
     # A finished design input leaves no branch: the issue's body carries it to the build. Only a
     # file that does not fit into the body needs the branch.
     body = None
     if how == "done" and kind.name == "design":
-        body = compose_body(package, old_body, kind.event, what, None, "", args.date)
+        body = compose_body(package, old_body, event, what, None, "", args.date)
         body = body if len(body) <= BODY_LIMIT else None
     pushed = ""
     if committed and body is None:
@@ -845,14 +904,14 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     tail = f"{where}{cost_line(result, args.model)} Run: {args.run_url}"
     card = link(args.repo, number)
     if how == "done":
-        cards.set_body(number, body or compose_body(package, old_body, kind.event, what, args.branch,
+        cards.set_body(number, body or compose_body(package, old_body, event, what, args.branch,
                                                     pushed, args.date))
         person, because = needs_person(package or "")
         cards.relabel(number, [kind.after, WITH_PERSON if person else None],
                       [kind.working, RUNNER, None if person else WITH_PERSON])
         tag = f"\n\nThe next phase needs the person ({because}): `{WITH_PERSON}`." if person else ""
-        cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}{tag}\n\n{tail}")
-        summary(f"**Card runner: {card} handed in ({kind.event.lower()}).** {tail}")
+        cards.comment(number, f"{HANDED_IN} ({event.lower()}).\n\n{report}{tag}\n\n{tail}")
+        summary(f"**Card runner: {card} handed in ({event.lower()}).** {tail}")
         outputs(chain="true")
         return 0
     cards.relabel(number, [kind.before, WITH_PERSON if how == "stopped" else None], [kind.working, RUNNER])

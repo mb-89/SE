@@ -152,8 +152,10 @@ def check(tree: Path, issue: dict, body: str, comments: list[dict]) -> list[str]
                               capture_output=True, text=True, check=False)
     if done.returncode == 2:
         problems.append("check.cjs: " + done.stderr.strip())
-    problems += [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
-    return problems
+    found = [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
+    # The answer record ("state se:... has no answer comment") is the card's own matter, older than the
+    # sweep, and no body fixes it: only the body is judged here.
+    return problems + [p for p in found if not p.startswith("state se:")]
 
 
 # ---------- the model ----------
