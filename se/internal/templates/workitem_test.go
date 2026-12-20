@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // The work item templates (PS2.6). The tests get them only through Load (W11), and the fixtures are copies in

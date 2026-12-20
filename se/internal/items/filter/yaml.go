@@ -4,7 +4,7 @@ package filter
 // not over a list (help.obsidian.md/bases/syntax, "Filters").
 
 import (
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // ParseYAML reads the YAML text of a filters value. The empty text is true. Errors carry the line and column in

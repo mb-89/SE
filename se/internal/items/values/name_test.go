@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // front gives the front matter of a YAML text as the index keeps it: after the JSON round trip of IT1.1.
