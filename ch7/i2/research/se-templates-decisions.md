@@ -1,4 +1,4 @@
-# SE templates: design system handover
+# SE templates: design system decisions
 
 **Bottom line.** SE gets one template system for all its documents, called **SE templates**. A template holds content and layout. An instance holds data. An adapter draws template plus instance plus style into a target such as HTML or Word. CUE is the source language. Every write by an agent passes a write gate, so no wrong instance is ever stored. Templates are designed from HTML mocks that the person approves. UIs are out of scope until something needs them.
 
