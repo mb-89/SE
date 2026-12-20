@@ -17,8 +17,10 @@ The text below this section is older. Where it differs, this section is right.
   main. The ruleset of main is off, by the person's choice.
 - **Start a session in the SE environment.** Its setup script fetches `tools/cloud-setup.sh` from main and installs SE
   from main. Cloud sessions cannot delete branches; the cleanup workflow does it.
-- **The card runner** works cards marked `se:for-runner` on API credits (see the rules below and
-  `tools/card-runner.md`).
+- **Releases.** A release is only a push to the release branch through `se push release`, which tags its tip.
+  No workflow or agent creates GitHub releases. The 139 releases of iteration 1 are to be deleted; their tags stay.
+- **The card runner** is the API box: it takes every startable card without `se:with-person`, on API credits
+  (RUN1, 20 Dec; `tools/card-runner.md`). A cloud session takes its card with `card_runner.py take`.
 - **Half the code (RD1, mb-89/SE#2799) is parked until the end of the iteration.** Steps 1 to 19 are in main
   (52,778 to 50,473 production lines). The spikes RD1.1 to RD1.11 (#2800 to #2810) start from main. The person has
   not yet decided on the proposals in RD1. Integrator view: yes to the log filter, one settings resolver and the CUE
@@ -387,9 +389,9 @@ From `se/`:
   session. Its report is a comment on the issue. `tools/card-runner.md` says what each comment asks of you.
   A design input of the runner is in the issue body and has no branch. A build of the runner ends in a pull
   request: merge it after the person blesses the output, and not before.
-- **A card with `se:for-runner` is the runner's only.** The person sets this mark. No session starts a worker for
-  a marked card, in either phase, and no session removes the mark. The same holds for a card with `se:runner`,
-  which the runner works now: do not change its labels, and do not push to its branch.
+- **Agents pull their own cards.** A card with no tag goes to either box; `se:with-person` keeps it from the
+  runner. A session takes a card only through `card_runner.py take`. A card with `se:runner` is the runner's
+  now: do not change its labels, and do not push to its branch.
 - **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
