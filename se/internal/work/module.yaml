@@ -48,12 +48,10 @@ commands:
         positional: true
 parameters:
   - key: plan.repos
-    type: list
-    default: []
+    schema: '[...string] | *[]'
     help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
   - key: plan.deadline
-    type: text
-    default: ""
+    schema: 'string | *""'
     help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
 help:
   - topic: status bar

@@ -179,13 +179,12 @@ type Input struct {
 	Default    any      `yaml:"default,omitempty" json:"default,omitempty"`
 }
 
-// Parameter is one setting the element reads, with its default.
+// Parameter is one setting the element reads. Its schema is one CUE expression (ST1.8): the type, the allowed
+// values, the range and, with the * mark, the default, such as `int & >=1 & <=120 | *5`.
 type Parameter struct {
-	Key     string   `yaml:"key" json:"key"`
-	Type    string   `yaml:"type" json:"type"`
-	Default any      `yaml:"default" json:"default"`
-	Values  []string `yaml:"values,omitempty" json:"values,omitempty"`
-	Help    string   `yaml:"help" json:"help"`
+	Key    string `yaml:"key" json:"key"`
+	Schema string `yaml:"schema" json:"schema"`
+	Help   string `yaml:"help" json:"help"`
 	// Core marks a setting of the core: it stays at the top of se.yaml. Every other setting sits under its module,
 	// components.se.config.<module> (MOD1.13).
 	Core bool `yaml:"core,omitempty" json:"core,omitempty"`
@@ -198,6 +197,16 @@ const (
 	LevelWarn  = "warn"
 	LevelBlock = "block"
 )
+
+// Default gives the value SE uses when nobody sets the parameter: the * value of its schema. A schema that does not
+// compile has none (nil); Load refuses it.
+func (p Parameter) Default() any {
+	sc, err := NewCompiler().Compile(p.Schema)
+	if err != nil {
+		return nil
+	}
+	return sc.Default()
+}
 
 // Levels gives the levels of a sentinel rule, weakest first.
 func Levels() []string { return []string{LevelOff, LevelWarn, LevelBlock} }
@@ -266,8 +275,17 @@ var (
 // problems collects the broken rules of one file and gives them as one refusal.
 type problems struct {
 	path  string
+	id    string // the ID of the first problem that has one
 	list  []string
 	fixes []string
+}
+
+// addID adds a problem that has the ID of a refusal (the IDs of a parameter schema).
+func (p *problems) addID(id, field, cause, remedy string) {
+	if p.id == "" {
+		p.id = id
+	}
+	p.add(field, cause, remedy)
 }
 
 func (p *problems) add(field, cause, remedy string) {
@@ -282,6 +300,7 @@ func (p *problems) err() error {
 		return nil
 	}
 	return &msg.Refusal{
+		ID:          p.id,
 		Cause:       p.path + ": " + strings.Join(p.list, "; "),
 		Expectation: expectation,
 		Remedy:      strings.Join(p.fixes, "; ") + " (see " + example + ")",
@@ -437,6 +456,7 @@ func (m *Manifest) check(p *problems) {
 		}
 	}
 	keys := map[string]bool{}
+	schemas := NewCompiler()
 	for i, prm := range m.Parameters {
 		f := fmt.Sprintf("parameters[%d]", i)
 		p.pattern(f+".key", prm.Key, keyPattern, "words joined by dots, like workers.cap")
@@ -445,10 +465,14 @@ func (m *Manifest) check(p *problems) {
 		}
 		p.once(f+".key", prm.Key, keys)
 		p.text(f+".help", prm.Help)
-		if prm.Default == nil {
-			p.add(f+".default", "is missing", "give the value SE uses when nobody sets it")
+		if _, err := schemas.Compile(prm.Schema); err != nil {
+			var se *SchemaError
+			id := IDParamSchema
+			if errors.As(err, &se) {
+				id = se.ID
+			}
+			p.addID(id, f+".schema", err.Error(), "give the schema as one CUE expression with a * default, like int & >=1 & <=120 | *5")
 		}
-		p.value(f, prm.Type, prm.Default, prm.Values)
 	}
 	for i := range m.Sentinel {
 		r := &m.Sentinel[i]

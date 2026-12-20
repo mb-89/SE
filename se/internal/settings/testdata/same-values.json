@@ -1,0 +1,229 @@
+[
+ {
+  "Key": "checks.background",
+  "Value": "on",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "component.release-notes",
+  "Value": "on",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.links.missing",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.no-example",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.enumeration",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.foreshadow",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.guess",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.once",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.paragraph",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.sentence",
+  "Value": "error",
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.vale",
+  "Value": "critical",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.words",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.force-push",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.hooks-path",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.no-verify",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.no-example",
+  "Value": "warn",
+  "Source": "project",
+  "By": "person",
+  "Why": "the old requirements have no examples yet"
+ },
+ {
+  "Key": "guard.shell.here-string",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.inline-code",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.long-text",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.nested",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.old-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.ps-expanding",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.unparsed",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.wrong-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.tests.direct",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "plan.deadline",
+  "Value": "2027-01-31",
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "plan.repos",
+  "Value": [
+   "mb-89/SE",
+   "mb-89/other"
+  ],
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "private.list",
+  "Value": "~/.se/other.local",
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "project.name",
+  "Value": "Sample",
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "release.branch",
+  "Value": "next",
+  "Source": "session",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "tests.background",
+  "Value": "on",
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "tests.quiet",
+  "Value": 7,
+  "Source": "project",
+  "By": "person",
+  "Why": ""
+ }
+]

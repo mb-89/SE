@@ -348,128 +348,48 @@
       - format: modules/1
         path: modules.yaml
     parameters:
-      - default: error
-        help: the level of the finding that a requirement has no example (an input and the output you expect)
+      - help: the level of the finding that a requirement has no example (an input and the output you expect)
         key: finding.no-example
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: error
-        help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
         key: finding.links.missing
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: release
-        help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - help: the branch se release merges the default branch into; only the project's value counts, never a chat's
         key: release.branch
-        type: text
-      - default: warn
-        help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
+        schema: string | *"release"
+      - help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
         key: finding.prose.sentence
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that a paragraph has more than 6 sentences
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that a paragraph has more than 6 sentences
         key: finding.prose.paragraph
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose uses a word of SE's word list in place of the common word
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose uses a word of SE's word list in place of the common word
         key: finding.prose.words
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose marks a guess, such as probably or TBD
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose marks a guess, such as probably or TBD
         key: finding.prose.guess
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that prose points to later text, such as see below
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that prose points to later text, such as see below
         key: finding.prose.foreshadow
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that one sentence joins four or more items
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that one sentence joins four or more items
         key: finding.prose.enumeration
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: warn
-        help: the level of the finding that two items hold the same sentence of 12 or more words
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that two items hold the same sentence of 12 or more words
         key: finding.prose.once
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: critical
-        help: the level of the finding that Vale, the prose checker, does not run
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
-        type: text
-        values:
-          - "off"
-          - info
-          - warn
-          - error
-          - critical
-      - default: "on"
-        help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        schema: '"off" | "info" | "warn" | "error" | *"critical"'
+      - help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
         key: checks.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: "off"
-        help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
+        schema: '"off" | *"on"'
+      - help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
         key: tests.background
-        type: text
-        values:
-          - "off"
-          - "on"
-      - default: 5
-        help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
+        schema: '*"off" | "on"'
+      - help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
         key: tests.quiet
-        type: int
+        schema: int & >=1 & <=120 | *5
     part: true
     ports:
       clock:
@@ -560,7 +480,7 @@
         name: tests.direct
         remedy: se test
     title: Checks
-  hash: 18770fd092be
+  hash: 3ea1d5ee7ba1
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1295,10 +1215,9 @@
       - items: true
         path: docs/retro/
     parameters:
-      - default: ~/.se/private.local
-        help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+      - help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
-        type: text
+        schema: string | *"~/.se/private.local"
     ports:
       accept:
         name:
@@ -1366,7 +1285,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 959b105eeace
+  hash: 9ef70decc3c8
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -2084,17 +2003,12 @@
         path: se.local.yaml
     parameters:
       - core: true
-        default: ""
         help: the project's name, as the status bar and se status show it; empty shows no name
         key: project.name
-        type: text
-      - default: "on"
-        help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+        schema: string | *""
+      - help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
         key: component.release-notes
-        type: text
-        values:
-          - "on"
-          - "off"
+        schema: '*"on" | "off"'
     ports:
       effective:
         name:
@@ -2126,7 +2040,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 7d8843bb7bb7
+  hash: e900866e57c9
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2288,14 +2202,12 @@
       - path: process/
       - path: se.yaml
     parameters:
-      - default: []
-        help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
+      - help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
         key: plan.repos
-        type: list
-      - default: ""
-        help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+        schema: '[...string] | *[]'
+      - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
         key: plan.deadline
-        type: text
+        schema: string | *""
     part: true
     ports:
       backlog:
@@ -2428,7 +2340,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: e4248910f89d
+  hash: 2b8fc2f504f4
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

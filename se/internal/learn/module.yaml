@@ -26,8 +26,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list
-    type: text
-    default: ~/.se/private.local
+    schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
 help:
   - topic: note
