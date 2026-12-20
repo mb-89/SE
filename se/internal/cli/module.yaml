@@ -49,6 +49,7 @@ ports:
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
+  doc-trust: {port: call request answer, name: doc/trust}
   id: {port: call request answer, name: ids/take}
   guard: {port: call action verdict, name: guard/check}
 

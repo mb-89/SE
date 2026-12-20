@@ -193,7 +193,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
-	if len(args) > 0 && args[0] == "doc" { // SET1.1: the daemon's part sedoc answers the doc requests
+	if len(args) > 0 && (args[0] == "doc" || args[0] == "trust") { // SET1.1, SET1.3: the daemon's part sedoc answers the doc requests and doc/trust
 		line.Answered = answeredBy(documentRequests(x))
 	}
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here

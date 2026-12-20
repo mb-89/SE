@@ -25,6 +25,7 @@ const (
 	PatchName  = "doc/patch"
 	GetName    = "doc/get"
 	RenderName = "doc/render"
+	TrustName  = "doc/trust"
 )
 
 // Owner is the writer the files door records for a document's files.
@@ -44,10 +45,13 @@ func Owners(def files.Owners) files.Owners {
 type Service struct {
 	Files sio.Files
 	Clock sio.Clock
-	Std   fs.FS // the data module se-std
+	Std   fs.FS   // the data module se-std
+	Fetch Fetcher // fetches a module of se.yaml's components; GitFetch when nil (SET1.3)
 
 	mu        sync.Mutex
 	templates map[string]*Template
+	reg       *Registry // the registry of the se.yaml read last
+	regSrc    string
 }
 
 // Serve makes the service the responder of the four requests on p, and gives the stop.
@@ -59,7 +63,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		}
 	}
 	for name, fn := range map[string]func(*msg.Request) (*msg.Answer, error){
-		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render} {
+		CreateName: s.Create, PatchName: s.Patch, GetName: s.Get, RenderName: s.Render, TrustName: s.Trust} {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -81,24 +85,73 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 	return stop, nil
 }
 
-// template gives the template named by ref: pugh, se-std/pugh or se-std/pugh@1.0.0.
+// template gives the template named by ref: pugh, se-std/pugh, se-std/pugh@1.0.0, or acme/risk@1.0.0 of a module that
+// the components of se.yaml name (SET1.3).
 func (s *Service) template(ref string) (*Template, error) {
-	name := TemplateName(ref)
+	mod, name, version := splitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.templates == nil {
 		s.templates = map[string]*Template{}
 	}
-	if t, ok := s.templates[name]; ok {
+	if mod == Module {
+		if t, ok := s.templates[ref0(mod, name)]; ok {
+			return t, check(t, ref)
+		}
+		t, err := Load(s.Std, name)
+		if err != nil {
+			return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
+				"a template of "+Module+", such as pugh", "name the template pugh")
+		}
+		s.templates[ref0(mod, name)] = t
 		return t, check(t, ref)
 	}
-	t, err := Load(s.Std, name)
+	reg, err := s.registry()
 	if err != nil {
-		return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
-			"a template of "+Module+", such as pugh", "name the template pugh")
+		return nil, err
 	}
-	s.templates[name] = t
-	return t, check(t, ref)
+	key := ref0(mod, name)
+	if t, ok := s.templates[key]; ok {
+		return t, check(t, ref)
+	}
+	t, err := reg.Template(mod, name, version)
+	if err != nil {
+		return nil, err
+	}
+	s.templates[key] = t
+	return t, nil
+}
+
+func ref0(mod, name string) string { return mod + "/" + name }
+
+// splitRef splits a template reference into module, path and version; a bare name is a template of se-std.
+func splitRef(ref string) (mod, name, version string) {
+	ref, version, _ = strings.Cut(ref, "@")
+	mod, name, ok := strings.Cut(ref, "/")
+	if !ok {
+		return Module, ref, version
+	}
+	return mod, name, version
+}
+
+// registry gives the registry of the components in se.yaml; a changed se.yaml makes a new one, and the company
+// templates are read again.
+func (s *Service) registry() (*Registry, error) {
+	b, _ := s.Files.Read("se.yaml")
+	if s.reg != nil && s.regSrc == string(b) {
+		return s.reg, nil
+	}
+	cs, err := ReadComponents(b)
+	if err != nil {
+		return nil, refuse("doc.template", err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
+	}
+	for k := range s.templates {
+		if !strings.HasPrefix(k, Module+"/") {
+			delete(s.templates, k)
+		}
+	}
+	s.reg, s.regSrc = &Registry{Std: s.Std, Components: cs, Fetch: s.Fetch}, string(b)
+	return s.reg, nil
 }
 
 // check refuses a reference to another version of t.
@@ -120,6 +173,8 @@ type docArgs struct {
 	From     string `json:"from"`
 	Out      string `json:"out"`
 	Adapter  string `json:"adapter"`
+	Module   string `json:"module"`
+	Version  string `json:"version"`
 }
 
 // args reads the request's arguments.
@@ -483,4 +538,34 @@ func withLast(r *msg.Refusal, p string, last *Snapshot, sep string) *msg.Refusal
 	r.Detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
 	r.Remedy += sep + " restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
 	return r
+}
+
+// Trust gives the hash of a module's tree: doc/trust {module, version} or {module: <module>@<version>} (SET1.3, M6).
+// The version is the one se.yaml names for the module. The person records the answer in se.yaml, under the module's
+// entry; a code part loads only while that record's version and hash match the tree.
+func (s *Service) Trust(r *msg.Request) (*msg.Answer, error) {
+	a, err := args(r)
+	if err != nil {
+		return nil, err
+	}
+	if m, v, ok := strings.Cut(a.Module, "@"); ok {
+		a.Module, a.Version = m, v
+	}
+	s.mu.Lock()
+	reg, err := s.registry()
+	s.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	m, err := reg.Module(a.Module)
+	if err != nil {
+		return nil, err
+	}
+	if a.Version == "" || a.Version != m.Component.Version {
+		return nil, refuse("doc.trust", "se.yaml names "+a.Module+" at "+m.Component.Version+", not at "+a.Version,
+			"a trust for the version of the module's entry", "se trust "+a.Module+"@"+m.Component.Version)
+	}
+	text := "trust " + a.Module + "@" + a.Version + " " + m.Hash
+	rec, _ := json.Marshal(Trust{Version: a.Version, Hash: m.Hash})
+	return &msg.Answer{Text: text, Lines: []string{string(rec)}}, nil
 }

@@ -468,7 +468,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 84 tests
+### shell (Command line): 87 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -516,6 +516,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `doc/render`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the person renders the matrix": the fake responder gives it; the caller does not fail
+- `doc/trust`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
+  - Takes the answer of example "the person asks for the hash of a company module": the fake responder gives it; the caller does not fail
 - `findings/checks`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a link that names no item" (MSG1 `Expects`)
@@ -1184,7 +1188,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 
-### sedoc (Documents): 11 tests
+### sedoc (Documents): 14 tests
 
 - `doc/create`
   - Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1200,6 +1204,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `doc/render`
   - Answers example "the person renders the matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `doc/trust`
+  - Answers example "the person asks for the hash of a company module": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses an agent (F64): example "the person asks for the hash of a company module" with actor agent and no proof; a refusal with Q5 whose remedy names `se trust`; nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ## Fixtures

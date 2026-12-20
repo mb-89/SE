@@ -170,7 +170,7 @@ func documentRequests(x sio.IO) []string {
 	if x.Hub == nil || hub.Off(x.Env) {
 		return nil
 	}
-	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName}
+	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, sedoc.TrustName}
 }
 
 // idRequests gives ids/take (VC2.6) when there is a hub: the daemon's vc part answers it, and with the hub off this

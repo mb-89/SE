@@ -22,6 +22,7 @@ const Module = "se-std"
 // Template is one template of se-std: its content schema, its layout and its examples.
 type Template struct {
 	Name, Version string
+	Mod           string    // the module that holds it: se-std, or a company module (SET1.3); "" is se-std
 	schema        cue.Value // the content definition, #<Name>
 	ctx           *cue.Context
 	Layout        Node            // the layout tree
@@ -29,10 +30,20 @@ type Template struct {
 	Valid         map[string]any  // the valid examples by file name, decoded as JSON
 	Ancestry      []string        // the templates this one specializes, nearest first (SET1.2, A3)
 	std           fs.FS           // the data module, for the ancestry of a widget's template
+	content       []byte          // the source of content.cue, for a template that extends this one
+	file          string          // its name in errors
 }
 
 // Ref gives the template reference of a home: se-std/<name>@<version>.
-func (t *Template) Ref() string { return Module + "/" + t.Name + "@" + t.Version }
+func (t *Template) Ref() string { return t.module() + "/" + t.Name + "@" + t.Version }
+
+// module gives the module of t.
+func (t *Template) module() string {
+	if t.Mod == "" {
+		return Module
+	}
+	return t.Mod
+}
 
 // Node is a node of the layout vocabulary (se-std/structure, D12).
 type Node struct {
@@ -52,10 +63,17 @@ type Node struct {
 // Load reads the template name from the data module std: its content (content.cue), its layout (layout.cue on the
 // vocabulary structure/structure.cue), the style tokens and the valid examples.
 func Load(std fs.FS, name string) (*Template, error) {
+	return load(std, std, Module, name, nil)
+}
+
+// load reads the template name of the module mod, whose files are in src. The vocabulary and the style tokens come
+// from std. A company template that names a base in its template.extends is unified with it: the base is in the
+// scope of the company's content.cue as `base` (SET1.3, M5).
+func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 	read := func(p string) ([]byte, error) {
-		b, err := fs.ReadFile(std, p)
+		b, err := fs.ReadFile(src, p)
 		if err != nil {
-			return nil, fmt.Errorf("the template %s/%s has no %s: %w", Module, name, p, err)
+			return nil, fmt.Errorf("the template %s/%s has no %s: %w", mod, name, p, err)
 		}
 		return b, nil
 	}
@@ -64,45 +82,66 @@ func Load(std fs.FS, name string) (*Template, error) {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	c := ctx.CompileBytes(content, cue.Filename(name+"/content.cue"))
-	if c.Err() != nil {
-		return nil, fmt.Errorf("%s/%s: %w", Module, name, c.Err())
+	file := mod + "/" + name + "/content.cue"
+	def := strings.ToUpper(name[:1]) + name[1:]
+	var scope cue.Value
+	if base != nil {
+		bv := ctx.CompileBytes(base.content, cue.Filename(base.file)).LookupPath(cue.MakePath(cue.Def(strings.ToUpper(base.Name[:1]) + base.Name[1:])))
+		scope = ctx.CompileString("base: _").FillPath(cue.ParsePath("base"), bv)
 	}
-	t := &Template{Name: name, ctx: ctx}
+	var c cue.Value
+	if base != nil {
+		c = ctx.CompileBytes(content, cue.Filename(file), cue.Scope(scope))
+	} else {
+		c = ctx.CompileBytes(content, cue.Filename(file))
+	}
+	if c.Err() != nil {
+		return nil, fmt.Errorf("%s/%s: %w", mod, name, c.Err())
+	}
+	t := &Template{Name: name, Mod: mod, ctx: ctx, content: content, file: file}
 	meta := c.LookupPath(cue.ParsePath("template"))
 	t.std = std
 	if err := meta.Decode(&struct {
 		Name     *string   `json:"name"`
 		Version  *string   `json:"version"`
 		Ancestry *[]string `json:"ancestry"`
-	}{&t.Name, &t.Version, &t.Ancestry}); err != nil || t.Version == "" {
-		return nil, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
+	}{&t.Name, &t.Version, &t.Ancestry}); err != nil || (t.Version == "" && mod == Module) {
+		return nil, fmt.Errorf("%s/%s: content.cue names no template version", mod, name)
 	}
-	t.schema = c.LookupPath(cue.MakePath(cue.Def(strings.ToUpper(name[:1]) + name[1:])))
+	t.schema = c.LookupPath(cue.MakePath(cue.Def(def)))
 	if !t.schema.Exists() {
-		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", Module, name, strings.ToUpper(name[:1])+name[1:])
+		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", mod, name, def)
 	}
-	structure, err := read("structure/structure.cue")
-	if err != nil {
-		return nil, err
+	if base != nil {
+		t.Ancestry = append([]string{base.Ref()}, base.Ancestry...)
+		if err := contradiction(t.schema); err != nil {
+			return nil, &ConflictError{Base: base.file, Company: file, Err: err}
+		}
 	}
-	layout, err := read(name + "/layout.cue")
-	if err != nil {
-		return nil, err
+	if lb, lerr := read(name + "/layout.cue"); lerr == nil || base == nil {
+		if lerr != nil {
+			return nil, lerr
+		}
+		structure, err := fs.ReadFile(std, "structure/structure.cue")
+		if err != nil {
+			return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
+		}
+		l := ctx.CompileString(string(structure)+"\n"+string(lb), cue.Filename(mod+"/"+name+"/layout.cue"))
+		if err := l.Validate(cue.Concrete(true)); err != nil {
+			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
+		}
+		if err := l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout); err != nil {
+			return nil, fmt.Errorf("%s/%s: the layout: %w", mod, name, err)
+		}
+	} else { // a tightening keeps the layout of its base
+		t.Layout = base.Layout
 	}
-	l := ctx.CompileString(string(structure)+"\n"+string(layout), cue.Filename(name+"/layout.cue"))
-	if err := l.Validate(cue.Concrete(true)); err != nil {
-		return nil, fmt.Errorf("%s/%s: the layout: %w", Module, name, err)
-	}
-	if err := l.LookupPath(cue.ParsePath("layout")).Decode(&t.Layout); err != nil {
-		return nil, fmt.Errorf("%s/%s: the layout: %w", Module, name, err)
-	}
-	if t.Tokens, err = read("style/tokens.json"); err != nil {
-		return nil, err
+	if t.Tokens, err = fs.ReadFile(std, "style/tokens.json"); err != nil {
+		return nil, fmt.Errorf("%s/%s: %w", mod, name, err)
 	}
 	t.Valid = map[string]any{}
 	dir := name + "/examples/valid"
-	es, _ := fs.ReadDir(std, dir)
+	es, _ := fs.ReadDir(src, dir)
 	for _, e := range es {
 		b, err := read(dir + "/" + e.Name())
 		if err != nil {
@@ -140,4 +179,37 @@ func (t *Template) example(p []any) string {
 		}
 	}
 	return ""
+}
+
+// contradiction gives the first place of the schema v where its constraints cannot all hold, or nil. CUE's Validate
+// does not look at the element type of a list that has no element yet, so the walk does.
+func contradiction(v cue.Value) error {
+	if k := v.IncompleteKind(); k != cue.StructKind && k != cue.ListKind {
+		if err := v.Err(); err != nil && !incomplete(err) {
+			return err
+		}
+	}
+	it, err := v.Fields(cue.Optional(true))
+	if err == nil {
+		for it.Next() {
+			if strings.HasPrefix(it.Selector().String(), "_") {
+				continue // a hidden field is computed from the others, and incomplete while they are
+			}
+			if err := contradiction(it.Value()); err != nil {
+				return err
+			}
+		}
+	}
+	if v.IncompleteKind() == cue.ListKind {
+		if e := v.LookupPath(cue.MakePath(cue.AnyIndex)); e.Exists() {
+			return contradiction(e)
+		}
+	}
+	return nil
+}
+
+// incomplete says whether err only means that a value is not there yet: a required field that no instance has given.
+func incomplete(err error) bool {
+	m := err.Error()
+	return strings.Contains(m, "required field missing") || strings.Contains(m, "incomplete")
 }
