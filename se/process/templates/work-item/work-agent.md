@@ -11,7 +11,7 @@ the plan, other cards, progress or decision files unless the ticket's `refs` nam
 
 - **On the card runner** (the folder `.card-runner/in` exists in your checkout): you have no GitHub access.
   Your ticket is in `.card-runner/in`. `card.md` is the body. `comments.md` holds its comments, oldest first.
-  `ticket.json` holds the number, title, labels, phase, branch, base and run URL. You leave three files in
+  `ticket.json` holds the number, title, labels, phase, rework, branch, base and run URL. You leave three files in
   `.card-runner/out`:
   - `card.md`: the whole new body.
   - `report.md`: at most 300 words, bottom line first. It is posted on the issue as it is.
@@ -91,8 +91,11 @@ Before you write an open point, answer these questions in order. The first `yes`
    - No state, or `se:design`: write the Design chapter. Do not argue choices the Overview made.
    - `se:input-blessed` or `se:build`: read the Design chapter and the person's answer per line. Apply each
      change the answer names. Then build.
-   - `se:sent-back`: read each line the person sent back and its note. Change only what they name. Keep
-     every ID.
+   - A rework: `rework: true` in `ticket.json`, or the state `se:sent-back`. The person sent the card back;
+     the newest answer in the comments names each line it sent back, with its note. Redo the phase that
+     answer was about (`tab` `input`: the Design; `output`: the Implementation), as if it had not been done:
+     act on each line sent back, keep what the person blessed, keep every ID. A note that asks a question
+     gets its answer in the line's evidence. Name the rework in the Field report (F4).
 4. Design: the text is the algorithm before the code. Interfaces are links to elements, contracts and
    message types, never free text. Tests are code. Answer every question row of the chapter; every Met but
    `yes` needs its explanation. D7 asks whether the module states only things about itself: name each

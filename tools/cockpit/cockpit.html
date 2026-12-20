@@ -48,7 +48,7 @@ Every work item is one issue with these labels:
 | `se:input-blessed` | the cockpit | the person blessed the design input | Buffer |
 | `se:build` | the agent | the agent builds the design output | Being worked on |
 | `se:wait-output` | the agent | the output waits for the person | Waiting for you |
-| `se:sent-back` | the cockpit | the person sent the design input or the design output back | Buffer |
+| `se:sent-back` | the cockpit | the person sent the design input or the design output back; the runner takes it again for that phase, and after the second send-back of a phase a session or the person does | Buffer |
 | `se:output-blessed` | the cockpit, or the integrator (DEC-U76) | the design output is blessed; merge, then close | done |
 | issue closed | the integrator, when the design output is blessed and merged | done | done |
 
@@ -1264,7 +1264,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.14';
+  const PAGE_VERSION = '1.15';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1785,6 +1785,9 @@ var SEChecks = (function () {
           if (q.id === 'working') tag.push(STATE_WORDS[c.st] + (i.assignee ? ' · ' + i.assignee.login : ''));
           const pr = proof.get(i._key);
           if (q.id === 'buffer' && pr && pr.by) tag.push('by ' + pr.by + (pr.via ? ' via ' + pr.via : ''));
+          // A card the API box leaves (sent back twice, a stopped run, or work that needs the person): a cloud
+          // session or the integrator takes it, else the person (20 Dec).
+          if (q.id === 'buffer' && (i.labels || []).some((l) => (l && l.name || l) === 'se:with-person')) tag.push('for a session or you');
           const m = rowMin(i);
           if (m != null) tag.push(fmtMin(m));
           $('.tag', d).textContent = tag.join(' · ');

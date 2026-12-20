@@ -300,7 +300,7 @@ class Picking(Folders):
         self.github.card(3, ["se:parked"])
         self.github.card(4, [], association="NONE")
         self.github.card(5, ["se:input-blessed", "se:build"])
-        self.github.card(6, ["se:sent-back"])
+        self.github.card(6, ["se:wait-output"])
         self.assertEqual(runner.candidates(list(self.github.issues.values()), "all"), [])
         self.assertEqual(self.claim(), 0)
         self.assertEqual(self.github.writes, [])
@@ -616,6 +616,44 @@ class WorkItems(Folders):
         ticket = json.loads((self.work / "in/ticket.json").read_text())
         self.assertEqual((ticket["phase"], ticket["labels"]), ("design", ["se:design", "se:package", "se:runner"]))
         self.assertTrue((Path(__file__).resolve().parent.parent / runner.WORK_AGENT).exists())
+
+    def send_back(self, number: int, tab: str) -> None:
+        self.github.say(number, '<!-- se:answer {"v":1,"tab":"%s","act":"send-back","body_sha256":"%s",'
+                        '"lines":{"D3":"send-back"},"notes":{"D3":"Name the trap."}} -->\n**Sent back**' % (tab, "0" * 64))
+
+    def test_a_design_sent_back_is_designed_again(self) -> None:
+        """20 Dec: a sent-back card is back in the queue of its phase, as if the work had not been done."""
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("design", True))
+        self.assertEqual(self.github.labels(1), ["se:design", "se:package", "se:runner"])
+        self.assertIn("Name the trap.", (self.work / "in/comments.md").read_text())
+
+    def test_an_output_sent_back_is_built_again(self) -> None:
+        self.github.card(1, ["se:sent-back"], body=WORK_ITEM)
+        self.send_back(1, "output")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("build", True))
+        self.assertEqual(self.github.labels(1), ["se:build", "se:package", "se:runner"])
+
+    def test_a_second_send_back_escalates_to_a_session(self) -> None:
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:sent-back", "se:with-person"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
+        self.assertIn("sent back 2 times", (self.root / "summary").read_text())
+        self.claim()
+        self.assertEqual(sum(c["body"].startswith(runner.ESCALATED) for c in self.github.comments[1]), 1)
+        self.assertEqual(self.take("--box", "cloud"), 0)
+        self.assertIn("se:design", self.github.labels(1))
+        self.assertNotIn("se:sent-back", self.github.labels(1))
 
     def test_a_work_items_design_is_its_new_body(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
