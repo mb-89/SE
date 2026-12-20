@@ -48,8 +48,11 @@ never a way to stop.
   name is no deviation; write it in the chapter's text.
 - **An open point** is only what you cannot do in this run: the person's `decision`, a missing `mechanism` outside
   the module, `access` this run did not have, or a `design` that is wrong. Where a deviation needs outside work,
-  the open point's Point is only that deviation's ID (`DV2`): never say a thing twice. Leave its Disposition empty:
-  the integrator, or the person, decides who takes it.
+  the open point's Point is only that deviation's ID (`DV2`): never say a thing twice. Problem says why it is a
+  problem, for a reader who does not know the card. Proposal says what is done when the person blesses the line.
+  Leave its Disposition empty: the integrator, or the person, decides who takes it.
+- **A row answered `partly`** lists what is met and what is missing, one item each, in this order:
+  `Met: <item>; <item>. Missing: <item>; <item>.`
 - **What a check or monitor already reports is not yours to report again**, nor a test that fails on the base
   commit too. Name such a failure once in the Field report (F4), and go on.
 

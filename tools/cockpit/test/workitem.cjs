@@ -56,33 +56,42 @@ test('T1d a row without its Met is refused, with the row ID', () => {
   const r = probs(edit(BODY, '| D2 | Does it change a contract? | yes |', '| D2 | Does it change a contract? | maybe |'));
   assert(has(r, 'D2', 'maybe'), 'names the bad Met: ' + r);
 });
-const OP2 = '| OP2 | The log\'s door module has 3 errors the Design did not list. | design | #2772 |';
+const OP2 = '| OP2 | The log\'s door module has 3 errors the Design did not list. | Those 3 errors still have no ID. | design | #2772 adds them to its design. | #2772 |';
 const DV1 = '| DV1 | "Store not readable" split into two errors. | A missing store and a broken store need different remedies. |';
 test('T1e an open point needs a known need; the worker leaves its disposition empty; IDs are unique (PS2.11)', () => {
-  const p = probs(edit(BODY, OP2, '| OP2 | A bug in my parser. | bug | |'));
+  const p = probs(edit(BODY, OP2, '| OP2 | A bug in my parser. | It crashes. | bug | Fix it. | |'));
   assert(has(p, 'OP2', '"bug"', 'fix'), 'names the bad need, and says a bug is fixed: ' + p);
-  const q = probs(edit(BODY, OP2, '| OP2 | Three more errors. | design | none |'));
+  const q = probs(edit(BODY, OP2, '| OP2 | Three more errors. | No ID. | design | A card. | none |'));
   assert(has(q, 'OP2', 'disposition', 'none'), 'none is no disposition of an open point: ' + q);
-  eq(probs(edit(BODY, OP2, '| OP2 | Three more errors. | design | person |')), [], 'person is one');
+  eq(probs(edit(BODY, OP2, '| OP2 | Three more errors. | No ID. | design | A card. | person |')), [], 'person is one');
   const r = probs(edit(BODY, '| OP3 | Offer', '| OP2 | Offer'));
   assert(has(r, 'OP2', 'twice'), 'names the double ID: ' + r);
+});
+test('T1m an open point says its problem and what is done when the person blesses it (20 Dec)', () => {
+  const p = probs(edit(BODY, OP2, '| OP2 | Three more errors. | | design | | |'));
+  assert(has(p, 'OP2', 'problem'), 'names the missing problem: ' + p);
+  assert(has(p, 'OP2', 'proposal'), 'names the missing proposal: ' + p);
 });
 test('T1k a deviation says why; an open point names a deviation by its ID only, and that deviation exists (PS2.11)', () => {
   const p = probs(edit(BODY, DV1, '| DV1 | "Store not readable" split into two errors. | |'));
   assert(has(p, 'DV1', 'why'), 'names the missing why: ' + p);
-  eq(probs(edit(BODY, OP2, '| OP2 | DV1 | mechanism | |')), [], 'an open point that is only DV1');
-  const q = probs(edit(BODY, OP2, '| OP2 | DV4 | mechanism | |'));
+  eq(probs(edit(BODY, OP2, '| OP2 | DV1 | The store has no reader for it. | mechanism | A card for the reader. | |')), [], 'an open point that is only DV1');
+  const q = probs(edit(BODY, OP2, '| OP2 | DV4 | x | mechanism | y | |'));
   assert(has(q, 'OP2', 'DV4'), 'names the missing deviation: ' + q);
-  const r = probs(edit(BODY, '| ID | Deviation | Why |', '| ID | Point | Needs | Disposition |'));
+  const r = probs(edit(BODY, '| ID | Deviation | Why |\n|---|---|---|', '| ID | Point | Problem | Needs | Proposal | Disposition |\n|---|---|---|---|---|---|'));
   assert(has(r, 'DV1', 'Deviations'), 'a deviation in an open point table is refused: ' + r);
 });
 test('T1l a card of version 1 keeps its old point tables and needs no D7 until PS2.12; a card of version 2 does not', () => {
   const v1 = edit(edit(edit(BODY, 'template_version: 2\n', ''),
     '| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |\n', ''),
-    '| ID | Point | Needs | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | decision | #2772 |',
+    '| ID | Point | Problem | Needs | Proposal | Disposition |\n|---|---|---|---|---|---|\n| OP1 | Old error texts in the help stay. | The help shows the old texts without IDs, so a person cannot look an error up by its ID. | decision | Leave the help as it is here; #2772 rewrites it. | #2772 |',
     '| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | to do | #2772 |');
   eq(probs(v1), [], 'version 1 card');
   eq(C.bottomLine(C.workItem(v1), 'design').lines.map((l) => l.id + ':' + l.colour), ['D4:r', 'O3:y', 'OP1:g'], 'old colours');
+  // A version 1 card a worker gave D7, as the work agent asks: no crash, no problem.
+  const withD7 = edit(v1, '| D5 | Can the implementation run in an API session? | n/a | | Nothing needed from the person. |\n',
+    '| D5 | Can the implementation run in an API session? | n/a | | Nothing needed from the person. |\n| D7 | Does the module state only things about itself? | yes | | Its own error IDs. |\n');
+  eq(probs(withD7), [], 'version 1 card with D7');
   const v2 = 'template_version: 2\n';
   const p = probs(edit(v1, 'estimate_min: 60\n', 'estimate_min: 60\n' + v2));
   assert(has(p, 'D7', 'missing'), 'version 2 needs D7: ' + p);
@@ -107,10 +116,22 @@ test('T1i a body with the chapter Overview is a work item, as the card runner re
   assert(!C.isWorkItem('---\nestimate_min: 5\n---\n# X\n\n## For the person\n\n- One.\n'), 'the old form is no work item');
 });
 test('T2 a Met other than yes needs an explanation', () => {
-  const p = probs(edit(BODY, '| O3 | Do the run flags follow the criteria? | partly | | Implementation not trivial: texts reach the person. |', '| O3 | Do the run flags follow the criteria? | partly | | |'));
+  const O3 = '| O3 | Do the run flags follow the criteria? | partly | | Met: both phases run in an API session. Missing: Implementation trivial, since texts reach the person. |';
+  const p = probs(edit(BODY, O3, '| O3 | Do the run flags follow the criteria? | partly | | |'));
   assert(has(p, 'O3', 'explanation'), 'names O3: ' + p);
   // Yes needs none.
   eq(probs(edit(BODY, '| D2 | Does it change a contract? | yes | | No |', '| D2 | Does it change a contract? | yes | | |')), [], 'yes without evidence');
+});
+test('T2b partly names what is met and what is missing, in that order, on a card of version 2 (20 Dec)', () => {
+  const M1 = '| M1 | Does a real session reach the new part, not only a test? | partly | | Met: `se note list` shows log.time-bad. Missing: learn.notes.store-missing; learn.notes.store-broken, both need a broken store. |';
+  const row = (ev) => edit(BODY, M1, '| M1 | Does a real session reach the new part, not only a test? | partly | | ' + ev + ' |');
+  assert(has(probs(row('It ran in a test only.')), 'M1', 'Met:', 'Missing:'), 'a free text is refused: ' + probs(row('It ran in a test only.')));
+  assert(has(probs(row('Missing: a live run. Met: the test.')), 'M1', 'partly'), 'the wrong order is refused');
+  assert(has(probs(row('Met: the test. Missing:')), 'M1', 'partly'), 'an empty list is refused');
+  eq(probs(row('The check runs. Met: the test; the gate. Missing: a live run.')), [], 'a lead sentence before the lists');
+  eq(C.partsOf('The check runs. Met: the test; the gate. Missing: a live run.'), { before: 'The check runs.', met: ['the test', 'the gate'], missing: ['a live run'] }, 'the two lists');
+  const v1 = edit(row('It ran in a test only.'), 'template_version: 2\n', '');
+  assert(!has(probs(v1), 'M1', 'Met:'), 'a card of version 1 keeps its free text until PS2.12: ' + probs(v1));
 });
 test('T3a the Bottom line of the implementation lists the red and yellow lines, the points and the ! rows, most critical first', () => {
   const w = C.workItem(BODY);
@@ -126,8 +147,8 @@ test('T3b the Bottom line of the design', () => {
 });
 test('T3c colours: a deviation is grey; an open point is yellow with an issue, red while empty or person (PS2.11)', () => {
   const lines = (b) => C.bottomLine(C.workItem(b), 'implementation').lines.map((l) => l.id + ':' + l.colour);
-  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | design | person |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'person is red, in body order among the red');
-  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | design | |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'empty is red');
+  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | No ID. | design | A card. | person |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'person is red, in body order among the red');
+  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | No ID. | design | A card. | |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'empty is red');
 });
 test('T4a blockers: a red line not blessed, or a sent-back line, blocks Bless', () => {
   const lines = C.bottomLine(C.workItem(BODY), 'implementation').lines;

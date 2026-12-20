@@ -1855,7 +1855,11 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   eq(await page.$('[data-item="1"] a.full'), null, 'no link "Read the full work item"');
   // A line folds open to its details.
   await page.click('[data-item="1"] details.ln[data-line="M1"] > summary .fold-btn');
-  assert((await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail')).includes('se note list shows log.time-bad'), 'M1 details show its evidence');
+  const m1 = await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail');
+  assert(m1.includes('se note list') && m1.includes('Met:') && m1.includes('Missing:'), 'M1 details show what is met and what is missing: ' + m1);
+  eq(await page.$$eval('[data-item="1"] details.ln[data-line="M1"] .detail ul.parts.missing li', (ls) => ls.length), 2, 'one missing item per line');
+  const op3 = await page.textContent('[data-item="1"] details.ln[data-line="OP3"] .detail');
+  assert(op3.includes('The problem:') && op3.includes('When you bless it:') && op3.includes('--fix'), 'OP3 details show its problem and proposal: ' + op3);
   // The Overview shows the metadata from the front matter.
   assert((await page.textContent('[data-item="1"] details.chapter[data-chapter="Overview"] dl')).includes('Guidance'), 'metadata list');
   eq(await page.getAttribute('[data-item="1"] details.chapter[data-chapter="Overview"] dl a', 'href'), 'https://github.com/acme/proj/issues/2773', 'an issue in the metadata links');

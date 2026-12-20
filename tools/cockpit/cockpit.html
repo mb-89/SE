@@ -190,13 +190,16 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   Overview has a line `Outcome: <one sentence>`.
 - **Question rows**, one table per chapter, with the header `| ID | Question | Met | ! | Evidence |`. Every question
   of the template is a row, with its ID. Met is `yes`, `partly`, `no` or `n/a`; each Met but `yes` needs its
-  explanation in Evidence. `!` marks an important row; leave it empty otherwise. The Field report has the header
+  explanation in Evidence; `partly` names both lists, in this order: `Met: <item>; <item>. Missing: <item>; <item>.`
+  `!` marks an important row; leave it empty otherwise. The Field report has the header
   `| ID | Question | ! | Answer |`, and every row has an answer.
 - **Deviations** (`### Deviations` in Implementation), with the header `| ID | Deviation | Why |`: each change from
   the Design the worker made and stands behind. IDs are `DV1`, `DV2`, ... A detail the Design did not name is no
   deviation; it goes in the chapter's text.
 - **Open points** (`### Open points` in Design and Implementation), with the header
-  `| ID | Point | Needs | Disposition |`: only what the card cannot do itself and the outside must address. Needs is
+  `| ID | Point | Problem | Needs | Proposal | Disposition |`: only what the card cannot do itself and the outside must
+  address. Point says what it is; Problem says why it is a problem, for a reader who does not know the card;
+  Proposal says what is done when the person blesses the line. Needs is
   `decision` (the person's choice), `mechanism` (a part outside the module that does not exist, such as a collector),
   `access` (the run lacked a token, network or machine) or `design` (the Design is wrong). A bug of the card's own
   work is no open point: fix it. What a check or monitor already reports is no open point either. Where a deviation
@@ -532,6 +535,9 @@ details.item > summary > .msg:empty { display: none; }
 .ticket details.ln .lid { font-weight: 600; white-space: nowrap; }
 .ticket details.ln .last-answer { flex-basis: 100%; order: 3; color: var(--accent); font-size: 14px; }
 .ticket details.ln > .detail { padding: 0 8px 6px 26px; }
+.ticket details.ln > .detail .parts-head { margin: 4px 0 0; font-weight: 600; }
+.ticket details.ln > .detail ul.parts { margin: 2px 0 4px; padding-left: 20px; }
+.ticket details.ln > .detail ul.parts.missing li::marker { color: var(--bad); }
 .ticket details.ln .row-acts button[data-act="bless"] { background: var(--bg); color: var(--ok); border-color: var(--ok); }
 .ticket details.ln .row-acts button[data-act="bless"][aria-pressed="true"] { background: var(--ok); color: #fff; }
 .ticket details.ln .row-acts button[data-act="send-back"][aria-pressed="true"] { background: var(--bad); color: #fff; }
@@ -928,7 +934,7 @@ var SEChecks = (function () {
   // A body whose front matter says `template: work-item` is a work item: four chapters of rows, and the Bottom line
   // chapter this page generates. The template comes from se/process/templates/work-item/work-item.cue; a Go test
   // keeps this line equal to it. Change the CUE file, never this line by hand.
-  const TEMPLATE = {"name":"work-item","version":2,"met":["yes","partly","no","n/a"],"needs":["decision","mechanism","access","design"],"legacy":{"criticality":["to do","risk","breaking"],"until":"PS2.12"},"metadata":[{"key":"kind","label":"Kind","required":true},{"key":"element","label":"Element","required":true},{"key":"serves","label":"Serves","required":true},{"key":"blocked_by","label":"Blocked by","required":false},{"key":"where","label":"Where","required":true},{"key":"refs","label":"References","required":false},{"key":"inherited","label":"Inherited open points","required":false},{"key":"guidance","label":"Guidance","required":true},{"key":"design_api","label":"Design: can it run in an API session?","required":true},{"key":"design_trivial","label":"Design: is it trivial?","required":true},{"key":"implementation_api","label":"Implementation: can it run in an API session?","required":true},{"key":"implementation_trivial","label":"Implementation: is it trivial?","required":true},{"key":"design_model","label":"Design: model tier","required":false},{"key":"implementation_model","label":"Implementation: model tier","required":false},{"key":"estimate_min","label":"Estimate (minutes)","required":true},{"key":"template_version","label":"Template version","required":false}],"chapters":[{"name":"Overview","writer":"planner","review":"design","due":["se:design","se:wait-input","se:input-blessed","se:build","se:wait-output","se:sent-back","se:output-blessed"],"shape":"checklist","questions":[{"id":"O1","question":"Is it one thing?","evidence":"one sentence of about 10 words, with no \"and\""},{"id":"O2","question":"Which checks show it is done?","evidence":"test phrases, each tied to a 6.5 verification sentence"},{"id":"O3","question":"Do the run flags follow the criteria?","evidence":"the criterion behind each flag"}]},{"name":"Design","writer":"worker","review":"design","due":["se:wait-input","se:input-blessed","se:build","se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"D1","question":"Are all interfaces named?","evidence":"links to the elements, contracts and message types"},{"id":"D2","question":"Does it change a contract?","evidence":"no, or the contract"},{"id":"D3","question":"Which traps could sink the implementation?","evidence":"each trap and how the design avoids it"},{"id":"D4","question":"Will the implementation be trivial?","evidence":"the criterion that decides it"},{"id":"D5","question":"Can the implementation run in an API session?","evidence":"what it needs from the person, or nothing"},{"id":"D6","question":"Is there a mockup?","evidence":"the link to the mockup","kinds":["page"]},{"id":"D7","question":"Does the module state only things about itself?","evidence":"each statement and what collects it, or the open point for a missing collector"}],"points":[{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Implementation","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"M1","question":"Does a real session reach the new part, not only a test?","evidence":"the command and its output"}],"points":[{"name":"Deviations","prefix":"DV","shape":"deviations"},{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Field report","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"field report","questions":[{"id":"F1","question":"Where did your time go?","evidence":"work, overhead and lost minutes, each loss named"},{"id":"F2","question":"What did you decide without a person, and how sure are you?","evidence":"each decision and high, medium or low"},{"id":"F3","question":"Was the autonomy right for this package?","evidence":"yes or no, and why"},{"id":"F4","question":"What went badly, each with its moment in the log?","evidence":"each problem and its moment"},{"id":"F5","question":"What took the longest, and why?","evidence":"the step and the cause"},{"id":"F6","question":"Which tool did you wish for, and where does it belong?","evidence":"the tool and its place"},{"id":"F7","question":"Which rule, prompt or tool made a bad output, and what change stops it?","evidence":"the cause and the change"},{"id":"F8","question":"Start, stop, keep, more, less.","evidence":"one line each, or none"},{"id":"F9","question":"Anything else?","evidence":"free text, or none"}]}],"other":["Versions"]}; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue
+  const TEMPLATE = {"name":"work-item","version":2,"met":["yes","partly","no","n/a"],"needs":["decision","mechanism","access","design"],"partly":["Met:","Missing:"],"legacy":{"criticality":["to do","risk","breaking"],"until":"PS2.12"},"metadata":[{"key":"kind","label":"Kind","required":true},{"key":"element","label":"Element","required":true},{"key":"serves","label":"Serves","required":true},{"key":"blocked_by","label":"Blocked by","required":false},{"key":"where","label":"Where","required":true},{"key":"refs","label":"References","required":false},{"key":"inherited","label":"Inherited open points","required":false},{"key":"guidance","label":"Guidance","required":true},{"key":"design_api","label":"Design: can it run in an API session?","required":true},{"key":"design_trivial","label":"Design: is it trivial?","required":true},{"key":"implementation_api","label":"Implementation: can it run in an API session?","required":true},{"key":"implementation_trivial","label":"Implementation: is it trivial?","required":true},{"key":"design_model","label":"Design: model tier","required":false},{"key":"implementation_model","label":"Implementation: model tier","required":false},{"key":"estimate_min","label":"Estimate (minutes)","required":true},{"key":"template_version","label":"Template version","required":false}],"chapters":[{"name":"Overview","writer":"planner","review":"design","due":["se:design","se:wait-input","se:input-blessed","se:build","se:wait-output","se:sent-back","se:output-blessed"],"shape":"checklist","questions":[{"id":"O1","question":"Is it one thing?","evidence":"one sentence of about 10 words, with no \"and\""},{"id":"O2","question":"Which checks show it is done?","evidence":"test phrases, each tied to a 6.5 verification sentence"},{"id":"O3","question":"Do the run flags follow the criteria?","evidence":"the criterion behind each flag"}]},{"name":"Design","writer":"worker","review":"design","due":["se:wait-input","se:input-blessed","se:build","se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"D1","question":"Are all interfaces named?","evidence":"links to the elements, contracts and message types"},{"id":"D2","question":"Does it change a contract?","evidence":"no, or the contract"},{"id":"D3","question":"Which traps could sink the implementation?","evidence":"each trap and how the design avoids it"},{"id":"D4","question":"Will the implementation be trivial?","evidence":"the criterion that decides it"},{"id":"D5","question":"Can the implementation run in an API session?","evidence":"what it needs from the person, or nothing"},{"id":"D6","question":"Is there a mockup?","evidence":"the link to the mockup","kinds":["page"]},{"id":"D7","question":"Does the module state only things about itself?","evidence":"each statement and what collects it, or the open point for a missing collector"}],"points":[{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Implementation","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"M1","question":"Does a real session reach the new part, not only a test?","evidence":"the command and its output"}],"points":[{"name":"Deviations","prefix":"DV","shape":"deviations"},{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Field report","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"field report","questions":[{"id":"F1","question":"Where did your time go?","evidence":"work, overhead and lost minutes, each loss named"},{"id":"F2","question":"What did you decide without a person, and how sure are you?","evidence":"each decision and high, medium or low"},{"id":"F3","question":"Was the autonomy right for this package?","evidence":"yes or no, and why"},{"id":"F4","question":"What went badly, each with its moment in the log?","evidence":"each problem and its moment"},{"id":"F5","question":"What took the longest, and why?","evidence":"the step and the cause"},{"id":"F6","question":"Which tool did you wish for, and where does it belong?","evidence":"the tool and its place"},{"id":"F7","question":"Which rule, prompt or tool made a bad output, and what change stops it?","evidence":"the cause and the change"},{"id":"F8","question":"Start, stop, keep, more, less.","evidence":"one line each, or none"},{"id":"F9","question":"Anything else?","evidence":"free text, or none"}]}],"other":["Versions"]}; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue
   // The front matter as plain values: `key: value`, `key: [a, "b"]`, true, false and numbers. Enough for the metadata.
   function frontOf(body) {
     const text = String(body || '').replace(/\r\n/g, '\n');
@@ -968,12 +974,12 @@ var SEChecks = (function () {
     if (h.join('|') === 'id|question|met|!|evidence') return 'checklist';
     if (h.join('|') === 'id|question|!|answer') return 'field report';
     if (h.join('|') === 'id|deviation|why') return 'deviations';
-    if (h.join('|') === 'id|point|needs|disposition') return 'open points';
+    if (h.join('|') === 'id|point|problem|needs|proposal|disposition') return 'open points';
     if (TEMPLATE.legacy && h.length === 4 && h[0] === 'id' && h[2] === 'criticality' && h[3] === 'disposition') return 'legacy points';
     return null;
   }
   const POINT_SHAPES = ['deviations', 'open points', 'legacy points'];
-  const HEADS = { checklist: 'ID | Question | Met | ! | Evidence', 'field report': 'ID | Question | ! | Answer', deviations: 'ID | Deviation | Why', 'open points': 'ID | Point | Needs | Disposition' };
+  const HEADS = { checklist: 'ID | Question | Met | ! | Evidence', 'field report': 'ID | Question | ! | Answer', deviations: 'ID | Deviation | Why', 'open points': 'ID | Point | Problem | Needs | Proposal | Disposition' };
   // The work item of a body: its metadata, its chapters with rows, points and bottom lines, and its other sections.
   // Each row keeps its body order (seq), so the Bottom line can list it stably.
   const FOOTER = /\n+---[ \t]*\n+_Generated by \[Claude Code\]\([^)\n]*\)_\s*$/;
@@ -1024,7 +1030,7 @@ var SEChecks = (function () {
           for (const c of rows) {
             const x = { kind: 'point', shape, id: c[0] || '', text: c[1] || '', list: sub, chapter: ch.name, seq: seq++ };
             if (shape === 'deviations') x.why = c[2] || '';
-            else if (shape === 'open points') { x.needs = norm(c[2]); x.disp = (c[3] || '').trim(); }
+            else if (shape === 'open points') { x.problem = c[2] || ''; x.needs = norm(c[3]); x.proposal = c[4] || ''; x.disp = (c[5] || '').trim(); }
             else { x.crit = norm(c[2]); x.disp = (c[3] || '').trim(); }
             ch.points.push(x);
           }
@@ -1050,6 +1056,17 @@ var SEChecks = (function () {
   // (PS2.11). PS2.12 converts those cards before iteration 3 and removes this.
   const isLegacy = (front) => !!TEMPLATE.legacy && String((front || {}).template_version || '') !== String(TEMPLATE.version);
   const ADDED_IN_2 = ['D7'];
+  // The two lists of a row answered partly (20 Dec): what is met and what is missing, or null where the evidence does
+  // not have both parts in order.
+  function partsOf(text) {
+    const [a, b] = TEMPLATE.partly;
+    const s = String(text || '');
+    const i = s.indexOf(a), j = s.indexOf(b);
+    if (i < 0 || j < 0 || j < i) return null;
+    const items = (x) => x.split(';').map((y) => y.trim().replace(/[.\s]+$/, '')).filter(Boolean);
+    const met = items(s.slice(i + a.length, j)), missing = items(s.slice(j + b.length));
+    return met.length && missing.length ? { before: s.slice(0, i).trim(), met, missing } : null;
+  }
   // The problems of a work item body in a state: each names its chapter, row or field.
   function workItemProblems(body, st) {
     const w = workItem(body);
@@ -1079,12 +1096,14 @@ var SEChecks = (function () {
       for (const q of want) if (!ch.rows.some((r) => r.id === q.id)) out.push('row ' + q.id + ' ("' + q.question + '") is missing in ' + def.name);
       for (const r of ch.rows) {
         if (!def.questions.some((q) => q.id === r.id)) { out.push('row ' + (r.id || '(no ID)') + ' in ' + def.name + ' is not a question of the template'); continue; }
-        if (!want.some((q) => q.id === r.id)) out.push('row ' + r.id + ' in ' + def.name + ' is only for ' + def.questions.find((q) => q.id === r.id).kinds.join(', '));
+        // A card of version 1 may answer a question added since; it need not.
+        if (!want.some((q) => q.id === r.id) && !(legacy && ADDED_IN_2.includes(r.id))) out.push('row ' + r.id + ' in ' + def.name + ' is only for ' + (def.questions.find((q) => q.id === r.id).kinds || []).join(', '));
         if (r.mark !== '' && r.mark !== '!') out.push('row ' + r.id + ': the ! column holds "' + r.mark + '"; write ! or nothing');
         if (r.kind === 'question') {
           if (!r.met) out.push('row ' + r.id + ' has no Met (' + TEMPLATE.met.join(', ') + ')');
           else if (!TEMPLATE.met.includes(r.met)) out.push('row ' + r.id + ': Met "' + r.met + '" is not one of ' + TEMPLATE.met.join(', '));
           else if (r.met !== TEMPLATE.met[0] && !r.evidence.trim()) out.push('row ' + r.id + ': Met ' + r.met + ' needs an explanation in its evidence');
+          else if (r.met === 'partly' && !legacy && !partsOf(r.evidence)) out.push('row ' + r.id + ': Met partly needs its evidence as "' + TEMPLATE.partly[0] + ' <what is met>. ' + TEMPLATE.partly[1] + ' <what is missing>." with the items of each separated by semicolons');
         } else if (!r.evidence.trim()) out.push('row ' + r.id + ' has no answer');
       }
       const lists = def.points || [];
@@ -1097,6 +1116,8 @@ var SEChecks = (function () {
         if (p.shape === 'deviations') {
           if (!p.why.trim()) out.push('deviation ' + p.id + ' has no why');
         } else if (p.shape === 'open points') {
+          if (!p.problem.trim()) out.push('open point ' + p.id + ' has no problem: say why it is a problem');
+          if (!p.proposal.trim()) out.push('open point ' + p.id + ' has no proposal: say what is done when the person blesses it');
           if (!TEMPLATE.needs.includes(p.needs)) out.push('open point ' + p.id + ': needs "' + p.needs + '" is not one of ' + TEMPLATE.needs.join(', ') + '; a bug of your own work you fix, it is no open point');
           if (p.disp && !ISSUE.test(p.disp) && norm(p.disp) !== 'person') out.push('open point ' + p.id + ': disposition "' + p.disp + '" is not an issue (#12, owner/repo#12) or person; the worker leaves it empty');
           const dv = /^DV\d+$/.exec(p.text.trim());
@@ -1164,7 +1185,7 @@ var SEChecks = (function () {
     return out;
   }
   return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems,
-    frontOf, isWorkItem, workItem, workItemProblems, colourOf, bottomLine, blockers, lineAnswers };
+    frontOf, isWorkItem, workItem, workItemProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf };
 })();
 </script>
 <script>
@@ -1173,7 +1194,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.11';
+  const PAGE_VERSION = '1.13';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -2119,12 +2140,25 @@ var SEChecks = (function () {
   function lineDetail(l) {
     const box = el('div', { class: 'detail' });
     if (l.kind === 'point') {
-      if (l.shape === 'deviations') box.append(el('p', { text: (l.list || 'Deviation') + ' · why: ' + (l.why || '') }));
-      else if (l.shape === 'open points') box.append(el('p', { text: (l.list || 'Open point') + ' · needs: ' + (l.needs || '') + ' · disposition: ' + (l.disp || 'not yet given') }));
+      if (l.shape === 'deviations') {
+        box.append(el('p', { class: 'parts-head', text: 'Why:' }), el('p', { text: l.why || '' }));
+      } else if (l.shape === 'open points') {
+        box.append(el('p', { class: 'meta', text: (l.list || 'Open point') + ' · needs: ' + (l.needs || '') + ' · disposition: ' + (l.disp || 'not yet given') }));
+        box.append(el('p', { class: 'parts-head', text: 'The problem:' }), el('p', { text: l.problem || '' }));
+        box.append(el('p', { class: 'parts-head', text: 'When you bless it:' }), el('p', { text: l.proposal || '' }));
+      }
       else box.append(el('p', { text: (l.list || 'Point') + ' · criticality: ' + l.crit + ' · disposition: ' + (l.disp || 'none') }));
     } else {
       box.append(el('p', { class: 'meta', text: l.question + (l.kind === 'question' ? ' · Met: ' + (MET_WORD[l.met] || l.met) : '') + (l.important ? ' · important (!)' : '') }));
-      box.append(el('p', { text: l.evidence }));
+      const parts = l.met === 'partly' ? SEChecks.partsOf(l.evidence) : null;
+      if (!parts) box.append(el('p', { text: l.evidence }));
+      else {
+        if (parts.before) box.append(el('p', { text: parts.before }));
+        for (const [name, list, cls] of [['Met', parts.met, 'met'], ['Missing', parts.missing, 'missing']]) {
+          box.append(el('p', { class: 'parts-head', text: name + ':' }));
+          box.append(el('ul', { class: 'parts ' + cls }, ...list.map((x) => el('li', { text: x }))));
+        }
+      }
     }
     return box;
   }

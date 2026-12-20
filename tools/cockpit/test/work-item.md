@@ -25,7 +25,7 @@ Outcome: a person who sees an error of notes or the log finds its cause by searc
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Give each notes and log error its ID." |
 | O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID |
-| O3 | Do the run flags follow the criteria? | partly | | Implementation not trivial: texts reach the person. |
+| O3 | Do the run flags follow the criteria? | partly | | Met: both phases run in an API session. Missing: Implementation trivial, since texts reach the person. |
 
 Bottom line: every error of notes and the log carries an ID, a description and a remedy.
 
@@ -44,9 +44,9 @@ One table of IDs per package, generated into the ER1.0 manifest field.
 
 ### Open points
 
-| ID | Point | Needs | Disposition |
-|---|---|---|---|
-| OP1 | Old error texts in the help stay. | decision | #2772 |
+| ID | Point | Problem | Needs | Proposal | Disposition |
+|---|---|---|---|---|---|
+| OP1 | Old error texts in the help stay. | The help shows the old texts without IDs, so a person cannot look an error up by its ID. | decision | Leave the help as it is here; #2772 rewrites it. | #2772 |
 
 Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
@@ -54,7 +54,7 @@ Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
-| M1 | Does a real session reach the new part, not only a test? | partly | | se note list shows log.time-bad. The notes errors need a broken store. |
+| M1 | Does a real session reach the new part, not only a test? | partly | | Met: `se note list` shows log.time-bad. Missing: learn.notes.store-missing; learn.notes.store-broken, both need a broken store. |
 
 ### Deviations
 
@@ -64,10 +64,10 @@ Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
 ### Open points
 
-| ID | Point | Needs | Disposition |
-|---|---|---|---|
-| OP2 | The log's door module has 3 errors the Design did not list. | design | #2772 |
-| OP3 | Offer the remedy as a command? | decision | |
+| ID | Point | Problem | Needs | Proposal | Disposition |
+|---|---|---|---|---|---|
+| OP2 | The log's door module has 3 errors the Design did not list. | Those 3 errors still have no ID. | design | #2772 adds them to its design. | #2772 |
+| OP3 | Offer the remedy as a command? | The remedy is text; the person types the command by hand. | decision | Add a `--fix` flag to `se note` in a new card. | |
 
 Bottom line: done: 14 errors carry IDs; one error was split in two.
 

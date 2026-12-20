@@ -137,8 +137,9 @@ package templates
 }
 
 // #PointList is a table of open points or deviations in a chapter (PS2.11). Deviations are the worker's record:
-// | ID | Deviation | Why |, never coloured. Open points are what the outside must address: | ID | Point | Needs |
-// Disposition |. The worker leaves the disposition empty; the integrator writes an issue, or person.
+// | ID | Deviation | Why |, never coloured. Open points are what the outside must address: | ID | Point | Problem |
+// Needs | Proposal | Disposition |: what it is, why it is a problem, and what is done when the person blesses it.
+// The worker leaves the disposition empty; the integrator writes an issue, or person.
 #PointList: {
 	// The heading of the list in its chapter.
 	name!: string & !=""
@@ -187,6 +188,9 @@ package templates
 	met!: [...#Met] & [_, ...]
 	// What an open point can need.
 	needs!: [...#Need] & [_, ...]
+	// The two parts the evidence of a row answered partly names, in this order, each with its items separated by
+	// semicolons: what is met and what is missing (20 Dec). Version 2 cards only, until PS2.12.
+	partly!: [...string]
 	// The table of version 1 (| ID | Point | Criticality | Disposition |), accepted on a card without
 	// `template_version` in its front matter until PS2.12 removes it before iteration 3.
 	legacy?: {
@@ -207,6 +211,7 @@ workItem: #WorkItemTemplate & {
 	version: 2
 	met: ["yes", "partly", "no", "n/a"]
 	needs: ["decision", "mechanism", "access", "design"]
+	partly: ["Met:", "Missing:"]
 	legacy: {criticality: ["to do", "risk", "breaking"], until: "PS2.12"}
 	metadata: [
 		{key: "kind", label: "Kind", required: true},
