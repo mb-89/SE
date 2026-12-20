@@ -1788,6 +1788,90 @@ test('T71 the header sums the rounded rows (CP1.9)', async (b, fake) => {
   eq(JSON.stringify([await tagOf(page, 1), await tagOf(page, 2)]), '["30 min","35 min"]', 'rows');
 });
 
+// ---------- The work item template (PS2.10) ----------
+const WI_BODY = fs.readFileSync(path.join(__dirname, 'work-item.md'), 'utf8');
+function wiEdit(body, from, to) { assert(body.includes(from), 'fixture has ' + from); return body.replace(from, to); }
+const lineIds = (page, n) => page.$$eval('[data-item="' + n + '"] .bottom-line details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
+const lineBtn = (n, id, act) => '[data-item="' + n + '"] details.ln[data-line="' + id + '"] > summary button[data-act="' + act + '"]';
+const rowBless = (n) => '[data-item="' + n + '"] > summary button[data-act="bless"]';
+const marker = (c) => JSON.parse(/se:answer (\{.*\}) -->/.exec(c.body)[1]);
+
+test('T72 a work item opens on its generated Bottom line: status bar, the lines to answer most critical first, the chapter bottom lines; then four chapters (PS2.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  eq(JSON.stringify(await page.$$eval('[data-item="1"] .ticket > details.chapter', (ds) => ds.map((d) => d.dataset.chapter + (d.open ? ':open' : '')))),
+    '["Bottom line:open","Overview","Design","Implementation","Field report"]', 'chapters');
+  eq(JSON.stringify(await lineIds(page, 1)), '["OP3:r","F6:r","M1:y","DV1:y","OP2:g"]', 'lines of the implementation');
+  eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '20% green, 40% yellow, 40% red', 'status bar');
+  eq(JSON.stringify(await page.$$eval('[data-item="1"] .bottom-line .bls li', (ls) => ls.map((l) => l.querySelector('a').textContent))), '["Overview","Design","Implementation","Field report"]', 'chapter bottom lines');
+  // A chapter link opens its chapter.
+  await page.click('[data-item="1"] .bottom-line .bls li:nth-child(2) a');
+  await until(() => page.$eval('[data-item="1"] details.chapter[data-chapter="Design"]', (d) => d.open), 2000, 'the link opens Design');
+  // A line folds open to its details.
+  await page.click('[data-item="1"] details.ln[data-line="M1"] > summary .fold-btn');
+  assert((await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail')).includes('se note list shows log.time-bad'), 'M1 details show its evidence');
+  // The Overview shows the metadata from the front matter.
+  assert((await page.textContent('[data-item="1"] details.chapter[data-chapter="Overview"] dl')).includes('Guidance'), 'metadata list');
+  // No "For the person" is needed: Bless stays.
+  eq(JSON.stringify(await rowActs(page, 1)), '["bless","send-back","park","comment"]', 'row buttons');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T73 a red line not blessed, or a sent-back line, greys out Bless and names the lines; with none, Bless blesses every line (PS2.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | yes | |');
+  fake.add({ number: 2, title: 'ER1.5 Another', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  eq(await page.getAttribute(rowBless(1), 'aria-disabled'), 'true', 'Bless greyed out');
+  assert((await page.getAttribute(rowBless(1), 'title')).includes('OP3, F6'), 'tooltip names the red lines');
+  await page.click(rowBless(1));
+  eq(fake.issues.get(1).comments.length, 0, 'a greyed-out Bless writes nothing');
+  await page.click(lineBtn(1, 'OP3', 'bless'));
+  await page.click(lineBtn(1, 'F6', 'bless'));
+  eq(await page.getAttribute(lineBtn(1, 'OP3', 'bless'), 'aria-pressed'), 'true', 'the line answer shows');
+  eq(await page.getAttribute(rowBless(1), 'aria-disabled'), null, 'Bless free');
+  await page.click(lineBtn(1, 'M1', 'send-back'));
+  eq(await page.getAttribute(rowBless(1), 'aria-disabled'), 'true', 'a sent-back line greys out Bless');
+  assert((await page.getAttribute(rowBless(1), 'title')).includes('M1'), 'tooltip names M1');
+  // A comment on the line goes with the answer; Send back of the item needs no text of its own then.
+  await page.click(lineBtn(1, 'M1', 'comment'));
+  await page.fill('[data-item="1"] details.ln[data-line="M1"] .answer-text', 'Reach the notes errors live.');
+  await page.click('[data-item="1"] > summary button[data-act="send-back"]');
+  await until(() => fake.issues.get(1).labels.includes('se:sent-back'), 5000, 'sent back');
+  const j = marker(fake.issues.get(1).comments[0]);
+  eq(j.act, 'send-back', 'act'); eq(JSON.stringify(j.lines), '{"OP3":"bless","F6":"bless","M1":"send-back"}', 'lines');
+  eq(JSON.stringify(j.notes), '{"M1":"Reach the notes errors live."}', 'notes');
+  assert(fake.issues.get(1).comments[0].body.includes('M1'), 'the comment text names the line');
+  // Nothing red, nothing answered: Bless blesses every line.
+  await openItem(page, 2);
+  eq(JSON.stringify(await lineIds(page, 2)), '["O3:y","OP1:g"]', 'lines of the design');
+  eq(await page.getAttribute(rowBless(2), 'aria-disabled'), null, 'Bless free');
+  await page.click(rowBless(2));
+  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed');
+  const k = marker(fake.issues.get(2).comments[0]);
+  eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"O3":"bless","OP1":"bless"}', 'every line blessed');
+});
+
+test('T74 an answer still points at its line after the agent edits the body (PS2.10)', async (b, fake) => {
+  const before = WI_BODY;
+  const after = wiEdit(WI_BODY, '| D1 | Are all interfaces named? | yes |', '| D4 | Will the implementation be trivial? | no | ! | Texts reach the person; now with the list of texts. |\n| D1 | Are all interfaces named? | yes |')
+    .replace('| D4 | Will the implementation be trivial? | no | ! | A text the person reads changes. |\n', '');
+  const old = '<!-- se:answer ' + JSON.stringify({ v: 1, tab: 'input', act: 'send-back', body_sha256: sha256(before), lines: { D4: 'send-back', O3: 'bless' }, notes: { D4: 'List the texts.' } }) + ' -->\n**Sent back** (design)';
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: after, comments: [{ body: old }] });
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  const last = await page.textContent('[data-item="1"] details.ln[data-line="D4"] .last-answer');
+  assert(last.includes('Sent back') && last.includes('List the texts.'), 'D4 shows its last answer: ' + last);
+  assert((await page.textContent('[data-item="1"] details.ln[data-line="D4"]')).includes('now with the list of texts'), 'with its new text');
+  assert((await page.textContent('[data-item="1"] details.ln[data-line="O3"] .last-answer')).includes('Blessed'), 'O3 shows its bless');
+  eq(await page.$('[data-item="1"] details.ln[data-line="OP1"] .last-answer'), null, 'OP1 had no answer');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

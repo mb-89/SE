@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -287,5 +288,52 @@ func TestSchemaOfOpenSections(t *testing.T) {
 	}
 	if _, closed := secs["additionalProperties"]; closed {
 		t.Errorf("body.sections is closed in the schema: %v", secs)
+	}
+}
+
+// cockpitTemplate matches the line of tools/cockpit/cockpit.html that carries the export of workItem (PS2.10 D4).
+var cockpitTemplate = regexp.MustCompile(`(?m)^\s*const TEMPLATE = (\{.*\}); // work-item-template\b`)
+
+// PS2.10 T7 (D4): the cockpit carries the work item template as the CUE file defines it, enums included.
+func TestWorkItemTemplateInCockpit(t *testing.T) {
+	want, err := workItems(t).Data("workItem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "tools", "cockpit", "cockpit.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, _ := json.Marshal(want)
+	m := cockpitTemplate.FindSubmatch(b)
+	if m == nil {
+		t.Fatalf("cockpit.html has no line `const TEMPLATE = {...}; // work-item-template`; write it in <script id=\"item-checks\">:\n  const TEMPLATE = %s; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue", line)
+	}
+	var got any
+	if err := json.Unmarshal(m[1], &got); err != nil {
+		t.Fatalf("the template line of cockpit.html is no JSON: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the cockpit's work item template differs from work-item.cue; write this JSON in its line:\n%s", line)
+	}
+}
+
+// PS2.10 T8: each question ID is unique in the template, and has the letter of its chapter.
+func TestWorkItemQuestionIDs(t *testing.T) {
+	d, err := workItems(t).Data("workItem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, c := range d.(map[string]any)["chapters"].([]any) {
+		ch := c.(map[string]any)
+		letter := map[string]string{"Overview": "O", "Design": "D", "Implementation": "M", "Field report": "F"}[ch["name"].(string)]
+		for _, q := range ch["questions"].([]any) {
+			id := q.(map[string]any)["id"].(string)
+			if seen[id] || !strings.HasPrefix(id, letter) {
+				t.Errorf("question %s in %s: a double ID or not of letter %q", id, ch["name"], letter)
+			}
+			seen[id] = true
+		}
 	}
 }
