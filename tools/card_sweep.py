@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from card_runner import PACKAGE, WITH_PERSON, gh_api, in_template, trusted  # noqa: E402
+from card_runner import PACKAGE, WITH_PERSON, check_lines, gh_api, in_template, trusted  # noqa: E402
 
 MODEL = os.environ.get("SE_SWEEP_MODEL") or "claude-opus-5-5"
 EFFORT = os.environ.get("SE_SWEEP_EFFORT") or "medium"
@@ -152,7 +152,7 @@ def check(tree: Path, issue: dict, body: str, comments: list[dict]) -> list[str]
                               capture_output=True, text=True, check=False)
     if done.returncode == 2:
         problems.append("check.cjs: " + done.stderr.strip())
-    found = [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
+    found = check_lines(done.stdout, new)
     # The answer record ("state se:... has no answer comment") is the card's own matter, older than the
     # sweep, and no body fixes it: only the body is judged here.
     return problems + [p for p in found if not p.startswith("state se:")]

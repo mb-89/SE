@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from card_runner import PACKAGE, gh_api, is_work_item, labels_of  # noqa: E402
+from card_runner import PACKAGE, check_lines, gh_api, is_work_item, labels_of  # noqa: E402
 
 BAD = "se:bad-body"
 HEAD = "Template check"
@@ -42,7 +42,7 @@ def problems_of(issue: dict) -> list[str]:
         done = subprocess.run(["node", str(CHECK), str(path)], capture_output=True, text=True, check=False)
     if done.returncode == 2:
         out.append("the check could not read the body: " + done.stderr.strip()[:300])
-    found = [line.split(": ", 1)[-1] for line in done.stdout.splitlines() if line.strip()]
+    found = check_lines(done.stdout, new)
     return out + [p for p in found if not p.startswith("state se:")]
 
 
