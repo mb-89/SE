@@ -54,8 +54,8 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: not implemented: push: not built yet") {
-		t.Errorf("se_push (not built yet): %+v", c)
+	if c := got[3].Result; !c.IsError || !strings.Contains(c.Content[0].Text, "holds no package") {
+		t.Errorf("se_push (the Work module answers; this session claimed no package): %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])

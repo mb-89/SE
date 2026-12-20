@@ -260,7 +260,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `push/package`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "the agent pushes WP-12": the fake responder gives it; the caller does not fail
-  - Takes the answer of error case "main moved"
+  - Takes the answer of error case "the package branch moved"
   - Takes the answer of error case "an open error finding"
 - `registry/manifests`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -894,7 +894,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes within the invariant: the kit checks every message the instance writes
 - `push/package`
   - Answers example "the agent pushes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers error case "main moved": the answer meets guarantee and the case
+  - Answers error case "the package branch moved": the answer meets guarantee and the case
   - Answers error case "an open error finding": the answer meets guarantee and the case
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `results/tests`

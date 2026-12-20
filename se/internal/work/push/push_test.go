@@ -103,7 +103,7 @@ func TestTwoWorkersPushInTurn(t *testing.T) {
 	g, b, r := claimed(t)
 	workerCommit(t, g, "mine.txt")
 	vc := &racing{VersionControl: g, g: g, b: b, branch: "work/WQ4.2", times: 1}
-	v, err := Package(vc, allow(), r)
+	v, err := Package(Local(vc), allow(), r)
 	if err != nil || !v.Allow {
 		t.Fatalf("push: %+v, %v", v, err)
 	}
@@ -124,7 +124,7 @@ func TestNoCI(t *testing.T) {
 	g, b, r := claimed(t)
 	workerCommit(t, g, "mine.txt")
 	vd := allow()
-	if v, err := Package(g, vd, r); err != nil || !v.Allow {
+	if v, err := Package(Local(g), vd, r); err != nil || !v.Allow {
 		t.Fatalf("push: %+v, %v", v, err)
 	}
 	if len(vd.trees) != 1 || !strings.HasSuffix(vd.trees[0], "@dev") {
@@ -142,7 +142,7 @@ func TestRefusedVerdictPushesNothing(t *testing.T) {
 	before := b.Refs["work/WQ4.2"]
 	vd := &verdicts{next: msg.Verdict{Allow: false, Cause: "link [[F99]] names no item",
 		Expectation: "every link names an item", Remedy: "fix the link", Reason: "an open error"}}
-	v, err := Package(g, vd, r)
+	v, err := Package(Local(g), vd, r)
 	if err != nil || v.Allow || v.Cause != "link [[F99]] names no item" || v.Remedy == "" {
 		t.Fatalf("verdict %+v, %v", v, err)
 	}
@@ -174,7 +174,7 @@ func TestMergeConflictStops(t *testing.T) {
 	_ = g.Checkout(back)
 	head, _ := g.Head("HEAD")
 	vd := allow()
-	v, err := Package(g, vd, r)
+	v, err := Package(Local(g), vd, r)
 	if err != nil || v.Allow {
 		t.Fatalf("verdict %+v, %v", v, err)
 	}
@@ -192,7 +192,7 @@ func TestThreeMovesStop(t *testing.T) {
 	g, b, r := claimed(t)
 	workerCommit(t, g, "mine.txt")
 	vc := &racing{VersionControl: g, g: g, b: b, branch: "work/WQ4.2", times: 9}
-	v, err := Package(vc, allow(), r)
+	v, err := Package(Local(vc), allow(), r)
 	if err != nil || v.Allow {
 		t.Fatalf("verdict %+v, %v", v, err)
 	}
@@ -206,7 +206,7 @@ func TestClaimCommitKept(t *testing.T) {
 	g, b, r := claimed(t)
 	workerCommit(t, g, "mine.txt")
 	baseMoves(t, g, b, "base.txt")
-	if v, err := Package(g, allow(), r); err != nil || !v.Allow {
+	if v, err := Package(Local(g), allow(), r); err != nil || !v.Allow {
 		t.Fatalf("push: %+v, %v", v, err)
 	}
 	log, err := g.Log(b.Refs["work/WQ4.2"])
@@ -230,7 +230,7 @@ func TestWrongBranchRefused(t *testing.T) {
 	}
 	vd := allow()
 	head, _ := g.Head("HEAD")
-	v, err := Package(g, vd, r)
+	v, err := Package(Local(g), vd, r)
 	if err != nil || v.Allow || !strings.Contains(v.Cause, "work/WQ4.2") {
 		t.Fatalf("verdict %+v, %v", v, err)
 	}
@@ -238,7 +238,7 @@ func TestWrongBranchRefused(t *testing.T) {
 		t.Fatal("a merge or a verdict ran on the wrong branch")
 	}
 	r.Package = "../x"
-	if _, err := Package(g, vd, r); !errors.Is(err, ErrBadPackage) {
+	if _, err := Package(Local(g), vd, r); !errors.Is(err, ErrBadPackage) {
 		t.Fatalf("a bad id: %v", err)
 	}
 	_ = b
@@ -248,12 +248,12 @@ func TestWrongBranchRefused(t *testing.T) {
 func TestUpToDateBasePushes(t *testing.T) {
 	g, _, r := claimed(t)
 	workerCommit(t, g, "mine.txt")
-	v, err := Package(g, allow(), r)
+	v, err := Package(Local(g), allow(), r)
 	if err != nil || !v.Allow {
 		t.Fatalf("push: %+v, %v", v, err)
 	}
 	// A second push with nothing new is still an allow.
-	if v, err := Package(g, allow(), r); err != nil || !v.Allow {
+	if v, err := Package(Local(g), allow(), r); err != nil || !v.Allow {
 		t.Fatalf("second push: %+v, %v", v, err)
 	}
 }
