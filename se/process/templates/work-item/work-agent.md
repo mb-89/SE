@@ -23,6 +23,15 @@ the plan, other cards, progress or decision files unless the ticket's `refs` nam
 - **In a session with GitHub access**: read the issue, its labels and its comments with `gh`. Write the body
   and set the wait label yourself (step 7).
 
+## Commands
+
+SE's hooks refuse a whole shell command for one bad part, and the other steps in it do not run either.
+
+- Run tests with `se test`. A command that holds `go test` is refused.
+- Write a commit message to a file and commit with `git commit -F <file>`. A quoted multi-line `-m` is
+  refused.
+- Write a script to a file and run it by its path. Code in a quoted argument (`python -c`) is refused.
+
 ## The work
 
 1. Read the format: the section `## The work item template` of `tools/cockpit/cockpit.html` (find it with

@@ -683,5 +683,38 @@ class Bodies(unittest.TestCase):
         self.assertEqual(len(runner.version_rows(body)), 2)
 
 
+class Retry(unittest.TestCase):
+    """`gh api` is tried again on GitHub's passing errors, and only on those (VC1.4's pull request, 20 Dec)."""
+
+    def run_gh(self, results: list[tuple[int, str, str]]) -> tuple[object, int]:
+        calls = []
+
+        def fake(argv, **_):
+            calls.append(argv)
+            code, out, err = results[len(calls) - 1]
+            return subprocess.CompletedProcess(argv, code, out, err)
+
+        with mock.patch.object(runner.subprocess, "run", side_effect=fake), \
+                mock.patch.object(runner.time, "sleep"):
+            try:
+                return runner.gh_api("GET", "repos/o/r/pulls"), len(calls)
+            except RuntimeError as error:
+                return error, len(calls)
+
+    def test_a_503_is_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 503"), (0, '[{"n": 1}]', "")])
+        self.assertEqual((got, calls), ([{"n": 1}], 2))
+
+    def test_three_tries_at_most(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 502")] * 3)
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 3)
+
+    def test_a_404_is_not_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: Not Found (HTTP 404)")])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
