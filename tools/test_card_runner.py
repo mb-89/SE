@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -561,6 +562,61 @@ class Working(Folders):
         self.assertIn("the label `se:with-person`", last)
         self.assertIn("ended without a result", last)
         self.assertIn("No commit was pushed.", last)
+
+
+WORK_ITEM = (Path(__file__).resolve().parent / "cockpit/test/work-item.md").read_text()
+WORK_ITEM_PLAN = WORK_ITEM.split("## Design\n")[0]
+
+
+@unittest.skipUnless(shutil.which("node"), "the writer check needs node")
+class WorkItems(Folders):
+    """A card in the work item template (PS2.10) goes to the work agent with a one-line prompt (RUN2)."""
+
+    def agent_leaves(self, body: str | None, result: dict) -> None:
+        out = self.work / "out"
+        if body is not None:
+            (out / "card.md").write_text(body)
+        (out / "report.md").write_text("Design written.")
+        (out / "what-changed.txt").write_text("Design written.")
+        (out / "result.json").write_text(json.dumps(result))
+
+    def test_a_work_item_gets_the_one_line_prompt_and_its_ticket(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN)
+        self.assertEqual(self.claim(), 0)
+        prompt = (self.work / "in/prompt.md").read_text()
+        self.assertEqual(prompt, f"You are a worker as defined in `{runner.WORK_AGENT}`. Do your work on ticket {REPO}#1.\n")
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["labels"]), ("design", ["se:design", "se:package", "se:runner"]))
+        self.assertTrue((Path(__file__).resolve().parent.parent / runner.WORK_AGENT).exists())
+
+    def test_a_work_items_design_is_its_new_body(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN)
+        self.claim()
+        self.agent_leaves(WORK_ITEM, {"ended": True, "is_error": False, "cost_usd": 0.5})
+        self.assertEqual(self.hand_in("design"), 0)
+        body = self.github.issues[1]["body"]
+        self.assertIn("## Design\n", body)
+        self.assertIn("| v1 | 2026-01-03 | Design | Design written. |", body)
+        self.assertIn("se:wait-input", self.github.labels(1))
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(f"{runner.HANDED_IN} (design)."))
+        self.assertEqual(self.outputs()["chain"], "true")
+
+    def test_a_body_the_writer_check_refuses_is_not_written(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN)
+        self.claim()
+        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | yes | | No |\n", "")
+        self.agent_leaves(bad, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("design"), 1)
+        self.assertEqual(self.github.issues[1]["body"], WORK_ITEM_PLAN)
+        self.assertIn("row D2", self.github.comments[1][-1]["body"])
+        self.assertEqual(self.github.labels(1), ["se:package", "se:with-person"])
+
+    def test_no_new_body_stops_the_card(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN)
+        self.claim()
+        self.agent_leaves(None, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("design"), 1)
+        self.assertIn("no `card.md`", self.github.comments[1][-1]["body"])
 
 
 class Bodies(unittest.TestCase):
