@@ -386,6 +386,17 @@ test('T16 the plan tab shows every package of the iteration in plan order, with 
   eq(fake.rateUsed, rate0, 'switching tabs costs no rate');
 });
 
+test('T16b a card parked for a later iteration does not make that iteration the one shown (20 Dec)', async (b, fake) => {
+  seedPlan(fake);
+  fake.add({ number: 9, title: 'PS2.12 Later', labels: ['se:package', 'se:iter-3', 'se:parked'] });
+  const { page } = await open(b, fake, { poll: 150 });
+  await ready(page);
+  assert((await page.textContent('header .conn')).includes('iteration 2'), 'iteration 2 is shown: ' + await page.textContent('header .conn'));
+  await page.click('#tabs [data-tab="plan"]');
+  await page.waitForSelector('#plan:not([hidden])');
+  eq(JSON.stringify(await planRows(page)), '[6,2,1,5,3,7]', 'the plan of iteration 2');
+});
+
 test('T17 help has chapters the person can pick', async (b, fake) => {
   seedStates(fake);
   const { page } = await open(b, fake);
@@ -1402,7 +1413,29 @@ test('T51 done is out of sight: no closed issue is read; no Done count', async (
   await until(async () => !(await page.$('[data-item="6"]')), 3000, 'a closed item goes');
 });
 
-test('T52 the page shows its version; a newer file in Git gets a star and downloads', async (b, fake) => {
+test('T52b a token that cannot read the file: the page reads the public file without it; where that fails too, a ? with the reason (20 Dec)', async (b, fake) => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(html);
+  const bump = m[1].split('.').map(Number); bump[bump.length - 1] += 1;
+  fake.files.set('acme/proj@night:tools/cockpit/cockpit.html', html.replace(m[0], "const PAGE_VERSION = '" + bump.join('.') + "'"));
+  fake.publicFiles = true;
+  // The token has no Contents permission.
+  fake.failFn = (rec) => (rec.auth && /\/contents\//.test(rec.path) ? { status: 403, body: { message: 'Resource not accessible by personal access token' } } : null);
+  fake.add({ number: 1, title: 'AA1 One', body: EST(5) });
+  const { page } = await open(b, fake, { hash: '#api=' + fake.url + '&poll=60000&src=acme/proj@night' });
+  await ready(page);
+  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'asterisk without the token');
+  eq((await page.textContent('#version')).trim(), 'v' + m[1] + ' *', 'version with an asterisk');
+  // Not public either: a question mark that says why.
+  fake.publicFiles = false;
+  await page.reload();
+  await ready(page);
+  await until(async () => (await page.getAttribute('#version', 'data-unknown')) === '1', 5000, 'question mark');
+  eq((await page.textContent('#version')).trim(), 'v' + m[1] + ' ?', 'version with a question mark');
+  assert((await page.getAttribute('#version', 'title')).includes('Not compared with Git'), 'the reason: ' + await page.getAttribute('#version', 'title'));
+});
+
+test('T52 the page shows its version; a newer file in Git gets an asterisk and downloads', async (b, fake) => {
   const html = fs.readFileSync(PAGE, 'utf8');
   const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(html);
   assert(m, 'the page has a version');
@@ -1412,9 +1445,9 @@ test('T52 the page shows its version; a newer file in Git gets a star and downlo
   fake.add({ number: 1, title: 'AA1 One', body: EST(5) });
   const { page } = await open(b, fake, { hash: '#api=' + fake.url + '&poll=60000&src=acme/proj@night' });
   await ready(page);
-  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'star');
+  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'asterisk');
   const t = (await page.textContent('#version')).trim();
-  eq(t, 'v' + mine + ' ★', 'version with a star');
+  eq(t, 'v' + mine + ' *', 'version with an asterisk');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('#version')]);
   eq(dl.suggestedFilename(), 'cockpit.html', 'downloads the file');
   const got = fs.readFileSync(await dl.path(), 'utf8');
@@ -1424,7 +1457,7 @@ test('T52 the page shows its version; a newer file in Git gets a star and downlo
   await page.reload();
   await ready(page);
   await new Promise((r) => setTimeout(r, 400));
-  eq((await page.textContent('#version')).trim(), 'v' + mine, 'no star');
+  eq((await page.textContent('#version')).trim(), 'v' + mine, 'no asterisk');
   eq(await page.getAttribute('#version', 'data-newer'), null, 'not newer');
 });
 
@@ -1802,12 +1835,12 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
   // The folded row shows the shares of green, yellow and red lines, as the mockup does.
-  await until(async () => (await page.textContent('[data-item="1"] .flow .shares').catch(() => '')) === '20% 40% 40%', 5000, 'shares in the row');
+  await until(async () => (await page.textContent('[data-item="1"] .flow .shares').catch(() => '')) === '0% 50% 50%', 5000, 'shares in the row');
   await openItem(page, 1);
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .ticket > details.chapter', (ds) => ds.map((d) => d.dataset.chapter + (d.open ? ':open' : '')))),
     '["Bottom line:open","Overview","Design","Implementation","Field report"]', 'chapters');
-  eq(JSON.stringify(await lineIds(page, 1)), '["OP3:r","F6:r","M1:y","DV1:y","OP2:g"]', 'lines of the implementation');
-  eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '20% green, 40% yellow, 40% red', 'status bar');
+  eq(JSON.stringify(await lineIds(page, 1)), '["OP3:r","F6:r","M1:y","OP2:y","DV1:n"]', 'lines of the implementation');
+  eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '0% green, 50% yellow, 50% red', 'status bar');
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .bottom-line .bls li', (ls) => ls.map((l) => l.querySelector('a').textContent))), '["Overview","Design","Implementation","Field report"]', 'chapter bottom lines');
   // A chapter link opens its chapter.
   // A chapter link opens its chapter and scrolls to its header (the person, 20 Dec).
@@ -1822,7 +1855,11 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   eq(await page.$('[data-item="1"] a.full'), null, 'no link "Read the full work item"');
   // A line folds open to its details.
   await page.click('[data-item="1"] details.ln[data-line="M1"] > summary .fold-btn');
-  assert((await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail')).includes('se note list shows log.time-bad'), 'M1 details show its evidence');
+  const m1 = await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail');
+  assert(m1.includes('se note list') && m1.includes('Met:') && m1.includes('Missing:'), 'M1 details show what is met and what is missing: ' + m1);
+  eq(await page.$$eval('[data-item="1"] details.ln[data-line="M1"] .detail ul.parts.missing li', (ls) => ls.length), 2, 'one missing item per line');
+  const op3 = await page.textContent('[data-item="1"] details.ln[data-line="OP3"] .detail');
+  assert(op3.includes('The problem:') && op3.includes('When you bless it:') && op3.includes('--fix'), 'OP3 details show its problem and proposal: ' + op3);
   // The Overview shows the metadata from the front matter.
   assert((await page.textContent('[data-item="1"] details.chapter[data-chapter="Overview"] dl')).includes('Guidance'), 'metadata list');
   eq(await page.getAttribute('[data-item="1"] details.chapter[data-chapter="Overview"] dl a', 'href'), 'https://github.com/acme/proj/issues/2773', 'an issue in the metadata links');
@@ -1833,7 +1870,7 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
 
 test('T73 a red line not blessed, or a sent-back line, greys out Bless and names the lines; with none, Bless blesses every line (PS2.10)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
-  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | yes | |');
+  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
   fake.add({ number: 2, title: 'ER1.5 Another', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
@@ -1861,19 +1898,19 @@ test('T73 a red line not blessed, or a sent-back line, greys out Bless and names
   assert(fake.issues.get(1).comments[0].body.includes('M1'), 'the comment text names the line');
   // Nothing red, nothing answered: Bless blesses every line.
   await openItem(page, 2);
-  eq(JSON.stringify(await lineIds(page, 2)), '["O3:y","OP1:g"]', 'lines of the design');
+  eq(JSON.stringify(await lineIds(page, 2)), '["OP1:y"]', 'lines of the design: D4 states a fact, grey');
   eq(await page.getAttribute(rowBless(2), 'aria-disabled'), null, 'Bless free');
   await page.click(rowBless(2));
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed');
   const k = marker(fake.issues.get(2).comments[0]);
-  eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"O3":"bless","OP1":"bless"}', 'every line blessed');
+  eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"OP1":"bless"}', 'every line blessed');
 });
 
 test('T74 an answer still points at its line after the agent edits the body (PS2.10)', async (b, fake) => {
   const before = WI_BODY;
   const after = wiEdit(WI_BODY, '| D1 | Are all interfaces named? | yes |', '| D4 | Will the implementation be trivial? | no | ! | Texts reach the person; now with the list of texts. |\n| D1 | Are all interfaces named? | yes |')
-    .replace('| D4 | Will the implementation be trivial? | no | ! | A text the person reads changes. |\n', '');
-  const old = '<!-- se:answer ' + JSON.stringify({ v: 1, tab: 'input', act: 'send-back', body_sha256: sha256(before), lines: { D4: 'send-back', O3: 'bless' }, notes: { D4: 'List the texts.' } }) + ' -->\n**Sent back** (design)';
+    .replace('| D4 | Will the implementation be trivial? | no | ! | OP1 is open. |\n', '');
+  const old = '<!-- se:answer ' + JSON.stringify({ v: 1, tab: 'input', act: 'send-back', body_sha256: sha256(before), lines: { D4: 'send-back', OP1: 'bless' }, notes: { D4: 'List the texts.' } }) + ' -->\n**Sent back** (design)';
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: after, comments: [{ body: old }] });
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
@@ -1881,8 +1918,7 @@ test('T74 an answer still points at its line after the agent edits the body (PS2
   const last = await page.textContent('[data-item="1"] details.ln[data-line="D4"] .last-answer');
   assert(last.includes('Sent back') && last.includes('List the texts.'), 'D4 shows its last answer: ' + last);
   assert((await page.textContent('[data-item="1"] details.ln[data-line="D4"]')).includes('now with the list of texts'), 'with its new text');
-  assert((await page.textContent('[data-item="1"] details.ln[data-line="O3"] .last-answer')).includes('Blessed'), 'O3 shows its bless');
-  eq(await page.$('[data-item="1"] details.ln[data-line="OP1"] .last-answer'), null, 'OP1 had no answer');
+  assert((await page.textContent('[data-item="1"] details.ln[data-line="OP1"] .last-answer')).includes('Blessed'), 'OP1 shows its bless');
 });
 
 (async () => {

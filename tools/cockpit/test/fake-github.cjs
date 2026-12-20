@@ -192,6 +192,13 @@ function createFake(opts = {}) {
       const f = fake.failNext; fake.failNext = null;
       return send(res, rec, f.status, f.body || { message: 'fail' }, f.headers || {});
     }
+    // A public repository's files are read without a token, as on GitHub (fake.publicFiles).
+    const pub = /^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/.exec(u.pathname);
+    if (pub && req.method === 'GET' && !rec.auth && fake.publicFiles) {
+      const k = pub[1] + '/' + pub[2] + '@' + (u.searchParams.get('ref') || '') + ':' + decodeURIComponent(pub[3]);
+      if (!fake.files.has(k)) return send(res, rec, 404, { message: 'Not Found' });
+      return sendRaw(req, res, rec, fake.files.get(k));
+    }
     const tok = (rec.auth || '').replace(/^(Bearer|token)\s+/i, '');
     const login = tokens[tok];
     if (!login) return send(res, rec, 401, { message: 'Bad credentials' });
