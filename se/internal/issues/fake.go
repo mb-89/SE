@@ -25,6 +25,7 @@ type Fake struct {
 	// Reads counts the calls that read.
 	Reads    int
 	refusals []time.Duration
+	fs       *forgeState // pull requests, releases and pages (VC3.2)
 }
 
 // Entry is one write in the fake's log.

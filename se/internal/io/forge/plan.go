@@ -27,6 +27,8 @@ import (
 const (
 	// API is GitHub's REST API.
 	API = "https://api.github.com"
+	// UploadAPI is the address of the file uploads of releases.
+	UploadAPI = "https://uploads.github.com"
 	// Version is the REST API version the door speaks.
 	Version = "2022-11-28"
 	// TokenEnv names the variable that holds the token; OtherTokenEnv serves when it is empty (VC3.1 D3).
@@ -37,9 +39,11 @@ const (
 // Real is the forge door on GitHub: the real issues.Host.
 type Real struct {
 	// Base is the API's address: API, or a test server.
-	Base   string
-	Token  string
-	Client *http.Client
+	Base string
+	// UploadBase is the address of the file uploads of releases: UploadAPI, or a test server.
+	UploadBase string
+	Token      string
+	Client     *http.Client
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
@@ -72,7 +76,7 @@ func NewFrom(env map[string]string, p sio.Programs, now func() time.Time) (*Real
 	if t == "" {
 		return nil, NoToken(p != nil)
 	}
-	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
+	return &Real{Base: API, UploadBase: UploadAPI, Token: t, Client: http.DefaultClient, Now: now}, nil
 }
 
 // NoTokenID is the ID of the refusal, and of the finding, that SE found no GitHub token (MS1.6).
@@ -144,16 +148,23 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("GitHub answered %d: %s", e.Status, e.Message) }
 
-// do sends one request and gives the answer's body. etag, when set, goes as If-None-Match; a 304 gives a nil body.
+// do sends one request with a JSON body and gives the answer's body. etag, when set, goes as If-None-Match; a 304
+// gives a nil body.
 func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
 	var body io.Reader
+	ctype := ""
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return nil, nil, 0, err
 		}
-		body = bytes.NewReader(b)
+		body, ctype = bytes.NewReader(b), "application/json"
 	}
+	return d.send(method, u, body, ctype, etag)
+}
+
+// send sends one request with a body of the content type ctype (none when body is nil).
+func (d *Real) send(method, u string, body io.Reader, ctype, etag string) ([]byte, http.Header, int, error) {
 	req, err := http.NewRequest(method, u, body)
 	if err != nil {
 		return nil, nil, 0, err
@@ -162,8 +173,8 @@ func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, i
 	req.Header.Set("X-GitHub-Api-Version", Version)
 	req.Header.Set("Authorization", "Bearer "+d.Token)
 	req.Header.Set("User-Agent", "se")
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", ctype)
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
