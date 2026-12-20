@@ -657,7 +657,10 @@ class Working(Folders):
         self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False, "cost_usd": 9.0})
         self.assertEqual(self.hand_in("build"), 1)
         self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package", "se:with-person"])
-        self.assertEqual(self.github.issues[1]["body"], DESIGN_INPUT)
+        # The text stays; only the Versions table says the card went to the person.
+        body = self.github.issues[1]["body"]
+        self.assertEqual(runner.split_package(body), runner.split_package(DESIGN_INPUT))
+        self.assertIn("| Escalated | To a session or the person:", body)
         last = self.github.comments[1][-1]["body"]
         self.assertTrue(last.startswith(runner.STOPPED))
         self.assertIn("no heading `## Design output`", last)
@@ -747,6 +750,7 @@ class WorkItems(Folders):
         self.assertEqual(self.github.labels(1), ["se:package", "se:sent-back", "se:with-person"])
         self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
         self.assertIn("sent back 2 times", (self.root / "summary").read_text())
+        self.assertIn("| Escalated | To a session or the person: sent back 2 times", self.github.issues[1]["body"])
         self.claim()
         self.assertEqual(sum(c["body"].startswith(runner.ESCALATED) for c in self.github.comments[1]), 1)
         self.assertEqual(self.take("--box", "cloud"), 0)
@@ -771,7 +775,9 @@ class WorkItems(Folders):
         bad = WORK_ITEM.replace("| D2 | Does it change a contract? | no | | No |\n", "")
         self.agent_leaves(bad, {"ended": True, "is_error": False})
         self.assertEqual(self.hand_in("design"), 1)
-        self.assertEqual(self.github.issues[1]["body"], WORK_ITEM_PLAN)
+        body = self.github.issues[1]["body"]
+        self.assertEqual(runner.split_package(body), runner.split_package(WORK_ITEM_PLAN))
+        self.assertIn("| Escalated | To a session or the person:", body)
         self.assertIn("row D2", self.github.comments[1][-1]["body"])
         self.assertEqual(self.github.labels(1), ["se:package", "se:with-person"])
 
@@ -824,6 +830,7 @@ class Escalation(Folders):
         self.assertEqual(code, 1)
         self.assertEqual(self.github.labels(1), ["se:model-opus", "se:package"])
         self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
+        self.assertIn("| Escalated | To opus from `claude-sonnet-5-5`", self.github.issues[1]["body"])
         self.assertEqual(self.outputs()["chain"], "true")
         self.assertFalse(runner.stopped(self.github.comments[1]))
 
@@ -845,6 +852,26 @@ class Bodies(unittest.TestCase):
         body = runner.compose_body(PLAN_CARD, PLAN_CARD, "Design input", "Again.", "b", "abcdef0123", "2026-01-03")
         self.assertEqual(body.count("## Versions"), 1)
         self.assertEqual(len(runner.version_rows(body)), 2)
+
+
+class History(unittest.TestCase):
+    """20 Dec: every escalation is a row of the card's Versions table, and a bless outlives it."""
+    def test_an_escalation_is_a_row_and_the_bless_still_fits(self) -> None:
+        digest = hashlib.sha256(PLAN_CARD.encode()).hexdigest()
+        answer = {"act": "bless", "tab": "input", "body_sha256": digest}
+        once = runner.with_history(PLAN_CARD, "To opus: the agent ended with an error.", "2026-12-20")
+        twice = runner.with_history(once, "To a session or the person: | twice.", "2026-12-21")
+        rows = runner.version_rows(twice)
+        self.assertEqual(len(rows), len(runner.version_rows(PLAN_CARD)) + 2)
+        self.assertTrue(rows[-1].endswith("| 2026-12-21 | Escalated | To a session or the person: / twice. |"))
+        self.assertTrue(runner.blessed_as_it_stands({"body": twice}, answer))
+        self.assertFalse(runner.blessed_as_it_stands({"body": twice.replace("Count", "Sum")}, answer))
+
+    def test_a_body_without_a_table_gets_one(self) -> None:
+        body = runner.with_history("---\nid: AB1\n---\n# AB1 Title\n", "To opus: x.", "2026-12-20")
+        self.assertEqual(runner.version_rows(body), ["| v1 | 2026-12-20 | Escalated | To opus: x. |"])
+        self.assertTrue(body.startswith("---\nid: AB1\n---\n\n## Versions"))
+        self.assertTrue(body.endswith("# AB1 Title\n"))
 
 
 class Retry(unittest.TestCase):

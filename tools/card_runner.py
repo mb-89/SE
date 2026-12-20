@@ -338,7 +338,9 @@ def blessed_as_it_stands(issue: dict, answer: dict | None) -> bool:
     if not answer or answer.get("act") not in ("bless", "bless-with-changes"):
         return False
     digest = answer.get("body_sha256")
-    return not digest or digest == hashlib.sha256((issue.get("body") or "").encode()).hexdigest()
+    body = issue.get("body") or ""
+    return not digest or any(digest == hashlib.sha256(b.encode()).hexdigest()
+                             for b in [body, *without_escalations(body)])
 
 
 # ---------- the issue body ----------
@@ -346,6 +348,44 @@ def version_rows(body: str) -> list[str]:
     section = re.search(r"^## Versions\n([\s\S]*?)(?=^#{1,2} |\Z)", body.replace("\r\n", "\n"), re.M)
     return [line for line in (section.group(1) if section else "").splitlines()
             if re.match(r"^\| v\d+ \|", line) and line.count("|") == 5]
+
+
+#: The event of a Versions row that only logs a move of the card, not a change of its text (20 Dec: every
+#: escalation is in the card's history). A bless stays the bless of the body without such rows.
+ESCALATION_EVENT = "Escalated"
+
+
+def with_history(body: str, what: str, date: str) -> str:
+    """The body with one more row in its Versions table: `Escalated` and the sentence. A body without the
+    table gets one after its front matter."""
+    body = body.replace("\r\n", "\n")
+    what = " ".join(what.replace("|", "/").split())[:300] or "No sentence given."
+    rows = version_rows(body)
+    row = f"| v{len(rows) + 1} | {date} | {ESCALATION_EVENT} | {what} |"
+    if rows:
+        at = body.index(rows[-1]) + len(rows[-1])
+        return body[:at] + "\n" + row + body[at:]
+    front = re.match(r"^---\s*\n[\s\S]*?\n---[ \t]*\n?", body)
+    cut = front.end() if front else 0
+    table = "\n".join([*VERSIONS_HEAD, row]) + "\n\n"
+    return body[:cut] + ("\n" if front else "") + table + body[cut:]
+
+
+def without_escalations(body: str) -> list[str]:
+    """The body as it stood before each trailing escalation row: newest removed first."""
+    out, body = [], body.replace("\r\n", "\n")
+    while True:
+        rows = version_rows(body)
+        if not rows or f"| {ESCALATION_EVENT} |" not in rows[-1]:
+            return out
+        body = body.replace("\n" + rows[-1], "", 1)
+        out.append(body)
+
+
+def log_escalation(cards: "Cards", number: int, what: str) -> None:
+    """Writes the escalation into the card's Versions table, so its history shows it (20 Dec)."""
+    body = cards.issue(number).get("body") or ""
+    cards.set_body(number, with_history(body, what, datetime.date.today().isoformat()))
 
 
 def split_package(package: str) -> tuple[str, str]:
@@ -604,6 +644,8 @@ def release_dead(cards: Cards, issue: dict, why: str) -> None:
                   [kind.working if kind else None, RUNNER, SUSPECT])
     tail = (f"It is the second time; the card gets `{WITH_PERSON}`, and a session or the person takes it."
             if again else "The card is back in its queue, and a later run takes it.")
+    if again:
+        log_escalation(cards, issue["number"], f"To a session or the person: a job died on it twice ({why}).")
     cards.comment(issue["number"], f"{RELEASED}: {DEAD}: {why}. Its branch may hold partial work. {tail}")
 
 
@@ -743,6 +785,7 @@ def rework_of(kind: Kind, comments: list[dict]) -> tuple[Kind, bool]:
 def escalate(cards: Cards, number: int, times: int) -> None:
     """A card sent back SENT_BACK_LIMIT times in a phase goes to a session or the integrator."""
     cards.relabel(number, [WITH_PERSON], [])
+    log_escalation(cards, number, f"To a session or the person: sent back {times} times in this phase.")
     cards.comment(number, f"{ESCALATED}: the person sent this card back {times} times in this phase. "
                   "A worker of the API box does not take it again; a cloud session or the integrator does, "
                   f"and the person where none runs. Label `{WITH_PERSON}`.")
@@ -1200,12 +1243,15 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         # A stop below the top tier: the next run takes the card one tier up, with no person yet.
         cards.relabel(number, [kind.before, tier_label(higher[0])],
                       [kind.working, RUNNER, *[tier_label(t) for t in TIERS if t != higher[0]]])
+        log_escalation(cards, number, f"To {higher[0]} from `{args.model}`: {why}.")
         cards.comment(number, f"{ESCALATED}: {why}. The run used `{args.model}`; the next run takes the card "
                       f"on `{TIERS[higher[0]]}` (label `{tier_label(higher[0])}`).\n\n{report}\n\n{tail}")
         summary(f"**Card runner: {card} escalated to {higher[0]}.** {why}. {tail}")
         outputs(chain="true")
         return 1
     cards.relabel(number, [kind.before, WITH_PERSON if how == "stopped" else None], [kind.working, RUNNER])
+    if how == "stopped":
+        log_escalation(cards, number, f"To a session or the person: {why}.")
     if how == "released":
         cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and a later "
                       f"run or a session takes it.\n\n{tail}")
