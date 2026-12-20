@@ -50,8 +50,9 @@ func TestRepeatableDoesNotBlock(t *testing.T) {
 	}
 }
 
-// AB5.7 T3: se next adds "handover: docs/handover.md" when the handover note is newer than the last checkpoint: committed
-// after it, or changed in the working tree. A checkpoint after the note drops the line.
+// AB5.7 T3, HND1: se next adds "handover: .se/handover.md" when the local handover note is newer than the last
+// checkpoint: written at that checkpoint or after it (its head: line names a commit no checkpoint follows), or with
+// no head: line. A checkpoint after the note drops the line. A committed docs/handover.md is no longer read.
 func TestHandoverInNext(t *testing.T) {
 	r := newRig(t)
 	r.checkpoint("3.1", "# 3.1\n")
@@ -61,18 +62,24 @@ func TestHandoverInNext(t *testing.T) {
 	if got := x.ask(); strings.Contains(got, "handover") {
 		t.Fatalf("no note: %q", got)
 	}
-	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 3.2.\n"))
-	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: docs/handover.md") {
-		t.Errorf("an uncommitted note: %q; want the handover line", got)
-	}
-	if _, err := r.g.Commit("handover", nil, []string{HandoverPath}); err != nil {
+	_ = r.tree.Seed("docs/handover.md", []byte("---\nformat: handover/1\n---\n\nNext: 3.2.\n"))
+	if _, err := r.g.Commit("handover", nil, []string{"docs/handover.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: docs/handover.md") {
-		t.Errorf("a note committed after the checkpoint: %q; want the handover line", got)
+	if got := x.ask(); strings.Contains(got, "handover") {
+		t.Fatalf("a committed docs/handover.md: %q; want no handover line", got)
+	}
+	head, _ := r.g.Head("HEAD")
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\nhead: "+head.ID+"\n---\n\nNext: 3.2.\n"))
+	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: .se/handover.md") {
+		t.Errorf("a note written after the checkpoint: %q; want the handover line", got)
 	}
 	r.checkpoint("3.2", "# 3.2\n")
 	if got := x.ask(); strings.Contains(got, "handover") {
 		t.Errorf("a checkpoint after the note: %q; want no handover line", got)
+	}
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 3.3.\n"))
+	if got := x.ask(); !strings.HasSuffix(got, "\nhandover: .se/handover.md") {
+		t.Errorf("a note with no head: %q; want the handover line", got)
 	}
 }

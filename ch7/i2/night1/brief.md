@@ -18,8 +18,7 @@ input before you build, its output before it is merged. Between the two reviews,
 - Your verification sentences and contract tests: `ch6/i2/verification.md`, "Per package". The contracts:
   `ch6/i2/contracts/contracts.cue`, `contracts.json`, `ports.yaml`, `wiring.yaml`. The tests in full:
   `ch6/i2/contracts.md`.
-- The chapter 7 steps: `board-export/work.md`, "Chapter 7". The standing rules: `HANDOVER.md`, "The person's
-  standing rules".
+- The chapter 7 steps: `board-export/work.md`, "Chapter 7". The standing rules: `RULES.md`.
 - Reuse before you write: the old SE code in `se/` (Go module `se`) and quackitect (`mb-89/quackitect`, Go; "quack5"
   in the design inputs is its main branch). Attach quackitect read-only with the `add_repo` tool if you need it.
   Port and adapt; do not reinvent.

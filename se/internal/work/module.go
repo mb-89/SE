@@ -3,7 +3,6 @@ package work
 import (
 	"cmp"
 	"errors"
-	"slices"
 	"strings"
 	"sync"
 
@@ -294,33 +293,51 @@ func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 	return st, true
 }
 
-// HandoverPath is the project's handover note (F6).
-const HandoverPath = "docs/handover.md"
+// HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
+const HandoverPath = ".se/handover.md"
 
-// handover gives HandoverPath when the note is newer than the last checkpoint (AB5.7): changed in the working tree,
-// or committed after the newest commit with an SE-Step trailer. It gives "" with no note, or a note the last
-// checkpoint already follows.
+// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): the commit its head:
+// line names comes before any newer commit with an SE-Step trailer, or the note names no commit. It gives "" with no
+// note, or a note a checkpoint followed. On a clone there is no note: the state comes from the commits only.
 func (m *Module) handover() string {
 	if m.Files == nil {
 		return ""
 	}
-	if _, err := m.Files.Read(HandoverPath); err != nil {
+	b, err := m.Files.Read(HandoverPath)
+	if err != nil {
 		return ""
 	}
-	g := HubGit{m.Port}
-	if ch, err := g.Changed("HEAD"); err == nil && slices.Contains(ch, HandoverPath) {
+	head := noteHead(string(b))
+	if head == "" {
 		return HandoverPath
 	}
-	log, err := g.Log("HEAD")
+	log, err := HubGit{m.Port}.Log("HEAD")
 	if err != nil {
 		return ""
 	}
 	for _, c := range log { // newest first: whichever comes first is the newer
-		if slices.Contains(c.Files, HandoverPath) {
+		if c.ID == head {
 			return HandoverPath
 		}
 		if c.Trailers.Get("SE-Step") != "" {
 			return ""
+		}
+	}
+	return HandoverPath // the commit is not on this branch: the note may still help
+}
+
+// noteHead gives the head: line of the note's front matter, or "".
+func noteHead(note string) string {
+	lines := strings.Split(note, "\n")
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
+		return ""
+	}
+	for _, l := range lines[1:] {
+		if strings.TrimSpace(l) == "---" {
+			break
+		}
+		if v, ok := strings.CutPrefix(l, "head:"); ok {
+			return strings.TrimSpace(v)
 		}
 	}
 	return ""

@@ -9,12 +9,13 @@ import (
 	sio "se/internal/io"
 )
 
-// E2 behaviour 13 (F5): a clear writes the handover note (handover/1) and commits it alone, with SE-Version and no
-// SE-Step: the open step stays open, its files uncommitted. The same note again commits nothing; another end of a
-// session writes nothing.
-func TestClearWritesAndCommitsTheHandover(t *testing.T) {
+// E2 behaviour 13 (F5), HND1 (the person's decision of 20 Dec): a clear writes the handover note (handover/1) to the
+// local, git-ignored .se/handover.md and commits nothing: the head stays, the open step's files stay uncommitted. It
+// names the commit it was written at. Another end of a session writes nothing.
+func TestClearWritesTheHandoverLocally(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	before, _ := g.Head("HEAD")
 	if a := End(x, sio.Event{Kind: "session-end", Args: "logout"}); a.Kind != cli.Done || a.Result != "" {
 		t.Fatalf("logout: %+v", a)
 	}
@@ -22,31 +23,33 @@ func TestClearWritesAndCommitsTheHandover(t *testing.T) {
 		t.Fatal("logout wrote a handover")
 	}
 	a := End(x, sio.Event{Kind: "session-end", Args: "clear"})
-	if a.Kind != cli.Done || a.Result != "handover written: docs/handover.md and committed" {
+	if a.Kind != cli.Done || a.Result != "handover written: .se/handover.md (local, not committed)" {
 		t.Fatalf("clear: %+v", a)
 	}
 	b, _ := tree.Read(handoverPath)
-	want := "---\nformat: handover/1\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.\n"
+	want := "---\nformat: handover/1\nhead: " + before.ID + "\n---\n\nOpen step: kickoff (changed: ch6/goals.md).\nDone: none.\nNext: kickoff.\n"
 	if string(b) != want {
 		t.Fatalf("note %q", b)
 	}
-	log, _ := g.Log("HEAD")
-	if c := log[0]; c.Trailers.Get("SE-Version") != Version || c.Trailers.Get("SE-Step") != "" || !slices.Equal(c.Files, []string{handoverPath}) {
-		t.Fatalf("commit %+v", c)
+	if _, err := tree.Read("docs/handover.md"); err == nil {
+		t.Fatal("docs/handover.md written")
+	}
+	if after, _ := g.Head("HEAD"); after.ID != before.ID {
+		t.Fatalf("committed: %+v", after)
+	}
+	if ch, _ := g.Changed("HEAD"); slices.Contains(ch, handoverPath) {
+		t.Fatalf("the local note is not ignored: %v", ch)
 	}
 	if st, _ := ReadStatus(x); !slices.Equal(st.Open, []string{"kickoff"}) {
 		t.Fatalf("the open step after the handover: %+v", st)
 	}
-	if a := Handover(x); a.Kind != cli.Done || a.Result != "handover written: docs/handover.md" {
-		t.Fatalf("the same note: %+v", a)
-	}
 }
 
-// C02 error 4: on the default branch the note is written and stays uncommitted, with a warning.
+// HND1: on the default branch the note is written the same way, with no warning: it is never committed anywhere.
 func TestHandoverOnTheDefaultBranch(t *testing.T) {
 	x, tree, g := project(t, "main")
 	a := Handover(x)
-	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "main is the default branch") {
+	if a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
 	if _, err := tree.Read(handoverPath); err != nil {
@@ -54,6 +57,17 @@ func TestHandoverOnTheDefaultBranch(t *testing.T) {
 	}
 	if log, _ := g.Log("HEAD"); len(log) != 1 {
 		t.Fatalf("committed: %+v", log[0])
+	}
+}
+
+// HND1: a handover file is docs/handover.md, HANDOVER.md or handover.md in any folder, in any case; SE's local note
+// in .se/ is none, as it is never committed.
+func TestIsHandoverFile(t *testing.T) {
+	for p, want := range map[string]bool{"docs/handover.md": true, "HANDOVER.md": true, "handover.md": true,
+		"a/b/Handover.md": true, ".se/handover.md": false, "docs/handover.txt": false, "handovers.md": false} {
+		if got := IsHandoverFile(p); got != want {
+			t.Errorf("%s: %v, want %v", p, got, want)
+		}
 	}
 }
 
@@ -68,7 +82,7 @@ func TestStartPassesTheHandoverOn(t *testing.T) {
 	}
 	compact := sio.Event{Chat: "c1", Dialect: "claude", Raw: []byte(`{"source": "compact"}`)}
 	a := Start(x, schema, compact)
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (docs/handover.md):\nOpen step: none.\nNext: 6.1.") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "last handover (.se/handover.md):\nOpen step: none.\nNext: 6.1.") {
 		t.Fatalf("%+v", a)
 	}
 	_ = tree.Seed(handoverPath, []byte("Next: 6.1.\n"))
@@ -87,7 +101,7 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(handoverPath, []byte(handoverText(st)))
+	_ = tree.Seed(handoverPath, []byte(handoverText(st, "")))
 	a := Start(x, schema, startEvent("compact"))
 	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
 		t.Fatalf("%+v", a)

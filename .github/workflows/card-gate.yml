@@ -1,0 +1,31 @@
+# The template gate (tools/card_gate.py): when a person or a session opens or edits a card
+# (`se:package`), the cockpit's writer check judges its body against the work item template (PS2.10,
+# its CUE export in the cockpit). A body with problems gets the label `se:bad-body` and one comment
+# that lists them; a fixed body loses the label. No API credits: the check runs in node.
+name: card-gate
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  gate:
+    if: contains(github.event.issue.labels.*.name, 'se:package') && github.event.label.name != 'se:bad-body'
+    concurrency:
+      group: card-gate-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Check the body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/card_gate.py --repo "${{ github.repository }}" --event "$GITHUB_EVENT_PATH"

@@ -5,12 +5,22 @@
 #
 # Start and stop: the hourly run works a card only while the repository variable SE_CARD_RUNNER is
 # `on`. With any other value the hourly run does nothing. A run by hand ("Run workflow") works a card
-# when `dry_run` is unticked, whatever the variable says. Disabling this workflow stops both.
+# when `dry_run` is unticked (the default), whatever the variable says. Disabling this workflow stops
+# both. A run that hands a card in, stops on it, or dies starts the next run at once (the job `next`),
+# so cards run one after another; a run that takes no card starts none, and the chain ends. After
+# three failed runs in a row the chain stops too, and the hourly run starts it again.
 #
-# Which cards: the person marks a card for the runner with the label `se:for-runner`. A session
-# leaves a marked card alone, and the runner takes marked cards only. The repository variable
-# SE_RUNNER_TAKES with the value `all` lets it take unmarked cards too, after the marked ones. A run
-# by hand can choose this for itself, and a card named by its issue number needs no mark.
+# The claim's lease (20 Dec): every hourly run first marks each card the runner holds `se:suspect`
+# (the job `watchdog`, whatever the switch says). The job that works the card clears the mark every
+# five minutes while it lives (its heartbeat, which also shows the agent's last steps in one comment).
+# A card still suspect at the next hourly run was left by a dead job: it goes back to its queue; the
+# second time on the same card, to a session (`se:with-person`). A card is claimed only once the run is
+# set up, right before the agent starts.
+#
+# Which cards (RUN1, 20 Dec): agents pull their own cards. This runner is the API box; a cloud session
+# takes its cards with `card_runner.py take`. A card with no tag may go to either box. The label
+# `se:with-person` keeps a card from this runner: its next phase needs the person while it runs. A
+# card named by its issue number in a run by hand is taken even with that label.
 #
 # The sign-in to the Claude API is to the Console organization that holds the plan's API credits.
 # Either way works; the first one set is used:
@@ -22,7 +32,11 @@
 # - a key: the repository secret ANTHROPIC_API_KEY.
 # Without a sign-in every run is a dry run, which says which card it would claim and writes nothing.
 #
-# Optional repository variables: SE_RUNNER_MODEL (default claude-opus-5-5), SE_RUNNER_EFFORT,
+# The model (RUN4): a work item runs each phase on its tier, `design_model` and `implementation_model`
+# in its front matter, else by the rule in card_runner.py's tier_of (Design opus, Implementation sonnet,
+# haiku or sonnet where trivial). A stop below opus raises the tier, and the next run takes the card again.
+#
+# Optional repository variables: SE_RUNNER_MODEL (cards in the old form; default claude-opus-5-5), SE_RUNNER_EFFORT,
 # SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
 name: card-runner
@@ -36,16 +50,10 @@ on:
         description: "Take this card only (issue number); empty: the first startable card"
         required: false
         type: string
-      takes:
-        description: "Which cards: as the variable SE_RUNNER_TAKES says, only marked ones, or all"
-        required: true
-        default: as set
-        type: choice
-        options: [as set, marked, all]
       dry_run:
         description: "Say which card it would claim, write nothing"
         required: true
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -56,9 +64,27 @@ permissions:
   id-token: write # GitHub's identity token, for the sign-in without a stored key
 
 jobs:
+  # The watchdog runs with every hourly run, also while the switch is off: a dead job's claim must go.
+  watchdog:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Release the cards still suspect; mark the claimed ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/card_runner.py watch --repo "${{ github.repository }}"
+
   card:
-    # The hourly run is the cycle, and the variable is its switch.
-    if: github.event_name != 'schedule' || vars.SE_CARD_RUNNER == 'on'
+    needs: watchdog
+    # The hourly run is the cycle, and the variable is its switch. The watchdog is skipped on a run by
+    # hand, and a failed watchdog holds no card back.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || vars.SE_CARD_RUNNER == 'on') }}
+    outputs:
+      chain: ${{ steps.handin.outputs.chain }}
     # One card at a time: a second run waits for the first.
     concurrency:
       group: card-runner
@@ -70,7 +96,6 @@ jobs:
       SE_RUNNER_EFFORT: ${{ vars.SE_RUNNER_EFFORT }}
       SE_RUNNER_BUDGET_USD: ${{ vars.SE_RUNNER_BUDGET_USD }}
       SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
-      SE_RUNNER_TAKES: ${{ vars.SE_RUNNER_TAKES }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       # No checkout keeps the token: the agent's step must find none on disk.
@@ -130,14 +155,46 @@ jobs:
           else
             echo "way=none" >> "$GITHUB_OUTPUT"
           fi
+      # Claim at the last moment: first only look, set up where a card waits, then claim.
+      - name: Is there a card to take?
+        id: peek
+        if: steps.signin.outputs.way != 'none' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
+        run: |
+          case "$WANTED" in
+            ""|first) wanted= ;;
+            *[!0-9]*) echo "issue must be a number, not '$WANTED'" >&2; exit 2 ;;
+            *) wanted="--issue $WANTED" ;;
+          esac
+          uv run --no-project python runner/tools/card_runner.py claim --peek \
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" $wanted
+      - uses: actions/setup-go@v6
+        if: steps.peek.outputs.peek
+        with:
+          go-version-file: tree/se/go.mod
+          cache-dependency-path: tree/se/go.sum
+      - name: Install SE as a cloud session has it
+        if: steps.peek.outputs.peek && vars.SE_RUNNER_SE != 'off'
+        run: |
+          # SE registers its plugin only for a harness that it finds as a program. The agent's own
+          # Claude Code is inside a Python package, so the program is installed here too.
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code \
+            || echo "Claude Code is not installed: SE will find no harness" >&2
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sh tree/tools/cloud-setup.sh tree
+          [ ! -d "$HOME/.se/bin" ] || echo "$HOME/.se/bin" >> "$GITHUB_PATH"
       - name: Pick one startable card and claim it
         id: claim
+        # Where the look found no card, nothing is claimed; a dry run claims nothing either way.
+        if: steps.peek.outcome != 'success' || steps.peek.outputs.peek
         env:
           GH_TOKEN: ${{ github.token }}
           SIGN_IN: ${{ steps.signin.outputs.way }}
           BY_HAND_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           WANTED: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || '' }}
-          TAKES: ${{ github.event_name == 'workflow_dispatch' && inputs.takes || '' }}
         run: |
           # Real: the hourly run, which runs only while the switch is on, and a run by hand with
           # dry_run unticked.
@@ -150,20 +207,20 @@ jobs:
             *[!0-9]*) echo "issue must be a number, not '$WANTED'" >&2; exit 2 ;;
             *) wanted="--issue $WANTED" ;;
           esac
-          case "$TAKES" in
-            marked|all) takes="--takes $TAKES" ;;
-            *) takes= ;;
-          esac
           uv run --no-project --with anthropic python runner/tools/card_runner.py claim \
-            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" $wanted $takes $mode
-      - uses: actions/setup-go@v6
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" $wanted $mode
+      # The heartbeat: while this job lives, it clears the card's mark `se:suspect` and shows the agent's
+      # last steps. Its token goes in on standard input, so no process's environment holds it.
+      - name: Keep the claim alive
         if: steps.claim.outputs.issue
-        with:
-          go-version-file: tree/se/go.mod
-          cache-dependency-path: tree/se/go.sum
-      - name: Install SE as a cloud session has it
-        if: steps.claim.outputs.issue && vars.SE_RUNNER_SE != 'off'
-        run: sh tree/tools/cloud-setup.sh tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/tree/.card-runner/out"
+          printf '%s\n' "$GH_TOKEN" | env -u GH_TOKEN -u GITHUB_TOKEN nohup python3 runner/tools/card_runner.py \
+            heartbeat --repo "${{ github.repository }}" --issue "${{ steps.claim.outputs.issue }}" \
+            --log "$GITHUB_WORKSPACE/tree/.card-runner/out/progress.log" --run-url "$RUN_URL" \
+            > "$RUNNER_TEMP/heartbeat.log" 2>&1 &
       # The agent's step holds the API sign-in and no GitHub token; it commits and never pushes.
       - name: Work the card
         id: work
@@ -176,15 +233,36 @@ jobs:
             sh "$RUNNER_TEMP/identity/fetch.sh" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           fi
           uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
-            --tree "$GITHUB_WORKSPACE/tree" --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --tree "$GITHUB_WORKSPACE/tree" --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
+            --model "${{ steps.claim.outputs.model }}" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
       - name: Hand in on the issue
+        id: handin
         if: always() && steps.claim.outputs.issue
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           uv run --no-project python runner/tools/card_runner.py hand-in \
-            --tree tree --work "$RUNNER_TEMP/card" --run-url "$RUN_URL" \
+            --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
+            --model "${{ steps.claim.outputs.model }}" \
             --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
             --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
-            --start "${{ steps.claim.outputs.start }}"
+            --start "${{ steps.claim.outputs.start }}" --base-commit "${{ steps.claim.outputs.base_commit }}"
+
+  # The chain: the next card starts now, not at the next hour; also after a job that died, whose own
+  # steps never ran. A run that GitHub's own token starts by workflow_dispatch may start workflows.
+  next:
+    needs: card
+    if: ${{ always() && (needs.card.outputs.chain == 'true' || needs.card.result == 'failure') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/card_runner.py next --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" \
+            --ref "${{ github.ref_name }}" --failed "${{ needs.card.result == 'failure' }}"

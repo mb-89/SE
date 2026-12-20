@@ -2,22 +2,21 @@ package state
 
 import (
 	"errors"
-	"slices"
+	"path"
 	"strings"
 
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
 )
 
 const (
-	handoverPath   = "docs/handover.md"
+	handoverPath   = ".se/handover.md"
 	handoverFormat = "handover/1"
 )
 
 // End is the end of a session (the harness SessionEnd event; its reason is ev.Args). At a clear E2 writes the
-// handover note and checkpoints it (E2 behaviour 13, F5); any other end needs nothing.
+// handover note (E2 behaviour 13, F5); any other end needs nothing.
 func End(x sio.IO, ev sio.Event) cli.Answer {
 	if ev.Args != "clear" {
 		return cli.Result("")
@@ -25,10 +24,10 @@ func End(x sio.IO, ev sio.Event) cli.Answer {
 	return Handover(x)
 }
 
-// Handover writes docs/handover.md (handover/1, C41: the open step, what was done, what is next) from the state and
-// commits it alone on the work branch, with the `SE-Version:` trailer (C02). It has no `SE-Step:` trailer: the
-// handover marks no step done, and the open step's files stay uncommitted. In a foreign project it does nothing
-// (C13); on the default branch the note is written and stays uncommitted, with a warning (C02 error 4).
+// Handover writes the local handover note .se/handover.md (handover/1, C41: the open step, what was done, what is
+// next) from the state. The note stays on this machine and is never committed (HND1, the person's decision of
+// 20 Dec): its front matter names the commit it was written at (head:), so se next can tell whether a checkpoint
+// followed it. In a foreign project it does nothing (C13).
 func Handover(x sio.IO) cli.Answer {
 	if Mode(x) != "SE" {
 		return cli.Result("")
@@ -37,27 +36,33 @@ func Handover(x sio.IO) cli.Answer {
 	if err != nil {
 		return unreadable(err, "check "+modelPath+", then se state")
 	}
-	if err := x.Files.Write(handoverPath, []byte(handoverText(st)), owner); err != nil {
-		return cli.Fail("cannot write "+handoverPath+" ("+err.Error()+")", "check the folder docs/, then se state")
+	head := ""
+	if c, err := x.VCS.Head("HEAD"); err == nil {
+		head = c.ID
 	}
-	a := cli.Result("handover written: " + handoverPath).Report(st.Found...)
-	if cause, fix, ok := OnDefault(x.VCS); ok {
-		return a.Warn("handover not committed: "+cause, fix+", then commit "+handoverPath+" with a checkpoint")
+	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head)), owner); err != nil {
+		return cli.Fail("cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
-	changed, err := x.VCS.Changed("HEAD")
-	if err != nil || !slices.Contains(changed, handoverPath) {
-		return a // the same note is committed already, or there is no commit to build on
-	}
-	if _, err := x.VCS.Commit("handover", sio.Trailers{{Key: "SE-Version", Value: Version}}, []string{handoverPath}); err != nil {
-		return a.Warn("handover not committed ("+vcs.Line(err)+")", "commit "+handoverPath+" with git")
-	}
-	a.Result += " and committed"
-	return a
+	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
 }
 
-// handoverText gives the note: its format line, then its body.
-func handoverText(st Status) string {
-	return "---\nformat: " + handoverFormat + "\n---\n\n" + handoverBody(st) + "\n"
+// IsHandoverFile says whether p is a handover file that must never be committed (HND1): docs/handover.md, or a
+// file named HANDOVER.md or handover.md (any case) in any folder. SE's local note in .se/ is none: Git ignores it.
+func IsHandoverFile(p string) bool {
+	p = path.Clean(strings.ReplaceAll(p, "\\", "/"))
+	if strings.HasPrefix(p, ".se/") {
+		return false
+	}
+	return strings.EqualFold(path.Base(p), "handover.md")
+}
+
+// handoverText gives the note: its format line and the commit it was written at, then its body.
+func handoverText(st Status, head string) string {
+	front := "format: " + handoverFormat + "\n"
+	if head != "" {
+		front += "head: " + head + "\n"
+	}
+	return "---\n" + front + "---\n\n" + handoverBody(st) + "\n"
 }
 
 // handoverBody gives the open step, what was done and what is next.

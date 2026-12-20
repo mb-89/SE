@@ -2283,7 +2283,8 @@
       - format: change/1
         path: docs/changes/
       - format: handover/1
-        path: docs/handover.md
+        local: true
+        path: .se/handover.md
       - path: process/
       - path: se.yaml
     parameters:
@@ -2427,7 +2428,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 5c6343d13166
+  hash: e4248910f89d
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

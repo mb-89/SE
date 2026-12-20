@@ -1,0 +1,60 @@
+# The person's standing rules
+
+Every agent that works on SE follows these rules. They were moved here from `HANDOVER.md` on 20 Dec
+(HND1); the rule system of HND1 part 2 will load them into the system prompt.
+- **End every turn with the one thing.** In an interactive session, always say whether you need something from the person. If you do, name exactly one thing: the decision with the most impact.
+- **Memory first.** Every case runs in memory. Only doors (I/O modules) meet the real world, once, through their I/O suites. Real runs are only agent runs and time measurements. No test runs twice, in two modes or to find flaky tests.
+- **Test tiers.** Work tests always; time measurements only at overhauls; agent runs and judged tests only at releases.
+- **Gate conditions block.** Every condition of a gate is fixed before further work. A non-blocking condition needs a stated, good reason. No gate passes with tests that fail for the wrong reason.
+- **The bare host.** The only thing SE can rely on is the package manager (winget, apt). RUNME installs everything else, Git included. People who use Git know Git: the setup asks for the Git name and email only when Git has none.
+- **The README is the front page.** No inside baseball: no Go, no build talk. The person owns its text.
+- **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
+- **No special treatment** for single commands (such as `se push release`).
+- **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault
+  (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
+  obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
+  A handover is also published as a private artifact, so that it is not lost.
+- **Bottom line up front, then progressive disclosure.** A document opens with its bottom line at the very top:
+  the verdict and the actions. Then it goes over the whole matter again, with more detail on each pass. A reader
+  reads from the top and stops at the depth they need; they never go through details to reach the actions. In an
+  obs vault each chapter has one `[!bluf]` callout, whose first paragraph goes up into the abstract, and the
+  chapters are ordered actions first, record last. In a retro the bottom line is what went badly and what we change.
+- **Forgiveness, not permission.** Decide, record the choice and carry on. A question that `ch5/i2/records.md`
+  answers is never asked again: follow the record and cite its id. Settled and not to be asked again: the proof of
+  a person (DEC-U22) and the private pattern scrub (DEC-10c). An open point is only what no record answers and is
+  hard to undo.
+- **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
+  checks again, then report. A test must not depend on which fixtures or files other packages add.
+- **The cockpit holds only what needs the person.** Every package's design input and output reach the cockpit,
+  except boilerplate: the packages the plan marks trivial (DEC-U32), which the agent blesses and merges. Each item
+  opens with an executive summary of exactly what the person blesses, in their terms; the documents are
+  only for when that is unclear. A
+  technical choice inside SE is the agent's, and recorded. A point settled in the chat leaves the cockpit.
+- **Many by default.** Where something can be one or many (workers, integrators, processes, files, copies,
+  hosts, sessions), build for many and configure one. Exactly one is a decision with its reason written down;
+  "simpler for now" is no reason. Changing one into many later means changing everything built on the one:
+  on 20 Dec one runner, one contract file and one module host each cost a card to undo (RUN5, MOD2).
+- **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
+  that happened once is accepted, not ruled against.
+- **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
+- **The card runner takes cards by itself.** A GitHub Actions job works one card at a time on API credits, with no
+  session. Its report is a comment on the issue. `tools/card-runner.md` says what each comment asks of you.
+  A design input of the runner is in the issue body and has no branch. A build of the runner ends in a pull
+  request: merge it after the person blesses the output, and not before.
+- **Agents pull their own cards.** A card with no tag goes to either box; `se:with-person` keeps it from the
+  runner. A session takes a card only through `card_runner.py take`. A card with `se:runner` is the runner's
+  now: do not change its labels, and do not push to its branch.
+- **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
+- **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
+  backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
+- **No human tests**, TDD always.
+- Simple technical English (ASD-STE100), sentences of at most 25 words. Each fact once. No ASCII diagrams.
+- **No dates of discussions or decisions** in documents and on the board. Git knows when a line came in. Dates of sources (prior art) stay.
+- The person's private data (name, email) and the corporate cockpit's data never go into the repository. Never name
+  the corporate side in anything public; describe its ideas generically.
+- No markers of the author's guesses in documents (F32.f): an open matter is an open point; else we are the source.
+- Permanent documents get nothing that only organizes temporary work.
+- Ask the person before a push or a pull request. Gate preparation commits may go to `concept-research`.
+- Prior art means a real online search, with a link and a date per option.
+- Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
+- Gate verdicts: pass; pass once the blocking points are closed; or fail. Blocking is impact H, or impact M with difficulty H.

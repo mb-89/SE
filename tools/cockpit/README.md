@@ -24,6 +24,14 @@ it in the cockpit's settings. The token needs the repository permission "Variabl
 Agents read it with `gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value` and start a build
 only while fewer items than that are in `se:build`.
 
+## Work items
+
+A body with `template: work-item` in its front matter is a work item (PS2.10): four chapters of question rows,
+and a Bottom line chapter the page generates. The template is `se/process/templates/work-item/work-item.cue`; the
+page carries its export in the line `const TEMPLATE = ...` of `<script id="item-checks">`, and a Go test in
+`se/internal/templates` keeps the two equal. Change the CUE file, then copy the JSON the failing test prints.
+The work agent for such an item is `se/process/templates/work-item/work-agent.md`.
+
 ## Writer check
 
 `node tools/cockpit/check.cjs <issue.json> [<comments.json>]` runs the cockpit's own item checks on one issue, as it
@@ -33,8 +41,10 @@ in the page says how to call it.
 
 ## Tests
 
-- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T76. Chromium headless (the pre-installed Playwright),
+- `node tools/cockpit/test/run.cjs`: T1 to T11 and T13 to T79. Chromium headless (the pre-installed Playwright),
   the page from `file://`, against the fake GitHub API in `test/fake-github.cjs`. No network.
+- `node tools/cockpit/test/workitem.cjs`: the work item template's checks, its Bottom line and its line answers
+  (PS2.10), on the item checks alone, with no browser.
 - `node tools/cockpit/test/probe.cjs [owner/name] [token]`: T12, the read probe against real GitHub. Every request but
   GET and the CORS preflight is aborted, so nothing is written. Not part of the normal suite.
 

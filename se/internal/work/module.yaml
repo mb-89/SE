@@ -104,7 +104,7 @@ owns:
   - {path: ".gitignore"}
   - {path: ".se/sessions/", local: true}
   - {path: "docs/changes/", format: change/1}
-  - {path: "docs/handover.md", format: handover/1}
+  - {path: ".se/handover.md", format: handover/1, local: true}
   - {path: "process/"}
   - {path: "se.yaml"}
 

@@ -5,8 +5,11 @@ hands in a card, or wants to know what a card labelled `se:runner` is. `tools/ca
 to set it up and what a session does about it.
 
 A card is an issue labelled `se:package`; its state is its one `se:` state label (the issue protocol of
-the cockpit's package, `ch7/i2/packages/CP1.md`). The runner takes one card per run, never two:
+the cockpit's package, `ch7/i2/packages/CP1.md`). Agents pull their own cards (RUN1, 20 Dec): the
+runner is the API box, and a cloud session is the cloud box. A card with no tag may go to either box;
+`se:with-person` keeps it from the API box. The runner takes one card per run, never two:
 
+- `take` is the cloud session's claim: the same choice for its box, claimed with the state label.
 - `claim` picks the first startable card, in issue order, blessed inputs before new designs. It adds
   the state label of the work (`se:design` or `se:build`) and `se:runner`, comments why, and prepares
   the agent's checkout and inputs. A claim left over from a run that died is released first.
@@ -14,13 +17,14 @@ the cockpit's package, `ch7/i2/packages/CP1.md`). The runner takes one card per 
   checkout. It holds no GitHub token: the agent commits, and never pushes or writes an issue.
 - `hand-in` pushes the agent's commits to the card's branch, writes the package file into the issue
   body with one more version row, sets the wait label and comments the agent's report with the cost.
-  A run that did not finish puts the card back as it was and says why.
+  A run that did not finish puts the card back as it was and says why. It sets or removes
+  `se:with-person` for the next phase, and a run that handed in or stopped starts the next run.
 
 Only what the repository's owner and members wrote reaches the agent: a card by anyone else is not
 taken, and a comment by anyone else is left out. No person talks to the agent; all it says is on the
 issue.
 
-Usage: `python3 tools/card_runner.py {claim,work,hand-in} --help`. Tests: `python3 -m unittest
+Usage: `python3 tools/card_runner.py {take,claim,work,hand-in} --help`. Tests: `python3 -m unittest
 discover -s tools -p 'test_card_runner.py'`.
 """
 
@@ -34,15 +38,32 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
-# The person's mark on a card: only the runner works it. A session leaves the card alone.
-RESERVED = "se:for-runner"
+# A card whose next phase needs the person while it runs (RUN1, 20 Dec): the API box leaves it to a
+# cloud session. A card without it may go to either box.
+WITH_PERSON = "se:with-person"
+SENT_BACK = "se:sent-back"
+# The claim's lease (20 Dec): every routine run marks each card the runner holds as suspect; the job that
+# works the card clears the mark while it lives; a card still suspect at the next routine run was left by a
+# dead job, and goes back to its queue.
+SUSPECT = "se:suspect"
+DEAD = "no live job renewed its claim"
+HEARTBEAT = "Heartbeat of the cloud runner"
+# The chain stops after this many failed runs in a row; the hourly run starts it again.
+FAILED_IN_A_ROW = 3
+# A card the person sent back this often in one phase goes no more to a worker of the API box: a cloud
+# session or the integrator takes it, else it stays with the person (20 Dec).
+SENT_BACK_LIMIT = 2
+BOXES = ("api", "cloud")
 # The workflow whose check the base branch requires of a pull request.
 CHECK = "check.yml"
 STATES = ("se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output",
@@ -57,6 +78,21 @@ CLAIMED = "Claimed by the cloud runner"
 HANDED_IN = "Handed in by the cloud runner"
 STOPPED = "Stopped by the cloud runner"
 RELEASED = "Released by the cloud runner"
+SESSION_CLAIMED = "Claimed by a cloud session"
+
+#: The worker of a card in the work item template (PS2.10, RUN2): its prompt is one line, and
+#: everything else a worker does is in this definition.
+WORK_AGENT = "se/process/templates/work-item/work-agent.md"
+#: The cockpit's writer check, from the runner's own checkout: the agent's checkout could change it.
+WRITER_CHECK = Path(__file__).resolve().parent / "cockpit" / "check.cjs"
+#: The names of the two phases in a work item (PS2.10): Design and Implementation.
+TEMPLATE_EVENTS = {"design": "Design", "build": "Implementation"}
+#: The model tiers, weakest first (RUN4, 20 Dec). A work item names its tier per phase in its front
+#: matter (`design_model`, `implementation_model`); without one, the rule of `tier_of` picks it.
+TIERS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
+#: A stop on a tier below the top raises the card's tier by this label, and the next run takes it again.
+ESCALATED = "Escalated by the cloud runner"
+TEMPLATE_CHAPTERS = {"design": ["Overview", "Design"], "build": ["Overview", "Design", "Implementation", "Field report"]}
 
 VERSIONS_HEAD = ["## Versions", "", "| Version | Date | Event | What changed |", "|---|---|---|---|"]
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
@@ -117,7 +153,10 @@ def trusted(item: dict) -> bool:
 
 def kind_of(issue: dict) -> Kind | None:
     """The work a card is ready for, or None: an open package of a trusted author, not parked, not
-    held by the runner, with no open blocker, and with no state (design) or a blessed input (build)."""
+    held by the runner, with no open blocker, and with no state (design) or a blessed input (build).
+    A card the person sent back is back in the queue of its phase, as if the work had not been done
+    (20 Dec): a design without its Implementation chapter, a build with it. pick() reads the phase from
+    the send-back itself."""
     labels = labels_of(issue)
     if (issue.get("state") != "open" or issue.get("pull_request") or PACKAGE not in labels
             or PARKED in labels or RUNNER in labels or not trusted(issue)
@@ -126,21 +165,154 @@ def kind_of(issue: dict) -> Kind | None:
     states = states_of(issue)
     if not states:
         return KINDS["design"]
+    if states == [SENT_BACK]:
+        built = re.search(r"^## Implementation\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M)
+        return KINDS["build"] if built else KINDS["design"]
     return KINDS["build"] if states == [KINDS["build"].before] else None
 
 
-def reserved(issue: dict) -> bool:
-    """Whether the card has the person's mark `se:for-runner`."""
-    return RESERVED in labels_of(issue)
+def with_person(issue: dict) -> bool:
+    """Whether the card's next phase needs the person while it runs (`se:with-person`)."""
+    return WITH_PERSON in labels_of(issue)
 
 
-def candidates(issues: list[dict], takes: str = "marked") -> list[tuple[Kind, dict]]:
-    """The startable cards in the runner's order. `marked` keeps the cards with `se:for-runner` only;
-    `all` keeps every startable card and puts the marked ones first. Then blessed inputs go before
-    new designs, each in issue order, which is the plan's."""
+def in_template(issue: dict) -> bool:
+    """Whether the card is written in the work item template (PS2.10): it has the chapter Overview.
+    A card in the old form waits for the sweep (RUN3) before its design is written."""
+    return re.search(r"^## Overview\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M) is not None
+
+
+def touches_workflows(issue: dict) -> bool:
+    """Whether the card's `where` names a workflow file. The job's token may not push one (GitHub refuses
+    "without `workflows` permission", BAT1 on 20 Dec), so the API box leaves such a card to a session."""
+    return ".github/workflows" in front_value(issue.get("body") or "", "where")
+
+
+def candidates(issues: list[dict], box: str = "api", by_hand: bool = False) -> list[tuple[Kind, dict]]:
+    """The startable cards a box may take, in order. The API box leaves cards with `se:with-person`
+    to a cloud session; a cloud session may take any card. A design is written only on a card in the
+    template, except for a card named by hand. Blessed inputs go before new designs, each in issue
+    order, which is the plan's."""
     ready = [(kind, issue) for issue in issues
-             if (kind := kind_of(issue)) and (takes == "all" or reserved(issue))]
-    return sorted(ready, key=lambda pair: (not reserved(pair[1]), pair[0].name != "build", pair[1]["number"]))
+             if (kind := kind_of(issue))
+             and (box == "cloud" or not (with_person(issue) or kind.name == "build" and touches_workflows(issue)))
+             and (by_hand or kind.name == "build" or in_template(issue))]
+    return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
+
+
+def waiting_for_the_sweep(issues: list[dict]) -> int:
+    """How many cards would be ready for a design but are not yet in the template."""
+    return sum(1 for issue in issues if (kind := kind_of(issue)) and kind.name == "design" and not in_template(issue))
+
+
+# The colour of one line of a chapter, as the cockpit's colourOf gives it (PS2.10, PS2.11): Met yes is
+# green, partly yellow, no red, n.a. not counted; a line marked important ("!") is red, a field report
+# row too. A deviation is not counted. An open point is yellow once an issue takes it, red while its
+# disposition is empty or `person`. The point table of template version 1 (criticality) keeps its
+# rule until PS2.12: green at the lowest criticality with an issue, yellow at a higher one with an
+# issue, red without an issue or at breaking.
+MET = {"yes": "green", "partly": "yellow", "no": "red"}
+# The rows that state a fact of the plan, not a quality: grey, counted only when marked ! (the questions with
+# `fact: true` in se/process/templates/work-item/work-item.cue; a test keeps the two equal).
+FACT = ("D2", "D4", "D5")
+CRITICALITY = ("to do", "risk", "breaking")
+ISSUE = re.compile(r"^(#\d+|[\w.-]+/[\w.-]+#\d+)$")
+
+
+def table_rows(text: str) -> list[dict[str, str]]:
+    """Every row of every Markdown table in the text, keyed by its header cells in lower case."""
+    rows: list[dict[str, str]] = []
+    head: list[str] | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            head = None
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if head is None:
+            head = [c.lower() for c in cells]
+        elif not all(set(c) <= set("-: ") for c in cells):
+            rows.append(dict(zip(head, cells)))
+    return rows
+
+
+def line_colours(package: str) -> list[str]:
+    """The colours of the chapter lines the package file holds (PS2.10's checklist and point tables)."""
+    colours = []
+    for row in table_rows(package):
+        if "met" in row:
+            met = row["met"].lower().strip("* ")
+            colour = MET.get(met)
+            marked = row.get("!", "").strip() not in ("", "-", "[ ]", "no")
+            if colour is None or (row.get("id", "").strip() in FACT and not marked):
+                continue  # n.a., empty cells and facts are not counted
+            colours.append("red" if marked else colour)
+        elif "answer" in row and "!" in row:
+            if row["!"].strip() not in ("", "-", "[ ]", "no"):
+                colours.append("red")
+        elif "deviation" in row and "why" in row:
+            continue
+        elif "needs" in row and "disposition" in row:
+            colours.append("yellow" if ISSUE.match(row["disposition"].strip()) else "red")
+        elif "criticality" in row and "disposition" in row:
+            level = row["criticality"].lower().strip("* ")
+            has_issue = "#" in row["disposition"]
+            if not has_issue or level == CRITICALITY[-1]:
+                colours.append("red")
+            else:
+                colours.append("green" if level == CRITICALITY[0] else "yellow")
+    return colours
+
+
+def front_value(package: str, key: str) -> str:
+    """The value of one key of the package file's front matter, or ""."""
+    match = re.match(r"^---\n(.*?)\n---", package or "", re.S)
+    for line in (match.group(1).splitlines() if match else []):
+        name, _, value = line.partition(":")
+        if name.strip() == key:
+            return value.strip().strip("\"'").lower()
+    return ""
+
+
+def needs_person(package: str) -> tuple[bool, str]:
+    """Whether the card's next phase needs the person, and why. The engine's rule (RUN1, 20 Dec): any
+    red line, or more than a third of the lines not green. Otherwise the agent's word in the front
+    matter, `with-person: yes` or `no`."""
+    colours = line_colours(package)
+    red = colours.count("red")
+    not_green = len(colours) - colours.count("green")
+    if red:
+        return True, f"{red} red line{'s' if red > 1 else ''}"
+    if colours and not_green * 3 > len(colours):
+        return True, f"{not_green} of {len(colours)} lines not green"
+    if front_value(package, "with-person") in ("yes", "true"):
+        return True, "the agent says the next phase needs the person"
+    return False, ""
+
+
+def tier_label(tier: str) -> str:
+    return f"se:model-{tier}"
+
+
+def tier_of(issue: dict, kind: Kind) -> str:
+    """The tier of the card's phase: the card's own word, else the rule: a Design is opus, sonnet where it
+    is trivial; an Implementation is sonnet, haiku where it is trivial; a page, or a card with
+    `se:with-person`, is opus. A label `se:model-<tier>` from an escalation raises it."""
+    body = issue.get("body") or ""
+    phase = "design" if kind.name == "design" else "implementation"
+    named = front_value(body, f"{phase}_model")
+    tier = named if named in TIERS else (
+        "opus" if front_value(body, "kind") == "page" or WITH_PERSON in labels_of(issue) else
+        ("sonnet" if front_value(body, f"{phase}_trivial") == "true" else "opus") if phase == "design" else
+        ("haiku" if front_value(body, f"{phase}_trivial") == "true" else "sonnet"))
+    order = list(TIERS)
+    raised = [t for t in order if tier_label(t) in labels_of(issue)]
+    return max([tier, *raised], key=order.index)
+
+
+def model_of(issue: dict, kind: Kind, default: str) -> str:
+    """The model of the run: the tier's model for a work item, the runner's own model for an old card."""
+    return TIERS[tier_of(issue, kind)] if is_work_item(issue.get("body") or "") else default
 
 
 def stopped(comments: list[dict]) -> bool:
@@ -173,7 +345,9 @@ def blessed_as_it_stands(issue: dict, answer: dict | None) -> bool:
     if not answer or answer.get("act") not in ("bless", "bless-with-changes"):
         return False
     digest = answer.get("body_sha256")
-    return not digest or digest == hashlib.sha256((issue.get("body") or "").encode()).hexdigest()
+    body = issue.get("body") or ""
+    return not digest or any(digest == hashlib.sha256(b.encode()).hexdigest()
+                             for b in [body, *without_escalations(body)])
 
 
 # ---------- the issue body ----------
@@ -181,6 +355,44 @@ def version_rows(body: str) -> list[str]:
     section = re.search(r"^## Versions\n([\s\S]*?)(?=^#{1,2} |\Z)", body.replace("\r\n", "\n"), re.M)
     return [line for line in (section.group(1) if section else "").splitlines()
             if re.match(r"^\| v\d+ \|", line) and line.count("|") == 5]
+
+
+#: The event of a Versions row that only logs a move of the card, not a change of its text (20 Dec: every
+#: escalation is in the card's history). A bless stays the bless of the body without such rows.
+ESCALATION_EVENT = "Escalated"
+
+
+def with_history(body: str, what: str, date: str) -> str:
+    """The body with one more row in its Versions table: `Escalated` and the sentence. A body without the
+    table gets one after its front matter."""
+    body = body.replace("\r\n", "\n")
+    what = " ".join(what.replace("|", "/").split())[:300] or "No sentence given."
+    rows = version_rows(body)
+    row = f"| v{len(rows) + 1} | {date} | {ESCALATION_EVENT} | {what} |"
+    if rows:
+        at = body.index(rows[-1]) + len(rows[-1])
+        return body[:at] + "\n" + row + body[at:]
+    front = re.match(r"^---\s*\n[\s\S]*?\n---[ \t]*\n?", body)
+    cut = front.end() if front else 0
+    table = "\n".join([*VERSIONS_HEAD, row]) + "\n\n"
+    return body[:cut] + ("\n" if front else "") + table + body[cut:]
+
+
+def without_escalations(body: str) -> list[str]:
+    """The body as it stood before each trailing escalation row: newest removed first."""
+    out, body = [], body.replace("\r\n", "\n")
+    while True:
+        rows = version_rows(body)
+        if not rows or f"| {ESCALATION_EVENT} |" not in rows[-1]:
+            return out
+        body = body.replace("\n" + rows[-1], "", 1)
+        out.append(body)
+
+
+def log_escalation(cards: "Cards", number: int, what: str) -> None:
+    """Writes the escalation into the card's Versions table, so its history shows it (20 Dec)."""
+    body = cards.issue(number).get("body") or ""
+    cards.set_body(number, with_history(body, what, datetime.date.today().isoformat()))
 
 
 def split_package(package: str) -> tuple[str, str]:
@@ -217,6 +429,43 @@ def package_of(body: str) -> str:
     return "\n".join(([head, ""] if head else []) + [text, ""])
 
 
+def is_work_item(body: str) -> bool:
+    """Whether the card is a work item of the template (PS2.10): `template: work-item` in its front
+    matter. Its worker is the work agent, and its body is the whole card."""
+    front = re.match(r"^---\s*\n([\s\S]*?)\n---", (body or "").replace("\r\n", "\n"))
+    return bool(front and re.search(r"^template:\s*work-item\s*$", front.group(1), re.M))
+
+
+def template_problems(kind: Kind, body: str | None, issue: dict, labels: list[str]) -> list[str]:
+    """What the new body of a work item lacks: its chapters, and what the cockpit's writer check
+    refuses, judged with the labels the card will have."""
+    if not body:
+        return ["the agent wrote no `card.md` into the out folder"]
+    heads = re.findall(r"^## (.+?)\s*$", body.replace("\r\n", "\n"), re.M)
+    out = [f"no chapter `## {name}`" for name in TEMPLATE_CHAPTERS[kind.name] if name not in heads]
+    if not shutil.which("node") or not WRITER_CHECK.exists():
+        return out
+    new = {"number": issue.get("number"), "title": issue.get("title", ""), "state": "open",
+           "labels": [{"name": name} for name in labels], "body": body}
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "issue.json")
+        path.write_text(json.dumps(new), encoding="utf-8")
+        done = subprocess.run(["node", str(WRITER_CHECK), str(path)], capture_output=True, text=True,
+                              check=False)
+    if done.returncode == 2:
+        out.append("the writer check could not read the body: " + done.stderr.strip()[:200])
+    return out + check_lines(done.stdout, issue)
+
+
+def check_lines(stdout: str, issue: dict) -> list[str]:
+    """The problems of check.cjs's output, without the "#N <title>: " each line starts with; a title may
+    hold ": " itself."""
+    number = issue.get("number")
+    prefix = f"#{number if number is not None else '?'}" + (f" {issue['title']}" if issue.get("title") else "") + ": "
+    return [line[len(prefix):] if line.startswith(prefix) else line.split(": ", 1)[-1]
+            for line in stdout.splitlines() if line.strip()]
+
+
 def shape_problems(kind: Kind, package: str | None) -> list[str]:
     """What the package file lacks for the cockpit and the review it goes to; none when it fits."""
     if package is None:
@@ -250,11 +499,15 @@ def comments_text(comments: list[dict]) -> str:
 
 def prompt_for(kind: Kind, issue: dict, repo: str, package: str, branch: str, base: str,
                inputs: str, outputs: str, run_url: str) -> str:
+    if is_work_item(issue.get("body") or ""):
+        # RUN2: one line. Where the ticket lies on this runner and what to leave is in the definition.
+        return f"You are a worker as defined in `{WORK_AGENT}`. Do your work on ticket {repo}#{issue['number']}.\n"
     phase = {
         "design": (
             "- Phase: design. Do step 1 of the brief only: write the design input, "
             f"`ch7/i2/packages/{package}.md`, commit it, and stop. Stop there also when your "
-            "\"For the person\" list is empty: this run never builds."),
+            "\"For the person\" list is empty: this run never builds. The runner keeps a finished design "
+            "input in the issue's body and pushes no branch, so name no branch in your report."),
         "build": (
             "- Phase: build. The design input in the card is blessed. Do steps 2 to 5 of the brief: red "
             "first, build, design output, merge the base branch and test again. Where the bless in the "
@@ -282,7 +535,12 @@ Changes to the brief for this run:
 - The report of the brief's section "Report" goes into the file `{outputs}/report.md`: Markdown,
   bottom line first, at most 300 words. It is posted on the issue as it is.
 - Write one sentence into `{outputs}/what-changed.txt`: what this run changed, for the versions list.
+- The two files' folder is the runner's own, inside your checkout. Git leaves it out; do not commit it.
 - Do not write a `## Versions` table or a `Branch:` line into the package file. The runner adds both.
+- In the package file's front matter, write `with-person: yes` where the next phase needs the person
+  while it runs (UI work, or much still open), else `with-person: no`. Say yes sparingly: most phases
+  need no person. The runner also says yes where a line of your chapter is red, or more than a third
+  of its lines are not green.
 - No session gives you attribution lines. End each commit message with the line
   `SE-Runner: {run_url}`.
 - Where you cannot finish: commit what stands, start the report with "Not done:" and say why.
@@ -291,11 +549,21 @@ Changes to the brief for this run:
 
 
 # ---------- GitHub ----------
+def passing_error(stderr: str) -> bool:
+    """Whether `gh api` failed on an error of GitHub's that passes by itself (HTTP 502, 503, 504)."""
+    return re.search(r"HTTP 50[234]\b", stderr or "") is not None
+
+
 def gh_api(method: str, path: str, body: dict | None = None) -> object:
-    """The real door: `gh api`, signed by `GH_TOKEN`."""
+    """The real door: `gh api`, signed by `GH_TOKEN`. GitHub's passing errors (HTTP 502, 503, 504) are
+    tried again, three times in all."""
     argv = ["gh", "api", "-X", method, path] + (["--input", "-"] if body is not None else [])
-    done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
-                          capture_output=True, text=True, check=False)
+    for attempt in range(3):
+        done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
+                              capture_output=True, text=True, check=False)
+        if not (done.returncode and passing_error(done.stderr)) or attempt == 2:
+            break
+        time.sleep(5 * (attempt + 1))
     if done.returncode:
         raise RuntimeError(f"gh api {method} {path}: {done.stderr.strip() or done.stdout.strip()}")
     return json.loads(done.stdout) if done.stdout.strip() else None
@@ -363,36 +631,179 @@ class Pick:
     kind: Kind
     issue: dict
     comments: list[dict]
+    rework: bool = False  # the person sent the card back: the worker reworks the lines sent back
 
     @property
     def package(self) -> str:
         return card_id(self.issue)
 
 
+def release_dead(cards: Cards, issue: dict, why: str) -> None:
+    """A card whose job died goes back to the queue of its phase, as if the work had not begun. Its
+    branch may hold partial work. The second time a job dies on the same card, it gets `se:with-person`:
+    the card may be what kills the job."""
+    labels = labels_of(issue)
+    kind = next((k for k in KINDS.values() if k.working in labels), None)
+    comments = cards.comments(issue["number"]) if issue.get("comments") else []
+    again = any(trusted(c) and (c.get("body") or "").startswith(RELEASED) and DEAD in (c.get("body") or "")
+                for c in comments)
+    cards.relabel(issue["number"], [kind.before if kind else None, WITH_PERSON if again else None],
+                  [kind.working if kind else None, RUNNER, SUSPECT])
+    tail = (f"It is the second time; the card gets `{WITH_PERSON}`, and a session or the person takes it."
+            if again else "The card is back in its queue, and a later run takes it.")
+    if again:
+        log_escalation(cards, issue["number"], f"To a session or the person: a job died on it twice ({why}).")
+    cards.comment(issue["number"], f"{RELEASED}: {DEAD}: {why}. Its branch may hold partial work. {tail}")
+
+
 def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[[str], None]) -> None:
-    """Runs of the workflow never overlap, so a card that still has `se:runner` belongs to a run that
-    died. It gets its state back and a stop comment, loses its mark, and is left to a session."""
+    """Runs of the workflow never overlap, so a card that still has `se:runner` when a run starts belongs
+    to a run that died."""
     for issue in issues:
-        labels = labels_of(issue)
-        if RUNNER not in labels:
+        if RUNNER not in labels_of(issue):
             continue
-        kind = next((k for k in KINDS.values() if k.working in labels), None)
         say(f"#{issue['number']} still has `{RUNNER}` from a run that ended without a report"
             + ("; a real run would release it" if dry else "; released"))
-        if dry:
+        if not dry:
+            release_dead(cards, issue, "the run that claimed it ended without a report")
+
+
+def watch(args: argparse.Namespace, api: Api = gh_api) -> int:
+    """The watchdog of the routine run (20 Dec): a card still suspect from the last routine run is
+    released; every other card the runner holds is marked suspect, for its job to clear."""
+    cards = Cards(api, args.repo)
+    lines = []
+    for issue in cards.open_packages():
+        labels, number = labels_of(issue), issue["number"]
+        if RUNNER in labels and SUSPECT in labels:
+            lines.append(f"#{number}: still suspect since the last routine run; released")
+            if not args.dry_run:
+                release_dead(cards, issue, "no job cleared its mark `se:suspect` since the last routine run")
+        elif RUNNER in labels:
+            lines.append(f"#{number}: claimed; marked `{SUSPECT}` for its job to clear")
+            if not args.dry_run:
+                cards.relabel(number, [SUSPECT], [])
+        elif SUSPECT in labels:
+            lines.append(f"#{number}: no claim; the mark goes")
+            if not args.dry_run:
+                cards.relabel(number, [], [SUSPECT])
+    summary("\n".join([f"**Card runner watchdog{' (dry run)' if args.dry_run else ''}:** "
+                       f"{len(lines) or 'no'} claimed card{'' if len(lines) == 1 else 's'}.",
+                       *[f"- {x}" for x in lines]]))
+    return 0
+
+
+def token_api(token: str) -> Api:
+    """A door to GitHub's REST API with a token held in memory only: the heartbeat runs beside the agent,
+    which must find no token in any process's environment."""
+    import urllib.request
+
+    def api(method: str, path: str, body: dict | None = None) -> object:
+        request = urllib.request.Request(
+            f"https://api.github.com/{path}", method=method,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                     "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            text = answer.read().decode()
+        return json.loads(text) if text.strip() else None
+    return api
+
+
+def beat(cards: Cards, number: int, log: Path, run_url: str, comment: dict) -> bool:
+    """One heartbeat: clears the card's mark `se:suspect` and writes the agent's last steps into the
+    run's one heartbeat comment. False once the card is no longer held: the hand-in is done."""
+    labels = labels_of(cards.issue(number))
+    if RUNNER not in labels:
+        return False
+    if SUSPECT in labels:
+        cards.relabel(number, [], [SUSPECT])
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.exists() else []
+    body = (f"{HEARTBEAT}: {run_url}, at {datetime.datetime.now(datetime.timezone.utc):%H:%M} UTC. The agent's "
+            "last steps, newest last:\n\n```\n" + ("\n".join(x[:200] for x in lines) or "none yet")
+            .replace("`", "'") + "\n```")
+    if comment.get("id"):
+        cards.api("PATCH", f"repos/{cards.repo}/issues/comments/{comment['id']}", {"body": body})
+    else:
+        made = cards.api("POST", f"repos/{cards.repo}/issues/{number}/comments", {"body": body})
+        comment["id"] = (made or {}).get("id")
+    return True
+
+
+def heartbeat(args: argparse.Namespace, api: Api | None = None) -> int:
+    """Beats every `--every` seconds while the card is held. The token comes on standard input."""
+    cards = Cards(api or token_api(sys.stdin.readline().strip()), args.repo)
+    comment: dict = {}
+    while True:
+        try:
+            if not beat(cards, args.issue, Path(args.log), args.run_url, comment):
+                return 0
+        except Exception as error:  # a passing error of GitHub: the next beat tries again
+            print(f"heartbeat: {error}", file=sys.stderr, flush=True)
+        if args.every <= 0:
+            return 0
+        time.sleep(args.every)
+
+
+def chain_on(runs: list[dict], failed: bool) -> tuple[bool, str]:
+    """Whether the run starts the next one, and why: a run that handed in, stopped or died does, unless
+    it and the runs before it failed FAILED_IN_A_ROW times in a row."""
+    done = [r for r in runs if r.get("status") == "completed"][:FAILED_IN_A_ROW - 1]
+    if failed and len(done) == FAILED_IN_A_ROW - 1 and all(r.get("conclusion") == "failure" for r in done):
+        return False, f"{FAILED_IN_A_ROW} runs failed in a row; the hourly run starts the chain again"
+    return True, "the next card starts now"
+
+
+def next_run(args: argparse.Namespace, api: Api = gh_api) -> int:
+    runs = (api("GET", f"repos/{args.repo}/actions/workflows/card-runner.yml/runs?per_page=10", None) or {})
+    others = [r for r in runs.get("workflow_runs", []) if str(r.get("id")) != str(args.run_id)]
+    go, why = chain_on(others, args.failed == "true")
+    if go:
+        api("POST", f"repos/{args.repo}/actions/workflows/card-runner.yml/dispatches",
+            {"ref": args.ref, "inputs": {"dry_run": "false"}})
+    summary(f"**Card runner chain:** {'next run started' if go else 'stopped'}: {why}.")
+    return 0
+
+
+def sent_backs(comments: list[dict], tab: str | None) -> int:
+    """How often the person sent the card back in one phase: `input` (the design) or `output`."""
+    count = 0
+    for comment in comments:
+        machine = re.match(r"^<!-- se:answer (\{.*?\}) -->", (comment.get("body") or "").replace("\r\n", "\n"))
+        if not machine or not trusted(comment):
             continue
-        cards.relabel(issue["number"], [kind.before if kind else None],
-                      [kind.working if kind else None, RUNNER, RESERVED])
-        cards.comment(issue["number"], f"{STOPPED}: the run that claimed this card ended without a "
-                      "report. The card has its earlier state again. Its branch may hold partial work. "
-                      "The runner does not take it again; a session does.")
+        try:
+            answer = json.loads(machine.group(1))
+        except ValueError:
+            continue
+        count += answer.get("act") == "send-back" and answer.get("tab") == tab
+    return count
+
+
+def rework_of(kind: Kind, comments: list[dict]) -> tuple[Kind, bool]:
+    """The phase of a card whose newest answer sends it back, read from that answer: the design input
+    (`input`) goes back to the design, the design output to the build. Any other card: as it is."""
+    answer = answer_of(comments)
+    if not answer or answer.get("act") != "send-back":
+        return kind, False
+    return (KINDS["build"] if answer.get("tab") == "output" else KINDS["design"]), True
+
+
+def escalate(cards: Cards, number: int, times: int) -> None:
+    """A card sent back SENT_BACK_LIMIT times in a phase goes to a session or the integrator."""
+    cards.relabel(number, [WITH_PERSON], [])
+    log_escalation(cards, number, f"To a session or the person: sent back {times} times in this phase.")
+    cards.comment(number, f"{ESCALATED}: the person sent this card back {times} times in this phase. "
+                  "A worker of the API box does not take it again; a cloud session or the integrator does, "
+                  f"and the person where none runs. Label `{WITH_PERSON}`.")
 
 
 def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
-         takes: str = "marked") -> Pick:
-    """The card this run takes, or NoRun with the reason. A card named by hand needs no mark, and
-    an earlier stop does not keep it back."""
-    ready = candidates(issues, "all" if wanted is not None else takes)
+         box: str = "api", escalated: list[tuple[int, int]] | None = None) -> Pick:
+    """The card this box takes, or NoRun with the reason. A card named by hand may have
+    `se:with-person`, and an earlier stop does not keep it back. A card sent back too often in a phase
+    is left to a session and listed in `escalated`, for the caller to tag."""
+    ready = candidates(issues, "cloud", by_hand=True) if wanted is not None else candidates(issues, box)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
         if not ready:
@@ -401,18 +812,26 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
     for kind, issue in ready:
         number = issue["number"]
         comments = cards.comments(number) if issue.get("comments") else []
+        kind, rework = rework_of(kind, comments)
+        times = sent_backs(comments, "output" if kind.name == "build" else "input") if rework else 0
         if not SAFE_ID.match(card_id(issue)):
             say(f"#{number} skipped: its id `{card_id(issue)}` is no safe branch name")
         elif stopped(comments) and wanted is None:
             say(f"#{number} skipped: a run stopped on it before")
-        elif kind.name == "build" and not blessed_as_it_stands(issue, answer_of(comments)):
+        elif times >= SENT_BACK_LIMIT and box == "api" and wanted is None:
+            say(f"#{number} skipped: sent back {times} times in its {kind.name}; a session or the integrator takes it")
+            if escalated is not None and not with_person(issue):
+                escalated.append((number, times))
+        elif kind.name == "build" and not rework and not blessed_as_it_stands(issue, answer_of(comments)):
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
-            return Pick(kind, issue, comments)
-    if takes == "all" or wanted is not None:
-        raise NoRun(f"no startable card among {len(issues)} open packages")
-    raise NoRun(f"no startable card with the mark `{RESERVED}` among {len(issues)} open packages"
-                f" ({len(candidates(issues, 'all'))} startable without it)")
+            return Pick(kind, issue, comments, rework)
+    kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
+    old = waiting_for_the_sweep(issues)
+    why = [f"{kept} kept for a session by `{WITH_PERSON}`"] if kept else []
+    why += [f"{old} not yet in the template, waiting for the sweep"] if old else []
+    raise NoRun(f"no startable card among {len(issues)} open packages"
+                + (f" ({'; '.join(why)})" if why and wanted is None else ""))
 
 
 def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> str:
@@ -420,6 +839,17 @@ def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> 
     if done.returncode:
         raise RuntimeError(f"git {' '.join(words[:3])}: {done.stderr.strip() or done.stdout.strip()}")
     return done.stdout.strip()
+
+
+def keep_out_of_commits(tree: str, work: str) -> None:
+    """The work folder is inside the checkout, because SE's guard lets the agent write only there.
+    Git is told to leave it out, so no commit of the agent holds it."""
+    inside = os.path.relpath(os.path.abspath(work), os.path.abspath(tree))
+    if not inside.startswith(".."):
+        exclude = Path(tree, git("rev-parse", "--git-path", "info/exclude", cwd=tree))
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write(f"/{inside}/\n")
 
 
 def prepare_tree(tree: str, branch: str, design: tuple[str, str] | None = None) -> str:
@@ -430,8 +860,15 @@ def prepare_tree(tree: str, branch: str, design: tuple[str, str] | None = None) 
     git("config", "user.name", BOT, cwd=tree)
     git("config", "user.email", BOT_EMAIL, cwd=tree)
     if git("ls-remote", "--heads", "origin", branch, cwd=tree):
+        base = git("rev-parse", "HEAD", cwd=tree)
         git("fetch", "-q", "origin", branch, cwd=tree)
         git("checkout", "-q", "-B", branch, "FETCH_HEAD", cwd=tree)
+        # An older branch gets the base first (20 Dec): its tools, the writer check among them, must be
+        # the base's. A conflict is the agent's to resolve: the merge stays open in the checkout.
+        try:
+            git("merge", "-q", "--no-edit", "-m", f"Merge the base into {branch}", base, cwd=tree)
+        except RuntimeError:
+            pass
     else:
         git("checkout", "-q", "-B", branch, cwd=tree)
         if design:
@@ -497,10 +934,20 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     cards = Cards(api, args.repo)
     issues = cards.open_packages()
     notes: list[str] = []
+    escalated: list[tuple[int, int]] = []
+    if args.peek:
+        # Claim at the last moment (20 Dec): the run sets itself up only where a card waits, and claims
+        # it once all is set up.
+        try:
+            found = pick(cards, issues, args.issue, notes.append, "api")
+            outputs(peek=found.issue["number"])
+        except NoRun:
+            pass
+        return 0
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
         try:
-            chosen = pick(cards, issues, args.issue, notes.append, args.takes)
+            chosen = pick(cards, issues, args.issue, notes.append, "api", escalated)
         except NoRun as none:
             if not args.dry_run:
                 raise
@@ -515,21 +962,34 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     except NoRun as none:
         summary("\n".join(["**Card runner: no card taken.** " + str(none), *[f"- {n}" for n in notes]]))
         return 0
+    finally:
+        if not args.dry_run:
+            for number, times in escalated:
+                escalate(cards, number, times)
     number, kind = chosen.issue["number"], chosen.kind
-    cards.relabel(number, [kind.working, RUNNER], [kind.before])
+    cards.relabel(number, [kind.working, RUNNER], [kind.before, SENT_BACK])
     cards.comment(number, f"{CLAIMED} ({kind.name}): {args.run_url}\n\nA GitHub Actions job works this "
                   "card on API credits, with no session. Do not start a worker for it. The job reports "
                   f"here when it ends, and then removes the label `{RUNNER}`.")
     try:
         if states_of(cards.issue(number)) != [kind.working]:
             raise RuntimeError("another claim changed the card's state at the same time")
+        template = is_work_item(chosen.issue.get("body") or "")
         design = (package_path(chosen.package), package_of(chosen.issue.get("body") or ""))
-        start = prepare_tree(args.tree, branch, design if kind.name == "build" else None)
+        base_commit = git("rev-parse", "HEAD", cwd=args.tree)
+        start = prepare_tree(args.tree, branch, design if kind.name == "build" and not template else None)
         inputs, outs = Path(args.work, "in"), Path(args.work, "out")
+        keep_out_of_commits(args.tree, args.work)
         inputs.mkdir(parents=True, exist_ok=True)
         outs.mkdir(parents=True, exist_ok=True)
         (inputs / "card.md").write_text(chosen.issue.get("body") or "", encoding="utf-8")
         (inputs / "comments.md").write_text(comments_text(chosen.comments), encoding="utf-8")
+        labels = sorted((set(labels_of(chosen.issue)) - {kind.before, SENT_BACK}) | {kind.working, RUNNER})
+        (inputs / "ticket.json").write_text(json.dumps({
+            "repo": args.repo, "number": number, "title": chosen.issue.get("title", ""), "labels": labels,
+            "phase": kind.name, "rework": chosen.rework, "branch": branch, "base": args.base,
+            "base_commit": base_commit,
+            "run_url": args.run_url}, indent=1), encoding="utf-8")
         (inputs / "prompt.md").write_text(prompt_for(
             kind, chosen.issue, args.repo, chosen.package, branch, args.base, str(inputs), str(outs),
             args.run_url), encoding="utf-8")
@@ -539,18 +999,26 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
                       "A later run or a session takes the card.")
         summary(f"**Card runner: {link(args.repo, number)} released before the work.** {error}")
         return 1
-    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start)
+    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start, base_commit=base_commit,
+            model=model_of(chosen.issue, kind, args.model))
     summary("\n".join([f"**Card runner: claimed {line}.**", *[f"- {n}" for n in notes]]))
     return 0
 
 
 # ---------- work ----------
 async def run_agent(prompt: str, tree: str, model: str, effort: str | None, budget: float,
-                    settings: list[str]) -> dict:
+                    settings: list[str], progress: str | None = None) -> dict:
     """Runs the agent to its end and answers what the hand-in needs: the result's numbers and the
     plugins the session loaded."""
     from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ResultMessage, SystemMessage,
-                                  TextBlock, query)
+                                  TextBlock, ToolUseBlock, query)
+
+    log = Path(progress) if progress else None
+
+    def note(text: str) -> None:
+        if log:
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(f"{datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} {' '.join(text.split())[:300]}\n")
 
     options = ClaudeAgentOptions(
         cwd=tree, model=model, effort=effort, max_budget_usd=budget,
@@ -566,6 +1034,10 @@ async def run_agent(prompt: str, tree: str, model: str, effort: str | None, budg
             for block in message.content:
                 if isinstance(block, TextBlock) and block.text.strip():
                     print(block.text.strip()[:2000], flush=True)
+                    note(block.text)
+                elif isinstance(block, ToolUseBlock):
+                    shown = block.input.get("command") or block.input.get("file_path") or block.input.get("pattern") or ""
+                    note(f"{block.name}: {shown}")
         elif isinstance(message, ResultMessage):
             report.update(
                 ended=True, is_error=message.is_error, subtype=message.subtype,
@@ -580,7 +1052,7 @@ def work(args: argparse.Namespace) -> int:
     settings = ["user", "project"] if args.settings == "on" else []
     try:
         report = asyncio.run(run_agent(prompt, args.tree, args.model, args.effort or None,
-                                       args.budget, settings))
+                                       args.budget, settings, str(Path(args.work, "out", "progress.log"))))
     except Exception as error:  # the hand-in reports it on the issue; the step still fails
         report = {"ended": False, "crash": f"{type(error).__name__}: {error}"[:2000]}
     Path(args.work, "out", "result.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
@@ -609,6 +1081,9 @@ def verdict(kind: Kind, result: dict | None, problems: list[str], budget: float)
         return "released", f"the API refused the key ({result['api_error_status']})"
     if "token exchange failed" in said or "authentication_error" in said:
         return "released", "the API refused the sign-in"
+    if "not logged in" in said:
+        # 20 Dec: the job lost the sign-in on its way to the agent; nothing the card or its model caused.
+        return "released", "the agent found no sign-in to the API"
     if result.get("subtype") == "error_max_budget_usd":
         return "stopped", f"the run's budget of ${budget:.2f} was used up before the work was done"
     if result.get("crash") or result.get("is_error") or not result.get("ended"):
@@ -656,43 +1131,101 @@ def pull_request_of(cards: Cards, issue: dict, args: argparse.Namespace) -> str:
 def cost_line(result: dict | None, model: str) -> str:
     if not result or result.get("cost_usd") is None:
         return "Cost: not reported."
+    plugins = result.get("plugins")
+    se = "" if plugins is None else (" SE's plugin was loaded." if any(
+        str(name).split("@")[0] == "se" for name in plugins) else " SE's plugin was not loaded.")
     return (f"Cost: ${result['cost_usd']:.2f} of API credits, {result.get('turns', '?')} turns, "
-            f"{result.get('minutes', '?')} min, model `{result.get('model') or model}`.")
+            f"{result.get('minutes', '?')} min, model `{result.get('model') or model}`.{se}")
+
+
+def take(args: argparse.Namespace, api: Api = gh_api) -> int:
+    """A cloud session takes its card by the same rule as the runner, for its own box. The claim is the
+    state label and a comment; the session works the card and hands it in itself."""
+    cards = Cards(api, args.repo)
+    issues = cards.open_packages()
+    notes: list[str] = []
+    try:
+        chosen = pick(cards, issues, args.issue, notes.append, args.box)
+    except NoRun as none:
+        print("\n".join([f"No card taken: {none}", *[f"- {n}" for n in notes]]))
+        return 0
+    number, kind = chosen.issue["number"], chosen.kind
+    found = {"issue": number, "kind": kind.name, "package": chosen.package, "title": chosen.issue.get("title", "")}
+    if args.dry_run:
+        print(json.dumps({**found, "dry_run": True}))
+        return 0
+    cards.relabel(number, [kind.working], [kind.before, SENT_BACK])
+    if states_of(cards.issue(number)) != [kind.working]:
+        cards.relabel(number, [kind.before], [kind.working])
+        print(f"#{number} was claimed by another box at the same time; nothing is taken. Run take again.")
+        return 1
+    cards.comment(number, f"{SESSION_CLAIMED} ({kind.name}): {args.session or 'a cloud session'}\n\nThe "
+                  f"runner leaves this card alone while it has the label `{kind.working}`.")
+    print(json.dumps(found))
+    return 0
+
+
+def holds_base(tree: str, base_commit: str) -> bool:
+    """Whether the branch holds the base commit the run started from (20 Dec: every agent gets up to
+    date first). Without a base commit there is nothing to check."""
+    if not base_commit:
+        return True
+    try:
+        git("merge-base", "--is-ancestor", base_commit, "HEAD", cwd=tree)
+        return True
+    except RuntimeError:
+        return False
 
 
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:
     cards, kind, number = Cards(api, args.repo), KINDS[args.kind], args.issue
+    cards.relabel(number, [], [SUSPECT])  # the job lives: its own hand-in renews the claim
     out = Path(args.work, "out")
     try:
         result = json.loads((out / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         result = None
     committed = git("rev-parse", "HEAD", cwd=args.tree) != args.start
-    try:
-        package = git("show", f"HEAD:{package_path(args.package)}", cwd=args.tree)
-    except RuntimeError:
-        package = None
-    problems = shape_problems(kind, package)
-    if not committed:
-        problems.insert(0, "the agent committed nothing")
-    how, why = verdict(kind, result, problems, args.budget)
     issue = cards.issue(number)
     old_body = issue.get("body") or ""
+    template = is_work_item(old_body)
+    event = TEMPLATE_EVENTS[kind.name] if template else kind.event
+    if template:
+        # A work item: the agent's new body is the whole card; the writer check judges it.
+        package = read_text(out / "card.md", 4 * BODY_LIMIT) or None
+        after = sorted((set(labels_of(issue)) - {kind.working, RUNNER}) | {kind.after})
+        problems = template_problems(kind, package, issue, after)
+        if kind.name == "build" and not committed:
+            problems.insert(0, "the agent committed nothing")
+    else:
+        try:
+            package = git("show", f"HEAD:{package_path(args.package)}", cwd=args.tree)
+        except RuntimeError:
+            package = None
+        problems = shape_problems(kind, package)
+        if not committed:
+            problems.insert(0, "the agent committed nothing")
+    if kind.name == "build" and committed and not holds_base(args.tree, args.base_commit):
+        problems.insert(0, f"the branch does not hold the base it started from ({args.base_commit[:7]}): "
+                           "get up to date first, then build")
+    how, why = verdict(kind, result, problems, args.budget)
     what = read_text(out / "what-changed.txt", 300)
     # A finished design input leaves no branch: the issue's body carries it to the build. Only a
     # file that does not fit into the body needs the branch.
     body = None
     if how == "done" and kind.name == "design":
-        body = compose_body(package, old_body, kind.event, what, None, "", args.date)
+        body = compose_body(package, old_body, event, what, None, "", args.date)
         body = body if len(body) <= BODY_LIMIT else None
-    pushed = ""
+    pushed, refused_push = "", False
     if committed and body is None:
         try:
             pushed = push(args.tree, str(Path(args.work, "clean")), args.branch, args.repo,
                           os.environ.get("GH_TOKEN", ""), remote)
         except RuntimeError as error:
             how, why = "stopped", f"{why + '; ' if how != 'done' else ''}the push failed: {error}"
-    report = read_text(out / "report.md", 6000) or "The agent left no report."
+            refused_push = True
+    report = (read_text(out / "report.md", 6000) or str((result or {}).get("result") or "").strip()[:6000]
+              or "The agent left no report.")
     request = ""
     if how == "done" and pushed and kind.name == "build":
         request = pull_request_of(cards, issue, args)
@@ -702,22 +1235,39 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     tail = f"{where}{cost_line(result, args.model)} Run: {args.run_url}"
     card = link(args.repo, number)
     if how == "done":
-        cards.set_body(number, body or compose_body(package, old_body, kind.event, what, args.branch,
+        cards.set_body(number, body or compose_body(package, old_body, event, what, args.branch,
                                                     pushed, args.date))
-        cards.relabel(number, [kind.after], [kind.working, RUNNER])
-        cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}\n\n{tail}")
-        summary(f"**Card runner: {card} handed in ({kind.event.lower()}).** {tail}")
+        person, because = needs_person(package or "")
+        cards.relabel(number, [kind.after, WITH_PERSON if person else None],
+                      [kind.working, RUNNER, None if person else WITH_PERSON])
+        tag = f"\n\nThe next phase needs the person ({because}): `{WITH_PERSON}`." if person else ""
+        cards.comment(number, f"{HANDED_IN} ({event.lower()}).\n\n{report}{tag}\n\n{tail}")
+        summary(f"**Card runner: {card} handed in ({event.lower()}).** {tail}")
+        outputs(chain="true")
         return 0
-    marked = reserved(cards.issue(number))
-    cards.relabel(number, [kind.before], [kind.working, RUNNER, RESERVED if how == "stopped" else None])
+    # A refused push is no fault of the model: a higher tier would be refused the same (20 Dec).
+    higher = [t for t in TIERS if list(TIERS).index(t) > list(TIERS.values()).index(args.model)] \
+        if template and args.model in TIERS.values() and not refused_push else []
+    if how == "stopped" and higher:
+        # A stop below the top tier: the next run takes the card one tier up, with no person yet.
+        cards.relabel(number, [kind.before, tier_label(higher[0])],
+                      [kind.working, RUNNER, *[tier_label(t) for t in TIERS if t != higher[0]]])
+        log_escalation(cards, number, f"To {higher[0]} from `{args.model}`: {why}.")
+        cards.comment(number, f"{ESCALATED}: {why}. The run used `{args.model}`; the next run takes the card "
+                      f"on `{TIERS[higher[0]]}` (label `{tier_label(higher[0])}`).\n\n{report}\n\n{tail}")
+        summary(f"**Card runner: {card} escalated to {higher[0]}.** {why}. {tail}")
+        outputs(chain="true")
+        return 1
+    cards.relabel(number, [kind.before, WITH_PERSON if how == "stopped" else None], [kind.working, RUNNER])
+    if how == "stopped":
+        log_escalation(cards, number, f"To a session or the person: {why}.")
     if how == "released":
-        later = "a later run takes it" if marked else "a later run or a session takes it"
-        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and {later}."
-                      f"\n\n{tail}")
+        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and a later "
+                      f"run or a session takes it.\n\n{tail}")
     else:
-        unmarked = f" The mark `{RESERVED}` is removed." if marked else ""
-        cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again. The runner "
-                      f"does not take it again; a session does.{unmarked}\n\n{report}\n\n{tail}")
+        cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again and the label "
+                      f"`{WITH_PERSON}`. The runner does not take it again; a session does.\n\n{report}\n\n{tail}")
+        outputs(chain="true")
     summary(f"**Card runner: {card} {how}.** {why}. {tail}")
     return 0 if how == "released" else 1
 
@@ -741,10 +1291,18 @@ def make_parser() -> argparse.ArgumentParser:
 
     taken = step("claim", "pick one startable card, claim it on its issue, prepare the checkout")
     taken.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
-    taken.add_argument("--issue", type=int, help="take this card only; it needs no mark")
-    taken.add_argument("--takes", choices=["marked", "all"], default=env("SE_RUNNER_TAKES") or "marked",
-                       help=f"marked: only cards with the label {RESERVED}; all: every startable card")
+    taken.add_argument("--issue", type=int, help=f"take this card only, even with {WITH_PERSON}")
     taken.add_argument("--dry-run", action="store_true", help="say what a run would claim; write nothing")
+    taken.add_argument("--peek", action="store_true", help="only name the card a run would take: output `peek`")
+    took = steps.add_parser("take", help="a cloud session takes its card: the same choice, claimed for a session",
+                            description="Picks the first card a box may take and claims it for a cloud "
+                            "session: the state label and a comment, no checkout. Prints the issue "
+                            "number, the phase and the card's id.")
+    took.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""), help="owner/name of the cards")
+    took.add_argument("--box", choices=BOXES, default="cloud", help="the box that takes the card")
+    took.add_argument("--issue", type=int, help="take this card only")
+    took.add_argument("--session", default="", help="the address of the session, for the comment")
+    took.add_argument("--dry-run", action="store_true", help="say which card it would take; write nothing")
     worked = step("work", "run the agent on the claimed card; needs the API sign-in, no GitHub token")
     worked.add_argument("--effort", default=env("SE_RUNNER_EFFORT") or "")
     worked.add_argument("--settings", choices=["on", "off"], default="on",
@@ -756,13 +1314,30 @@ def make_parser() -> argparse.ArgumentParser:
     handed.add_argument("--branch", required=True)
     handed.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
     handed.add_argument("--start", required=True, help="the checkout's commit before the agent ran")
+    handed.add_argument("--base-commit", default="", help="the base's commit when the run started; the branch must hold it")
     handed.add_argument("--date", default=datetime.date.today().isoformat())
+    watched = steps.add_parser("watch", help="the routine run's watchdog: release cards still suspect, mark the rest")
+    watched.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    watched.add_argument("--dry-run", action="store_true")
+    beating = steps.add_parser("heartbeat", help="beside the agent: clear the card's mark while the job lives; "
+                               "the token on standard input")
+    beating.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    beating.add_argument("--issue", type=int, required=True)
+    beating.add_argument("--log", required=True, help="the agent's progress log")
+    beating.add_argument("--run-url", default="")
+    beating.add_argument("--every", type=int, default=300, help="seconds between beats")
+    chained = steps.add_parser("next", help="start the next run, unless runs keep failing")
+    chained.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    chained.add_argument("--run-id", required=True)
+    chained.add_argument("--ref", default="main")
+    chained.add_argument("--failed", choices=["true", "false"], default="false")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
-    return {"claim": claim, "work": work, "hand-in": hand_in}[args.step](args)
+    return {"claim": claim, "take": take, "work": work, "hand-in": hand_in, "watch": watch,
+            "heartbeat": heartbeat, "next": next_run}[args.step](args)
 
 
 if __name__ == "__main__":
