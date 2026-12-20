@@ -51,6 +51,10 @@ class Sweep(unittest.TestCase):
         self.assertTrue(r.problems)
         self.assertIn("NOT DONE", sweep.report([r], False))
 
+    def test_an_old_answer_record_is_not_the_bodys_problem(self):
+        card = issue(labels=("se:package", "se:input-blessed"))
+        self.assertEqual(sweep.check(TREE, card, EXAMPLE, [{"body": "Blessed by the person", "user": {"login": "a"}}]), [])
+
     def test_old_cards_only_once_and_not_while_a_run_works_them(self):
         cards = [issue(1), issue(2, body=EXAMPLE), issue(3, labels=("se:package", "se:runner")),
                  issue(4, labels=("work",)), dict(issue(5), pull_request={})]
