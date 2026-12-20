@@ -11,10 +11,9 @@
    "F6.v"
   ],
   "claims": [
-   "S3.r1: on a clone (commits and the committed handover only, no .se/), a new session start adds no text: the band shows the state (AB5.5)",
-   "S3.r1: se next names the handover when it is newer than the last checkpoint (AB5.7, TestHandoverInNext)",
+   "S3.r1: on a clone (commits only, no .se/ and so no handover), a new session start adds no text: the band shows the state (AB5.5)",
    "F2.v: the band names SE on a clone",
-   "F6.v: on a clone (another machine), the state and the last handover are read from the repository: the band and se next"
+   "F6.v: on a clone (another machine), the state is read from the commits only: a handover stays on the machine that wrote it (Person's decision, 20 Dec, HND1)"
   ],
   "level": "system",
   "reqs": [
@@ -25,6 +24,69 @@
    "E2"
   ],
   "kind": "hook",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "sh": "git checkout -q -b work"
+   },
+   {
+    "file": {
+     "path": "ch6/goals.md",
+     "text": "# Goals\n"
+    }
+   },
+   {
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+   }
+  ],
+  "run": {
+   "hook": "SessionStart",
+   "event": {
+    "session_id": "c2",
+    "hook_event_name": "SessionStart",
+    "source": "startup"
+   }
+  },
+  "want": {
+   "exit": 0,
+   "stdout_not_contains": [
+    "ch5/flows.md",
+    "a systematic engineering agent"
+   ],
+   "unchanged": [
+    ".se"
+   ]
+  },
+  "status": "ready",
+  "note": "Moved from UC2.v1. AB5.7: the handover moved to se next (work T3); this case checks that a new start no longer repeats it.",
+  "wave": 2
+ },
+ {
+  "id": "S3.r1b",
+  "source": "S3.r1",
+  "text": "you: Open the project's repository, or clone it on another machine, and start a session with SE | SE: Boots, identifies itself, and reads the project's state from the repository",
+  "serves": [
+   "S3.r1",
+   "UC2.v1",
+   "C25.u1",
+   "F2.v",
+   "F6.v"
+  ],
+  "claims": [
+   "S3.r1: on a clone, se next names no handover: the state comes from the commits only, and a docs/handover.md an older SE committed is not read (Person's decision, 20 Dec, HND1)",
+   "F6.v: on a clone (another machine), the state is read from the commits only"
+  ],
+  "level": "system",
+  "reqs": [
+   "F2",
+   "F6"
+  ],
+  "needs": [
+   "E2"
+  ],
+  "kind": "cli",
   "setup": [
    {
     "se_project": {}
@@ -52,25 +114,20 @@
    }
   ],
   "run": {
-   "hook": "SessionStart",
-   "event": {
-    "session_id": "c2",
-    "hook_event_name": "SessionStart",
-    "source": "startup"
-   }
+   "cmd": "se next"
   },
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "ch5/flows.md",
-    "a systematic engineering agent"
+    "handover",
+    "ch5/flows.md"
    ],
    "unchanged": [
     ".se"
    ]
   },
   "status": "ready",
-  "note": "Moved from UC2.v1. AB5.7: the handover moved to se next (work T3); this case checks that a new start no longer repeats it.",
+  "note": "HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person's decision, 20 Dec, HND1). Before HND1 se next named a committed docs/handover.md newer than the last checkpoint (AB5.7).",
   "wave": 2
  },
  {
