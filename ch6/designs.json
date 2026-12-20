@@ -99,7 +99,7 @@
     "se.toml",
     ".se/sessions/",
     "docs/changes/",
-    "docs/handover.md",
+    ".se/handover.md",
     ".gitignore"
    ],
    "constraints": [
@@ -127,7 +127,8 @@
     "release in a chat with overrides -> the release ignores them and runs the checks again",
     "a project setting changed -> committed; listed at each session start",
     "an idea for an earlier chapter -> change request kept; the current step goes on; the next-step proposal offers to feed it forward",
-    "a compaction or a clear -> handover written and checkpointed (F5; CR-13)",
+    "a compaction or a clear -> handover written to the local `.se/handover.md`, never committed (F5; CR-13; HND1)",
+    "a commit or a push to dev that adds a handover file -> refused (HND1)",
     "`se new <name>` -> a repository with `se.toml`, `.gitignore` (C41) and a first checkpoint (F4)",
     "`se` cannot run in a hook -> the call passes with a critical notice; a push to dev or to release refuses until SE runs (C25)",
     "a stored file in a newer format -> refused with the remedy (C41)",
@@ -151,7 +152,7 @@
     "F4": "C02 creates the repository for a new problem",
     "F5": "checkpoint per step, handover before a compaction or a clear, push at every gate (C26)",
     "F18": "C02: the `SE-Version:` trailer on every checkpoint records the SE version in the project",
-    "F6": "C25 session start reads state and the last handover",
+    "F6": "C25 session start reads state from the commits and the last handover from the local `.se/handover.md`; a clone has no handover (HND1)",
     "F7": "C03 and C42: the state of each step; the next step is the earliest out-of-date one",
     "F10": "C25: SE's own machinery checked at each session start; a failure is se-008, said first",
     "F40": "C25: on an operating system the installed release was not tested on (C01, C44), the OS door's suite runs in the background (C19)",

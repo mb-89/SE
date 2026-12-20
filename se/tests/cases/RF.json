@@ -201,7 +201,7 @@
    "E2.b13"
   ],
   "claims": [
-   "F5: before a compaction, a handover is written and committed in the project's repository"
+   "F5: before a compaction, a handover is written to the local note .se/handover.md and never committed (Person's decision, 20 Dec, HND1)"
   ],
   "level": "system",
   "reqs": [
@@ -234,27 +234,15 @@
   "want": {
    "exit": 0,
    "files": {
-    "docs/handover.md": "format: handover/1"
-   },
-   "branch_log": {
-    "work": [
-     "SE-Version: "
-    ]
+    ".se/handover.md": "format: handover/1",
+    "docs/handover.md": null
    },
    "unchanged": [
-    "docs/handover.md",
-    "refs/heads/work",
-    "HEAD",
     ".se"
-   ],
-   "commit_files": {
-    "work": [
-     "docs/handover.md"
-    ]
-   }
+   ]
   },
   "status": "ready",
-  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; it is not recorded yet (open, chapter 9). Before a clear is S2.r5b.",
+  "note": "The pre-compact event (Claude Code PreCompact) is CR-13 part 2 #24; it is not recorded yet (open, chapter 9). Before a clear is S2.r5b. HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person's decision, 20 Dec, HND1).",
   "wave": 3
  },
  {
@@ -412,7 +400,7 @@
    "C25.u1"
   ],
   "claims": [
-   "F6: after a forced compaction, the session start reads the project's state and its last handover from the repository",
+   "F6: after a forced compaction, the session start reads the project's state from the repository and its last handover from the local note .se/handover.md (Person's decision, 20 Dec, HND1)",
    "F6: it reports what is done and where the work goes on"
   ],
   "level": "system",
@@ -453,12 +441,9 @@
    },
    {
     "file": {
-     "path": "docs/handover.md",
+     "path": ".se/handover.md",
      "text": "---\nformat: handover/1\n---\n\nOpen step: none.\nDone: a.\nNext: b; start from the notes in notes/plan.md.\n"
     }
-   },
-   {
-    "commit": "handover"
    },
    {
     "chat": "c1"
@@ -496,7 +481,7 @@
    "C25.u1"
   ],
   "claims": [
-   "F6: after a clear, the session start reads the project's state and its last handover from the repository",
+   "F6: after a clear, the session start reads the project's state from the repository and its last handover from the local note .se/handover.md (Person's decision, 20 Dec, HND1)",
    "F6: it reports what is done and where the work goes on"
   ],
   "level": "system",
@@ -537,12 +522,9 @@
    },
    {
     "file": {
-     "path": "docs/handover.md",
+     "path": ".se/handover.md",
      "text": "---\nformat: handover/1\n---\n\nOpen step: none.\nDone: a.\nNext: b; start from the notes in notes/plan.md.\n"
     }
-   },
-   {
-    "commit": "handover"
    },
    {
     "chat": "c1"

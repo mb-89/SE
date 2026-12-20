@@ -717,8 +717,8 @@
    "F5.v"
   ],
   "claims": [
-   "S2.r5: before a clear, a handover is written and committed in the repository",
-   "F5.v: a handover is written before a clear"
+   "S2.r5: before a clear, a handover is written to the local note .se/handover.md and never committed (Person's decision, 20 Dec, HND1)",
+   "F5.v: a handover is written before a clear, on this machine only"
   ],
   "level": "system",
   "reqs": [
@@ -750,26 +750,15 @@
   "want": {
    "exit": 0,
    "files": {
-    "docs/handover.md": "format: handover/1"
-   },
-   "branch_log": {
-    "work": [
-     "SE-Version: "
-    ]
+    ".se/handover.md": "format: handover/1",
+    "docs/handover.md": null
    },
    "unchanged": [
-    "docs/handover.md",
-    "refs/heads/work",
-    "HEAD",
     ".se"
-   ],
-   "commit_files": {
-    "work": [
-     "docs/handover.md"
-    ]
-   }
+   ]
   },
   "status": "ready",
-  "wave": 1
+  "wave": 1,
+  "note": "HND1: the handover is a local note in .se/ and never committed; on a clone there is none (Person's decision, 20 Dec, HND1)."
  }
 ]

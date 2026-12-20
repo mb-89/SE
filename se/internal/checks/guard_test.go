@@ -1048,3 +1048,39 @@ func TestGuardPushRelease(t *testing.T) {
 		}
 	}
 }
+
+// HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
+// HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
+// .se/, and a commit with no handover in it pass.
+func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	commit := func() cli.Answer {
+		return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
+	}
+	_ = tree.Seed("HANDOVER.md", []byte("changed\n"))
+	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n"))
+	_ = tree.Seed("notes/a.md", []byte("a\n"))
+	if a := commit(); a.Kind == cli.Refusal {
+		t.Fatalf("no handover added: %+v", a)
+	}
+	for _, p := range []string{"docs/handover.md", "handover.md", "notes/HANDOVER.md"} {
+		_ = tree.Seed(p, []byte("x\n"))
+		a := commit()
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover ("+p+")") {
+			t.Errorf("%s: %+v", p, a)
+		}
+		if a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {
+			t.Errorf("%s: git status refused: %+v", p, a)
+		}
+		_ = tree.Remove(p, "")
+	}
+}

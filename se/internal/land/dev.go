@@ -146,6 +146,12 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if err != nil {
 		return cli.Fail("cannot list the changed files ("+vcs.Line(err)+")", "se push dev again"), ""
 	}
+	if ps, err := checks.Handovers(x, id, base); err != nil {
+		return cli.Fail("cannot list the files of the merge ("+vcs.Line(err)+")", "se push dev again"), ""
+	} else if len(ps) > 0 { // HND1: no handover reaches the dev branch
+		cause, remedy := checks.HandoverRefusal(ps)
+		return cli.Refuse(cause, remedy+", commit, then se push dev"), ""
+	}
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)
 	var nw state.Newer
