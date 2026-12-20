@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+import card_batch as engine
 import card_sweep as sweep
 
 TREE = Path(__file__).resolve().parent.parent
@@ -19,6 +20,12 @@ def answer(body, person="no"):
     return f"<body>\n{body}</body>\n<with-person>{person}</with-person>\n<note>moved</note>"
 
 
+def sweep_one(card, ask, again=False):
+    """One card through the engine, with a fake door that answers by `ask`."""
+    door = engine.StandardDoor(ask=ask)
+    return sweep.sweep_cards([card], {card["number"]: []}, "sys", {"batch": door, "standard": door}, TREE, again)[0]
+
+
 @unittest.skipUnless(shutil.which("node"), "the writer check needs node")
 class Sweep(unittest.TestCase):
     def test_system_text_holds_the_template(self):
@@ -29,7 +36,7 @@ class Sweep(unittest.TestCase):
     def test_a_good_body_passes_in_one_try(self):
         calls = []
         ask = lambda system, messages: (calls.append(messages) or answer(EXAMPLE), 0.1)
-        r = sweep.sweep_one(issue(), [], "sys", ask, TREE)
+        r = sweep_one(issue(), ask)
         self.assertEqual(r.problems, [])
         self.assertEqual((r.tries, len(calls), r.with_person, r.note), (1, 1, False, "moved"))
         self.assertEqual(r.flags(), "api/trivial · api/-")
@@ -39,14 +46,14 @@ class Sweep(unittest.TestCase):
         answers = iter([answer(bad), answer(EXAMPLE, "yes")])
         seen = []
         ask = lambda system, messages: (seen.append(list(messages)) or next(answers), 0.2)
-        r = sweep.sweep_one(issue(), [], "sys", ask, TREE)
+        r = sweep_one(issue(), ask)
         self.assertEqual((r.problems, r.tries, r.with_person), ([], 2, True))
         self.assertIn("O2", seen[1][-1]["content"])
         self.assertAlmostEqual(r.cost, 0.4)
 
     def test_never_written_after_three_refusals(self):
         ask = lambda system, messages: (answer(OLD), 0.1)
-        r = sweep.sweep_one(issue(), [], "sys", ask, TREE)
+        r = sweep_one(issue(), ask)
         self.assertEqual(r.tries, 3)
         self.assertTrue(r.problems)
         self.assertIn("NOT DONE", sweep.report([r], False))
@@ -128,6 +135,30 @@ class Sweep(unittest.TestCase):
         calls.clear()
         sweep.write_again("o/r", card, sweep.Result(7, "XY1", "se:wait-input", body=EXAMPLE), "RUN", api=api)
         self.assertEqual(calls, [("PATCH", "repos/o/r/issues/7")])
+
+    def test_an_urgent_card_goes_on_the_standard_door_the_others_in_a_batch(self):
+        from test_card_batch import client, batch_door, succeeded
+        fake = client(lambda cid, params: succeeded(answer(EXAMPLE)))
+        asked = []
+        standard = engine.StandardDoor(ask=lambda system, messages: (asked.append(1) or answer(EXAMPLE), 0.5))
+        graph = {7: set(), 8: set(), **{n: {7} for n in range(20, 25)}}
+        cards = [issue(7), issue(8)]
+        results = sweep.sweep_cards(cards, {7: [], 8: []}, "sys", {"batch": batch_door(fake), "standard": standard},
+                                    TREE, graph=graph)
+        self.assertEqual([(r.number, r.urgent, r.problems) for r in results], [(7, True, []), (8, False, [])])
+        self.assertEqual(len(asked), 1)
+        self.assertEqual([x["custom_id"][:3] for x in fake.messages.batches.created[0]], ["c8-"])
+        text = sweep.report(results, False, "batch")
+        self.assertIn("at the batch price; 1 urgent card(s) at the full price", text)
+
+    def test_the_cost_line_names_the_door(self):
+        r = sweep.Result(7, "XY1", None, body=EXAMPLE, cost=0.41)
+        self.assertIn("Cost: $0.41 of API credits, at the full price.", sweep.report([r], False, "standard"))
+        self.assertIn("a session answered the list", sweep.report([r], False, "list"))
+
+    def test_resume_takes_the_cards_of_the_state(self):
+        state = {"batches": [{"door": "batch", "round": 1, "id": "b", "items": {"c7-1a2b3c4d": {}, "c12-00000000": {}}}]}
+        self.assertEqual(sweep.numbers_in(state), [7, 12])
 
     def test_cost(self):
         usage = SimpleNamespace(input_tokens=1000, output_tokens=1000, cache_creation_input_tokens=0, cache_read_input_tokens=10000)

@@ -117,9 +117,18 @@ still starts the next one; after three failed runs in a row the chain stops unti
 | `SE_RUNNER_EFFORT` | the model's own | The agent's effort |
 | `SE_RUNNER_BASE` | `main` | The integration branch |
 | `SE_RUNNER_SE` | on | `off`: the agent runs without SE's plugin |
+| `SE_BATCH_URGENT_DEPENDENTS` | 5 | The batch engine: a card with at least this many open cards behind it in the GitHub dependencies, also through other cards, is urgent and goes on the standard API at the full price |
+| `SE_BATCH_DESIGN_DEPTH` | 3 | The batch engine: a design is written only for a card at most this many dependency steps out |
+| `SE_BATCH_ROUNDS` | 3 | The batch engine: rounds per request, the first round and the retry rounds of the refused answers |
+| `SE_BATCH_POLL_S` | 60 | The batch engine: seconds between two polls of a batch |
+| `SE_BATCH_WAIT_MIN` | 330 | The batch engine: minutes a job waits for its batch; then the sweep keeps the state file, and a run with `resume` goes on |
 
 To switch it off, set `SE_CARD_RUNNER` to another value, remove the sign-in's variables or secret, or disable the
 workflow.
+
+The batch engine (`tools/card_batch.py`) sends each one-step request at once: as a batch at half the price, or
+on the standard API when its card is urgent. The sweep (`card-sweep.yml`) runs on it. The table `SETTINGS` in the
+module states the five `SE_BATCH_*` settings; an empty variable takes the default.
 
 ## What the spike showed, and what is open
 

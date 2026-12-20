@@ -1,12 +1,19 @@
 # The sweep (RUN3, tools/card_sweep.py): moves every open card into the work item template (PS2.10),
-# once. One call to the Claude API per card; the cockpit's writer check judges every new body, and a
-# body it refuses is never written. Run it by hand ("Run workflow"):
+# once. It runs on the batch engine (BAT1, tools/card_batch.py): one request per card, all at once; the
+# cockpit's writer check judges every new body, and a body it refuses is never written. Run it by hand
+# ("Run workflow"):
 # - with `write` unticked (the default), it writes nothing on GitHub: the new bodies and the report
 #   are the run's artifact "sweep", to read first;
 # - with `write` ticked, it writes each checked body, sets `se:with-person` where the card needs the
 #   person, and posts the report on RUN3 (mb-89/SE#2818);
 # - with `again` ticked, it sweeps the cards that wait for the person into template version 2 (20 Dec);
-#   a card with work left goes back to the runner.
+#   a card with work left goes back to the runner;
+# - `door` batch (the default) sends the requests to the Message Batches API at half the price, an urgent
+#   card on the standard API; standard sends every card on the standard API; list writes the requests
+#   for a session into the artifact;
+# - a batch can outlive the job: the artifact "sweep" holds the state file batch.json. Give that run's id
+#   as `resume`, and the run reads the batch's results and goes on.
+# The settings SE_BATCH_* are repository variables (tools/card-runner.md).
 # The sign-in to the Claude API is the card runner's (card-runner.yml).
 name: card-sweep
 
@@ -32,8 +39,19 @@ on:
         required: true
         default: false
         type: boolean
+      door:
+        description: "batch: half the price, answers within 24 hours; standard: full price, at once; list: for a session"
+        required: false
+        default: batch
+        type: choice
+        options: [batch, standard, list]
+      resume:
+        description: "Resume: the id of the run whose batch is still out (its artifact holds batch.json); empty: a new sweep"
+        required: false
+        type: string
 
 permissions:
+  actions: read # the artifact of the run to resume
   contents: read
   issues: write
   id-token: write # GitHub's identity token, for the sign-in without a stored key
@@ -44,9 +62,15 @@ jobs:
       group: card-sweep
       cancel-in-progress: false
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # The batch engine's settings; an empty variable takes the default (tools/card_batch.py, SETTINGS).
+      SE_BATCH_URGENT_DEPENDENTS: ${{ vars.SE_BATCH_URGENT_DEPENDENTS }}
+      SE_BATCH_DESIGN_DEPTH: ${{ vars.SE_BATCH_DESIGN_DEPTH }}
+      SE_BATCH_ROUNDS: ${{ vars.SE_BATCH_ROUNDS }}
+      SE_BATCH_POLL_S: ${{ vars.SE_BATCH_POLL_S }}
+      SE_BATCH_WAIT_MIN: ${{ vars.SE_BATCH_WAIT_MIN }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,7 +79,18 @@ jobs:
         with:
           enable-cache: false
       - name: The sweep's own tests
-        run: uv run --no-project python -m unittest discover -s tools -p 'test_card_sweep.py'
+        run: |
+          uv run --no-project python -m unittest discover -s tools -p 'test_card_batch.py'
+          uv run --no-project python -m unittest discover -s tools -p 'test_card_sweep.py'
+      - name: The state of the run to resume
+        if: inputs.resume != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ inputs.resume }}
+        run: |
+          case "$RESUME" in *[!0-9]*) echo "resume must be a run id, not '$RESUME'" >&2; exit 2 ;; esac
+          gh run download "$RESUME" --repo "${{ github.repository }}" --name sweep --dir "$RUNNER_TEMP/sweep"
+          test -f "$RUNNER_TEMP/sweep/batch.json" || { echo "run $RESUME left no batch.json" >&2; exit 1; }
       # The sign-in is set for the later steps only where it exists: an empty key would hide the
       # sign-in without one. GitHub's identity token lives about five minutes and is used once, so a
       # loop in the background writes a fresh one every minute for as long as the job runs.
@@ -105,8 +140,10 @@ jobs:
           LIMIT: ${{ inputs.limit }}
           WRITE: ${{ inputs.write }}
           AGAIN: ${{ inputs.again }}
+          DOOR: ${{ inputs.door }}
+          RESUME: ${{ inputs.resume }}
         run: |
-          if [ "$SIGN_IN" = none ]; then echo "no sign-in to the Claude API: see card-runner.yml" >&2; exit 1; fi
+          if [ "$SIGN_IN" = none ] && [ "$DOOR" != list ]; then echo "no sign-in to the Claude API: see card-runner.yml" >&2; exit 1; fi
           picked=
           for n in $ISSUES; do
             case "$n" in *[!0-9]*) echo "issues must be numbers, not '$n'" >&2; exit 2 ;; esac
@@ -116,8 +153,10 @@ jobs:
           mode=
           [ "$WRITE" != true ] || mode=--write
           [ "$AGAIN" != true ] || mode="$mode --again"
+          [ -z "$RESUME" ] || mode="$mode --resume"
           uv run --no-project --with anthropic python tools/card_sweep.py --repo "${{ github.repository }}" \
-            --tree . --out "$RUNNER_TEMP/sweep" --run-url "$RUN_URL" --limit "$LIMIT" $picked $mode
+            --tree . --out "$RUNNER_TEMP/sweep" --run-url "$RUN_URL" --limit "$LIMIT" --door "${DOOR:-batch}" \
+            $picked $mode
       - uses: actions/upload-artifact@v4
         if: always()
         with:
