@@ -19,6 +19,7 @@ ports:
   release: {port: in state, name: release/status}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
+  mirror: {port: out note, name: notes/mirror}
   advice: {port: in answer, name: benchmark/advice}
   start: {port: answer request session, name: session/start}
   ask: {port: answer request answer, name: person/ask}

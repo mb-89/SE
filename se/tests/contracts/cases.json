@@ -1346,7 +1346,7 @@
  {
   "id": "CT.agent.notes/artifact.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent notes/artifact: Answers example \"Learn stores a note\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "agent notes/artifact: Answers example \"Learn asks for a refresh of the mirror\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -1370,7 +1370,7 @@
  {
   "id": "CT.agent.notes/artifact.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "agent notes/artifact: Answers example \"Learn stores a note\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -1394,7 +1394,7 @@
  {
   "id": "CT.agent.notes/artifact.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent notes/artifact: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case; nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -1404,6 +1404,30 @@
   "run": {
    "args": {
     "case": "CT.agent.notes/artifact.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.notes/artifact.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent notes/artifact: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.notes/artifact.4"
    },
    "call": "pending"
   },
@@ -1428,6 +1452,54 @@
   "run": {
    "args": {
     "case": "CT.agent.notes/list.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.notes/mirror.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent notes/mirror: Writes example \"two notes in the artifact\": the value holds a message that meets then and the invariant",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.notes/mirror.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.notes/mirror.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent notes/mirror: Writes the default: with only the inputs of the default, the value equals the default",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.notes/mirror.2"
    },
    "call": "pending"
   },
@@ -6530,7 +6602,7 @@
  {
   "id": "CT.learn.notes/artifact.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn notes/artifact: Takes the answer of example \"Learn stores a note\": the fake responder gives it; the caller does not fail",
+  "text": "learn notes/artifact: Takes the answer of example \"Learn asks for a refresh of the mirror\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -6554,7 +6626,7 @@
  {
   "id": "CT.learn.notes/artifact.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn notes/artifact: Passes on the refusal of error case \"the harness has no artifact tools\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "learn notes/artifact: Takes the answer of example \"Learn stores a note\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -6564,6 +6636,30 @@
   "run": {
    "args": {
     "case": "CT.learn.notes/artifact.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.notes/artifact.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn notes/artifact: Passes on the refusal of error case \"the harness has no artifact tools\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.notes/artifact.3"
    },
    "call": "pending"
   },
@@ -6674,7 +6770,7 @@
  {
   "id": "CT.learn.notes/local.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn notes/local: Takes the answer of example \"a session without artifact tools\": the fake responder gives it; the caller does not fail",
+  "text": "learn notes/local: Takes the answer of example \"a list of the kept notes\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -6684,6 +6780,102 @@
   "run": {
    "args": {
     "case": "CT.learn.notes/local.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.notes/local.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn notes/local: Takes the answer of example \"a session without artifact tools\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.notes/local.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.notes/mirror.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn notes/mirror: Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.notes/mirror.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.notes/mirror.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn notes/mirror: Reads example \"two notes in the artifact\" (MSG1 `Expects`)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.notes/mirror.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.notes/mirror.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn notes/mirror: Refuses a newer major version: the example message with v: 2; a refusal with Q5",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.notes/mirror.3"
    },
    "call": "pending"
   },
@@ -7130,7 +7322,7 @@
  {
   "id": "CT.log.notes/local.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "log notes/local: Answers example \"a session without artifact tools\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "log notes/local: Answers example \"a list of the kept notes\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -7154,7 +7346,7 @@
  {
   "id": "CT.log.notes/local.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "log notes/local: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "log notes/local: Answers example \"a session without artifact tools\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -7164,6 +7356,30 @@
   "run": {
    "args": {
     "case": "CT.log.notes/local.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.log.notes/local.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "log notes/local: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.log.notes/local.3"
    },
    "call": "pending"
   },

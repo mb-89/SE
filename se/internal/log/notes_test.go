@@ -163,3 +163,47 @@ func TestBadNoteAsks(t *testing.T) {
 		t.Error("a bad ask was kept")
 	}
 }
+
+// T2 TestListGivesNoText (LN1.6): list answers each kept note's id and session, never its text, in id order; an
+// empty store gives an empty list.
+func TestListGivesNoText(t *testing.T) {
+	h := notesOn(t, statedir.NewFake())
+	if a, err := h.Ask(NotesName, &msg.Note{Op: "list"}); err != nil || len(a) != 0 {
+		t.Fatalf("list of an empty store: %v %v; want an empty answer", a, err)
+	}
+	for _, id := range []string{"n-2", "n-1"} {
+		ask := keepAskOf(t)
+		ask.ID = id
+		if _, err := h.Ask(NotesName, ask); err != nil {
+			t.Fatalf("keep %s: %v", id, err)
+		}
+	}
+	a, err := h.Ask(NotesName, &msg.Note{Op: "list"})
+	if err != nil || len(a) != 2 {
+		t.Fatalf("list: %v %v; want two notes", a, err)
+	}
+	for i, id := range []string{"n-1", "n-2"} {
+		n := a[i].(*msg.Note)
+		if n.ID != id || n.Session != "s-41" || n.Text != "" || n.Op != "" {
+			t.Errorf("list entry %d: %+v; want %s, session s-41, no text, no op", i, n, id)
+		}
+	}
+	h.Done()
+}
+
+// A file that is no note (another file in the folder, or a note that cannot be read) is skipped: one bad file does
+// not hide the other notes.
+func TestListSkipsWhatIsNoNote(t *testing.T) {
+	store := statedir.NewFake()
+	_ = store.Write("readme.txt", []byte("x"))
+	_ = store.Write("n-9.json", []byte("not json"))
+	h := notesOn(t, store)
+	if _, err := h.Ask(NotesName, keepAskOf(t)); err != nil {
+		t.Fatalf("keep: %v", err)
+	}
+	a, err := h.Ask(NotesName, &msg.Note{Op: "list"})
+	if err != nil || len(a) != 1 || a[0].(*msg.Note).ID != "n-1" {
+		t.Errorf("list: %v %v; want the one note n-1", a, err)
+	}
+	h.Done()
+}

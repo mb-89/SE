@@ -3,6 +3,7 @@ package log
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -19,6 +20,7 @@ type NoteStore interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
 	Delete(name string) error
+	List() ([]string, error) // the names of the files in the folder, sorted
 }
 
 // noteFile is the file of the note id: <id>.json.
@@ -36,7 +38,8 @@ func NewNotes(store NoteStore) *Notes { return &Notes{store: store} }
 // Serve answers notes/local on the port of the instance log until stop.
 func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(NotesName, n.Local) }
 
-// Local answers one ask of notes/local. keep stores the note and answers it without its text; the same note again
+// Local answers one ask of notes/local. list answers the id and session of every kept note, never its text (LN1.6).
+// keep stores the note and answers it without its text; the same note again
 // is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
 // and answers its id and session, also when it is gone already (N6).
 func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
@@ -44,6 +47,9 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	a := ask.(*msg.Note)
+	if a.Op == "list" {
+		return n.list()
+	}
 	if err := noteID(a.ID); err != nil {
 		return nil, err
 	}
@@ -65,7 +71,29 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
 	}
 	return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/local got the op %q", a.Op),
-		Expectation: "op keep, return or delete", Remedy: "send the note with its op"}
+		Expectation: "op keep, return, delete or list", Remedy: "send the note with its op"}
+}
+
+// list answers the kept notes in id order, each with its id and session only. A file that is no note file, or a note
+// that cannot be read, is left out: one bad file does not hide the other notes.
+func (n *Notes) list() ([]msg.Message, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	names, err := n.store.List()
+	if err != nil {
+		return nil, storeRefusal("list", err)
+	}
+	out := []msg.Message{}
+	for _, name := range names {
+		id, ok := strings.CutSuffix(name, ".json")
+		if !ok || noteID(id) != nil {
+			continue
+		}
+		if kept, err := n.load(id); err == nil && kept != nil {
+			out = append(out, &msg.Note{ID: id, Session: kept.Session})
+		}
+	}
+	return out, nil
 }
 
 // keep stores the note a (N4).

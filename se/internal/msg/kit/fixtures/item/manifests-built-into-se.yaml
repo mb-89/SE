@@ -122,6 +122,10 @@
         name:
           - registry/manifests
         port: in item
+      mirror:
+        name:
+          - notes/mirror
+        port: out note
       new:
         name:
           - project/new
@@ -190,7 +194,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ff485e74e4cd
+  hash: 60f58ec9f476
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1299,6 +1303,7 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
+    part: true
     ports:
       accept:
         name:
@@ -1328,6 +1333,10 @@
         name:
           - log/append
         port: call log answer
+      mirror:
+        name:
+          - notes/mirror
+        port: in note
       notes:
         name:
           - notes/open
@@ -1366,7 +1375,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 959b105eeace
+  hash: 6a6f9067fd48
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1384,6 +1393,7 @@
       state-folder:
         what: 'the user''s state folder: logs and local notes, outside the repository'
     parameters: []
+    part: true
     ports:
       append:
         name:
@@ -1399,7 +1409,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: d3db75a11796
+  hash: 6c5c2d708352
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item
