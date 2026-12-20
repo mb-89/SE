@@ -21,11 +21,11 @@ const hostVersion = "1.0.0"
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
 // then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
-// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
-// record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
+// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. modules is the folder of the installed
+// module folders (~/.se/modules, MOD1.11); the hub starts the programs of the modules that a project names (HUB1.4). parts are what the program hands the daemon to run
 // beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
 // (HUB1.10): ErrReplaced for a new build, nil for a removed one.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) error {
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, modules string, parts ...Part) error {
 	files, c := d.files(dir), d.Clock
 	// The files door makes the private runtime folder and its store folder with the first file written there.
 	if err := files.Write(jsMark, nil, owner); err != nil {
@@ -76,13 +76,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	rec := readRecordFile(d, record)
+	var always []Component
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
+		always = append(always, Component{Name: module.HostName, Version: hostVersion,
 			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
 	}
-	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Always: always,
+		URL: s.ClientURL(), Locks: dir, Folder: d.folder, Installed: modules,
 		Dial: func(account string) (Conn, error) { // the hub's own connection: it counts as no client (S14)
 			c, err := nats.Connect(s.ClientURL(), nats.UserInfo(hubUser+account, a.admin), nats.Name(hubUser),
 				nats.InProcessServer(s))
@@ -220,23 +220,6 @@ func emptyFolder(files sio.Files, dir string) error {
 		}
 	}
 	return nil
-}
-
-// readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
-// without them, and the installer repairs the record.
-func readRecordFile(d Doors, path string) Record {
-	if path == "" {
-		return Record{}
-	}
-	b, err := d.read(path)
-	if err != nil {
-		return Record{}
-	}
-	r, err := ReadRecord(b)
-	if err != nil {
-		return Record{}
-	}
-	return r
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).

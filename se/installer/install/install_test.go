@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -100,7 +101,9 @@ func TestNoOrder(t *testing.T) {
 		for _, p := range order {
 			run(x, "", "install", p)
 		}
-		b, _ := x.Files.Read("/h/.se/apm.lock")
+		l, _ := readLock(x)
+		l.Registered = nil // the sums of the harness files hold the door's token, which each machine draws again
+		b, _ := json.Marshal(l)
 		return string(b)
 	}
 	if a, b := lockOf(), lockOf("git"); a != b {
@@ -258,7 +261,7 @@ func TestNoGitHook(t *testing.T) {
 		t.Fatal("hooks/pre-push is installed")
 	}
 	for _, p := range owned(sio.IO{}, "se") {
-		if strings.HasPrefix(p, "components/") || p == "hooks/pre-push" {
+		if strings.HasPrefix(p, "modules/") || p == "hooks/pre-push" {
 			t.Errorf("a file of the se component: %s", p)
 		}
 	}
@@ -387,7 +390,7 @@ func TestIdentityNotGiven(t *testing.T) {
 // UN1 T6 (DEC-U83): undo is plain Git. The agent file names the commands that take back a local step, and the one
 // for a pushed commit.
 func TestAgentFileNamesUndo(t *testing.T) {
-	b, err := os.ReadFile("../agent/agents/se.md")
+	b, err := os.ReadFile("../../internal/agent/agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}

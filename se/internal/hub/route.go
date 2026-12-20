@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -55,6 +56,8 @@ type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
 	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
+	// Components are the installed modules the project names (MOD1.11): the hub starts their programs.
+	Components []string
 }
 
 // Embedded gives the contracts built into se: the catalog, and the plan of the built-in modules for a project with
@@ -70,6 +73,12 @@ func Embedded() (Contracts, error) {
 // ForProject checks the built-in modules again for the project's se.yaml (components.se.connect) and gives the
 // contracts of its plan. On any error it gives a *resolve.Refused with every error, and no contracts (MOD1 D10).
 func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
+	return c.ForProjectIn(seYAML, nil, "")
+}
+
+// ForProjectIn is ForProject with the installed module folders of installed, the folder dir of the machine (MOD1.11 P2):
+// the modules that the project's components name are candidates of the plan, with the built-in ones.
+func (c Contracts) ForProjectIn(seYAML []byte, installed fs.FS, dir string) (Contracts, error) {
 	names, err := c.Checker.Names()
 	if err != nil {
 		return Contracts{}, err
@@ -83,11 +92,18 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
+	if installed != nil {
+		im, err := resolve.Installed(installed, dir)
+		if err != nil {
+			return Contracts{}, err
+		}
+		ms = append(ms, im...)
+	}
 	plan, errs := resolve.Check(p, names, ms)
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info}, nil
+	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info, Components: p.Components}, nil
 }
 
 // Plan gives the wiring of c.
@@ -158,7 +174,7 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, token, err := startAt(m, clock, workspace, "", top)
+	conn, token, err := startAt(m, clock, workspace, "", top, c.Components)
 	if err != nil {
 		return nil, err
 	}

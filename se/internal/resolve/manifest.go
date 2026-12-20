@@ -66,9 +66,13 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Program is the program of an installed module (MOD1.11); the hub starts it. It is no part of the published item.
+	Program *Program `yaml:"program,omitempty" json:"-"`
 
-	path string // the file's path in the repository
-	hash string // the first 12 hex digits of the SHA-256 of the file
+	installed bool   // read from an installed module folder (Installed)
+	dir       string // the folder of an installed module
+	path      string // the file's path in the repository
+	hash      string // the first 12 hex digits of the SHA-256 of the file
 }
 
 // Outside is an outside thing the module touches (AT1.5): what it is, the other modules that only read it, and the
@@ -257,6 +261,7 @@ const (
 
 var (
 	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	programName    = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
 	commandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$`)
 	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
 	requestPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
@@ -387,6 +392,15 @@ func (m *Manifest) check(p *problems) {
 		}
 		if len(pt.Name) == 0 {
 			p.add(f+".name", "is missing", "give the port its standard name of the catalog")
+		}
+	}
+	if pr := m.Program; pr != nil {
+		if pr.File == "" || pr.File != path.Base(pr.File) || pr.File == "." || pr.File == ".." {
+			p.add("program.file", fmt.Sprintf("%q is not a file name", pr.File), "name the program's file in the module's folder, with no folder")
+		}
+		p.text("program.version", pr.Version)
+		for i, n := range pr.Names {
+			p.pattern(fmt.Sprintf("program.names[%d]", i), n, programName, "a standard name of two parts, like echo/ask")
 		}
 	}
 	seen := map[string]bool{}

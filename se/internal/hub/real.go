@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"io/fs"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +49,8 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Folder gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
+	Folder func(dir string) fs.FS
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
@@ -62,10 +64,19 @@ func (d Doors) files(dir string) sio.Files {
 		jsFolder + "/": owner})
 }
 
-// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
-func (d Doors) read(path string) ([]byte, error) {
-	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
+// folder reads the folder dir, outside the runtime folder, as a read-only file system: the installed module folders
+// (MOD1.11). A test gives its own; the real door is the files module's Folder; none gives an empty folder.
+func (d Doors) folder(dir string) fs.FS {
+	if d.Folder != nil {
+		return d.Folder(dir)
+	}
+	return noFolder{}
 }
+
+// noFolder is the folder of a hub with no door for folders: nothing is installed.
+type noFolder struct{}
+
+func (noFolder) Open(string) (fs.File, error) { return nil, fs.ErrNotExist }
 
 // ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
 func ForSE(dir string, env map[string]string, d Doors) (Real, error) {

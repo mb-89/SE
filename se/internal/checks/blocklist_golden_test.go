@@ -116,7 +116,7 @@ func TestBlocklistsFromModules(t *testing.T) {
 
 // T3 of MOD1.6: the installation holds no checks/ folder any more.
 func TestNoInstalledChecks(t *testing.T) {
-	if _, err := os.Stat("../install/release/checks"); err == nil {
-		t.Error("se/internal/install/release/checks still exists; want the lists in the doors' module.yaml")
+	if _, err := os.Stat("../../installer/install/release/checks"); err == nil {
+		t.Error("se/installer/install/release/checks still exists; want the lists in the doors' module.yaml")
 	}
 }

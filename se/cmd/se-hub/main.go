@@ -53,14 +53,7 @@ func run(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	record := env[hub.RecordEnv]
-	if record == "" { // the install record of the installed SE (C01, DEC-U47); MOD1.11 takes it out of the core
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
-	}
+	modules := hub.InstalledDir(env)
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d
@@ -68,10 +61,10 @@ func run(env map[string]string) int {
 	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Folder: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
-	err := hub.Serve(dir, idle, done, doors, record)
+	err := hub.Serve(dir, idle, done, doors, modules)
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over (HUB1.10)
 		if err := (programs.Process{}).Detached(start, nil, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se-hub: the new build did not start:", err)

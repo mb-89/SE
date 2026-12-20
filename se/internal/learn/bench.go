@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/agent/plugin"
 	"se/internal/cli"
-	"se/internal/install"
 	sio "se/internal/io"
 )
 
@@ -122,7 +122,7 @@ const agentLimit = 80
 // (C31 use 4, F25): "reference task with SE: <n> % of the plain agent's time (limit 80 %)".
 func benchAgent(x sio.IO) (string, error) {
 	var times [2]float64
-	for i, args := range [][]string{{"-p", referenceTask, "--agent", install.Agent("claude")}, {"-p", referenceTask}} {
+	for i, args := range [][]string{{"-p", referenceTask, "--agent", plugin.AgentName("claude")}, {"-p", referenceTask}} {
 		var r sio.Result
 		var err error
 		times[i] = seconds(x, func() { r, err = x.Programs.Run("claude", args, "") })

@@ -32,12 +32,12 @@ jobs:
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
       - name: The install and the file swap (unit tests)
-        run: go test -count=1 ./internal/install/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
+        run: go test -count=1 ./installer/... ./internal/io/files/... ./internal/io/programs/... ./internal/hub/
       - name: Install over a running hub (HUB1.10, HUB1.12)
         if: ${{ !cancelled() }}
         env:
           SE_REAL: "1"
-        run: go test -count=1 -v -run TestRealInstallOverRunningHub ./cmd/runme/
+        run: go test -count=1 -v -run TestRealInstallOverRunningHub ./installer/cmd/runme/
       - name: The shell guard's hook (CI1.3, PS3.7)
         if: ${{ !cancelled() }}
         env:

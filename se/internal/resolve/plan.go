@@ -39,7 +39,8 @@ type Plan struct {
 
 // Project is the part of se.yaml the resolver reads: the port changes of the component se (MOD1.2 P2).
 type Project struct {
-	Connect map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
+	Connect    map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
+	Components []string          // the components of se.yaml other than se: installed modules (MOD1.11), sorted
 }
 
 // ReadProject reads se.yaml: components.se.connect. An empty file is an empty project.
@@ -54,7 +55,14 @@ func ReadProject(data []byte) (Project, error) {
 			Expectation: "se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
 			Remedy:      "correct se.yaml"}
 	}
-	return Project{Connect: doc.Components[Self].Connect}, nil
+	p := Project{Connect: doc.Components[Self].Connect}
+	for c := range doc.Components {
+		if c != Self {
+			p.Components = append(p.Components, c)
+		}
+	}
+	slices.Sort(p.Components)
+	return p, nil
 }
 
 // Check builds the wiring of the modules for the project, by the names of the catalog. It is pure: it gives a plan,
@@ -63,7 +71,12 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 	var errs, info []*msg.Refusal
 	byName := map[string]*Manifest{}
 	var cands []*Manifest
+	named, bad := Named(p, modules) // an installed module is a candidate only where components names it
+	errs = append(errs, bad...)
 	for _, m := range modules {
+		if m.installed && !slices.Contains(named, m) {
+			continue
+		}
 		if len(m.Ports) > 0 {
 			byName[m.Element] = m
 			cands = append(cands, m)

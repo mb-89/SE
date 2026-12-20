@@ -82,22 +82,26 @@ func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
 // StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
 // their install record (S6); "" for none.
 func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "")
+	return startAt(m, c, workspace, modules, "", nil)
 }
 
 // startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4).
-func startAt(m Machine, c sio.Clock, workspace, modules, top string) (Conn, string, error) {
+// the workspace for its parts at the register, with no hook (HUB1.9 F4). components are the installed modules its
+// project names.
+func startAt(m Machine, c sio.Clock, workspace, modules, top string, components []string) (Conn, string, error) {
 	st, admin, err := ensure(m, c)
 	if err != nil {
 		return nil, "", err
 	}
-	a := map[string]string{"workspace": workspace}
+	a := map[string]any{"workspace": workspace}
 	if modules != "" {
 		a["modules"] = modules
 	}
 	if top != "" {
 		a["top"] = top
+	}
+	if len(components) > 0 { // the installed modules the project names (MOD1.11)
+		a["components"] = components
 	}
 	ask, _ := json.Marshal(a)
 	b, err := admin.Request(registerSubject, ask, startWait)
