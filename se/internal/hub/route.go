@@ -215,7 +215,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func (b *Bus) connect(conn Conn) (*Bus, error) {
-	bk, err := conn.Bucket(BucketName(b.workspace))
+	bk, err := conn.Bucket(BucketName(b.workspace), Memory)
 	if err == nil {
 		err = seed(bk, b.defaults)
 	}

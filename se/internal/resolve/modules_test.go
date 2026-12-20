@@ -62,7 +62,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/install/module.yaml",
 		"internal/io/browser/module.yaml", "internal/io/clock/module.yaml", "internal/io/files/module.yaml",
 		"internal/io/forge/module.yaml", "internal/io/harness/module.yaml", "internal/io/localdoor/module.yaml",
-		"internal/io/logfile/module.yaml", "internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",
+		"internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",
 		"internal/io/releases/module.yaml", "internal/io/statedir/module.yaml", "internal/io/vcs/module.yaml",
 		"internal/io/watch/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
 		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml", "internal/sedoc/module.yaml",

@@ -4,7 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/statedir"
+	"se/internal/hub"
+	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -13,10 +14,10 @@ import (
 const keepAsk = "note/keep-a-note-locally.yaml"
 
 // notesOn gives the notes store on a fake hub as the instance log, on the fake door store.
-func notesOn(t *testing.T, store NoteStore) *fakehub.Hub {
+func notesOn(t *testing.T, bucket hub.Bucket) *fakehub.Hub {
 	t.Helper()
 	h := fakehub.New(t, "log")
-	stop, err := NewNotes(store).Serve(h.Port())
+	stop, err := NewNotes(bucket).Serve(h.Port())
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -47,7 +48,7 @@ func note(t *testing.T, h *fakehub.Hub, op string) (*msg.Note, error) {
 // N-1, contract test 1: notes/local answers example "a session without artifact tools": id n-1; the answer meets
 // guarantee and the kit; the element makes no call.
 func TestContractNotesAnswersTheExample(t *testing.T) {
-	h := notesOn(t, statedir.NewFake())
+	h := notesOn(t, newBucket(t))
 	a, err := h.Ask(NotesName, keepAskOf(t))
 	if err != nil || len(a) != 1 {
 		t.Fatalf("Ask: %v %v", a, err)
@@ -64,7 +65,7 @@ func TestContractNotesAnswersTheExample(t *testing.T) {
 
 // N-2, contract test 2: the first example's ask with v: 2 is refused with Q5, through the hub and by the element.
 func TestContractNotesRefusesNewer(t *testing.T) {
-	store := statedir.NewFake()
+	store := newBucket(t)
 	h := notesOn(t, store)
 	_, err := h.AskRaw(NotesName, kit.Newer(t, keepAsk))
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Remedy, "update se") {
@@ -74,19 +75,20 @@ func TestContractNotesRefusesNewer(t *testing.T) {
 	ask.V = 2
 	_, err = NewNotes(store).Local(ask)
 	kit.Refused(t, err)
-	if _, err := store.Read("n-1.json"); err == nil {
+	if _, _, err := store.Get("n-1"); err == nil {
 		t.Error("a newer ask was kept")
 	}
 }
 
-// N-3, the card: a note survives a restart. A note kept by one element is returned, with its text, by a new
-// element on the same store.
+// N-3, the card (G4): a note survives a restart. A note kept by one element is returned, with its text, by a new
+// element on the same bucket after the hub stopped and started.
 func TestNoteSurvivesARestart(t *testing.T) {
-	store := statedir.NewFake()
-	if _, err := note(t, notesOn(t, store), "keep"); err != nil {
+	r := newRig(t)
+	if _, err := note(t, notesOn(t, r.notes()), "keep"); err != nil {
 		t.Fatal(err)
 	}
-	n, err := note(t, notesOn(t, store), "return")
+	r.restart()
+	n, err := note(t, notesOn(t, r.notes()), "return")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +100,7 @@ func TestNoteSurvivesARestart(t *testing.T) {
 
 // N-4: the same note again is answered; another note under its id is refused, and the first stays.
 func TestKeepTwice(t *testing.T) {
-	h := notesOn(t, statedir.NewFake())
+	h := notesOn(t, newBucket(t))
 	for range 2 {
 		if _, err := note(t, h, "keep"); err != nil {
 			t.Fatalf("keep: %v", err)
@@ -117,7 +119,7 @@ func TestKeepTwice(t *testing.T) {
 
 // N-5: return gives the text; after a delete, return is refused; a second delete is answered.
 func TestReturnAndDelete(t *testing.T) {
-	h := notesOn(t, statedir.NewFake())
+	h := notesOn(t, newBucket(t))
 	_, err := note(t, h, "return")
 	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "n-1") {
 		t.Errorf("return of a missing note: %v", r)
@@ -137,7 +139,7 @@ func TestReturnAndDelete(t *testing.T) {
 
 // N-6: a bad id, a keep with no text, no op and another type are refused with Q5; nothing is kept.
 func TestBadNoteAsks(t *testing.T) {
-	store := statedir.NewFake()
+	store := newBucket(t)
 	n := NewNotes(store)
 	for _, id := range []string{"../x", "a/b", `a\b`, "..", "."} {
 		ask := keepAskOf(t)
@@ -159,7 +161,19 @@ func TestBadNoteAsks(t *testing.T) {
 	kit.Refused(t, err)
 	_, err = n.Local(kit.Load(t, "log/an-operation.yaml")[0])
 	kit.Refused(t, err)
-	if _, err := store.Read("n-1.json"); err == nil {
+	if _, _, err := store.Get("n-1"); err == nil {
 		t.Error("a bad ask was kept")
 	}
+}
+
+// newBucket gives the notes bucket of a static router.
+func newBucket(t *testing.T) hub.Bucket {
+	t.Helper()
+	conn := hub.NewStatic(clock.NewFake(at)).Conn()
+	t.Cleanup(conn.Close)
+	b, err := OpenNotes(conn, "ws-log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

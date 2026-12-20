@@ -23,6 +23,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/resolve"
@@ -162,6 +163,7 @@ func serveHub(env map[string]string) int {
 	}
 	doors := hubDoors()
 	doors.Env = env
+	doors.Store = hubStore(env)
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
@@ -184,6 +186,20 @@ func serveHub(env map[string]string) int {
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
 	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+}
+
+// hubStore is the hub's JetStream store folder: <state>/se/hub/jetstream, where the log and the local notes are kept
+// (LOG1.4 L5). A hub of its own folder (SE_HUB_DIR: a test or development hub) keeps it there instead, so that it
+// never touches the person's records. "": the state folder is unknown; the store is then in the runtime folder.
+func hubStore(env map[string]string) string {
+	if env[hub.DirEnv] != "" {
+		return ""
+	}
+	root, err := statedir.Root(osdoor.Real{}, "hub")
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(root, "jetstream")
 }
 
 // hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
