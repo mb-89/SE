@@ -13,6 +13,7 @@ design_trivial: true
 implementation_api: true
 implementation_trivial: false
 estimate_min: 60
+template_version: 2
 ---
 # ER1.4 Error IDs for notes and the log
 
@@ -23,8 +24,8 @@ Outcome: a person who sees an error of notes or the log finds its cause by searc
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Give each notes and log error its ID." |
-| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID |
-| O3 | Do the run flags follow the criteria? | partly | | Implementation not trivial: texts reach the person. |
+| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID (new 6.5 sentence: every error of notes and the log carries an ID) |
+| O3 | Do the run flags follow the criteria? | yes | | Both phases run in an API session; the Design is trivial; the Implementation is not, while OP1 is open. |
 
 Bottom line: every error of notes and the log carries an ID, a description and a remedy.
 
@@ -35,16 +36,17 @@ One table of IDs per package, generated into the ER1.0 manifest field.
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | D1 | Are all interfaces named? | yes | | learn/notes, log/write |
-| D2 | Does it change a contract? | yes | | No |
+| D2 | Does it change a contract? | no | | No |
 | D3 | Which traps could sink the implementation? | yes | | Wrapped errors lose the ID: errors.As in every test |
-| D4 | Will the implementation be trivial? | no | ! | A text the person reads changes. |
-| D5 | Can the implementation run in an API session? | n/a | | Nothing needed from the person. |
+| D4 | Will the implementation be trivial? | no | ! | OP1 is open. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing needed from the person. |
+| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |
 
 ### Open points
 
-| ID | Point | Criticality | Disposition |
-|---|---|---|---|
-| OP1 | Old error texts in the help stay. | to do | #2772 |
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Old error texts in the help stay. | The help shows the old texts without IDs, so a person cannot look an error up by its ID. | decision | Rewrite the help here or leave it to #2772, which plans a new help. | Leave the help as it is here; #2772 rewrites it. | #2772 |
 
 Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
@@ -52,20 +54,20 @@ Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
-| M1 | Does a real session reach the new part, not only a test? | partly | | se note list shows log.time-bad. The notes errors need a broken store. |
+| M1 | Does a real session reach the new part, not only a test? | partly | | Met: `se note list` shows log.time-bad. Missing: learn.notes.store-missing; learn.notes.store-broken, both need a broken store. |
 
 ### Deviations
 
-| ID | Deviation | Criticality | Disposition |
-|---|---|---|---|
-| DV1 | "Store not readable" split into two errors. | risk | #2775 |
+| ID | Deviation | Why |
+|---|---|---|
+| DV1 | "Store not readable" split into two errors. | A missing store and a broken store need different remedies. |
 
 ### Open points
 
-| ID | Point | Criticality | Disposition |
-|---|---|---|---|
-| OP2 | The log has 3 more errors in its door module. | to do | #2772 |
-| OP3 | Offer the remedy as a command? | risk | none |
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP2 | The log's door module has 3 errors the Design did not list. | Those 3 errors still have no ID. | design | D1 names learn/notes and log/write, not the door module. | #2772 adds them to its design. | #2772 |
+| OP3 | Offer the remedy as a command? | The remedy is text; the person types the command by hand. | decision | A new command the person types, or text only: a new interface is the person's choice. | Add a `--fix` flag to `se note` in a new card. | |
 
 Bottom line: done: 14 errors carry IDs; one error was split in two.
 

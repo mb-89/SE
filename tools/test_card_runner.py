@@ -97,7 +97,8 @@ class GitHub:
         return self.issues[number]
 
     def say(self, number: int, body: str, association: str = "OWNER", login: str = "alice") -> None:
-        self.comments[number].append({"body": body, "author_association": association,
+        self.comments[number].append({"id": 1000 * number + len(self.comments[number]), "body": body,
+                                      "author_association": association,
                                       "user": {"login": login}, "created_at": "2026-01-02T00:00:00Z"})
         self.issues[number]["comments"] = len(self.comments[number])
 
@@ -118,8 +119,12 @@ class GitHub:
             number = int(match.group(1))
             if method == "POST":
                 self.say(number, body["body"], "NONE", runner.BOT)
-                return None
+                return self.comments[number][-1]
             return self.comments[number] if path.endswith("page=1") else []
+        if match := re.fullmatch(rf"repos/{REPO}/issues/comments/(\d+)", path):
+            found = [c for cs in self.comments.values() for c in cs if c["id"] == int(match.group(1))]
+            found[0]["body"] = body["body"]
+            return found[0]
         if match := re.fullmatch(rf"repos/{REPO}/issues/(\d+)/labels", path):
             issue = self.issues[int(match.group(1))]
             issue["labels"] += [{"name": n} for n in body["labels"] if n not in runner.labels_of(issue)]
@@ -200,6 +205,7 @@ class Folders(unittest.TestCase):
         made = self.outputs()
         return self.run_step("hand-in", "--issue", made["issue"], "--kind", kind, "--package",
                              made["package"], "--branch", made["branch"], "--base", BASE, "--start", made["start"],
+                             "--base-commit", made.get("base_commit", ""),
                              "--date", "2026-01-03", remote=str(self.remote))
 
 
@@ -263,6 +269,34 @@ class Picking(Folders):
         self.assertEqual(runner.needs_person(rows(("yes", ""), ("yes", ""), ("partly", ""), ("n.a.", "")))[0], False)
         points = "| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | p | risk | none |\n"
         self.assertEqual(runner.needs_person(points)[0], True)
+
+    def test_the_points_of_template_version_2(self) -> None:
+        """PS2.11: a deviation counts no colour; an open point is red until an issue takes it; a field
+        report row marked ! is red, as in the cockpit."""
+        green = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n" + "| D1 | q | yes | | e |\n" * 5 + "\n"
+        deviations = "| ID | Deviation | Why |\n|---|---|---|\n| DV1 | d | w |\n| DV2 | d | w |\n"
+        self.assertEqual(runner.needs_person(green + deviations), (False, ""))
+        open_points = lambda disp: f"| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n|---|---|---|---|---|---|---|\n| OP1 | DV1 | p | mechanism | `x/y.go` | q | {disp} |\n"
+        self.assertEqual(runner.needs_person(green + open_points(""))[0], True)
+        self.assertEqual(runner.needs_person(green + open_points("person"))[0], True)
+        self.assertEqual(runner.line_colours(open_points("#12")), ["yellow"])
+        self.assertEqual(runner.line_colours(open_points("o/r#12")), ["yellow"])
+        field = "| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | q | | a |\n| F6 | q | ! | a |\n"
+        self.assertEqual(runner.line_colours(field), ["red"])
+        self.assertEqual(runner.line_colours(WORK_ITEM).count("red"), 3)
+
+    def test_facts_count_no_colour(self) -> None:
+        """20 Dec: D2, D4 and D5 state facts; they are grey unless marked !, as in the cockpit, whose
+        template names them with `fact: true`."""
+        rows = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n"
+        self.assertEqual(runner.line_colours(rows + "| D2 | q | no | | No |\n| D4 | q | no | | e |\n| D5 | q | yes | | e |\n"), [])
+        self.assertEqual(runner.line_colours(rows + "| D4 | q | no | ! | e |\n"), ["red"])
+        html = (Path(__file__).resolve().parent / "cockpit" / "cockpit.html").read_text()
+        template = json.loads(re.search(r"const TEMPLATE = (\{.*\}); // work-item-template", html).group(1))
+        facts = [q["id"] for c in template["chapters"] for q in c["questions"] if q.get("fact")]
+        self.assertEqual(tuple(facts), runner.FACT)
+
+    def test_the_agent_word(self) -> None:
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: yes\n---\n\ntext")[0], True)
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: no\n---\n\ntext")[0], False)
 
@@ -272,7 +306,7 @@ class Picking(Folders):
         self.github.card(3, ["se:parked"])
         self.github.card(4, [], association="NONE")
         self.github.card(5, ["se:input-blessed", "se:build"])
-        self.github.card(6, ["se:sent-back"])
+        self.github.card(6, ["se:wait-output"])
         self.assertEqual(runner.candidates(list(self.github.issues.values()), "all"), [])
         self.assertEqual(self.claim(), 0)
         self.assertEqual(self.github.writes, [])
@@ -295,6 +329,9 @@ class Picking(Folders):
         crash = {"ended": False, "crash": "ResultError: API Error: Token exchange failed with status 401"}
         self.assertEqual(runner.verdict(runner.KINDS["design"], crash, [], 20),
                          ("released", "the API refused the sign-in"))
+        lost = {"ended": True, "is_error": True, "crash": "ResultError: Claude Code returned an error result: "
+                "Not logged in · Please run /login (exit code: 1)"}
+        self.assertEqual(runner.verdict(runner.KINDS["build"], lost, [], 20)[0], "released")
 
     def test_a_stop_comment_by_a_stranger_stops_nothing(self) -> None:
         self.github.card(1, [])
@@ -348,15 +385,80 @@ class Picking(Folders):
         self.assertEqual(self.github.writes, [])
         self.assertIn("nothing is claimed", (self.root / "summary").read_text())
 
-    def test_a_claim_left_by_a_dead_run_is_released_and_left_to_a_session(self) -> None:
+    def test_a_claim_left_by_a_dead_run_goes_back_to_its_queue(self) -> None:
+        """20 Dec: a dead job is no fault of the card; the second death on it goes to a session."""
         self.github.card(1, ["se:build", "se:runner"], DESIGN_INPUT)
         self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package"])
+        last = self.github.comments[1][-1]["body"]
+        self.assertTrue(last.startswith(runner.RELEASED) and runner.DEAD in last, last)
+        self.github.issues[1]["labels"] = [{"name": n} for n in ["se:package", "se:build", "se:runner", "se:suspect"]]
+        runner.release_dead(runner.Cards(self.github.api, REPO), self.github.issues[1], "again")
         self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package", "se:with-person"])
-        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.STOPPED))
-        self.assertEqual(self.outputs(), {})
+
+    def watch(self, *words: str) -> int:
+        return runner.watch(runner.make_parser().parse_args(["watch", "--repo", REPO, *words]), self.github.api)
+
+    def test_the_watchdog_marks_claims_and_releases_what_stayed_suspect(self) -> None:
+        self.github.card(1, ["se:build", "se:runner"], DESIGN_INPUT)
+        self.github.card(2, ["se:design", "se:runner", "se:suspect"])
+        self.github.card(3, ["se:wait-input", "se:suspect"])
+        self.github.card(4, ["se:input-blessed"])
+        self.assertEqual(self.watch("--dry-run"), 0)
+        self.assertEqual(self.github.writes, [])
+        self.assertEqual(self.watch(), 0)
+        self.assertEqual(self.github.labels(1), ["se:build", "se:package", "se:runner", "se:suspect"])
+        self.assertEqual(self.github.labels(2), ["se:package"])
+        self.assertIn(runner.DEAD, self.github.comments[2][-1]["body"])
+        self.assertEqual(self.github.labels(3), ["se:package", "se:wait-input"])
+        self.assertEqual(self.github.labels(4), ["se:input-blessed", "se:package"])
+        self.assertIn("#2: still suspect", (self.root / "summary").read_text())
+
+    def test_the_heartbeat_clears_the_mark_and_shows_the_last_steps(self) -> None:
+        self.github.card(1, ["se:build", "se:runner", "se:suspect"])
+        log = self.root / "progress.log"
+        log.write_text("12:00:01 Bash: se test\n12:00:09 Read: se/x.go\n")
+        cards, comment = runner.Cards(self.github.api, REPO), {}
+        self.assertTrue(runner.beat(cards, 1, log, "RUN", comment))
+        self.assertNotIn("se:suspect", self.github.labels(1))
+        self.assertIn("Read: se/x.go", self.github.comments[1][-1]["body"])
+        log.write_text("12:05:00 Edit: se/y.go\n")
+        runner.beat(cards, 1, log, "RUN", comment)
+        self.assertEqual(len(self.github.comments[1]), 1)
+        self.assertIn("Edit: se/y.go", self.github.comments[1][0]["body"])
+        self.github.issues[1]["labels"] = [{"name": "se:package"}, {"name": "se:wait-output"}]
+        self.assertFalse(runner.beat(cards, 1, log, "RUN", comment))
+
+    def test_the_chain_goes_on_after_a_death_but_not_after_three_failures(self) -> None:
+        failed = {"status": "completed", "conclusion": "failure"}
+        fine = {"status": "completed", "conclusion": "success"}
+        self.assertTrue(runner.chain_on([failed, fine], True)[0])
+        self.assertTrue(runner.chain_on([failed, failed], False)[0])
+        self.assertFalse(runner.chain_on([{"status": "in_progress"}, failed, failed], True)[0])
+
+    def test_peek_names_the_card_and_writes_nothing(self) -> None:
+        self.github.card(1, [])
+        self.assertEqual(self.claim("--peek"), 0)
+        self.assertEqual(self.outputs(), {"peek": "1"})
+        self.assertEqual(self.github.writes, [])
 
 
 class Working(Folders):
+    def test_an_old_branch_gets_the_base_first(self) -> None:
+        """20 Dec: an agent on an older branch ran that branch's old writer check."""
+        git("checkout", "-q", "-b", "work/AB1.2", cwd=self.tree)
+        (self.tree / "old.txt").write_text("work\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "earlier work", cwd=self.tree)
+        git("push", "-q", "origin", "work/AB1.2", cwd=self.tree)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        (self.tree / "check.txt").write_text("new check\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "a new check on the base", cwd=self.tree)
+        runner.prepare_tree(str(self.tree), "work/AB1.2")
+        self.assertEqual(git("branch", "--show-current", cwd=self.tree), "work/AB1.2")
+        self.assertTrue((self.tree / "check.txt").exists() and (self.tree / "old.txt").exists())
+
     def test_a_claim_marks_the_card_and_prepares_the_agents_inputs(self) -> None:
         self.github.card(1, [])
         self.github.say(1, "Please keep it small.")
@@ -492,6 +594,30 @@ class Working(Folders):
         self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
         self.assertIn("## Design output", self.github.issues[1]["body"])
 
+    def test_a_build_that_drops_the_base_is_refused(self) -> None:
+        """20 Dec: every agent gets up to date first; a branch without the base it started from is old work."""
+        git("checkout", "-q", "-b", "work/AB1.2", cwd=self.tree)
+        (self.tree / "old.txt").write_text("work\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "earlier work", cwd=self.tree)
+        git("push", "-q", "origin", "work/AB1.2", cwd=self.tree)
+        old = git("rev-parse", "HEAD", cwd=self.tree)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        (self.tree / "check.txt").write_text("new check\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "a new check on the base", cwd=self.tree)
+        git("push", "-q", "origin", BASE, cwd=self.tree)
+        self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.claim()
+        made = self.outputs()
+        self.assertEqual(made["base_commit"], git("rev-parse", BASE, cwd=self.tree))
+        self.assertEqual(json.loads((self.work / "in/ticket.json").read_text())["base_commit"], made["base_commit"])
+        git("reset", "-q", "--hard", old, cwd=self.tree)
+        self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
+        self.assertNotEqual(self.hand_in("build"), 0)
+        self.assertIn("does not hold the base it started from", self.github.comments[1][-1]["body"])
+
     def test_a_build_ends_in_a_pull_request_with_its_check_started(self) -> None:
         self.github.card(1, ["se:input-blessed"], DESIGN_INPUT)
         self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
@@ -589,6 +715,44 @@ class WorkItems(Folders):
         self.assertEqual((ticket["phase"], ticket["labels"]), ("design", ["se:design", "se:package", "se:runner"]))
         self.assertTrue((Path(__file__).resolve().parent.parent / runner.WORK_AGENT).exists())
 
+    def send_back(self, number: int, tab: str) -> None:
+        self.github.say(number, '<!-- se:answer {"v":1,"tab":"%s","act":"send-back","body_sha256":"%s",'
+                        '"lines":{"D3":"send-back"},"notes":{"D3":"Name the trap."}} -->\n**Sent back**' % (tab, "0" * 64))
+
+    def test_a_design_sent_back_is_designed_again(self) -> None:
+        """20 Dec: a sent-back card is back in the queue of its phase, as if the work had not been done."""
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("design", True))
+        self.assertEqual(self.github.labels(1), ["se:design", "se:package", "se:runner"])
+        self.assertIn("Name the trap.", (self.work / "in/comments.md").read_text())
+
+    def test_an_output_sent_back_is_built_again(self) -> None:
+        self.github.card(1, ["se:sent-back"], body=WORK_ITEM)
+        self.send_back(1, "output")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("build", True))
+        self.assertEqual(self.github.labels(1), ["se:build", "se:package", "se:runner"])
+
+    def test_a_second_send_back_escalates_to_a_session(self) -> None:
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:sent-back", "se:with-person"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
+        self.assertIn("sent back 2 times", (self.root / "summary").read_text())
+        self.claim()
+        self.assertEqual(sum(c["body"].startswith(runner.ESCALATED) for c in self.github.comments[1]), 1)
+        self.assertEqual(self.take("--box", "cloud"), 0)
+        self.assertIn("se:design", self.github.labels(1))
+        self.assertNotIn("se:sent-back", self.github.labels(1))
+
     def test_a_work_items_design_is_its_new_body(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
         self.claim()
@@ -604,7 +768,7 @@ class WorkItems(Folders):
     def test_a_body_the_writer_check_refuses_is_not_written(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
         self.claim()
-        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | yes | | No |\n", "")
+        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | no | | No |\n", "")
         self.agent_leaves(bad, {"ended": True, "is_error": False})
         self.assertEqual(self.hand_in("design"), 1)
         self.assertEqual(self.github.issues[1]["body"], WORK_ITEM_PLAN)
@@ -681,6 +845,39 @@ class Bodies(unittest.TestCase):
         body = runner.compose_body(PLAN_CARD, PLAN_CARD, "Design input", "Again.", "b", "abcdef0123", "2026-01-03")
         self.assertEqual(body.count("## Versions"), 1)
         self.assertEqual(len(runner.version_rows(body)), 2)
+
+
+class Retry(unittest.TestCase):
+    """`gh api` is tried again on GitHub's passing errors, and only on those (VC1.4's pull request, 20 Dec)."""
+
+    def run_gh(self, results: list[tuple[int, str, str]]) -> tuple[object, int]:
+        calls = []
+
+        def fake(argv, **_):
+            calls.append(argv)
+            code, out, err = results[len(calls) - 1]
+            return subprocess.CompletedProcess(argv, code, out, err)
+
+        with mock.patch.object(runner.subprocess, "run", side_effect=fake), \
+                mock.patch.object(runner.time, "sleep"):
+            try:
+                return runner.gh_api("GET", "repos/o/r/pulls"), len(calls)
+            except RuntimeError as error:
+                return error, len(calls)
+
+    def test_a_503_is_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 503"), (0, '[{"n": 1}]', "")])
+        self.assertEqual((got, calls), ([{"n": 1}], 2))
+
+    def test_three_tries_at_most(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 502")] * 3)
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 3)
+
+    def test_a_404_is_not_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: Not Found (HTTP 404)")])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 1)
 
 
 if __name__ == "__main__":

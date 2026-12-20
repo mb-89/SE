@@ -115,7 +115,13 @@ package templates
 // #Met is the answer of a question row. Every answer but yes needs an explanation in the evidence.
 #Met: "yes" | "partly" | "no" | "n/a"
 
-// #Criticality is the weight of an open point or a deviation, lowest first. The values are placeholders.
+// #Need is what an open point needs from outside the card (PS2.11): the person's decision, a mechanism outside the
+// module (such as a collector that reads what the module states about itself), access the run did not have, or a
+// change of a design that is wrong. A bug of the card's own work is none of these: the worker fixes it.
+#Need: "decision" | "mechanism" | "access" | "design"
+
+// #Criticality is the weight of a point in the table of template version 1. Kept until PS2.12 converts the cards of
+// iteration 2; then it goes.
 #Criticality: "to do" | "risk" | "breaking"
 
 // #Question is one question row the template asks.
@@ -128,14 +134,25 @@ package templates
 	evidence!: string & !=""
 	// Only for these kinds of work, such as page. Absent: for every kind.
 	kinds?: [...string]
+	// A fact of the plan, not a quality (20 Dec): Met is yes or no, the line is grey and counts no colour.
+	fact?: bool
+	// The run flag of the front matter the answer must equal: yes is true, no is false.
+	flag?: string & =~"^[a-z_]+$"
 }
 
-// #PointList is a table of open points or deviations in a chapter.
+// #PointList is a table of open points or deviations in a chapter (PS2.11). Deviations are the worker's record:
+// | ID | Deviation | Why |, never coloured. Open points are what the outside must address: | ID | Point | Problem |
+// Needs | Why not you | Proposal | Disposition |: what it is, why it is a problem, what it needs, why the worker
+// cannot do it itself, and what is done when the person blesses it. Every open point is a failure (20 Dec): what
+// the worker can do, it does and reports in the Field report. The worker leaves the disposition empty; the
+// integrator writes an issue, or person.
 #PointList: {
 	// The heading of the list in its chapter.
 	name!: string & !=""
 	// The prefix of its row IDs: OP or DV, then a number.
 	prefix!: string & =~"^[A-Z]+$"
+	// The shape of its table.
+	shape!: "deviations" | "open points"
 }
 
 // #Chapter is one chapter of a work item.
@@ -175,8 +192,21 @@ package templates
 	version!: int & >0
 	// The answers of a question row.
 	met!: [...#Met] & [_, ...]
-	// The criticality values, lowest first.
-	criticality!: [...#Criticality] & [_, ...]
+	// What an open point can need.
+	needs!: [...#Need] & [_, ...]
+	// The two parts the evidence of a row answered partly names, in this order, each with its items separated by
+	// semicolons: what is met and what is missing (20 Dec). Version 2 cards only, until PS2.12.
+	partly!: [...string]
+	// When a phase is trivial (20 Dec): the rule the check applies to the run flag `*_trivial: true`.
+	trivial!: string & !=""
+	// What the "Why not you" of an open point names, per need (20 Dec). The check applies each.
+	why_not!: {[#Need]: string & !=""}
+	// The table of version 1 (| ID | Point | Criticality | Disposition |), accepted on a card without
+	// `template_version` in its front matter until PS2.12 removes it before iteration 3.
+	legacy?: {
+		criticality!: [...#Criticality] & [_, ...]
+		until!: string
+	}
 	// The Overview's metadata, in the order the cockpit shows it.
 	metadata!: [...#Field] & [_, ...]
 	// The chapters, in order. The Bottom line chapter is not here: the cockpit generates it.
@@ -188,9 +218,18 @@ package templates
 // workItem is the template itself. Change a row here, then let the Go test write it into the cockpit.
 workItem: #WorkItemTemplate & {
 	name:    "work-item"
-	version: 1
+	version: 2
 	met: ["yes", "partly", "no", "n/a"]
-	criticality: ["to do", "risk", "breaking"]
+	needs: ["decision", "mechanism", "access", "design"]
+	partly: ["Met:", "Missing:"]
+	trivial: "nothing is left open, no new interface or contract, no spike; changed texts, new files and new dependencies the design names are trivial"
+	why_not: {
+		decision: "the options the person chooses from, as \"<a> or <b>\""
+		mechanism: "the path outside `where` that must change, in backticks"
+		access:    "what the run was refused, quoted; a tool you can install, you install"
+		design:    "the row of this card that is wrong, such as D3, or the issue"
+	}
+	legacy: {criticality: ["to do", "risk", "breaking"], until: "PS2.12"}
 	metadata: [
 		{key: "kind", label: "Kind", required: true},
 		{key: "element", label: "Element", required: true},
@@ -207,6 +246,7 @@ workItem: #WorkItemTemplate & {
 		{key: "design_model", label: "Design: model tier"},
 		{key: "implementation_model", label: "Implementation: model tier"},
 		{key: "estimate_min", label: "Estimate (minutes)", required: true},
+		{key: "template_version", label: "Template version"},
 	]
 	chapters: [
 		{
@@ -217,7 +257,7 @@ workItem: #WorkItemTemplate & {
 			shape: "checklist"
 			questions: [
 				{id: "O1", question: "Is it one thing?", evidence: "one sentence of about 10 words, with no \"and\""},
-				{id: "O2", question: "Which checks show it is done?", evidence: "test phrases, each tied to a 6.5 verification sentence"},
+				{id: "O2", question: "Which checks show it is done?", evidence: "test phrases, each with the unit of its 6.5 verification sentence (such as F56.c), or \"new 6.5 sentence:\" and the sentence the design writes"},
 				{id: "O3", question: "Do the run flags follow the criteria?", evidence: "the criterion behind each flag"},
 			]
 		},
@@ -229,13 +269,14 @@ workItem: #WorkItemTemplate & {
 			shape: "checklist"
 			questions: [
 				{id: "D1", question: "Are all interfaces named?", evidence: "links to the elements, contracts and message types"},
-				{id: "D2", question: "Does it change a contract?", evidence: "no, or the contract"},
+				{id: "D2", question: "Does it change a contract?", evidence: "no, or the contract", fact: true},
 				{id: "D3", question: "Which traps could sink the implementation?", evidence: "each trap and how the design avoids it"},
-				{id: "D4", question: "Will the implementation be trivial?", evidence: "the criterion that decides it"},
-				{id: "D5", question: "Can the implementation run in an API session?", evidence: "what it needs from the person, or nothing"},
+				{id: "D4", question: "Will the implementation be trivial?", evidence: "what is open, new or a spike; or nothing", fact: true, flag: "implementation_trivial"},
+				{id: "D5", question: "Can the implementation run in an API session?", evidence: "what it needs from the person, or nothing", fact: true, flag: "implementation_api"},
 				{id: "D6", question: "Is there a mockup?", evidence: "the link to the mockup", kinds: ["page"]},
+				{id: "D7", question: "Does the module state only things about itself?", evidence: "each statement and what collects it, or the open point for a missing collector"},
 			]
-			points: [{name: "Open points", prefix: "OP"}]
+			points: [{name: "Open points", prefix: "OP", shape: "open points"}]
 		},
 		{
 			name:   "Implementation"
@@ -246,7 +287,7 @@ workItem: #WorkItemTemplate & {
 			questions: [
 				{id: "M1", question: "Does a real session reach the new part, not only a test?", evidence: "the command and its output"},
 			]
-			points: [{name: "Deviations", prefix: "DV"}, {name: "Open points", prefix: "OP"}]
+			points: [{name: "Deviations", prefix: "DV", shape: "deviations"}, {name: "Open points", prefix: "OP", shape: "open points"}]
 		},
 		{
 			name:   "Field report"
