@@ -288,3 +288,75 @@ func TestRealSchemaCopyIsObs(t *testing.T) {
 		t.Errorf("obs.schema.json differs from obs's %s; remedy: copy obs's file and name its commit in comments.go", found[0])
 	}
 }
+
+// B-7 (PG3.3, F59.c, F59.d): two colleagues save their own copy of one snapshot in Chromium; the import takes both
+// at their places. The nodes of a copy come from the elements with an id that obs-html wrote. Then today's page has
+// lost the node of one comment: it is kept as "place gone" at the nearest node left.
+func TestRealTwoSavedCopiesImport(t *testing.T) {
+	style := needReal(t)
+	page := snapshot(t, style)
+	dir := t.TempDir()
+	cleoText := "Is the snapshot offline?"
+	run(t, scene{Page: page, Out: filepath.Join(dir, "ben.html"), Width: 1280, Save: "download", Reader: "Ben Ortiz",
+		Quote: "keeps the reader's view", Text: benText})
+	run(t, scene{Page: page, Out: filepath.Join(dir, "cleo.html"), Width: 1280, Save: "download", Reader: "Cleo Park",
+		Quote: "Press Bless to bless a package.", Text: cleoText})
+	ben, _ := os.ReadFile(filepath.Join(dir, "ben.html"))
+	cleo, _ := os.ReadFile(filepath.Join(dir, "cleo.html"))
+
+	nodes := review.TodayNodes(ben)
+	if len(nodes) < 2 {
+		t.Fatalf("the reader finds %d nodes in a copy that obs-html wrote; want the page's blocks: %+v", len(nodes), nodes)
+	}
+	store := memStore{}
+	in := &review.Intake{Store: store, Notes: noNotes{}}
+	rep, err := in.Import(review.Page{Name: "queue", Nodes: nodes}, [][]byte{ben, cleo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Added != 3 || len(rep.Moved) != 0 || len(rep.Gone) != 0 {
+		t.Fatalf("report %+v; want 3 added (Ana's once, Ben's, Cleo's), none moved, none gone", rep)
+	}
+	for _, f := range []string{"comments.ana-lima.json", "comments.ben-ortiz.json", "comments.cleo-park.json"} {
+		if _, ok := store[f]; !ok {
+			t.Errorf("no %s in the store %v", f, mapKeys(store))
+		}
+	}
+
+	// Today's page lacks the node of Ben's comment and its text: the comment stays, as "place gone".
+	var benNode string
+	var ev struct {
+		Comments []struct {
+			Text   string `json:"text"`
+			Body   struct{ Text string }
+			Target struct{ Node string }
+		}
+	}
+	if err := json.Unmarshal(store["comments.ben-ortiz.json"], &ev); err != nil || len(ev.Comments) != 1 {
+		t.Fatalf("Ben's stored set: %v, %s", err, store["comments.ben-ortiz.json"])
+	}
+	benNode = ev.Comments[0].Target.Node
+	var left []review.Node
+	for _, n := range nodes {
+		if n.ID != benNode {
+			left = append(left, n)
+		}
+	}
+	store2 := memStore{}
+	in2 := &review.Intake{Store: store2, Notes: noNotes{}}
+	rep, err = in2.Import(review.Page{Name: "queue", Nodes: left}, [][]byte{ben})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Gone) != 1 || !strings.Contains(rep.Gone[0].Quote, "keeps the reader") || rep.Gone[0].From != benNode {
+		t.Errorf("report %+v; want Ben's comment gone from %s", rep, benNode)
+	}
+}
+
+func mapKeys(m memStore) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

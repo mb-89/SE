@@ -2,11 +2,15 @@ package review
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"io/fs"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -412,16 +416,29 @@ func shorten(s string) string {
 }
 
 var (
-	openTag = regexp.MustCompile(`(?is)<([a-z][a-z0-9]*)\b[^>]*?\sid="([A-Za-z0-9-]+(?::[a-z][a-z0-9-]*)?)"[^>]*>`)
+	idTag   = regexp.MustCompile(`(?is)<([a-z][a-z0-9]*)\b[^>]*?\sid="([A-Za-z0-9-]+(?::[a-z][a-z0-9-]*)?)"[^>]*>`)
+	nodeTag = regexp.MustCompile(`(?is)<([a-z][a-z0-9]*)\b[^>]*?\sdata-node-id="([A-Za-z0-9:_-]+)"[^>]*>`)
 	anyTag  = regexp.MustCompile(`(?s)<[^>]*>`)
 )
 
-// snapshotNodes reads the nodes of a saved copy in its order: each element with an id, and its text. A copy is the
-// page as it was when the comments were made, so its order is the old order (I4).
+// snapshotNodes reads the nodes of a saved copy in its order, each with its text. A copy that obs-html wrote names
+// each block in data-node-id, which is what a comment's target.node holds; a page without any such attribute is
+// read by the elements with an id. A copy is the page as it was when the comments were made, so its order is the
+// old order (I4).
 func snapshotNodes(page []byte) []Node {
-	var out []Node
 	s := string(page)
-	for _, m := range openTag.FindAllStringSubmatchIndex(s, -1) {
+	ms := nodeTag.FindAllStringSubmatchIndex(s, -1)
+	if len(ms) == 0 { // obs-html keeps the chapters' HTML in its gzipped data and draws them at run time
+		if h := artifactHTML(page); nodeTag.MatchString(h) {
+			s = h
+			ms = nodeTag.FindAllStringSubmatchIndex(s, -1)
+		}
+	}
+	if len(ms) == 0 {
+		ms = idTag.FindAllStringSubmatchIndex(s, -1)
+	}
+	var out []Node
+	for _, m := range ms {
 		tag := strings.ToLower(s[m[2]:m[3]])
 		id := s[m[4]:m[5]]
 		if tag == "script" || tag == "style" || id == "obs-comments" {
@@ -435,6 +452,54 @@ func snapshotNodes(page []byte) []Node {
 		out = append(out, Node{ID: id, Text: squeeze(html.UnescapeString(anyTag.ReplaceAllString(rest[:end], " ")))})
 	}
 	return out
+}
+
+var artifactData = regexp.MustCompile(`(?is)<script\b[^>]*\sid="artifact-data"[^>]*>(.*?)</script>`)
+
+// artifactHTML gives the HTML of the chapters of a page that obs-html wrote: its artifact data is gzipped JSON in
+// base64, and each chapter holds its HTML in a string. It gives "" for a page with none.
+func artifactHTML(page []byte) string {
+	m := artifactData.FindSubmatch(page)
+	if m == nil {
+		return ""
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(m[1])))
+	if err != nil {
+		return ""
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return ""
+	}
+	data, err := io.ReadAll(zr)
+	if err != nil {
+		return ""
+	}
+	var v any
+	if json.Unmarshal(data, &v) != nil {
+		return ""
+	}
+	var b strings.Builder
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			if strings.Contains(x, "data-node-id=") {
+				b.WriteString(x)
+				b.WriteByte('\n')
+			}
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			for _, k := range slices.Sorted(maps.Keys(x)) {
+				walk(x[k])
+			}
+		}
+	}
+	walk(v)
+	return b.String()
 }
 
 // readPlaces reads places.json: the comments whose place is gone, by id.
