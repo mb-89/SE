@@ -1800,6 +1800,8 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
+  // The folded row shows the shares of green, yellow and red lines, as the mockup does.
+  await until(async () => (await page.textContent('[data-item="1"] .flow .shares').catch(() => '')) === '20% 40% 40%', 5000, 'shares in the row');
   await openItem(page, 1);
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .ticket > details.chapter', (ds) => ds.map((d) => d.dataset.chapter + (d.open ? ':open' : '')))),
     '["Bottom line:open","Overview","Design","Implementation","Field report"]', 'chapters');
@@ -1814,6 +1816,7 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   assert((await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail')).includes('se note list shows log.time-bad'), 'M1 details show its evidence');
   // The Overview shows the metadata from the front matter.
   assert((await page.textContent('[data-item="1"] details.chapter[data-chapter="Overview"] dl')).includes('Guidance'), 'metadata list');
+  eq(await page.getAttribute('[data-item="1"] details.chapter[data-chapter="Overview"] dl a', 'href'), 'https://github.com/acme/proj/issues/2773', 'an issue in the metadata links');
   // No "For the person" is needed: Bless stays.
   eq(JSON.stringify(await rowActs(page, 1)), '["bless","send-back","park","comment"]', 'row buttons');
   eq(JSON.stringify(errors), '[]', 'no page errors');

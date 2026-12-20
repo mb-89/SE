@@ -366,6 +366,10 @@ details.queue .sep { color: var(--muted); font-weight: normal; }
 .flow { display: inline-flex; gap: 4px; white-space: nowrap; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .flow > span { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .flow > span.zero { opacity: .45; }
+.flow > span.shares { border: 0; padding: 0; display: inline-flex; gap: 2px; }
+.flow .shares > span { border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.flow .shares > .g { color: var(--ok); } .flow .shares > .y { color: var(--warn); } .flow .shares > .r { color: var(--bad); }
+.flow .shares > .zero { opacity: .45; }
 .versions { margin: 6px 0 8px; }
 .versions-head { margin: 4px 0; font-weight: 600; }
 .versions ul { margin: 0; padding-left: 18px; }
@@ -2151,7 +2155,15 @@ var SEChecks = (function () {
         for (const f of SEChecks.TEMPLATE.metadata) {
           const v = w.front[f.key];
           if (v == null || v === '') continue;
-          dl.append(el('dt', { text: f.label }), el('dd', { text: Array.isArray(v) ? v.join(', ') : v === true ? 'yes' : v === false ? 'no' : String(v) }));
+          // An issue (#12, owner/repo#12) links to GitHub: everything that links is metadata.
+          const dd = el('dd');
+          (Array.isArray(v) ? v : [v]).forEach((x, j) => {
+            if (j) dd.append(', ');
+            const m = /^(?:([\w.-]+\/[\w.-]+))?#(\d+)$/.exec(String(x).trim());
+            if (m) dd.append(el('a', { href: 'https://github.com/' + (m[1] || d.dataset.repo) + '/issues/' + m[2], target: '_blank', rel: 'noopener noreferrer', text: String(x).trim() }));
+            else dd.append(x === true ? 'yes' : x === false ? 'no' : String(x));
+          });
+          dl.append(el('dt', { text: f.label }), dd);
         }
         body.append(dl);
       }
@@ -2175,7 +2187,7 @@ var SEChecks = (function () {
   function slimIssue(i) {
     const sum = i.issue_dependencies_summary;
     return { number: i.number, title: i.title, state: i.state, labels: baseLabels(i), body: frontOnly(i.body), html_url: i.html_url,
-      assignee: i.assignee ? { login: i.assignee.login } : null, updated_at: i.updated_at, _repo: i._repo, _key: i._key,
+      assignee: i.assignee ? { login: i.assignee.login } : null, updated_at: i.updated_at, _repo: i._repo, _key: i._key, _shares: sharesOf(i) || undefined,
       issue_dependencies_summary: sum ? { blocked_by: sum.blocked_by, total_blocked_by: sum.total_blocked_by } : undefined };
   }
   // Comments: the answer comments, and the replies after the latest one. Earlier talk is never shown.
@@ -2298,9 +2310,25 @@ var SEChecks = (function () {
       flow.set(k, { buf, dep: seen.size });
     }
   }
+  // The shares of green, yellow and red lines of a waiting work item (PS2.10), from the body of the list read. The
+  // saved state keeps only the front matter, so it keeps the shares with it.
+  function sharesOf(i) {
+    if (i._shares) return i._shares;
+    const st = stateOf(i)[0];
+    if ((st !== 'se:wait-input' && st !== 'se:wait-output') || !SEChecks.isWorkItem(i.body)) return null;
+    const w = SEChecks.workItem(i.body);
+    if (!w.order.length) return null;
+    i._shares = SEChecks.bottomLine(w, st === 'se:wait-output' ? 'implementation' : 'design').shares;
+    return i._shares;
+  }
   function fillFlow(span, i) {
     const f = flow.get(i._key) || { buf: 0, dep: 0 };
     span.textContent = '';
+    const sh = sharesOf(i);
+    if (sh) {
+      const pct = (c) => el('span', { class: c + (sh[c] ? '' : ' zero'), text: sh[c] + '%' });
+      span.append(el('span', { class: 'shares', title: sh.g + '% green, ' + sh.y + '% yellow, ' + sh.r + '% red' }, pct('g'), ' ', pct('y'), ' ', pct('r')), ' ');
+    }
     // Like the status band's cells (DEC-U61): label and two digits, 99 means 99 or more.
     const two = (n) => String(Math.min(99, n)).padStart(2, '0');
     span.append(el('span', { class: 'buf' + (f.buf ? '' : ' zero'), title: 'Done, this frees ' + f.buf + ' package(s)', text: 'BUF' + two(f.buf) }), ' ',
