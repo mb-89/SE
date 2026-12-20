@@ -25,6 +25,29 @@ package msg
 		outside: vcs: {branches: ["main", "wp-12"]}
 		ask: {args: {op: "merge", branch: "wp-12", into: "main"}, actor: "agent", session: "w-12"}
 	}
+	examples: "a new sandbox project": {
+		outside: {vcs: {branches: []}, forge: {user: "acme", token: true}}
+		ask:    {args: {op: "init", name: "sandbox"}, actor: "agent", session: "s-41"}
+		answer: {text: =~"^acme/sandbox at ", needs_person: false}
+	}
+	errors: "a Git repository exists here": {
+		outside: vcs: {branches: ["main"]}
+		ask:            {args: {op: "init", name: "sandbox"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "vc.create.exists", cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}
+	}
+	errors: "no GitHub token": {
+		outside: {vcs: {branches: []}, forge: token: false}
+		ask:            {args: {op: "init", name: "sandbox"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "vc.create.no-token", cause: #Text, expectation: #Text, remedy: #Text}
+	}
+	errors: "the repository name is taken": {
+		outside: {vcs: {branches: []}, forge: {user: "acme", token: true, taken: ["sandbox"]}}
+		ask:            {args: {op: "init", name: "sandbox"}, actor: "agent", session: "s-41"}
+		outside_assume: false
+		reply: refused: {id: "vc.create.name-taken", cause: #Text, expectation: #Text, remedy: #Text}
+	}
 	errors: "the remote moved": {
 		outside: vcs: {remote_main: "7b3e90"}
 		ask:            {args: {op: "push", branch: "main", expect: "3a9f01"}, actor: "agent", session: "w-12"}
