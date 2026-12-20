@@ -42,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -470,11 +471,21 @@ Changes to the brief for this run:
 
 
 # ---------- GitHub ----------
+def passing_error(stderr: str) -> bool:
+    """Whether `gh api` failed on an error of GitHub's that passes by itself (HTTP 502, 503, 504)."""
+    return re.search(r"HTTP 50[234]\b", stderr or "") is not None
+
+
 def gh_api(method: str, path: str, body: dict | None = None) -> object:
-    """The real door: `gh api`, signed by `GH_TOKEN`."""
+    """The real door: `gh api`, signed by `GH_TOKEN`. GitHub's passing errors (HTTP 502, 503, 504) are
+    tried again, three times in all."""
     argv = ["gh", "api", "-X", method, path] + (["--input", "-"] if body is not None else [])
-    done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
-                          capture_output=True, text=True, check=False)
+    for attempt in range(3):
+        done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
+                              capture_output=True, text=True, check=False)
+        if not (done.returncode and passing_error(done.stderr)) or attempt == 2:
+            break
+        time.sleep(5 * (attempt + 1))
     if done.returncode:
         raise RuntimeError(f"gh api {method} {path}: {done.stderr.strip() or done.stdout.strip()}")
     return json.loads(done.stdout) if done.stdout.strip() else None
