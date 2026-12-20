@@ -926,6 +926,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
             raise RuntimeError("another claim changed the card's state at the same time")
         template = is_work_item(chosen.issue.get("body") or "")
         design = (package_path(chosen.package), package_of(chosen.issue.get("body") or ""))
+        base_commit = git("rev-parse", "HEAD", cwd=args.tree)
         start = prepare_tree(args.tree, branch, design if kind.name == "build" and not template else None)
         inputs, outs = Path(args.work, "in"), Path(args.work, "out")
         keep_out_of_commits(args.tree, args.work)
@@ -937,6 +938,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
         (inputs / "ticket.json").write_text(json.dumps({
             "repo": args.repo, "number": number, "title": chosen.issue.get("title", ""), "labels": labels,
             "phase": kind.name, "rework": chosen.rework, "branch": branch, "base": args.base,
+            "base_commit": base_commit,
             "run_url": args.run_url}, indent=1), encoding="utf-8")
         (inputs / "prompt.md").write_text(prompt_for(
             kind, chosen.issue, args.repo, chosen.package, branch, args.base, str(inputs), str(outs),
@@ -947,7 +949,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
                       "A later run or a session takes the card.")
         summary(f"**Card runner: {link(args.repo, number)} released before the work.** {error}")
         return 1
-    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start,
+    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start, base_commit=base_commit,
             model=model_of(chosen.issue, kind, args.model))
     summary("\n".join([f"**Card runner: claimed {line}.**", *[f"- {n}" for n in notes]]))
     return 0
@@ -1110,6 +1112,18 @@ def take(args: argparse.Namespace, api: Api = gh_api) -> int:
     return 0
 
 
+def holds_base(tree: str, base_commit: str) -> bool:
+    """Whether the branch holds the base commit the run started from (20 Dec: every agent gets up to
+    date first). Without a base commit there is nothing to check."""
+    if not base_commit:
+        return True
+    try:
+        git("merge-base", "--is-ancestor", base_commit, "HEAD", cwd=tree)
+        return True
+    except RuntimeError:
+        return False
+
+
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:
     cards, kind, number = Cards(api, args.repo), KINDS[args.kind], args.issue
     cards.relabel(number, [], [SUSPECT])  # the job lives: its own hand-in renews the claim
@@ -1138,6 +1152,9 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         problems = shape_problems(kind, package)
         if not committed:
             problems.insert(0, "the agent committed nothing")
+    if kind.name == "build" and committed and not holds_base(args.tree, args.base_commit):
+        problems.insert(0, f"the branch does not hold the base it started from ({args.base_commit[:7]}): "
+                           "get up to date first, then build")
     how, why = verdict(kind, result, problems, args.budget)
     what = read_text(out / "what-changed.txt", 300)
     # A finished design input leaves no branch: the issue's body carries it to the build. Only a
@@ -1239,6 +1256,7 @@ def make_parser() -> argparse.ArgumentParser:
     handed.add_argument("--branch", required=True)
     handed.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
     handed.add_argument("--start", required=True, help="the checkout's commit before the agent ran")
+    handed.add_argument("--base-commit", default="", help="the base's commit when the run started; the branch must hold it")
     handed.add_argument("--date", default=datetime.date.today().isoformat())
     watched = steps.add_parser("watch", help="the routine run's watchdog: release cards still suspect, mark the rest")
     watched.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))

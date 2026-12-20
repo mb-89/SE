@@ -253,7 +253,7 @@ jobs:
             --model "${{ steps.claim.outputs.model }}" \
             --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
             --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
-            --start "${{ steps.claim.outputs.start }}"
+            --start "${{ steps.claim.outputs.start }}" --base-commit "${{ steps.claim.outputs.base_commit }}"
 
   # The chain: the next card starts now, not at the next hour; also after a job that died, whose own
   # steps never ran. A run that GitHub's own token starts by workflow_dispatch may start workflows.
