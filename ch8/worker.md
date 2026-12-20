@@ -3,7 +3,7 @@
 You build one item of SE in your own cloud session: your own clone of `mb-89/SE`. Work on a branch `ch8/<item id>` made from `concept-research`. The item brief (`python3 ch8/build.py brief <item id>`, items in `ch8/items.json`) names its cases, the elements they cross, the paths you may write and the command that runs its cases. Other workers build other items at the same time, in their own sessions. Read this whole page first.
 
 ## Start
-1. Read `HANDOVER.md` (only "Where things are" and "The person's standing rules"), `ch8/progress.md` and `ch8/progress/` (what earlier workers learned), and `git log --oneline -15`.
+1. Read `RULES.md` (the person's standing rules), `ch8/progress.md` and `ch8/progress/` (what earlier workers learned), and `git log --oneline -15`.
 2. Read the element's design (`ch6/designs.json`, its key; or the page `ch6/pages/<E>.html`) and every contract the item uses or offers (`ch6/contracts.json`), C41 (stored formats) and C43 (answers and refusals) included.
 3. Read the item's cases (in `se/tests/cases/*.json`, by id) and `se/tests/README.md`, and `changes/CR-14.md` (lean cases).
 4. Run the item's cases with the command of the brief, once more with `SE_RED=1`. A case is red because it is not built, or because the code of round 1 answers against words that changed since (`se land` became `se push dev`, the shell door adds the chat ID instead of `CLAUDE_ENV_FILE`, ...). A case that looks wrong against its words: report it (8.4), do not build around it.

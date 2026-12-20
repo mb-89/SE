@@ -141,13 +141,26 @@ def with_person(issue: dict) -> bool:
     return WITH_PERSON in labels_of(issue)
 
 
-def candidates(issues: list[dict], box: str = "api") -> list[tuple[Kind, dict]]:
+def in_template(issue: dict) -> bool:
+    """Whether the card is written in the work item template (PS2.10): it has the chapter Overview.
+    A card in the old form waits for the sweep (RUN3) before its design is written."""
+    return re.search(r"^## Overview\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M) is not None
+
+
+def candidates(issues: list[dict], box: str = "api", by_hand: bool = False) -> list[tuple[Kind, dict]]:
     """The startable cards a box may take, in order. The API box leaves cards with `se:with-person`
-    to a cloud session; a cloud session may take any card. Blessed inputs go before new designs, each
-    in issue order, which is the plan's."""
+    to a cloud session; a cloud session may take any card. A design is written only on a card in the
+    template, except for a card named by hand. Blessed inputs go before new designs, each in issue
+    order, which is the plan's."""
     ready = [(kind, issue) for issue in issues
-             if (kind := kind_of(issue)) and (box == "cloud" or not with_person(issue))]
+             if (kind := kind_of(issue)) and (box == "cloud" or not with_person(issue))
+             and (by_hand or kind.name == "build" or in_template(issue))]
     return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
+
+
+def waiting_for_the_sweep(issues: list[dict]) -> int:
+    """How many cards would be ready for a design but are not yet in the template."""
+    return sum(1 for issue in issues if (kind := kind_of(issue)) and kind.name == "design" and not in_template(issue))
 
 
 # The colour of one line of a chapter (PS2.10): Met yes is green, partly yellow, no red, n.a. not
@@ -477,7 +490,7 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
          box: str = "api") -> Pick:
     """The card this box takes, or NoRun with the reason. A card named by hand may have
     `se:with-person`, and an earlier stop does not keep it back."""
-    ready = candidates(issues, "cloud" if wanted is not None else box)
+    ready = candidates(issues, "cloud", by_hand=True) if wanted is not None else candidates(issues, box)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
         if not ready:
@@ -495,8 +508,11 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
         else:
             return Pick(kind, issue, comments)
     kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
+    old = waiting_for_the_sweep(issues)
+    why = [f"{kept} kept for a session by `{WITH_PERSON}`"] if kept else []
+    why += [f"{old} not yet in the template, waiting for the sweep"] if old else []
     raise NoRun(f"no startable card among {len(issues)} open packages"
-                + (f" ({kept} kept for a session by `{WITH_PERSON}`)" if kept and wanted is None else ""))
+                + (f" ({'; '.join(why)})" if why and wanted is None else ""))
 
 
 def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> str:
