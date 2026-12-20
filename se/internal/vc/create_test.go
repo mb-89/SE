@@ -154,3 +154,5 @@ func TestNothingPushed(t *testing.T) {
 }
 
 var _ sio.VersionControl = (*recorder)(nil)
+
+// The six element tests of VC1.4 N-1 to N-6 run against the Git fake and a GitHub in memory.
