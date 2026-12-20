@@ -24,7 +24,11 @@
 # - a key: the repository secret ANTHROPIC_API_KEY.
 # Without a sign-in every run is a dry run, which says which card it would claim and writes nothing.
 #
-# Optional repository variables: SE_RUNNER_MODEL (default claude-opus-5-5), SE_RUNNER_EFFORT,
+# The model (RUN4): a work item runs each phase on its tier, `design_model` and `implementation_model`
+# in its front matter, else by the rule in card_runner.py's tier_of (Design opus, Implementation sonnet,
+# haiku or sonnet where trivial). A stop below opus raises the tier, and the next run takes the card again.
+#
+# Optional repository variables: SE_RUNNER_MODEL (cards in the old form; default claude-opus-5-5), SE_RUNNER_EFFORT,
 # SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
 name: card-runner
@@ -175,6 +179,7 @@ jobs:
           fi
           uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
             --tree "$GITHUB_WORKSPACE/tree" --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
+            --model "${{ steps.claim.outputs.model }}" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
       - name: Hand in on the issue
         id: handin
@@ -184,6 +189,7 @@ jobs:
         run: |
           uv run --no-project python runner/tools/card_runner.py hand-in \
             --tree tree --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
+            --model "${{ steps.claim.outputs.model }}" \
             --issue "${{ steps.claim.outputs.issue }}" --kind "${{ steps.claim.outputs.kind }}" \
             --package "${{ steps.claim.outputs.package }}" --branch "${{ steps.claim.outputs.branch }}" \
             --start "${{ steps.claim.outputs.start }}"
