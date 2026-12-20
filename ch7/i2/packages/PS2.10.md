@@ -96,12 +96,14 @@ The retro owns this list: it decides what goes in, and collects the answers by q
 
 | # | Test | Red line before the build | Result |
 |---|---|---|---|
-| T1 | a body with a missing chapter, an extra section or a row without its Met is refused, with the row's ID | accepted today | |
-| T2 | a Met other than yes with no explanation is refused | no such field today | |
-| T3 | the Bottom line lists exactly the red and yellow lines, the points and the ! rows, most critical first | no generated chapter today | |
-| T4 | an unanswered red line or a sent-back line disables Bless and names the lines in its tooltip; with none, Bless blesses all lines | no per-line answers today | |
-| T5 | an answer still points at its line after the body is edited | no line IDs today | |
-| T6 | the cockpit's existing tests pass unchanged (house styles kept) | - | |
+| T1 | a body with a missing chapter, an extra section or a row without its Met is refused, with the row's ID | accepted today | pass: `workitem.cjs` T1a to T1h |
+| T2 | a Met other than yes with no explanation is refused | no such field today | pass: `workitem.cjs` T2 |
+| T3 | the Bottom line lists exactly the red and yellow lines, the points and the ! rows, most critical first | no generated chapter today | pass: `workitem.cjs` T3a to T3c, `run.cjs` T72 |
+| T4 | an unanswered red line or a sent-back line disables Bless and names the lines in its tooltip; with none, Bless blesses all lines | no per-line answers today | pass: `workitem.cjs` T4a, `run.cjs` T73 |
+| T5 | an answer still points at its line after the body is edited | no line IDs today | pass: `workitem.cjs` T5a, `run.cjs` T74 |
+| T6 | the cockpit's existing tests pass unchanged (house styles kept) | - | pass, with one change: T1's file limit is 200 KB (DV1) |
+| T7 | the cockpit carries the template as `work-item.cue` defines it, enums included | - | pass: Go `TestWorkItemTemplateInCockpit` |
+| T8 | each question ID is unique and has its chapter's letter | - | pass: Go `TestWorkItemQuestionIDs` |
 
 ## Open
 
@@ -112,9 +114,78 @@ The retro owns this list: it decides what goes in, and collects the answers by q
 | OP3 | The trivial/complexity mark of the card runner (#2811) reads the run flags of the Overview | to do | #2811 |
 | OP4 | The item templates move to SE templates (SET1.4 and SET1.5) | to do | #2768 |
 
+## Changes at bless
+
+None. The person blessed the design input in the design session, with no change text.
+
+## Red
+
+Each test failed for the right reason before the build:
+
+- T1: `FAIL T1b ... assert: names the missing chapter: ` (no problem at all); T1c to T1g alike; T1h: `assert exit code: got 0, want 1`.
+- T2: `FAIL T2 ... assert: names O3: ` (no problem).
+- T3: `FAIL T3a ... C.workItem is not a function`; T72: `assert chapters: got "[]"`.
+- T4: `FAIL T4a ... C.workItem is not a function`; T73: `page.getAttribute: Timeout 30000ms exceeded` (no Bless: a body without "For the person" lost it).
+- T5: `FAIL T5a ... C.workItem is not a function`; T74: `page.textContent: Timeout 30000ms exceeded` (no line rows).
+- T7: `TestWorkItemTemplateInCockpit: fail`: cockpit.html has no line `const TEMPLATE = {...}; // work-item-template`.
+
 ## Design output
 
-Not yet: filled at the build.
+Outcome: the person reads every work item in the cockpit the same way. First a generated Bottom line with
+traffic-light shares and the lines to answer, then four chapters. Reached in the cockpit; not yet on a real issue.
+
+### For the person
+
+1. **Outcome not reached on a real issue.** The cockpit shows a work item as designed, but no issue uses the template yet. This run cannot write issues. → new card: "Write the first work items in the template, and let the runner hand out only the ticket".
+2. **What you bless:** a body with `template: work-item` opens on its Bottom line. It has the status bar, the lines to answer (most critical first) and each chapter's bottom line. The four chapters fold below it.
+3. **Per line:** Bless, Send back and Comment. A red line you have not blessed, or a line you sent back, greys out the item's Bless; its tooltip names the lines. The answer comment names each line by its ID.
+4. **Deviation (DV1):** the cockpit file grows from 140 KB to 180 KB, so T1's limit goes from 150 KB to 200 KB. CP1 raised it the same way before.
+5. **Risk taken (DV2):** items in the old format still show as before. The open items and package files use it, and removing it would break your queue today.
+
+### What was built
+
+- `se/process/templates/work-item/work-item.cue`: `#Met`, `#Criticality`, `#Question`, `#PointList`, `#Chapter`,
+  `#Field`, `#WorkItemTemplate`, and the template itself, `workItem` (version 1). `#DesignInput` stays for the old
+  format (DV2).
+- `se/internal/templates/derive.go`: `Set.Data(field)` gives a regular field of the template files, such as
+  `workItem`. Tests T7 and T8 in `workitem_test.go`.
+- `tools/cockpit/cockpit.html` (version 1.8):
+  - In `<script id="item-checks">`: the line `const TEMPLATE = ...` (the export of `workItem`), the body reader
+    `workItem()`, `workItemProblems()`, `colourOf()`, `bottomLine()`, `blockers()` and `lineAnswers()`.
+    `problems()` adds the work item problems, so `check.cjs` refuses a bad body (D4).
+  - In the page: `buildWorkItem()` draws the Bottom line chapter and the four chapter folds. The chapters' text comes
+    from GitHub's sanitized HTML, as for every ticket. `lineRow()` reuses the row line, the answer buttons and the
+    comment bubble. `drawActs()` greys out Bless with `aria-disabled` and a tooltip. `answer()` writes `lines` and
+    `notes` into the `se:answer` record. `fillFlow()` shows the shares in the row.
+  - The agent block has a chapter "The work item template"; help chapter 4 explains the Bottom line.
+- `se/process/templates/work-item/work-agent.md`: the work agent (D5). It goes from "work on ticket N" to a
+  submitted chapter, and checks with `check.cjs` before each write.
+- Tests: `tools/cockpit/test/workitem.cjs` (14 tests, no browser), `run.cjs` T72 to T74, fixture
+  `test/work-item.md`.
+
+### Differs from the design input
+
+| ID | Deviation | Criticality | Disposition |
+|---|---|---|---|
+| DV1 | T6 was "existing tests pass unchanged". T1's file limit changed from 150 KB to 200 KB; no other old test changed. | to do | none: the limit guards "one file, no install"; CP1 raised it the same way |
+| DV2 | The old format (For the person, design input and output) stays beside the new one, against DEC-U52 and DEC-U66. The queue heads still say "Design inputs" and "Design outputs". | risk | → new card: "Move open items and package files to the work item template, then remove the old path from the cockpit and #DesignInput" |
+| DV3 | The work agent is a file beside the template, not yet an installed plugin agent. Its install changes a recorded fixture, which needs `go test -update`; SE's hook allows only `se test`. | to do | → new card: "Install se-work as an agent of SE's plugin" |
+| DV4 | The Design review lists the Overview and Design lines; the Implementation review lists Implementation and Field report. The mockup listed only the chapter under review. | to do | none: the Overview has no other review |
+| DV5 | The per-line answers and notes stay in the page until the item's answer. A reload loses them. | to do | none: the mockup kept them the same way |
+
+### Findings
+
+- The card runner's `line_colours()` (`tools/card_runner.py`, RUN1) and the cockpit's `colourOf()` hold the same colour rule twice. They agree on a valid body. → mb-89/SE#2815: the engine owns the rule.
+- `se test` selects no Go test after a change to `cockpit.html`, though `TestWorkItemTemplateInCockpit` reads it. `se test --all` selected 0 tests too. → new card: "se test: select a test by the files it reads, and make --all run all".
+- `TestNoDaemonStillTakes` and `TestElementSuitesHubOff` fail on this runner, on a clean `main` too. → new card: "Two Go tests fail on the card runner's machine".
+- The engine part (red run at Design submit, gates, Changes from the diff, time stamps) is not built. → mb-89/SE#2815.
+
+### Time
+
+- **Work:** 70 min (CUE template, checks, page, tests, agent file, help, this output).
+- **Overhead:** 25 min (reading the brief, the cockpit and the mockup; Playwright install; merge of main; Go suite runs).
+- **Lost:** 10 min. `se test` selected nothing until a Go file changed. Playwright does not click an `aria-disabled`
+  button. The 150 KB limit. One wrong index in a test.
 
 
 ---
