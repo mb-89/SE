@@ -180,11 +180,15 @@ def waiting_for_the_sweep(issues: list[dict]) -> int:
     return sum(1 for issue in issues if (kind := kind_of(issue)) and kind.name == "design" and not in_template(issue))
 
 
-# The colour of one line of a chapter (PS2.10): Met yes is green, partly yellow, no red, n.a. not
-# counted; a line marked important ("!") is red. An open point or deviation is green at the lowest
-# criticality with an issue, yellow at a higher one with an issue, red without an issue or at breaking.
+# The colour of one line of a chapter, as the cockpit's colourOf gives it (PS2.10, PS2.11): Met yes is
+# green, partly yellow, no red, n.a. not counted; a line marked important ("!") is red, a field report
+# row too. A deviation is not counted. An open point is yellow once an issue takes it, red while its
+# disposition is empty or `person`. The point table of template version 1 (criticality) keeps its
+# rule until PS2.12: green at the lowest criticality with an issue, yellow at a higher one with an
+# issue, red without an issue or at breaking.
 MET = {"yes": "green", "partly": "yellow", "no": "red"}
 CRITICALITY = ("to do", "risk", "breaking")
+ISSUE = re.compile(r"^(#\d+|[\w.-]+/[\w.-]+#\d+)$")
 
 
 def table_rows(text: str) -> list[dict[str, str]]:
@@ -216,6 +220,13 @@ def line_colours(package: str) -> list[str]:
             if row.get("!", "").strip() not in ("", "-", "[ ]", "no"):
                 colour = "red"
             colours.append(colour)
+        elif "answer" in row and "!" in row:
+            if row["!"].strip() not in ("", "-", "[ ]", "no"):
+                colours.append("red")
+        elif "deviation" in row and "why" in row:
+            continue
+        elif "needs" in row and "disposition" in row:
+            colours.append("yellow" if ISSUE.match(row["disposition"].strip()) else "red")
         elif "criticality" in row and "disposition" in row:
             level = row["criticality"].lower().strip("* ")
             has_issue = "#" in row["disposition"]

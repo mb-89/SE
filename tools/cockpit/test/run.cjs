@@ -1802,12 +1802,12 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
   // The folded row shows the shares of green, yellow and red lines, as the mockup does.
-  await until(async () => (await page.textContent('[data-item="1"] .flow .shares').catch(() => '')) === '20% 40% 40%', 5000, 'shares in the row');
+  await until(async () => (await page.textContent('[data-item="1"] .flow .shares').catch(() => '')) === '0% 50% 50%', 5000, 'shares in the row');
   await openItem(page, 1);
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .ticket > details.chapter', (ds) => ds.map((d) => d.dataset.chapter + (d.open ? ':open' : '')))),
     '["Bottom line:open","Overview","Design","Implementation","Field report"]', 'chapters');
-  eq(JSON.stringify(await lineIds(page, 1)), '["OP3:r","F6:r","M1:y","DV1:y","OP2:g"]', 'lines of the implementation');
-  eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '20% green, 40% yellow, 40% red', 'status bar');
+  eq(JSON.stringify(await lineIds(page, 1)), '["OP3:r","F6:r","M1:y","OP2:y","DV1:n"]', 'lines of the implementation');
+  eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '0% green, 50% yellow, 50% red', 'status bar');
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .bottom-line .bls li', (ls) => ls.map((l) => l.querySelector('a').textContent))), '["Overview","Design","Implementation","Field report"]', 'chapter bottom lines');
   // A chapter link opens its chapter.
   // A chapter link opens its chapter and scrolls to its header (the person, 20 Dec).
@@ -1861,7 +1861,7 @@ test('T73 a red line not blessed, or a sent-back line, greys out Bless and names
   assert(fake.issues.get(1).comments[0].body.includes('M1'), 'the comment text names the line');
   // Nothing red, nothing answered: Bless blesses every line.
   await openItem(page, 2);
-  eq(JSON.stringify(await lineIds(page, 2)), '["O3:y","OP1:g"]', 'lines of the design');
+  eq(JSON.stringify(await lineIds(page, 2)), '["O3:y","OP1:y"]', 'lines of the design');
   eq(await page.getAttribute(rowBless(2), 'aria-disabled'), null, 'Bless free');
   await page.click(rowBless(2));
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed');
