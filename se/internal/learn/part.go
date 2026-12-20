@@ -1,12 +1,20 @@
 package learn
 
 import (
+	"time"
+
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/learn/notes"
 	"se/internal/module"
 	"se/internal/msg"
+)
+
+// How long the part waits for the Log element's store: restoreTries asks, restoreEvery apart.
+const (
+	restoreTries = 100
+	restoreEvery = 100 * time.Millisecond
 )
 
 // Run is the part of the Learn module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it starts the note
@@ -38,11 +46,8 @@ func Starter(project func(top string) bool) func(string, sio.Hub) func() {
 		if err != nil {
 			return func() {}
 		}
-		stopRestore, err := l.Restore()
-		if err != nil {
-			stopServe()
-			return func() {}
-		}
+		// The Log element's store may start after this part: a refused list is asked again for a while.
+		stopRestore := l.RestoreWhenReady(restoreTries, restoreEvery, time.Sleep)
 		return func() { stopRestore(); stopServe() }
 	}
 }

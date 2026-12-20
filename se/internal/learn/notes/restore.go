@@ -6,6 +6,9 @@ package notes
 // notes/mirror as it reads). It merges both by note ID.
 
 import (
+	"sync"
+	"time"
+
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -20,14 +23,67 @@ type Adopter interface {
 // artifact's come when the agent's next tool call fills the mirror. A refusal of the list or the refresh leaves
 // that source empty: the notes Learn can reach are open, and N shows them as they are.
 func (l *Learn) Restore() (stop func(), err error) {
-	var found []*msg.Note
-	if a, err := l.port.Call(LocalName, &msg.Note{Op: "list"}); err == nil {
-		for _, m := range a {
-			if n, ok := m.(*msg.Note); ok && n.ID != "" {
-				found = append(found, n)
+	found, _ := l.listLocal()
+	return l.finish(found)
+}
+
+// RestoreWhenReady is Restore for a daemon part: the Log element's store may start after Learn, so a refused list
+// is asked again every `every`, up to `tries` times, until done is closed. It gives at once; stop ends it.
+func (l *Learn) RestoreWhenReady(tries int, every time.Duration, sleep func(time.Duration)) (stop func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	var stopWatch func()
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; ; i++ {
+			found, err := l.listLocal()
+			if err == nil || i+1 >= tries {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if st, err := l.finish(found); err == nil {
+					stopWatch = st
+				}
+				return
+			}
+			sleep(every)
+			select {
+			case <-done:
+				return
+			default:
 			}
 		}
+	}()
+	return func() {
+		once.Do(func() { close(done) })
+		wg.Wait()
+		if stopWatch != nil {
+			stopWatch()
+		}
 	}
+}
+
+// listLocal asks notes/local for the kept notes: their ids and sessions.
+func (l *Learn) listLocal() ([]*msg.Note, error) {
+	a, err := l.port.Call(LocalName, &msg.Note{Op: "list"})
+	if err != nil {
+		return nil, err
+	}
+	var found []*msg.Note
+	for _, m := range a {
+		if n, ok := m.(*msg.Note); ok && n.ID != "" {
+			found = append(found, n)
+		}
+	}
+	return found, nil
+}
+
+// finish merges the local notes found into notes/open, follows the mirror and asks for its refresh.
+func (l *Learn) finish(found []*msg.Note) (stop func(), err error) {
 	l.mu.Lock()
 	for _, n := range found {
 		if _, ok := l.open[n.ID]; !ok {

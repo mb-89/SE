@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
@@ -113,6 +114,36 @@ func TestRestoreSurvivesRefusals(t *testing.T) {
 	h, _ := restored(t, listCall("n-000000000001"), r)
 	if got := ids(open(t, h)); !slices.Equal(got, []string{"n-000000000001"}) {
 		t.Errorf("notes/open holds %v; want the local note", got)
+	}
+	h.Done()
+}
+
+// In the daemon the Log element's store may start after Learn: RestoreWhenReady asks again after a refused list, and
+// writes the local notes once the store answers.
+func TestRestoreWaitsForTheStore(t *testing.T) {
+	refusal, _ := json.Marshal(map[string]any{"refused": map[string]any{"cause": "no responder for notes/local",
+		"expectation": "the Log element answers notes/local", "remedy": "ask again"}})
+	first := listCall()
+	first.Reply = refusal
+	h := fakehub.New(t, instance)
+	h.Script(first, listCall("n-000000000001"), refreshCall())
+	l := NewWith(h.Port(), Local{Port: h.Port()}, nil)
+	stopServe, err := l.Serve()
+	if err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	defer stopServe()
+	asked := 0
+	stop := l.RestoreWhenReady(5, time.Millisecond, func(time.Duration) { asked++ })
+	for guard := time.Now().Add(2 * time.Second); len(open(t, h)) == 0 && time.Now().Before(guard); {
+		time.Sleep(5 * time.Millisecond) // hang guard only: the restore runs in its own goroutine
+	}
+	stop()
+	if got := ids(open(t, h)); !slices.Equal(got, []string{"n-000000000001"}) {
+		t.Errorf("notes/open holds %v; want the local note", got)
+	}
+	if asked != 1 {
+		t.Errorf("the restore waited %d times; want once, for the refused list", asked)
 	}
 	h.Done()
 }

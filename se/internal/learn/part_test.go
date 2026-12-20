@@ -43,6 +43,10 @@ func TestLearnPartStarts(t *testing.T) {
 		stop := Starter(func(string) bool { return w.project })("/work/proj", partHub{b})
 		pages, _ := b.Port("pages") // a reader of notes/open and a caller of notes/add
 		v, _ := pages.Read("notes/open")
+		for guard := time.Now().Add(2 * time.Second); w.project && len(v.Messages) == 0 && time.Now().Before(guard); {
+			time.Sleep(5 * time.Millisecond) // hang guard only: the restore runs in its own goroutine
+			v, _ = pages.Read("notes/open")
+		}
 		_, askErr := pages.Call("notes/add", &msg.Request{Kind: "notes/add", Args: map[string]any{"text": "x"}})
 		stop()
 		b.Close()
