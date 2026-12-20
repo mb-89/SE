@@ -35,7 +35,22 @@ SE's hooks refuse a whole shell command for one bad part, and the other steps in
 ## Done means done
 
 A card is done when its outcome works, not when you have written down what is missing. Writing an open point is
-never a way to stop.
+never a way to stop. **Every open point is a failure**: of the plan, or of the worker who did not use its head.
+What you can fix, you fix, you report it in the Field report (F2 for what you decided, F4 for what went badly),
+and you go on. The retro reads the Field report.
+
+Before you write an open point, answer these questions in order. The first `yes` ends it: you do the work.
+
+1. Can you do it yourself with the tools of this run? A missing tool you install; a missing file you write; a
+   missing test you write and tie to its 6.5 sentence; a small choice the Design leaves open you make and name
+   in F2.
+2. Is it inside your area of work: `where`, or a file next to it that the module's own work needs?
+3. Only now: who else must act, and why not you? That is the open point's `Why not you`, and the check holds it to
+   its need:
+   - `decision`: the options the person chooses from, as `<a> or <b>`.
+   - `mechanism`: the path outside `where` that must change, in backticks. A path inside `where` is refused.
+   - `access`: what the run was refused, quoted. "Not installed" is no access: install it.
+   - `design`: the row of this card that is wrong (such as `D3`), or the issue.
 
 - **A bug you find in your own work, you fix.** It is neither a deviation nor an open point.
 - **A module states things only about itself.** It never wires itself into something outside it: a collector
@@ -46,11 +61,19 @@ never a way to stop.
   needs (a test helper, the module's own help entry) you change; name it in a deviation.
 - **A deviation** is a change from the Design you made and stand behind, with its why. A detail the Design did not
   name is no deviation; write it in the chapter's text.
-- **An open point** is only what you cannot do in this run: the person's `decision`, a missing `mechanism` outside
-  the module, `access` this run did not have, or a `design` that is wrong. Where a deviation needs outside work,
-  the open point's Point is only that deviation's ID (`DV2`): never say a thing twice. Problem says why it is a
-  problem, for a reader who does not know the card. Proposal says what is done when the person blesses the line.
+- **An open point** is only what the questions above leave: the person's `decision`, a missing `mechanism`
+  outside the module, `access` this run did not have, or a `design` that is wrong. A remark, a risk you only name,
+  or a choice you could make is no open point. Where a deviation needs outside work, the open point's Point is only
+  that deviation's ID (`DV2`): never say a thing twice. Problem says why it is a problem, for a reader who does not
+  know the card. Why not you answers question 3. Proposal says what is done when the person blesses the line.
   Leave its Disposition empty: the integrator, or the person, decides who takes it.
+- **D2, D4 and D5 state facts**, `yes` or `no`, and the cockpit shows them grey. D4 and D5 agree with the run flags
+  `implementation_trivial` and `implementation_api`. The implementation is trivial when nothing is left open, no
+  interface or contract is new or changed, and it is no spike. Changed texts, new files and new dependencies the
+  Design names are trivial.
+- **O2 ties each check to its 6.5 verification sentence** by its unit (such as `F56.c`, in
+  `ch6/i2/verification.md`). Where 6.5 has none for the card, the Design writes one: `new 6.5 sentence: <sentence>`.
+  Tying a test is your work, never an open point.
 - **A row answered `partly`** lists what is met and what is missing, one item each, in this order:
   `Met: <item>; <item>. Missing: <item>; <item>.`
 - **What a check or monitor already reports is not yours to report again**, nor a test that fails on the base

@@ -4,7 +4,9 @@
 # - with `write` unticked (the default), it writes nothing on GitHub: the new bodies and the report
 #   are the run's artifact "sweep", to read first;
 # - with `write` ticked, it writes each checked body, sets `se:with-person` where the card needs the
-#   person, and posts the report on RUN3 (mb-89/SE#2818).
+#   person, and posts the report on RUN3 (mb-89/SE#2818);
+# - with `again` ticked, it sweeps the cards that wait for the person into template version 2 (20 Dec);
+#   a card with work left goes back to the runner.
 # The sign-in to the Claude API is the card runner's (card-runner.yml).
 name: card-sweep
 
@@ -20,6 +22,11 @@ on:
         required: false
         default: "0"
         type: string
+      again:
+        description: "Sweep again: the cards that wait for the person, into template version 2 (20 Dec)"
+        required: false
+        default: false
+        type: boolean
       write:
         description: "Write the bodies on GitHub (unticked: the artifact only)"
         required: true
@@ -97,6 +104,7 @@ jobs:
           ISSUES: ${{ inputs.issues }}
           LIMIT: ${{ inputs.limit }}
           WRITE: ${{ inputs.write }}
+          AGAIN: ${{ inputs.again }}
         run: |
           if [ "$SIGN_IN" = none ]; then echo "no sign-in to the Claude API: see card-runner.yml" >&2; exit 1; fi
           picked=
@@ -107,6 +115,7 @@ jobs:
           case "$LIMIT" in ""|*[!0-9]*) LIMIT=0 ;; esac
           mode=
           [ "$WRITE" != true ] || mode=--write
+          [ "$AGAIN" != true ] || mode="$mode --again"
           uv run --no-project --with anthropic python tools/card_sweep.py --repo "${{ github.repository }}" \
             --tree . --out "$RUNNER_TEMP/sweep" --run-url "$RUN_URL" --limit "$LIMIT" $picked $mode
       - uses: actions/upload-artifact@v4

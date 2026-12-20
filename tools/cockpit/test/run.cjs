@@ -1870,7 +1870,7 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
 
 test('T73 a red line not blessed, or a sent-back line, greys out Bless and names the lines; with none, Bless blesses every line (PS2.10)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
-  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | yes | |');
+  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
   fake.add({ number: 2, title: 'ER1.5 Another', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
@@ -1898,19 +1898,19 @@ test('T73 a red line not blessed, or a sent-back line, greys out Bless and names
   assert(fake.issues.get(1).comments[0].body.includes('M1'), 'the comment text names the line');
   // Nothing red, nothing answered: Bless blesses every line.
   await openItem(page, 2);
-  eq(JSON.stringify(await lineIds(page, 2)), '["O3:y","OP1:y"]', 'lines of the design');
+  eq(JSON.stringify(await lineIds(page, 2)), '["OP1:y"]', 'lines of the design: D4 states a fact, grey');
   eq(await page.getAttribute(rowBless(2), 'aria-disabled'), null, 'Bless free');
   await page.click(rowBless(2));
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed');
   const k = marker(fake.issues.get(2).comments[0]);
-  eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"O3":"bless","OP1":"bless"}', 'every line blessed');
+  eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"OP1":"bless"}', 'every line blessed');
 });
 
 test('T74 an answer still points at its line after the agent edits the body (PS2.10)', async (b, fake) => {
   const before = WI_BODY;
   const after = wiEdit(WI_BODY, '| D1 | Are all interfaces named? | yes |', '| D4 | Will the implementation be trivial? | no | ! | Texts reach the person; now with the list of texts. |\n| D1 | Are all interfaces named? | yes |')
-    .replace('| D4 | Will the implementation be trivial? | no | ! | A text the person reads changes. |\n', '');
-  const old = '<!-- se:answer ' + JSON.stringify({ v: 1, tab: 'input', act: 'send-back', body_sha256: sha256(before), lines: { D4: 'send-back', O3: 'bless' }, notes: { D4: 'List the texts.' } }) + ' -->\n**Sent back** (design)';
+    .replace('| D4 | Will the implementation be trivial? | no | ! | OP1 is open. |\n', '');
+  const old = '<!-- se:answer ' + JSON.stringify({ v: 1, tab: 'input', act: 'send-back', body_sha256: sha256(before), lines: { D4: 'send-back', OP1: 'bless' }, notes: { D4: 'List the texts.' } }) + ' -->\n**Sent back** (design)';
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: after, comments: [{ body: old }] });
   const { page } = await open(b, fake, { poll: 60000 });
   await ready(page);
@@ -1918,8 +1918,7 @@ test('T74 an answer still points at its line after the agent edits the body (PS2
   const last = await page.textContent('[data-item="1"] details.ln[data-line="D4"] .last-answer');
   assert(last.includes('Sent back') && last.includes('List the texts.'), 'D4 shows its last answer: ' + last);
   assert((await page.textContent('[data-item="1"] details.ln[data-line="D4"]')).includes('now with the list of texts'), 'with its new text');
-  assert((await page.textContent('[data-item="1"] details.ln[data-line="O3"] .last-answer')).includes('Blessed'), 'O3 shows its bless');
-  eq(await page.$('[data-item="1"] details.ln[data-line="OP1"] .last-answer'), null, 'OP1 had no answer');
+  assert((await page.textContent('[data-item="1"] details.ln[data-line="OP1"] .last-answer')).includes('Blessed'), 'OP1 shows its bless');
 });
 
 (async () => {
