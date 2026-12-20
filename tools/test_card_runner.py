@@ -39,12 +39,15 @@ estimate_min: 40
 
 # AB1.2 Count the words
 
+## Overview
+
 **Outcome:** Count the words.
 
 ## For the person
 
 - Not designed yet.
 """
+OLD_CARD = PLAN_CARD.replace("## Overview\n\n", "")
 DESIGN_INPUT = """---
 id: AB1.2
 title: Count the words
@@ -217,6 +220,18 @@ class Picking(Folders):
         self.github.card(3, [])
         self.claim()
         self.assertEqual(self.outputs()["issue"], "3")
+
+    def test_a_card_in_the_old_form_waits_for_the_sweep_unless_named_by_hand(self) -> None:
+        self.github.card(1, [], OLD_CARD)
+        self.github.card(2, ["se:input-blessed"], OLD_CARD)
+        cards = list(self.github.issues.values())
+        self.assertEqual([(k.name, i["number"]) for k, i in runner.candidates(cards, "api")], [("build", 2)])
+        self.assertEqual(runner.waiting_for_the_sweep(cards), 1)
+        self.github.card(2, ["se:wait-input"], OLD_CARD)
+        self.assertEqual(self.claim(), 0)
+        self.assertIn("1 not yet in the template, waiting for the sweep", (self.root / "summary").read_text())
+        self.claim("--issue", "1")
+        self.assertEqual(self.outputs()["issue"], "1")
 
     def test_a_cloud_box_takes_any_card(self) -> None:
         self.github.card(1, ["se:with-person"])
