@@ -13,7 +13,8 @@ import (
 
 // The tests of RG1.1: every tool once, from the manifests, with its purpose; every old tool listed.
 
-const handover = "../../../HANDOVER.md"
+// oldScripts is the list of iteration 1's scripts, moved out of the old handover (HND1).
+const oldScripts = "testdata/old-scripts.md"
 
 // oldManifests are the 22 manifests of the old TOML registry (se/internal/app/registry/*.toml), which RG1.2 deleted
 // when the commands came from the manifests.
@@ -145,16 +146,16 @@ func TestRegistryRefuses(t *testing.T) {
 	}
 }
 
-// handoverScripts gives the scripts that HANDOVER.md "Scripts: port or drop" names, but the branch of prior art.
+// handoverScripts gives the scripts that the list "Scripts: port or drop" names, but the branch of prior art.
 func handoverScripts(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile(handover)
+	b, err := os.ReadFile(oldScripts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, section, ok := strings.Cut(string(b), "\n## Scripts: port or drop\n")
 	if !ok {
-		t.Fatal("HANDOVER.md has no section Scripts: port or drop")
+		t.Fatal(oldScripts + " has no section Scripts: port or drop")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
 	tick := regexp.MustCompile("`([^`]+)`")
@@ -171,7 +172,7 @@ func handoverScripts(t *testing.T) []string {
 		}
 	}
 	if len(out) == 0 {
-		t.Fatal("HANDOVER.md names no script")
+		t.Fatal(oldScripts + " names no script")
 	}
 	return out
 }
