@@ -56,12 +56,37 @@ test('T1d a row without its Met is refused, with the row ID', () => {
   const r = probs(edit(BODY, '| D2 | Does it change a contract? | yes |', '| D2 | Does it change a contract? | maybe |'));
   assert(has(r, 'D2', 'maybe'), 'names the bad Met: ' + r);
 });
-test('T1e a point needs a known criticality and a disposition; IDs are unique', () => {
-  const p = probs(edit(BODY, '| OP2 | The log has 3 more errors in its door module. | to do | #2772 |', '| OP2 | The log has 3 more errors in its door module. | urgent | |'));
-  assert(has(p, 'OP2', 'urgent'), 'names the bad criticality: ' + p);
-  assert(has(p, 'OP2', 'disposition'), 'names the missing disposition: ' + p);
-  const q = probs(edit(BODY, '| OP3 | Offer', '| OP2 | Offer'));
-  assert(has(q, 'OP2', 'twice'), 'names the double ID: ' + q);
+const OP2 = '| OP2 | The log\'s door module has 3 errors the Design did not list. | design | #2772 |';
+const DV1 = '| DV1 | "Store not readable" split into two errors. | A missing store and a broken store need different remedies. |';
+test('T1e an open point needs a known need; the worker leaves its disposition empty; IDs are unique (PS2.11)', () => {
+  const p = probs(edit(BODY, OP2, '| OP2 | A bug in my parser. | bug | |'));
+  assert(has(p, 'OP2', '"bug"', 'fix'), 'names the bad need, and says a bug is fixed: ' + p);
+  const q = probs(edit(BODY, OP2, '| OP2 | Three more errors. | design | none |'));
+  assert(has(q, 'OP2', 'disposition', 'none'), 'none is no disposition of an open point: ' + q);
+  eq(probs(edit(BODY, OP2, '| OP2 | Three more errors. | design | person |')), [], 'person is one');
+  const r = probs(edit(BODY, '| OP3 | Offer', '| OP2 | Offer'));
+  assert(has(r, 'OP2', 'twice'), 'names the double ID: ' + r);
+});
+test('T1k a deviation says why; an open point names a deviation by its ID only, and that deviation exists (PS2.11)', () => {
+  const p = probs(edit(BODY, DV1, '| DV1 | "Store not readable" split into two errors. | |'));
+  assert(has(p, 'DV1', 'why'), 'names the missing why: ' + p);
+  eq(probs(edit(BODY, OP2, '| OP2 | DV1 | mechanism | |')), [], 'an open point that is only DV1');
+  const q = probs(edit(BODY, OP2, '| OP2 | DV4 | mechanism | |'));
+  assert(has(q, 'OP2', 'DV4'), 'names the missing deviation: ' + q);
+  const r = probs(edit(BODY, '| ID | Deviation | Why |', '| ID | Point | Needs | Disposition |'));
+  assert(has(r, 'DV1', 'Deviations'), 'a deviation in an open point table is refused: ' + r);
+});
+test('T1l a card of version 1 keeps its old point tables and needs no D7 until PS2.12; a card of version 2 does not', () => {
+  const v1 = edit(edit(edit(BODY, 'template_version: 2\n', ''),
+    '| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |\n', ''),
+    '| ID | Point | Needs | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | decision | #2772 |',
+    '| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | to do | #2772 |');
+  eq(probs(v1), [], 'version 1 card');
+  eq(C.bottomLine(C.workItem(v1), 'design').lines.map((l) => l.id + ':' + l.colour), ['D4:r', 'O3:y', 'OP1:g'], 'old colours');
+  const v2 = 'template_version: 2\n';
+  const p = probs(edit(v1, 'estimate_min: 60\n', 'estimate_min: 60\n' + v2));
+  assert(has(p, 'D7', 'missing'), 'version 2 needs D7: ' + p);
+  assert(has(p, 'Criticality', 'version 1'), 'version 2 refuses the old table: ' + p);
 });
 test('T1f each chapter ends with its bottom line; the Overview has its Outcome and metadata', () => {
   const p = probs(edit(BODY, 'Bottom line: 14 errors get IDs', 'Summary: 14 errors get IDs'));
@@ -90,18 +115,19 @@ test('T2 a Met other than yes needs an explanation', () => {
 test('T3a the Bottom line of the implementation lists the red and yellow lines, the points and the ! rows, most critical first', () => {
   const w = C.workItem(BODY);
   const b = C.bottomLine(w, 'implementation');
-  eq(b.lines.map((l) => l.id + ':' + l.colour), ['OP3:r', 'F6:r', 'M1:y', 'DV1:y', 'OP2:g'], 'lines');
-  eq(b.shares, { g: 20, y: 40, r: 40 }, 'shares');
+  eq(b.lines.map((l) => l.id + ':' + l.colour), ['OP3:r', 'F6:r', 'M1:y', 'OP2:y', 'DV1:n'], 'lines');
+  eq(b.shares, { g: 0, y: 50, r: 50 }, 'shares');
   eq(b.bottoms.map((x) => x.chapter), ['Overview', 'Design', 'Implementation', 'Field report'], 'chapter bottom lines');
 });
 test('T3b the Bottom line of the design', () => {
   const b = C.bottomLine(C.workItem(BODY), 'design');
-  eq(b.lines.map((l) => l.id + ':' + l.colour), ['D4:r', 'O3:y', 'OP1:g'], 'lines');
-  eq(b.shares, { g: 75, y: 13, r: 12 }, 'shares');
+  eq(b.lines.map((l) => l.id + ':' + l.colour), ['D4:r', 'O3:y', 'OP1:y'], 'lines');
+  eq(b.shares, { g: 67, y: 22, r: 11 }, 'shares');
 });
-test('T3c colours: a point is red at the highest criticality or with no issue', () => {
-  const w = C.workItem(edit(BODY, '| DV1 | "Store not readable" split into two errors. | risk | #2775 |', '| DV1 | "Store not readable" split into two errors. | breaking | #2775 |'));
-  eq(C.bottomLine(w, 'implementation').lines.map((l) => l.id + ':' + l.colour), ['DV1:r', 'OP3:r', 'F6:r', 'M1:y', 'OP2:g'], 'breaking is red, in body order among the red');
+test('T3c colours: a deviation is grey; an open point is yellow with an issue, red while empty or person (PS2.11)', () => {
+  const lines = (b) => C.bottomLine(C.workItem(b), 'implementation').lines.map((l) => l.id + ':' + l.colour);
+  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | design | person |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'person is red, in body order among the red');
+  eq(lines(edit(BODY, OP2, '| OP2 | Three more errors. | design | |')), ['OP2:r', 'OP3:r', 'F6:r', 'M1:y', 'DV1:n'], 'empty is red');
 });
 test('T4a blockers: a red line not blessed, or a sent-back line, blocks Bless', () => {
   const lines = C.bottomLine(C.workItem(BODY), 'implementation').lines;

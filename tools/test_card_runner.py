@@ -263,6 +263,23 @@ class Picking(Folders):
         self.assertEqual(runner.needs_person(rows(("yes", ""), ("yes", ""), ("partly", ""), ("n.a.", "")))[0], False)
         points = "| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | p | risk | none |\n"
         self.assertEqual(runner.needs_person(points)[0], True)
+
+    def test_the_points_of_template_version_2(self) -> None:
+        """PS2.11: a deviation counts no colour; an open point is red until an issue takes it; a field
+        report row marked ! is red, as in the cockpit."""
+        green = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n" + "| D1 | q | yes | | e |\n" * 5 + "\n"
+        deviations = "| ID | Deviation | Why |\n|---|---|---|\n| DV1 | d | w |\n| DV2 | d | w |\n"
+        self.assertEqual(runner.needs_person(green + deviations), (False, ""))
+        open_points = lambda disp: f"| ID | Point | Needs | Disposition |\n|---|---|---|---|\n| OP1 | DV1 | mechanism | {disp} |\n"
+        self.assertEqual(runner.needs_person(green + open_points(""))[0], True)
+        self.assertEqual(runner.needs_person(green + open_points("person"))[0], True)
+        self.assertEqual(runner.line_colours(open_points("#12")), ["yellow"])
+        self.assertEqual(runner.line_colours(open_points("o/r#12")), ["yellow"])
+        field = "| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | q | | a |\n| F6 | q | ! | a |\n"
+        self.assertEqual(runner.line_colours(field), ["red"])
+        self.assertEqual(runner.line_colours(WORK_ITEM).count("red"), 3)
+
+    def test_the_agent_word(self) -> None:
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: yes\n---\n\ntext")[0], True)
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: no\n---\n\ntext")[0], False)
 

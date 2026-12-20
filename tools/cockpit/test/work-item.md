@@ -13,6 +13,7 @@ design_trivial: true
 implementation_api: true
 implementation_trivial: false
 estimate_min: 60
+template_version: 2
 ---
 # ER1.4 Error IDs for notes and the log
 
@@ -39,12 +40,13 @@ One table of IDs per package, generated into the ER1.0 manifest field.
 | D3 | Which traps could sink the implementation? | yes | | Wrapped errors lose the ID: errors.As in every test |
 | D4 | Will the implementation be trivial? | no | ! | A text the person reads changes. |
 | D5 | Can the implementation run in an API session? | n/a | | Nothing needed from the person. |
+| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |
 
 ### Open points
 
-| ID | Point | Criticality | Disposition |
+| ID | Point | Needs | Disposition |
 |---|---|---|---|
-| OP1 | Old error texts in the help stay. | to do | #2772 |
+| OP1 | Old error texts in the help stay. | decision | #2772 |
 
 Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
@@ -56,16 +58,16 @@ Bottom line: 14 errors get IDs from the patterns learn.notes.* and log.*.
 
 ### Deviations
 
-| ID | Deviation | Criticality | Disposition |
-|---|---|---|---|
-| DV1 | "Store not readable" split into two errors. | risk | #2775 |
+| ID | Deviation | Why |
+|---|---|---|
+| DV1 | "Store not readable" split into two errors. | A missing store and a broken store need different remedies. |
 
 ### Open points
 
-| ID | Point | Criticality | Disposition |
+| ID | Point | Needs | Disposition |
 |---|---|---|---|
-| OP2 | The log has 3 more errors in its door module. | to do | #2772 |
-| OP3 | Offer the remedy as a command? | risk | none |
+| OP2 | The log's door module has 3 errors the Design did not list. | design | #2772 |
+| OP3 | Offer the remedy as a command? | decision | |
 
 Bottom line: done: 14 errors carry IDs; one error was split in two.
 
