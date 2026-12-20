@@ -1031,6 +1031,9 @@ def verdict(kind: Kind, result: dict | None, problems: list[str], budget: float)
         return "released", f"the API refused the key ({result['api_error_status']})"
     if "token exchange failed" in said or "authentication_error" in said:
         return "released", "the API refused the sign-in"
+    if "not logged in" in said:
+        # 20 Dec: the job lost the sign-in on its way to the agent; nothing the card or its model caused.
+        return "released", "the agent found no sign-in to the API"
     if result.get("subtype") == "error_max_budget_usd":
         return "stopped", f"the run's budget of ${budget:.2f} was used up before the work was done"
     if result.get("crash") or result.get("is_error") or not result.get("ended"):

@@ -232,13 +232,7 @@ jobs:
             echo "identity token age: $(( $(date +%s) - $(stat -c %Y "$ANTHROPIC_IDENTITY_TOKEN_FILE") )) s"
             sh "$RUNNER_TEMP/identity/fetch.sh" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           fi
-          # A cap on the agent's memory: a process that runs away is stopped, not the machine, so the
-          # hand-in still reports. Where the machine has no systemd scope, the agent runs without it.
-          cap=
-          if sudo -n systemd-run --scope --quiet --uid="$(id -u)" -p MemoryMax=12G -- true 2>/dev/null; then
-            cap="sudo -n --preserve-env systemd-run --scope --quiet --uid=$(id -u) -p MemoryMax=12G -- env HOME=$HOME PATH=$PATH"
-          fi
-          $cap uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
+          uv run --no-project --with claude-agent-sdk python runner/tools/card_runner.py work \
             --tree "$GITHUB_WORKSPACE/tree" --work "$GITHUB_WORKSPACE/tree/.card-runner" --run-url "$RUN_URL" \
             --model "${{ steps.claim.outputs.model }}" \
             --settings "${{ vars.SE_RUNNER_SE == 'off' && 'off' || 'on' }}"
