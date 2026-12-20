@@ -1413,7 +1413,29 @@ test('T51 done is out of sight: no closed issue is read; no Done count', async (
   await until(async () => !(await page.$('[data-item="6"]')), 3000, 'a closed item goes');
 });
 
-test('T52 the page shows its version; a newer file in Git gets a star and downloads', async (b, fake) => {
+test('T52b a token that cannot read the file: the page reads the public file without it; where that fails too, a ? with the reason (20 Dec)', async (b, fake) => {
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(html);
+  const bump = m[1].split('.').map(Number); bump[bump.length - 1] += 1;
+  fake.files.set('acme/proj@night:tools/cockpit/cockpit.html', html.replace(m[0], "const PAGE_VERSION = '" + bump.join('.') + "'"));
+  fake.publicFiles = true;
+  // The token has no Contents permission.
+  fake.failFn = (rec) => (rec.auth && /\/contents\//.test(rec.path) ? { status: 403, body: { message: 'Resource not accessible by personal access token' } } : null);
+  fake.add({ number: 1, title: 'AA1 One', body: EST(5) });
+  const { page } = await open(b, fake, { hash: '#api=' + fake.url + '&poll=60000&src=acme/proj@night' });
+  await ready(page);
+  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'asterisk without the token');
+  eq((await page.textContent('#version')).trim(), 'v' + m[1] + ' *', 'version with an asterisk');
+  // Not public either: a question mark that says why.
+  fake.publicFiles = false;
+  await page.reload();
+  await ready(page);
+  await until(async () => (await page.getAttribute('#version', 'data-unknown')) === '1', 5000, 'question mark');
+  eq((await page.textContent('#version')).trim(), 'v' + m[1] + ' ?', 'version with a question mark');
+  assert((await page.getAttribute('#version', 'title')).includes('Not compared with Git'), 'the reason: ' + await page.getAttribute('#version', 'title'));
+});
+
+test('T52 the page shows its version; a newer file in Git gets an asterisk and downloads', async (b, fake) => {
   const html = fs.readFileSync(PAGE, 'utf8');
   const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(html);
   assert(m, 'the page has a version');
@@ -1423,9 +1445,9 @@ test('T52 the page shows its version; a newer file in Git gets a star and downlo
   fake.add({ number: 1, title: 'AA1 One', body: EST(5) });
   const { page } = await open(b, fake, { hash: '#api=' + fake.url + '&poll=60000&src=acme/proj@night' });
   await ready(page);
-  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'star');
+  await until(async () => (await page.getAttribute('#version', 'data-newer')) === '1', 5000, 'asterisk');
   const t = (await page.textContent('#version')).trim();
-  eq(t, 'v' + mine + ' ★', 'version with a star');
+  eq(t, 'v' + mine + ' *', 'version with an asterisk');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('#version')]);
   eq(dl.suggestedFilename(), 'cockpit.html', 'downloads the file');
   const got = fs.readFileSync(await dl.path(), 'utf8');
@@ -1435,7 +1457,7 @@ test('T52 the page shows its version; a newer file in Git gets a star and downlo
   await page.reload();
   await ready(page);
   await new Promise((r) => setTimeout(r, 400));
-  eq((await page.textContent('#version')).trim(), 'v' + mine, 'no star');
+  eq((await page.textContent('#version')).trim(), 'v' + mine, 'no asterisk');
   eq(await page.getAttribute('#version', 'data-newer'), null, 'not newer');
 });
 
