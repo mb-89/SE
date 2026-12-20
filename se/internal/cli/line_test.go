@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -565,5 +566,56 @@ func TestRefusedStartShowsEveryError(t *testing.T) {
 	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+resolve.IDWriterTwo+": work/state") ||
 		!strings.HasPrefix(got[1], "se: refused: "+resolve.IDNameMissing+": release/status") {
 		t.Errorf("the refusal lines: %q", got)
+	}
+}
+
+// warn is a verdict that lets the action through with a cause: a sentinel rule at warn (PS3.1 R10).
+func warn() *msg.Verdict {
+	return &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}
+}
+
+// T1 (PS3.6): a verdict that allows with a cause gives the warning line; a refusal and a plain allow give "".
+func TestWarningLine(t *testing.T) {
+	if got, want := cli.Warning(warn()), "warning: git.no-verify: --no-verify skips the pre-push checks"; got != want {
+		t.Errorf("a warn verdict gives %q, want %q", got, want)
+	}
+	if got, want := cli.Warning(&msg.Verdict{Allow: true, Cause: "a cause"}), "warning: a cause"; got != want {
+		t.Errorf("a warn verdict with no guard gives %q, want %q", got, want)
+	}
+	for name, v := range map[string]*msg.Verdict{
+		"a refusal":     {Allow: false, Guard: "git.force-push", Cause: "no"},
+		"a plain allow": {Allow: true, Reason: "no guard objects"},
+		"nil":           nil,
+	} {
+		if got := cli.Warning(v); got != "" {
+			t.Errorf("%s gives %q, want none", name, got)
+		}
+	}
+}
+
+// warnHub is a hub whose every call answers one message. No contract has a shell command answer with a verdict yet, so
+// the fake hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
+type warnHub struct {
+	sio.HubPort
+	answer msg.Message
+}
+
+func (h warnHub) Port(string) (sio.HubPort, error) { return h, nil }
+func (warnHub) Close()                             {}
+func (h warnHub) Call(string, msg.Message) ([]msg.Message, error) {
+	return []msg.Message{h.answer}, nil
+}
+
+// T3 (PS3.6, card): an answer with a warn verdict prints the warning on standard error and exits 0.
+func TestShellShowsAWarning(t *testing.T) {
+	reg := tools(t)
+	ex := shellExamples(t)[0]
+	l := cli.Line{Tools: reg, Hub: warnHub{answer: warn()}, Answered: func(string) bool { return true },
+		Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
+	code, out, errs := run(l, ex.words...)
+	if want := "se: warning: git.no-verify: --no-verify skips the pre-push checks"; code != 0 || !strings.Contains(errs, want) ||
+		strings.Contains(out, "no-verify") {
+		t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q on standard error only", ex.line, code, out, errs, want)
 	}
 }

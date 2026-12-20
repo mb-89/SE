@@ -68,7 +68,7 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 	if err != nil {
 		return block(ev, cli.RefusedLine(err)), true
 	}
-	text, err := h.call(t, args, ev.Chat)
+	text, warnings, err := h.call(t, args, ev.Chat)
 	if err != nil {
 		return block(ev, cli.RefusedLine(err)), true
 	}
@@ -77,10 +77,13 @@ func (h Hook) Typed(ev sio.Event) (sio.Answer, bool) {
 		lines = append(lines, f.Line())
 	}
 	lines = append(lines, text)
-	if err := h.note(ev, text); err != nil {
+	lines = append(lines, warnings...)
+	if err := h.note(ev, text, warnings); err != nil {
 		lines = append(lines, "se: warning: the agent is not told of this command: "+err.Error())
 	}
-	return block(ev, strings.Join(lines, "\n")), true
+	a := block(ev, strings.Join(lines, "\n"))
+	a.Context = strings.Join(warnings, "\n") // the warning reaches the agent as the hook's does (PS3.6 V4)
+	return a, true
 }
 
 // group answers a typed name that starts the names of session commands, like /se:cfg alone; any other name goes to
@@ -99,31 +102,36 @@ func (h Hook) group(ev sio.Event, words []string) (sio.Answer, bool) {
 		Expectation: "one of " + strings.Join(names, ", "), Remedy: "type one of them; add -h for its usage"})), true
 }
 
-// call sends the tool's request as the person and gives the answer as the shell shows it.
-func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string, error) {
+// call sends the tool's request as the person and gives the answer as the shell shows it, and the warning lines of
+// the verdicts that allow with a cause (cli.Warning).
+func (h Hook) call(t resolve.Tool, args map[string]any, session string) (string, []string, error) {
 	if h.Hub == nil {
-		return "", &msg.Refusal{Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
+		return "", nil, &msg.Refusal{Cause: "no hub in this hook call", Expectation: "/se:" + t.Name + " asks the hub of the machine",
 			Remedy: "run se once in the project to start the hub, then type the command again"}
 	}
 	p, err := h.Hub.Port(instance)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	ms, err := p.Call(t.Request, &msg.Request{Type: "request", V: msg.Version("request"),
 		Kind: t.Request, Args: args, Actor: "person", Proof: Proof, Session: session})
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	var out []string
+	var out, warnings []string
 	for _, m := range ms {
+		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" {
+			warnings = append(warnings, cli.Warning(v))
+			continue
+		}
 		if s := cli.Show(m); s != "" {
 			out = append(out, s)
 		}
 	}
 	if len(out) == 0 {
-		return "done", nil
+		return "done", warnings, nil
 	}
-	return strings.Join(out, "\n"), nil
+	return strings.Join(out, "\n"), warnings, nil
 }
 
 // block is the answer that shows text to the person and stops the prompt (T4).
@@ -140,7 +148,7 @@ func noteName(session string) string {
 }
 
 // note adds one line to the session's note for the agent (T5).
-func (h Hook) note(ev sio.Event, text string) error {
+func (h Hook) note(ev sio.Event, text string, warnings []string) error {
 	n := noteName(ev.Chat)
 	if h.Notes == nil || n == "" {
 		return nil
@@ -151,7 +159,11 @@ func (h Hook) note(ev sio.Event, text string) error {
 	}
 	first, _, _ := strings.Cut(text, "\n")
 	typed := strings.TrimSpace("/" + ev.Name + " " + ev.Args)
-	return h.Notes.Write(n, append(old, []byte("- the person typed "+typed+": "+first+"\n")...))
+	entry := "- the person typed " + typed + ": " + first + "\n"
+	for _, w := range warnings {
+		entry += "  " + w + "\n"
+	}
+	return h.Notes.Write(n, append(old, []byte(entry)...))
 }
 
 // Prompt gives the agent's note of a prompt event as context and removes it, so the agent is told once. false: no
