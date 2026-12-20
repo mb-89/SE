@@ -42,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +51,10 @@ PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
 # A card whose next phase needs the person while it runs (RUN1, 20 Dec): the API box leaves it to a
 # cloud session. A card without it may go to either box.
 WITH_PERSON = "se:with-person"
+SENT_BACK = "se:sent-back"
+# A card the person sent back this often in one phase goes no more to a worker of the API box: a cloud
+# session or the integrator takes it, else it stays with the person (20 Dec).
+SENT_BACK_LIMIT = 2
 BOXES = ("api", "cloud")
 # The workflow whose check the base branch requires of a pull request.
 CHECK = "check.yml"
@@ -140,7 +145,10 @@ def trusted(item: dict) -> bool:
 
 def kind_of(issue: dict) -> Kind | None:
     """The work a card is ready for, or None: an open package of a trusted author, not parked, not
-    held by the runner, with no open blocker, and with no state (design) or a blessed input (build)."""
+    held by the runner, with no open blocker, and with no state (design) or a blessed input (build).
+    A card the person sent back is back in the queue of its phase, as if the work had not been done
+    (20 Dec): a design without its Implementation chapter, a build with it. pick() reads the phase from
+    the send-back itself."""
     labels = labels_of(issue)
     if (issue.get("state") != "open" or issue.get("pull_request") or PACKAGE not in labels
             or PARKED in labels or RUNNER in labels or not trusted(issue)
@@ -149,6 +157,9 @@ def kind_of(issue: dict) -> Kind | None:
     states = states_of(issue)
     if not states:
         return KINDS["design"]
+    if states == [SENT_BACK]:
+        built = re.search(r"^## Implementation\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M)
+        return KINDS["build"] if built else KINDS["design"]
     return KINDS["build"] if states == [KINDS["build"].before] else None
 
 
@@ -179,11 +190,18 @@ def waiting_for_the_sweep(issues: list[dict]) -> int:
     return sum(1 for issue in issues if (kind := kind_of(issue)) and kind.name == "design" and not in_template(issue))
 
 
-# The colour of one line of a chapter (PS2.10): Met yes is green, partly yellow, no red, n.a. not
-# counted; a line marked important ("!") is red. An open point or deviation is green at the lowest
-# criticality with an issue, yellow at a higher one with an issue, red without an issue or at breaking.
+# The colour of one line of a chapter, as the cockpit's colourOf gives it (PS2.10, PS2.11): Met yes is
+# green, partly yellow, no red, n.a. not counted; a line marked important ("!") is red, a field report
+# row too. A deviation is not counted. An open point is yellow once an issue takes it, red while its
+# disposition is empty or `person`. The point table of template version 1 (criticality) keeps its
+# rule until PS2.12: green at the lowest criticality with an issue, yellow at a higher one with an
+# issue, red without an issue or at breaking.
 MET = {"yes": "green", "partly": "yellow", "no": "red"}
+# The rows that state a fact of the plan, not a quality: grey, counted only when marked ! (the questions with
+# `fact: true` in se/process/templates/work-item/work-item.cue; a test keeps the two equal).
+FACT = ("D2", "D4", "D5")
 CRITICALITY = ("to do", "risk", "breaking")
+ISSUE = re.compile(r"^(#\d+|[\w.-]+/[\w.-]+#\d+)$")
 
 
 def table_rows(text: str) -> list[dict[str, str]]:
@@ -210,11 +228,17 @@ def line_colours(package: str) -> list[str]:
         if "met" in row:
             met = row["met"].lower().strip("* ")
             colour = MET.get(met)
-            if colour is None:
-                continue  # n.a. and empty cells are not counted
-            if row.get("!", "").strip() not in ("", "-", "[ ]", "no"):
-                colour = "red"
-            colours.append(colour)
+            marked = row.get("!", "").strip() not in ("", "-", "[ ]", "no")
+            if colour is None or (row.get("id", "").strip() in FACT and not marked):
+                continue  # n.a., empty cells and facts are not counted
+            colours.append("red" if marked else colour)
+        elif "answer" in row and "!" in row:
+            if row["!"].strip() not in ("", "-", "[ ]", "no"):
+                colours.append("red")
+        elif "deviation" in row and "why" in row:
+            continue
+        elif "needs" in row and "disposition" in row:
+            colours.append("yellow" if ISSUE.match(row["disposition"].strip()) else "red")
         elif "criticality" in row and "disposition" in row:
             level = row["criticality"].lower().strip("* ")
             has_issue = "#" in row["disposition"]
@@ -470,11 +494,21 @@ Changes to the brief for this run:
 
 
 # ---------- GitHub ----------
+def passing_error(stderr: str) -> bool:
+    """Whether `gh api` failed on an error of GitHub's that passes by itself (HTTP 502, 503, 504)."""
+    return re.search(r"HTTP 50[234]\b", stderr or "") is not None
+
+
 def gh_api(method: str, path: str, body: dict | None = None) -> object:
-    """The real door: `gh api`, signed by `GH_TOKEN`."""
+    """The real door: `gh api`, signed by `GH_TOKEN`. GitHub's passing errors (HTTP 502, 503, 504) are
+    tried again, three times in all."""
     argv = ["gh", "api", "-X", method, path] + (["--input", "-"] if body is not None else [])
-    done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
-                          capture_output=True, text=True, check=False)
+    for attempt in range(3):
+        done = subprocess.run(argv, input=json.dumps(body) if body is not None else None,
+                              capture_output=True, text=True, check=False)
+        if not (done.returncode and passing_error(done.stderr)) or attempt == 2:
+            break
+        time.sleep(5 * (attempt + 1))
     if done.returncode:
         raise RuntimeError(f"gh api {method} {path}: {done.stderr.strip() or done.stdout.strip()}")
     return json.loads(done.stdout) if done.stdout.strip() else None
@@ -542,6 +576,7 @@ class Pick:
     kind: Kind
     issue: dict
     comments: list[dict]
+    rework: bool = False  # the person sent the card back: the worker reworks the lines sent back
 
     @property
     def package(self) -> str:
@@ -567,10 +602,43 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
                       "The runner does not take it again; a session does.")
 
 
+def sent_backs(comments: list[dict], tab: str | None) -> int:
+    """How often the person sent the card back in one phase: `input` (the design) or `output`."""
+    count = 0
+    for comment in comments:
+        machine = re.match(r"^<!-- se:answer (\{.*?\}) -->", (comment.get("body") or "").replace("\r\n", "\n"))
+        if not machine or not trusted(comment):
+            continue
+        try:
+            answer = json.loads(machine.group(1))
+        except ValueError:
+            continue
+        count += answer.get("act") == "send-back" and answer.get("tab") == tab
+    return count
+
+
+def rework_of(kind: Kind, comments: list[dict]) -> tuple[Kind, bool]:
+    """The phase of a card whose newest answer sends it back, read from that answer: the design input
+    (`input`) goes back to the design, the design output to the build. Any other card: as it is."""
+    answer = answer_of(comments)
+    if not answer or answer.get("act") != "send-back":
+        return kind, False
+    return (KINDS["build"] if answer.get("tab") == "output" else KINDS["design"]), True
+
+
+def escalate(cards: Cards, number: int, times: int) -> None:
+    """A card sent back SENT_BACK_LIMIT times in a phase goes to a session or the integrator."""
+    cards.relabel(number, [WITH_PERSON], [])
+    cards.comment(number, f"{ESCALATED}: the person sent this card back {times} times in this phase. "
+                  "A worker of the API box does not take it again; a cloud session or the integrator does, "
+                  f"and the person where none runs. Label `{WITH_PERSON}`.")
+
+
 def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
-         box: str = "api") -> Pick:
+         box: str = "api", escalated: list[tuple[int, int]] | None = None) -> Pick:
     """The card this box takes, or NoRun with the reason. A card named by hand may have
-    `se:with-person`, and an earlier stop does not keep it back."""
+    `se:with-person`, and an earlier stop does not keep it back. A card sent back too often in a phase
+    is left to a session and listed in `escalated`, for the caller to tag."""
     ready = candidates(issues, "cloud", by_hand=True) if wanted is not None else candidates(issues, box)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
@@ -580,14 +648,20 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
     for kind, issue in ready:
         number = issue["number"]
         comments = cards.comments(number) if issue.get("comments") else []
+        kind, rework = rework_of(kind, comments)
+        times = sent_backs(comments, "output" if kind.name == "build" else "input") if rework else 0
         if not SAFE_ID.match(card_id(issue)):
             say(f"#{number} skipped: its id `{card_id(issue)}` is no safe branch name")
         elif stopped(comments) and wanted is None:
             say(f"#{number} skipped: a run stopped on it before")
-        elif kind.name == "build" and not blessed_as_it_stands(issue, answer_of(comments)):
+        elif times >= SENT_BACK_LIMIT and box == "api" and wanted is None:
+            say(f"#{number} skipped: sent back {times} times in its {kind.name}; a session or the integrator takes it")
+            if escalated is not None and not with_person(issue):
+                escalated.append((number, times))
+        elif kind.name == "build" and not rework and not blessed_as_it_stands(issue, answer_of(comments)):
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
-            return Pick(kind, issue, comments)
+            return Pick(kind, issue, comments, rework)
     kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
     old = waiting_for_the_sweep(issues)
     why = [f"{kept} kept for a session by `{WITH_PERSON}`"] if kept else []
@@ -689,10 +763,11 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     cards = Cards(api, args.repo)
     issues = cards.open_packages()
     notes: list[str] = []
+    escalated: list[tuple[int, int]] = []
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
         try:
-            chosen = pick(cards, issues, args.issue, notes.append, "api")
+            chosen = pick(cards, issues, args.issue, notes.append, "api", escalated)
         except NoRun as none:
             if not args.dry_run:
                 raise
@@ -707,8 +782,12 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     except NoRun as none:
         summary("\n".join(["**Card runner: no card taken.** " + str(none), *[f"- {n}" for n in notes]]))
         return 0
+    finally:
+        if not args.dry_run:
+            for number, times in escalated:
+                escalate(cards, number, times)
     number, kind = chosen.issue["number"], chosen.kind
-    cards.relabel(number, [kind.working, RUNNER], [kind.before])
+    cards.relabel(number, [kind.working, RUNNER], [kind.before, SENT_BACK])
     cards.comment(number, f"{CLAIMED} ({kind.name}): {args.run_url}\n\nA GitHub Actions job works this "
                   "card on API credits, with no session. Do not start a worker for it. The job reports "
                   f"here when it ends, and then removes the label `{RUNNER}`.")
@@ -724,11 +803,11 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
         outs.mkdir(parents=True, exist_ok=True)
         (inputs / "card.md").write_text(chosen.issue.get("body") or "", encoding="utf-8")
         (inputs / "comments.md").write_text(comments_text(chosen.comments), encoding="utf-8")
-        labels = sorted((set(labels_of(chosen.issue)) - {kind.before}) | {kind.working, RUNNER})
+        labels = sorted((set(labels_of(chosen.issue)) - {kind.before, SENT_BACK}) | {kind.working, RUNNER})
         (inputs / "ticket.json").write_text(json.dumps({
             "repo": args.repo, "number": number, "title": chosen.issue.get("title", ""), "labels": labels,
-            "phase": kind.name, "branch": branch, "base": args.base, "run_url": args.run_url}, indent=1),
-            encoding="utf-8")
+            "phase": kind.name, "rework": chosen.rework, "branch": branch, "base": args.base,
+            "run_url": args.run_url}, indent=1), encoding="utf-8")
         (inputs / "prompt.md").write_text(prompt_for(
             kind, chosen.issue, args.repo, chosen.package, branch, args.base, str(inputs), str(outs),
             args.run_url), encoding="utf-8")
@@ -879,7 +958,7 @@ def take(args: argparse.Namespace, api: Api = gh_api) -> int:
     if args.dry_run:
         print(json.dumps({**found, "dry_run": True}))
         return 0
-    cards.relabel(number, [kind.working], [kind.before])
+    cards.relabel(number, [kind.working], [kind.before, SENT_BACK])
     if states_of(cards.issue(number)) != [kind.working]:
         cards.relabel(number, [kind.before], [kind.working])
         print(f"#{number} was claimed by another box at the same time; nothing is taken. Run take again.")

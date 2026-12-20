@@ -263,6 +263,34 @@ class Picking(Folders):
         self.assertEqual(runner.needs_person(rows(("yes", ""), ("yes", ""), ("partly", ""), ("n.a.", "")))[0], False)
         points = "| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | p | risk | none |\n"
         self.assertEqual(runner.needs_person(points)[0], True)
+
+    def test_the_points_of_template_version_2(self) -> None:
+        """PS2.11: a deviation counts no colour; an open point is red until an issue takes it; a field
+        report row marked ! is red, as in the cockpit."""
+        green = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n" + "| D1 | q | yes | | e |\n" * 5 + "\n"
+        deviations = "| ID | Deviation | Why |\n|---|---|---|\n| DV1 | d | w |\n| DV2 | d | w |\n"
+        self.assertEqual(runner.needs_person(green + deviations), (False, ""))
+        open_points = lambda disp: f"| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n|---|---|---|---|---|---|---|\n| OP1 | DV1 | p | mechanism | `x/y.go` | q | {disp} |\n"
+        self.assertEqual(runner.needs_person(green + open_points(""))[0], True)
+        self.assertEqual(runner.needs_person(green + open_points("person"))[0], True)
+        self.assertEqual(runner.line_colours(open_points("#12")), ["yellow"])
+        self.assertEqual(runner.line_colours(open_points("o/r#12")), ["yellow"])
+        field = "| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | q | | a |\n| F6 | q | ! | a |\n"
+        self.assertEqual(runner.line_colours(field), ["red"])
+        self.assertEqual(runner.line_colours(WORK_ITEM).count("red"), 3)
+
+    def test_facts_count_no_colour(self) -> None:
+        """20 Dec: D2, D4 and D5 state facts; they are grey unless marked !, as in the cockpit, whose
+        template names them with `fact: true`."""
+        rows = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n"
+        self.assertEqual(runner.line_colours(rows + "| D2 | q | no | | No |\n| D4 | q | no | | e |\n| D5 | q | yes | | e |\n"), [])
+        self.assertEqual(runner.line_colours(rows + "| D4 | q | no | ! | e |\n"), ["red"])
+        html = (Path(__file__).resolve().parent / "cockpit" / "cockpit.html").read_text()
+        template = json.loads(re.search(r"const TEMPLATE = (\{.*\}); // work-item-template", html).group(1))
+        facts = [q["id"] for c in template["chapters"] for q in c["questions"] if q.get("fact")]
+        self.assertEqual(tuple(facts), runner.FACT)
+
+    def test_the_agent_word(self) -> None:
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: yes\n---\n\ntext")[0], True)
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: no\n---\n\ntext")[0], False)
 
@@ -272,7 +300,7 @@ class Picking(Folders):
         self.github.card(3, ["se:parked"])
         self.github.card(4, [], association="NONE")
         self.github.card(5, ["se:input-blessed", "se:build"])
-        self.github.card(6, ["se:sent-back"])
+        self.github.card(6, ["se:wait-output"])
         self.assertEqual(runner.candidates(list(self.github.issues.values()), "all"), [])
         self.assertEqual(self.claim(), 0)
         self.assertEqual(self.github.writes, [])
@@ -589,6 +617,44 @@ class WorkItems(Folders):
         self.assertEqual((ticket["phase"], ticket["labels"]), ("design", ["se:design", "se:package", "se:runner"]))
         self.assertTrue((Path(__file__).resolve().parent.parent / runner.WORK_AGENT).exists())
 
+    def send_back(self, number: int, tab: str) -> None:
+        self.github.say(number, '<!-- se:answer {"v":1,"tab":"%s","act":"send-back","body_sha256":"%s",'
+                        '"lines":{"D3":"send-back"},"notes":{"D3":"Name the trap."}} -->\n**Sent back**' % (tab, "0" * 64))
+
+    def test_a_design_sent_back_is_designed_again(self) -> None:
+        """20 Dec: a sent-back card is back in the queue of its phase, as if the work had not been done."""
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("design", True))
+        self.assertEqual(self.github.labels(1), ["se:design", "se:package", "se:runner"])
+        self.assertIn("Name the trap.", (self.work / "in/comments.md").read_text())
+
+    def test_an_output_sent_back_is_built_again(self) -> None:
+        self.github.card(1, ["se:sent-back"], body=WORK_ITEM)
+        self.send_back(1, "output")
+        self.assertEqual(self.claim(), 0)
+        ticket = json.loads((self.work / "in/ticket.json").read_text())
+        self.assertEqual((ticket["phase"], ticket["rework"]), ("build", True))
+        self.assertEqual(self.github.labels(1), ["se:build", "se:package", "se:runner"])
+
+    def test_a_second_send_back_escalates_to_a_session(self) -> None:
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        self.github.card(1, ["se:sent-back"], body=design)
+        self.send_back(1, "input")
+        self.send_back(1, "input")
+        self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:sent-back", "se:with-person"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
+        self.assertIn("sent back 2 times", (self.root / "summary").read_text())
+        self.claim()
+        self.assertEqual(sum(c["body"].startswith(runner.ESCALATED) for c in self.github.comments[1]), 1)
+        self.assertEqual(self.take("--box", "cloud"), 0)
+        self.assertIn("se:design", self.github.labels(1))
+        self.assertNotIn("se:sent-back", self.github.labels(1))
+
     def test_a_work_items_design_is_its_new_body(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
         self.claim()
@@ -604,7 +670,7 @@ class WorkItems(Folders):
     def test_a_body_the_writer_check_refuses_is_not_written(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
         self.claim()
-        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | yes | | No |\n", "")
+        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | no | | No |\n", "")
         self.agent_leaves(bad, {"ended": True, "is_error": False})
         self.assertEqual(self.hand_in("design"), 1)
         self.assertEqual(self.github.issues[1]["body"], WORK_ITEM_PLAN)
@@ -681,6 +747,39 @@ class Bodies(unittest.TestCase):
         body = runner.compose_body(PLAN_CARD, PLAN_CARD, "Design input", "Again.", "b", "abcdef0123", "2026-01-03")
         self.assertEqual(body.count("## Versions"), 1)
         self.assertEqual(len(runner.version_rows(body)), 2)
+
+
+class Retry(unittest.TestCase):
+    """`gh api` is tried again on GitHub's passing errors, and only on those (VC1.4's pull request, 20 Dec)."""
+
+    def run_gh(self, results: list[tuple[int, str, str]]) -> tuple[object, int]:
+        calls = []
+
+        def fake(argv, **_):
+            calls.append(argv)
+            code, out, err = results[len(calls) - 1]
+            return subprocess.CompletedProcess(argv, code, out, err)
+
+        with mock.patch.object(runner.subprocess, "run", side_effect=fake), \
+                mock.patch.object(runner.time, "sleep"):
+            try:
+                return runner.gh_api("GET", "repos/o/r/pulls"), len(calls)
+            except RuntimeError as error:
+                return error, len(calls)
+
+    def test_a_503_is_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 503"), (0, '[{"n": 1}]', "")])
+        self.assertEqual((got, calls), ([{"n": 1}], 2))
+
+    def test_three_tries_at_most(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: HTTP 502")] * 3)
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 3)
+
+    def test_a_404_is_not_tried_again(self) -> None:
+        got, calls = self.run_gh([(1, "", "gh: Not Found (HTTP 404)")])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertEqual(calls, 1)
 
 
 if __name__ == "__main__":
