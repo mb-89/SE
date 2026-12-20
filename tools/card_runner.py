@@ -74,6 +74,11 @@ WORK_AGENT = "se/process/templates/work-item/work-agent.md"
 WRITER_CHECK = Path(__file__).resolve().parent / "cockpit" / "check.cjs"
 #: The names of the two phases in a work item (PS2.10): Design and Implementation.
 TEMPLATE_EVENTS = {"design": "Design", "build": "Implementation"}
+#: The model tiers, weakest first (RUN4, 20 Dec). A work item names its tier per phase in its front
+#: matter (`design_model`, `implementation_model`); without one, the rule of `tier_of` picks it.
+TIERS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
+#: A stop on a tier below the top raises the card's tier by this label, and the next run takes it again.
+ESCALATED = "Escalated by the cloud runner"
 TEMPLATE_CHAPTERS = {"design": ["Overview", "Design"], "build": ["Overview", "Design", "Implementation", "Field report"]}
 
 VERSIONS_HEAD = ["## Versions", "", "| Version | Date | Event | What changed |", "|---|---|---|---|"]
@@ -244,6 +249,31 @@ def needs_person(package: str) -> tuple[bool, str]:
     if front_value(package, "with-person") in ("yes", "true"):
         return True, "the agent says the next phase needs the person"
     return False, ""
+
+
+def tier_label(tier: str) -> str:
+    return f"se:model-{tier}"
+
+
+def tier_of(issue: dict, kind: Kind) -> str:
+    """The tier of the card's phase: the card's own word, else the rule: a Design is opus, sonnet where it
+    is trivial; an Implementation is sonnet, haiku where it is trivial; a page, or a card with
+    `se:with-person`, is opus. A label `se:model-<tier>` from an escalation raises it."""
+    body = issue.get("body") or ""
+    phase = "design" if kind.name == "design" else "implementation"
+    named = front_value(body, f"{phase}_model")
+    tier = named if named in TIERS else (
+        "opus" if front_value(body, "kind") == "page" or WITH_PERSON in labels_of(issue) else
+        ("sonnet" if front_value(body, f"{phase}_trivial") == "true" else "opus") if phase == "design" else
+        ("haiku" if front_value(body, f"{phase}_trivial") == "true" else "sonnet"))
+    order = list(TIERS)
+    raised = [t for t in order if tier_label(t) in labels_of(issue)]
+    return max([tier, *raised], key=order.index)
+
+
+def model_of(issue: dict, kind: Kind, default: str) -> str:
+    """The model of the run: the tier's model for a work item, the runner's own model for an old card."""
+    return TIERS[tier_of(issue, kind)] if is_work_item(issue.get("body") or "") else default
 
 
 def stopped(comments: list[dict]) -> bool:
@@ -700,7 +730,8 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
                       "A later run or a session takes the card.")
         summary(f"**Card runner: {link(args.repo, number)} released before the work.** {error}")
         return 1
-    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start)
+    outputs(issue=number, kind=kind.name, package=chosen.package, branch=branch, start=start,
+            model=model_of(chosen.issue, kind, args.model))
     summary("\n".join([f"**Card runner: claimed {line}.**", *[f"- {n}" for n in notes]]))
     return 0
 
@@ -914,6 +945,17 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         summary(f"**Card runner: {card} handed in ({event.lower()}).** {tail}")
         outputs(chain="true")
         return 0
+    higher = [t for t in TIERS if list(TIERS).index(t) > list(TIERS.values()).index(args.model)] \
+        if template and args.model in TIERS.values() else []
+    if how == "stopped" and higher:
+        # A stop below the top tier: the next run takes the card one tier up, with no person yet.
+        cards.relabel(number, [kind.before, tier_label(higher[0])],
+                      [kind.working, RUNNER, *[tier_label(t) for t in TIERS if t != higher[0]]])
+        cards.comment(number, f"{ESCALATED}: {why}. The run used `{args.model}`; the next run takes the card "
+                      f"on `{TIERS[higher[0]]}` (label `{tier_label(higher[0])}`).\n\n{report}\n\n{tail}")
+        summary(f"**Card runner: {card} escalated to {higher[0]}.** {why}. {tail}")
+        outputs(chain="true")
+        return 1
     cards.relabel(number, [kind.before, WITH_PERSON if how == "stopped" else None], [kind.working, RUNNER])
     if how == "released":
         cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and a later "

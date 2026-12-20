@@ -619,6 +619,58 @@ class WorkItems(Folders):
         self.assertIn("no `card.md`", self.github.comments[1][-1]["body"])
 
 
+class Tiers(unittest.TestCase):
+    """RUN4: each phase of a work item runs on its tier; a stop below the top raises it."""
+
+    def card(self, front: str, labels=()) -> dict:
+        body = "---\ntemplate: work-item\n" + front + "---\n# X\n\n## Overview\n"
+        return {"body": body, "labels": [{"name": n} for n in labels]}
+
+    def test_the_rule(self) -> None:
+        design, build = runner.KINDS["design"], runner.KINDS["build"]
+        plain = self.card("design_trivial: false\nimplementation_trivial: false\n")
+        easy = self.card("design_trivial: true\nimplementation_trivial: true\n")
+        self.assertEqual((runner.tier_of(plain, design), runner.tier_of(plain, build)), ("opus", "sonnet"))
+        self.assertEqual((runner.tier_of(easy, design), runner.tier_of(easy, build)), ("sonnet", "haiku"))
+        self.assertEqual(runner.tier_of(self.card("kind: page\nimplementation_trivial: true\n"), build), "opus")
+        self.assertEqual(runner.tier_of(self.card("implementation_trivial: true\n", ["se:with-person"]), build), "opus")
+
+    def test_the_cards_word_and_an_escalation(self) -> None:
+        build = runner.KINDS["build"]
+        named = self.card("implementation_model: haiku\n")
+        self.assertEqual(runner.model_of(named, build, "x"), "claude-haiku-5-5")
+        self.assertEqual(runner.tier_of(self.card("implementation_model: haiku\n", ["se:model-sonnet"]), build), "sonnet")
+        self.assertEqual(runner.tier_of(self.card("implementation_model: opus\n", ["se:model-sonnet"]), build), "opus")
+
+    def test_an_old_card_keeps_the_runners_model(self) -> None:
+        self.assertEqual(runner.model_of({"body": OLD_CARD, "labels": []}, runner.KINDS["design"], "m"), "m")
+
+
+@unittest.skipUnless(shutil.which("node"), "the writer check needs node")
+class Escalation(Folders):
+    def test_a_stop_below_opus_goes_one_tier_up_and_the_chain_goes_on(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN.replace("implementation_trivial: false", "implementation_trivial: true"))
+        self.claim()
+        self.assertEqual(self.outputs()["model"], "claude-sonnet-5-5")
+        (self.work / "out/result.json").write_text(json.dumps({"ended": True, "is_error": False}))
+        made = self.outputs()
+        code = self.run_step("hand-in", "--issue", made["issue"], "--kind", "design", "--package", made["package"],
+                             "--branch", made["branch"], "--base", BASE, "--start", made["start"], "--model",
+                             "claude-sonnet-5-5", remote=str(self.remote))
+        self.assertEqual(code, 1)
+        self.assertEqual(self.github.labels(1), ["se:model-opus", "se:package"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.ESCALATED))
+        self.assertEqual(self.outputs()["chain"], "true")
+        self.assertFalse(runner.stopped(self.github.comments[1]))
+
+    def test_a_stop_on_opus_goes_to_the_person(self) -> None:
+        self.github.card(1, [], body=WORK_ITEM_PLAN)
+        self.claim()
+        (self.work / "out/result.json").write_text(json.dumps({"ended": True, "is_error": False}))
+        self.assertEqual(self.hand_in("design"), 1)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:with-person"])
+
+
 class Bodies(unittest.TestCase):
     def test_a_body_over_githubs_limit_is_cut_with_a_note(self) -> None:
         body = runner.compose_body(DESIGN_INPUT + "x" * 70000, PLAN_CARD, "Design input", "Long.", "b", "abcdef0123", "2026-01-03")

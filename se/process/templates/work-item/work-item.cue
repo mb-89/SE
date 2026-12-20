@@ -204,6 +204,8 @@ workItem: #WorkItemTemplate & {
 		{key: "design_trivial", label: "Design: is it trivial?", required: true},
 		{key: "implementation_api", label: "Implementation: can it run in an API session?", required: true},
 		{key: "implementation_trivial", label: "Implementation: is it trivial?", required: true},
+		{key: "design_model", label: "Design: model tier"},
+		{key: "implementation_model", label: "Implementation: model tier"},
 		{key: "estimate_min", label: "Estimate (minutes)", required: true},
 	]
 	chapters: [
