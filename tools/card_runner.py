@@ -187,6 +187,9 @@ def waiting_for_the_sweep(issues: list[dict]) -> int:
 # rule until PS2.12: green at the lowest criticality with an issue, yellow at a higher one with an
 # issue, red without an issue or at breaking.
 MET = {"yes": "green", "partly": "yellow", "no": "red"}
+# The rows that state a fact of the plan, not a quality: grey, counted only when marked ! (the questions with
+# `fact: true` in se/process/templates/work-item/work-item.cue; a test keeps the two equal).
+FACT = ("D2", "D4", "D5")
 CRITICALITY = ("to do", "risk", "breaking")
 ISSUE = re.compile(r"^(#\d+|[\w.-]+/[\w.-]+#\d+)$")
 
@@ -215,11 +218,10 @@ def line_colours(package: str) -> list[str]:
         if "met" in row:
             met = row["met"].lower().strip("* ")
             colour = MET.get(met)
-            if colour is None:
-                continue  # n.a. and empty cells are not counted
-            if row.get("!", "").strip() not in ("", "-", "[ ]", "no"):
-                colour = "red"
-            colours.append(colour)
+            marked = row.get("!", "").strip() not in ("", "-", "[ ]", "no")
+            if colour is None or (row.get("id", "").strip() in FACT and not marked):
+                continue  # n.a., empty cells and facts are not counted
+            colours.append("red" if marked else colour)
         elif "answer" in row and "!" in row:
             if row["!"].strip() not in ("", "-", "[ ]", "no"):
                 colours.append("red")

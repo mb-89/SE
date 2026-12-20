@@ -270,7 +270,7 @@ class Picking(Folders):
         green = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n" + "| D1 | q | yes | | e |\n" * 5 + "\n"
         deviations = "| ID | Deviation | Why |\n|---|---|---|\n| DV1 | d | w |\n| DV2 | d | w |\n"
         self.assertEqual(runner.needs_person(green + deviations), (False, ""))
-        open_points = lambda disp: f"| ID | Point | Problem | Needs | Proposal | Disposition |\n|---|---|---|---|---|---|\n| OP1 | DV1 | p | mechanism | q | {disp} |\n"
+        open_points = lambda disp: f"| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n|---|---|---|---|---|---|---|\n| OP1 | DV1 | p | mechanism | `x/y.go` | q | {disp} |\n"
         self.assertEqual(runner.needs_person(green + open_points(""))[0], True)
         self.assertEqual(runner.needs_person(green + open_points("person"))[0], True)
         self.assertEqual(runner.line_colours(open_points("#12")), ["yellow"])
@@ -278,6 +278,17 @@ class Picking(Folders):
         field = "| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | q | | a |\n| F6 | q | ! | a |\n"
         self.assertEqual(runner.line_colours(field), ["red"])
         self.assertEqual(runner.line_colours(WORK_ITEM).count("red"), 3)
+
+    def test_facts_count_no_colour(self) -> None:
+        """20 Dec: D2, D4 and D5 state facts; they are grey unless marked !, as in the cockpit, whose
+        template names them with `fact: true`."""
+        rows = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n"
+        self.assertEqual(runner.line_colours(rows + "| D2 | q | no | | No |\n| D4 | q | no | | e |\n| D5 | q | yes | | e |\n"), [])
+        self.assertEqual(runner.line_colours(rows + "| D4 | q | no | ! | e |\n"), ["red"])
+        html = (Path(__file__).resolve().parent / "cockpit" / "cockpit.html").read_text()
+        template = json.loads(re.search(r"const TEMPLATE = (\{.*\}); // work-item-template", html).group(1))
+        facts = [q["id"] for c in template["chapters"] for q in c["questions"] if q.get("fact")]
+        self.assertEqual(tuple(facts), runner.FACT)
 
     def test_the_agent_word(self) -> None:
         self.assertEqual(runner.needs_person("---\nid: A1\nwith-person: yes\n---\n\ntext")[0], True)
@@ -621,7 +632,7 @@ class WorkItems(Folders):
     def test_a_body_the_writer_check_refuses_is_not_written(self) -> None:
         self.github.card(1, [], body=WORK_ITEM_PLAN)
         self.claim()
-        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | yes | | No |\n", "")
+        bad = WORK_ITEM.replace("| D2 | Does it change a contract? | no | | No |\n", "")
         self.agent_leaves(bad, {"ended": True, "is_error": False})
         self.assertEqual(self.hand_in("design"), 1)
         self.assertEqual(self.github.issues[1]["body"], WORK_ITEM_PLAN)
