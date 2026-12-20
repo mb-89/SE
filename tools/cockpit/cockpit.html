@@ -631,8 +631,7 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           repository. Fewer repositories limit the harm if the token leaks.</li>
       <li><b>Repository permissions:</b> set <b>Issues</b> to <b>Read and write</b>, and <b>Contents</b> to
           <b>Read-only</b>. <b>Metadata</b> is <b>Read-only</b>; GitHub sets it for you. Contents lets the page read
-          the estimate calibration and see a newer cockpit in Git; without it, the times are not calibrated and no
-          star shows. No other repository permission is needed.</li>
+          the estimate calibration and see a newer cockpit in Git; without it, the times are not calibrated. No other repository permission is needed.</li>
       <li><b>Account permissions:</b> none. "Issue fields" and "Issue types" are not needed.</li>
       <li>Click <b>Generate token</b> and copy it. It starts with <code>github_pat_</code>. GitHub shows it only once.</li>
       <li>Paste it below, with the repository as <code>owner/name</code>, and click <b>Save</b>.</li>
@@ -698,8 +697,9 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
           Buffer. An empty queue shows its count 0 and nothing else.</li>
       <li><b>The head of a queue:</b> its count and one time pill, for example "12 · 3 h 20 min". The time is in
           minutes, hours and minutes, or days and hours.</li>
-      <li><b>The version</b> at the left of the lights: the version of this file. A star (★) means a newer cockpit is in
-          Git; click the version to download it, then open the new file.</li>
+      <li><b>The version</b> at the left of the lights: the version of this file. An asterisk (*) means a newer cockpit is in
+          Git; click the version to download it, then open the new file. A question mark (?) means the page could not
+          compare itself with Git; point at it for the reason.</li>
       <li><b>An error part-way:</b> what has loaded stays, the error shows at the top, and the bottom line says
           "Not read yet: n". The next poll reads the rest.</li>
       <li><b>Every heading folds:</b> click a heading to fold or open it: a queue, a group in a queue (for example
@@ -1172,8 +1172,8 @@ var SEChecks = (function () {
 (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
-  // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
-  const PAGE_VERSION = '1.10';
+  // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
+  const PAGE_VERSION = '1.11';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1288,7 +1288,9 @@ var SEChecks = (function () {
   async function gh(path, o = {}) {
     if (apiRefused) throw new HttpError(0, 'API address refused');
     const token = load(KEY.token);
-    const headers = { 'Accept': o.raw ? 'application/vnd.github.raw+json' : o.media || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + token };
+    const headers = { 'Accept': o.raw ? 'application/vnd.github.raw+json' : o.media || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    // anon: a read of a public repository without the token, for one the token does not reach.
+    if (!o.anon) headers['Authorization'] = 'Bearer ' + token;
     if (o.etag) headers['If-None-Match'] = o.etag;
     if (o.body !== undefined) headers['Content-Type'] = 'application/json';
     let r;
@@ -2929,22 +2931,30 @@ var SEChecks = (function () {
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
 
-  // ---------- The version star (DEC-U69) ----------
-  // The page shows its version. If cockpit.html in Git has a newer one, the version gets a star; a click downloads
-  // that file. Asked once per start, with its ETag. Any failure leaves the plain version: it is no error.
+  // ---------- The version mark (DEC-U69) ----------
+  // The page shows its version. If cockpit.html in Git has a newer one, the version gets an asterisk; a click downloads
+  // that file. Asked once per start, with its ETag. A failure shows a question mark with the reason in its title.
   const versionEl = $('#version');
   versionEl.textContent = 'v' + PAGE_VERSION;
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let k = 0; k < Math.max(x.length, y.length); k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; };
   let sourceEtag = null;
   async function checkSource() {
+    const src = repoPath(SOURCE.repo) + '/contents/' + SOURCE.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(SOURCE.ref);
     try {
-      const r = await gh(repoPath(SOURCE.repo) + '/contents/' + SOURCE.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(SOURCE.ref), { raw: true, etag: sourceEtag });
+      let r;
+      // A token without Contents, or for other repositories only, is refused: SE's repository is public, so the page
+      // reads the file again without the token.
+      try { r = await gh(src, { raw: true, etag: sourceEtag }); } catch (e) {
+        if (![401, 403, 404].includes(e.status)) throw e;
+        r = await gh(src, { raw: true, etag: sourceEtag, anon: true });
+      }
       if (r.status === 304) return;
       sourceEtag = r.etag;
       const m = /const PAGE_VERSION = '(\d+(?:\.\d+)*)'/.exec(r.data || '');
       if (versionEl.href) URL.revokeObjectURL(versionEl.href);
+      delete versionEl.dataset.unknown;
       if (m && newer(m[1], PAGE_VERSION)) {
-        versionEl.textContent = 'v' + PAGE_VERSION + ' ★';
+        versionEl.textContent = 'v' + PAGE_VERSION + ' *';
         versionEl.dataset.newer = '1';
         versionEl.title = 'Version ' + m[1] + ' is in Git (' + SOURCE.repo + ', ' + SOURCE.ref + '). Click to download it.';
         versionEl.href = URL.createObjectURL(new Blob([r.data], { type: 'text/html' }));
@@ -2954,7 +2964,12 @@ var SEChecks = (function () {
         delete versionEl.dataset.newer;
         versionEl.removeAttribute('href'); versionEl.removeAttribute('download'); versionEl.removeAttribute('title');
       }
-    } catch (e) { /* offline, no access, or no file: the plain version stays */ }
+    } catch (e) {
+      // Offline, or the file is not readable: say so, never a plain version that looks checked.
+      versionEl.textContent = 'v' + PAGE_VERSION + ' ?';
+      versionEl.dataset.unknown = '1';
+      versionEl.title = 'Not compared with Git (' + SOURCE.repo + ', ' + SOURCE.path + '): ' + (e && e.message || e) + '.';
+    }
   }
 
   // ---------- Start ----------
