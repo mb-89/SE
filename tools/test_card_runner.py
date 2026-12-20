@@ -718,6 +718,34 @@ class WorkItems(Folders):
         self.assertEqual((ticket["phase"], ticket["labels"]), ("design", ["se:design", "se:package", "se:runner"]))
         self.assertTrue((Path(__file__).resolve().parent.parent / runner.WORK_AGENT).exists())
 
+    def test_a_refused_push_goes_to_a_session_not_up_a_tier(self) -> None:
+        """20 Dec: GitHub refused BAT1's push of a workflow file; opus would be refused the same."""
+        self.github.card(1, ["se:input-blessed"], body=WORK_ITEM.split("## Implementation\n")[0])
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.claim()
+        (self.tree / "built.txt").write_text("work\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "work", cwd=self.tree)
+        self.agent_leaves(WORK_ITEM, {"ended": True, "is_error": False})
+        hook = self.remote / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\necho 'refusing to allow a GitHub App to update workflow' >&2\nexit 1\n")
+        hook.chmod(0o755)
+        made = self.outputs()
+        self.run_step("hand-in", "--issue", made["issue"], "--kind", "build", "--package", made["package"],
+                      "--branch", made["branch"], "--base", BASE, "--start", made["start"], "--model",
+                      "claude-sonnet-5-5", remote=str(self.remote))
+        self.assertIn("se:with-person", self.github.labels(1))
+        self.assertFalse(any(label.startswith("se:model-") for label in self.github.labels(1)))
+        self.assertIn("the push failed", self.github.comments[1][-1]["body"])
+
+    def test_the_api_box_leaves_a_build_of_a_workflow_file_to_a_session(self) -> None:
+        body = WORK_ITEM_PLAN.replace("where: [", "where: [.github/workflows/card-sweep.yml, ", 1)
+        self.assertNotEqual(body, WORK_ITEM_PLAN)
+        self.github.card(1, ["se:input-blessed"], body=body)
+        issues = list(self.github.issues.values())
+        self.assertEqual(runner.candidates(issues, "api"), [])
+        self.assertEqual([i["number"] for _, i in runner.candidates(issues, "cloud")], [1])
+
     def send_back(self, number: int, tab: str) -> None:
         self.github.say(number, '<!-- se:answer {"v":1,"tab":"%s","act":"send-back","body_sha256":"%s",'
                         '"lines":{"D3":"send-back"},"notes":{"D3":"Name the trap."}} -->\n**Sent back**' % (tab, "0" * 64))

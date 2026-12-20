@@ -182,13 +182,20 @@ def in_template(issue: dict) -> bool:
     return re.search(r"^## Overview\s*$", (issue.get("body") or "").replace("\r\n", "\n"), re.M) is not None
 
 
+def touches_workflows(issue: dict) -> bool:
+    """Whether the card's `where` names a workflow file. The job's token may not push one (GitHub refuses
+    "without `workflows` permission", BAT1 on 20 Dec), so the API box leaves such a card to a session."""
+    return ".github/workflows" in front_value(issue.get("body") or "", "where")
+
+
 def candidates(issues: list[dict], box: str = "api", by_hand: bool = False) -> list[tuple[Kind, dict]]:
     """The startable cards a box may take, in order. The API box leaves cards with `se:with-person`
     to a cloud session; a cloud session may take any card. A design is written only on a card in the
     template, except for a card named by hand. Blessed inputs go before new designs, each in issue
     order, which is the plan's."""
     ready = [(kind, issue) for issue in issues
-             if (kind := kind_of(issue)) and (box == "cloud" or not with_person(issue))
+             if (kind := kind_of(issue))
+             and (box == "cloud" or not (with_person(issue) or kind.name == "build" and touches_workflows(issue)))
              and (by_hand or kind.name == "build" or in_template(issue))]
     return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
 
@@ -1209,13 +1216,14 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     if how == "done" and kind.name == "design":
         body = compose_body(package, old_body, event, what, None, "", args.date)
         body = body if len(body) <= BODY_LIMIT else None
-    pushed = ""
+    pushed, refused_push = "", False
     if committed and body is None:
         try:
             pushed = push(args.tree, str(Path(args.work, "clean")), args.branch, args.repo,
                           os.environ.get("GH_TOKEN", ""), remote)
         except RuntimeError as error:
             how, why = "stopped", f"{why + '; ' if how != 'done' else ''}the push failed: {error}"
+            refused_push = True
     report = (read_text(out / "report.md", 6000) or str((result or {}).get("result") or "").strip()[:6000]
               or "The agent left no report.")
     request = ""
@@ -1237,8 +1245,9 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
         summary(f"**Card runner: {card} handed in ({event.lower()}).** {tail}")
         outputs(chain="true")
         return 0
+    # A refused push is no fault of the model: a higher tier would be refused the same (20 Dec).
     higher = [t for t in TIERS if list(TIERS).index(t) > list(TIERS.values()).index(args.model)] \
-        if template and args.model in TIERS.values() else []
+        if template and args.model in TIERS.values() and not refused_push else []
     if how == "stopped" and higher:
         # A stop below the top tier: the next run takes the card one tier up, with no person yet.
         cards.relabel(number, [kind.before, tier_label(higher[0])],
