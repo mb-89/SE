@@ -265,3 +265,23 @@ func TestPushDevRemoteRefuses(t *testing.T) {
 		t.Fatalf("the merge does not stand: %+v", head[0])
 	}
 }
+
+// HND1 (the person's decision of 20 Dec): a push to dev that would add a handover file is refused, and main stays.
+func TestPushDevRefusesAHandover(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/handover.md", []byte("Next: b.\n"))
+	if _, err := g.CommitAll("work: handover", false); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := g.Log("main")
+	a := PushDev(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover (docs/handover.md)") {
+		t.Fatalf("got %+v", a)
+	}
+	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
+		t.Fatal("main moved")
+	}
+	if b, _ := g.Branch(); b != "work" {
+		t.Fatalf("branch %q", b)
+	}
+}

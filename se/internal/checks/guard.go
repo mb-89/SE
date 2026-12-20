@@ -93,6 +93,7 @@ type reading struct {
 	chats     []int       // where each se of the line ends (in runes): the door puts the chat ID after it
 	branch    string      // the branch the line switched to (moved), for the git commands after it
 	moved     bool
+	commits   bool     // the line runs git commit in this repository: it may add a handover (HND1)
 	unguarded []string // "python, the guard cannot see what it writes"
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
@@ -143,6 +144,12 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 	}
 	if rd.refuse != nil {
 		return refuse(*rd.refuse)
+	}
+	if rd.commits { // HND1: a commit adds no handover file
+		if ps, err := Handovers(x, "", "HEAD"); err == nil && len(ps) > 0 {
+			cause, remedy := HandoverRefusal(ps)
+			return refuse(refusal{"git", "git commit", cause, remedy})
+		}
 	}
 	for _, t := range rd.targets {
 		if r := write(x, paths, t); r != nil {
@@ -514,6 +521,9 @@ func (rd *reading) git(args []string, vars map[string]string) {
 		if ok, branch, _ := match(e.Match, args, vars); ok && branch != "" && len(names) > 0 {
 			rd.hits = append(rd.hits, hit{entry: e, words: args, branch: branch, names: names, on: rd.branch, moved: rd.moved})
 		}
+	}
+	if sub == "commit" {
+		rd.commits = true
 	}
 	if b, ok := switched(sub, rest); ok {
 		rd.branch, rd.moved = b, true
