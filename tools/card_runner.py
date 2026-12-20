@@ -52,6 +52,14 @@ PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
 # cloud session. A card without it may go to either box.
 WITH_PERSON = "se:with-person"
 SENT_BACK = "se:sent-back"
+# The claim's lease (20 Dec): every routine run marks each card the runner holds as suspect; the job that
+# works the card clears the mark while it lives; a card still suspect at the next routine run was left by a
+# dead job, and goes back to its queue.
+SUSPECT = "se:suspect"
+DEAD = "no live job renewed its claim"
+HEARTBEAT = "Heartbeat of the cloud runner"
+# The chain stops after this many failed runs in a row; the hourly run starts it again.
+FAILED_IN_A_ROW = 3
 # A card the person sent back this often in one phase goes no more to a worker of the API box: a cloud
 # session or the integrator takes it, else it stays with the person (20 Dec).
 SENT_BACK_LIMIT = 2
@@ -583,23 +591,129 @@ class Pick:
         return card_id(self.issue)
 
 
+def release_dead(cards: Cards, issue: dict, why: str) -> None:
+    """A card whose job died goes back to the queue of its phase, as if the work had not begun. Its
+    branch may hold partial work. The second time a job dies on the same card, it gets `se:with-person`:
+    the card may be what kills the job."""
+    labels = labels_of(issue)
+    kind = next((k for k in KINDS.values() if k.working in labels), None)
+    comments = cards.comments(issue["number"]) if issue.get("comments") else []
+    again = any(trusted(c) and (c.get("body") or "").startswith(RELEASED) and DEAD in (c.get("body") or "")
+                for c in comments)
+    cards.relabel(issue["number"], [kind.before if kind else None, WITH_PERSON if again else None],
+                  [kind.working if kind else None, RUNNER, SUSPECT])
+    tail = (f"It is the second time; the card gets `{WITH_PERSON}`, and a session or the person takes it."
+            if again else "The card is back in its queue, and a later run takes it.")
+    cards.comment(issue["number"], f"{RELEASED}: {DEAD}: {why}. Its branch may hold partial work. {tail}")
+
+
 def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[[str], None]) -> None:
-    """Runs of the workflow never overlap, so a card that still has `se:runner` belongs to a run that
-    died. It gets its state back, a stop comment and `se:with-person`, and is left to a session."""
+    """Runs of the workflow never overlap, so a card that still has `se:runner` when a run starts belongs
+    to a run that died."""
     for issue in issues:
-        labels = labels_of(issue)
-        if RUNNER not in labels:
+        if RUNNER not in labels_of(issue):
             continue
-        kind = next((k for k in KINDS.values() if k.working in labels), None)
         say(f"#{issue['number']} still has `{RUNNER}` from a run that ended without a report"
             + ("; a real run would release it" if dry else "; released"))
-        if dry:
-            continue
-        cards.relabel(issue["number"], [kind.before if kind else None, WITH_PERSON],
-                      [kind.working if kind else None, RUNNER])
-        cards.comment(issue["number"], f"{STOPPED}: the run that claimed this card ended without a "
-                      "report. The card has its earlier state again. Its branch may hold partial work. "
-                      "The runner does not take it again; a session does.")
+        if not dry:
+            release_dead(cards, issue, "the run that claimed it ended without a report")
+
+
+def watch(args: argparse.Namespace, api: Api = gh_api) -> int:
+    """The watchdog of the routine run (20 Dec): a card still suspect from the last routine run is
+    released; every other card the runner holds is marked suspect, for its job to clear."""
+    cards = Cards(api, args.repo)
+    lines = []
+    for issue in cards.open_packages():
+        labels, number = labels_of(issue), issue["number"]
+        if RUNNER in labels and SUSPECT in labels:
+            lines.append(f"#{number}: still suspect since the last routine run; released")
+            if not args.dry_run:
+                release_dead(cards, issue, "no job cleared its mark `se:suspect` since the last routine run")
+        elif RUNNER in labels:
+            lines.append(f"#{number}: claimed; marked `{SUSPECT}` for its job to clear")
+            if not args.dry_run:
+                cards.relabel(number, [SUSPECT], [])
+        elif SUSPECT in labels:
+            lines.append(f"#{number}: no claim; the mark goes")
+            if not args.dry_run:
+                cards.relabel(number, [], [SUSPECT])
+    summary("\n".join([f"**Card runner watchdog{' (dry run)' if args.dry_run else ''}:** "
+                       f"{len(lines) or 'no'} claimed card{'' if len(lines) == 1 else 's'}.",
+                       *[f"- {x}" for x in lines]]))
+    return 0
+
+
+def token_api(token: str) -> Api:
+    """A door to GitHub's REST API with a token held in memory only: the heartbeat runs beside the agent,
+    which must find no token in any process's environment."""
+    import urllib.request
+
+    def api(method: str, path: str, body: dict | None = None) -> object:
+        request = urllib.request.Request(
+            f"https://api.github.com/{path}", method=method,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                     "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            text = answer.read().decode()
+        return json.loads(text) if text.strip() else None
+    return api
+
+
+def beat(cards: Cards, number: int, log: Path, run_url: str, comment: dict) -> bool:
+    """One heartbeat: clears the card's mark `se:suspect` and writes the agent's last steps into the
+    run's one heartbeat comment. False once the card is no longer held: the hand-in is done."""
+    labels = labels_of(cards.issue(number))
+    if RUNNER not in labels:
+        return False
+    if SUSPECT in labels:
+        cards.relabel(number, [], [SUSPECT])
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-15:] if log.exists() else []
+    body = (f"{HEARTBEAT}: {run_url}, at {datetime.datetime.now(datetime.timezone.utc):%H:%M} UTC. The agent's "
+            "last steps, newest last:\n\n```\n" + ("\n".join(x[:200] for x in lines) or "none yet")
+            .replace("`", "'") + "\n```")
+    if comment.get("id"):
+        cards.api("PATCH", f"repos/{cards.repo}/issues/comments/{comment['id']}", {"body": body})
+    else:
+        made = cards.api("POST", f"repos/{cards.repo}/issues/{number}/comments", {"body": body})
+        comment["id"] = (made or {}).get("id")
+    return True
+
+
+def heartbeat(args: argparse.Namespace, api: Api | None = None) -> int:
+    """Beats every `--every` seconds while the card is held. The token comes on standard input."""
+    cards = Cards(api or token_api(sys.stdin.readline().strip()), args.repo)
+    comment: dict = {}
+    while True:
+        try:
+            if not beat(cards, args.issue, Path(args.log), args.run_url, comment):
+                return 0
+        except Exception as error:  # a passing error of GitHub: the next beat tries again
+            print(f"heartbeat: {error}", file=sys.stderr, flush=True)
+        if args.every <= 0:
+            return 0
+        time.sleep(args.every)
+
+
+def chain_on(runs: list[dict], failed: bool) -> tuple[bool, str]:
+    """Whether the run starts the next one, and why: a run that handed in, stopped or died does, unless
+    it and the runs before it failed FAILED_IN_A_ROW times in a row."""
+    done = [r for r in runs if r.get("status") == "completed"][:FAILED_IN_A_ROW - 1]
+    if failed and len(done) == FAILED_IN_A_ROW - 1 and all(r.get("conclusion") == "failure" for r in done):
+        return False, f"{FAILED_IN_A_ROW} runs failed in a row; the hourly run starts the chain again"
+    return True, "the next card starts now"
+
+
+def next_run(args: argparse.Namespace, api: Api = gh_api) -> int:
+    runs = (api("GET", f"repos/{args.repo}/actions/workflows/card-runner.yml/runs?per_page=10", None) or {})
+    others = [r for r in runs.get("workflow_runs", []) if str(r.get("id")) != str(args.run_id)]
+    go, why = chain_on(others, args.failed == "true")
+    if go:
+        api("POST", f"repos/{args.repo}/actions/workflows/card-runner.yml/dispatches",
+            {"ref": args.ref, "inputs": {"dry_run": "false"}})
+    summary(f"**Card runner chain:** {'next run started' if go else 'stopped'}: {why}.")
+    return 0
 
 
 def sent_backs(comments: list[dict], tab: str | None) -> int:
@@ -696,8 +810,15 @@ def prepare_tree(tree: str, branch: str, design: tuple[str, str] | None = None) 
     git("config", "user.name", BOT, cwd=tree)
     git("config", "user.email", BOT_EMAIL, cwd=tree)
     if git("ls-remote", "--heads", "origin", branch, cwd=tree):
+        base = git("rev-parse", "HEAD", cwd=tree)
         git("fetch", "-q", "origin", branch, cwd=tree)
         git("checkout", "-q", "-B", branch, "FETCH_HEAD", cwd=tree)
+        # An older branch gets the base first (20 Dec): its tools, the writer check among them, must be
+        # the base's. A conflict is the agent's to resolve: the merge stays open in the checkout.
+        try:
+            git("merge", "-q", "--no-edit", "-m", f"Merge the base into {branch}", base, cwd=tree)
+        except RuntimeError:
+            pass
     else:
         git("checkout", "-q", "-B", branch, cwd=tree)
         if design:
@@ -764,6 +885,15 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     issues = cards.open_packages()
     notes: list[str] = []
     escalated: list[tuple[int, int]] = []
+    if args.peek:
+        # Claim at the last moment (20 Dec): the run sets itself up only where a card waits, and claims
+        # it once all is set up.
+        try:
+            found = pick(cards, issues, args.issue, notes.append, "api")
+            outputs(peek=found.issue["number"])
+        except NoRun:
+            pass
+        return 0
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
         try:
@@ -825,11 +955,18 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
 
 # ---------- work ----------
 async def run_agent(prompt: str, tree: str, model: str, effort: str | None, budget: float,
-                    settings: list[str]) -> dict:
+                    settings: list[str], progress: str | None = None) -> dict:
     """Runs the agent to its end and answers what the hand-in needs: the result's numbers and the
     plugins the session loaded."""
     from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ResultMessage, SystemMessage,
-                                  TextBlock, query)
+                                  TextBlock, ToolUseBlock, query)
+
+    log = Path(progress) if progress else None
+
+    def note(text: str) -> None:
+        if log:
+            with log.open("a", encoding="utf-8") as handle:
+                handle.write(f"{datetime.datetime.now(datetime.timezone.utc):%H:%M:%S} {' '.join(text.split())[:300]}\n")
 
     options = ClaudeAgentOptions(
         cwd=tree, model=model, effort=effort, max_budget_usd=budget,
@@ -845,6 +982,10 @@ async def run_agent(prompt: str, tree: str, model: str, effort: str | None, budg
             for block in message.content:
                 if isinstance(block, TextBlock) and block.text.strip():
                     print(block.text.strip()[:2000], flush=True)
+                    note(block.text)
+                elif isinstance(block, ToolUseBlock):
+                    shown = block.input.get("command") or block.input.get("file_path") or block.input.get("pattern") or ""
+                    note(f"{block.name}: {shown}")
         elif isinstance(message, ResultMessage):
             report.update(
                 ended=True, is_error=message.is_error, subtype=message.subtype,
@@ -859,7 +1000,7 @@ def work(args: argparse.Namespace) -> int:
     settings = ["user", "project"] if args.settings == "on" else []
     try:
         report = asyncio.run(run_agent(prompt, args.tree, args.model, args.effort or None,
-                                       args.budget, settings))
+                                       args.budget, settings, str(Path(args.work, "out", "progress.log"))))
     except Exception as error:  # the hand-in reports it on the issue; the step still fails
         report = {"ended": False, "crash": f"{type(error).__name__}: {error}"[:2000]}
     Path(args.work, "out", "result.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
@@ -971,6 +1112,7 @@ def take(args: argparse.Namespace, api: Api = gh_api) -> int:
 
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:
     cards, kind, number = Cards(api, args.repo), KINDS[args.kind], args.issue
+    cards.relabel(number, [], [SUSPECT])  # the job lives: its own hand-in renews the claim
     out = Path(args.work, "out")
     try:
         result = json.loads((out / "result.json").read_text(encoding="utf-8"))
@@ -1076,6 +1218,7 @@ def make_parser() -> argparse.ArgumentParser:
     taken.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
     taken.add_argument("--issue", type=int, help=f"take this card only, even with {WITH_PERSON}")
     taken.add_argument("--dry-run", action="store_true", help="say what a run would claim; write nothing")
+    taken.add_argument("--peek", action="store_true", help="only name the card a run would take: output `peek`")
     took = steps.add_parser("take", help="a cloud session takes its card: the same choice, claimed for a session",
                             description="Picks the first card a box may take and claims it for a cloud "
                             "session: the state label and a comment, no checkout. Prints the issue "
@@ -1097,12 +1240,28 @@ def make_parser() -> argparse.ArgumentParser:
     handed.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
     handed.add_argument("--start", required=True, help="the checkout's commit before the agent ran")
     handed.add_argument("--date", default=datetime.date.today().isoformat())
+    watched = steps.add_parser("watch", help="the routine run's watchdog: release cards still suspect, mark the rest")
+    watched.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    watched.add_argument("--dry-run", action="store_true")
+    beating = steps.add_parser("heartbeat", help="beside the agent: clear the card's mark while the job lives; "
+                               "the token on standard input")
+    beating.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    beating.add_argument("--issue", type=int, required=True)
+    beating.add_argument("--log", required=True, help="the agent's progress log")
+    beating.add_argument("--run-url", default="")
+    beating.add_argument("--every", type=int, default=300, help="seconds between beats")
+    chained = steps.add_parser("next", help="start the next run, unless runs keep failing")
+    chained.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    chained.add_argument("--run-id", required=True)
+    chained.add_argument("--ref", default="main")
+    chained.add_argument("--failed", choices=["true", "false"], default="false")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
-    return {"claim": claim, "take": take, "work": work, "hand-in": hand_in}[args.step](args)
+    return {"claim": claim, "take": take, "work": work, "hand-in": hand_in, "watch": watch,
+            "heartbeat": heartbeat, "next": next_run}[args.step](args)
 
 
 if __name__ == "__main__":
