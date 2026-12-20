@@ -402,7 +402,6 @@ details.item .tag { font-size: 14px; padding: 0 8px; border-radius: 10px; border
 .summary { border-left: 3px solid var(--wait); padding: 2px 12px; background: var(--panel); border-radius: 4px; }
 .summary h1, .summary h2, .summary h3, .summary h4 { font-size: 15px; }
 .summary .none { color: var(--bad); }
-.panel a.full { display: inline-block; margin: 8px 0; color: var(--accent); }
 .answer-text { width: 100%; min-height: 70px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .buttons button, dialog button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
@@ -478,10 +477,12 @@ dialog h3 { font-size: 17px; }
 .ticket > details.group > summary { font-size: 16px; }
 /* The row line (CP1.5): fold button, answer buttons, comment bubble. */
 details.item > summary { position: relative; flex-wrap: wrap; align-items: center; cursor: default; }
-details.item > summary::before { display: none; }
+/* The fold arrow stands first, then the item's number, a link to the issue on GitHub, then the fold button. */
+details.item > summary::before { content: '\25B8' / ''; color: var(--muted); cursor: pointer; }
+details.item[open] > summary::before { content: '\25BE' / ''; }
+details.item > summary > a.num { color: var(--muted); text-decoration: none; }
+details.item > summary > a.num:hover, details.item > summary > a.num:focus-visible { color: var(--accent); text-decoration: underline; }
 details.item .fold-btn { flex: 1 1 16em; min-width: 0; display: flex; gap: 10px; align-items: baseline; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; }
-details.item .fold-btn::before { content: '\25B8' / ''; color: var(--muted); }
-details.item[open] .fold-btn::before { content: '\25BE' / ''; }
 details.item .fold-btn:focus-visible, .row-acts button:focus-visible, .bubble button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .row-acts { margin-top: 0; gap: 6px; }
 .row-acts:empty { display: none; }
@@ -1565,20 +1566,23 @@ var SEChecks = (function () {
       const id = ++rowSeq;
       d = el('details', { class: 'item', 'data-item': String(i.number), 'data-key': i._key, 'data-repo': i._repo });
       const fold = el('button', { type: 'button', class: 'fold-btn', 'aria-expanded': 'false', 'aria-controls': 'panel-' + id },
-        el('span', { class: 'num' }), el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' }), el('span', { class: 'flow' }));
+        el('span', { class: 'title' }), el('span', { class: 'repo' }), el('span', { class: 'tag' }), el('span', { class: 'flow' }));
       const ta = el('textarea', { class: 'answer-text', id: 'comment-' + id, rows: '4',
         placeholder: 'Bless with text = bless with these changes. Send back needs the reason here.' });
       const bubble = el('div', { class: 'bubble', id: 'bubble-' + id, role: 'group', 'aria-labelledby': 'bubble-head-' + id },
         el('label', { class: 'bubble-head', id: 'bubble-head-' + id, for: 'comment-' + id, text: 'Your comment' }), ta,
         el('p', { class: 'bubble-ask', 'aria-live': 'polite' }), el('button', { type: 'button', class: 'bubble-close', text: 'Close' }));
       bubble.hidden = true;
-      const sm = el('summary', { tabindex: '-1', role: 'none' }, fold, el('span', { class: 'buttons row-acts', role: 'group', 'aria-label': 'Answer' }), bubble,
+      const num = el('a', { class: 'num', target: '_blank', rel: 'noopener noreferrer' });
+      const sm = el('summary', { tabindex: '-1', role: 'none' }, num, fold, el('span', { class: 'buttons row-acts', role: 'group', 'aria-label': 'Answer' }), bubble,
         el('div', { class: 'msg', role: 'status' }));
       d.append(sm, el('div', { class: 'panel', id: 'panel-' + id }));
       // A click on a button, the bubble or the message never folds the row by itself; the fold button folds it.
       sm.addEventListener('click', (e) => {
         // Space or Enter typed in the bubble makes the browser click the summary; that click never folds the row.
         if (e.target === sm && !bubble.contains(document.activeElement)) return;
+        // The item's number is a link to GitHub: it opens the issue and never folds the row.
+        if (e.target.closest('a.num')) return;
         e.preventDefault();
         if (e.target.closest('.fold-btn')) d.open = !d.open;
       });
@@ -1593,7 +1597,10 @@ var SEChecks = (function () {
     }
     $('.repo', d).textContent = i._repo;
     fillFlow($('.flow', d), i);
-    $('.num', d).textContent = '#' + i.number;
+    const num = $('a.num', d);
+    num.textContent = '#' + i.number;
+    num.href = i.html_url || 'https://github.com/' + i._repo + '/issues/' + i.number;
+    num.title = 'Open #' + i.number + ' on GitHub';
     $('.title', d).textContent = i.title;
     return d;
   }
@@ -2151,7 +2158,7 @@ var SEChecks = (function () {
     const ul = el('ul', { class: 'bls' });
     for (const x of b.bottoms) {
       const a = el('a', { href: '#' + slug(x.chapter), text: x.chapter });
-      a.addEventListener('click', (e) => { e.preventDefault(); const t = document.getElementById(slug(x.chapter)); if (t) { t.open = true; t.scrollIntoView({ block: 'nearest' }); } });
+      a.addEventListener('click', (e) => { e.preventDefault(); const t = document.getElementById(slug(x.chapter)); if (t) { t.open = true; t.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('summary', t).focus({ preventScroll: true }); } });
       ul.append(el('li', {}, a, ': ', x.text != null ? x.text : el('span', { class: 'meta', text: 'not yet' })));
     }
     top.append(ul);
@@ -2508,8 +2515,7 @@ var SEChecks = (function () {
     d.dataset.noSummary = wi || box ? '' : '1';
     drawActs(d, true);
     const what = wi ? (tab === 'output' ? 'Implementation: bless the result' : 'Design: bless the plan') : (tab === 'output' ? 'Design output: bless the result' : 'Design input: bless the plan');
-    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + what }), replies || '', sum,
-      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (wi ? 'work item' : tab === 'output' ? 'design output' : 'design input') + ' on GitHub' }));
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + what }), replies || '', sum);
     const msg = $('.msg', d);
     const block = writeBlock();
     if (block) msg.textContent = block;

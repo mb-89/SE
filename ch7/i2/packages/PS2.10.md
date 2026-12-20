@@ -118,6 +118,11 @@ The retro owns this list: it decides what goes in, and collects the answers by q
 
 None. The person blessed the design input in the design session, with no change text.
 
+At the bless of the Implementation (20 Dec), the person asked for two changes, built before the merge:
+
+1. A chapter link in the Bottom line opens its chapter and scrolls to its header (`run.cjs` T72).
+2. No link "Read the full ... on GitHub" under an item. The item's number in the row is the link to the issue (`run.cjs` T1, T72).
+
 ## Red
 
 Each test failed for the right reason before the build:

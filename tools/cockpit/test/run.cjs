@@ -152,7 +152,8 @@ test('T4 a waiting item shows exactly its summary, the link and two buttons', as
   const s4 = await page.textContent('[data-item="4"] .summary');
   assert(s4.includes('one thing') && s4.includes('Risk'), 'input summary shown');
   assert(!s4.includes('Technical text'), 'nothing beyond the summary');
-  eq(await page.getAttribute('[data-item="4"] a.full', 'href'), 'https://github.com/acme/proj/issues/4', 'link to the issue');
+  eq(await page.getAttribute('[data-item="4"] > summary > a.num', 'href'), 'https://github.com/acme/proj/issues/4', 'the number links to the issue');
+  eq(await page.$('[data-item="4"] a.full'), null, 'no separate link to the full text');
   eq(JSON.stringify(await page.$$eval('[data-item="4"] button[data-act]', (bs) => bs.map((x) => x.dataset.act))), '["bless","send-back","park","comment"]', 'one bless button, send back, park and comment');
   assert((await page.textContent('[data-item="4"] button[data-act="bless"]')).includes('Bless'), 'input says Bless');
   await openItem(page, 7);
@@ -1150,7 +1151,7 @@ test('T54 the design output: only the heading "## Design output" is read, and th
   assert((await page.textContent('[data-item="1"] .panel')).includes('No summary: this design output'), 'old heading not read: ' + (await page.textContent('[data-item="1"] .panel')).slice(0, 120));
   await openItem(page, 2);
   const panel = await page.textContent('[data-item="2"] .panel');
-  assert(panel.includes('Read the full design output') && panel.includes('Design output: bless the result'), 'says design output');
+  assert(panel.includes('Design output: bless the result'), 'says design output');
   await page.click('[data-item="2"] button[data-act="bless"]');
   await until(() => fake.issues.get(2).comments.length === 1, 3000, 'accepted');
   const c = fake.issues.get(2).comments[0].body;
@@ -1809,8 +1810,16 @@ test('T72 a work item opens on its generated Bottom line: status bar, the lines 
   eq(await page.getAttribute('[data-item="1"] .bottom-line .sbar', 'aria-label'), '20% green, 40% yellow, 40% red', 'status bar');
   eq(JSON.stringify(await page.$$eval('[data-item="1"] .bottom-line .bls li', (ls) => ls.map((l) => l.querySelector('a').textContent))), '["Overview","Design","Implementation","Field report"]', 'chapter bottom lines');
   // A chapter link opens its chapter.
+  // A chapter link opens its chapter and scrolls to its header (the person, 20 Dec).
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.click('[data-item="1"] .bottom-line .bls li:nth-child(2) a');
   await until(() => page.$eval('[data-item="1"] details.chapter[data-chapter="Design"]', (d) => d.open), 2000, 'the link opens Design');
+  await until(() => page.$eval('[data-item="1"] details.chapter[data-chapter="Design"] > summary', (s) => { const y = s.getBoundingClientRect().top; return y >= 0 && y < 60; }), 3000, 'the link scrolls to the Design header');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // The item's number links to the issue on GitHub; no separate link to the full text.
+  eq(await page.getAttribute('[data-item="1"] > summary > a.num', 'href'), 'https://github.com/acme/proj/issues/1', 'the number links to the issue');
+  eq(await page.$('[data-item="1"] a.full'), null, 'no link "Read the full work item"');
   // A line folds open to its details.
   await page.click('[data-item="1"] details.ln[data-line="M1"] > summary .fold-btn');
   assert((await page.textContent('[data-item="1"] details.ln[data-line="M1"] .detail')).includes('se note list shows log.time-bad'), 'M1 details show its evidence');
