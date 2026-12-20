@@ -5,8 +5,11 @@ hands in a card, or wants to know what a card labelled `se:runner` is. `tools/ca
 to set it up and what a session does about it.
 
 A card is an issue labelled `se:package`; its state is its one `se:` state label (the issue protocol of
-the cockpit's package, `ch7/i2/packages/CP1.md`). The runner takes one card per run, never two:
+the cockpit's package, `ch7/i2/packages/CP1.md`). Agents pull their own cards (RUN1, 20 Dec): the
+runner is the API box, and a cloud session is the cloud box. A card with no tag may go to either box;
+`se:with-person` keeps it from the API box. The runner takes one card per run, never two:
 
+- `take` is the cloud session's claim: the same choice for its box, claimed with the state label.
 - `claim` picks the first startable card, in issue order, blessed inputs before new designs. It adds
   the state label of the work (`se:design` or `se:build`) and `se:runner`, comments why, and prepares
   the agent's checkout and inputs. A claim left over from a run that died is released first.
@@ -14,13 +17,14 @@ the cockpit's package, `ch7/i2/packages/CP1.md`). The runner takes one card per 
   checkout. It holds no GitHub token: the agent commits, and never pushes or writes an issue.
 - `hand-in` pushes the agent's commits to the card's branch, writes the package file into the issue
   body with one more version row, sets the wait label and comments the agent's report with the cost.
-  A run that did not finish puts the card back as it was and says why.
+  A run that did not finish puts the card back as it was and says why. It sets or removes
+  `se:with-person` for the next phase, and a run that handed in or stopped starts the next run.
 
 Only what the repository's owner and members wrote reaches the agent: a card by anyone else is not
 taken, and a comment by anyone else is left out. No person talks to the agent; all it says is on the
 issue.
 
-Usage: `python3 tools/card_runner.py {claim,work,hand-in} --help`. Tests: `python3 -m unittest
+Usage: `python3 tools/card_runner.py {take,claim,work,hand-in} --help`. Tests: `python3 -m unittest
 discover -s tools -p 'test_card_runner.py'`.
 """
 
@@ -41,8 +45,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PACKAGE, RUNNER, PARKED = "se:package", "se:runner", "se:parked"
-# The person's mark on a card: only the runner works it. A session leaves the card alone.
-RESERVED = "se:for-runner"
+# A card whose next phase needs the person while it runs (RUN1, 20 Dec): the API box leaves it to a
+# cloud session. A card without it may go to either box.
+WITH_PERSON = "se:with-person"
+BOXES = ("api", "cloud")
 # The workflow whose check the base branch requires of a pull request.
 CHECK = "check.yml"
 STATES = ("se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output",
@@ -57,6 +63,7 @@ CLAIMED = "Claimed by the cloud runner"
 HANDED_IN = "Handed in by the cloud runner"
 STOPPED = "Stopped by the cloud runner"
 RELEASED = "Released by the cloud runner"
+SESSION_CLAIMED = "Claimed by a cloud session"
 
 VERSIONS_HEAD = ["## Versions", "", "| Version | Date | Event | What changed |", "|---|---|---|---|"]
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
@@ -129,18 +136,90 @@ def kind_of(issue: dict) -> Kind | None:
     return KINDS["build"] if states == [KINDS["build"].before] else None
 
 
-def reserved(issue: dict) -> bool:
-    """Whether the card has the person's mark `se:for-runner`."""
-    return RESERVED in labels_of(issue)
+def with_person(issue: dict) -> bool:
+    """Whether the card's next phase needs the person while it runs (`se:with-person`)."""
+    return WITH_PERSON in labels_of(issue)
 
 
-def candidates(issues: list[dict], takes: str = "marked") -> list[tuple[Kind, dict]]:
-    """The startable cards in the runner's order. `marked` keeps the cards with `se:for-runner` only;
-    `all` keeps every startable card and puts the marked ones first. Then blessed inputs go before
-    new designs, each in issue order, which is the plan's."""
+def candidates(issues: list[dict], box: str = "api") -> list[tuple[Kind, dict]]:
+    """The startable cards a box may take, in order. The API box leaves cards with `se:with-person`
+    to a cloud session; a cloud session may take any card. Blessed inputs go before new designs, each
+    in issue order, which is the plan's."""
     ready = [(kind, issue) for issue in issues
-             if (kind := kind_of(issue)) and (takes == "all" or reserved(issue))]
-    return sorted(ready, key=lambda pair: (not reserved(pair[1]), pair[0].name != "build", pair[1]["number"]))
+             if (kind := kind_of(issue)) and (box == "cloud" or not with_person(issue))]
+    return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
+
+
+# The colour of one line of a chapter (PS2.10): Met yes is green, partly yellow, no red, n.a. not
+# counted; a line marked important ("!") is red. An open point or deviation is green at the lowest
+# criticality with an issue, yellow at a higher one with an issue, red without an issue or at breaking.
+MET = {"yes": "green", "partly": "yellow", "no": "red"}
+CRITICALITY = ("to do", "risk", "breaking")
+
+
+def table_rows(text: str) -> list[dict[str, str]]:
+    """Every row of every Markdown table in the text, keyed by its header cells in lower case."""
+    rows: list[dict[str, str]] = []
+    head: list[str] | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            head = None
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if head is None:
+            head = [c.lower() for c in cells]
+        elif not all(set(c) <= set("-: ") for c in cells):
+            rows.append(dict(zip(head, cells)))
+    return rows
+
+
+def line_colours(package: str) -> list[str]:
+    """The colours of the chapter lines the package file holds (PS2.10's checklist and point tables)."""
+    colours = []
+    for row in table_rows(package):
+        if "met" in row:
+            met = row["met"].lower().strip("* ")
+            colour = MET.get(met)
+            if colour is None:
+                continue  # n.a. and empty cells are not counted
+            if row.get("!", "").strip() not in ("", "-", "[ ]", "no"):
+                colour = "red"
+            colours.append(colour)
+        elif "criticality" in row and "disposition" in row:
+            level = row["criticality"].lower().strip("* ")
+            has_issue = "#" in row["disposition"]
+            if not has_issue or level == CRITICALITY[-1]:
+                colours.append("red")
+            else:
+                colours.append("green" if level == CRITICALITY[0] else "yellow")
+    return colours
+
+
+def front_value(package: str, key: str) -> str:
+    """The value of one key of the package file's front matter, or ""."""
+    match = re.match(r"^---\n(.*?)\n---", package or "", re.S)
+    for line in (match.group(1).splitlines() if match else []):
+        name, _, value = line.partition(":")
+        if name.strip() == key:
+            return value.strip().strip("\"'").lower()
+    return ""
+
+
+def needs_person(package: str) -> tuple[bool, str]:
+    """Whether the card's next phase needs the person, and why. The engine's rule (RUN1, 20 Dec): any
+    red line, or more than a third of the lines not green. Otherwise the agent's word in the front
+    matter, `with-person: yes` or `no`."""
+    colours = line_colours(package)
+    red = colours.count("red")
+    not_green = len(colours) - colours.count("green")
+    if red:
+        return True, f"{red} red line{'s' if red > 1 else ''}"
+    if colours and not_green * 3 > len(colours):
+        return True, f"{not_green} of {len(colours)} lines not green"
+    if front_value(package, "with-person") in ("yes", "true"):
+        return True, "the agent says the next phase needs the person"
+    return False, ""
 
 
 def stopped(comments: list[dict]) -> bool:
@@ -285,6 +364,10 @@ Changes to the brief for this run:
 - Write one sentence into `{outputs}/what-changed.txt`: what this run changed, for the versions list.
 - The two files' folder is the runner's own, inside your checkout. Git leaves it out; do not commit it.
 - Do not write a `## Versions` table or a `Branch:` line into the package file. The runner adds both.
+- In the package file's front matter, write `with-person: yes` where the next phase needs the person
+  while it runs (UI work, or much still open), else `with-person: no`. Say yes sparingly: most phases
+  need no person. The runner also says yes where a line of your chapter is red, or more than a third
+  of its lines are not green.
 - No session gives you attribution lines. End each commit message with the line
   `SE-Runner: {run_url}`.
 - Where you cannot finish: commit what stands, start the report with "Not done:" and say why.
@@ -373,7 +456,7 @@ class Pick:
 
 def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[[str], None]) -> None:
     """Runs of the workflow never overlap, so a card that still has `se:runner` belongs to a run that
-    died. It gets its state back and a stop comment, loses its mark, and is left to a session."""
+    died. It gets its state back, a stop comment and `se:with-person`, and is left to a session."""
     for issue in issues:
         labels = labels_of(issue)
         if RUNNER not in labels:
@@ -383,18 +466,18 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
             + ("; a real run would release it" if dry else "; released"))
         if dry:
             continue
-        cards.relabel(issue["number"], [kind.before if kind else None],
-                      [kind.working if kind else None, RUNNER, RESERVED])
+        cards.relabel(issue["number"], [kind.before if kind else None, WITH_PERSON],
+                      [kind.working if kind else None, RUNNER])
         cards.comment(issue["number"], f"{STOPPED}: the run that claimed this card ended without a "
                       "report. The card has its earlier state again. Its branch may hold partial work. "
                       "The runner does not take it again; a session does.")
 
 
 def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[str], None],
-         takes: str = "marked") -> Pick:
-    """The card this run takes, or NoRun with the reason. A card named by hand needs no mark, and
-    an earlier stop does not keep it back."""
-    ready = candidates(issues, "all" if wanted is not None else takes)
+         box: str = "api") -> Pick:
+    """The card this box takes, or NoRun with the reason. A card named by hand may have
+    `se:with-person`, and an earlier stop does not keep it back."""
+    ready = candidates(issues, "cloud" if wanted is not None else box)
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
         if not ready:
@@ -411,10 +494,9 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
             return Pick(kind, issue, comments)
-    if takes == "all" or wanted is not None:
-        raise NoRun(f"no startable card among {len(issues)} open packages")
-    raise NoRun(f"no startable card with the mark `{RESERVED}` among {len(issues)} open packages"
-                f" ({len(candidates(issues, 'all'))} startable without it)")
+    kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
+    raise NoRun(f"no startable card among {len(issues)} open packages"
+                + (f" ({kept} kept for a session by `{WITH_PERSON}`)" if kept and wanted is None else ""))
 
 
 def git(*words: str, cwd: str | Path | None = None, env: dict | None = None) -> str:
@@ -513,7 +595,7 @@ def claim(args: argparse.Namespace, api: Api = gh_api) -> int:
     try:
         release_leftover(cards, issues, args.dry_run, notes.append)
         try:
-            chosen = pick(cards, issues, args.issue, notes.append, args.takes)
+            chosen = pick(cards, issues, args.issue, notes.append, "api")
         except NoRun as none:
             if not args.dry_run:
                 raise
@@ -677,6 +759,33 @@ def cost_line(result: dict | None, model: str) -> str:
             f"{result.get('minutes', '?')} min, model `{result.get('model') or model}`.{se}")
 
 
+def take(args: argparse.Namespace, api: Api = gh_api) -> int:
+    """A cloud session takes its card by the same rule as the runner, for its own box. The claim is the
+    state label and a comment; the session works the card and hands it in itself."""
+    cards = Cards(api, args.repo)
+    issues = cards.open_packages()
+    notes: list[str] = []
+    try:
+        chosen = pick(cards, issues, args.issue, notes.append, args.box)
+    except NoRun as none:
+        print("\n".join([f"No card taken: {none}", *[f"- {n}" for n in notes]]))
+        return 0
+    number, kind = chosen.issue["number"], chosen.kind
+    found = {"issue": number, "kind": kind.name, "package": chosen.package, "title": chosen.issue.get("title", "")}
+    if args.dry_run:
+        print(json.dumps({**found, "dry_run": True}))
+        return 0
+    cards.relabel(number, [kind.working], [kind.before])
+    if states_of(cards.issue(number)) != [kind.working]:
+        cards.relabel(number, [kind.before], [kind.working])
+        print(f"#{number} was claimed by another box at the same time; nothing is taken. Run take again.")
+        return 1
+    cards.comment(number, f"{SESSION_CLAIMED} ({kind.name}): {args.session or 'a cloud session'}\n\nThe "
+                  f"runner leaves this card alone while it has the label `{kind.working}`.")
+    print(json.dumps(found))
+    return 0
+
+
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:
     cards, kind, number = Cards(api, args.repo), KINDS[args.kind], args.issue
     out = Path(args.work, "out")
@@ -722,20 +831,22 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
     if how == "done":
         cards.set_body(number, body or compose_body(package, old_body, kind.event, what, args.branch,
                                                     pushed, args.date))
-        cards.relabel(number, [kind.after], [kind.working, RUNNER])
-        cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}\n\n{tail}")
+        person, because = needs_person(package or "")
+        cards.relabel(number, [kind.after, WITH_PERSON if person else None],
+                      [kind.working, RUNNER, None if person else WITH_PERSON])
+        tag = f"\n\nThe next phase needs the person ({because}): `{WITH_PERSON}`." if person else ""
+        cards.comment(number, f"{HANDED_IN} ({kind.event.lower()}).\n\n{report}{tag}\n\n{tail}")
         summary(f"**Card runner: {card} handed in ({kind.event.lower()}).** {tail}")
+        outputs(chain="true")
         return 0
-    marked = reserved(cards.issue(number))
-    cards.relabel(number, [kind.before], [kind.working, RUNNER, RESERVED if how == "stopped" else None])
+    cards.relabel(number, [kind.before, WITH_PERSON if how == "stopped" else None], [kind.working, RUNNER])
     if how == "released":
-        later = "a later run takes it" if marked else "a later run or a session takes it"
-        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and {later}."
-                      f"\n\n{tail}")
+        cards.comment(number, f"{RELEASED}: {why}. The card has its earlier state again, and a later "
+                      f"run or a session takes it.\n\n{tail}")
     else:
-        unmarked = f" The mark `{RESERVED}` is removed." if marked else ""
-        cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again. The runner "
-                      f"does not take it again; a session does.{unmarked}\n\n{report}\n\n{tail}")
+        cards.comment(number, f"{STOPPED}: {why}. The card has its earlier state again and the label "
+                      f"`{WITH_PERSON}`. The runner does not take it again; a session does.\n\n{report}\n\n{tail}")
+        outputs(chain="true")
     summary(f"**Card runner: {card} {how}.** {why}. {tail}")
     return 0 if how == "released" else 1
 
@@ -759,10 +870,17 @@ def make_parser() -> argparse.ArgumentParser:
 
     taken = step("claim", "pick one startable card, claim it on its issue, prepare the checkout")
     taken.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
-    taken.add_argument("--issue", type=int, help="take this card only; it needs no mark")
-    taken.add_argument("--takes", choices=["marked", "all"], default=env("SE_RUNNER_TAKES") or "marked",
-                       help=f"marked: only cards with the label {RESERVED}; all: every startable card")
+    taken.add_argument("--issue", type=int, help=f"take this card only, even with {WITH_PERSON}")
     taken.add_argument("--dry-run", action="store_true", help="say what a run would claim; write nothing")
+    took = steps.add_parser("take", help="a cloud session takes its card: the same choice, claimed for a session",
+                            description="Picks the first card a box may take and claims it for a cloud "
+                            "session: the state label and a comment, no checkout. Prints the issue "
+                            "number, the phase and the card's id.")
+    took.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""), help="owner/name of the cards")
+    took.add_argument("--box", choices=BOXES, default="cloud", help="the box that takes the card")
+    took.add_argument("--issue", type=int, help="take this card only")
+    took.add_argument("--session", default="", help="the address of the session, for the comment")
+    took.add_argument("--dry-run", action="store_true", help="say which card it would take; write nothing")
     worked = step("work", "run the agent on the claimed card; needs the API sign-in, no GitHub token")
     worked.add_argument("--effort", default=env("SE_RUNNER_EFFORT") or "")
     worked.add_argument("--settings", choices=["on", "off"], default="on",
@@ -780,7 +898,7 @@ def make_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
-    return {"claim": claim, "work": work, "hand-in": hand_in}[args.step](args)
+    return {"claim": claim, "take": take, "work": work, "hand-in": hand_in}[args.step](args)
 
 
 if __name__ == "__main__":
