@@ -224,8 +224,12 @@ func units(doc string) []unit {
 	return out
 }
 
-// isBlockStart tells whether a line begins its own block: a thematic break or a heading.
-func isBlockStart(l string) bool { return strings.HasPrefix(strings.TrimSpace(l), "#") }
+// heading is a heading line: one to six # and a space. A wrapped line that begins with a reference such as
+// "#116561" is no heading.
+var heading = regexp.MustCompile(`^\s*#{1,6}(?:\s|$)`)
+
+// isBlockStart tells whether a line begins its own block: a heading.
+func isBlockStart(l string) bool { return heading.MatchString(l) }
 
 // strip takes code spans out of a line (they are quoted, not prose; a span counts as one word) and turns links
 // into their text.

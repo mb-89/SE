@@ -124,3 +124,12 @@ func TestAWrappedSentenceIsOneSentence(t *testing.T) {
 		t.Fatalf("got %+v", fs)
 	}
 }
+
+func TestALinkThatWrapsOverTwoLinesIsOneLink(t *testing.T) {
+	doc := "That bug is open ([#114455](https://github.com/o/r/issues/114455), duplicate\n" +
+		"[#116561](https://github.com/o/r/issues/116561)). Run 2 did not test project threads again.\n"
+	fs := Check("a.md", []byte(doc))
+	for _, f := range fs {
+		t.Errorf("got %s: %s", f.ID, f.Cause)
+	}
+}

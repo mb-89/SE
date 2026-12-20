@@ -104,7 +104,7 @@ func fixtureOf(f msg.Finding) string {
 
 // T2: each old rule has an expectation; an unknown rule and a closed finding are refused.
 func TestEveryOldRuleHasAnExpectation(t *testing.T) {
-	if len(levels()) != 19 {
+	if len(levels()) != 21 {
 		t.Errorf("%d rules; the design input counts 17, VC2.5 adds ids-001 and VC2.6 ids-002", len(levels()))
 	}
 	for rule := range levels() {
