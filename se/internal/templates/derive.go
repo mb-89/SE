@@ -60,6 +60,24 @@ type Set struct {
 	Hash  string
 	byKey map[string]*Template
 	names []string
+	root  cue.Value
+}
+
+// Data gives a regular (not #) field of the template files as plain Go values, such as the work item template's
+// workItem (PS2.10). It gives an error when the field is absent or not concrete.
+func (s *Set) Data(field string) (any, error) {
+	if s == nil || !s.root.Exists() {
+		return nil, fmt.Errorf("no templates are loaded")
+	}
+	v := s.root.LookupPath(cue.ParsePath(field))
+	if !v.Exists() {
+		return nil, fmt.Errorf("the templates have no field %s", field)
+	}
+	var out any
+	if err := v.Decode(&out); err != nil {
+		return nil, fmt.Errorf("the field %s is not concrete: %s", field, oneLine(err))
+	}
+	return out, nil
 }
 
 // Get gives a template by name: "Requirement", "#Requirement" or "requirement". It gives nil for no such template.
@@ -214,6 +232,7 @@ func Load(fsys fs.FS) (*Set, []msg.Finding) {
 	if err := root.Err(); err != nil {
 		return set, append(out, finding("compile", ".", 0, "", "the merged templates do not compile: "+oneLine(err), "templates whose references resolve", "check the names the templates refer to"))
 	}
+	set.root = root
 
 	for _, n := range order {
 		chain, ok := chains[n]
