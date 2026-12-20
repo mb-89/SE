@@ -305,6 +305,10 @@ func TestWorkItemTemplateInCockpit(t *testing.T) {
 		t.Fatal(err)
 	}
 	line, _ := json.Marshal(want)
+	// Through JSON, as the page reads it: numbers are float64 on both sides.
+	if err := json.Unmarshal(line, &want); err != nil {
+		t.Fatal(err)
+	}
 	m := cockpitTemplate.FindSubmatch(b)
 	if m == nil {
 		t.Fatalf("cockpit.html has no line `const TEMPLATE = {...}; // work-item-template`; write it in <script id=\"item-checks\">:\n  const TEMPLATE = %s; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue", line)

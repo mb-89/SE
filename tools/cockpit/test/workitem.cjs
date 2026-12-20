@@ -91,7 +91,7 @@ test('T3b the Bottom line of the design', () => {
 });
 test('T3c colours: a point is red at the highest criticality or with no issue', () => {
   const w = C.workItem(edit(BODY, '| DV1 | "Store not readable" split into two errors. | risk | #2775 |', '| DV1 | "Store not readable" split into two errors. | breaking | #2775 |'));
-  eq(C.bottomLine(w, 'implementation').lines.map((l) => l.id + ':' + l.colour)[2], 'DV1:r', 'breaking is red');
+  eq(C.bottomLine(w, 'implementation').lines.map((l) => l.id + ':' + l.colour), ['DV1:r', 'OP3:r', 'F6:r', 'M1:y', 'OP2:g'], 'breaking is red, in body order among the red');
 });
 test('T4a blockers: a red line not blessed, or a sent-back line, blocks Bless', () => {
   const lines = C.bottomLine(C.workItem(BODY), 'implementation').lines;

@@ -91,7 +91,7 @@ const test = (name, fn) => tests.push({ name, fn });
 test('T1 opens from disk, one file, no other host', async (b, fake) => {
   const html = fs.readFileSync(PAGE, 'utf8');
   // The design input said 100 KB; the features the person added since need more (see CP1.md, part 8).
-  assert(html.length < 150 * 1024, 'file under 150 KB, is ' + html.length);
+  assert(html.length < 200 * 1024, 'file under 200 KB, is ' + html.length);
   assert(!/<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?\/\//i.test(html), 'no external resource in the file');
   seedStates(fake);
   const { page, outside, errors } = await open(b, fake);
@@ -1828,7 +1828,8 @@ test('T73 a red line not blessed, or a sent-back line, greys out Bless and names
   await openItem(page, 1);
   eq(await page.getAttribute(rowBless(1), 'aria-disabled'), 'true', 'Bless greyed out');
   assert((await page.getAttribute(rowBless(1), 'title')).includes('OP3, F6'), 'tooltip names the red lines');
-  await page.click(rowBless(1));
+  await page.click(rowBless(1), { force: true });
+  assert((await page.textContent('[data-item="1"] > summary .msg')).includes('OP3, F6'), 'a click on the greyed-out Bless says what waits');
   eq(fake.issues.get(1).comments.length, 0, 'a greyed-out Bless writes nothing');
   await page.click(lineBtn(1, 'OP3', 'bless'));
   await page.click(lineBtn(1, 'F6', 'bless'));

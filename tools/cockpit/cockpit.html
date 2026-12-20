@@ -167,6 +167,43 @@ no image: an image shows as a link.
 Without the summary, the cockpit offers only "Send back". Keep the body under 65,536 characters (GitHub's limit
 for an issue body); split the work item if it does not fit.
 
+## The work item template
+
+A body whose front matter has `template: work-item` is a work item. The cockpit then reads no "For the person": it
+generates the Bottom line itself. Write no summary, do not argue choices the plan made, and do not type what the
+cockpit can read. The template's rows and values are the line `const TEMPLATE = ...` in this file; its source is
+`se/process/templates/work-item/work-item.cue`. The writer check refuses a body that breaks the rules below.
+
+- **Front matter (the metadata):** `template: work-item`, `kind`, `element`, `serves`, `where`, `guidance` (the
+  guidance items the worker follows), the four run flags `design_api`, `design_trivial`, `implementation_api`,
+  `implementation_trivial` (`true` or `false`) and `estimate_min`. Optional: `blocked_by`, `refs`, `inherited`.
+  Everything that links goes here, never into prose.
+- **Four chapters**, as `##` headings, in this order: `Overview` (the planner), `Design`, `Implementation` and
+  `Field report` (the worker). A chapter is due from a state on: the Overview always, the Design from
+  `se:wait-input`, the other two from `se:wait-output`. No other `##` section, except `## Versions`. Never write
+  `## Bottom line`: the cockpit generates that chapter.
+- **Each chapter** is free text, then its rows, then one line at its end: `Bottom line: <one sentence>`. The
+  Overview has a line `Outcome: <one sentence>`.
+- **Question rows**, one table per chapter, with the header `| ID | Question | Met | ! | Evidence |`. Every question
+  of the template is a row, with its ID. Met is `yes`, `partly`, `no` or `n/a`; each Met but `yes` needs its
+  explanation in Evidence. `!` marks an important row; leave it empty otherwise. The Field report has the header
+  `| ID | Question | ! | Answer |`, and every row has an answer.
+- **Open points and deviations**, each list under its `###` heading (`### Open points` in Design and
+  Implementation, `### Deviations` in Implementation), with the header `| ID | Point | Criticality | Disposition |`.
+  IDs are `OP1`, `OP2`, ... and `DV1`, ...; criticality is `to do`, `risk` or `breaking`; the disposition is an
+  issue (`#12`, `owner/repo#12`) or `none`.
+- **IDs are stable.** Every ID is unique in the body. Keep a row's ID when you edit it: the person's answer names
+  the line by its ID, and the cockpit shows that answer on the line again after your edit.
+
+The Bottom line lists, for the review that waits (the Design review: Overview and Design; the Implementation
+review: Implementation and Field report), every open point and deviation, every question that is not green and
+every row marked `!`, most critical first. Colours: Met `yes` green, `partly` yellow, `no` red, `n/a` grey (not
+counted). A point is green at `to do` with an issue, yellow at `risk` with an issue, red at `breaking` or with
+`none`. `!` makes a row red. The person blesses or sends back each line; a red line not blessed, or a line sent
+back, keeps Bless greyed out. The answer comment then carries `"lines":{"<ID>":"bless"|"send-back"}` and the
+person's text per line in `"notes":{"<ID>":"..."}`; the comment lists the same lines in words. Act on each line
+the person sent back.
+
 ## Who writes what
 
 - The agent creates the issue, writes the body, and sets `se:design`, `se:wait-input`, `se:build` and
@@ -459,6 +496,32 @@ details.item > summary > .msg:empty { display: none; }
   .bubble { position: absolute; left: calc(100% + 18px); top: 0; width: min(300px, calc((100vw - 980px) / 2 - 8px)); margin: 0; z-index: 1; }
   .bubble::before { content: ''; position: absolute; left: -7px; top: 14px; width: 12px; height: 12px; background: var(--panel); border-left: 1px solid var(--wait); border-bottom: 1px solid var(--wait); transform: rotate(45deg); }
 }
+/* The work item view (PS2.10): the Bottom line chapter, its status bar and its line rows. The rows reuse the row line,
+   the answer buttons and the comment bubble of the queue; a line's answer shows as a pressed button. */
+.ticket details.chapter.bottom-line { border-top: 0; }
+.sbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 4px 0 8px; }
+.sbar > span.g, .dot.g { background: var(--ok); }
+.sbar > span.y, .dot.y { background: var(--warn); }
+.sbar > span.r, .dot.r { background: var(--bad); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); align-self: center; }
+.ticket .lines { border: 1px solid var(--line); border-radius: 6px; margin: 4px 0 8px; }
+.ticket details.ln + details.ln { border-top: 1px solid var(--line); }
+.ticket details.ln > summary { position: relative; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 4px 8px; cursor: default; }
+.ticket details.ln > summary::-webkit-details-marker { display: none; }
+.ticket details.ln .fold-btn { flex: 1 1 16em; min-width: 0; display: flex; gap: 8px; align-items: baseline; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.ticket details.ln .fold-btn::before { content: '\25B8' / ''; color: var(--muted); }
+.ticket details.ln[open] .fold-btn::before { content: '\25BE' / ''; }
+.ticket details.ln .fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ticket details.ln .lid { font-weight: 600; white-space: nowrap; }
+.ticket details.ln .last-answer { flex-basis: 100%; order: 3; color: var(--accent); font-size: 14px; }
+.ticket details.ln > .detail { padding: 0 8px 6px 26px; }
+.ticket details.ln .row-acts button[data-act="bless"] { background: var(--bg); color: var(--ok); border-color: var(--ok); }
+.ticket details.ln .row-acts button[data-act="bless"][aria-pressed="true"] { background: var(--ok); color: #fff; }
+.ticket details.ln .row-acts button[data-act="send-back"][aria-pressed="true"] { background: var(--bad); color: #fff; }
+.row-acts button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.ticket dl.meta-list { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; }
+.ticket dl.meta-list dt { color: var(--muted); }
+.ticket dl.meta-list dd { margin: 0; }
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -673,6 +736,13 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     </ul>
     <p>The keyboard: Tab goes to each button; Enter or Space presses it. The first button of a row opens and
        folds it. A button on a folded row reads the issue first, so you can answer without opening the row.</p>
+    <p><b>A work item</b> (its body says <code>template: work-item</code>) opens on its <b>Bottom line</b>: a status
+       bar with the share of green, yellow and red lines, the lines that need your answer, most critical first, and
+       each chapter's bottom line with a link to the chapter. The chapters Overview, Design, Implementation and Field
+       report are folded below. Each line has Bless, Send back and Comment; click a pressed answer again to take it
+       back. A red line you have not blessed, or a line you sent back, greys out the Bless of the item; point at it to
+       read which lines wait. With no line answered and nothing red, Bless blesses every line. Your answer per line
+       goes with the answer of the item, and shows on that line again after the agent edits it.</p>
     <p>Each answer is one comment on the issue, then one label change. If the issue changed after you opened it,
        nothing is written and the new version shows; read it and answer again. Done work (a blessed design output, or closed
        after the merge) is not shown and not read, also not in the Plan. Each answered item shows who answered, and through which app, if any.</p>
@@ -833,9 +903,207 @@ var SEChecks = (function () {
     const out = [];
     if (st !== 'se:output-blessed' && estimateOf(issue.body) == null) out.push('has no estimate_min in its front matter');
     if (ANSWERED[st] && comments) { const j = judge(comments, st); if (!j.ok) out.push('state ' + st + ' ' + j.why); }
+    // A work item is checked against its template (PS2.10).
+    if (isWorkItem(issue.body)) out.push(...workItemProblems(issue.body, st));
     return out;
   }
-  return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems };
+  // ---------- The work item template (PS2.10) ----------
+  // A body whose front matter says `template: work-item` is a work item: four chapters of rows, and the Bottom line
+  // chapter this page generates. The template comes from se/process/templates/work-item/work-item.cue; a Go test
+  // keeps this line equal to it. Change the CUE file, never this line by hand.
+  const TEMPLATE = {"name":"work-item","version":1,"met":["yes","partly","no","n/a"],"criticality":["to do","risk","breaking"],"metadata":[{"key":"kind","label":"Kind","required":true},{"key":"element","label":"Element","required":true},{"key":"serves","label":"Serves","required":true},{"key":"blocked_by","label":"Blocked by","required":false},{"key":"where","label":"Where","required":true},{"key":"refs","label":"References","required":false},{"key":"inherited","label":"Inherited open points","required":false},{"key":"guidance","label":"Guidance","required":true},{"key":"design_api","label":"Design: can it run in an API session?","required":true},{"key":"design_trivial","label":"Design: is it trivial?","required":true},{"key":"implementation_api","label":"Implementation: can it run in an API session?","required":true},{"key":"implementation_trivial","label":"Implementation: is it trivial?","required":true},{"key":"estimate_min","label":"Estimate (minutes)","required":true}],"chapters":[{"name":"Overview","writer":"planner","review":"design","due":["se:design","se:wait-input","se:input-blessed","se:build","se:wait-output","se:sent-back","se:output-blessed"],"shape":"checklist","questions":[{"id":"O1","question":"Is it one thing?","evidence":"one sentence of about 10 words, with no \"and\""},{"id":"O2","question":"Which checks show it is done?","evidence":"test phrases, each tied to a 6.5 verification sentence"},{"id":"O3","question":"Do the run flags follow the criteria?","evidence":"the criterion behind each flag"}]},{"name":"Design","writer":"worker","review":"design","due":["se:wait-input","se:input-blessed","se:build","se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"D1","question":"Are all interfaces named?","evidence":"links to the elements, contracts and message types"},{"id":"D2","question":"Does it change a contract?","evidence":"no, or the contract"},{"id":"D3","question":"Which traps could sink the implementation?","evidence":"each trap and how the design avoids it"},{"id":"D4","question":"Will the implementation be trivial?","evidence":"the criterion that decides it"},{"id":"D5","question":"Can the implementation run in an API session?","evidence":"what it needs from the person, or nothing"},{"id":"D6","question":"Is there a mockup?","evidence":"the link to the mockup","kinds":["page"]}],"points":[{"name":"Open points","prefix":"OP"}]},{"name":"Implementation","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"M1","question":"Does a real session reach the new part, not only a test?","evidence":"the command and its output"}],"points":[{"name":"Deviations","prefix":"DV"},{"name":"Open points","prefix":"OP"}]},{"name":"Field report","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"field report","questions":[{"id":"F1","question":"Where did your time go?","evidence":"work, overhead and lost minutes, each loss named"},{"id":"F2","question":"What did you decide without a person, and how sure are you?","evidence":"each decision and high, medium or low"},{"id":"F3","question":"Was the autonomy right for this package?","evidence":"yes or no, and why"},{"id":"F4","question":"What went badly, each with its moment in the log?","evidence":"each problem and its moment"},{"id":"F5","question":"What took the longest, and why?","evidence":"the step and the cause"},{"id":"F6","question":"Which tool did you wish for, and where does it belong?","evidence":"the tool and its place"},{"id":"F7","question":"Which rule, prompt or tool made a bad output, and what change stops it?","evidence":"the cause and the change"},{"id":"F8","question":"Start, stop, keep, more, less.","evidence":"one line each, or none"},{"id":"F9","question":"Anything else?","evidence":"free text, or none"}]}],"other":["Versions"]}; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue
+  // The front matter as plain values: `key: value`, `key: [a, "b"]`, true, false and numbers. Enough for the metadata.
+  function frontOf(body) {
+    const text = String(body || '').replace(/\r\n/g, '\n');
+    const m = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(\n|$)/.exec(text);
+    const fields = {};
+    if (!m) return { fields, rest: text };
+    const unq = (s) => { s = s.trim(); const q = /^"(.*)"$/.exec(s) || /^'(.*)'$/.exec(s); return q ? q[1] : s; };
+    const scalar = (s) => { const u = unq(s); if (u !== s.trim()) return u; if (u === 'true') return true; if (u === 'false') return false; if (/^-?\d+(\.\d+)?$/.test(u)) return Number(u); return u; };
+    for (const line of m[1].split('\n')) {
+      const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+      if (!kv) continue;
+      const v = kv[2].trim();
+      if (/^\[.*\]$/.test(v)) fields[kv[1]] = (v.slice(1, -1).match(/("[^"]*"|'[^']*'|[^,]+)/g) || []).map((x) => scalar(x)).filter((x) => x !== '');
+      else fields[kv[1]] = scalar(v);
+    }
+    return { fields, rest: text.slice(m[0].length) };
+  }
+  const isWorkItem = (body) => String(frontOf(body).fields.template || '').split('@')[0] === TEMPLATE.name;
+  // The cells of one table line: the outer pipes off, split at each pipe that is not escaped.
+  function cellsOf(line) {
+    let s = line.trim();
+    if (s.startsWith('|')) s = s.slice(1);
+    if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+    return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+  }
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  // The shape of a table by its header: a checklist, a field report or a point list.
+  function shapeOf(head) {
+    const h = head.map(norm);
+    if (h.join('|') === 'id|question|met|!|evidence') return 'checklist';
+    if (h.join('|') === 'id|question|!|answer') return 'field report';
+    if (h.length === 4 && h[0] === 'id' && h[2] === 'criticality' && h[3] === 'disposition') return 'points';
+    return null;
+  }
+  // The work item of a body: its metadata, its chapters with rows, points and bottom lines, and its other sections.
+  // Each row keeps its body order (seq), so the Bottom line can list it stably.
+  function workItem(body) {
+    const { fields, rest } = frontOf(body);
+    const lines = rest.split('\n');
+    const w = { front: fields, chapters: {}, order: [], extra: [], tables: [] };
+    let ch = null, sub = null, fence = false, seq = 0;
+    for (let k = 0; k < lines.length; k++) {
+      const line = lines[k];
+      if (/^\s*(```|~~~)/.test(line)) { fence = !fence; if (ch) ch.last = line; continue; }
+      if (fence) continue;
+      const h2 = /^##\s+(.+?)\s*#*\s*$/.exec(line);
+      if (h2 && !/^###/.test(line)) {
+        const name = h2[1].trim();
+        const def = TEMPLATE.chapters.find((c) => norm(c.name) === norm(name));
+        if (!def) { if (!TEMPLATE.other.some((o) => norm(o) === norm(name))) w.extra.push(name); ch = null; continue; }
+        ch = { name: def.name, def, rows: [], points: [], bottom: null, outcome: null, last: '', text: [] };
+        w.chapters[def.name] = ch;
+        w.order.push(def.name);
+        sub = null;
+        continue;
+      }
+      if (/^#\s/.test(line)) { ch = null; continue; }
+      if (!ch) continue;
+      const h3 = /^###\s+(.+?)\s*#*\s*$/.exec(line);
+      if (h3) { sub = h3[1].trim(); ch.last = line; continue; }
+      if (/^\s*\|/.test(line)) {
+        const block = [];
+        while (k < lines.length && /^\s*\|/.test(lines[k])) block.push(lines[k++]);
+        k--;
+        ch.last = block[block.length - 1];
+        const head = cellsOf(block[0]);
+        const shape = shapeOf(head);
+        const rows = block.slice(1).filter((l) => !/^\s*\|?\s*:?-{2,}/.test(l)).map(cellsOf);
+        w.tables.push({ chapter: ch.name, under: sub, shape, head });
+        if (shape === 'checklist' || shape === 'field report') {
+          for (const c of rows) {
+            const r = shape === 'checklist'
+              ? { kind: 'question', id: c[0] || '', question: c[1] || '', met: norm(c[2]), mark: (c[3] || '').trim(), evidence: c[4] || '' }
+              : { kind: 'field', id: c[0] || '', question: c[1] || '', met: '', mark: (c[2] || '').trim(), evidence: c[3] || '' };
+            r.important = r.mark === '!';
+            r.chapter = ch.name; r.seq = seq++;
+            ch.rows.push(r);
+          }
+        } else if (shape === 'points') {
+          for (const c of rows) ch.points.push({ kind: 'point', id: c[0] || '', text: c[1] || '', crit: norm(c[2]), disp: (c[3] || '').trim(), list: sub, chapter: ch.name, seq: seq++ });
+        }
+        continue;
+      }
+      if (line.trim()) {
+        ch.last = line;
+        const bl = /^Bottom line:\s*(.*)$/.exec(line.trim());
+        if (bl) ch.bottom = bl[1];
+        const oc = /^Outcome:\s*(.*)$/.exec(line.trim());
+        if (oc && ch.outcome == null) ch.outcome = oc[1];
+        ch.text.push(line);
+      }
+    }
+    return w;
+  }
+  const questionsOf = (def, kind) => def.questions.filter((q) => !q.kinds || q.kinds.includes(kind));
+  const DISPOSITION = /^(#\d+|[\w.-]+\/[\w.-]+#\d+|none)$/;
+  // The problems of a work item body in a state: each names its chapter, row or field.
+  function workItemProblems(body, st) {
+    const w = workItem(body);
+    const out = [];
+    const kind = w.front.kind;
+    for (const f of TEMPLATE.metadata) {
+      // estimate_min has its own problem line, for every item (DEC-U68).
+      if (f.required && f.key !== 'estimate_min' && (w.front[f.key] == null || w.front[f.key] === '')) out.push('metadata ' + f.key + ' (' + f.label + ') is missing in the front matter');
+    }
+    for (const x of w.extra) out.push('extra section "## ' + x + '": the template has the chapters ' + TEMPLATE.chapters.map((c) => c.name).join(', ') + '; the cockpit writes the Bottom line');
+    const at = w.order.map((n) => TEMPLATE.chapters.findIndex((c) => c.name === n));
+    if (at.some((x, j) => j > 0 && x <= at[j - 1])) out.push('the chapters are out of order: ' + w.order.join(', ') + '; the order is ' + TEMPLATE.chapters.map((c) => c.name).join(', '));
+    for (const def of TEMPLATE.chapters) {
+      const ch = w.chapters[def.name];
+      if (!ch) { if (def.due.includes(st || 'se:design')) out.push('chapter "' + def.name + '" is missing; it is due in ' + (st || 'se:design')); continue; }
+      if (def.name === TEMPLATE.chapters[0].name && !ch.outcome) out.push(def.name + ' has no "Outcome:" line');
+      if (!/^Bottom line:\s*\S/.test(String(ch.last).trim())) out.push(def.name + ' does not end with its "Bottom line:" line');
+      for (const t of w.tables.filter((x) => x.chapter === def.name)) {
+        if (!t.shape) out.push('a table in ' + def.name + ' has the header "' + t.head.join(' | ') + '"; the template knows ' + (def.shape === 'checklist' ? 'ID | Question | Met | ! | Evidence' : 'ID | Question | ! | Answer') + ' and ID | Point | Criticality | Disposition');
+        else if (t.shape !== 'points' && t.shape !== def.shape) out.push('a ' + t.shape + ' table in ' + def.name + '; this chapter has a ' + def.shape);
+      }
+      const want = questionsOf(def, kind);
+      for (const q of want) if (!ch.rows.some((r) => r.id === q.id)) out.push('row ' + q.id + ' ("' + q.question + '") is missing in ' + def.name);
+      for (const r of ch.rows) {
+        if (!def.questions.some((q) => q.id === r.id)) { out.push('row ' + (r.id || '(no ID)') + ' in ' + def.name + ' is not a question of the template'); continue; }
+        if (!want.some((q) => q.id === r.id)) out.push('row ' + r.id + ' in ' + def.name + ' is only for ' + def.questions.find((q) => q.id === r.id).kinds.join(', '));
+        if (r.mark !== '' && r.mark !== '!') out.push('row ' + r.id + ': the ! column holds "' + r.mark + '"; write ! or nothing');
+        if (r.kind === 'question') {
+          if (!r.met) out.push('row ' + r.id + ' has no Met (' + TEMPLATE.met.join(', ') + ')');
+          else if (!TEMPLATE.met.includes(r.met)) out.push('row ' + r.id + ': Met "' + r.met + '" is not one of ' + TEMPLATE.met.join(', '));
+          else if (r.met !== TEMPLATE.met[0] && !r.evidence.trim()) out.push('row ' + r.id + ': Met ' + r.met + ' needs an explanation in its evidence');
+        } else if (!r.evidence.trim()) out.push('row ' + r.id + ' has no answer');
+      }
+      const lists = def.points || [];
+      for (const p of ch.points) {
+        const list = lists.find((l) => norm(l.name) === norm(p.list));
+        if (!list) { out.push('point ' + (p.id || '(no ID)') + ' in ' + def.name + ' stands under "' + (p.list || def.name) + '"; ' + (lists.length ? 'the lists are ' + lists.map((l) => '### ' + l.name).join(', ') : 'this chapter has no point list')); continue; }
+        if (!new RegExp('^' + list.prefix + '\\d+$').test(p.id)) out.push('point ' + (p.id || '(no ID)') + ' in ' + list.name + ': its ID is ' + list.prefix + ' and a number');
+        if (!TEMPLATE.criticality.includes(p.crit)) out.push('point ' + p.id + ': criticality "' + p.crit + '" is not one of ' + TEMPLATE.criticality.join(', '));
+        if (!p.disp) out.push('point ' + p.id + ' has no disposition: an issue such as #12, or none');
+        else if (!DISPOSITION.test(p.disp)) out.push('point ' + p.id + ': disposition "' + p.disp + '" is not an issue (#12, owner/repo#12) or none');
+      }
+    }
+    const seen = new Set();
+    for (const n of w.order) for (const x of [...w.chapters[n].rows, ...w.chapters[n].points]) {
+      if (!x.id) continue;
+      if (seen.has(x.id)) out.push('ID ' + x.id + ' is used twice; each line keeps its own ID');
+      seen.add(x.id);
+    }
+    return [...new Set(out)];
+  }
+  // The colour of a line: g green, y yellow, r red, n grey (not counted).
+  function colourOf(x) {
+    if (x.kind === 'point') {
+      const c = TEMPLATE.criticality;
+      if (!x.disp || norm(x.disp) === 'none' || x.crit === c[c.length - 1]) return 'r';
+      return x.crit === c[0] ? 'g' : 'y';
+    }
+    if (x.important) return 'r';
+    if (x.kind === 'field') return 'n';
+    return { yes: 'g', partly: 'y', no: 'r' }[x.met] || 'n';
+  }
+  const RANK = { r: 0, y: 1, g: 2, n: 3 };
+  // The generated Bottom line of a review (design or implementation): the lines to answer, most critical first, the
+  // shares of the status bar, and each chapter's bottom line.
+  function bottomLine(w, review) {
+    const all = [];
+    for (const def of TEMPLATE.chapters) {
+      const ch = w.chapters[def.name];
+      if (!ch || def.review !== review) continue;
+      for (const x of [...ch.rows, ...ch.points]) all.push(Object.assign({}, x, { colour: colourOf(x) }));
+    }
+    all.sort((a, b) => a.seq - b.seq);
+    const lines = all.filter((l) => l.kind === 'point' || l.important || l.colour === 'y' || l.colour === 'r')
+      .sort((a, b) => RANK[a.colour] - RANK[b.colour] || a.seq - b.seq);
+    const counted = all.filter((l) => l.colour !== 'n');
+    const n = counted.length;
+    const share = (c) => (n ? Math.round(100 * counted.filter((l) => l.colour === c).length / n) : 0);
+    const g = n ? share('g') : 100, y = share('y');
+    const bottoms = TEMPLATE.chapters.map((def) => ({ chapter: def.name, text: w.chapters[def.name] ? w.chapters[def.name].bottom : null }));
+    return { lines, shares: { g, y, r: 100 - g - y }, bottoms };
+  }
+  // The lines that keep Bless greyed out: sent back, or red and not blessed (D2).
+  const blockers = (lines, answers) => lines.filter((l) => (answers || {})[l.id] === 'send-back' || (l.colour === 'r' && (answers || {})[l.id] !== 'bless')).map((l) => l.id);
+  // The person's last answer per line ID, newest answer comment first (D3): {id: {act, note, at}}.
+  function lineAnswers(comments) {
+    const out = {};
+    for (const c of (comments || []).slice().reverse()) {
+      const a = parseAnswer(c && c.body);
+      if (!a || a.bad || !a.lines) continue;
+      for (const id of Object.keys(a.lines)) if (!out[id]) out[id] = { act: a.lines[id], note: (a.notes || {})[id] || '', at: c.created_at || '' };
+    }
+    return out;
+  }
+  return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems,
+    frontOf, isWorkItem, workItem, workItemProblems, colourOf, bottomLine, blockers, lineAnswers };
 })();
 </script>
 <script>
@@ -844,7 +1112,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets a star next to it (DEC-U69).
-  const PAGE_VERSION = '1.7';
+  const PAGE_VERSION = '1.8';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1756,6 +2024,144 @@ var SEChecks = (function () {
     return ticket;
   }
 
+  // ---------- The work item view (PS2.10) ----------
+  // A work item opens on the Bottom line chapter the page generates from the body: the status bar, one table of the
+  // lines to answer, then each chapter's bottom line. The four chapters follow, folded. The rows come from the raw
+  // body (SEChecks.workItem); the chapters' text comes from GitHub's sanitized HTML, as every ticket does.
+  // The person's answers per line stay in lineState, by line ID, until the item's answer writes them.
+  const lineState = new Map(); // key -> { ans: {ID: 'bless'|'send-back'}, notes: {ID: text}, open: Set of open line IDs }
+  const REVIEW = { input: 'design', output: 'implementation' };
+  const MET_WORD = { yes: 'yes', partly: 'partly', no: 'no', 'n/a': 'n/a' };
+  const COLOUR_WORD = { g: 'green', y: 'yellow', r: 'red', n: 'grey' };
+  const LINE_ACT = { bless: 'Blessed', 'send-back': 'Sent back' };
+  function linesOf(k) { if (!lineState.has(k)) lineState.set(k, { ans: {}, notes: {}, open: new Set() }); return lineState.get(k); }
+  // The lines of an issue's review and the lines that keep Bless greyed out.
+  function wiLines(issue) {
+    const b = SEChecks.bottomLine(SEChecks.workItem(issue.body), REVIEW[tabOf(issue)]);
+    return b.lines;
+  }
+  function wiBlockers(k, issue) { return SEChecks.blockers(wiLines(issue), linesOf(k).ans); }
+  function lineDetail(l) {
+    const box = el('div', { class: 'detail' });
+    if (l.kind === 'point') {
+      box.append(el('p', { text: (l.list || 'Point') + ' · criticality: ' + l.crit + ' · disposition: ' + (l.disp || 'none') }));
+    } else {
+      box.append(el('p', { class: 'meta', text: l.question + (l.kind === 'question' ? ' · Met: ' + (MET_WORD[l.met] || l.met) : '') + (l.important ? ' · important (!)' : '') }));
+      box.append(el('p', { text: l.evidence }));
+    }
+    return box;
+  }
+  function lineRow(k, d, l, last) {
+    const st = linesOf(k);
+    const ln = el('details', { class: 'ln', 'data-line': l.id, 'data-colour': l.colour });
+    ln.open = st.open.has(l.id);
+    const id = d.dataset.key.replace(/[^\w-]/g, '_') + '-' + l.id;
+    const fold = el('button', { type: 'button', class: 'fold-btn', 'aria-expanded': String(ln.open), 'aria-controls': 'ln-' + id },
+      el('span', { class: 'dot ' + l.colour, role: 'img', 'aria-label': COLOUR_WORD[l.colour] }), el('span', { class: 'lid', text: l.id }),
+      el('span', { class: 'ltext', text: l.kind === 'point' ? l.text : l.question }));
+    const ta = el('textarea', { class: 'answer-text', id: 'ln-text-' + id, rows: '3', placeholder: 'Your comment on ' + l.id + '. It goes with the answer of the item.' });
+    ta.value = st.notes[l.id] || '';
+    ta.addEventListener('input', () => { st.notes[l.id] = ta.value; });
+    const bubble = el('div', { class: 'bubble', role: 'group', 'aria-label': 'Comment on ' + l.id },
+      el('label', { class: 'bubble-head', for: 'ln-text-' + id, text: 'Your comment on ' + l.id }), ta, el('button', { type: 'button', class: 'bubble-close', text: 'Close' }));
+    bubble.hidden = !(l.id in st.notes);
+    const acts = el('span', { class: 'buttons row-acts', role: 'group', 'aria-label': 'Answer on ' + l.id });
+    for (const [act, label] of [['bless', 'Bless'], ['send-back', 'Send back'], ['comment', 'Comment']]) {
+      const b = el('button', { type: 'button', 'data-act': act, text: label });
+      if (act === 'comment') b.setAttribute('aria-expanded', String(!bubble.hidden));
+      else b.setAttribute('aria-pressed', String(st.ans[l.id] === act));
+      acts.append(b);
+    }
+    const showBubble = (on, focus) => {
+      bubble.hidden = !on;
+      $('[data-act="comment"]', acts).setAttribute('aria-expanded', String(on));
+      if (on) { if (!(l.id in st.notes)) st.notes[l.id] = ''; if (focus) ta.focus(); }
+      else if (!st.notes[l.id]) delete st.notes[l.id];
+    };
+    acts.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'comment') { showBubble(bubble.hidden, true); if (bubble.hidden) b.focus(); return; }
+      // A second click on a pressed answer takes it back.
+      if (st.ans[l.id] === b.dataset.act) delete st.ans[l.id]; else st.ans[l.id] = b.dataset.act;
+      for (const x of acts.querySelectorAll('button[aria-pressed]')) x.setAttribute('aria-pressed', String(st.ans[l.id] === x.dataset.act));
+      drawActs(d, true);
+    });
+    $('.bubble-close', bubble).addEventListener('click', () => { showBubble(false); $('[data-act="comment"]', acts).focus(); });
+    for (const t of ['keydown', 'keyup', 'keypress']) bubble.addEventListener(t, (e) => {
+      e.stopPropagation();
+      if (t === 'keydown' && e.key === 'Escape') { e.preventDefault(); showBubble(false); $('[data-act="comment"]', acts).focus(); }
+    });
+    const sm = el('summary', { tabindex: '-1', role: 'none' }, fold, acts, bubble);
+    if (last) sm.insertBefore(el('span', { class: 'last-answer', text: 'Your last answer: ' + (LINE_ACT[last.act] || last.act) + (last.note ? ' — ' + last.note : '') }), acts);
+    sm.addEventListener('click', (e) => {
+      if (e.target === sm && !bubble.contains(document.activeElement)) return;
+      e.preventDefault();
+      if (e.target.closest('.fold-btn')) ln.open = !ln.open;
+    });
+    ln.addEventListener('toggle', () => { fold.setAttribute('aria-expanded', String(ln.open)); if (ln.open) st.open.add(l.id); else st.open.delete(l.id); });
+    const det = lineDetail(l);
+    det.id = 'ln-' + id;
+    ln.append(sm, det);
+    return ln;
+  }
+  function buildWorkItem(k, d, issue, comments) {
+    const w = SEChecks.workItem(issue.body);
+    const tab = tabOf(issue);
+    const b = SEChecks.bottomLine(w, REVIEW[tab]);
+    const doc = new DOMParser().parseFromString('<div id="r">' + (issue.body_html || '') + '</div>', 'text/html');
+    const all = splitSections([...doc.getElementById('r').childNodes], 2);
+    const ticket = el('div', { class: 'ticket work-item' });
+    const vAt = all.findIndex((x) => x.level === 2 && x.title === 'versions');
+    if (vAt >= 0) ticket.append(versionsEl(all[vAt], comments));
+    const base = 'wi-' + d.dataset.key.replace(/[^\w-]/g, '_') + '-';
+    const slug = (n) => base + n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const chapter = (name, open, cls) => {
+      const c = el('details', { class: 'chapter fold' + (cls ? ' ' + cls : ''), 'data-chapter': name, 'data-section': name, id: slug(name) });
+      c.open = open;
+      const body = el('div', { class: 'section-body' });
+      c.append(el('summary', { text: name }), body);
+      ticket.append(c);
+      return body;
+    };
+    // The Bottom line: status bar, the lines to answer, the chapter bottom lines.
+    const top = chapter('Bottom line', true, 'bottom-line');
+    const s = b.shares;
+    const bar = el('div', { class: 'sbar', role: 'img', 'aria-label': s.g + '% green, ' + s.y + '% yellow, ' + s.r + '% red' });
+    for (const c of ['g', 'y', 'r']) { const x = el('span', { class: c }); x.style.width = s[c] + '%'; bar.append(x); }
+    top.append(el('p', { class: 'meta', text: (tab === 'output' ? 'Implementation' : 'Design') + ': ' + s.g + '% green, ' + s.y + '% yellow, ' + s.r + '% red' }), bar);
+    const last = SEChecks.lineAnswers(comments);
+    if (b.lines.length) {
+      const box = el('div', { class: 'lines' });
+      for (const l of b.lines) box.append(lineRow(k, d, l, last[l.id]));
+      top.append(box);
+    } else top.append(el('p', { class: 'meta', text: 'No line needs an answer.' }));
+    const ul = el('ul', { class: 'bls' });
+    for (const x of b.bottoms) {
+      const a = el('a', { href: '#' + slug(x.chapter), text: x.chapter });
+      a.addEventListener('click', (e) => { e.preventDefault(); const t = document.getElementById(slug(x.chapter)); if (t) { t.open = true; t.scrollIntoView({ block: 'nearest' }); } });
+      ul.append(el('li', {}, a, ': ', x.text != null ? x.text : el('span', { class: 'meta', text: 'not yet' })));
+    }
+    top.append(ul);
+    // The four chapters, folded. The Overview starts with the metadata of the front matter.
+    for (const def of SEChecks.TEMPLATE.chapters) {
+      const body = chapter(def.name, false);
+      if (def === SEChecks.TEMPLATE.chapters[0]) {
+        const dl = el('dl', { class: 'meta-list' });
+        for (const f of SEChecks.TEMPLATE.metadata) {
+          const v = w.front[f.key];
+          if (v == null || v === '') continue;
+          dl.append(el('dt', { text: f.label }), el('dd', { text: Array.isArray(v) ? v.join(', ') : v === true ? 'yes' : v === false ? 'no' : String(v) }));
+        }
+        body.append(dl);
+      }
+      const sec = all.find((x) => x.level === 2 && x.title === def.name.toLowerCase());
+      if (!sec) { body.append(el('p', { class: 'meta', text: 'Not yet.' })); continue; }
+      for (const n of sec.nodes) body.append(clean(inert(n)));
+    }
+    return ticket;
+  }
+
   // ---------- The saved state (localStorage) ----------
   // The last read stays in this browser, next to the token: issues, comments and dependency links, each with its
   // ETag. A start draws it at once, then asks each repository with If-None-Match. A 304 keeps the saved data and
@@ -2055,16 +2461,19 @@ var SEChecks = (function () {
     if (text != null) ta.value = text;
     const tab = tabOf(o.issue);
     p.textContent = '';
-    const box = extractSummary(o.issue.body_html, tab);
+    // A work item (PS2.10) needs no written summary: the page generates its Bottom line.
+    const wi = SEChecks.isWorkItem(o.issue.body);
+    const box = wi ? null : extractSummary(o.issue.body_html, tab);
     const cc = ccache.get(k);
-    const sum = buildTicket(o.issue.body_html, tab, cc && cc.comments);
+    const sum = wi ? buildWorkItem(k, d, o.issue, cc && cc.comments) : buildTicket(o.issue.body_html, tab, cc && cc.comments);
     const replies = repliesEl(k);
-    if (!box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.' }));
+    if (!wi && !box) sum.prepend(el('p', { class: 'none summary', text: 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.' }));
     // Without a summary there is nothing to bless: the row keeps Send back, Park and Comment.
-    d.dataset.noSummary = box ? '' : '1';
+    d.dataset.noSummary = wi || box ? '' : '1';
     drawActs(d, true);
-    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + (tab === 'output' ? 'Design output: bless the result' : 'Design input: bless the plan') }), replies || '', sum,
-      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (tab === 'output' ? 'design output' : 'design input') + ' on GitHub' }));
+    const what = wi ? (tab === 'output' ? 'Implementation: bless the result' : 'Design: bless the plan') : (tab === 'output' ? 'Design output: bless the result' : 'Design input: bless the plan');
+    p.append(el('p', { class: 'meta', text: o.repo + ' · ' + what }), replies || '', sum,
+      el('a', { class: 'full', href: o.issue.html_url, target: '_blank', rel: 'noopener noreferrer', text: 'Read the full ' + (wi ? 'work item' : tab === 'output' ? 'design output' : 'design input') + ' on GitHub' }));
     const msg = $('.msg', d);
     const block = writeBlock();
     if (block) msg.textContent = block;
@@ -2087,7 +2496,9 @@ var SEChecks = (function () {
     const parked = d.dataset.part === 'parked';
     const noSum = d.dataset.noSummary === '1';
     const block = writeBlock();
-    const sig = [tab, parked, noSum, !!block].join('|');
+    // A work item read in full: the lines that keep Bless greyed out (PS2.10 D2).
+    const waits = o && SEChecks.isWorkItem(o.issue.body) ? wiBlockers(k, o.issue) : [];
+    const sig = [tab, parked, noSum, !!block, waits.join(',')].join('|');
     if (bar.dataset.sig === sig) return;
     const had = bar.contains(document.activeElement) ? document.activeElement.dataset.act : null;
     bar.dataset.sig = sig;
@@ -2105,7 +2516,12 @@ var SEChecks = (function () {
         b.addEventListener('click', () => ($('.bubble', d).hidden ? openBubble(d) : closeBubble(d, true)));
       } else {
         if (block) b.disabled = true;
-        b.addEventListener('click', () => (act === 'park' || act === 'unpark' ? parkItem(k, act === 'park', msg, bar) : answer(k, act, ta, msg, bar)));
+        // A greyed-out Bless keeps its tooltip: aria-disabled, not disabled, so the person reads which lines wait.
+        if (act === 'bless' && waits.length) { b.setAttribute('aria-disabled', 'true'); b.title = 'Waits for ' + waits.join(', ') + ': unanswered or sent back'; }
+        b.addEventListener('click', () => {
+          if (b.getAttribute('aria-disabled') === 'true') { msg.textContent = b.title + '. Bless or send back each of them in the Bottom line.'; return; }
+          return act === 'park' || act === 'unpark' ? parkItem(k, act === 'park', msg, bar) : answer(k, act, ta, msg, bar);
+        });
       }
       bar.append(b);
     }
@@ -2161,9 +2577,13 @@ var SEChecks = (function () {
     if (block) { msg.textContent = block; return; }
     const d0 = itemEls.get(k);
     const text = ta.value.trim();
-    if (act === 'bless' && text) act = 'bless-with-changes';
+    // The person's answers per line of a work item (PS2.10): a line sent back is a reason of its own.
+    const ls = lineState.get(k);
+    const notes = ls ? Object.keys(ls.notes).filter((id) => ls.notes[id].trim()) : [];
+    const lineSent = !!ls && Object.values(ls.ans).includes('send-back');
+    if (act === 'bless' && (text || notes.length)) act = 'bless-with-changes';
     // Send back needs a reason: the bubble opens with the cursor in it. Nothing is written.
-    if (act !== 'bless' && !text) {
+    if (act !== 'bless' && act !== 'bless-with-changes' && !text && !lineSent) {
       msg.textContent = '';
       if (d0) openBubble(d0, 'Type the reason for the send back, then press Send back again.');
       return;
@@ -2174,7 +2594,26 @@ var SEChecks = (function () {
     const n = o.issue.number;
     const rp = repoPath(o.repo);
     const tab = tabOf(o.issue);
-    if ((act === 'bless' || act === 'bless-with-changes') && !extractSummary(o.issue.body_html, tab)) {
+    const wi = SEChecks.isWorkItem(o.issue.body);
+    // A work item: Bless only when no line waits; the answer names each line (D2, D3).
+    let lines = null, lineNotes = null;
+    if (wi) {
+      const all = wiLines(o.issue);
+      const ans = ls ? ls.ans : {};
+      if (act !== 'send-back') {
+        const waits = SEChecks.blockers(all, ans);
+        if (waits.length) {
+          if (d0) { d0.open = true; drawActs(d0, true); }
+          msg.textContent = 'Waits for ' + waits.join(', ') + ': unanswered or sent back. Bless or send back each of them in the Bottom line.';
+          return;
+        }
+      }
+      lines = {};
+      for (const l of all) if (act !== 'send-back' || ans[l.id]) lines[l.id] = ans[l.id] || 'bless';
+      lineNotes = {};
+      for (const l of all) if (ls && (ls.notes[l.id] || '').trim()) lineNotes[l.id] = ls.notes[l.id].trim();
+    }
+    if (!wi && (act === 'bless' || act === 'bless-with-changes') && !extractSummary(o.issue.body_html, tab)) {
       if (d0) { d0.dataset.noSummary = '1'; drawActs(d0, true); }
       msg.textContent = 'No summary: this ' + (tab === 'output' ? 'design output' : 'design input') + ' has no "For the person" section. Send it back.';
       return;
@@ -2221,10 +2660,15 @@ var SEChecks = (function () {
         return;
       }
       const hash = await sha256Hex(o.issue.body);
-      const line = '<!-- se:answer ' + JSON.stringify({ v: 1, tab, act, body_sha256: hash }) + ' -->';
-      const body = line + '\n**' + HUMAN[tab][act] + '** (' + (tab === 'output' ? 'design output' : 'design input') + ')' + (text ? '\n\n' + text : '') + '\n';
+      const rec = { v: 1, tab, act, body_sha256: hash };
+      if (lines) { rec.lines = lines; if (Object.keys(lineNotes).length) rec.notes = lineNotes; }
+      const line = '<!-- se:answer ' + JSON.stringify(rec) + ' -->';
+      const part = wi ? (tab === 'output' ? 'implementation' : 'design') : (tab === 'output' ? 'design output' : 'design input');
+      const perLine = lines ? Object.keys(lines).map((id) => '- ' + id + ': ' + LINE_ACT[lines[id]] + (lineNotes[id] ? '. ' + lineNotes[id] : '')).join('\n') : '';
+      const body = line + '\n**' + HUMAN[tab][act] + '** (' + part + ')' + (text ? '\n\n' + text : '') + (perLine ? '\n\n' + perLine : '') + '\n';
       await gh(rp + '/issues/' + n + '/comments', { method: 'POST', body: { body } });
       written = true;
+      lineState.delete(k);
       // The answer is written: the comment text is used up.
       if (ta.value === typed) ta.value = '';
       if (msg.textContent.startsWith('Checking')) msg.textContent = '';
