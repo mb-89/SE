@@ -101,6 +101,14 @@ it would claim and writes nothing.
    value.
 8. Put the label `se:with-person` on a card whose next phase needs you while it runs. Leave it off otherwise.
 
+A claim is a lease (20 Dec). Every scheduled run first marks each card the runner holds `se:suspect`, even
+while the cycle is off. The job that works the card clears the mark every five minutes while it lives, and
+keeps one heartbeat comment on the card with the agent's last steps. A card still suspect at the next
+scheduled run was left by a dead job: it goes back to its queue, and its branch may hold partial work. The
+second time on the same card, it gets `se:with-person`. A run claims a card only once it is set up, right
+before the agent starts, and an older card branch gets the base merged in first. A run whose job died
+still starts the next one; after three failed runs in a row the chain stops until the next scheduled run.
+
 | Repository variable | Default | What it sets |
 |---|---|---|
 | `SE_CARD_RUNNER` | not set: only a run by hand works a card | `on`: the scheduled run works a card |
@@ -130,7 +138,8 @@ Known limits:
 
 - The runner works one card at a time. The chain starts the next card at once.
 - The runner's machine has no Playwright. An agent that needs it for the cockpit's tests installs it in its run.
-- An `se:sent-back` card is not taken.
+- An `se:sent-back` card is taken again for the phase the person sent back. After the second send-back in a
+  phase it gets `se:with-person`: a session or the integrator takes it, else the person.
 - The design phase always ends at the person's review, also with nothing for the person.
 - A job ends after six hours at most.
 - The runner does not merge. The integrator merges the pull request of a blessed output.

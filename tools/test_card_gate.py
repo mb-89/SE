@@ -37,7 +37,7 @@ class Gate(unittest.TestCase):
                                      ("POST", "repos/o/r/issues/7/comments")])
 
     def test_a_missing_row_is_named(self):
-        bad = EXAMPLE.replace("| D2 | Does it change a contract? | yes | | No |\n", "")
+        bad = EXAMPLE.replace("| D2 | Does it change a contract? | no | | No |\n", "")
         self.assertTrue(any("D2" in p for p in gate.problems_of(issue(bad))))
 
     def test_a_fixed_body_loses_the_label_and_its_comment_says_it_passes(self):
