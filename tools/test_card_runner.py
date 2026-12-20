@@ -97,7 +97,8 @@ class GitHub:
         return self.issues[number]
 
     def say(self, number: int, body: str, association: str = "OWNER", login: str = "alice") -> None:
-        self.comments[number].append({"body": body, "author_association": association,
+        self.comments[number].append({"id": 1000 * number + len(self.comments[number]), "body": body,
+                                      "author_association": association,
                                       "user": {"login": login}, "created_at": "2026-01-02T00:00:00Z"})
         self.issues[number]["comments"] = len(self.comments[number])
 
@@ -118,8 +119,12 @@ class GitHub:
             number = int(match.group(1))
             if method == "POST":
                 self.say(number, body["body"], "NONE", runner.BOT)
-                return None
+                return self.comments[number][-1]
             return self.comments[number] if path.endswith("page=1") else []
+        if match := re.fullmatch(rf"repos/{REPO}/issues/comments/(\d+)", path):
+            found = [c for cs in self.comments.values() for c in cs if c["id"] == int(match.group(1))]
+            found[0]["body"] = body["body"]
+            return found[0]
         if match := re.fullmatch(rf"repos/{REPO}/issues/(\d+)/labels", path):
             issue = self.issues[int(match.group(1))]
             issue["labels"] += [{"name": n} for n in body["labels"] if n not in runner.labels_of(issue)]
@@ -376,15 +381,80 @@ class Picking(Folders):
         self.assertEqual(self.github.writes, [])
         self.assertIn("nothing is claimed", (self.root / "summary").read_text())
 
-    def test_a_claim_left_by_a_dead_run_is_released_and_left_to_a_session(self) -> None:
+    def test_a_claim_left_by_a_dead_run_goes_back_to_its_queue(self) -> None:
+        """20 Dec: a dead job is no fault of the card; the second death on it goes to a session."""
         self.github.card(1, ["se:build", "se:runner"], DESIGN_INPUT)
         self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package"])
+        last = self.github.comments[1][-1]["body"]
+        self.assertTrue(last.startswith(runner.RELEASED) and runner.DEAD in last, last)
+        self.github.issues[1]["labels"] = [{"name": n} for n in ["se:package", "se:build", "se:runner", "se:suspect"]]
+        runner.release_dead(runner.Cards(self.github.api, REPO), self.github.issues[1], "again")
         self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package", "se:with-person"])
-        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.STOPPED))
-        self.assertEqual(self.outputs(), {})
+
+    def watch(self, *words: str) -> int:
+        return runner.watch(runner.make_parser().parse_args(["watch", "--repo", REPO, *words]), self.github.api)
+
+    def test_the_watchdog_marks_claims_and_releases_what_stayed_suspect(self) -> None:
+        self.github.card(1, ["se:build", "se:runner"], DESIGN_INPUT)
+        self.github.card(2, ["se:design", "se:runner", "se:suspect"])
+        self.github.card(3, ["se:wait-input", "se:suspect"])
+        self.github.card(4, ["se:input-blessed"])
+        self.assertEqual(self.watch("--dry-run"), 0)
+        self.assertEqual(self.github.writes, [])
+        self.assertEqual(self.watch(), 0)
+        self.assertEqual(self.github.labels(1), ["se:build", "se:package", "se:runner", "se:suspect"])
+        self.assertEqual(self.github.labels(2), ["se:package"])
+        self.assertIn(runner.DEAD, self.github.comments[2][-1]["body"])
+        self.assertEqual(self.github.labels(3), ["se:package", "se:wait-input"])
+        self.assertEqual(self.github.labels(4), ["se:input-blessed", "se:package"])
+        self.assertIn("#2: still suspect", (self.root / "summary").read_text())
+
+    def test_the_heartbeat_clears_the_mark_and_shows_the_last_steps(self) -> None:
+        self.github.card(1, ["se:build", "se:runner", "se:suspect"])
+        log = self.root / "progress.log"
+        log.write_text("12:00:01 Bash: se test\n12:00:09 Read: se/x.go\n")
+        cards, comment = runner.Cards(self.github.api, REPO), {}
+        self.assertTrue(runner.beat(cards, 1, log, "RUN", comment))
+        self.assertNotIn("se:suspect", self.github.labels(1))
+        self.assertIn("Read: se/x.go", self.github.comments[1][-1]["body"])
+        log.write_text("12:05:00 Edit: se/y.go\n")
+        runner.beat(cards, 1, log, "RUN", comment)
+        self.assertEqual(len(self.github.comments[1]), 1)
+        self.assertIn("Edit: se/y.go", self.github.comments[1][0]["body"])
+        self.github.issues[1]["labels"] = [{"name": "se:package"}, {"name": "se:wait-output"}]
+        self.assertFalse(runner.beat(cards, 1, log, "RUN", comment))
+
+    def test_the_chain_goes_on_after_a_death_but_not_after_three_failures(self) -> None:
+        failed = {"status": "completed", "conclusion": "failure"}
+        fine = {"status": "completed", "conclusion": "success"}
+        self.assertTrue(runner.chain_on([failed, fine], True)[0])
+        self.assertTrue(runner.chain_on([failed, failed], False)[0])
+        self.assertFalse(runner.chain_on([{"status": "in_progress"}, failed, failed], True)[0])
+
+    def test_peek_names_the_card_and_writes_nothing(self) -> None:
+        self.github.card(1, [])
+        self.assertEqual(self.claim("--peek"), 0)
+        self.assertEqual(self.outputs(), {"peek": "1"})
+        self.assertEqual(self.github.writes, [])
 
 
 class Working(Folders):
+    def test_an_old_branch_gets_the_base_first(self) -> None:
+        """20 Dec: an agent on an older branch ran that branch's old writer check."""
+        git("checkout", "-q", "-b", "work/AB1.2", cwd=self.tree)
+        (self.tree / "old.txt").write_text("work\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "earlier work", cwd=self.tree)
+        git("push", "-q", "origin", "work/AB1.2", cwd=self.tree)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        (self.tree / "check.txt").write_text("new check\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "a new check on the base", cwd=self.tree)
+        runner.prepare_tree(str(self.tree), "work/AB1.2")
+        self.assertEqual(git("branch", "--show-current", cwd=self.tree), "work/AB1.2")
+        self.assertTrue((self.tree / "check.txt").exists() and (self.tree / "old.txt").exists())
+
     def test_a_claim_marks_the_card_and_prepares_the_agents_inputs(self) -> None:
         self.github.card(1, [])
         self.github.say(1, "Please keep it small.")
