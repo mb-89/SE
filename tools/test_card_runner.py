@@ -270,7 +270,7 @@ class Picking(Folders):
         green = "| ID | Question | Met | ! | Evidence |\n|---|---|---|---|---|\n" + "| D1 | q | yes | | e |\n" * 5 + "\n"
         deviations = "| ID | Deviation | Why |\n|---|---|---|\n| DV1 | d | w |\n| DV2 | d | w |\n"
         self.assertEqual(runner.needs_person(green + deviations), (False, ""))
-        open_points = lambda disp: f"| ID | Point | Needs | Disposition |\n|---|---|---|---|\n| OP1 | DV1 | mechanism | {disp} |\n"
+        open_points = lambda disp: f"| ID | Point | Problem | Needs | Proposal | Disposition |\n|---|---|---|---|---|---|\n| OP1 | DV1 | p | mechanism | q | {disp} |\n"
         self.assertEqual(runner.needs_person(green + open_points(""))[0], True)
         self.assertEqual(runner.needs_person(green + open_points("person"))[0], True)
         self.assertEqual(runner.line_colours(open_points("#12")), ["yellow"])
