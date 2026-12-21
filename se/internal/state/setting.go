@@ -247,6 +247,9 @@ func restore(x sio.IO, schema Schema, chat string) error {
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
+		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
+			continue
+		}
 		args, ok := typedConfig(e)
 		switch {
 		case !ok:
