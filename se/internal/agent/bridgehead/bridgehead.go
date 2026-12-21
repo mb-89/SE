@@ -46,6 +46,13 @@ func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, 
 // RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
 // status band's feed (AB5). nil: the agent is not told, and no feed is written.
 func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed *statusbar.Writer) (int, string, string) {
+	return RunAt(stdin, env, Place{Hub: h, Files: fs, Notes: notes, Feed: feed})
+}
+
+// RunAt is Run in the place pl: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
+// session start, and at a prompt whose step changed in that chat.
+func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) {
+	h, fs, notes, feed := pl.Hub, pl.Files, pl.Notes, pl.Feed
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
@@ -55,15 +62,25 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		_ = feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
 	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+		if ev.Kind == "prompt" {
+			a.Context = join(a.Context, guide(ev, h, pl.Guide))
+		}
 		return ad.Answer(a)
+	}
+	if ev.Kind == "prompt" {
+		if lines := guide(ev, h, pl.Guide); len(lines) > 0 {
+			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
+		}
+		return 0, "", ""
 	}
 	if s, ok := session(ev, env); ok {
 		a := identify(ev, env, fs)
 		// No hub: the start still identifies, and adds nothing else (DEC-U84).
 		if write(h, s) == nil {
 			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
-				a.Context = strings.TrimPrefix(a.Context+"\n"+strings.Join(lines, "\n"), "\n")
+				a.Context = join(a.Context, lines)
 			}
+			a.Context = join(a.Context, guide(ev, h, pl.Guide))
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
@@ -163,6 +180,27 @@ func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
 		return nil, err
 	}
 	return doors.Restate(p, src, env["SE_PACKAGE"])
+}
+
+// guide gives the step context of the event (AB1.4): at a session start, and at a prompt whose step changed in the
+// chat. No hub port: none.
+func guide(ev sio.Event, h sio.Hub, g *agent.Guide) []string {
+	if ev.Kind != "session-start" && ev.Kind != "prompt" {
+		return nil
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil
+	}
+	return g.Context(p, ev.Chat, ev.Kind, source(ev))
+}
+
+// join adds lines to the context, one per line.
+func join(context string, lines []string) string {
+	if len(lines) == 0 {
+		return context
+	}
+	return strings.TrimPrefix(context+"\n"+strings.Join(lines, "\n"), "\n")
 }
 
 // write writes the session message on session/events.

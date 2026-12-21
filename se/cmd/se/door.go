@@ -4,6 +4,7 @@ import (
 	"os"
 	"sync"
 
+	"se/internal/agent"
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -49,7 +50,8 @@ func localDoor(env map[string]string) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)}}
+			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+				Guide: &agent.Guide{}}
 			mu.Lock()
 			places[cwd] = p
 			mu.Unlock()

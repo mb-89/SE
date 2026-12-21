@@ -291,7 +291,8 @@ func (r *Resolution) Uses() []Resolved {
 	return out
 }
 
-// Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined. A step carries
+// Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined, with its step model
+// and the text of each of its notes (AB1.4: a session gets the texts, never a file to read). A step carries
 // no state: the Work queue owns the step states (work/state, WQ1.1). A gate keeps its gate state here until PS5.1:
 // gates gives it per gate id, and a gate it does not name is not ready.
 func (r *Resolution) Steps(gates map[string]string) []msg.Step {
@@ -306,7 +307,14 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 				s.State = st
 			}
 		}
+		s.Model = u.Model.Rows()
 		for _, n := range u.Notes {
+			if n.Text != "" {
+				if s.Texts == nil {
+					s.Texts = map[string]string{}
+				}
+				s.Texts[n.Name] = n.Text
+			}
 			if n.Kind == "tool" {
 				s.Tools = append(s.Tools, n.Name)
 			} else {

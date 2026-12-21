@@ -134,6 +134,9 @@ package msg
 	renamed_from?: [...#Text]        @go(RenamedFrom,type=[]string) // the old ids of a renamed step: it keeps their state (PS1.5)
 	guidance:     [...string]
 	tools:        [...string]
+	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	model?:       {[string]: [...string]} @go(,type=map[string][]string)
+	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: int & >=0         @go(OpenPoints,type=*int)

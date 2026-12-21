@@ -236,6 +236,11 @@ type Step struct {
 
 	Tools []string `json:"tools"`
 
+	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	Model map[string][]string `json:"model,omitzero"`
+
+	Texts map[string]string `json:"texts,omitzero"`
+
 	Parameters map[string]any/* CUE top */ `json:"parameters"`
 
 	Templates map[string]string `json:"templates"`
