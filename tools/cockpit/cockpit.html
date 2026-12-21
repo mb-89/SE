@@ -563,28 +563,23 @@ details.item > summary > .msg:empty { display: none; }
 .ticket dl.meta-list dd { margin: 0; }
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
 /* Swipe (CP1.13): a mode of Queues, one card at a time, made for the phone. The page scrolls as any page; the
-   answer buttons float under the header. */
+   answer buttons float under the header, and the comment opens as a speech bubble over the card. */
 .q-mode { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 8px; }
 .q-mode button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .sw-bar { position: sticky; top: var(--head-h, 0px); z-index: 1; background: var(--bg); padding: 6px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 .sw-top { margin: 0 0 6px; color: var(--muted); }
 .sw-top b { color: var(--fg); }
 #sw-acts { display: flex; flex-wrap: wrap; justify-content: flex-start; }
-.sw-card { position: relative; transition: transform .2s; }
-.sw-card.drag { transition: none; }
+.sw-card { position: relative; }
 .sw-card[hidden] { display: none; }
 .sw-head h2 { font-size: 18px; line-height: 1.25; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .sw-head .meta { margin: 0; }
 .sw-body .ln.wait > summary { outline: 2px solid var(--bad); outline-offset: 1px; border-radius: 6px; }
-body[data-swipe="1"] { touch-action: pan-y; }
-.stamp { position: absolute; top: 4px; padding: 2px 10px; border: 3px solid; border-radius: 8px; font-weight: 700; font-size: 18px; background: var(--bg); opacity: 0; pointer-events: none; }
-.stamp[data-stamp="bless"] { left: 4px; color: var(--ok); transform: rotate(-10deg); }
-.stamp[data-stamp="send-back"] { right: 4px; color: var(--bad); transform: rotate(10deg); }
-.stamp[data-stamp="park"] { left: 50%; transform: translateX(-50%); color: var(--wait); }
-#sw-reason { margin-top: 8px; }
+#sw-acts button[data-act="comment"][aria-expanded="true"] { border-color: var(--wait); color: var(--wait); }
+#sw-reason { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 2; padding: 8px 10px; border: 1px solid var(--wait); border-radius: 8px; background: var(--panel); box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+#sw-reason::before { content: ''; position: absolute; top: -7px; left: var(--tail, 24px); width: 12px; height: 12px; background: var(--panel); border-left: 1px solid var(--wait); border-top: 1px solid var(--wait); transform: rotate(45deg); }
 #sw-reason label { display: block; color: var(--muted); font-size: 14px; }
-#sw-reason textarea { font-size: 16px; min-height: 56px; }
-@media (prefers-reduced-motion: reduce) { .sw-card { transition: none; } }
+#sw-reason textarea { font-size: 16px; min-height: 80px; }
 @media (max-width: 600px) {
   header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   header .where { order: 5; flex-basis: 100%; white-space: normal; }
@@ -641,18 +636,17 @@ body[data-swipe="1"] { touch-action: pan-y; }
       <div id="sw-bar" class="sw-bar">
         <p class="sw-top"><b id="sw-part"></b> <span id="sw-prog"></span></p>
         <div id="sw-acts" class="buttons row-acts" role="group" aria-label="Answer the card">
-          <button type="button" data-act="send-back" title="Swipe left">Send back</button><button type="button" data-act="park" title="Swipe up at the end of the page">Park</button><button type="button" data-act="bless" title="Swipe right">Bless</button>
+          <button type="button" data-act="send-back" title="Send back needs a comment (Left arrow)">Send back</button><button type="button" data-act="park">Park</button><button type="button" data-act="comment" aria-expanded="false" aria-controls="sw-reason">Comment</button><button type="button" data-act="bless" title="Bless with a comment = bless with these changes (Right arrow)">Bless</button>
         </div>
         <p id="sw-msg" class="msg" role="status"></p>
-        <div id="sw-reason" hidden>
-          <label for="sw-text">Reason for the send back</label>
-          <textarea id="sw-text" class="answer-text" rows="2" placeholder="Type the reason, then swipe left again"></textarea>
+        <div id="sw-reason" role="group" aria-labelledby="sw-reason-head" hidden>
+          <label id="sw-reason-head" for="sw-text">Your comment</label>
+          <textarea id="sw-text" class="answer-text" rows="3" placeholder="Bless with text = bless with these changes. Send back needs the reason here."></textarea>
         </div>
       </div>
       <div id="sw-card" class="sw-card" data-card="">
         <div class="sw-head"><p class="meta" id="sw-meta"></p><h2 id="sw-title"></h2></div>
         <div class="sw-body" id="sw-body"></div>
-        <span class="stamp" data-stamp="bless">Bless</span><span class="stamp" data-stamp="send-back">Send back</span><span class="stamp" data-stamp="park">Park</span>
       </div>
       <p id="sw-empty" class="meta" hidden>Nothing waits for you.</p>
     </div>
@@ -843,12 +837,11 @@ body[data-swipe="1"] { touch-action: pan-y; }
     <p><b>Swipe</b> is a mode of Queues, made for the phone: click <b>Swipe</b> at the top of Queues, and
        <b>List</b> to go back. It shows one waiting card at a time: the MVPs order over every card that is not
        parked, then the parked ones. The card opens on its Bottom line; answer its lines there. The page scrolls as
-       any page, and the buttons Send back, Park and Bless float at the top. Swipe anywhere on the screen: <b>right</b>
-       blesses, <b>left</b> sends back, <b>up</b> at the end of the page parks. Each swipe does what its button does
-       and writes the same answer. A swipe right waits while a line waits, and names it. A swipe left with no reason
-       opens the reason field. Park is up, because a pull down reloads the page on a phone; up counts only when you
-       have scrolled to the end, so you read the card first. Park on a parked card moves it to the end. The arrow keys
-       Left and Right do the same as the swipes. Swipe reads the comments only of the card on screen and the next
+       any page, and the buttons Send back, Park, Comment and Bless float at the top. No move of a finger answers: up
+       and down only scroll. Each button writes the same answer as the button of a queue row. <b>Comment</b> opens
+       your comment as a speech bubble over the card; tap it again to close it. Bless with a comment blesses with
+       these changes; Send back needs a comment, and opens the bubble without one. Bless waits while a line waits, and
+       names it. Park on a parked card moves it to the end. The arrow keys Right and Left bless and send back. Swipe reads the comments only of the card on screen and the next
        one, and no dependency links, so the phone spends little of the rate limit. The page keeps the mode you chose;
        on a narrow screen, it opens in Swipe the first time.</p>
   </section>
@@ -1369,22 +1362,12 @@ var SEChecks = (function () {
     }
     return out.join('\n\n');
   }
-  // Swipe (CP1.13). The answer a finished drag gives: 'bless' (right), 'send-back' (left), 'park' (up), or null.
-  // dx, dy: the move in px (up is negative); ms: its time; w, h: the card's size; atEnd: the card's text is scrolled
-  // to its end. Up counts only at the end of the text, so a reader scrolls and parks nothing.
-  function swipeOf(dx, dy, ms, w, h, atEnd) {
-    const ax = Math.abs(dx), ay = Math.abs(dy);
-    const fast = (a) => a > 40 && ms > 0 && a / ms > 0.5;
-    if (ax > ay) return ax > 0.3 * w || fast(ax) ? (dx > 0 ? 'bless' : 'send-back') : null;
-    if (dy < 0 && atEnd && (ay > 0.25 * h || fast(ay))) return 'park';
-    return null;
-  }
   // The order of the swipe deck: the cards that are not parked in the given order, then the parked ones in it.
   function swipeOrder(items, isParked, order) {
     return order(items.filter((i) => !isParked(i))).concat(order(items.filter(isParked)));
   }
   return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems,
-    frontOf, isWorkItem, workItem, workItemProblems, traceProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf, blessedPart, swipeOf, swipeOrder };
+    frontOf, isWorkItem, workItem, workItemProblems, traceProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf, blessedPart, swipeOrder };
 })();
 </script>
 <script>
@@ -1393,7 +1376,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps', swipe: 'se-cockpit.swipe' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.21';
+  const PAGE_VERSION = '1.22';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -3005,7 +2988,7 @@ var SEChecks = (function () {
     // Send back needs a reason: the bubble opens with the cursor in it. Nothing is written.
     if (act !== 'bless' && act !== 'bless-with-changes' && !text && !lineSent) {
       msg.textContent = '';
-      if (ui) ui.ask('A send back needs a reason: type it, or send back a line, then swipe left again.');
+      if (ui) ui.ask('A send back needs a reason: type it, or send back a line, then Send back again.');
       else if (d0) openBubble(d0, 'Type the reason for the send back, then press Send back again.');
       return;
     }
@@ -3162,9 +3145,9 @@ var SEChecks = (function () {
   }
 
   // ---------- Swipe (CP1.13): a mode of Queues, one waiting card at a time, made for the phone ----------
-  // Right blesses, left sends back, up parks: each through the function its button calls, so the record is the same.
-  // A swipe works anywhere on the screen; up and down scroll the page as on any page. Park is up, and only at the end
-  // of the page: a pull down reloads the page on a phone, and the person reads the card to its end first.
+  // The buttons float under the header: Send back, Park, Comment and Bless, each through the function the row's button
+  // calls, so the record is the same. No move of a finger or the mouse answers: up and down scroll the page, as on any
+  // page (the person, after a scroll parked a card). Comment opens a speech bubble over the card; a second tap closes it.
   let view = 'queues';
   let swMode = false;              // Queues shows one card at a time (the person's choice, kept in se-cockpit.swipe)
   const swipeOn = () => view === 'queues' && swMode;
@@ -3174,7 +3157,7 @@ var SEChecks = (function () {
   let swTop = null;                // the key on screen: it stays while the person reads, until it is answered
   let swDrawn = '';                // what the card shows, so a poll does not draw it again
   let swReadFor = '';              // the keys read last
-  const swSkip = [];               // parked cards swiped up again in this pass: to the end, nothing written
+  const swSkip = [];               // parked cards parked again in this pass: to the end, nothing written
   const swEl = { card: $('#sw-card'), body: $('#sw-body'), msg: $('#sw-msg'), text: $('#sw-text'), acts: $('#sw-acts'), reason: $('#sw-reason') };
   function swOrder() {
     const keys = swDeck.map((i) => i._key);
@@ -3184,7 +3167,7 @@ var SEChecks = (function () {
     if (!swipeOn()) return;
     const order = swOrder();
     // While the first read fills the queue, the top follows the order; then it stays while the person reads.
-    if (!order.includes(swTop) || (!document.body.dataset.ready && swTop !== order[0])) { swTop = order[0] || null; swEl.reason.hidden = true; swEl.text.value = ''; swEl.msg.textContent = ''; }
+    if (!order.includes(swTop) || (!document.body.dataset.ready && swTop !== order[0])) { swTop = order[0] || null; swComment(false); swEl.text.value = ''; swEl.msg.textContent = ''; }
     const at = swTop ? order.indexOf(swTop) : -1;
     const next = order.filter((k) => k !== swTop)[0];
     const keys = [swTop, next].filter(Boolean);
@@ -3219,8 +3202,6 @@ var SEChecks = (function () {
         swEl.body.append(wi ? buildWorkItem(swTop, d, o.issue, cc && cc.comments) : buildTicket(o.issue.body_html, tab, cc && cc.comments));
         if (!wi && !extractSummary(o.issue.body_html, tab)) swEl.body.prepend(el('p', { class: 'none summary', text: 'No summary: send it back.' }));
       }
-      swEl.card.style.transform = '';
-      for (const s of swEl.card.querySelectorAll('.stamp')) s.style.opacity = 0;
     }
     swActs();
     // Read once the first read is done: while the queue fills, the top changes, and each change would cost a read.
@@ -3253,15 +3234,20 @@ var SEChecks = (function () {
     } catch (e) { handleError(e); }
   }
   const swUi = {
-    ask(text) { swEl.reason.hidden = false; swEl.msg.textContent = text; swEl.text.focus(); swBack(); },
+    ask(text) { swComment(true); swEl.msg.textContent = text; swEl.text.focus(); },
     refused(waits) {
-      swBack();
       swEl.msg.textContent = 'Waits for ' + waits.join(', ') + ': bless or send back each line first.';
       for (const id of waits) { const ln = $('.ln[data-line="' + id + '"]', swEl.body); if (ln) ln.classList.add('wait'); }
     },
-    back(k, note, typed) { swTop = k; swDrawn = ''; drawSwipe(); swEl.msg.textContent = note; if (typed) { swEl.text.value = typed; swEl.reason.hidden = false; } },
+    back(k, note, typed) { swTop = k; swDrawn = ''; drawSwipe(); swEl.msg.textContent = note; if (typed) { swEl.text.value = typed; swComment(true); } },
   };
-  function swBack() { swEl.card.style.transform = ''; for (const s of swEl.card.querySelectorAll('.stamp')) s.style.opacity = 0; }
+  // The comment's speech bubble: open or closed; its tail points at the Comment button.
+  function swComment(open) {
+    const b = $('[data-act="comment"]', swEl.acts);
+    swEl.reason.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) swEl.reason.style.setProperty('--tail', Math.max(8, b.offsetLeft + b.offsetWidth / 2 - 6) + 'px');
+  }
   function swAct(act) {
     const k = swTop;
     const i = k && issues.get(k);
@@ -3271,13 +3257,16 @@ var SEChecks = (function () {
       const b = $('[data-act="bless"]', swEl.acts);
       if (b.getAttribute('aria-disabled') === 'true') { const o = opened.get(k); swUi.refused(wiBlockers(k, o.issue)); return; }
     }
+    if (act === 'comment') {
+      swComment(swEl.reason.hidden);
+      if (!swEl.reason.hidden) swEl.text.focus();
+      return;
+    }
     if (act === 'park') {
-      swBack();
       if (labelsOf(i).includes(PARKED)) { swSkip.push(k); swTop = null; drawSwipe(); return; }
       swTop = null;
       return parkItem(k, true, swEl.msg, swEl.acts);
     }
-    swBack();
     return answer(k, act, swEl.text, swEl.msg, swEl.acts, swUi);
   }
   swEl.acts.addEventListener('click', (e) => { const b = e.target.closest('button[data-act]'); if (b) swAct(b.dataset.act); });
@@ -3286,61 +3275,6 @@ var SEChecks = (function () {
     const ln = e.target.closest('.ln');
     if (ln && e.target.closest('button[data-act]')) { ln.classList.remove('wait'); setTimeout(swActs, 0); }
   });
-  // The drag. Touch: Touch Events anywhere on the screen, so a sideways move, or an upward move at the end of the
-  // page, is ours and every other move scrolls the page. Mouse and pen: Pointer Events on the card.
-  let swStart = null;
-  function swFollow(dx, dy) {
-    const up = Math.abs(dy) > Math.abs(dx) && dy < 0;
-    swEl.card.style.transform = up ? 'translateY(' + dy + 'px)' : 'translateX(' + dx + 'px) rotate(' + (dx / 20) + 'deg)';
-    const w = window.innerWidth / 3, h = window.innerHeight / 4;
-    for (const s of swEl.card.querySelectorAll('.stamp')) {
-      const a = s.dataset.stamp;
-      s.style.opacity = String(a === 'bless' && !up ? Math.max(0, dx / w) : a === 'send-back' && !up ? Math.max(0, -dx / w) : a === 'park' && up ? -dy / h : 0);
-    }
-  }
-  const swAtEnd = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-  // A move that starts on a control, the header or a dialog is not a swipe.
-  const swFree = (t) => !!t.closest && !t.closest('button, a, textarea, input, select, summary, label, header, #tabs, dialog');
-  // A finger may start on a line or a button too: a moved touch is no tap. Text fields keep their own moves.
-  const swFreeTouch = (t) => !!t.closest && !t.closest('textarea, input, select, header, #tabs, dialog');
-  function swEnd(x, y) {
-    if (!swStart) return;
-    const s = swStart;
-    swStart = null;
-    swEl.card.classList.remove('drag');
-    const a = SEChecks.swipeOf(x - s.x, y - s.y, Date.now() - s.t, window.innerWidth, window.innerHeight, s.end || swAtEnd());
-    if (a) swAct(a); else swBack();
-  }
-  swEl.card.addEventListener('pointerdown', (e) => {
-    if (!swipeOn() || e.pointerType === 'touch' || e.button !== 0 || !swFree(e.target)) return;
-    e.preventDefault();
-    swStart = { x: e.clientX, y: e.clientY, t: Date.now(), end: swAtEnd() };
-    swEl.card.classList.add('drag');
-    swEl.card.setPointerCapture(e.pointerId);
-  });
-  swEl.card.addEventListener('pointermove', (e) => { if (swStart && e.pointerType !== 'touch') swFollow(e.clientX - swStart.x, e.clientY - swStart.y); });
-  swEl.card.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') swEnd(e.clientX, e.clientY); });
-  swEl.card.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') { swStart = null; swEl.card.classList.remove('drag'); swBack(); } });
-  document.addEventListener('touchstart', (e) => {
-    if (!swipeOn() || e.touches.length !== 1 || !swFreeTouch(e.target)) { swStart = null; return; }
-    const t = e.touches[0];
-    swStart = { x: t.clientX, y: t.clientY, t: Date.now(), end: swAtEnd(), lx: t.clientX, ly: t.clientY, mine: false };
-  }, { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    if (!swStart) return;
-    const t = e.touches[0];
-    const dx = t.clientX - swStart.x, dy = t.clientY - swStart.y;
-    swStart.lx = t.clientX; swStart.ly = t.clientY;
-    // Sideways, or up at the end of the page: the move is the swipe's. Anything else scrolls the page.
-    if (!swStart.mine && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) swStart.mine = Math.abs(dx) > Math.abs(dy) || (dy < 0 && (swStart.end || swAtEnd()));
-    if (!swStart.mine) return;
-    swStart.end = swStart.end || swAtEnd();
-    e.preventDefault();
-    swEl.card.classList.add('drag');
-    swFollow(dx, dy);
-  }, { passive: false });
-  document.addEventListener('touchend', () => { if (swStart && swStart.mine) swEnd(swStart.lx, swStart.ly); else { swStart = null; swBack(); } });
-  document.addEventListener('touchcancel', () => { swStart = null; swEl.card.classList.remove('drag'); swBack(); });
   document.addEventListener('keydown', (e) => {
     if (!swipeOn() || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     if (e.target.closest && e.target.closest('textarea, input, select')) return;
