@@ -66,7 +66,7 @@ func (t *treeIndex) idState(x sio.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
 		t.ledger, _ = vc.Taken(x.Files)
-		ch, err := x.VCS.Changed("HEAD")
+		ch, _, err := sinceHead(x.VCS)
 		t.miss("ids-002", err)
 		t.changed = map[string]bool{}
 		for _, p := range ch {

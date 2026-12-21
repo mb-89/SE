@@ -25,6 +25,7 @@ import (
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/vc"
 )
@@ -48,10 +49,10 @@ func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
 		Clock: c, Env: map[string]string{}, Hub: fakeHub(t, c)}, tree
 }
 
-// findingsOf gives the open findings of x in JSON; "" when no check wrote them.
+// findingsOf gives the open findings of x in JSON; "" when there are none.
 func findingsOf(x sio.IO) string {
 	o, err := checks.Open(x)
-	if err != nil || !o.Known || len(o.Findings) == 0 {
+	if err != nil || len(o.Findings) == 0 {
 		return ""
 	}
 	b, _ := json.MarshalIndent(o.Findings, "", " ")
@@ -79,7 +80,7 @@ type machine struct {
 var machines sync.Map
 
 // daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
-// process model, and vc/read over x's Git, on a bus of their own that stays open for the test.
+// process model, settings/effective, and vc/read over x's Git, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
 	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
@@ -107,6 +108,15 @@ func daemon(t *testing.T, x sio.IO) {
 	if err := p.Write("steps/resolved", ms...); err != nil {
 		t.Fatal(err)
 	}
+	sp, err := b.Port(settings.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSetting}).Serve(x.Clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(owner)
 	vp, err := b.Port(vc.ModuleName)
 	if err != nil {
 		t.Fatal(err)

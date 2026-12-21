@@ -50,7 +50,7 @@ func TestFindingOutlivesItsWriter(t *testing.T) {
 	h.Close()          // the writer's bus ends; the next read opens a new one
 	y, _ := kvIO(t, h) // another project tree: the hub holds the finding, no file
 	o, err := Open(y)
-	if err != nil || !o.Known || len(o.Findings) != 1 || o.Findings[0].Cause != "no op log" {
+	if err != nil || len(o.Findings) != 1 || o.Findings[0].Cause != "no op log" {
 		t.Fatalf("after the writer closed: %+v %v", o, err)
 	}
 }

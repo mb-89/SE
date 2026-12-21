@@ -82,7 +82,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	res, err := run(x, chat, paths)
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
@@ -123,15 +123,29 @@ func nearest(x sio.IO, p, usage string) string {
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
 func Tree(g sio.VersionControl) ([]string, error) {
+	changed, first, err := sinceHead(g)
+	if err != nil || first {
+		return changed, err
+	}
 	committed, err := g.Files("HEAD")
 	if err != nil {
 		return nil, err
 	}
-	changed, err := g.Changed("HEAD")
-	if err != nil {
-		return nil, err
-	}
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
+}
+
+// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
+// file Git would track.
+func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+	changed, err = g.Changed("HEAD")
+	if err == nil {
+		return changed, false, nil
+	}
+	if _, none := g.Head("HEAD"); errors.Is(none, sio.ErrNotFound) {
+		changed, err = g.Untracked()
+		return changed, true, err
+	}
+	return nil, false, err
 }
 
 // gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes

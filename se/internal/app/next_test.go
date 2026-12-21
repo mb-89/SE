@@ -44,6 +44,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 	if err := tree.Write("se.yaml", []byte("project:\n  name: brake-test-rig\n"), "settings"); err != nil {
 		t.Fatal(err)
 	}
+	daemon(t, x)
 	if code, out, errs := run(x, "", "next"); code != 0 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
