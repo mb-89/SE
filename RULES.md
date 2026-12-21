@@ -34,6 +34,11 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   hosts, sessions), build for many and configure one. Exactly one is a decision with its reason written down;
   "simpler for now" is no reason. Changing one into many later means changing everything built on the one:
   on 20 Dec one runner, one contract file and one module host each cost a card to undo (RUN5, MOD2).
+- **Scrutiny grows with reach.** Errors and warnings may live in our own box: local work, a draft, a buffer of
+  cards being written. Whatever leaves the box must pass, and the more public it is, the more the checks block:
+  warnings are allowed on dev, nothing on the release branch. Dev is the exception; anything else public that
+  keeps an error needs its reason written down. So a card with a known defect is refused before it reaches GitHub,
+  as code with an error is refused at the push (TR1).
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
