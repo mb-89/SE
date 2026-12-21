@@ -13,6 +13,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -22,6 +23,8 @@ type Bucket interface {
 	Get(key string) (data []byte, revision uint64, err error)
 	// Put writes the entry of key and gives its revision.
 	Put(key string, data []byte) (revision uint64, err error)
+	// Under gives the entries whose key is key, a dot and one more part.
+	Under(key string) (map[string][]byte, error)
 	// Delete removes key.
 	Delete(key string) error
 	// Keys gives the keys the bucket holds.
@@ -183,6 +186,21 @@ func (v memView) Keys() ([]string, error) {
 	}
 	slices.Sort(keys)
 	return keys, nil
+}
+
+func (v memView) Under(key string) (map[string][]byte, error) {
+	if err := v.open(); err != nil {
+		return nil, err
+	}
+	v.b.mu.Lock()
+	defer v.b.mu.Unlock()
+	out := map[string][]byte{}
+	for k, e := range v.b.entries {
+		if strings.HasPrefix(k, key+".") {
+			out[k] = slices.Clone(e.data)
+		}
+	}
+	return out, nil
 }
 
 func (v memView) Watch(key string, fn func([]byte)) (func(), error) {

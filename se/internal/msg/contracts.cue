@@ -278,6 +278,9 @@ package msg
 	holds:     string                  // text for people
 	many:      *"one" | "set" | "list" // open point 2: a value of many records is a set keyed by its ID field
 	key?:      string
+	group?:    string // the field that groups the members of a set: the hub keeps each group as an entry of its own
+	count?:    string // the field whose values the hub counts: who needs the numbers reads no member
+	event?:    true   // each write is news: the hub publishes an equal one too
 	invariant: _
 	default:   #Fixture | #Unknown | *#Empty | invariant // * : an empty set meets #Empty and the invariant alike (CUE v0.18)
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
@@ -307,6 +310,7 @@ package msg
 	type:      "session"
 	many:      "set"
 	key:       "session"
+	event:     true
 	holds:     "start, resume, compaction and end of each agent session, with its id, role (main or worker) and package"
 	invariant: #Sessions
 	default:   #Empty // no session
@@ -369,6 +373,8 @@ package msg
 	type:      "finding"
 	many:      "set"
 	key:       "id"
+	group:     "path"
+	count:     "severity"
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings

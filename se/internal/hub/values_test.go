@@ -3,7 +3,9 @@ package hub
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,6 +38,15 @@ func openOn(t *testing.T, x machine, ws string, c Contracts) *Bus {
 	}
 	t.Cleanup(b.Close)
 	return b
+}
+
+// findingsSet is the set in groups that the suite uses.
+const findingsSet = "findings/checks"
+
+// at gives a finding of severity on a line of path.
+func at(path string, line int, severity string) *msg.Finding {
+	return &msg.Finding{ID: fmt.Sprintf("doc-001@%s:%d", path, line), Rule: "doc-001", Severity: severity, Path: path,
+		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help doc-001"}
 }
 
 // bucketOf gives the value bucket of the bus b.
@@ -180,6 +191,104 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		if _, _, err := bucketOf(t, newer).Get("old-name"); !errors.Is(err, ErrNoKey) {
 			t.Errorf("a key that is no standard name stays after the reset: %v", err)
+		}
+	})
+	t.Run("an equal write is not published, an event is", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		for _, c := range []struct {
+			instance, name, fixture string
+			again                   bool // the equal write is published
+		}{{"work", "work/state", "state/se-status.yaml", false}, {"checks", "findings/checks", "finding/i2-w1.yaml", false},
+			{"agent", "session/events", "session/a-compaction.yaml", true}} {
+			w := portOf(t, b, c.instance)
+			var revs [2]uint64
+			for i := range revs {
+				if err := w.Write(c.name, one(t, c.fixture)); err != nil {
+					t.Fatal(err)
+				}
+				_, revs[i], _ = bucketOf(t, b).Get(c.name)
+			}
+			if again := revs[1] != revs[0]; again != c.again {
+				t.Errorf("%s: an equal write is published: %v; want %v", c.name, again, c.again)
+			}
+		}
+	})
+	t.Run("a change of a group leaves the other groups alone", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w, r, bk := portOf(t, b, "checks"), portOf(t, b, "pages"), bucketOf(t, b)
+		if v, err := r.Count(findingsSet); err != nil || v.Provided || !v.Unknown {
+			t.Fatalf("the counts before a write: %+v %v; want unknown", v, err)
+		}
+		if err := w.Change(findingsSet, []string{"a.md"}, func(now []msg.Message) ([]msg.Message, error) { return now, nil }); err != nil {
+			t.Fatal(err)
+		}
+		if v, _ := r.Count(findingsSet); v.Provided {
+			t.Error("a change that changes nothing wrote the set")
+		}
+		if err := w.Write(findingsSet, at("a.md", 1, "error"), at("a.md", 2, "warning"), at("b.md", 1, "warning")); err != nil {
+			t.Fatal(err)
+		}
+		_, before, _ := bk.Get(groupKey(findingsSet, "b.md"))
+		err := w.Change(findingsSet, []string{"a.md"}, func(now []msg.Message) ([]msg.Message, error) {
+			if len(now) != 2 {
+				t.Errorf("the change got %d members; want the 2 of a.md", len(now))
+			}
+			return []msg.Message{at("a.md", 1, "critical")}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, after, _ := bk.Get(groupKey(findingsSet, "b.md")); after != before {
+			t.Error("the change wrote the entry of b.md too")
+		}
+		v, err := r.Count(findingsSet)
+		if err != nil || !v.Provided || len(v.Messages) != 0 || !maps.Equal(v.Counts, map[string]int{"critical": 1, "warning": 1}) {
+			t.Errorf("the counts: %+v %v; want 1 critical, 1 warning, no member", v, err)
+		}
+		if v, err := r.Read(findingsSet); err != nil || len(v.Messages) != 2 {
+			t.Errorf("the whole set: %d members %v; want 2", len(v.Messages), err)
+		}
+		if v, err := r.Read("findings/*", "b.md"); err != nil || len(v.Messages) != 1 {
+			t.Errorf("the group b.md of the family: %d members %v; want 1", len(v.Messages), err)
+		}
+	})
+	t.Run("a refused change writes nothing", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w := portOf(t, b, "checks")
+		bad := at("a.md", 2, "warning")
+		bad.Expectation = ""
+		for what, ms := range map[string][]msg.Message{"a member out of the shape": {at("a.md", 1, "error"), bad},
+			"a member of a group it does not name": {at("b.md", 1, "error")}} {
+			err := w.Change(findingsSet, []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
+			refusal(t, err)
+			if v, _ := w.Read(findingsSet); v.Provided {
+				t.Errorf("%s: the set is written: %+v", what, v)
+			}
+		}
+		refusal(t, w.Change(findingsSet, nil, nil), "names no group")
+		_, err := portOf(t, b, "work").Count("work/packages")
+		refusal(t, err, "no set in groups")
+	})
+	t.Run("a write of the whole set counts anew", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w := portOf(t, b, "checks")
+		ms := []msg.Message{at("a.md", 1, "error"), at("b.md", 1, "error")}
+		if err := w.Write(findingsSet, ms...); err != nil {
+			t.Fatal(err)
+		}
+		// a writer that ended between a group and the head leaves counts that are wrong
+		if _, err := bucketOf(t, b).Put(findingsSet, []byte(`{"counts":{"error":7}}`)); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Write(findingsSet, ms...); err != nil {
+			t.Fatal(err)
+		}
+		if v, _ := w.Count(findingsSet); v.Counts["error"] != 2 {
+			t.Errorf("the counts after a whole write: %v; want 2 errors", v.Counts)
 		}
 	})
 	t.Run("workspaces keep their own values", func(t *testing.T) {

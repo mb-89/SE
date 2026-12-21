@@ -129,6 +129,23 @@ func TestCheckCost(t *testing.T) {
 	})
 }
 
+// The set of the findings names the field that groups its members and the field that is counted; both are text fields
+// of its type. The session events are news each time.
+func TestNamesGiveGroupsAndEvents(t *testing.T) {
+	names, err := checker(t).Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &msg.Finding{Path: "docs/a.md", Severity: "error"}
+	n := names["findings/*"]
+	if msg.Field(f, n.Group) != "docs/a.md" || msg.Field(f, n.Count) != "error" {
+		t.Errorf("findings/*: group %q, count %q; want path and severity", n.Group, n.Count)
+	}
+	if !names["session/events"].Event || n.Event {
+		t.Error("session/events is a value of events, findings/* is not")
+	}
+}
+
 // K-7: the names, kinds, types and defaults read from the compiled CUE are those of the contracts.json that SE
 // read before (golden table written from it before it went). MOD1.4: the four findings names are the family
 // findings/*, with their kind, type and default.

@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // hookInputs are the inputs of the hooks that run around each tool call: the only values of the hub that a hook may
@@ -41,11 +42,20 @@ type readsPort struct {
 	h *readsHub
 }
 
-func (p readsPort) Read(name string) (sio.Value, error) {
-	p.h.mu.Lock()
-	p.h.names[name]++
-	p.h.mu.Unlock()
-	return p.HubPort.Read(name)
+func (p readsPort) Read(name string, groups ...string) (sio.Value, error) {
+	p.h.note(name)
+	return p.HubPort.Read(name, groups...)
+}
+
+func (p readsPort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	p.h.note(name)
+	return p.HubPort.Change(name, groups, fn)
+}
+
+func (h *readsHub) note(name string) {
+	h.mu.Lock()
+	h.names[name]++
+	h.mu.Unlock()
 }
 
 // A hook reads its declared inputs only (hookInputs). Before this test, each pre-tool hook read every open finding of

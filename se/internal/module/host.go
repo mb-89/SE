@@ -64,6 +64,7 @@ const (
 // The operations on a workspace's bus: host.<op>.<workspace>.
 const (
 	OpRead     = "read"
+	OpCount    = "count"
 	OpWrite    = "write"
 	OpWatch    = "watch"
 	OpUnwatch  = "unwatch"
@@ -74,7 +75,7 @@ const (
 
 // Ops gives the operations the hub forwards.
 func Ops() []string {
-	return []string{OpRead, OpWrite, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
+	return []string{OpRead, OpCount, OpWrite, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
 }
 
 // OpSubject gives the subject of op in workspace: host.<op>.<workspace>.
@@ -89,11 +90,12 @@ func AskSubject(id string) string { return "host.ask." + id }
 // HostWait is how long the module host waits for the hub's answer: longer than a part's call (hub.PartWait).
 const HostWait = 3 * time.Second
 
-// Op is the ask of an operation: the instance whose port acts, the name, the messages and the id of a watch or a
-// responder.
+// Op is the ask of an operation: the instance whose port acts, the name, the groups of a set, the messages and the
+// id of a watch or a responder.
 type Op struct {
 	Instance string            `json:"instance"`
 	Name     string            `json:"name"`
+	Groups   []string          `json:"groups,omitempty"`
 	Messages []json.RawMessage `json:"messages,omitempty"`
 	ID       string            `json:"id,omitempty"`
 }
@@ -102,6 +104,7 @@ type Op struct {
 // refusal or the error.
 type OpReply struct {
 	Messages []json.RawMessage `json:"messages,omitempty"`
+	Counts   map[string]int    `json:"counts,omitempty"`
 	Provided bool              `json:"provided,omitempty"`
 	Unknown  bool              `json:"unknown,omitempty"`
 	Fixture  string            `json:"fixture,omitempty"`
@@ -295,21 +298,43 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 	return r, r.Err()
 }
 
-func (p remotePort) Write(name string, ms ...msg.Message) error {
+func (p remotePort) Write(name string, ms ...msg.Message) error { return p.write(name, nil, ms) }
+
+// write makes ms the members of the groups of name, or its value for no groups.
+func (p remotePort) write(name string, groups []string, ms []msg.Message) error {
 	raw, err := EncodeAll(ms)
 	if err != nil {
 		return err
 	}
-	_, err = p.do(OpWrite, Op{Name: name, Messages: raw})
+	_, err = p.do(OpWrite, Op{Name: name, Groups: groups, Messages: raw})
 	return err
 }
 
-func (p remotePort) Read(name string) (sio.Value, error) {
-	r, err := p.do(OpRead, Op{Name: name})
+func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	v, err := p.Read(name, groups...)
+	if err != nil {
+		return err
+	}
+	ms, err := fn(v.Messages)
+	if err != nil {
+		return err
+	}
+	return p.write(name, groups, ms)
+}
+
+func (p remotePort) Read(name string, groups ...string) (sio.Value, error) {
+	return p.value(OpRead, Op{Name: name, Groups: groups})
+}
+
+func (p remotePort) Count(name string) (sio.Value, error) { return p.value(OpCount, Op{Name: name}) }
+
+// value asks the hub for op and gives the value in its reply.
+func (p remotePort) value(op string, o Op) (sio.Value, error) {
+	r, err := p.do(op, o)
 	if err != nil {
 		return sio.Value{}, err
 	}
-	return valueOf(name, r)
+	return valueOf(o.Name, r)
 }
 
 func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
@@ -376,7 +401,7 @@ func valueOf(name string, r OpReply) (sio.Value, error) {
 	if err != nil {
 		return sio.Value{}, err
 	}
-	return sio.Value{Name: name, Messages: ms, Provided: r.Provided, Unknown: r.Unknown, Fixture: r.Fixture}, nil
+	return sio.Value{Name: name, Messages: ms, Counts: r.Counts, Provided: r.Provided, Unknown: r.Unknown, Fixture: r.Fixture}, nil
 }
 
 // ValueReply gives the reply that carries the value v.
@@ -385,7 +410,7 @@ func ValueReply(v sio.Value) OpReply {
 	if err != nil {
 		return ErrorReply(err)
 	}
-	return OpReply{Messages: raw, Provided: v.Provided, Unknown: v.Unknown, Fixture: v.Fixture}
+	return OpReply{Messages: raw, Counts: v.Counts, Provided: v.Provided, Unknown: v.Unknown, Fixture: v.Fixture}
 }
 
 // RunHost is the module host's main (MOD1.9.2): lock, join the hub as the module HostName, start the named parts

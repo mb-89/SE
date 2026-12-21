@@ -79,7 +79,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		stop, err := agent.Watch("findings/*", func(v sio.Value) {
 			mu.Lock()
 			defer mu.Unlock()
-			seen = append(seen, len(v.Messages))
+			seen = append(seen, v.Counts["info"]+v.Counts["warning"]+v.Counts["error"]+v.Counts["critical"])
 		})
 		if err != nil {
 			t.Fatalf("Watch: %v", err)

@@ -66,6 +66,11 @@ type Name struct {
 	Kind    string
 	Type    string
 	Answers string
+	// Group is the field that groups the members of a set, and Count the field whose values are counted: the hub
+	// keeps such a set as one entry per group and its counts. "" for any other value.
+	Group, Count string
+	// Event says that each write is news: an equal write is published too.
+	Event bool
 }
 
 // Names are the standard names by name.

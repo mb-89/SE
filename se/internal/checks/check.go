@@ -50,7 +50,10 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("name the files to check once", usage)
 	}
 	for _, p := range paths {
-		if !exists(x.Files, p) && !slices.Contains(Gone(x, nil), p) {
+		if exists(x.Files, p) {
+			continue
+		}
+		if o, _ := openAt(x, "", p); len(o.Findings) == 0 {
 			return cli.Refuse("no file "+p, nearest(x, p, usage))
 		}
 	}
