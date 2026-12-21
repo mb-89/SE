@@ -1223,7 +1223,7 @@ func TestReal(t *testing.T) {
 			return p
 		}
 		return rig{
-			g:      real(t, &Real{Dir: dir, Env: author}),
+			g:      real(t, &Real{Dir: dir, Env: author, Local: resolve.BuiltinTable().Local}),
 			id:     RealIdentity{Env: author},
 			author: "SE Test <test@example.invalid>",
 			remove: func(p string) {

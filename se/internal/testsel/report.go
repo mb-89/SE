@@ -41,7 +41,7 @@ func tail(text string) []string {
 	from := -1
 	for _, l := range strings.Split(text, "\n") {
 		l = strings.TrimRight(l, " \t\r")
-		if l == "" || strings.HasPrefix(l, "=== ") {
+		if l == "" || strings.HasPrefix(l, "=== ") || strings.HasPrefix(strings.TrimSpace(l), "--- PASS: ") {
 			continue
 		}
 		if from < 0 && (strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ")) {
