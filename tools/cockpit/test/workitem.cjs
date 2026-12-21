@@ -219,6 +219,13 @@ test('T6a a bless covers its tab\'s chapters: later writing leaves it, a change 
   assert(C.blessedPart(edit(BODY, '| D3 |', '| D3 | x'), 'input') !== C.blessedPart(BODY, 'input'), 'a change of the Design is');
   assert(C.blessedPart(BODY, 'input').startsWith('---'), 'the front matter is part of the input');
 });
+test('T6b a card of template version 1 gets the O2 check too (21 Dec)', () => {
+  const v1 = BODY.replace(/^template_version:.*\n/m, '');
+  const row = BODY.match(/^\| O2 \|.*$/m)[0];
+  const untied = v1.replace(row, '| O2 | Which checks show it is done? | partly | | Its own tests pass. The card ties these to no 6.5 verification sentence. |');
+  assert(C.workItemProblems(untied, ['se:wait-input']).some((p) => p.startsWith('row O2')), 'an untied O2 of a version 1 card is a problem');
+  assert(!C.workItemProblems(v1, ['se:wait-input']).some((p) => p.startsWith('row O2')), 'a tied O2 is not');
+});
 test('T1h check.cjs refuses a bad work item with exit 1', () => {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'wi-'));
   const f = path.join(tmp, 'issue.json');
