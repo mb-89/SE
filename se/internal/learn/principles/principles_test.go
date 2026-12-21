@@ -154,6 +154,14 @@ func Asks(x io.IO) {
 	_, _ = x.Tracker.Get("1")
 }
 
+func Or(x io.IO, n int) {
+	if n > 1 {
+		_, _ = x.VCS.Log("HEAD")
+	} else {
+		_, _ = x.VCS.Log("HEAD")
+	}
+}
+
 func Changed(x io.IO) {
 	_, _ = x.Files.Read("a")
 	_ = x.Files.Write("a", nil)
@@ -164,7 +172,7 @@ func Changed(x io.IO) {
 		t.Errorf("%+v", r.Rows)
 	}
 	if len(r.Rows) != 2 {
-		t.Errorf("a conditional read or a read after a write is reported: %+v", r.Rows)
+		t.Errorf("a conditional read, a read in the other branch or a read after a write is reported: %+v", r.Rows)
 	}
 }
 
@@ -181,6 +189,15 @@ func Run(x io.IO) {
 }
 
 func Main(x io.IO) { Run(x) }
+
+func Either(x io.IO, n int) {
+	switch n {
+	case 1:
+		a(x)
+	case 2:
+		b(x)
+	}
+}
 `)["Read once, share the answer"]
 	if !has(r, "in `Run`, `Files.Read(p)` is fetched apart by a, b") || len(r.Rows) != 1 {
 		t.Errorf("%+v", r.Rows)

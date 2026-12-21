@@ -17,7 +17,6 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/guidance"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/land"
 	"se/internal/learn"
@@ -45,7 +44,6 @@ func commands() map[string]command {
 		},
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
 		"version":     nil,
-		"retro":       retro,
 		"showcase":    showcase,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
@@ -200,6 +198,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		answered, stop, err := serveCockpit(x)
 		if err != nil {
 			return cli.Fail(err.Error(), "run se cockpit again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
+	if args[0] == "retro" { // LN2: this process measures the logs and writes the report
+		answered, stop, err := serveRetro(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se retro again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
 		}
 		defer stop()
 		line.Answered = answeredBy(answered)
@@ -400,27 +406,6 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
 	return answer(x, ev), ev.Kind, x
-}
-
-// retro is `se retro` (C31) with learn.retro_every in force and the rules a person may switch off: the project's
-// rules, not SE's own failures (se-...).
-func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
-	every, _ := state.Read(x, schema(), x.Harness.Caller(x.Env).Chat).Get("learn.retro_every")
-	n, _ := every.Value.(int)
-	var rules []string
-	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
-				rules = append(rules, id)
-			}
-		}
-	}
-	slices.Sort(rules)
-	harnesses := []string{"claude"} // the transcripts say whether Claude Code ran; only Copilot needs a probe
-	if r, err := x.Programs.Run("copilot", []string{"--version"}, ""); err == nil && r.Exit == 0 {
-		harnesses = install.Found(x.Programs)
-	}
-	return learn.Retro(x, harnesses, n, rules, t)
 }
 
 // answer sends a hook event to the element that answers it.

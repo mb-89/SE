@@ -251,9 +251,12 @@ func batch(m *model, _ Source) Table {
 			if local(c.iface) {
 				continue
 			}
-			finding, weight := "`"+g.short+"` calls "+c.name()+" once per item", 2
+			finding, weight := "`"+g.short+"` calls "+c.name()+" once per item", 3
+			if c.iface == "HubPort" { // the hub is on this machine
+				weight = 2
+			}
 			if b := m.offer(c); b != "" {
-				finding, weight = finding+"; "+b, 3
+				finding, weight = finding+"; "+b, 4
 			}
 			add(c.node, finding, weight)
 		}
@@ -326,7 +329,7 @@ func readOnce(m *model, _ Source) Table {
 				continue
 			}
 			read := c.name() + "(" + c.args + ")"
-			if c.fixed {
+			if c.fixed && g.branch(c.node) == nil {
 				reads[g.key][read] = true
 			}
 			finding, weight := "", 2
@@ -336,7 +339,7 @@ func readOnce(m *model, _ Source) Table {
 			switch l := inner(ls, c.node); {
 			case l != nil && !changes(c.node, ls[l]):
 				finding = "`" + g.short + "` reads `" + read + "` again on each pass of a loop"
-			case first[read] != nil && !m.writesBetween(g, first[read], c.node):
+			case first[read] != nil && g.both(first[read], c.node) && !m.writesBetween(g, first[read], c.node):
 				finding = "`" + g.short + "` reads `" + read + "` twice"
 			}
 			if first[read] == nil {
@@ -353,7 +356,7 @@ func readOnce(m *model, _ Source) Table {
 		for _, g := range m.order {
 			for _, c := range g.calls {
 				for r := range reads[c.key] {
-					if !g.door && !reads[g.key][r] {
+					if c.sure && !g.door && !reads[g.key][r] {
 						reads[g.key][r], changed = true, true
 					}
 				}
@@ -369,7 +372,7 @@ func readOnce(m *model, _ Source) Table {
 		for r := range reads[g.key] {
 			var by []string
 			for _, c := range g.calls {
-				if n := m.funcs[c.key].short; c.key != g.key && reads[c.key][r] && !slices.Contains(by, n) {
+				if n := m.funcs[c.key].short; c.sure && c.key != g.key && reads[c.key][r] && !slices.Contains(by, n) {
 					by = append(by, n)
 				}
 			}
@@ -394,6 +397,9 @@ func readOnce(m *model, _ Source) Table {
 	}
 	return t
 }
+
+// both says whether b runs each time that a ran: the branch of a, if any, holds b too, and b is in no other.
+func (g *fn) both(a, b ast.Node) bool { return g.branch(a) == g.branch(b) }
 
 // writesBetween says whether g calls a door method that is no read between a and b: the second read may then see
 // something new.

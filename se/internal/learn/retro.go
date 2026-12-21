@@ -1,13 +1,14 @@
 package learn
 
 import (
-	"bufio"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,282 +16,335 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/learn/notes"
+	"se/internal/learn/principles"
 	"se/internal/learn/retro"
+	"se/internal/msg"
+	"se/internal/private"
+	"se/internal/resolve"
 )
 
 const (
-	retrosDir    = "docs/retros"
+	// retrosDir keeps the retros, each in a folder retro-<n>. It is local: a retro never goes into version control.
+	retrosDir    = ".se/retros"
 	retroFormat  = "retro/1"
-	overhaulEach = 3 // every third retro is an overhaul (F25)
+	recordFile   = "retro.yaml" // the record of one retro, which the next one reads
+	overhaulEach = 3            // every third retro is an overhaul (F25)
+	windowDays   = 30           // the days of history that a first retro reads
 )
 
-// pushes gives the last push-to-dev number, from the `SE-Push-Dev:` trailers of HEAD's history (C18).
-func pushes(x sio.IO) (int, error) {
-	log, err := x.VCS.Log("HEAD")
-	n := 0
-	for _, c := range log {
-		if v, err := strconv.Atoi(c.Trailers.Get("SE-Push-Dev")); err == nil && v > n {
-			n = v
+// Ask is what one retro is asked for.
+type Ask struct {
+	Overhaul bool     // the person or the agent asks for an overhaul now
+	Rules    []string // the ids of the rules the person may switch off
+}
+
+// Retro is the answer of one retro: its report and what the caller tells the person.
+type Retro struct {
+	Report retro.Report
+	Dir    string // the folder of the vault
+	Page   string // the page that obs built, or ""
+	Text   string
+}
+
+// record is retro.yaml: what the next retro needs to know of this one.
+type record struct {
+	Format   string    `yaml:"format"`
+	Retro    int       `yaml:"retro"`
+	At       time.Time `yaml:"at"`
+	Overhaul bool      `yaml:"overhaul"`
+}
+
+// lastRetros reads the store: the record of the newest retro, and how many retros ran since the last overhaul. It
+// reads the records from the newest back to the last overhaul only. A record it cannot read is named in bad.
+func lastRetros(f sio.Files) (last record, since int, bad []string, err error) {
+	names, err := f.List(retrosDir)
+	if errors.Is(err, sio.ErrNotFound) {
+		return record{}, 0, nil, nil
+	}
+	if err != nil {
+		return record{}, 0, nil, err
+	}
+	for _, n := range retroNumbers(names) {
+		p := fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile)
+		var r record
+		b, err := f.Read(p)
+		if err != nil || yaml.Unmarshal(b, &r) != nil || r.At.IsZero() {
+			bad = append(bad, p)
+			last.Retro = max(last.Retro, n) // its number is taken
+			continue
+		}
+		if last.At.IsZero() {
+			r.Retro = max(n, last.Retro)
+			last = r
+		}
+		if r.Overhaul {
+			break
+		}
+		since++
+	}
+	return last, since, bad, nil
+}
+
+var retroName = regexp.MustCompile(`^retro-([0-9]+)$`)
+
+// retroNumbers gives the numbers of the retros in the names of the store, the newest first.
+func retroNumbers(names []string) []int {
+	var out []int
+	for _, name := range names {
+		if m := retroName.FindStringSubmatch(strings.TrimSuffix(path.Base(name), "/")); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			out = append(out, n)
 		}
 	}
-	return n, err
+	slices.Sort(out)
+	slices.Reverse(out)
+	return slices.Compact(out)
 }
 
-// RetroDue says whether a retro is due (F22, E9 b6): every `every` pushes to dev make one retro, and there are
-// fewer retro reports in docs/retros/ than that.
+// RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. It
+// reads the history from the last retro on.
 func RetroDue(x sio.IO, every int) (bool, error) {
-	n, err := pushes(x)
-	if err != nil || every <= 0 {
+	if every <= 0 {
+		return false, nil
+	}
+	last, _, _, err := lastRetros(x.Files)
+	if err != nil {
 		return false, err
 	}
-	done, err := retros(x.Files)
-	return n/every > done, err
+	log, err := x.VCS.LogSince("HEAD", last.At)
+	return pushesAfter(log, last.At) >= every, err
 }
 
-// retros counts the retro reports in docs/retros/.
-func retros(f sio.Files) (int, error) {
-	names, err := f.List(retrosDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return 0, err
-	}
+// pushesAfter counts the pushes to dev after the time: the commits with an `SE-Push-Dev:` trailer (C18).
+func pushesAfter(log []sio.Commit, at time.Time) int {
 	n := 0
-	for _, name := range names {
-		if strings.HasSuffix(name, ".md") {
+	for _, c := range log {
+		if c.Trailers.Get("SE-Push-Dev") != "" && c.Date.After(at) {
 			n++
 		}
 	}
-	return n, nil
+	return n
 }
 
-// Retro is `se retro` (C31) for the harnesses found on this machine; every is learn.retro_every and rules are the
-// ids of the rules the person may switch off. The retro's number is the pushes to dev over every, or one more than
-// the reports there are; every third is an overhaul (F25), and so is the first after a failed suite-only test
-// (F15). It reads the transcripts of every chat of the project since the last retro (C39 transcripts, CR-6 E9);
-// with none, the harness module's answer is a warning. A transcript line that is not JSON is named in a warning.
-// Either way the retro works from the rest (UC9 f1). The miner finds the repeated
-// sequences and the tool proposals (F23); the person answers each proposal on t (C31 use 1). The report names the
-// time per step (C11), the chats and their harness versions (C25 use 4), the sequences, the accepted proposals, the
-// leftover branches it removes, the RAID entries whose check came true, the rules switched off in the project, the tests a release missed, the refusals of the op log since the last retro
-// with a sample of them (F22), at an overhaul the rules that never fired and the agent bench (C31 use 4), and ends
-// with "Anything else?". It is written to docs/retros/retro-<n>.md (retro/1), not committed. Not built, and said in
-// a warning: the cleanup of worktrees, debts, rules switched off in a chat. With
-// Copilot as the harness, the transcripts are its OpenTelemetry file export: with none, the harness module's
-// refusal names the setting (C39 error 2); reading the export is not built. With Copilot next to another harness,
-// a warning says why Copilot's chats are left out.
-func Retro(x sio.IO, harnesses []string, every int, rules []string, t cli.Term) cli.Answer {
-	_, noExport := x.Harness.Export(x.Env)
-	if slices.Equal(harnesses, []string{"copilot"}) {
-		if noExport != nil {
-			return cli.Refuse(noExport.Error(), "turn on the harness's session log, then se retro")
-		}
-		return cli.Stub()
+// overhaulWhy says why this retro is an overhaul, or "": it was asked for, it is the third since the last one (F25),
+// or a suite-only test failed at a release (F15).
+func overhaulWhy(ask Ask, since int, ops []retro.OpLine) string {
+	switch {
+	case ask.Overhaul:
+		return "it was asked for"
+	case since+1 >= overhaulEach:
+		return fmt.Sprintf("every %d retros one is an overhaul", overhaulEach)
+	case slices.ContainsFunc(ops, func(l retro.OpLine) bool {
+		return slices.ContainsFunc(l.Details, func(d string) bool { return strings.HasPrefix(d, "suite-only=") })
+	}):
+		return "a test of the full suite failed at a release"
 	}
-	since := lastRetro(x)
-	chats, noLog := x.Harness.Transcripts(since, Transcript(x)) // none: named in a warning, the retro goes on (UC9 f1)
-	done, err := retros(x.Files)
+	return ""
+}
+
+// RunRetro is `se retro` (C31, LN2): it reads the logs since the last retro, measures them, runs the overhaul first
+// when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model. It
+// changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
+func RunRetro(x sio.IO, ask Ask) (Retro, error) {
+	now := x.Clock.Now().UTC()
+	last, since, bad, err := lastRetros(x.Files)
 	if err != nil {
-		return cli.Fail("cannot list "+retrosDir+" ("+err.Error()+")", "check the folder, then se retro again")
+		return Retro{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
 	}
-	n := done + 1
-	if p, _ := pushes(x); every > 0 && p/every > n {
-		n = p / every
+	r := retro.Report{Number: last.Retro + 1, Since: last.At, Notes: -1}
+	for _, p := range bad {
+		r.Missing = append(r.Missing, retro.Missing{What: "the record " + p, Why: "it cannot be read", Remedy: "remove the folder of that retro"})
 	}
-	refused, err := refusals(x, since)
+	readLogs(x, &r)
+	from := last.At
+	if from.IsZero() {
+		from = now.AddDate(0, 0, -windowDays)
+	}
+	log, err := x.VCS.LogSince("HEAD", from)
 	if err != nil {
-		return cli.Fail("cannot read "+opLogPath+" ("+err.Error()+")", "check the op log, then se retro again")
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the commits", Why: err.Error(), Remedy: "make a first commit"})
 	}
-	entries := 0
-	var versions []string // the harness versions of the chats (C25 use 4, CR-8 H4: a session start may not know it)
-	var verbs [][]string
-	seen := map[string]string{} // verb -> the call first seen for it
-	var warn []cli.Note
-	if noLog != nil {
-		warn = append(warn, cli.Note{Cause: noLog.Error(), Remedy: "turn on the harness's session log, then se retro"})
+	r.Commits = len(log)
+	if n := len(namedSessions(log)) - len(r.Chats); n > 0 {
+		r.Missing = append(r.Missing, retro.Missing{What: "the logs of at least " + count(n, "session", "sessions") + " that the commits name",
+			Why: "they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
-	for _, chat := range slices.Sorted(maps.Keys(chats)) {
-		entries += len(chats[chat])
-		versions = append(versions, cmp.Or(x.Harness.Version(chat, ""), "unknown"))
-		cs, bad := calls(chats[chat])
-		var vs []string
-		for _, c := range cs {
-			v := verb(c.tool, c.input)
-			if seen[v] == "" {
-				seen[v] = shown(c, v)
-			}
-			vs = append(vs, v)
+	readProject(x, ask, &r)
+	if why := overhaulWhy(ask, since, r.Ops); why != "" {
+		r.Overhaul = overhaul(x, ask, why, now, &r)
+	}
+	return store(x, r, now)
+}
+
+// readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
+// that is not there is named in r.
+func readLogs(x sio.IO, r *retro.Report) {
+	lines, err := logLines(x)
+	switch {
+	case err != nil:
+		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + opLogPath, Why: err.Error(), Remedy: "update SE, or move the log away"})
+	case len(lines) == 0:
+		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + opLogPath, Why: "there is none", Remedy: "SE writes it with its first command"})
+	}
+	r.OpLog = len(lines) > 0
+	r.Ops = retro.OpLines(lines, r.Since)
+
+	chats, err := x.Harness.Transcripts(r.Since, Transcript(x))
+	if err != nil {
+		r.Missing = append(r.Missing, retro.Missing{What: "the session logs of this machine", Why: err.Error(), Remedy: "turn on the session log of the harness"})
+	}
+	var ids []string
+	for id := range chats {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		c := retro.ReadChat(id, chats[id])
+		r.Chats = append(r.Chats, c)
+		if len(c.Bad) > 0 {
+			r.Missing = append(r.Missing, retro.Missing{What: fmt.Sprintf("%d of %d lines of session %s", len(c.Bad), c.Entries, id),
+				Why: fmt.Sprintf("they are not JSON, line %d first", c.Bad[0]), Remedy: "nothing: the report works from the rest"})
 		}
-		verbs = append(verbs, vs)
-		if len(bad) > 0 {
-			warn = append(warn, cli.Note{Cause: fmt.Sprintf("the transcript of chat %s cannot be read: %d of %d lines are not JSON (line %d first); the retro works from the rest",
-				chat, len(bad), len(chats[chat]), bad[0]), Remedy: "check the harness's session log of chat " + chat})
+	}
+	for _, id := range started(r.Ops) {
+		if _, ok := chats[id]; !ok {
+			r.Missing = append(r.Missing, retro.Missing{What: "the log of session " + id, Why: "the operation log names it, but its file is gone",
+				Remedy: "run the retro before the harness removes old logs"})
 		}
 	}
-	from := "the start"
-	if !since.IsZero() {
-		from = "the last retro (" + since.UTC().Format(time.RFC3339) + ")"
-	}
-	seqs := mine(verbs)
-	var proposals []Sequence
-	for _, s := range seqs {
-		if s.Count >= proposeAt {
-			proposals = append(proposals, s)
+	if x.Programs != nil && x.Programs.OnPath("copilot", x.Env) {
+		why := "SE does not read the export of Copilot yet"
+		if _, err := x.Harness.Export(x.Env); err != nil {
+			why = err.Error()
 		}
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the sessions of Copilot", Why: why, Remedy: "read them by hand"})
 	}
-	overhaul := n%overhaulEach == 0 || suiteOnlyFailed(x, since)
-	var unused []string
-	if overhaul {
-		unused = neverFired(x, rules)
-	}
-	head := fmt.Sprintf("retro %d: %s; %s, %s, %s", n, retro.MostTime(measures(x, since)), count(len(seqs), "repeated sequence", "repeated sequences"),
-		count(len(proposals), "tool proposal", "tool proposals"), count(len(unused), "rule to switch off", "rules to switch off"))
-	var lines []string
-	var accepted []string
-	if t.In != nil {
-		t.In = bufio.NewReader(t.In) // one reader for all answers
-	}
-	if t.Out == nil {
-		t.Out = io.Discard
-	}
-	if len(proposals) == 0 {
-		lines = append(lines, head)
-	} else {
-		fmt.Fprintln(t.Out, head+"; accept each?")
-		for _, p := range proposals {
-			if t.Confirm("proposal: " + p.Show(seen) + ". Accept?") {
-				accepted = append(accepted, p.Show(seen))
-			}
-		}
-		fmt.Fprintln(t.Out)
-	}
-	lines = append(lines, fmt.Sprintf("read %d chats, %d transcript entries since %s; harness versions: %s", len(chats),
-		entries, from, strings.Join(slices.Compact(slices.Sorted(slices.Values(versions))), ", ")))
-	for _, s := range seqs {
-		lines = append(lines, "  "+s.Show(seen))
-	}
-	for _, p := range accepted {
-		lines = append(lines, "accepted: proposal: "+p+"; build it as a tool of the project (registry/<name>.yaml with replaces)")
-	}
-	var a cli.Answer
-	if overhaul {
-		what := "nothing: every rule fired"
-		if len(unused) > 0 {
-			what = strings.Join(unused, ", ") + " (no refusal and no open finding so far)"
-		}
-		lines = append(lines, "overhaul: switch off "+what)
-		line, err := benchAgent(x)
+	r.Steps, err = measures(x, r.Since)
+	if err != nil || len(r.Steps) == 0 {
+		why := "no step has a log"
 		if err != nil {
-			a = a.Warn("the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
-		} else {
-			lines = append(lines, line)
+			why = cause(err)
 		}
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: "the time per step of the process", Why: why, Remedy: "the shares by kind of work stand in for it"})
 	}
-	removed, err := cleanup(x, t)
-	if err != nil {
-		a = a.Warn("cannot remove the leftover branches ("+err.Error()+")", "remove them with git branch -d")
-	}
-	lines = append(lines, removed...)
-	came, err := cameTrue(x)
-	if err != nil {
-		a = a.Warn("cannot run every RAID check ("+err.Error()+")", "fix the check in "+raidPath+", then se retro again")
-	}
-	lines = append(lines, came...)
-	lines = append(lines, switchedOff(x, rules)...)
-	lines = append(lines, missed(x)...)
-	lines = append(lines, refusalLines(refused, from)...)
-	lines = append(lines, "Anything else?")
-	report := retrosDir + "/retro-" + strconv.Itoa(n) + ".md"
-	text := "---\nformat: " + retroFormat + "\n---\n\n# Retro " + strconv.Itoa(n) + "\n\n" + strings.Join(lines, "\n") + "\n"
-	if err := x.Files.Write(report, []byte(text), owner); err != nil {
-		return cli.Fail("cannot write "+report+" ("+err.Error()+")", "check "+retrosDir+", then se retro again")
-	}
-	lines = append(lines, "report: "+report)
-	a.Result = strings.Join(lines, "\n")
-	for _, w := range warn {
-		a = a.Warn(w.Cause, w.Remedy)
-	}
-	if slices.Contains(harnesses, "copilot") { // C31: every chat of the project; say which are left out
-		why, remedy := "SE does not read Copilot's OpenTelemetry export yet", "review Copilot's chats by hand"
-		if noExport != nil {
-			why, remedy = noExport.Error(), "turn on Copilot's session log, then se retro"
-		}
-		a = a.Warn("Copilot chats left out ("+why+")", remedy)
-	}
-	return a.Warn("the retro does not do these parts yet: cleanup of worktrees, debts, rules switched off in a chat",
-		"do the parts you need by hand")
 }
 
-// suiteOnlyFailed says whether a release stopped on a failed suite-only test since the time: the op log of
-// se push release names it in the detail suite-only=<ids> (C32 use 5); the next retro is an overhaul (F15).
-func suiteOnlyFailed(x sio.IO, since time.Time) bool {
-	ls, _ := logLines(x)
-	return slices.ContainsFunc(ls, func(l string) bool {
-		f := strings.Split(l, "\t")
-		at, err := time.Parse(time.RFC3339, f[0])
-		return err == nil && !at.Before(since) && slices.ContainsFunc(f[min(4, len(f)):], func(d string) bool {
-			return strings.HasPrefix(d, "suite-only=")
-		})
-	})
+// cause gives the cause of an error alone: the remedy of a refusal is for the caller of the part, not for the reader.
+func cause(err error) string {
+	var r *msg.Refusal
+	if errors.As(err, &r) {
+		return r.Cause
+	}
+	return err.Error()
 }
 
-// measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1). No hub, or
-// a hub that cannot answer, gives none: the line then says that no step was measured.
-func measures(x sio.IO, since time.Time) []retro.StepMeasure {
+// started gives the sessions that the operation log saw start, by the name of their log.
+func started(ops []retro.OpLine) []string {
+	var out []string
+	for _, l := range ops {
+		for _, d := range l.Details {
+			if p, ok := strings.CutPrefix(d, transcriptDetail); ok {
+				if id := strings.TrimSuffix(path.Base(strings.ReplaceAll(p, "\\", "/")), ".jsonl"); id != "." && !slices.Contains(out, id) {
+					out = append(out, id)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// namedSessions gives the distinct sessions that the commits name in a trailer whose key ends in -Session.
+func namedSessions(log []sio.Commit) []string {
+	var out []string
+	for _, c := range log {
+		for _, t := range c.Trailers {
+			if strings.HasSuffix(t.Key, "-Session") && !slices.Contains(out, t.Value) {
+				out = append(out, t.Value)
+			}
+		}
+	}
+	return out
+}
+
+// measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1).
+func measures(x sio.IO, since time.Time) ([]retro.StepMeasure, error) {
 	if x.Hub == nil {
-		return nil
+		return nil, errors.New("this run has no hub")
 	}
 	p, err := x.Hub.Port(ModuleName)
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	ms, err := retro.Sessions(p, since)
-	if err != nil {
-		return nil
-	}
-	return ms
+	return retro.Sessions(p, since)
 }
 
-// cleanup removes each leftover branch: one whose every commit the default branch holds (its work was pushed to
-// dev), never the default branch or the branch checked out (F22, C31). For each other branch it says the commits
-// not on the default branch and the date of the last one, and asks (CR-13 #833): yes deletes it, no or no answer
-// (an agent's call) keeps it. It gives "removed: branch <name>" and "kept: branch <name> (...)" lines.
-func cleanup(x sio.IO, t cli.Term) ([]string, error) {
-	def, _, err := x.VCS.DefaultBranch()
+// readProject reads what else the retro reports: the open notes, the RAID register, the tests a release missed, the
+// rules switched off and the leftover branches.
+func readProject(x sio.IO, ask Ask, r *retro.Report) {
+	not := func(what, why, remedy string) {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
+	}
+	if n, err := openNotes(x); err != nil {
+		not("the open notes", cause(err), "open N on the status page")
+	} else {
+		r.Notes = n
+	}
+	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
+		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
+	} else {
+		came, err := cameTrue(x)
+		r.CameTrue = came
+		if err != nil {
+			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+		}
+	}
+	r.MissedTests = missed(x)
+	r.SwitchedOff = switchedOff(x, ask.Rules)
+	left, err := leftover(x.VCS)
+	r.Leftover = left
+	if err != nil {
+		not("the leftover branches", err.Error(), "git branch --merged lists them")
+	}
+}
+
+// openNotes counts the open notes on the hub.
+func openNotes(x sio.IO) (int, error) {
+	if x.Hub == nil {
+		return 0, errors.New("this run has no hub")
+	}
+	p, err := x.Hub.Port(ModuleName)
+	if err != nil {
+		return 0, err
+	}
+	v, err := p.Read(notes.OpenName)
+	if err != nil {
+		return 0, err
+	}
+	if !v.Provided {
+		return 0, errors.New("no part of SE keeps them now")
+	}
+	return len(v.Messages), nil
+}
+
+// leftover gives the branches whose every commit the default branch holds, without the default branch and the one
+// checked out. It removes none (LN2.11).
+func leftover(g sio.VersionControl) ([]string, error) {
+	def, _, err := g.DefaultBranch()
 	if err != nil {
 		return nil, err
 	}
-	cur, _ := x.VCS.Branch()
-	bs, err := x.VCS.Branches()
+	cur, _ := g.Branch()
+	bs, err := g.Branches()
 	var out []string
-	for _, b := range bs {
+	for _, b := range bs { // unbatched: git compares one branch with the default branch per call
 		if b == def || b == cur {
 			continue
 		}
-		left, e := x.VCS.Unpushed(def, b)
-		if e != nil {
-			err = errors.Join(err, e)
-			continue
-		}
-		if len(left) == 0 {
-			if e = x.VCS.BranchDelete(b); e == nil {
-				out = append(out, "removed: branch "+b)
-			}
-			err = errors.Join(err, e)
-			continue
-		}
-		ahead := count(len(left), "commit", "commits") + " not on " + def
-		last := "unknown"
-		if l, e := x.VCS.Log(b); e == nil && len(l) > 0 {
-			last = l[0].Date.UTC().Format(time.DateOnly)
-		}
-		fmt.Fprintf(t.Out, "branch %s: %s, last commit %s\n", b, ahead, last)
-		if !t.Confirm("Delete branch " + b + "?") {
-			out = append(out, "kept: branch "+b+" ("+ahead+")")
-			continue
-		}
-		if e = x.VCS.BranchDelete(b); e == nil {
-			out = append(out, "removed: branch "+b+" ("+ahead+")")
+		left, e := g.Unpushed(def, b)
+		if e == nil && len(left) == 0 {
+			out = append(out, b)
 		}
 		err = errors.Join(err, e)
 	}
@@ -306,13 +360,13 @@ func setting(x sio.IO, key string) (value any, scope string) {
 	return v.Value, v.Scope
 }
 
-// switchedOff names each rule switched off in the project (F22): "rules switched off: rule.doc-003.on (project)".
+// switchedOff names each rule switched off in the project (F22): "rule.doc-003.on (project)".
 func switchedOff(x sio.IO, rules []string) []string {
 	var out []string
 	for _, id := range rules {
 		k := "rule." + id + ".on"
 		if v, scope := setting(x, k); v == false && scope != "default" {
-			out = append(out, "rules switched off: "+k+" ("+scope+")")
+			out = append(out, k+" ("+scope+")")
 		}
 	}
 	return out
@@ -330,7 +384,7 @@ func neverFired(x sio.IO, rules []string) []string {
 		fired := slices.ContainsFunc(open, func(f struct{ Rule string }) bool { return f.Rule == id }) ||
 			slices.ContainsFunc(ls, func(l string) bool { return strings.Contains(l, "\trule="+id) })
 		if v, _ := setting(x, k); v != false && !fired {
-			out = append(out, k)
+			out = append(out, id)
 		}
 	}
 	return out
@@ -353,7 +407,7 @@ func missed(x sio.IO) []string {
 			continue
 		}
 		for _, t := range r.Missed {
-			out = append(out, "missed by the impact check: "+t+" (release "+r.Version+")")
+			out = append(out, t+" (release "+r.Version+")")
 		}
 	}
 	return out
@@ -367,51 +421,301 @@ func count(n int, one, more string) string {
 	return strconv.Itoa(n) + " " + more
 }
 
-// sampleSize is the most refusals the retro shows for the person to check for false ones (F22).
-const sampleSize = 3
-
-// refusalLines count the refusals and show a sample of them, spread over the time since from: each false one
-// becomes a test (C31).
-func refusalLines(refused [][]string, from string) []string {
-	lines := []string{fmt.Sprintf("refusals since %s: %d", from, len(refused))}
-	if len(refused) == 0 {
-		return lines
+// overhaul measures what an overhaul adds (F22.g): the hotspots, the design principles and the rules that never
+// fired. It reads the committed files once, for both measures.
+func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
+	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules)}
+	not := func(what, why, remedy string) {
+		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	lines[0] += "; a sample to check for false ones (each false refusal becomes a test):"
-	k := min(sampleSize, len(refused))
-	for i := range k {
-		f := refused[i*(len(refused)-1)/max(1, k-1)]
-		lines = append(lines, "  "+strings.Join(f, " "))
+	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se benchmark run")
+	not("the full test suite", "a retro runs no tests", "se test --all")
+	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
+	paths, err := x.VCS.Files("HEAD")
+	if err != nil {
+		not("the files, the copies and the principles", err.Error(), "make a first commit")
+		return o
 	}
-	return lines
+	log, err := x.VCS.LogSince("HEAD", now.AddDate(0, 0, -o.Limits.Days))
+	if err != nil {
+		not("the churn of the files", err.Error(), "make a first commit")
+	}
+	t := retro.Tree{Files: map[string][]byte{}, Changes: changes(log)}
+	for _, p := range paths {
+		t.Files[p] = nil // its path is checked, too
+		if readable(p) {
+			if b, err := x.Files.Read(p); err == nil { // a file removed since the commit has no text
+				t.Files[p] = b
+			}
+		}
+	}
+	if _, err := x.Files.Read(".git/shallow"); err == nil {
+		not("the whole churn", fmt.Sprintf("this clone holds only the newest %s", count(len(log), "commit", "commits")), "git fetch --unshallow")
+	}
+	t.Packages, err = packages(x, t)
+	if err != nil {
+		not("the reach of the files", err.Error(), "repair the Go tool or the module; then no central file stays hidden")
+	}
+	o.Hotspots = retro.Hotspots(t, o.Limits)
+	src := principleSource(t.Files)
+	for _, h := range o.Hotspots {
+		if h.Kind != retro.Old {
+			src.Locality = append(src.Locality, principles.Row{Place: h.File, Finding: h.Kind + ": " + h.Finding, Weight: h.Cards})
+		}
+	}
+	tables, broken := principles.Check(src)
+	o.Principles = tables
+	if tables == nil {
+		not("the design principles", "there is no PRINCIPLES.md with principles", "write one: - **<Name>.** <what holds>")
+	}
+	for _, p := range broken {
+		not("the principles in "+p, "the file does not parse", "fix the file")
+	}
+	return o
 }
 
-// refusals gives the op-log lines with the result "refused" since the time (C06): time, source, operation and
-// details of each.
-func refusals(x sio.IO, since time.Time) ([][]string, error) {
-	ls, err := logLines(x)
-	var out [][]string
-	for _, l := range ls {
-		f := strings.Split(l, "\t")
-		if len(f) < 4 || f[3] != "refused" {
-			continue
+// limits gives the limits of the hotspots from the settings.
+func limits(x sio.IO) retro.Limits {
+	l := retro.DefaultLimits()
+	for key, to := range map[string]*int{"reach_pct": &l.ReachPct, "cards": &l.Cards, "days": &l.Days, "copy_pct": &l.CopyPct} {
+		v, _ := setting(x, "learn.overhaul_"+key)
+		switch n := v.(type) {
+		case int:
+			*to = n
+		case float64: // a call gives its answer through JSON
+			*to = int(n)
 		}
-		if at, err := time.Parse(time.RFC3339, f[0]); err == nil && at.Before(since) {
-			continue
-		}
-		out = append(out, append(f[:3:3], f[4:]...))
 	}
-	return out, err
+	for key, to := range map[string]*[]string{"old_words": &l.OldWords, "ignore": &l.Ignore} {
+		if v, _ := setting(x, "learn.overhaul_"+key); v != nil {
+			*to = nil
+			for _, w := range strings.Split(fmt.Sprint(v), ",") {
+				if w = strings.TrimSpace(w); w != "" {
+					*to = append(*to, w)
+				}
+			}
+		}
+	}
+	return l
 }
 
-// lastRetro is the time of the last retro: the date of the newest commit that changed a report in docs/retros/;
-// the zero time when there is none.
-func lastRetro(x sio.IO) time.Time {
-	log, _ := x.VCS.Log("HEAD") // a repository with no commit has no retro
+// readable says whether the overhaul reads the text of the file: code, contracts, settings and PRINCIPLES.md.
+func readable(p string) bool {
+	return p == principlesFile || path.Base(p) == "go.mod" || slices.Contains([]string{".go", ".cue", ".yaml", ".yml", ".py", ".js", ".ts", ".sh", ".css", ".ps1", ".cmd"}, path.Ext(p))
+}
+
+const principlesFile = "PRINCIPLES.md"
+
+// changes gives the commits as the hotspots read them.
+func changes(log []sio.Commit) []retro.Change {
+	var out []retro.Change
 	for _, c := range log {
-		if slices.ContainsFunc(c.Files, func(f string) bool { return strings.HasPrefix(f, retrosDir+"/") }) {
-			return c.Date
+		subject, _, _ := strings.Cut(c.Message, "\n")
+		out = append(out, retro.Change{ID: c.ID, Subject: subject, Files: c.Files})
+	}
+	return out
+}
+
+// packages lists the Go packages of the modules that the commits of the window touched: no other module can hold a
+// central file. A module that the Go tool cannot list is an error; the others stay.
+func packages(x sio.IO, t retro.Tree) ([]retro.Package, error) {
+	touched := map[string]bool{}
+	for _, c := range t.Changes {
+		if len(c.Files) >= retro.Bulk {
+			continue
+		}
+		for _, f := range c.Files {
+			for d := path.Dir(f); ; d = path.Dir(d) {
+				if _, ok := t.Files[path.Join(d, "go.mod")]; ok {
+					touched[d] = true
+					break
+				}
+				if d == "." || d == "/" {
+					break
+				}
+			}
 		}
 	}
-	return time.Time{}
+	if len(touched) == 0 {
+		return nil, errors.New("no commit of the time window touched a Go module")
+	}
+	var dirs []string
+	for d := range touched {
+		dirs = append(dirs, d)
+	}
+	slices.Sort(dirs)
+	var out []retro.Package
+	var errs error
+	for _, d := range dirs { // unbatched: the Go tool lists one module per call
+		res, err := x.Programs.Run("go", []string{"-C", d, "list", "-deps",
+			"-json=ImportPath,Dir,Standard,ForTest,Deps,GoFiles,CgoFiles,EmbedFiles", "./..."}, "")
+		if err == nil && res.Exit != 0 {
+			err = fmt.Errorf("go list in %s: %s", d, firstLine(res.Stderr))
+		}
+		if err != nil {
+			errs = errors.Join(errs, err)
+			continue
+		}
+		ps, err := listed(d, res.Stdout, x.Files.Rel)
+		out, errs = append(out, ps...), errors.Join(errs, err)
+	}
+	return out, errs
+}
+
+func firstLine(s string) string {
+	l, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	return l
+}
+
+// listed reads the output of go list in the folder of a module: the packages of the repository, with the paths that rel gives.
+func listed(module, out string, rel func(string) (string, error)) ([]retro.Package, error) {
+	var ps []retro.Package
+	for d := json.NewDecoder(strings.NewReader(out)); d.More(); {
+		var p struct {
+			ImportPath, Dir, ForTest            string
+			Standard                            bool
+			Deps, GoFiles, CgoFiles, EmbedFiles []string
+		}
+		if err := d.Decode(&p); err != nil {
+			return ps, err
+		}
+		dir, err := rel(p.Dir)
+		if p.Standard || p.ForTest != "" || err != nil {
+			continue // a package of the Go tool, of another module, or a test's
+		}
+		k := retro.Package{Path: p.ImportPath, Module: module, Deps: p.Deps}
+		for _, f := range slices.Concat(p.GoFiles, p.CgoFiles, p.EmbedFiles) {
+			k.Files = append(k.Files, path.Join(dir, f))
+		}
+		ps = append(ps, k)
+	}
+	return ps, nil
+}
+
+var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
+
+// principleSource picks what the principles are checked on: the Go modules that hold a door, without tests, test
+// support and mains. With no door anywhere, every Go module.
+func principleSource(files map[string][]byte) principles.Source {
+	s := principles.Source{Principles: string(files[principlesFile]), Modules: map[string]string{}}
+	mods := map[string]bool{}
+	for p, b := range files {
+		if path.Base(p) == "module.yaml" {
+			if m, err := resolve.Parse(p, b); err == nil && m.Door != nil {
+				s.Doors = append(s.Doors, path.Dir(p))
+			}
+		}
+	}
+	slices.Sort(s.Doors)
+	for p := range files {
+		if path.Base(p) != "go.mod" {
+			continue
+		}
+		d := path.Dir(p)
+		if len(s.Doors) == 0 || slices.ContainsFunc(s.Doors, func(door string) bool { return d == "." || strings.HasPrefix(door, d+"/") }) {
+			mods[d] = true
+		}
+	}
+	for d := range mods {
+		if m := moduleLine.FindSubmatch(files[path.Join(d, "go.mod")]); m != nil {
+			s.Modules[d] = string(m[1])
+		}
+	}
+	for p, b := range files {
+		if path.Ext(p) != ".go" || strings.HasSuffix(p, "_test.go") || len(b) == 0 || aside(p) || mainPackage.Match(b) ||
+			!slices.ContainsFunc(modulesAbove(p), func(d string) bool { return mods[d] }) {
+			continue
+		}
+		s.Files = append(s.Files, principles.File{Path: p, Text: b})
+	}
+	slices.SortFunc(s.Files, func(a, b principles.File) int { return cmp.Compare(a.Path, b.Path) })
+	return s
+}
+
+var mainPackage = regexp.MustCompile(`(?m)^package main$`)
+
+// aside says whether p is test data or test support, which meets the world on purpose.
+func aside(p string) bool {
+	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool {
+		return d == "testdata" || d == "vendor" || d == "tests" || d == "testkit"
+	})
+}
+
+// modulesAbove gives the folders above the file p, the nearest first.
+func modulesAbove(p string) []string {
+	var out []string
+	for d := path.Dir(p); ; d = path.Dir(d) {
+		out = append(out, d)
+		if d == "." || d == "/" {
+			return out
+		}
+	}
+}
+
+// store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
+// a retro that did not finish is no retro.
+func store(x sio.IO, r retro.Report, now time.Time) (Retro, error) {
+	list, err := private.Load(private.Config{}, x.Home, func(p string) ([]byte, error) {
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, fs.ErrNotExist
+		}
+		return b, err
+	})
+	if err != nil {
+		return Retro{}, err
+	}
+	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
+	files := retro.Vault(r)
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		text, _ := list.Scrub(files[p])
+		if err := x.Files.Write(out.Dir+"/"+p, []byte(text), owner); err != nil {
+			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
+		}
+	}
+	page, how := buildPage(x, out.Dir)
+	out.Page = page
+	b, err := yaml.Marshal(record{retroFormat, r.Number, now, r.Overhaul != nil})
+	if err == nil {
+		err = x.Files.Write(out.Dir+"/"+recordFile, b, owner)
+	}
+	if err != nil {
+		return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, recordFile, err)
+	}
+	line, _ := list.Scrub(retro.BottomLine(r))
+	out.Text = fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, line, how)
+	return out, nil
+}
+
+// The files that obs makes of the vault.
+const (
+	pageFile     = "report.html"
+	documentFile = "document.json"
+)
+
+// buildPage makes the page of the vault in dir with obs-document and obs-html, where both are installed. It gives the
+// page, or "", and the sentence that says where the report is or how to build its page.
+func buildPage(x sio.IO, dir string) (page, how string) {
+	vault := dir + "/manifest.md"
+	steps := [][]string{{"obs-document", "--source", vault, "--document", dir + "/" + documentFile},
+		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile}}
+	byHand := "report: " + vault + "\nTo build its page with obs: " + strings.Join(steps[0], " ") + " && " + strings.Join(steps[1], " ")
+	if x.Programs == nil {
+		return "", byHand
+	}
+	for _, s := range steps { // unbatched: two look-ups on this machine
+		if !x.Programs.OnPath(s[0], x.Env) {
+			return "", byHand + "\n" + s[0] + " is not installed here."
+		}
+	}
+	for _, s := range steps { // unbatched: the second program reads what the first one wrote
+		res, err := x.Programs.Sealed(s[0], s[1:], "")
+		if err == nil && res.Exit != 0 {
+			err = errors.New(cmp.Or(firstLine(res.Stderr), firstLine(res.Stdout), fmt.Sprintf("exit %d", res.Exit)))
+		}
+		if err != nil {
+			return "", byHand + "\n" + s[0] + " failed: " + err.Error()
+		}
+	}
+	return dir + "/" + pageFile, "report: " + dir + "/" + pageFile + "\nits notes: " + vault
 }

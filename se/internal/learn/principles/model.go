@@ -34,13 +34,14 @@ func (f *file) line(p token.Pos) int { return f.fset.Position(p).Line }
 
 // fn is one function of the repository.
 type fn struct {
-	key   string // <dir>.<Type>.<name>, or <dir>.<name>
-	short string // Type.name or name
-	file  *file
-	decl  *ast.FuncDecl
-	door  bool
-	doors []doorCall
-	calls []call
+	branches []ast.Node // the bodies that run only sometimes: of if, else, case, select and function values
+	key      string     // <dir>.<Type>.<name>, or <dir>.<name>
+	short    string     // Type.name or name
+	file     *file
+	decl     *ast.FuncDecl
+	door     bool
+	doors    []doorCall
+	calls    []call
 }
 
 // doorCall is a call of a method of a door interface.
@@ -57,6 +58,7 @@ func (c doorCall) name() string { return c.iface + "." + c.method }
 type call struct {
 	key  string
 	node *ast.CallExpr
+	sure bool // the call stands in no branch and no function value: it runs each time
 }
 
 // model is the repository's Go code as the measures see it.
@@ -293,7 +295,15 @@ func (m *model) read(g *fn) {
 	take(g.decl.Type.Results)
 	ast.Inspect(g.decl.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
+		case *ast.IfStmt:
+			g.branches = append(g.branches, n.Body)
+			if n.Else != nil {
+				g.branches = append(g.branches, n.Else)
+			}
+		case *ast.CaseClause, *ast.CommClause:
+			g.branches = append(g.branches, n)
 		case *ast.FuncLit:
+			g.branches = append(g.branches, n)
 			take(n.Type.Params)
 		case *ast.AssignStmt:
 			if n.Tok == token.DEFINE && len(n.Rhs) > 0 {
@@ -326,19 +336,29 @@ func (m *model) read(g *fn) {
 	})
 }
 
+// branch gives the innermost body of g that runs only sometimes and holds n, or nil.
+func (g *fn) branch(n ast.Node) (in ast.Node) {
+	for _, b := range g.branches {
+		if n.Pos() >= b.Pos() && n.End() <= b.End() && (in == nil || b.Pos() > in.Pos()) {
+			in = b
+		}
+	}
+	return in
+}
+
 // addCall adds the call n of g: a door call, a call of a function of the repository, or neither.
 func (m *model) addCall(g *fn, env map[string]typ, n *ast.CallExpr) {
 	f := g.file
 	switch fun := n.Fun.(type) {
 	case *ast.Ident:
 		if key := f.dir + "." + fun.Name; m.funcs[key] != nil {
-			g.calls = append(g.calls, call{key, n})
+			g.calls = append(g.calls, call{key, n, g.branch(n) == nil})
 		}
 	case *ast.SelectorExpr:
 		if p, ok := fun.X.(*ast.Ident); ok && env[p.Name] == (typ{}) {
 			if dir, ok := f.imports[p.Name]; ok {
 				if key := dir + "." + fun.Sel.Name; m.funcs[key] != nil {
-					g.calls = append(g.calls, call{key, n})
+					g.calls = append(g.calls, call{key, n, g.branch(n) == nil})
 				}
 				return
 			}
@@ -355,7 +375,7 @@ func (m *model) addCall(g *fn, env map[string]typ, n *ast.CallExpr) {
 			return
 		}
 		if key := t.dir + "." + t.name + "." + fun.Sel.Name; m.funcs[key] != nil {
-			g.calls = append(g.calls, call{key, n})
+			g.calls = append(g.calls, call{key, n, g.branch(n) == nil})
 			return
 		}
 		if t == (typ{}) && !g.door && m.doorMethod(fun.Sel.Name) {
