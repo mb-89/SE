@@ -907,7 +907,7 @@ class SectionBless(unittest.TestCase):
     def test_the_runner_cuts_the_part_as_the_cockpit_does(self) -> None:
         # The same two hashes are in tools/cockpit/test/workitem.cjs (T6a).
         cut = {tab: hashlib.sha256(runner.blessed_part(WORK_ITEM, tab).encode()).hexdigest()[:16] for tab in ("input", "output")}
-        self.assertEqual(cut, {"input": "edeed3f737388940", "output": "9591357892795737"})
+        self.assertEqual(cut, {"input": "9fa16bfaa0e4dae7", "output": "9591357892795737"})
 
     def test_later_writing_leaves_the_bless_and_a_design_change_does_not(self) -> None:
         design = WORK_ITEM[:WORK_ITEM.index("## Implementation")]

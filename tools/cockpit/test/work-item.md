@@ -3,7 +3,7 @@ id: ER1.4
 template: work-item
 kind: port
 element: Learn
-serves: [DEC-U81]
+serves: [Q5]
 blocked_by: ["#2773"]
 where: [se/internal/learn/notes/, se/internal/log/]
 refs: ["ER1.0: the error shape and its check"]
@@ -24,7 +24,7 @@ Outcome: a person who sees an error of notes or the log finds its cause by searc
 | ID | Question | Met | ! | Evidence |
 |---|---|---|---|---|
 | O1 | Is it one thing? | yes | | "Give each notes and log error its ID." |
-| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID (new 6.5 sentence: every error of notes and the log carries an ID) |
+| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID (Q5) |
 | O3 | Do the run flags follow the criteria? | yes | | Both phases run in an API session; the Design is trivial; the Implementation is not, while OP1 is open. |
 
 Bottom line: every error of notes and the log carries an ID, a description and a remedy.

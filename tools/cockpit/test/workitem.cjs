@@ -25,7 +25,7 @@ const issue = (body, st) => ({ number: 7, title: 'ER1.4', state: 'open', labels:
 const probs = (body, st) => C.problems(issue(body, st || 'se:wait-output'), null);
 function has(list, ...words) { return list.some((p) => words.every((w) => p.includes(w))); }
 
-const PART_HASH = { input: 'edeed3f737388940', output: '9591357892795737' };
+const PART_HASH = { input: '9fa16bfaa0e4dae7', output: '9591357892795737' };
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
@@ -83,7 +83,7 @@ test('T1k a deviation says why; an open point names a deviation by its ID only, 
   assert(has(r, 'DV1', 'Deviations'), 'a deviation in an open point table is refused: ' + r);
 });
 test('T1l a card of version 1 keeps its old point tables and needs no D7 until PS2.12; a card of version 2 does not', () => {
-  const v1 = edit(edit(edit(BODY, 'template_version: 2\n', ''),
+  const v1 = edit(edit(edit(BODY, 'template_version: 2\n', 'template_version: 1\n'),
     '| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |\n', ''),
     '| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n|---|---|---|---|---|---|---|\n| OP1 | Old error texts in the help stay. | The help shows the old texts without IDs, so a person cannot look an error up by its ID. | decision | Rewrite the help here or leave it to #2772, which plans a new help. | Leave the help as it is here; #2772 rewrites it. | #2772 |',
     '| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | to do | #2772 |');
@@ -94,7 +94,7 @@ test('T1l a card of version 1 keeps its old point tables and needs no D7 until P
     '| D5 | Can the implementation run in an API session? | yes | | Nothing needed from the person. |\n| D7 | Does the module state only things about itself? | yes | | Its own error IDs. |\n');
   eq(probs(withD7), [], 'version 1 card with D7');
   const v2 = 'template_version: 2\n';
-  const p = probs(edit(v1, 'estimate_min: 60\n', 'estimate_min: 60\n' + v2));
+  const p = probs(edit(v1, 'template_version: 1\n', v2));
   assert(has(p, 'D7', 'missing'), 'version 2 needs D7: ' + p);
   assert(has(p, 'Criticality', 'version 1'), 'version 2 refuses the old table: ' + p);
 });
@@ -136,10 +136,12 @@ test('T1p implementation_trivial holds only with nothing open, no changed contra
   assert(has(c, 'implementation_trivial', 'contract'), 'a changed contract is not trivial: ' + c);
   assert(has(probs(edit(none, 'kind: port', 'kind: spike')), 'implementation_trivial', 'spike'), 'a spike is not trivial');
 });
-test('T1q O2 ties each check to a 6.5 verification sentence: its unit, or a new sentence (20 Dec)', () => {
-  const p = probs(edit(BODY, ' (new 6.5 sentence: every error of notes and the log carries an ID)', ''));
+test('T1q O2 ties each check to the unit of a 6.5 verification sentence; a sentence written on the card is refused (TR1, F56.a)', () => {
+  const p = probs(edit(BODY, ' (Q5)', ''));
   assert(has(p, 'O2', '6.5'), 'O2 without a tie: ' + p);
-  eq(probs(edit(BODY, '(new 6.5 sentence: every error of notes and the log carries an ID)', '(F56.c)')), [], 'a unit');
+  eq(probs(edit(BODY, '(Q5)', '(F56.c)')), [], 'a unit');
+  const q = probs(edit(BODY, '(Q5)', '(new 6.5 sentence: every error of notes and the log carries an ID)'));
+  assert(has(q, 'O2', 'verification column'), 'a new sentence on the card is refused, with the remedy: ' + q);
 });
 test('T1f each chapter ends with its bottom line; the Overview has its Outcome and metadata', () => {
   const p = probs(edit(BODY, 'Bottom line: 14 errors get IDs', 'Summary: 14 errors get IDs'));
@@ -174,7 +176,7 @@ test('T2b partly names what is met and what is missing, in that order, on a card
   assert(has(probs(row('Met: the test. Missing:')), 'M1', 'partly'), 'an empty list is refused');
   eq(probs(row('The check runs. Met: the test; the gate. Missing: a live run.')), [], 'a lead sentence before the lists');
   eq(C.partsOf('The check runs. Met: the test; the gate. Missing: a live run.'), { before: 'The check runs.', met: ['the test', 'the gate'], missing: ['a live run'] }, 'the two lists');
-  const v1 = edit(row('It ran in a test only.'), 'template_version: 2\n', '');
+  const v1 = edit(row('It ran in a test only.'), 'template_version: 2\n', 'template_version: 1\n');
   assert(!has(probs(v1), 'M1', 'Met:'), 'a card of version 1 keeps its free text until PS2.12: ' + probs(v1));
 });
 test('T3a the Bottom line of the implementation lists the red and yellow lines, the points and the ! rows, most critical first', () => {
@@ -220,11 +222,45 @@ test('T6a a bless covers its tab\'s chapters: later writing leaves it, a change 
   assert(C.blessedPart(BODY, 'input').startsWith('---'), 'the front matter is part of the input');
 });
 test('T6b a card of template version 1 gets the O2 check too (21 Dec)', () => {
-  const v1 = BODY.replace(/^template_version:.*\n/m, '');
+  const v1 = BODY.replace(/^template_version:.*\n/m, 'template_version: 1\n');
   const row = BODY.match(/^\| O2 \|.*$/m)[0];
   const untied = v1.replace(row, '| O2 | Which checks show it is done? | partly | | Its own tests pass. The card ties these to no 6.5 verification sentence. |');
   assert(C.workItemProblems(untied, ['se:wait-input']).some((p) => p.startsWith('row O2')), 'an untied O2 of a version 1 card is a problem');
   assert(!C.workItemProblems(v1, ['se:wait-input']).some((p) => p.startsWith('row O2')), 'a tied O2 is not');
+});
+test('T7a a missing template_version is the latest: the card gets every check of version 2 (TR1, F56.a)', () => {
+  const none = BODY.replace(/^template_version:.*\n/m, '');
+  eq(probs(none), [], 'a good card without the line');
+  const noD7 = edit(none, '| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |\n', '');
+  assert(has(probs(noD7), 'D7', 'missing'), 'D7 is due without the line: ' + probs(noD7));
+  const old = noD7.replace('estimate_min: 60\n', 'estimate_min: 60\ntemplate_version: 1\n');
+  eq(probs(old), [], 'only a declared version 1 is old');
+});
+const TRACE = { facets: { 'Q5': 'Test: every stop carries all four', 'F56.a': 'Test: an item with a failing check is not listed', 'F56.c': 'Test: a deviation is listed' } };
+const tprobs = (body) => C.problems(issue(body, 'se:wait-output'), null, TRACE);
+test('T7b the trace: serves names requirement facets with a 6.5 sentence; O2 names only their units (TR1, F56.a)', () => {
+  eq(tprobs(BODY), [], 'the sample is traced');
+  const p = tprobs(edit(BODY, 'serves: [Q5]', 'serves: [DEC-U81]'));
+  assert(has(p, 'serves DEC-U81', 'verification column'), 'a decision is no facet: ' + p);
+  assert(has(p, 'O2', 'Q5', 'not a facet the card serves'), 'O2 names a unit outside serves: ' + p);
+  const q = tprobs(edit(BODY, 'serves: [Q5]', 'serves: [Q5, F99.z]'));
+  assert(has(q, 'serves F99.z'), 'a facet without a sentence: ' + q);
+  eq(tprobs(edit(edit(BODY, 'serves: [Q5]', 'serves: [Q5, F56.a]'), '(Q5)', '(Q5; F56.a)')), [], 'two facets');
+  eq(C.traceProblems(edit(BODY, 'serves: [Q5]', 'serves: [DEC-U81]'), null), [], 'without a trace nothing is judged');
+});
+test('T7c check.cjs reads the trace beside verification.md and refuses an untraced card (TR1, F56.a)', () => {
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'wi-'));
+  const f = path.join(tmp, 'issue.json');
+  fs.writeFileSync(f, JSON.stringify(issue(edit(BODY, 'serves: [Q5]', 'serves: [DEC-U81]'), 'se:wait-output')));
+  let code = 0, out = '';
+  try { execFileSync('node', [path.join(DIR, 'check.cjs'), f], { encoding: 'utf8' }); } catch (e) { code = e.status; out = e.stdout; }
+  eq(code, 1, 'exit code');
+  assert(out.includes('serves DEC-U81'), 'names the facet: ' + out);
+  fs.writeFileSync(f, JSON.stringify([issue(BODY, 'se:wait-output'), Object.assign(issue(BODY.replace('serves: [Q5]', 'serves: [DEC-U81]'), 'se:wait-output'), { number: 8 })]));
+  code = 0; out = '';
+  try { execFileSync('node', [path.join(DIR, 'check.cjs'), f], { encoding: 'utf8' }); } catch (e) { code = e.status; out = e.stdout; }
+  eq(code, 1, 'exit code of a list');
+  assert(out.startsWith('#8 ') && !out.includes('#7 '), 'a list names each failing issue by its number: ' + out);
 });
 test('T1h check.cjs refuses a bad work item with exit 1', () => {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'wi-'));

@@ -35,7 +35,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(r.flags(), "api/trivial · api/-")
 
     def test_a_refused_body_goes_back_with_its_problems(self):
-        bad = EXAMPLE.replace("| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID (new 6.5 sentence: every error of notes and the log carries an ID) |\n", "")
+        bad = EXAMPLE.replace("| O2 | Which checks show it is done? | yes | | the ER1.0 check finds no error without an ID (Q5) |\n", "")
         answers = iter([answer(bad), answer(EXAMPLE, "yes")])
         seen = []
         ask = lambda system, messages: (seen.append(list(messages)) or next(answers), 0.2)

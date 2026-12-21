@@ -201,8 +201,8 @@ package templates
 	trivial!: string & !=""
 	// What the "Why not you" of an open point names, per need (20 Dec). The check applies each.
 	why_not!: {[#Need]: string & !=""}
-	// The table of version 1 (| ID | Point | Criticality | Disposition |), accepted on a card without
-	// `template_version` in its front matter until PS2.12 removes it before iteration 3.
+	// The table of version 1 (| ID | Point | Criticality | Disposition |), accepted on a card whose front matter
+	// declares `template_version: 1` until PS2.12 removes it before iteration 3. A missing version is the latest (TR1).
 	legacy?: {
 		criticality!: [...#Criticality] & [_, ...]
 		until!: string
@@ -257,7 +257,7 @@ workItem: #WorkItemTemplate & {
 			shape: "checklist"
 			questions: [
 				{id: "O1", question: "Is it one thing?", evidence: "one sentence of about 10 words, with no \"and\""},
-				{id: "O2", question: "Which checks show it is done?", evidence: "test phrases, each with the unit of its 6.5 verification sentence (such as F56.c), or \"new 6.5 sentence:\" and the sentence the design writes"},
+				{id: "O2", question: "Which checks show it is done?", evidence: "test phrases, each with the unit of a 6.5 verification sentence of a facet in `serves` (such as F56.c)"},
 				{id: "O3", question: "Do the run flags follow the criteria?", evidence: "the criterion behind each flag"},
 			]
 		},
