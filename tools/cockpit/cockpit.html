@@ -541,6 +541,7 @@ details.item > summary > .msg:empty { display: none; }
 .sbar > span.r, .dot.r { background: var(--bad); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); align-self: center; }
 .ticket .lines { border: 1px solid var(--line); border-radius: 6px; margin: 4px 0 8px; }
+.ticket details.grey-lines > summary { color: var(--muted); font-size: 14px; cursor: pointer; margin: 0 0 6px; }
 .ticket details.ln + details.ln { border-top: 1px solid var(--line); }
 .ticket details.ln > summary { position: relative; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 4px 8px; cursor: default; }
 .ticket details.ln > summary::-webkit-details-marker { display: none; }
@@ -825,7 +826,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <p>The keyboard: Tab goes to each button; Enter or Space presses it. The first button of a row opens and
        folds it. A button on a folded row reads the issue first, so you can answer without opening the row.</p>
     <p><b>A work item</b> (its body says <code>template: work-item</code>) opens on its <b>Bottom line</b>: a status
-       bar with the share of green, yellow and red lines, the lines that need your answer, most critical first, and
+       bar with the share of green, yellow and red lines, the yellow and red lines that need your answer, most
+       critical first (the grey ones, such as deviations, are behind their count: tap it to see them), and
        each chapter's bottom line with a link to the chapter. The chapters Overview, Design, Implementation and Field
        report are folded below. Each line has Bless, Send back and Comment; click a pressed answer again to take it
        back. A red line you have not blessed, or a line you sent back, greys out the Bless of the item; point at it to
@@ -1376,7 +1378,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps', swipe: 'se-cockpit.swipe' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.22';
+  const PAGE_VERSION = '1.23';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -2484,11 +2486,21 @@ var SEChecks = (function () {
     for (const c of ['g', 'y', 'r']) { const x = el('span', { class: c }); x.style.width = s[c] + '%'; bar.append(x); }
     top.append(el('p', { class: 'meta', text: (tab === 'output' ? 'Implementation' : 'Design') + ': ' + s.g + '% green, ' + s.y + '% yellow, ' + s.r + '% red' }), bar);
     const last = SEChecks.lineAnswers(comments);
-    if (b.lines.length) {
+    // The list shows the yellow and red lines only; the others (grey deviations) wait behind their count, one tap
+    // away (CP1.15). What a bless names and what it waits for stay as they are.
+    const shown = b.lines.filter((l) => l.colour === 'y' || l.colour === 'r');
+    const rest = b.lines.filter((l) => !shown.includes(l));
+    if (shown.length) {
       const box = el('div', { class: 'lines' });
-      for (const l of b.lines) box.append(lineRow(k, d, l, last[l.id]));
+      for (const l of shown) box.append(lineRow(k, d, l, last[l.id]));
       top.append(box);
     } else top.append(el('p', { class: 'meta', text: 'No line needs an answer.' }));
+    if (rest.length) {
+      const words = [...new Set(rest.map((l) => COLOUR_WORD[l.colour]))].sort().reverse().join(' and ');
+      const box = el('div', { class: 'lines' });
+      for (const l of rest) box.append(lineRow(k, d, l, last[l.id]));
+      top.append(el('details', { class: 'grey-lines' }, el('summary', { text: rest.length + ' ' + words + ' line' + (rest.length === 1 ? '' : 's') }), box));
+    }
     const ul = el('ul', { class: 'bls' });
     for (const x of b.bottoms) {
       const a = el('a', { href: '#' + slug(x.chapter), text: x.chapter });
