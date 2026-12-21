@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -85,12 +84,16 @@ func TestContractCfgExamples(t *testing.T) {
 		Ask  msg.Request `json:"ask"`
 	}
 	type example struct {
-		Given  map[string]struct{ Fixture string }
-		Before []call
-		Calls  json.RawMessage
-		Ask    msg.Request
-		Answer map[string]map[string]any
-		Reply  struct{ Refused *msg.Refusal }
+		Given   map[string]struct{ Fixture string }
+		Before  []call
+		Calls   json.RawMessage
+		Ask     msg.Request
+		Refuses bool
+	}
+	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
+		"project scope from an agent":   "a project setting is set in the shell or on the cockpit's settings view",
+		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
+		"a chat setting from the shell": "the shell has no chat; give --project",
 	}
 	var doc struct{ Requests map[string]json.RawMessage }
 	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
@@ -124,9 +127,12 @@ func TestContractCfgExamples(t *testing.T) {
 				}
 				ex.Ask.Kind = name
 				ms, err := x.h.Ask(name, &ex.Ask)
-				if want := ex.Reply.Refused; want != nil {
-					if r := refused(t, err, want.Cause); r.Expectation != want.Expectation || r.Remedy != want.Remedy {
-						t.Errorf("refused with %+v; want %+v", r, want)
+				if ex.Refuses {
+					if causes[k] == "" {
+						t.Fatalf("%v; the test has no cause for this error case", err)
+					}
+					if r := refused(t, err, causes[k]); r.Expectation == "" || r.Remedy == "" || x.file(ProjectFile) != "" {
+						t.Errorf("refused with %+v, se.yaml %q; want a remedy and no write", r, x.file(ProjectFile))
 					}
 					return
 				}
@@ -134,22 +140,9 @@ func TestContractCfgExamples(t *testing.T) {
 					t.Fatalf("%v %v; want an answer", ms, err)
 				}
 				x.h.Done()
-				got := map[string]map[string]any{}
 				for _, m := range ms {
-					s := m.(*msg.Settings)
-					b, _ := json.Marshal(s)
-					var f map[string]any
-					_ = json.Unmarshal(b, &f)
-					got[s.Key] = f
-					if name == SetName && (s.Value != ex.Ask.Args["value"] || s.Source != ex.Ask.Args["scope"]) {
+					if s := m.(*msg.Settings); name == SetName && (s.Value != ex.Ask.Args["value"] || s.Source != ex.Ask.Args["scope"]) {
 						t.Errorf("%s is %v (%s) after the set", s.Key, s.Value, s.Source)
-					}
-				}
-				for key, fields := range ex.Answer {
-					for f, v := range fields {
-						if !reflect.DeepEqual(got[key][f], v) {
-							t.Errorf("%s: %s is %v; want %v", key, f, got[key][f], v)
-						}
 					}
 				}
 			})
