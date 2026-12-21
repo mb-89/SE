@@ -6,9 +6,17 @@
       "mcp__claude-code-remote__list_events",
       "mcp__claude-code-remote__create_session",
       "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__send_later",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "mcp__claude-code-remote__unsubscribe_pr_activity",
       "Bash(curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/)",
-      "Bash(node /tmp/flow.html:*)",
-      "Bash(NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node /tmp/flow.html:*)"
+      "Bash(node:*)",
+      "Bash(NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node:*)",
+      "Bash(npm:*)",
+      "Bash(git:*)",
+      "Bash(gh api:*)",
+      "Bash(sh RUNME.cmd:*)"
     ]
   }
 }
