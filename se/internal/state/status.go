@@ -61,8 +61,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if g == nil {
 		return st, nil
 	}
-	log, _ := x.VCS.Log("HEAD")
-	st.Local = unpushed(x.VCS, log)
+	st.Local = unpushed(x.VCS)
 	st.Found = []api.Finding{unknownFinding(ws.Strange)}
 	return st, nil
 }
@@ -93,13 +92,14 @@ func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
-func unpushed(g sio.VersionControl, log []sio.Commit) string {
+func unpushed(g sio.VersionControl) string {
 	branch, err := g.Branch()
 	_, remote, _ := g.DefaultBranch()
-	if err != nil || remote == "" || len(log) == 0 {
+	near, nerr := g.Head("HEAD")
+	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Log(remote + "/" + branch); err == nil && far[0].ID == log[0].ID {
+	if far, err := g.Head(remote + "/" + branch); err == nil && far.ID == near.ID {
 		return ""
 	}
 	return fmt.Sprintf("not pushed: the last checkpoints of %s are not on %s", branch, remote)

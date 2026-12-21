@@ -72,12 +72,6 @@ func stepDefaults() map[string]string {
 // releaseBranch is the key of E8's release branch (C04, C32); the guard reads it to find a hand push of it.
 const releaseBranch = "release.branch"
 
-// readOnly are the programs that write nothing (but through a redirect, and the options that writes reads).
-func readOnly(w string) bool {
-	return oneOf("ls cat grep rg head tail wc echo printf pwd true false test [ diff sort uniq cut tr stat file "+
-		"which date jq sleep basename dirname cd", w)
-}
-
 // reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
 // command after them.
 func reserved(w string) bool {
@@ -99,18 +93,17 @@ const maxDepth = 8
 
 // reading is what the guard reads in one shell line.
 type reading struct {
-	refuse    *refusal
-	targets   []string    // the files the line writes: absolute, or relative to the call's folder
-	folders   []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
-	links     [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
-	paths     []entry     // the files list: the paths it refuses or warns of
-	commands  []entry     // the other lists and the project's tools: the commands
-	hits      []hit       // the entries the line matched that do not refuse by themselves
-	chats     []int       // where each se of the line ends (in runes): the door puts the chat ID after it
-	branch    string      // the branch the line switched to (moved), for the git commands after it
-	moved     bool
-	commits   bool     // the line runs git commit in this repository: it may add a handover (HND1)
-	unguarded []string // "python, the guard cannot see what it writes"
+	refuse   *refusal
+	targets  []string    // the files the line writes: absolute, or relative to the call's folder
+	folders  []string    // the folders git works in (-C, --work-tree, --git-dir), as targets are given: a write when outside the repository
+	links    [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
+	paths    []entry     // the files list: the paths it refuses or warns of
+	commands []entry     // the other lists and the project's tools: the commands
+	hits     []hit       // the entries the line matched that do not refuse by themselves
+	chats    []int       // where each se of the line ends (in runes): the door puts the chat ID after it
+	branch   string      // the branch the line switched to (moved), for the git commands after it
+	moved    bool
+	commits  bool // the line runs git commit in this repository: it may add a handover (HND1)
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -124,19 +117,18 @@ func writeTools() map[string]string {
 // Guard answers a tool call before it runs (C29): it applies the shell block lists of the installed I/O modules
 // (C36 to C39) and logs each refusal and warning with its module and entry (C06, C29 use 8). It reads shell lines (Bash) and the tools that write a file: a write must be in the repository,
 // the temp folder or the harness's own folders (Q16, CR-7 G3), and not in the settings area (C04). A shell target
-// is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. A command it
-// cannot read is unguarded: allowed and logged. Any other tool is unguarded: allowed and logged (CR-7 G2). In a
-// foreign project, and with no repository, the guard does not fire: it allows every call and writes nothing (C13;
-// UC6, Q3).
+// is taken in its real folder: `~`, `$HOME`, cd, `env -C`, `sudo -D` and `git -C` lead it there. It allows a command
+// it cannot read, and any other tool, with no line in the log. In a foreign project, and with no repository, the guard
+// does not fire: it allows every call and writes nothing (C13; UC6, Q3).
 func Guard(x sio.IO, ev sio.Event) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return cli.Result("")
-	}
 	var in map[string]any
-	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read: the tool is unguarded
+	_ = json.Unmarshal([]byte(ev.Args), &in) // an input the guard cannot read names no command and no file
 	text := func(k string) string { s, _ := in[k].(string); return s }
 	command, file := text("command"), text(writeTools()[ev.Name])
-	op := strings.TrimSuffix(ev.Name+": "+command+cmp.Or(file, text("file_path")), ": ")
+	if ev.Name != "Bash" && file == "" || state.Mode(x) != "SE" {
+		return cli.Result("")
+	}
+	op := strings.TrimSuffix(ev.Name+": "+command+file, ": ")
 	var settings state.Layers
 	paths, commands, broken := lists(x)
 	refuse := func(r refusal) cli.Answer {
@@ -165,14 +157,9 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 		return refuse(*r), true
 	}
-	rd := reading{rel: rel, paths: paths}
-	switch {
-	case writeTools()[ev.Name] != "" && file != "":
-		rd.targets = []string{file}
-	case ev.Name == "Bash" && in != nil:
+	rd := reading{rel: rel, paths: paths, targets: []string{file}}
+	if ev.Name == "Bash" {
 		rd = readIn(command, x.Env, rel, paths, append(commands, tools(x)...))
-	default:
-		rd.unguarded = []string{ev.Name}
 	}
 	if rd.refuse != nil {
 		return refuse(*rd.refuse)
@@ -236,7 +223,7 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		return refuse(refusal{"harness", "no rewrite", "this harness cannot give the chat ID to a shell call",
 			"run SE's commands through the tools of se mcp"})
 	}
-	a = settings.Tell(a.Report(broken...).Report(unguardedLog(x, op, rd.unguarded)...))
+	a = settings.Tell(a.Report(broken...))
 	a.Input = rewrite
 	return a
 }
@@ -282,18 +269,8 @@ func onBranch(g sio.VersionControl, hits []hit, rel string) []hit {
 
 // hasBranch says whether the branch b is there.
 func hasBranch(g sio.VersionControl, b string) bool {
-	_, err := g.Log("refs/heads/" + b)
+	_, err := g.Head("refs/heads/" + b)
 	return err == nil
-}
-
-// unguardedLog logs each part of the call op that the guard could not read (C29) and gives the findings of the log.
-func unguardedLog(x sio.IO, op string, unguarded []string) []api.Finding {
-	var out []api.Finding
-	for _, u := range unguarded {
-		found, _ := learn.Log(x, "hook", op, "allowed", "unguarded: "+u)
-		out = append(out, found...)
-	}
-	return out
 }
 
 // write checks a write of the file t, absolute or relative to the call's folder: in the repository, against the
@@ -344,8 +321,8 @@ func guardLevel(x sio.IO, name, chat string) string {
 }
 
 // readIn reads a shell line against the files list paths and the command entries, each simple command with the
-// variables set before it in the line and the known environment; rel places a path in the repository. A command the
-// guard cannot read is unguarded.
+// variables set before it in the line and the known environment; rel places a path in the repository. It passes over a
+// command it cannot read.
 func readIn(line string, env map[string]string, rel func(string) (string, bool), paths, commands []entry) reading {
 	rd := reading{rel: rel, paths: paths, commands: commands}
 	vars := maps.Clone(env)
@@ -362,7 +339,6 @@ func readIn(line string, env map[string]string, rel func(string) (string, bool),
 func (rd *reading) line(line string, vars map[string]string, dir string, depth int) bool {
 	cmds, err := split(line)
 	if err != nil {
-		rd.unguarded = append(rd.unguarded, err.Error())
 		return true
 	}
 	lookup := func(n string) (string, bool) {
@@ -402,7 +378,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		for _, w := range words {
 			v, ok := expand(w, lookup)
 			if !ok {
-				rd.unguarded = append(rd.unguarded, "an unknown variable or substitution in "+w)
 				args, lost = nil, words[0] == "cd"
 				break
 			}
@@ -410,24 +385,17 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		}
 		var targets []string
 		for _, t := range c.redirects {
-			v, ok := expand(t, lookup)
-			switch {
-			case !ok:
-				rd.unguarded = append(rd.unguarded, "a write to "+t+", the guard cannot read the target")
-			case !quiet(v):
+			if v, ok := expand(t, lookup); ok && !quiet(v) {
 				targets = append(targets, v)
 			}
 		}
 		for len(args) > 0 && reserved(args[0]) {
 			args = args[1:]
 		}
-		args, chdirs, outs, xargs := strip(args, vars)
+		args, chdirs, outs := strip(args, vars)
 		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
 		for _, d := range chdirs {
 			at = cd(at, []string{d}, "")
-		}
-		if xargs && len(args) > 0 && !readOnly(path.Base(args[0])) {
-			rd.unguarded = append(rd.unguarded, "xargs "+path.Base(args[0])+", the guard cannot see the arguments xargs adds")
 		}
 		var written, astray []string // the files the command writes; those after a cd the guard cannot follow
 		add := func(base string, ts []string) {
@@ -436,7 +404,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 				case path.IsAbs(t):
 					t = path.Clean(t)
 				case base == unknownDir:
-					rd.unguarded = append(rd.unguarded, "a write to "+t+" after a cd the guard cannot follow")
 					astray = append(astray, t)
 					continue
 				default:
@@ -462,10 +429,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		gitAt, moved := gitFolder(at, args)
 		if len(args) > 0 && path.Base(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
-			switch {
-			case moved && gitAt == unknownDir:
-				rd.unguarded = append(rd.unguarded, "git -C, the guard cannot follow the folder")
-			case moved && writesIn:
+			if moved && gitAt != unknownDir && writesIn {
 				rd.folders = append(rd.folders, gitAt)
 			}
 			for _, p := range gitPlaces(args, vars) {
@@ -473,11 +437,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 					rd.folders = append(rd.folders, join(gitAt, p))
 				}
 			}
-			ts, why := gitTargets(args, vars)
-			add(gitAt, ts)
-			if why != "" {
-				rd.unguarded = append(rd.unguarded, why)
-			}
+			add(gitAt, gitTargets(args, vars))
 			if _, in := rd.rel(gitAt); in { // a git command in this repository
 				rd.git(args, vars)
 			}
@@ -493,16 +453,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 		if r := rd.settings(written, astray, trees); r != nil {
 			rd.refuse = r
 			return false
-		}
-		for _, f := range ef.fills {
-			if at == unknownDir && !path.IsAbs(f) {
-				continue // a write the guard cannot place: unguarded already
-			}
-			if p, ok := rd.rel(join(at, f)); ok && slices.ContainsFunc(rd.paths, func(e entry) bool {
-				return reaches(p, inside(e))
-			}) && named(rd.paths, p) == nil {
-				rd.unguarded = append(rd.unguarded, path.Base(args[0])+" into "+p+", the guard cannot see which files it writes")
-			}
 		}
 		if k := len(c.words) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
 			if v, ok := expand(c.words[k], lookup); ok && v == args[0] {
@@ -528,9 +478,7 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			continue
 		}
 		if inner, ok := wrapped(args); ok {
-			if depth == maxDepth {
-				rd.unguarded = append(rd.unguarded, args[0]+", nested too deep for the guard")
-			} else if !rd.line(inner, maps.Clone(vars), at, depth+1) {
+			if depth < maxDepth && !rd.line(inner, maps.Clone(vars), at, depth+1) {
 				return false
 			}
 			continue
@@ -546,9 +494,6 @@ func (rd *reading) line(line string, vars map[string]string, dir string, depth i
 			default:
 				rd.hits = append(rd.hits, hit{entry: e, words: args})
 			}
-		}
-		if u := unguarded(args, ef); u != "" {
-			rd.unguarded = append(rd.unguarded, u)
 		}
 	}
 	return true
@@ -622,16 +567,14 @@ func wrapped(args []string) (string, bool) {
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
 // assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
 // its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
-// command to, in their order; outs are the files `time -o` (--output) writes; xargs says xargs runs the command,
-// with more arguments.
-func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, xargs bool) {
+// command to, in their order; outs are the files `time -o` (--output) writes.
+func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
 	for len(args) > 0 {
 		prog := path.Base(args[0])
 		g := grammars()[prog]
 		if !g.prefix {
 			break
 		}
-		xargs = xargs || prog == "xargs"
 		args = args[1:]
 		duration := prog == "timeout"
 	options:
@@ -668,7 +611,7 @@ func strip(args []string, vars map[string]string) (rest, chdirs, outs []string, 
 			args = args[1:]
 		}
 	}
-	return args, chdirs, outs, xargs
+	return args, chdirs, outs
 }
 
 // unknownDir is the folder of a line after a cd the guard cannot follow (cd -, cd with no HOME known).
@@ -776,22 +719,4 @@ func (rd *reading) settings(written, astray []string, trees []tree) *refusal {
 		}
 	}
 	return nil
-}
-
-// unguarded says why the guard cannot read the simple command args, with what it does ef, or "" when it can.
-func unguarded(args []string, ef effect) string {
-	prog := path.Base(args[0])
-	_, known := grammars()[prog]
-	switch {
-	case ef.unread != "":
-		return ef.unread
-	case readOnly(prog) || known || prog == "find" || prog == "se": // se checks its own writes
-		return ""
-	case prog == "git":
-		if sub, _, _ := gitSub(args[1:]); !gitKnown(sub) {
-			return "git " + sub + ", the guard does not know this git command"
-		}
-		return ""
-	}
-	return prog + ", the guard cannot see what it writes"
 }

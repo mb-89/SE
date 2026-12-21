@@ -367,18 +367,18 @@ func (o Outcome) FailedIDs() []string {
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
 func treeOf(x sio.IO, changed []string) (string, error) {
-	log, err := x.VCS.Log("HEAD")
+	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return "", err
 	}
 	if len(changed) == 0 {
-		return log[0].ID, nil
+		return head.ID, nil
 	}
 	sum, err := filesHash(x.Files, changed)
 	if err != nil {
 		return "", err
 	}
-	return log[0].ID + "-" + sum[:12], nil
+	return head.ID + "-" + sum[:12], nil
 }
 
 // filesHash is the hash of the files, each by its path and bytes; a file that is gone counts as empty.

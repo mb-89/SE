@@ -197,7 +197,7 @@ func TestAgentIsToldOnce(t *testing.T) {
 // refused checks that the answer refuses the tool call with cause, expectation and remedy.
 func refused(t *testing.T, what string, a sio.Answer, ok bool) {
 	t.Helper()
-	if !ok || !a.Refuse || a.Block || !strings.Contains(a.Reason, "/se:") || !strings.Contains(a.Reason, "expected:") ||
+	if !ok || !a.Refuse || a.Block || !strings.Contains(a.Reason, "the line /se") || !strings.Contains(a.Reason, "expected:") ||
 		a.Remedy == "" {
 		t.Errorf("%s: want a refusal with cause, expectation and remedy, got %v %+v", what, ok, a)
 	}
@@ -210,6 +210,8 @@ func TestScheduledLineRefused(t *testing.T) {
 	if code, _, errs := (harness.Real{}).Answer(a); code != 2 || !strings.Contains(errs, "remedy:") {
 		t.Errorf("t11: the harness gives %d %q, want exit 2 with the remedy", code, errs)
 	}
+	a, ok = Sender(pre(t, "CronCreate", map[string]any{"prompt": "/se-config set rule.doc-003.on false"}))
+	refused(t, "/se-config", a, ok)
 	if a, ok := Sender(pre(t, "CronCreate", map[string]any{"cron": "0 9 * * *", "prompt": "run the tests"})); ok {
 		t.Errorf("a CronCreate with no /se: line: %+v", a)
 	}

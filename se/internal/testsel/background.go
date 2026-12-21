@@ -314,9 +314,9 @@ func (b *Background) wait() { b.runs.Wait() }
 
 // head gives the head commit, or "" with none.
 func (b *Background) head() string {
-	log, err := b.x.VCS.Log("HEAD")
-	if err != nil || len(log) == 0 {
+	c, err := b.x.VCS.Head("HEAD")
+	if err != nil {
 		return ""
 	}
-	return log[0].ID
+	return c.ID
 }

@@ -21,14 +21,14 @@
         event: UserPromptSubmit
       - command: '{install}/bin/se hook PostToolUse'
         event: PostToolUse
+        matcher: Write|Edit|MultiEdit
       - command: '{install}/bin/se hook PreCompact'
         event: PreCompact
       - door: true
         event: PreCompact
-      - command: '{install}/bin/se hook Stop'
-        event: Stop
       - command: '{install}/bin/se hook SessionEnd'
         event: SessionEnd
+        matcher: clear
       - door: true
         event: SessionEnd
     io:
@@ -190,7 +190,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ff485e74e4cd
+  hash: 09ea477a45a5
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1694,6 +1694,7 @@
     hooks:
       - command: '{install}/bin/se-hook --se hook PreToolUse'
         event: PreToolUse
+        matcher: Bash|Write|Edit|MultiEdit|NotebookEdit
       - door: true
         event: PreToolUse
     io:
@@ -1870,7 +1871,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 4f8d2f900b5c
+  hash: 40073a25cd90
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
