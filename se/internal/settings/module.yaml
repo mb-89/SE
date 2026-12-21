@@ -53,14 +53,11 @@ commands:
       - key: guard.*
 parameters:
   - key: project.name
-    type: text
     core: true
-    default: ""
+    schema: 'string | *""'
     help: the project's name, as the status bar and se status show it; empty shows no name
   - key: component.release-notes
-    type: text
-    default: "on"
-    values: ["on", "off"]
+    schema: '*"on" | "off"'
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 help:
   - topic: source

@@ -35,13 +35,10 @@ commands:
       shell: prints the list
 parameters:
   - key: sample.cap
-    type: int
-    default: 3
+    schema: int | *3
     help: the most samples that run at once
   - key: sample.mode
-    type: text
-    default: warn
-    values: [off, warn, error]
+    schema: '"off" | *"warn" | "error"'
     help: what a failed sample does
 sentinel:
   - name: sample.no-delete
