@@ -19,7 +19,7 @@ The menu at the top right holds the help, the settings, "Read everything again" 
 
 ## Worker limit
 
-The worker limit is the repository variable `SE_MAX_WORKERS`, one per repository; not set means 4. The person sets
+The worker limit is the repository variable `SE_MAX_WORKERS`, one per repository; not set means 4, and so does a value that is not a whole number of at least 1 (the page then names the value; a save replaces it). The person sets
 it in the cockpit's settings. The token needs the repository permission "Variables: read and write" for that.
 Agents read it with `gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value` and start a build
 only while fewer items than that are in `se:build`.

@@ -2005,6 +2005,31 @@ test('T79 no worker limit in browser storage (CP1.10)', async (b, fake) => {
   assert(!/se-cockpit\.workers|maxWorkers|DEFAULT_WORKERS/.test(fs.readFileSync(PAGE, 'utf8')), 'the old code is gone');
 });
 
+test('T80 a value that is no whole number of at least 1 counts as 4, as the agent block says (CP1.10)', async (b, fake) => {
+  fake.add({ number: 1, title: 'AA1 One' });
+  fake.variablesOf('acme/proj').set(LIMIT, 'abc');
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openSettings(page);
+  eq(await page.inputValue(limitField('acme/proj')), '4', 'abc shows as 4');
+  assert((await page.textContent('#s-limits')).includes('"abc"'), 'the page names the bad value');
+  // The agent block gives the same meaning to such a value.
+  const agents = await page.textContent('#for-agents');
+  assert(/not set means 4, and so does a value that is not a whole number of at least 1/.test(agents), 'the agent block names bad values');
+  // Saving the 4 that shows replaces the bad text; the variable exists, so it is a PATCH.
+  await page.click('#s-save');
+  await until(async () => fake.variablesOf('acme/proj').get(LIMIT) === '4', 5000, 'the bad value is replaced');
+  eq(limitWrites(fake).map((r) => r.method).join(), 'PATCH', 'an existing variable is a PATCH, not a POST');
+  // "0" and "2.5" are no limit either.
+  for (const raw of ['0', '2.5']) {
+    fake.variablesOf('acme/proj').set(LIMIT, raw);
+    const { page: p2 } = await open(b, fake, { poll: 60000 });
+    await ready(p2);
+    await openSettings(p2);
+    eq(await p2.inputValue(limitField('acme/proj')), '4', raw + ' shows as 4');
+  }
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();

@@ -95,7 +95,7 @@ with mechanical numbers from the labels.
 
 The person sets the worker limit in the cockpit, one per repository. It is the repository variable
 `SE_MAX_WORKERS`. Read the limit with `gh api repos/{owner}/{repo}/actions/variables/SE_MAX_WORKERS --jq .value`;
-not set means 4. Start a build only while fewer items than that are in `se:build`. Take the buffer items in plan
+not set means 4, and so does a value that is not a whole number of at least 1 (such as `abc` or `0`). Start a build only while fewer items than that are in `se:build`. Take the buffer items in plan
 order: the cockpit marks the first blessed one "next".
 
 ## Blocked
@@ -1272,7 +1272,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.16';
+  const PAGE_VERSION = '1.17';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -2599,7 +2599,11 @@ var SEChecks = (function () {
     const old = limits.get(repo);
     try {
       const r = await gh(limitPath(repo) + '/' + LIMIT_VAR, { etag: old && old.etag });
-      if (r.status !== 304) limits.set(repo, { etag: r.etag, value: Math.max(1, Math.floor(Number(r.data.value))) || null });
+      if (r.status !== 304) {
+        // Only a whole number of at least 1 counts; any other text means 4, as the agent block tells agents (CP1.10).
+        const raw = String(r.data.value == null ? '' : r.data.value).trim();
+        limits.set(repo, { etag: r.etag, exists: true, value: /^[1-9]\d*$/.test(raw) ? Number(raw) : null, bad: /^[1-9]\d*$/.test(raw) ? null : String(r.data.value) });
+      }
     } catch (e) {
       if (e.status === 404) { limits.set(repo, { etag: null, value: null }); return; }
       if (!repoError(e)) throw e;
@@ -2610,12 +2614,12 @@ var SEChecks = (function () {
   async function writeLimit(repo, n) {
     const l = limits.get(repo);
     try {
-      if (l && l.value != null) await gh(limitPath(repo) + '/' + LIMIT_VAR, { method: 'PATCH', body: { name: LIMIT_VAR, value: String(n) } });
+      if (l && l.exists) await gh(limitPath(repo) + '/' + LIMIT_VAR, { method: 'PATCH', body: { name: LIMIT_VAR, value: String(n) } });
       else await gh(limitPath(repo), { method: 'POST', body: { name: LIMIT_VAR, value: String(n) } });
     } catch (e) {
       return repo + ': not saved (' + (e.status > 0 ? e.status + ' ' : '') + e.message + ')' + (e.status === 403 || e.status === 404 ? '; ' + LIMIT_REMEDY : '') + '.';
     }
-    limits.set(repo, { etag: null, value: n });
+    limits.set(repo, { etag: null, exists: true, value: n });
     return null;
   }
   function drawLimits() {
@@ -2627,15 +2631,16 @@ var SEChecks = (function () {
       const id = 's-limit-' + repo.replace(/[^\w-]/g, '_');
       const inp = el('input', { id, type: 'number', min: '1', step: '1', 'data-limit-repo': repo });
       inp.value = String(limitOf(repo));
-      box.append(el('div', { class: 'limit' }, el('label', { for: id, text: repo }), inp, l.error ? el('span', { class: 'meta', text: l.error }) : null));
+      box.append(el('div', { class: 'limit' }, el('label', { for: id, text: repo }), inp, l.error ? el('span', { class: 'meta', text: l.error }) : null, l.bad != null ? el('span', { class: 'meta', text: 'The variable holds "' + l.bad + '"; it counts as ' + DEFAULT_LIMIT + '.' }) : null));
     }
   }
   async function saveLimits() {
     const errs = [];
     for (const inp of $('#s-limits').querySelectorAll('input[data-limit-repo]')) {
       const repo = inp.dataset.limitRepo;
-      const n = Math.max(1, Math.floor(Number(inp.value)) || DEFAULT_LIMIT);
-      if (n === limitOf(repo)) { inp.value = String(n); continue; }
+      const n = /^[1-9]\d*$/.test(inp.value.trim()) ? Number(inp.value) : DEFAULT_LIMIT;
+      const l = limits.get(repo);
+      if (n === limitOf(repo) && !(l && l.bad != null)) { inp.value = String(n); continue; }
       const err = await writeLimit(repo, n);
       if (err) errs.push(err);
       inp.value = String(limitOf(repo));
