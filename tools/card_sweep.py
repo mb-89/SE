@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 """The sweep (RUN3, mb-89/SE#2818): moves every open card into the work item template (PS2.10), once.
 
-A card in the old form (no chapter `## Overview`) is rewritten into the template by one call to the
-Claude API: what the card holds moves into the matching chapter, a blessed text word for word. The
-cockpit's own writer check (`tools/cockpit/check.cjs`) judges every new body; a body it refuses is
-sent back to the model with the problems, at most twice, and is never written.
+A card in the old form (no chapter `## Overview`) is rewritten into the template by one request: what the
+card holds moves into the matching chapter, a blessed text word for word. The sweep runs on the batch
+engine (BAT1, `tools/card_batch.py`): one request per card, all sent at once. The cockpit's own writer
+check (`tools/cockpit/check.cjs`) judges every new body; a body it refuses goes again in a smaller round
+with the problems, at most `SE_BATCH_ROUNDS` rounds in all, and is never written.
 
     card_sweep.py --repo OWNER/NAME --tree DIR --out DIR [--issue N ...] [--limit K] [--jobs J] [--again] [--write]
+                  [--door batch|standard|list] [--resume]
+
+`--door`: `batch` (the Message Batches API, half the price; the default with an API sign-in), `standard`
+(one streamed request per card, the full price) or `list` (the default without a sign-in: the requests
+land in `--out/list/list-r<round>/requests.jsonl` for a session, which writes `answers.jsonl` beside it).
+On the batch door an urgent card (`urgent: true`, or many open cards behind it) goes on the standard API.
+A batch can outlive the job: the state is `--out/batch.json`, and `--resume` reads it, the batch's results
+and the cards again, and goes on with the next round. A card whose body changed while it waited is skipped.
 
 With `--again` it sweeps the cards that wait for the person (`se:wait-input`, `se:wait-output`) and are in
 the template already, into template version 2 (20 Dec): open points only where the card cannot act itself,
@@ -30,11 +39,11 @@ import re
 import subprocess
 import sys
 import tempfile
-import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import card_batch as engine  # noqa: E402
 from card_runner import PACKAGE, WITH_PERSON, check_lines, gh_api, in_template, trusted  # noqa: E402
 
 MODEL = os.environ.get("SE_SWEEP_MODEL") or "claude-opus-5-5"
@@ -44,10 +53,8 @@ RUNNER = "se:runner"
 BLESSED = "se:input-blessed"
 STATES = ("se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output",
           "se:sent-back", "se:output-blessed")
-TRIES = 3
 BODY_LIMIT = 65536
-# Dollars per million tokens of the default model: input, output, cache write, cache read.
-PRICE = {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_read": 0.2}
+DOORS = ("batch", "standard", "list")
 TODAY = datetime.date.today().isoformat()
 WAITING = ("se:wait-input", "se:wait-output")
 VERIFICATION = "ch6/i2/verification.md"
@@ -255,31 +262,27 @@ def check(tree: Path, issue: dict, body: str, comments: list[dict], again: bool 
 
 
 # ---------- the model ----------
-def cost_of(usage) -> float:
-    get = (lambda k: getattr(usage, k, 0) or 0)
-    return (get("input_tokens") * PRICE["input"] + get("output_tokens") * PRICE["output"]
-            + get("cache_creation_input_tokens") * PRICE["cache_write"]
-            + get("cache_read_input_tokens") * PRICE["cache_read"]) / 1e6
+#: The cost of one usage at the full price; the batch engine owns the price table.
+cost_of = engine.cost_of
 
 
-def claude_ask(client):
-    """One turn with the API: the system text (cached), the conversation so far; the answer's text
-    and its cost."""
-    def ask(system: str, messages: list[dict]) -> tuple[str, float]:
-        params = dict(model=MODEL, max_tokens=32000, output_config={"effort": EFFORT},
-                      system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                      messages=messages, betas=["server-side-fallback-2026-07-01"])
-        try:
-            stream = client.beta.messages.stream(fallbacks="default", **params)
-        except TypeError:  # an SDK that does not know the parameter yet
-            stream = client.beta.messages.stream(extra_body={"fallbacks": "default"}, **params)
-        with stream as s:
-            message = s.get_final_message()
-        if message.stop_reason == "refusal":
-            raise RuntimeError("the model declined the card")
-        text = "".join(b.text for b in message.content if getattr(b, "type", "") == "text")
-        return text, cost_of(message.usage)
-    return ask
+def make_doors(door: str, out: Path, config: dict, jobs: int = 6) -> dict:
+    """The engine's doors for `--door`: the batch door (or the standard or list door in its place) and the
+    standard door for urgent cards. Without a sign-in the list door takes both."""
+    if door == "list":
+        listed = engine.ListDoor(out / "list")
+        return {"batch": listed, "standard": listed}
+    import anthropic
+    client = anthropic.Anthropic()
+    standard = engine.StandardDoor(client, MODEL, EFFORT, jobs=jobs)
+    main = standard if door == "standard" else engine.BatchDoor(
+        client, MODEL, EFFORT, poll_s=config["SE_BATCH_POLL_S"], wait_min=config["SE_BATCH_WAIT_MIN"])
+    return {"batch": main, "standard": standard}
+
+
+def signed_in() -> bool:
+    """Whether the job has a sign-in to the Claude API: a key or GitHub's identity token."""
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_FEDERATION_RULE_ID"))
 
 
 # ---------- one card ----------
@@ -297,6 +300,7 @@ class Result:
     written: bool = False
     error: str = ""
     left: list[str] = field(default_factory=list)
+    urgent: bool = False
 
     def flags(self) -> str:
         if not self.body:
@@ -310,27 +314,58 @@ class Result:
                 f"{mark(get('implementation_api'))}/{trivial(get('implementation_trivial'))}")
 
 
-def sweep_one(issue: dict, comments: list[dict], system: str, ask, tree: Path, again: bool = False) -> Result:
-    result = Result(issue["number"], issue.get("title", ""), state_of(issue))
-    messages = [{"role": "user", "content": card_text(issue, comments, tree if again else None)}]
-    for attempt in range(1, TRIES + 1):
-        result.tries = attempt
-        text, cost = ask(system, messages)
-        result.cost += cost
+def request_for(issue: dict, comments: list[dict], system: str, tree: Path, again: bool, urgent: bool) -> engine.Request:
+    """The card's one request. Its id holds the hash of the body, so a card that changes while its batch
+    waits is not written."""
+    return engine.Request(engine.item_id(f"c{issue['number']}", issue.get("body") or ""), system,
+                          [{"role": "user", "content": card_text(issue, comments, tree if again else None)}], urgent)
+
+
+def numbers_in(state: dict) -> list[int]:
+    """The issue numbers of the cards a state file waits for."""
+    found = {int(m.group(1)) for entry in state.get("batches", []) for rid in entry.get("items", {})
+             if (m := re.match(r"^c(\d+)-", rid))}
+    return sorted(found)
+
+
+def sweep_cards(cards: list[dict], comments: dict[int, list[dict]], system: str, doors: dict, tree: Path,
+                again: bool = False, graph: dict | None = None, config: dict | None = None,
+                state_path: Path | None = None, state: dict | None = None) -> list[Result]:
+    """Sends one request per card through the engine, all at once, and judges each answer with the
+    writer check. On the batch door an urgent card goes on the standard API."""
+    config = config or engine.settings({})
+    results: dict[str, Result] = {}
+    issues: dict[str, dict] = {}
+    requests = []
+    for issue in cards:
+        flag = engine.urgent(issue, graph or {}, config)
+        request = request_for(issue, comments.get(issue["number"], []), system, tree, again, flag)
+        requests.append(request)
+        issues[request.id] = issue
+        results[request.id] = Result(issue["number"], issue.get("title", ""), state_of(issue), urgent=flag)
+
+    def judge(rid: str, text: str) -> list[str]:
+        issue, result = issues[rid], results[rid]
         body, person, note = parse_answer(text)
         if body is None:
-            result.problems = ["the answer has no <body>"]
-        else:
-            result.body, result.with_person, result.note = body, person, note
-            result.left = parse_left(text) if again else []
-            result.problems = check(tree, issue, body, comments, again)
-        if not result.problems:
-            return result
-        messages += [{"role": "assistant", "content": text},
-                     {"role": "user", "content": "The writer check refused the body:\n"
-                      + "\n".join(f"- {p}" for p in result.problems)
-                      + f"\nFix each problem and answer again with the {'four' if again else 'three'} parts, the whole body."}]
-    return result
+            return ["the answer has no <body>"]
+        result.body, result.with_person, result.note = body, person, note
+        result.left = parse_left(text) if again else []
+        return check(tree, issue, body, comments.get(issue["number"], []), again)
+
+    def retry(rid: str, problems: list[str]) -> str:
+        return ("The writer check refused the body:\n" + "\n".join(f"- {p}" for p in problems)
+                + f"\nFix each problem and answer again with the {'four' if again else 'three'} parts, the whole body.")
+
+    out = []
+    for o in engine.run(requests, judge, doors, config, state_path, state, retry, {"again": again}):
+        found = re.match(r"^c(\d+)-", o.id)
+        result = results.get(o.id) or Result(int(found.group(1)) if found else 0, "", None)
+        result.tries, result.cost, result.problems, result.error = o.rounds, o.cost, o.problems, o.error
+        if o.error.startswith("changed"):
+            result.body = None
+        out.append(result)
+    return out
 
 
 def write_one(repo: str, issue: dict, result: Result, run_url: str, api=gh_api) -> None:
@@ -378,14 +413,28 @@ def write_again(repo: str, issue: dict, result: Result, run_url: str, api=gh_api
     result.written = True
 
 
-def report(results: list[Result], written: bool) -> str:
-    done = [r for r in results if r.body and not r.problems]
+def price_line(results: list[Result], door: str) -> str:
+    """The cost line, with the door: "Cost: $0.41 of API credits, at the batch price"."""
+    cost = f"Cost: ${sum(r.cost for r in results):.2f} of API credits"
+    if door == "list":
+        return cost + ": a session answered the list."
+    if door == "standard":
+        return cost + ", at the full price."
+    urgent = sum(r.urgent for r in results)
+    return cost + ", at the batch price" + (f"; {urgent} urgent card(s) at the full price." if urgent else ".")
+
+
+def report(results: list[Result], written: bool, door: str = "standard") -> str:
+    done = [r for r in results if r.body and not r.problems and not r.error]
+    waiting = sorted({r.error.split(" batch ")[1].split(" ")[0] for r in results if r.error.startswith("waiting")})
     lines = [f"# The sweep (RUN3): {len(done)} of {len(results)} cards in the template"
              + ("" if written else " (dry run: nothing written)"), "",
-             f"Cost: ${sum(r.cost for r in results):.2f} of API credits. "
-             f"Tagged `{WITH_PERSON}`: {sum(r.with_person for r in done)}.", "",
-             "Flags: Design api/trivial · Implementation api/trivial.", "",
-             "| Card | State | Flags | Tag | Tries | Cost | Note |", "|---|---|---|---|---|---|---|"]
+             f"{price_line(results, door)} Tagged `{WITH_PERSON}`: {sum(r.with_person for r in done)}.", ""]
+    if waiting:
+        lines += [f"Waiting for the batch(es) {', '.join(f'`{w}`' for w in waiting)}: run the sweep again with "
+                  "`--resume` and the state file `batch.json` of this run.", ""]
+    lines += ["Flags: Design api/trivial · Implementation api/trivial.", "",
+              "| Card | State | Flags | Tag | Tries | Cost | Note |", "|---|---|---|---|---|---|---|"]
     for r in sorted(results, key=lambda r: r.number):
         note = r.error or ("; ".join(r.problems[:3]) if r.problems else r.note)
         if r.left and not r.problems:
@@ -443,40 +492,47 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--again", action="store_true")
+    parser.add_argument("--door", choices=DOORS, help="default: batch with an API sign-in, list without one")
+    parser.add_argument("--resume", action="store_true", help="go on with the batches of --out/batch.json")
     parser.add_argument("--run-url", default="")
     args = parser.parse_args(argv)
 
-    import anthropic
-    ask = claude_ask(anthropic.Anthropic())
-    system = agent_text(args.tree, AGAIN if args.again else RULES)
+    config = engine.settings()
+    door = args.door or ("batch" if signed_in() else "list")
+    state_path = args.out / "batch.json"
+    state = engine.load_state(state_path) if args.resume else None
+    if args.resume and state is None:
+        raise SystemExit(f"--resume: there is no {state_path}")
+    again = bool(state.get("again")) if state else args.again
+    system = agent_text(args.tree, AGAIN if again else RULES)
     issues = open_issues(args.repo)
-    cards = waiting_cards(issues, args.issue) if args.again else old_cards(issues, args.issue)
-    if args.limit:
-        cards = cards[:args.limit]
+    if state:
+        wanted = numbers_in(state)
+        cards = [i for i in issues if i["number"] in wanted and "pull_request" not in i]
+    else:
+        cards = waiting_cards(issues, args.issue) if again else old_cards(issues, args.issue)
+        if args.limit:
+            cards = cards[:args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
-    print(f"{len(cards)} card(s) {'waiting, to sweep again' if args.again else 'in the old form'}", flush=True)
-    lock = threading.Lock()
-    results: list[Result] = []
-
-    def one(issue: dict) -> Result:
-        try:
-            comments = comments_of(args.repo, issue["number"])
-            result = sweep_one(issue, comments, system, ask, args.tree, args.again)
-            if result.body:
-                (args.out / f"{issue['number']}.md").write_text(result.body)
-            if args.write and result.body and not result.problems:
-                (write_again if args.again else write_one)(args.repo, issue, result, args.run_url)
-        except Exception as error:  # one card's failure never stops the sweep
-            result = Result(issue["number"], issue.get("title", ""), state_of(issue), error=str(error)[:300])
-        with lock:
-            results.append(result)
-            print(f"#{result.number}: {'ok' if result.body and not result.problems and not result.error else 'NOT DONE'}"
-                  f" ${result.cost:.2f} {result.error or '; '.join(result.problems[:2])}", flush=True)
-        return result
-
+    print(f"{len(cards)} card(s) {'to resume' if state else 'waiting, to sweep again' if again else 'in the old form'}"
+          f", door {door}", flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        list(pool.map(one, cards))
-    text = report(results, args.write)
+        comments = dict(zip([c["number"] for c in cards], pool.map(lambda c: comments_of(args.repo, c["number"]), cards)))
+    graph = engine.graph(issues, gh_api, args.repo) if door == "batch" else {}
+    doors = make_doors(door, args.out, config, args.jobs)
+    results = sweep_cards(cards, comments, system, doors, args.tree, again, graph, config, state_path, state)
+    by_number = {c["number"]: c for c in cards}
+    for result in results:
+        if result.body:
+            (args.out / f"{result.number}.md").write_text(result.body)
+        if args.write and result.body and not result.problems and not result.error and result.number in by_number:
+            try:
+                (write_again if again else write_one)(args.repo, by_number[result.number], result, args.run_url)
+            except Exception as error:  # one card's failure never stops the sweep
+                result.error = str(error)[:300]
+        print(f"#{result.number}: {'ok' if result.body and not result.problems and not result.error else 'NOT DONE'}"
+              f" ${result.cost:.2f} {result.error or '; '.join(result.problems[:2])}", flush=True)
+    text = report(results, args.write, door)
     (args.out / "report.md").write_text(text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
