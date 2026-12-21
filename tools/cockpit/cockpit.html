@@ -563,10 +563,8 @@ details.item > summary > .msg:empty { display: none; }
 .ticket dl.meta-list dt { color: var(--muted); }
 .ticket dl.meta-list dd { margin: 0; }
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
-/* Swipe (CP1.13): a mode of Queues, one card at a time, made for the phone. The page scrolls as any page; the
+/* MVP (CP1.16): the first tab, one card at a time: the most important card now. The page scrolls as any page; the
    answer buttons float under the header, and the comment opens as a speech bubble over the card. */
-.q-mode { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 8px; }
-.q-mode button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .sw-bar { position: sticky; top: var(--head-h, 0px); z-index: 1; background: var(--bg); padding: 6px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 .sw-top { margin: 0 0 6px; color: var(--muted); }
 .sw-top b { color: var(--fg); }
@@ -617,40 +615,38 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   </details>
 </header>
 <nav id="tabs" role="tablist" aria-label="Views">
-  <button type="button" role="tab" data-tab="queues" aria-selected="true">Queues</button>
+  <button type="button" role="tab" data-tab="mvp" aria-selected="true">MVP</button>
+  <button type="button" role="tab" data-tab="queues" aria-selected="false">Queues</button>
   <button type="button" role="tab" data-tab="plan" aria-selected="false">Plan</button>
 </nav>
 <main>
   <div id="banner" role="status"></div>
   <div id="repo-errors"></div>
   <div id="view-queues">
-    <div id="q-mode" class="q-mode buttons" role="group" aria-label="How Waiting for you shows">
-      <button type="button" data-mode="list" aria-pressed="true">List</button><button type="button" data-mode="swipe" aria-pressed="false">Swipe</button>
-    </div>
     <div id="q-list">
       <div id="queues"></div>
       <details id="blocked-list" class="side-list"><summary>Blocked <span class="count">0</span></summary><ul id="blocked"></ul></details>
       <details id="problems-list" class="side-list"><summary>Problems <span class="count">0</span></summary><ul id="problems"></ul></details>
       <div id="footer" data-blocked="0"><span id="footer-text"></span></div>
     </div>
-    <div id="swipe" hidden>
-      <div id="sw-bar" class="sw-bar">
-        <p class="sw-top"><b id="sw-part"></b> <span id="sw-prog"></span></p>
-        <div id="sw-acts" class="buttons row-acts" role="group" aria-label="Answer the card">
-          <button type="button" data-act="send-back" title="Send back needs a comment (Left arrow)">Send back</button><button type="button" data-act="park">Park</button><button type="button" data-act="comment" aria-expanded="false" aria-controls="sw-reason">Comment</button><button type="button" data-act="bless" title="Bless with a comment = bless with these changes (Right arrow)">Bless</button>
-        </div>
-        <p id="sw-msg" class="msg" role="status"></p>
-        <div id="sw-reason" role="group" aria-labelledby="sw-reason-head" hidden>
-          <label id="sw-reason-head" for="sw-text">Your comment</label>
-          <textarea id="sw-text" class="answer-text" rows="3" placeholder="Bless with text = bless with these changes. Send back needs the reason here."></textarea>
-        </div>
+  </div>
+  <div id="swipe" hidden>
+    <div id="sw-bar" class="sw-bar">
+      <p class="sw-top"><b id="sw-part"></b> <span id="sw-prog"></span></p>
+      <div id="sw-acts" class="buttons row-acts" role="group" aria-label="Answer the card">
+        <button type="button" data-act="send-back" title="Send back needs a comment (Left arrow)">Send back</button><button type="button" data-act="park">Park</button><button type="button" data-act="comment" aria-expanded="false" aria-controls="sw-reason">Comment</button><button type="button" data-act="bless" title="Bless with a comment = bless with these changes (Right arrow)">Bless</button>
       </div>
-      <div id="sw-card" class="sw-card" data-card="">
-        <div class="sw-head"><p class="meta" id="sw-meta"></p><h2 id="sw-title"></h2></div>
-        <div class="sw-body" id="sw-body"></div>
+      <p id="sw-msg" class="msg" role="status"></p>
+      <div id="sw-reason" role="group" aria-labelledby="sw-reason-head" hidden>
+        <label id="sw-reason-head" for="sw-text">Your comment</label>
+        <textarea id="sw-text" class="answer-text" rows="3" placeholder="Bless with text = bless with these changes. Send back needs the reason here."></textarea>
       </div>
-      <p id="sw-empty" class="meta" hidden>Nothing waits for you.</p>
     </div>
+    <div id="sw-card" class="sw-card" data-card="">
+      <div class="sw-head"><p class="meta" id="sw-meta"></p><h2 id="sw-title"></h2></div>
+      <div class="sw-body" id="sw-body"></div>
+    </div>
+    <p id="sw-empty" class="meta" hidden>Nothing waits for you.</p>
   </div>
   <div id="plan" hidden>
     <div id="plan-filters" role="group" aria-label="Show states">
@@ -735,8 +731,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <section data-chapter-body="pages" hidden>
     <h3>3. Serve it with GitHub Pages</h3>
     <p><b>The SE address.</b> SE publishes this page to <code>https://mb-89.github.io/SE/cockpit/</code> on each
-       change in <code>main</code>. Open that address on your phone, set up the token there (chapter 1), and use
-       Swipe.</p>
+       change in <code>main</code>. Open that address on your phone, set up the token there (chapter 1), and work
+       on the MVP tab.</p>
     <p><b>Your own copy.</b> You can also serve the page from a GitHub repository of your own. Then you open it with an https address, also on
        your phone. The page holds no data: publishing it publishes no plan and no token.</p>
     <ol>
@@ -836,16 +832,16 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <p>Each answer is one comment on the issue, then one label change. If the issue changed after you opened it,
        nothing is written and the new version shows; read it and answer again. Done work (a blessed design output, or closed
        after the merge) is not shown and not read, also not in the Plan. Each answered item shows who answered, and through which app, if any.</p>
-    <p><b>Swipe</b> is a mode of Queues, made for the phone: click <b>Swipe</b> at the top of Queues, and
-       <b>List</b> to go back. It shows one waiting card at a time: the MVPs order over every card that is not
-       parked, then the parked ones. The card opens on its Bottom line; answer its lines there. The page scrolls as
-       any page, and the buttons Send back, Park, Comment and Bless float at the top. No move of a finger answers: up
-       and down only scroll. Each button writes the same answer as the button of a queue row. <b>Comment</b> opens
-       your comment as a speech bubble over the card; tap it again to close it. Bless with a comment blesses with
-       these changes; Send back needs a comment, and opens the bubble without one. Bless waits while a line waits, and
-       names it. Park on a parked card moves it to the end. The arrow keys Right and Left bless and send back. Swipe reads the comments only of the card on screen and the next
-       one, and no dependency links, so the phone spends little of the rate limit. The page keeps the mode you chose;
-       on a narrow screen, it opens in Swipe the first time.</p>
+    <p><b>MVP</b> is the first tab, and the cockpit opens on it: it shows one card, the most important one now.
+       That is the first card in the MVPs order over every waiting card that is not parked; the parked ones come
+       last. Answer it, and the next one comes up. The card opens on its Bottom line; answer its lines there. The page
+       scrolls as any page, and the buttons Send back, Park, Comment and Bless float at the top. No move of a finger
+       answers: up and down only scroll. Each button writes the same answer as the button of a queue row.
+       <b>Comment</b> opens your comment as a speech bubble over the card; tap it again to close it. Bless with a
+       comment blesses with these changes; Send back needs a comment, and opens the bubble without one. Bless waits
+       while a line waits, and names it. Park on a parked card moves it to the end. The arrow keys Right and Left
+       bless and send back. MVP reads the comments only of the card on screen and the next one, and no dependency
+       links, so the phone spends little of the rate limit. <b>Queues</b> and <b>Plan</b> show everything else.</p>
   </section>
 
   <section data-chapter-body="problems" hidden>
@@ -1376,9 +1372,9 @@ var SEChecks = (function () {
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps', swipe: 'se-cockpit.swipe' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.23';
+  const PAGE_VERSION = '1.24';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1412,6 +1408,8 @@ var SEChecks = (function () {
                   output: { 'bless': 'se:output-blessed', 'bless-with-changes': 'se:output-blessed', 'send-back': 'se:sent-back' } };
 
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+  // The view to open: MVP, unless the address names another (#view=queues or #view=plan).
+  const START_VIEW = ['mvp', 'queues', 'plan'].includes(hash.get('view')) ? hash.get('view') : 'mvp';
   let api = DEFAULT_API;
   let apiRefused = false;
   let pollFloorMs = 2000;
@@ -3160,9 +3158,8 @@ var SEChecks = (function () {
   // The buttons float under the header: Send back, Park, Comment and Bless, each through the function the row's button
   // calls, so the record is the same. No move of a finger or the mouse answers: up and down scroll the page, as on any
   // page (the person, after a scroll parked a card). Comment opens a speech bubble over the card; a second tap closes it.
-  let view = 'queues';
-  let swMode = false;              // Queues shows one card at a time (the person's choice, kept in se-cockpit.swipe)
-  const swipeOn = () => view === 'queues' && swMode;
+  let view = 'mvp';                // the first tab: the one card that matters now (CP1.16)
+  const swipeOn = () => view === 'mvp';
   let swShown = null;              // the card the page last scrolled to the top for
   let swDeck = [];                 // the waiting items in swipe order (render)
   let swKeys = [];                 // the keys of the card on screen and the next one: the only comments Swipe reads
@@ -3294,35 +3291,20 @@ var SEChecks = (function () {
     const a = { ArrowRight: 'bless', ArrowLeft: 'send-back' }[e.key];
     if (a) { e.preventDefault(); swAct(a); }
   });
-  // The views, Queues and Plan; Swipe is a mode of Queues. The page keeps the mode; with none kept, a phone opens in it.
+  // The views: MVP (the one card that matters now), Queues and Plan.
   function showView(name) {
     view = name;
     for (const x of $('#tabs').children) x.setAttribute('aria-selected', String(x.dataset.tab === name));
     $('#view-queues').hidden = name !== 'queues';
+    $('#swipe').hidden = name !== 'mvp';
     $('#plan').hidden = name !== 'plan';
-    swShow();
+    document.body.dataset.swipe = swipeOn() ? '1' : '';
+    if (swipeOn()) { swDrawn = ''; swReadFor = ''; swShown = null; drawSwipe(); }
   }
-  function setMode(on, keep) {
-    const was = swMode;
-    swMode = on;
-    if (keep) store(KEY.swipe, on ? '1' : '0');
-    for (const b of $('#q-mode').children) b.setAttribute('aria-pressed', String((b.dataset.mode === 'swipe') === on));
-    swShow();
-    // Swipe read the comments of two cards only: the list reads the rest now, with ETags.
-    if (was && !on && document.body.dataset.ready) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
-  }
-  function swShow() {
-    const on = swipeOn();
-    $('#q-list').hidden = swMode;
-    $('#swipe').hidden = !swMode;
-    document.body.dataset.swipe = on ? '1' : '';
-    if (on) { swDrawn = ''; swReadFor = ''; swShown = null; drawSwipe(); }
-  }
-  $('#q-mode').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode === 'swipe', true); });
   // The floating answer bar sits under the sticky header, whatever its height.
   const headEl = $('header');
   new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', headEl.offsetHeight + 'px')).observe(headEl);
-  { const kept = load(KEY.swipe); setMode(kept === '1' || (kept == null && matchMedia('(max-width: 600px)').matches), false); }
+  showView(START_VIEW);
 
   // ---------- Dialogs and menu ----------
   const help = $('#help');
@@ -3417,7 +3399,7 @@ var SEChecks = (function () {
     if (!b) return;
     const was = swipeOn();
     showView(b.dataset.tab);
-    // Swipe read the comments of two cards only: the Plan reads the rest now, with ETags.
+    // MVP read the comments of two cards only: Queues and Plan read the rest now, with ETags.
     if (was && !swipeOn()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
