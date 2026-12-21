@@ -1,0 +1,29 @@
+# A test, to be removed: can a workflow queue a message into an existing cloud session with the person's
+# sign-in (the secret CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`)? If yes, se-flow's ring job uses it.
+name: flow-ring-test
+
+on:
+  workflow_dispatch:
+    inputs:
+      session:
+        description: "The cloud session to message (session_...)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Queue the test message
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SESSION: ${{ inputs.session }}
+        run: |
+          case "$SESSION" in session_*) ;; *) echo "session must start with session_" >&2; exit 2 ;; esac
+          claude -p "TEST RING from the workflow flow-ring-test: this checks whether a GitHub workflow can reach you. Reply only 'heard' and do nothing else." --cloud "$SESSION"
