@@ -2482,6 +2482,101 @@ test('T95 Bless waits for a red line and never for a grey one; the bless still n
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
+
+// ---------- The saved state belongs to the page that wrote it (CP1.17) ----------
+// Waiting work items whose template check reads the chapters, and a card that is a problem in full.
+function seedCards(fake) {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  fake.add({ number: 2, title: 'ER1.5 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY });
+  fake.add({ number: 3, title: 'ER1.6 Broken', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY.replace(/## Design[\s\S]*$/, '') .replace('## Overview', '## Overvue') });
+  fake.add({ number: 4, title: 'Ready one' });
+}
+const queuesNow = (page) => page.evaluate(() => ({ waiting: [...document.querySelectorAll('[data-queue="waiting"] [data-item]')].map((e) => Number(e.dataset.item)).sort(), problems: [...document.querySelectorAll('#problems [data-problem-item]')].map((e) => Number(e.dataset.problemItem)).sort() }));
+const fullListReads = (fake, n0) => fake.log.slice(n0).filter((r) => r.method === 'GET' && r.path.endsWith('/issues') && r.query.state === 'open' && !r.inm);
+// A copy of the page whose script differs by one comment: another page version, in the same browser storage.
+function otherPage() {
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'se-cockpit-'));
+  const html = fs.readFileSync(PAGE, 'utf8').replace('<script id="item-checks">', '<script id="item-checks">\n// another page version\n');
+  const p = path.join(dir, 'cockpit.html');
+  fs.writeFileSync(p, html);
+  return 'file://' + p;
+}
+
+test('T96 a saved state of another page version is dropped: one fresh read, the waiting cards listed, no problem from a cut body (CP1.17, F56.a)', async (b, fake) => {
+  seedCards(fake);
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
+  const fresh = await queuesNow(page);
+  eq(JSON.stringify(fresh), '{"waiting":[1,2],"problems":[3]}', 'a fresh read: two waiting, one real problem');
+  // The same browser storage opened by another page version.
+  const n0 = fake.log.length;
+  await page.goto(otherPage() + '#api=' + fake.url + '&poll=60000&view=queues');
+  await ready(page);
+  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'the same queues as the fresh read');
+  assert(fullListReads(fake, n0).length >= 1, 'another page\'s saved state is dropped: a full read');
+  // The saved state of an old page (1.18 to 1.24): a fixed version name, cut bodies and no verdicts.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('se-cockpit.cache')); s.v = 'cp1-17'; for (const i of s.issues) delete i._verdict; localStorage.setItem('se-cockpit.cache', JSON.stringify(s)); });
+  const n1 = fake.log.length;
+  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=60000&view=queues');
+  await ready(page);
+  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'the old saved state shows no false problems');
+  assert(fullListReads(fake, n1).length >= 1, 'the old saved state is dropped: a full read');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T97 a start from the page\'s own saved state lists the same cards in the same queues; a card with no fitting verdict is read again, never judged cut (CP1.17, F56.a)', async (b, fake) => {
+  seedCards(fake);
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
+  const fresh = await queuesNow(page);
+  const n0 = fake.log.length;
+  fake.delayMs = 1500;
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
+  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'drawn from the saved state at once: the same queues');
+  fake.delayMs = 0;
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
+  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'still the same after GitHub answered');
+  eq(fullListReads(fake, n0).length, 0, 'no full read');
+  // A card whose verdict is missing (the trace changed, or a saved state of a partial read): not a problem, read again.
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('se-cockpit.cache')); for (const i of s.issues) if (i.number === 2) delete i._verdict; localStorage.setItem('se-cockpit.cache', JSON.stringify(s)); });
+  const n1 = fake.log.length;
+  fake.delayMs = 1500;
+  await page.reload();
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
+  const early = await queuesNow(page);
+  assert(!early.problems.includes(2), 'the cut card is never a problem: ' + JSON.stringify(early));
+  fake.delayMs = 0;
+  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'read again in full, it waits');
+  assert(fullListReads(fake, n1).length >= 1, 'its list is read in full');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T98 the saved state carries the page\'s hash; the same page uses it again without a full read (CP1.17, IF4.c)', async (b, fake) => {
+  seedCards(fake);
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
+  const v = await page.evaluate(() => JSON.parse(localStorage.getItem('se-cockpit.cache')).v);
+  const hash = await page.evaluate(async () => {
+    const t = [...document.scripts].map((s) => s.text).join('\n');
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  });
+  eq(v, 'page-' + hash, 'the version is the hash of the page\'s own scripts');
+  const cut = await page.evaluate(() => JSON.parse(localStorage.getItem('se-cockpit.cache')).issues.find((i) => i.number === 1));
+  assert(cut._verdict && Array.isArray(cut._verdict.why), 'each card keeps the verdict this page made from its full body');
+  const n0 = fake.log.length;
+  await page.reload();
+  await ready(page);
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
+  eq(fullListReads(fake, n0).length, 0, 'the same page reads no full list');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();
