@@ -7,7 +7,7 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
-// TR1 (F56.a): the sentinel refuses a gh write of a card's body around tools/card_write.py with card.direct-write,
+// TR1 (F56.a): the sentinel refuses a gh write of a card's body around se-flow's write path with card.direct-write,
 // reading the body file through the workspace's files; its texts are the ones module.yaml registers.
 func TestCardDirectWriteRefused(t *testing.T) {
 	h := fakehub.New(t, Instance)
@@ -29,7 +29,7 @@ func TestCardDirectWriteRefused(t *testing.T) {
 	if v.Allow || v.Guard != "card.direct-write" || v.Expectation != g.Expectation || v.Remedy != g.Remedy {
 		t.Errorf("the verdict: %+v; want a refusal of card.direct-write with the texts of module.yaml %+v", v, g)
 	}
-	if v := verdict(t, h, action("agent", "hook", "bash", "python3 tools/card_write.py --repo o/r --number 7 --body card.md")); !v.Allow {
+	if v := verdict(t, h, action("agent", "hook", "bash", "node flow.html push 7 card.md")); !v.Allow {
 		t.Errorf("the write path itself: %+v; want allowed", v)
 	}
 }

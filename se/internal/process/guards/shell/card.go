@@ -9,7 +9,7 @@ import (
 )
 
 // CardGuard is the guard id of the rule card.direct-write (TR1): a card's body goes to GitHub only through
-// tools/card_write.py, which runs the cockpit's checks first. The registered name is card.direct-write.
+// se-flow (node flow.html new or push), which runs the page's checks first. The registered name is card.direct-write.
 const CardGuard = "guard.card.direct-write"
 
 // cardMark is the front matter line of a work item, in a body as text or inside a JSON string (`\n` escaped).
@@ -30,7 +30,7 @@ type body struct {
 	file string
 }
 
-// cardWrite refuses a gh write of an issue body that holds a work item, outside tools/card_write.py (TR1). It
+// cardWrite refuses a gh write of an issue body that holds a work item, outside se-flow's write path (TR1). It
 // judges what it can see: an inline body, a body file it can read, and standard input fed by the line itself (a
 // here-document). A body it cannot read is not judged: the gate on GitHub is the backstop.
 func (r Rules) cardWrite(c command, line string) *msg.Verdict {
@@ -62,9 +62,10 @@ func (r Rules) cardWrite(c command, line string) *msg.Verdict {
 
 // cardTexts are the expectation, remedy and reason of card.direct-write; module.yaml registers the same texts.
 func cardTexts() (expectation, remedy, reason string) {
-	return "a card's body goes to GitHub only through tools/card_write.py, which writes nothing while a check fails (TR1)",
-		"write the card to a file and run python3 tools/card_write.py --repo OWNER/NAME --number N --body FILE " +
-			"(a new card: --title TITLE instead of --number)",
+	return "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing " +
+			"while a check fails (TR1)",
+		"write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); " +
+			"get flow.html from https://mb-89.github.io/se-flow/dev/",
 		"a card that fails a check must not leave the box"
 }
 
