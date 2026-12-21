@@ -28,6 +28,7 @@ type Template struct {
 	Tokens        json.RawMessage // the style tokens (DTCG)
 	Valid         map[string]any  // the valid examples by file name, decoded as JSON
 	Ancestry      []string        // the templates this one specializes, nearest first (SET1.2, A3)
+	HomeForm      string          // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
 	std           fs.FS           // the data module, for the ancestry of a widget's template
 }
 
@@ -64,23 +65,15 @@ func Load(std fs.FS, name string) (*Template, error) {
 		return nil, err
 	}
 	ctx := cuecontext.New()
-	c := ctx.CompileBytes(content, cue.Filename(name+"/content.cue"))
-	if c.Err() != nil {
-		return nil, fmt.Errorf("%s/%s: %w", Module, name, c.Err())
+	t := &Template{Name: name, ctx: ctx, std: std}
+	c, err := compile(ctx, std, t, name, content)
+	if err != nil {
+		return nil, err
 	}
-	t := &Template{Name: name, ctx: ctx}
-	meta := c.LookupPath(cue.ParsePath("template"))
-	t.std = std
-	if err := meta.Decode(&struct {
-		Name     *string   `json:"name"`
-		Version  *string   `json:"version"`
-		Ancestry *[]string `json:"ancestry"`
-	}{&t.Name, &t.Version, &t.Ancestry}); err != nil || t.Version == "" {
-		return nil, fmt.Errorf("%s/%s: content.cue names no template version", Module, name)
-	}
-	t.schema = c.LookupPath(cue.MakePath(cue.Def(strings.ToUpper(name[:1]) + name[1:])))
+	def := strings.ToUpper(path.Base(name)[:1]) + path.Base(name)[1:]
+	t.schema = c.LookupPath(cue.MakePath(cue.Def(def)))
 	if !t.schema.Exists() {
-		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", Module, name, strings.ToUpper(name[:1])+name[1:])
+		return nil, fmt.Errorf("%s/%s: content.cue has no definition #%s", Module, name, def)
 	}
 	structure, err := read("structure/structure.cue")
 	if err != nil {

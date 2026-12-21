@@ -1,0 +1,15 @@
+{
+  "id": "PS2.6",
+  "title": "Work item template",
+  "status": "review",
+  "kind": "content",
+  "serves": ["F56.b", "F56.c"],
+  "in": ["PS2.1"],
+  "do": "Write the card, design input and design output shapes as templates.",
+  "out": "work item template",
+  "where": ["se/process/templates/work-item/"],
+  "test": "the preliminary design inputs check clean",
+  "refs": ["prelim/README.md: both shapes"],
+  "review": "person",
+  "estimate_min": 120
+}

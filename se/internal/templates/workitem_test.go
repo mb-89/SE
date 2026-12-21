@@ -2,6 +2,7 @@ package templates
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -125,7 +126,7 @@ func edit(t *testing.T, data []byte, old, new string) []byte {
 // T-1
 func TestWorkItemTemplatesLoad(t *testing.T) {
 	set := workItems(t)
-	for _, n := range []string{"Card", "DesignInput", "DesignOutput", "Part"} {
+	for _, n := range []string{"DesignInput", "DesignOutput", "Part"} {
 		tm := set.Get(n)
 		if tm == nil {
 			t.Errorf("template %s not in the set %v", n, set.Names())
@@ -173,9 +174,6 @@ func TestMissingEstimateIsAnError(t *testing.T) {
 	set := workItems(t)
 	in := edit(t, file(t, "input.md"), "estimate_min: 120\n", "")
 	wantOne(t, errorsOf(t, set, "DesignInput", itemOf("input.md", in)), "estimate_min")
-	c := card(t)
-	delete(c, "estimate_min")
-	wantOne(t, errorsOf(t, set, "Card", c), "estimate_min")
 }
 
 // T-5 (DEC-U53)
@@ -224,32 +222,6 @@ func TestOutputShape(t *testing.T) {
 	}
 }
 
-func card(t *testing.T) map[string]any {
-	t.Helper()
-	var c map[string]any
-	if err := yaml.Unmarshal(file(t, "card.yaml"), &c); err != nil {
-		t.Fatal(err)
-	}
-	return c
-}
-
-// T-8
-func TestCardShape(t *testing.T) {
-	set := workItems(t)
-	if errs := errorsOf(t, set, "Card", card(t)); len(errs) > 0 {
-		t.Errorf("the sample card: want no error, got %v", errs)
-	}
-	c := card(t)
-	c["push and tag"] = nil
-	wantOne(t, errorsOf(t, set, "Card", c), "push and tag")
-	c = card(t)
-	c["kind"] = "story"
-	wantOne(t, errorsOf(t, set, "Card", c), "kind")
-	c = card(t)
-	c["serves"] = []any{}
-	wantOne(t, errorsOf(t, set, "Card", c), "serves")
-}
-
 // T-9
 func TestPartsSkipCodeFences(t *testing.T) {
 	body := "# T\n\nOutcome: x.\n\n## A\n\nText a.\n\n```\n## Not a heading\n```\n\n### A1\n\nSub.\n\n## B\n"
@@ -287,5 +259,30 @@ func TestSchemaOfOpenSections(t *testing.T) {
 	}
 	if _, closed := secs["additionalProperties"]; closed {
 		t.Errorf("body.sections is closed in the schema: %v", secs)
+	}
+}
+
+// T3 (SET1.4, card): #Card is no longer in se/process/templates, and no code checks a card with templates.Check: the
+// card is a template of se-std, checked by the write gate.
+func TestCardOldPathGone(t *testing.T) {
+	set := workItems(t)
+	if set.Get("Card") != nil {
+		t.Errorf("the template Card is still in the set %v", set.Names())
+	}
+	err := fs.WalkDir(Default(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(Default(), p)
+		if err == nil && strings.Contains(string(b), "#Card") {
+			t.Errorf("%s still has #Card", p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat("testdata/workitem/card.yaml"); err == nil {
+		t.Error("the old card fixture is still in testdata")
 	}
 }

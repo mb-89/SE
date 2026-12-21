@@ -17,6 +17,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/sedoc"
 	"se/internal/templates"
 )
 
@@ -54,6 +55,7 @@ type Reporter struct {
 	set     *templates.Set         // the templates; nil: no template check
 	cache   map[string]checkedItem // the template findings by path; a restart loses it (C8)
 	checked int                    // the items checked so far, for the tests
+	gate    *sedoc.Checker         // the templates of se-std, for items that name one (SET1.4)
 }
 
 // checkedItem is the template check of one item: its key (the file's hash and the template's version) and its
@@ -75,7 +77,7 @@ func (r *Reporter) Templates(set *templates.Set) {
 // NewReporter gives the writer of findings/items on the port of the instance items. It writes nothing until the
 // first Set: the hub gives the default, unknown, until then.
 func NewReporter(p sio.HubPort) *Reporter {
-	return &Reporter{Union: templates.NewUnion(p, FindingsName)}
+	return &Reporter{Union: templates.NewUnion(p, FindingsName), gate: sedoc.NewChecker()}
 }
 
 // Index reports the findings of the index x. They are computed once per change of the index (Index.State).
@@ -116,7 +118,7 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		c, ok := r.cache[e.Path]
 		if !ok || c.key != key {
 			r.checked++
-			c = checkedItem{key: key, fs: checkItem(e, name, t)}
+			c = checkedItem{key: key, fs: r.checkItem(e, name, t)}
 			r.cache[e.Path] = c
 		}
 		out = append(out, c.fs...)
@@ -130,7 +132,10 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 }
 
 // checkItem gives the template findings of one entry; t is nil for a template the set does not have.
-func checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
+func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
+	if t == nil && strings.HasPrefix(name, sedoc.Module+"/") {
+		return gateFindings(r.gate, e)
+	}
 	if t == nil {
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
 			"the template "+name+" of "+e.Path+" is not in the project's templates",
@@ -227,4 +232,42 @@ func (r *Reporter) checks() int {
 	r.tmu.Lock()
 	defer r.tmu.Unlock()
 	return r.checked
+}
+
+// gateFindings gives the findings of an item that names a template of se-std: the errors of the write gate's check
+// mode (sedoc.Check, SET1.4 W4), in the rules of the other template findings. A body, if the file has one, is the
+// field "body" as parts.
+func gateFindings(g *sedoc.Checker, e Entry) []msg.Finding {
+	inst := map[string]any{}
+	maps.Copy(inst, e.Fields)
+	if strings.TrimSpace(e.Body) != "" {
+		inst["body"] = sedoc.Parts(e.Body)
+	}
+	errs, err := g.Check(e.Template, inst)
+	if err != nil {
+		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
+			"the template "+e.Template+" of "+e.Path+" cannot be used: "+err.Error(),
+			"every item names a template that the project has", "fix template: in "+e.Path)
+		f.Line = e.Lines["template"]
+		return []msg.Finding{f}
+	}
+	kinds := map[string]string{sedoc.RuleValue: templates.KindValue, sedoc.RuleUnknown: templates.KindUnknown,
+		sedoc.RuleMissing: templates.KindMissing}
+	var out []msg.Finding
+	for _, er := range errs {
+		field := strings.ReplaceAll(strings.TrimPrefix(er.Path, "/"), "/", ".")
+		rule := "items.field-" + kinds[er.Rule]
+		top, _, _ := strings.Cut(field, ".")
+		line := e.Lines[top]
+		if top == "body" {
+			line = e.BodyLine
+		}
+		f := finding(rule, rule+"@"+e.Path+"#"+strings.ReplaceAll(field, " ", "-"), e.Path,
+			field+" is "+er.Observed+"; the template "+e.Template+" allows "+er.Allowed,
+			"each field has a value that its template allows", er.Remedy)
+		f.Line = line
+		f.Severity = "error"
+		out = append(out, f)
+	}
+	return out
 }
