@@ -7,8 +7,6 @@ package bridgehead
 
 import (
 	"encoding/json"
-	"errors"
-	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +32,7 @@ const Wait = 2 * time.Second
 // The names the client uses.
 const (
 	EventsName = "session/events"
-	GuardName  = "guard/check"
+	GuardName  = doors.GuardName
 )
 
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
@@ -70,28 +68,14 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		}
 		return ad.Answer(a)
 	}
-	a, ok := Action(ev)
-	if !ok {
+	p, err := h.Port(Instance)
+	if err != nil { // no hub: the call passes (DEC-U84)
 		return 0, "", ""
 	}
-	v, err := check(h, a)
-	if err != nil { // no verdict: the call passes (DEC-U84)
-		return 0, "", ""
+	if a, ok := doors.Ask(p, ev); ok { // the verdict, a warning, or a refusal of the ask (AB4.1)
+		return ad.Answer(a)
 	}
-	if v.Allow {
-		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
-			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
-		}
-		return 0, "", ""
-	}
-	reason := v.Cause
-	if v.Guard != "" {
-		reason = v.Guard + ": " + reason
-	}
-	if v.Expectation != "" {
-		reason += "; expected: " + v.Expectation
-	}
-	return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy})
+	return 0, "", ""
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
@@ -174,26 +158,6 @@ func write(h sio.Hub, s *msg.Session) error {
 	return p.Write(EventsName, s)
 }
 
-// check asks guard/check for the verdict of a.
-func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
-	p, err := h.Port(Instance)
-	if err != nil {
-		return nil, err
-	}
-	ms, err := p.Call(GuardName, a)
-	if err != nil {
-		return nil, err
-	}
-	if len(ms) != 1 {
-		return nil, errors.New("guard/check gave " + strconv.Itoa(len(ms)) + " messages, want one verdict")
-	}
-	v, ok := ms[0].(*msg.Verdict)
-	if !ok {
-		return nil, errors.New("guard/check gave no verdict")
-	}
-	return v, nil
-}
-
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).
 func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	var event string
@@ -218,30 +182,5 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
 
-// shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
-func shells() map[string]string { return map[string]string{"Bash": "bash", "PowerShell": "pwsh"} }
-
-// Action gives the action of a PreToolUse event, or false (A4).
-func Action(ev sio.Event) (*msg.Action, bool) {
-	if ev.Kind != "pre-tool" {
-		return nil, false
-	}
-	var in struct {
-		Command  string `json:"command"`
-		File     string `json:"file_path"`
-		Path     string `json:"path"`
-		Notebook string `json:"notebook_path"`
-	}
-	_ = json.Unmarshal([]byte(ev.Args), &in)
-	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
-		Args: []string{}, Paths: []string{}}
-	if sh, ok := shells()[ev.Name]; ok {
-		a.Tool, a.Args = sh, []string{in.Command}
-	}
-	for _, p := range []string{in.File, in.Path, in.Notebook} {
-		if p != "" {
-			a.Paths = append(a.Paths, p)
-		}
-	}
-	return a, true
-}
+// Action gives the action of a PreToolUse event, or false (A4): the door's (AB4.1).
+func Action(ev sio.Event) (*msg.Action, bool) { return doors.Action(ev) }
