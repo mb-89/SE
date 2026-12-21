@@ -92,6 +92,10 @@ sentinel:
       - {pattern: npx jest, cause: "npx jest by hand, a test run outside SE's test tool"}
     expectation: tests run through se test, which runs only the tests the change touches
     remedy: se test
+  - name: files.outside
+    help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+    expectation: an agent writes only where the session works, or into the temp folder
+    remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
 help:
   - topic: finding
     kind: term

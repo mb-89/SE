@@ -330,7 +330,8 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
-	m[releaseBranch] = "release" // E8 declares it too (land.Settings): the guard reads it
+	m[releaseBranch] = "release"  // E8 declares it too (land.Settings): the guard reads it
+	m["guard."+outside] = "block" // the sentinel rule of the checks manifest whose check is the guard's code (#2943)
 	for k, v := range stepDefaults() {
 		m[k] = v
 	}

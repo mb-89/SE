@@ -1,4 +1,5 @@
 """Tests of verify65.load_plan: the two refusals of CS1. Run: python3 -m unittest discover -s ch6/i2 -p 'test_*.py'."""
+import json
 import os
 import sys
 import unittest
@@ -57,6 +58,28 @@ class LoadPlan(unittest.TestCase):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'packages.yaml')
         _y, _p, errors = verify65.load_plan(open(path).read())
         self.assertEqual(errors, [])
+
+
+ROWS = [
+    '| F9 | Nine. a. One.<br>b. Backlogged: two. | Functional | a. Test: one works<br>b. Test: two works | x |\n',
+    '| Q7 | Seven. | Quality | Analysis | x |\n',
+    '| IF2 | Two:<br>a. One.<br>b. Two.<br>c. Backlogged: three. | Interface | Test per facet | x |\n',
+]
+
+
+class Trace(unittest.TestCase):
+    """TR1, F56.a: the trace a card is checked against holds every facet with a 6.5 sentence, and no other."""
+
+    def test_each_facet_with_a_sentence_is_in_the_trace(self):
+        trace = verify65.trace_of(*verify65.verification_column(ROWS))
+        self.assertEqual(trace['facets'], {'F9.a': 'Test: one works', 'Q7': 'Analysis', 'IF2': 'Test per facet',
+                                           'IF2.a': 'Test per facet', 'IF2.b': 'Test per facet'})
+
+    def test_the_real_trace_is_written_beside_verification_md(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
+        facets = json.load(open(path))['facets']
+        self.assertIn('F56.a', facets)
+        self.assertTrue(all(facets.values()))
 
 
 if __name__ == '__main__':

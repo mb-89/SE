@@ -94,7 +94,6 @@ func snapshot(t *testing.T, style string) string {
 			}
 			return os.ReadFile(out)
 		},
-		Read:  os.ReadFile,
 		Write: func(p string, b []byte) error { return os.WriteFile(filepath.Join(dir, filepath.Base(p)), b, 0o644) },
 		VCS:   noGit{},
 		Clock: f.Clock,

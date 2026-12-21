@@ -71,45 +71,21 @@ func TestOpensBrowserOnce(t *testing.T) {
 func TestCloudSessionSaysItCannotOpen(t *testing.T) {
 	w := newWorld(t)
 	w.cloud = true
-	a, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "cockpit")
+	a, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "status")
 	must(t, err)
 	if a.Text != CloudLine || a.Link != "" || len(w.servers.starts) != 0 || len(*w.browser) != 0 {
 		t.Errorf("answer %+v, starts %v, browser %v; want the cloud line only", a, w.servers.starts, *w.browser)
 	}
 }
 
-// O-8: the cockpit starts the file server on the fixed port with CP1's file; no vault is built; an open after a
-// restart of Pages gives the same address.
-func TestCockpitIsServed(t *testing.T) {
-	w := newWorld(t)
-	a, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, "cockpit")
-	must(t, err)
-	if want := []string{"file 47130 tools/cockpit/cockpit.html"}; !slices.Equal(w.servers.starts, want) {
-		t.Errorf("starts %v; want %v", w.servers.starts, want)
-	}
-	if len(w.vaults) != 0 {
-		t.Errorf("vaults %v; want none for the cockpit", w.vaults)
-	}
-	if want := "http://127.0.0.1:47130/cockpit.html?se-page=k1"; a.Link != want {
-		t.Errorf("link %q; want %q", a.Link, want)
-	}
-	restarted := &List{}
-	must(t, restarted.Register(Cockpit("tools/cockpit/cockpit.html")))
-	b, err := Open(restarted, w.open(), Ask{Workspace: "other"}, "cockpit")
-	must(t, err)
-	if b.Link != a.Link || len(w.servers.starts) != 1 {
-		t.Errorf("after a restart: %q, starts %v; want %q and no new start", b.Link, w.servers.starts, a.Link)
-	}
-}
-
-// O-9: the workspace claims the server of each page it opens: page:<workspace>:<page>, and page:cockpit.
+// O-9: the workspace claims the server of each page it opens: page:<workspace>:<page>.
 func TestServerFollowsWorkspaceClaim(t *testing.T) {
 	w := newWorld(t)
-	for _, p := range []string{"status", "cockpit"} {
-		_, err := Open(w.list, w.open(), Ask{Workspace: "ws"}, p)
+	for _, ws := range []string{"ws", "other"} {
+		_, err := Open(w.list, w.open(), Ask{Workspace: ws}, "status")
 		must(t, err)
 	}
-	if want := []string{"page:ws:status", "page:cockpit"}; !slices.Equal(*w.claims, want) {
+	if want := []string{"page:ws:status", "page:other:status"}; !slices.Equal(*w.claims, want) {
 		t.Errorf("claims %v; want %v", *w.claims, want)
 	}
 }

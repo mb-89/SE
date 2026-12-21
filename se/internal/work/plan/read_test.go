@@ -1,13 +1,9 @@
 package plan
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -150,50 +146,6 @@ func TestTakerFromAssignee(t *testing.T) {
 	p, err := Read(host(t, i), repo, 2)
 	if err != nil || len(p.Packages) != 1 || p.Packages[0].Taker != "worker-1" {
 		t.Errorf("packages %+v, %v; want A taken by worker-1", p.Packages, err)
-	}
-}
-
-// WQ2.1 T5: the cockpit's item-checks code and the reader give the same state label for each issue. Skipped where
-// node is missing.
-func TestSameStatesAsTheCockpit(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("no node: the cockpit's code is not run")
-	}
-	var ghs []map[string]any
-	for _, c := range states() {
-		var ls []map[string]string
-		for _, l := range c.labels {
-			ls = append(ls, map[string]string{"name": l})
-		}
-		ghs = append(ghs, map[string]any{"labels": ls, "state": c.state})
-	}
-	in, _ := json.Marshal(ghs)
-	script := `const fs=require('fs');const vm=require('vm');
-const html=fs.readFileSync(process.argv[1],'utf8');const m=/<script id="item-checks">([\s\S]*?)<\/script>/.exec(html);
-const ctx=vm.createContext({});vm.runInContext(m[1]+'\n;this.SEChecks=SEChecks;',ctx);const C=ctx.SEChecks;
-const is=JSON.parse(fs.readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(is.map(i=>C.states(C.labelNames(i))[0]||'')));`
-	cockpit, err := filepath.Abs("../../../../tools/cockpit/cockpit.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(cockpit); err != nil {
-		t.Skip("no cockpit.html in this checkout")
-	}
-	c := exec.Command(node, "-e", script, cockpit)
-	c.Stdin = strings.NewReader(string(in))
-	out, err := c.Output()
-	if err != nil {
-		t.Fatalf("node: %v", err)
-	}
-	var theirs []string
-	if err := json.Unmarshal(out, &theirs); err != nil {
-		t.Fatal(err)
-	}
-	for k, c := range states() {
-		if mine := StateLabel(c.labels); mine != theirs[k] {
-			t.Errorf("%v: the reader's state label %q, the cockpit's %q", c.labels, mine, theirs[k])
-		}
 	}
 }
 

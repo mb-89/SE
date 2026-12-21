@@ -20,11 +20,10 @@ const ReviewDir = "review/"
 // already is kept.
 type Excluder interface{ Exclude(pattern string) error }
 
-// Doors are what the snapshot mechanism reaches through the hub: the frame's sealed build, the files door to read
-// a File page and to write the declared output, the version control door, and the clock.
+// Doors are what the snapshot mechanism reaches through the hub: the frame's sealed build, the files door to write
+// the declared output, the version control door, and the clock.
 type Doors struct {
 	Build func(p frame.Page) ([]byte, error)
-	Read  func(path string) ([]byte, error)
 	Write func(path string, data []byte) error
 	VCS   Excluder
 	Clock interface{ Now() time.Time }
@@ -65,39 +64,25 @@ func Snapshot(l *List, d Doors, ask Ask, name string, choices map[string]string)
 	if len(open) > 0 {
 		return Result{Questions: open}, nil
 	}
-	var page []byte
 	m := Marker{Page: name, Rule: p.Rule.Name(), Made: d.Clock.Now()}
-	switch p.Kind {
-	case File:
-		if _, err := p.Rule.Holds(frame.Page{Title: name}, choices); err != nil {
-			return Result{}, err
-		}
-		b, err := d.Read(p.File)
-		if err != nil {
-			return Result{}, err
-		}
-		m.ID = id(m.Made, b)
-		page = PlaceFile(m, b)
-	default:
-		content, err := p.Content(ask)
-		if err != nil {
-			return Result{}, err
-		}
-		held, err := p.Rule.Holds(content, choices)
-		if err != nil {
-			return Result{}, err
-		}
-		js, err := json.Marshal(held)
-		if err != nil {
-			return Result{}, err
-		}
-		m.ID = id(m.Made, js)
-		b, err := d.Build(Place(m, held))
-		if err != nil {
-			return Result{}, err
-		}
-		page = stamp(m, b)
+	content, err := p.Content(ask)
+	if err != nil {
+		return Result{}, err
 	}
+	held, err := p.Rule.Holds(content, choices)
+	if err != nil {
+		return Result{}, err
+	}
+	js, err := json.Marshal(held)
+	if err != nil {
+		return Result{}, err
+	}
+	m.ID = id(m.Made, js)
+	b, err := d.Build(Place(m, held))
+	if err != nil {
+		return Result{}, err
+	}
+	page := stamp(m, b)
 	if loads := frame.Offline(page); len(loads) > 0 {
 		return Result{}, &msg.Refusal{Cause: "the snapshot of " + name + " loads from outside its file: " +
 			strings.Join(loads, "; "), Expectation: "a snapshot opens offline",

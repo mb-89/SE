@@ -73,6 +73,18 @@
   v: 1
   value: warn
 - by: se
+  key: guard.card.direct-write
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.files.outside
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.force-push
   source: default
   type: settings

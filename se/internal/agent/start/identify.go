@@ -20,10 +20,11 @@ type Identity struct{ Line, Notice, Context string }
 // noticeMax is the most characters of the notice (T7).
 const noticeMax = 120
 
-// surfaces are the values of CLAUDE_CODE_ENTRYPOINT whose interface draws a plugin's band above the prompt (AB5,
-// AB5.3): the terminal, a cloud session in the Claude app, VS Code and the desktop app. A headless run (sdk-*),
-// an empty value and a value SE does not know draw nothing.
-func surfaces() []string { return []string{"cli", "remote", "claude-vscode", "claude-desktop"} }
+// headless says whether an entry point draws nothing (AB5, AB5.3): a headless run (sdk-*) or no entry point. Every
+// other entry point is a surface that draws a plugin's band above the prompt: the terminal, VS Code, the desktop
+// app, and a cloud session in the Claude app on any device (remote, remote_desktop, ...). A new surface's name
+// must not bring back the start notice where the bar shows (21 Dec: remote_desktop did).
+func headless(entry string) bool { return entry == "" || strings.HasPrefix(entry, "sdk-") }
 
 // The plugin that draws the band (AB5): its name, and its module in hooks/, which AB1.1's install writes to the
 // skills folder of Claude Code's config folder.
@@ -33,12 +34,12 @@ const (
 )
 
 // BarShows says whether SE's status band shows in the session of the dialect under env (MS1.3): the dialect is
-// claude, the entry point is a surface that draws the band, and the plugin se with the band's module is in the
+// claude, the entry point is not headless, and the plugin se with the band's module is in the
 // skills folder of the config folder (CLAUDE_CONFIG_DIR, else ~/.claude), where Claude Code loads it at user
 // scope. A file that is missing or cannot be parsed counts as no band: a missing identity is worse than a
 // repeated one.
 func BarShows(dialect string, env map[string]string, fs Reader) bool {
-	if dialect != "claude" || !slices.Contains(surfaces(), env["CLAUDE_CODE_ENTRYPOINT"]) {
+	if dialect != "claude" || headless(env["CLAUDE_CODE_ENTRYPOINT"]) {
 		return false
 	}
 	dir := config(env) + "/skills/" + plugin + "/"

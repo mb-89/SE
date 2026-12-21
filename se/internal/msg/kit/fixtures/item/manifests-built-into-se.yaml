@@ -263,6 +263,9 @@
       - kind: guard
         text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
         topic: guard.tests.direct
+      - kind: guard
+        text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        topic: guard.files.outside
       - kind: term
         see:
           - cfg get
@@ -559,8 +562,14 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
+      - expectation: an agent writes only where the session works, or into the temp folder
+        help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        level: block
+        match: []
+        name: files.outside
+        remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 18770fd092be
+  hash: b336d3bf5ce4
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1409,7 +1418,7 @@
     code:
       - internal/pages
     commands:
-      - help: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+      - help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         name: cockpit
         places:
           session: gives the link of the cockpit in the chat
@@ -1437,7 +1446,7 @@
     element: pages
     help:
       - kind: command
-        text: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+        text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: command
         text: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
@@ -1592,7 +1601,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: e564f0ee821b
+  hash: cff715c3fe61
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1653,6 +1662,9 @@
       - kind: guard
         text: The old shells pass arguments to programs as one string and break quotes and empty arguments.
         topic: guard.shell.old-shell
+      - kind: guard
+        text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
+        topic: guard.card.direct-write
       - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
@@ -1840,6 +1852,12 @@
         match: []
         name: shell.old-shell
         remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)
+        help: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
+        level: block
+        match: []
+        name: card.direct-write
+        remedy: 'write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from https://mb-89.github.io/se-flow/dev/'
       - expectation: a command line the guard can read (DEC-U28 rule 5)
         help: The guard cannot see what the line runs.
         level: block
@@ -1847,7 +1865,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: b8eca76049b5
+  hash: 4f8d2f900b5c
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

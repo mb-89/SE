@@ -1,0 +1,46 @@
+# The GitHub Pages site of the repository. Pages serves one artifact for the whole site, so this one workflow
+# builds all of it: each part is one step that writes its folder into site/.
+# The cockpit moved to se-flow (the person, 21 Dec): https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE. The old
+# address, https://mb-89.github.io/SE/cockpit/, only forwards there, so a saved link keeps working.
+# The documentation can join later as its own step, at / and /dev/. A deploy replaces the whole site.
+# It runs on a push to main that changes this file, and by hand. Pages' source is "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: The old cockpit address forwards to se-flow
+        run: |
+          mkdir -p site/cockpit
+          cat > site/cockpit/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>SE cockpit: moved</title>
+          <meta http-equiv="refresh" content="0; url=https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE">
+          <p>The cockpit moved: <a href="https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE">se-flow</a>.</p>
+          HTML
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
