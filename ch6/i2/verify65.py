@@ -78,14 +78,15 @@ def cue_export(d):
 def verification_column(lines):
     """The verification column of the requirements (board-export/work.md), split per facet: (ver, backlogged). ver maps
     each unit (F56.a, or a whole requirement such as Q13) to its sentence; backlogged holds the facets that only name
-    what is backlogged."""
-    ver, backlogged = {}, set()
+    what is backlogged; facet_letters maps each requirement to the letters of its facets."""
+    ver, backlogged, facet_letters = {}, set(), {}
     for line in lines:
         m = re.match(r'\| ((?:F|IF|C|Q)\d+) \|', line)
         if not m:
             continue
         cells = [c.strip() for c in line.strip().strip('|').split(' | ')]
         rid, text = cells[0], cells[3]
+        facet_letters[rid] = re.findall(r'(?:^|<br>)([a-z])\. ', cells[1])
         for fm in re.finditer(r'(?:^|<br>)([a-z])\. Backlogged:', cells[1]):
             backlogged.add(f'{rid}.{fm.group(1)}')
         parts = [p.strip() for p in re.split(r'<br>|; (?=[a-z](?:, [a-z])*[.:] )', text) if p.strip()]
@@ -103,20 +104,27 @@ def verification_column(lines):
                 whole.append(p)
         if whole:
             ver[rid] = '; '.join(whole)
-    return ver, backlogged
+    return ver, backlogged, facet_letters
 
 
-def trace_of(ver, backlogged):
+def trace_of(ver, backlogged, letters=None):
     """The trace a card is checked against (TR1): every facet that has a 6.5 verification sentence, with it. A card
-    serves only these facets, and its O2 names only their units (SEChecks.traceProblems in the cockpit)."""
+    serves only these facets, and its O2 names only their units (SEChecks.traceProblems in the cockpit). A sentence
+    for the whole requirement ("Test per facet ...") is each of its facets' sentence too, so each facet is in the
+    trace."""
+    units = dict(ver)
+    for rid, xs in (letters or {}).items():
+        if rid in ver:
+            for x in xs:
+                units.setdefault(f'{rid}.{x}', ver[rid])
     return {'source': 'board-export/work.md, the verification column; written by ch6/i2/verify65.py',
-            'facets': {u: ver[u] for u in sorted(ver) if u not in backlogged}}
+            'facets': {u: units[u] for u in sorted(units) if u not in backlogged}}
 
 
 def main():
 
     # requirements: the verification column, split per facet; facets that only name what is backlogged
-    ver, backlogged = verification_column(open(os.path.join(R, 'board-export', 'work.md')))
+    ver, backlogged, letters = verification_column(open(os.path.join(R, 'board-export', 'work.md')))
 
     # the cut
     Y, P, errors = load_plan(open(os.path.join(D, 'packages.yaml')).read())
@@ -258,7 +266,7 @@ def main():
             L.append(f"| {pid} | {', '.join(sorted(pkg[pid])) or '-'} | {', '.join(f'`{n}` {k}' for n, k in sorted(c.items())) or '-'} |")
     open(os.path.join(D, 'verification.md'), 'w').write('\n'.join(L) + '\n')
     with open(os.path.join(D, 'trace65.json'), 'w') as f:
-        json.dump(trace_of(ver, backlogged), f, indent=1, ensure_ascii=False)
+        json.dump(trace_of(ver, backlogged, letters), f, indent=1, ensure_ascii=False)
         f.write('\n')
     print(f'{len(rows)} sentences: one {cnt("one package")}, chain {cnt("last of a chain")}, 6.6 {cnt("6.6")}, '
           f'cross {cnt("every package")}, story {cnt("story")}; contract tests {sum(len(v) for v in contract.values())} '

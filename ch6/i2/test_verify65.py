@@ -63,6 +63,7 @@ class LoadPlan(unittest.TestCase):
 ROWS = [
     '| F9 | Nine. a. One.<br>b. Backlogged: two. | Functional | a. Test: one works<br>b. Test: two works | x |\n',
     '| Q7 | Seven. | Quality | Analysis | x |\n',
+    '| IF2 | Two:<br>a. One.<br>b. Two.<br>c. Backlogged: three. | Interface | Test per facet | x |\n',
 ]
 
 
@@ -71,7 +72,8 @@ class Trace(unittest.TestCase):
 
     def test_each_facet_with_a_sentence_is_in_the_trace(self):
         trace = verify65.trace_of(*verify65.verification_column(ROWS))
-        self.assertEqual(trace['facets'], {'F9.a': 'Test: one works', 'Q7': 'Analysis'})
+        self.assertEqual(trace['facets'], {'F9.a': 'Test: one works', 'Q7': 'Analysis', 'IF2': 'Test per facet',
+                                           'IF2.a': 'Test per facet', 'IF2.b': 'Test per facet'})
 
     def test_the_real_trace_is_written_beside_verification_md(self):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
