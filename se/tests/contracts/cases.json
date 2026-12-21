@@ -1562,7 +1562,7 @@
  {
   "id": "CT.agent.pages/snapshot.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent pages/snapshot: Takes the answer of example \"se snapshot cockpit\": the fake responder gives it; the caller does not fail",
+  "text": "agent pages/snapshot: Takes the answer of example \"se snapshot status\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -4778,7 +4778,7 @@
  {
   "id": "CT.shell.pages/snapshot.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell pages/snapshot: Takes the answer of example \"se snapshot cockpit\": the fake responder gives it; the caller does not fail",
+  "text": "shell pages/snapshot: Takes the answer of example \"se snapshot status\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -8378,7 +8378,7 @@
  {
   "id": "CT.pages.pages/snapshot.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages pages/snapshot: Answers example \"se snapshot cockpit\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "pages pages/snapshot: Answers example \"se snapshot status\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
