@@ -140,7 +140,7 @@ groups:
     review: agent
     packages:
       MF1.1: {title: Manifest format, kind: enabler, serves: [Q17.a, DEC-6f], in: [MSG1.2], estimate_min: 75, do: "Define the manifest each element declares: commands, parameters, help, guards.", out: manifest schema and loader, where: [se/internal/resolve/], test: "every element's manifest loads; an unknown field is refused", names: [registry/manifests]}
-      MF1.2: {title: Manifests of the elements, kind: content, serves: [Q17.c], in: [MF1.1], estimate_min: 90, do: "Write one manifest per element from the 6.3 ports.", out: 18 manifests, where: [se/internal/*/module.yaml], test: "each command and parameter of the stories is in one manifest", refs: ["ch6/i2/contracts/ports.yaml: each element's ports"]}
+      MF1.2: {title: Manifests of the elements, kind: content, serves: [Q17.c], in: [MF1.1], estimate_min: 90, do: "Write one manifest per element from the 6.3 ports.", out: 18 manifests, where: ["<each element's folder>/module.yaml"], test: "each command and parameter of the stories is in one manifest", refs: ["ch6/i2/contracts/ports.yaml: each element's ports"]}
 
   CL1:
     title: Clock
