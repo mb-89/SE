@@ -41,7 +41,8 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **The card runner takes cards by itself.** A GitHub Actions job works one card at a time on API credits, with no
   session. Its report is a comment on the issue. `tools/card-runner.md` says what each comment asks of you.
   A design input of the runner is in the issue body and has no branch. A build of the runner ends in a pull
-  request: merge it after the person blesses the output, and not before.
+  request that merges itself once the output is blessed: at once for a trivial build, else at the person's bless.
+  Never merge it before.
 - **Agents pull their own cards.** A card with no tag goes to either box; `se:with-person` keeps it from the
   runner. A session takes a card only through `card_runner.py take`. A card with `se:runner` is the runner's
   now: do not change its labels, and do not push to its branch.
