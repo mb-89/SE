@@ -91,9 +91,9 @@ out = ['# 6.8 Red for the right reason', '',
        'is not built yet. Each integration test has a then clause that fails if SE does nothing.', '',
        f'{len(rows)} tests ({sum(1 for r in rows if r[0] == "integration")} integration, '
        f'{sum(1 for r in rows if r[0] == "story")} story); can fail: {len(T) - len(weak)} of {len(T)} integration '
-       f'tests (judged ones not counted as weak). Contract tests on {ct_pk} packages: {ct_red} red at the red run, '
-       f'{ct_own} written red in the build of a package before it, with the contract kit ({KIT}). Their can-fail '
-       'check is the runner\'s can-fail mode at the red run. Errors: {len(errors)}.', '']
+       f'tests (judged ones not counted as weak). Contract tests on {ct_pk} packages: {ct_red} red at the red run. '
+       f'{ct_own} were written red in the build of a package before it, with the contract kit ({KIT}). Their can-fail '
+       'check is the runner\'s can-fail mode at the red run. Errors: ' + str(len(errors)) + '.', '']
 if errors:
     out += ['## Errors', ''] + [f'- {e}' for e in errors] + ['']
 out += ['## Each test and its red reason', '',
