@@ -14,6 +14,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
+	"se/internal/testkit/shipped"
 )
 
 // HUB1.9 R1 (card, SE_REAL=1): a program holds the port of the person's hook.json; the daemon starts and runs on
@@ -57,7 +58,7 @@ func TestRealPortTakenShows(t *testing.T) {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+cfg, "HOME="+home)
+	env = append(env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+cfg, "HOME="+home, shipped.Env(t))
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}

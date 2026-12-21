@@ -1,11 +1,15 @@
 package hub
 
-import "testing"
+import (
+	"testing"
 
-// embedded gives the contracts built into se, or fails t.
+	"se/internal/testkit/shipped"
+)
+
+// embedded gives the contracts of the default component list, or fails t.
 func embedded(t testing.TB) Contracts {
 	t.Helper()
-	c, err := Embedded()
+	c, err := NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatal(err)
 	}

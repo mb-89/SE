@@ -2,11 +2,14 @@ package resolve_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/shipped"
 )
 
 // installedEcho is the module folder of an installed module with a program (MOD1.11 P2).
@@ -19,15 +22,14 @@ func installedEcho() fstest.MapFS {
 	}
 }
 
-// MOD1.11: the resolver reads installed module folders beside the built-in modules, and a project's components name
-// which of them are candidates.
+// F66.c: the candidates of a plan are the hub's own parts and the installed folders that the component list names.
+// SE's own modules are default entries of the list and take the same way as any other module.
 func TestInstalledModulesAreNamedByComponents(t *testing.T) {
 	names, err := fakehub.Contracts(t).Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}
-	fsys, root := resolve.Builtin()
-	ms, err := resolve.Load(fsys, root)
+	core, err := resolve.Core()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,29 +38,77 @@ func TestInstalledModulesAreNamedByComponents(t *testing.T) {
 		im[0].Dir() != "/h/.se/modules/echo" {
 		t.Fatalf("installed: %+v %v", im, err)
 	}
-	all := slices.Concat(ms, im)
+	own, err := resolve.Installed(shipped.FS(), "/h/.se/modules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	noWork := slices.DeleteFunc(slices.Clone(own), func(m *resolve.Manifest) bool { return m.Element == "work" })
 	for _, tc := range []struct {
-		yaml string
-		ok   bool
-		id   string
+		name, yaml string
+		ms         []*resolve.Manifest
+		missing    string // the component the refusal names; "" for a plan
 	}{
-		{"components:\n  se: {}\n  echo: {}\n", true, ""},
-		{"components:\n  se: {}\n", true, ""},
-		{"components:\n  se: {}\n  ghost: {}\n", false, resolve.IDComponentUnknown},
-		{"components:\n  se: {}\n  help: {}\n", false, resolve.IDComponentUnknown}, // a built-in module is no installed one
+		{"an added module", "components:\n  se: {}\n  echo: {}\n", slices.Concat(core, own, im), ""},
+		{"the default list", "", slices.Concat(core, own), ""},
+		{"a default entry named again", "components:\n  help: {}\n", slices.Concat(core, own), ""},
+		{"a module nobody installed", "components:\n  ghost: {}\n", slices.Concat(core, own), "ghost"},
+		{"a door of the hub is no module", "components:\n  clock: {}\n", slices.Concat(core, own), "clock"},
+		{"SE's own module, not installed", "", slices.Concat(core, noWork), "work"},
+		{"nothing installed", "", core, "agent, benchmark, checks"},
 	} {
-		p, err := resolve.ReadProject([]byte(tc.yaml))
-		if err != nil {
-			t.Fatal(err)
+		plan, errs := resolve.Check(project(t, tc.yaml), names, tc.ms)
+		if tc.missing == "" {
+			if len(errs) > 0 {
+				t.Errorf("%s: %v", tc.name, errs)
+			}
+			continue
 		}
-		plan, errs := resolve.Check(p, names, all)
-		if tc.ok != (len(errs) == 0) || (!tc.ok && errs[0].ID != tc.id) {
-			t.Errorf("%q: plan %v errors %v; want ok %v %s", tc.yaml, plan != nil, errs, tc.ok, tc.id)
+		if plan != nil || !slices.ContainsFunc(errs, func(r *msg.Refusal) bool {
+			return r.ID == resolve.IDComponentUnknown && strings.Contains(r.Cause, "names "+tc.missing)
+		}) {
+			t.Errorf("%s: plan %v, errors %v; want %s for %s", tc.name, plan != nil, errs, resolve.IDComponentUnknown, tc.missing)
 		}
 	}
-	p, _ := resolve.ReadProject([]byte("components:\n  se: {}\n  echo: {}\n  alpha: {}\n"))
-	if !slices.Equal(p.Components, []string{"alpha", "echo"}) {
-		t.Errorf("components %v; want alpha, echo", p.Components)
+	if p := project(t, "components:\n  se: {}\n  echo: {}\n"); !slices.Contains(p.Components, "echo") ||
+		!slices.Contains(p.Components, "work") || slices.Contains(p.Components, "se") {
+		t.Errorf("components %v; want echo beside the default entries, without se", p.Components)
+	}
+}
+
+// F66.c: an installed module that the list does not name is in no plan (MOD1 D4).
+func TestUnlistedModuleIsInNoPlan(t *testing.T) {
+	ms := modules(t, echoMod, logMod)
+	plan, errs := resolve.Check(resolve.Project{Components: []string{"echo"}}, tinyNames(), ms)
+	if len(errs) > 0 || len(plan.Modules) != 1 || plan.Modules[0].Element != "echo" {
+		t.Errorf("plan %+v, errors %v; want echo alone", plan, errs)
+	}
+}
+
+// MOD1.11: the default list and the folders the installer writes are the same modules, and each folder of SE is
+// either a module or a part of the hub.
+func TestDefaultListIsWhatTheInstallerWrites(t *testing.T) {
+	own, err := resolve.Installed(shipped.FS(), "/m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range own {
+		got = append(got, m.Element)
+	}
+	slices.Sort(got)
+	if want := resolve.Defaults(); !slices.Equal(got, want) {
+		t.Errorf("the installer writes %v; components.yaml names %v", got, want)
+	}
+	core, err := resolve.Core()
+	if err != nil {
+		t.Fatal(err)
+	}
+	every, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(core)+len(own) != len(every) {
+		t.Errorf("%d parts of the hub and %d modules; want the %d of SE", len(core), len(own), len(every))
 	}
 }
 

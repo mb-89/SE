@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,11 +21,11 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/releases"
+	"se/internal/resolve"
 )
 
-// release holds the files of the SE release: what the se component and each module component install. A module's
-// files are in modules/<module>/; the installer writes them to ~/.se/modules/<module>/, where the resolver reads the
-// installed modules (MOD1.11 P2). SE has no Git hook (CR-13 #828).
+// release holds the files of the SE release that the installer brings itself. SE's own modules come beside them, as
+// modules/<module>/ (moduleFiles). SE has no Git hook (CR-13 #828).
 //
 //go:embed release
 var release embed.FS
@@ -70,23 +71,34 @@ func writeLock(x sio.IO, l lock) error {
 
 func sum(b []byte) string { return installed.Sum(b) }
 
-// owned gives the release files of a component: the se component has every file but those of modules/.
+// moduleFiles gives SE's own modules as installed module folders: modules/<module>/<file> -> its text. The hub and
+// the resolver read them in ~/.se/modules (MOD1.11 P2); there is no other source of a module.
+func moduleFiles() map[string][]byte {
+	files, err := resolve.Shipped()
+	if err != nil {
+		panic("SE's own modules do not load: " + err.Error()) // a broken build: a test loads them
+	}
+	out := map[string][]byte{}
+	for p, b := range files {
+		out["modules/"+p] = b
+	}
+	return out
+}
+
+// owned gives the release files of a component: the se component has every file, SE's own modules included.
 func owned(x sio.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			rel := strings.TrimPrefix(p, "release/")
-			comp, _, _ := strings.Cut(strings.TrimPrefix(rel, "modules/"), "/")
-			if !strings.HasPrefix(rel, "modules/") {
-				comp = "se"
-			}
-			if comp == name {
+			if name == "se" {
 				out = append(out, rel)
 			}
 		}
 		return nil
 	})
 	if name == "se" {
+		out = append(out, slices.Sorted(maps.Keys(moduleFiles()))...)
 		for _, n := range programNames() {
 			out = append(out, Program(x, n))
 		}
@@ -119,6 +131,9 @@ func Program(x sio.IO, name string) string {
 func content(x sio.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
+	}
+	if b, ok := moduleFiles()[p]; ok {
+		return b, nil
 	}
 	return release.ReadFile("release/" + p)
 }

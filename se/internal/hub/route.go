@@ -56,29 +56,33 @@ type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
 	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
-	// Components are the installed modules the project names (MOD1.11): the hub starts their programs.
+	// Components is the project's component list (MOD1.11): the hub starts the programs of these modules.
 	Components []string
+	modules    []*resolve.Manifest // the hub's own parts and the installed modules: the candidates of a plan
 }
 
-// Embedded gives the contracts built into se: the catalog, and the plan of the built-in modules for a project with
-// no port changes. It compiles contracts.cue: every program of SE does, once, at start (MSG1.4).
-func Embedded() (Contracts, error) {
+// NewContracts gives the contracts of a project with the default component list: the compiled catalog, and the plan
+// of the installed module folders of fsys, the folder dir of the machine (MOD1.11). It compiles contracts.cue: every
+// program of SE does, once, at start (MSG1.4).
+func NewContracts(fsys fs.FS, dir string) (Contracts, error) {
 	c, err := contract.New()
 	if err != nil {
 		return Contracts{}, err
 	}
-	return Contracts{Checker: c}.ForProject(nil)
+	ms, err := resolve.Core()
+	if err != nil {
+		return Contracts{}, err
+	}
+	installed, err := resolve.Installed(fsys, dir)
+	if err != nil {
+		return Contracts{}, err
+	}
+	return Contracts{Checker: c, modules: append(ms, installed...)}.ForProject(nil)
 }
 
-// ForProject checks the built-in modules again for the project's se.yaml (components.se.connect) and gives the
+// ForProject checks the wiring for the project's se.yaml, its components and its port changes, and gives the
 // contracts of its plan. On any error it gives a *resolve.Refused with every error, and no contracts (MOD1 D10).
 func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
-	return c.ForProjectIn(seYAML, nil, "")
-}
-
-// ForProjectIn is ForProject with the installed module folders of installed, the folder dir of the machine (MOD1.11 P2):
-// the modules that the project's components name are candidates of the plan, with the built-in ones.
-func (c Contracts) ForProjectIn(seYAML []byte, installed fs.FS, dir string) (Contracts, error) {
 	names, err := c.Checker.Names()
 	if err != nil {
 		return Contracts{}, err
@@ -87,23 +91,11 @@ func (c Contracts) ForProjectIn(seYAML []byte, installed fs.FS, dir string) (Con
 	if err != nil {
 		return Contracts{}, err
 	}
-	fsys, root := resolve.Builtin()
-	ms, err := resolve.Load(fsys, root)
-	if err != nil {
-		return Contracts{}, err
-	}
-	if installed != nil {
-		im, err := resolve.Installed(installed, dir)
-		if err != nil {
-			return Contracts{}, err
-		}
-		ms = append(ms, im...)
-	}
-	plan, errs := resolve.Check(p, names, ms)
+	plan, errs := resolve.Check(p, names, c.modules)
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info, Components: p.Components}, nil
+	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info, Components: p.Components, modules: c.modules}, nil
 }
 
 // Plan gives the wiring of c.

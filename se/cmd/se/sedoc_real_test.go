@@ -15,6 +15,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/sedoc"
+	"se/internal/testkit/shipped"
 	"se/std"
 )
 
@@ -48,7 +49,7 @@ func TestRealAgentCreateRefuseFix(t *testing.T) {
 			}
 		}
 	})
-	env := append(os.Environ(), hub.DirEnv+"="+run)
+	env := append(os.Environ(), shipped.Env(t), hub.DirEnv+"="+run)
 	git := exec.Command("git", "init", "-q", "-b", "main")
 	git.Dir = proj
 	if out, err := git.CombinedOutput(); err != nil {

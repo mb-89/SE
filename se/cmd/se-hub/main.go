@@ -1,7 +1,7 @@
 // Command se-hub is SE's core program (MOD1 D2, MOD1.9.1): the hub, the configuration, the catalog and the
 // resolver. It names no module: it imports only the hub, the resolver, the catalog, the doors it needs and the
 // modules' files. It runs the machine's hub daemon until a signal ends it or it stands idle. The modules' parts run
-// in the module host, `se modules`, which it starts with the modules that have a part (MOD1.9.2).
+// in the module host, `se modules`, which it starts with the installed modules that have a part (MOD1.9.2, MOD1.11).
 package main
 
 import (
@@ -19,7 +19,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
-	"se/internal/resolve"
 )
 
 // IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR), as `se hub` reads it.
@@ -63,7 +62,7 @@ func run(env map[string]string) int {
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Folder: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }, Env: env,
-		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
+		ModuleHost: []string{hostProgram(start), "modules"}}
 	err := hub.Serve(dir, idle, done, doors, modules)
 	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over (HUB1.10)
 		if err := (programs.Process{}).Detached(start, nil, os.Environ()); err != nil {

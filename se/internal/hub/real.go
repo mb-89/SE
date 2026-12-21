@@ -51,7 +51,8 @@ type Doors struct {
 	Program func() string
 	// Folder gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
 	Folder func(dir string) fs.FS
-	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
+	// ModuleHost is the command of the module host, its program and first arguments (MOD1.9.2 H3);
+	// the hub adds the installed modules whose parts it runs (MOD1.11). None: the
 	// daemon starts no module host.
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).

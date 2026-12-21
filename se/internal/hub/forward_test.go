@@ -10,6 +10,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/testkit/shipped"
 )
 
 // hostBin is the program of the module host in the tests.
@@ -34,7 +35,7 @@ func newHostRig(t *testing.T) *hostRig {
 		return func() {}, nil
 	}}
 	h.procs.Program(hostBin, func(p *FakeProc) int { return module.RunHost(p.Sys(), parts, p.Args[1:]) })
-	c, err := Embedded()
+	c, err := NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatal(err)
 	}

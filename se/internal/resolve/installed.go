@@ -6,21 +6,22 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
+	"se"
 	"se/internal/msg"
 )
 
 // The IDs of the refusals about installed modules (MOD1.11).
 const (
 	IDComponentUnknown = "resolve.component.unknown" // se.yaml names a component that no installed module folder is
-	IDComponentClash   = "resolve.component.clash"   // an installed module has the element of a built-in module
 )
 
 // ModuleFile is the name of the manifest inside an installed module's folder.
 const ModuleFile = "module.yaml"
 
 // Program is the program of an installed module: a file in the module's folder that the hub starts and that speaks
-// the hub's module protocol (MOD1.11). A built-in module has none; its parts run in the module host.
+// the hub's module protocol (MOD1.11). A module without one is wiring, and its part, if any, runs in the module host.
 type Program struct {
 	File    string   `yaml:"file"`            // the program's file, relative to the module's folder (the system adds .exe)
 	Args    []string `yaml:"args,omitempty"`  // its arguments
@@ -28,7 +29,7 @@ type Program struct {
 	Names   []string `yaml:"names,omitempty"` // the standard names the program answers through the hub
 }
 
-// Dir gives the folder of an installed module, as the files door reads it; "" for a built-in module.
+// Dir gives the folder of an installed module, as the files door reads it; "" for a manifest read from another place.
 func (m *Manifest) Dir() string { return m.dir }
 
 // Installed reads the installed module folders of fsys: <module>/module.yaml, one folder per module (P2). The
@@ -64,7 +65,7 @@ func Installed(fsys fs.FS, dir string) ([]*Manifest, error) {
 				Remedy:      "run the installer again to repair " + e.Name()})
 			continue
 		}
-		m.installed, m.dir = true, path.Join(dir, e.Name())
+		m.dir = path.Join(dir, e.Name())
 		ms = append(ms, m)
 	}
 	if len(errs) > 0 {
@@ -73,28 +74,67 @@ func Installed(fsys fs.FS, dir string) ([]*Manifest, error) {
 	return ms, nil
 }
 
-// Named gives the installed modules of ms that the project's components name, and refuses a component that no
-// installed module is.
-func Named(p Project, ms []*Manifest) ([]*Manifest, []*msg.Refusal) {
-	var out []*Manifest
-	var errs []*msg.Refusal
-	for _, c := range p.Components {
-		i := slices.IndexFunc(ms, func(m *Manifest) bool { return m.installed && m.Element == c })
-		if i < 0 {
-			errs = append(errs, &msg.Refusal{ID: IDComponentUnknown,
-				Cause:       fmt.Sprintf("se.yaml names the component %s, and no module of that name is installed", c),
-				Expectation: "each component of se.yaml, other than se, is an installed module folder in ~/.se/modules",
-				Remedy:      "install the module with RUNME setup, or take the component out of se.yaml"})
+// Core gives the manifests of the hub and of its doors: what the hub needs to run at all. They are part of the hub
+// and in every plan; no component list names them (MOD1.11).
+func Core() ([]*Manifest, error) {
+	ms, err := Load(se.Core(), "se")
+	for _, m := range ms {
+		m.core = true
+	}
+	return ms, err
+}
+
+// Shipped gives SE's own modules as the installer writes them: the files of each module's folder, by their path
+// <module>/<file> below ~/.se/modules. The hub never reads it: the installed folders are its one source (MOD1.11).
+func Shipped() (map[string][]byte, error) {
+	fsys := se.Modules()
+	core, err := Core()
+	if err != nil {
+		return nil, err
+	}
+	ms, err := Load(fsys, "se")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	for _, m := range ms {
+		if slices.ContainsFunc(core, func(c *Manifest) bool { return c.Element == m.Element }) {
 			continue
 		}
-		if slices.ContainsFunc(ms, func(m *Manifest) bool { return !m.installed && m.Element == c }) {
-			errs = append(errs, &msg.Refusal{ID: IDComponentClash,
-				Cause:       fmt.Sprintf("the installed module %s has the element of a built-in module", c),
-				Expectation: "an installed module's element is no element of SE",
-				Remedy:      "remove the module with RUNME setup, or install it under another name"})
+		folder := path.Dir(strings.TrimPrefix(m.path, "se/"))
+		err := fs.WalkDir(fsys, folder, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := fs.ReadFile(fsys, p)
+			out[path.Join(m.Element, strings.TrimPrefix(p, folder+"/"))] = b
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// named gives the modules of ms that the project's component list names. One refusal names every component that no
+// installed folder is.
+func named(p Project, ms []*Manifest) ([]*Manifest, []*msg.Refusal) {
+	var out []*Manifest
+	var missing []string
+	for _, c := range p.Components {
+		i := slices.IndexFunc(ms, func(m *Manifest) bool { return !m.core && m.Element == c })
+		if i < 0 {
+			missing = append(missing, c)
 			continue
 		}
 		out = append(out, ms[i])
 	}
-	return out, errs
+	if len(missing) == 0 {
+		return out, nil
+	}
+	return out, []*msg.Refusal{{ID: IDComponentUnknown,
+		Cause:       "the component list names " + strings.Join(missing, ", ") + ", and no installed module folder has that name",
+		Expectation: "each component, SE's own modules included, is a module folder in ~/.se/modules",
+		Remedy:      "run RUNME setup install, which writes the module folders; or take a component you added out of se.yaml"}}
 }

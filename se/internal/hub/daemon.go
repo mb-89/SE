@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -22,10 +23,19 @@ const hostVersion = "1.0.0"
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
 // then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
 // (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. modules is the folder of the installed
-// module folders (~/.se/modules, MOD1.11); the hub starts the programs of the modules that a project names (HUB1.4). parts are what the program hands the daemon to run
-// beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
-// (HUB1.10): ErrReplaced for a new build, nil for a removed one.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, modules string, parts ...Part) error {
+// module folders (~/.se/modules, MOD1.11): every module the hub starts comes from there, and a component list names it.
+// The hub starts the programs of the modules that a project names (HUB1.4). At its own start it starts the parts of
+// the modules on the default list. parts are the parts that the program can run in the daemon, each with its module
+// (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes (HUB1.10):
+// ErrReplaced for a new build, nil for a removed one.
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, modules string, parts ...ModulePart) error {
+	boot, hosted, err := bootModules(d.folder(modules), modules)
+	if err != nil {
+		return err
+	}
+	if len(hosted) == 0 {
+		d.ModuleHost = nil // no installed module has a part: there is nothing to host
+	}
 	files, c := d.files(dir), d.Clock
 	// The files door makes the private runtime folder and its store folder with the first file written there.
 	if err := files.Write(jsMark, nil, owner); err != nil {
@@ -79,7 +89,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 	var always []Component
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		always = append(always, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
+			Program: d.ModuleHost[0], Args: slices.Concat(d.ModuleHost[1:], hosted), Hub: true, Enabled: true})
 	}
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Always: always,
 		URL: s.ClientURL(), Locks: dir, Folder: d.folder, Installed: modules,
@@ -107,7 +117,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 			return nil
 		}, sup)
 	}
-	ph := &partHost{s: s, a: a, register: register, buses: map[string]*Bus{}}
+	ph := &partHost{s: s, a: a, register: register, buses: map[string]*Bus{},
+		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
 	if _, err := nc.Subscribe(registerSubject, func(m *nats.Msg) {
@@ -151,7 +162,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		ph.starts.each(f.starter)
 	}
 	for _, p := range parts {
-		stop, err := p(host)
+		if !boot[p.Module] {
+			continue
+		}
+		stop, err := p.Run(host)
 		if err != nil {
 			return err
 		}

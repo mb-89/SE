@@ -54,7 +54,7 @@ func followers(line string) string {
 	return head + " followers [" + strings.Join(fs, " ") + "]"
 }
 
-// T9 of MOD1.2: the plan of the built-in modules with an empty se.yaml is the wiring of wiring.yaml before the
+// T9 of MOD1.2: the plan of the hub and SE's own modules with an empty se.yaml is the wiring of wiring.yaml before the
 // move (testdata/wiring.golden.json, written from it with SE_WRITE_WIRING=1 before it went).
 func TestBuiltinPlanEqualsWiring(t *testing.T) {
 	got := dump(fakehub.Contracts(t).Plan())
@@ -115,6 +115,20 @@ func modules(t *testing.T, srcs ...string) []*resolve.Manifest {
 	return out
 }
 
+// all gives p with every module of ms on its component list.
+func all(p resolve.Project, ms []*resolve.Manifest) resolve.Project {
+	p.Components = nil
+	for _, m := range ms {
+		p.Components = append(p.Components, m.Element)
+	}
+	return p
+}
+
+// check checks p with every module of ms on its component list.
+func check(p resolve.Project, names msg.Names, ms []*resolve.Manifest) (*resolve.Plan, []*msg.Refusal) {
+	return resolve.Check(all(p, ms), names, ms)
+}
+
 // project reads an se.yaml.
 func project(t *testing.T, seYAML string) resolve.Project {
 	t.Helper()
@@ -138,7 +152,7 @@ func ids(rs []*msg.Refusal) []string {
 func TestCheckTwoWriters(t *testing.T) {
 	twin := strings.Replace(echoMod, "element: echo", "element: twin", 1)
 	twin = strings.Replace(twin, "  say: {port: answer request answer, name: echo/say}\n", "", 1)
-	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, twin, showMod, logMod))
+	plan, errs := check(resolve.Project{}, tinyNames(), modules(t, echoMod, twin, showMod, logMod))
 	if plan != nil || len(errs) != 1 || errs[0].ID != resolve.IDWriterTwo {
 		t.Fatalf("plan %v, errors %v; want one %s and no plan", plan, ids(errs), resolve.IDWriterTwo)
 	}
@@ -152,19 +166,19 @@ func TestCheckTwoWriters(t *testing.T) {
 // T2 (card): a needed name has no writer among the candidates: the error names it, and nothing loads.
 func TestCheckMissingWriter(t *testing.T) {
 	show := strings.Replace(showMod, "name: log/append, optional: true", "name: log/append", 1)
-	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, show))
+	plan, errs := check(resolve.Project{}, tinyNames(), modules(t, echoMod, show))
 	if plan != nil || len(errs) != 1 || errs[0].ID != resolve.IDNameMissing || !strings.Contains(errs[0].Error(), "log/append") {
 		t.Fatalf("plan %v, errors %v; want one %s for log/append", plan, errs, resolve.IDNameMissing)
 	}
 	echoGone := modules(t, showMod, logMod)
-	if _, errs := resolve.Check(resolve.Project{}, tinyNames(), echoGone); len(errs) != 1 || errs[0].ID != resolve.IDNameMissing {
+	if _, errs := check(resolve.Project{}, tinyNames(), echoGone); len(errs) != 1 || errs[0].ID != resolve.IDNameMissing {
 		t.Errorf("a reader of echo/last with no writer: %v; want %s", ids(errs), resolve.IDNameMissing)
 	}
 }
 
 // T3: an optional reader or caller with no writer or responder gives a plan.
 func TestCheckOptionalPort(t *testing.T) {
-	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, showMod))
+	plan, errs := check(resolve.Project{}, tinyNames(), modules(t, echoMod, showMod))
 	if len(errs) > 0 || plan == nil {
 		t.Fatalf("errors %v; want a plan", errs)
 	}
@@ -176,7 +190,7 @@ func TestCheckOptionalPort(t *testing.T) {
 // T4: connect: moves a port to another name; its readers follow only by their own names.
 func TestConnectOverride(t *testing.T) {
 	p := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/other\n      show.last: echo/other\n")
-	plan, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
+	plan, errs := check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -192,7 +206,7 @@ func TestConnectOverride(t *testing.T) {
 // unknown module, or a connect: of an unknown port, gives resolve.link.unknown.
 func TestDirectLink(t *testing.T) {
 	p := project(t, "components:\n  se:\n    connect:\n      show.last: echo.last\n")
-	plan, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
+	plan, errs := check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -206,7 +220,7 @@ func TestDirectLink(t *testing.T) {
 		"components:\n  se:\n    connect:\n      show.last: ghost.last\n",
 		"components:\n  se:\n    connect:\n      ghost.last: echo/last\n",
 	} {
-		_, errs := resolve.Check(project(t, se), tinyNames(), modules(t, echoMod, showMod, logMod))
+		_, errs := check(project(t, se), tinyNames(), modules(t, echoMod, showMod, logMod))
 		if len(errs) != 1 || errs[0].ID != resolve.IDLinkUnknown {
 			t.Errorf("%q: %v; want one %s", se, ids(errs), resolve.IDLinkUnknown)
 		}
@@ -216,7 +230,7 @@ func TestDirectLink(t *testing.T) {
 // T6: a connect: to a name of another type gives resolve.type.mismatch.
 func TestTypeMismatch(t *testing.T) {
 	p := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/note\n")
-	_, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
+	_, errs := check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
 	if !slices.Contains(ids(errs), resolve.IDTypeMismatch) {
 		t.Errorf("errors %v; want %s", ids(errs), resolve.IDTypeMismatch)
 	}
@@ -225,17 +239,17 @@ func TestTypeMismatch(t *testing.T) {
 // T7: a reload with a broken se.yaml keeps the old plan and gives the errors; a good one gives the new plan.
 func TestReloadKeepsOld(t *testing.T) {
 	ms := modules(t, echoMod, showMod, logMod)
-	old, errs := resolve.Check(resolve.Project{}, tinyNames(), ms)
+	old, errs := check(resolve.Project{}, tinyNames(), ms)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
 	bad := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/note\n")
-	got, errs := resolve.Reload(old, bad, tinyNames(), ms)
+	got, errs := resolve.Reload(old, all(bad, ms), tinyNames(), ms)
 	if got != old || len(errs) == 0 {
 		t.Errorf("a broken reload: plan changed %v, errors %v; want the old plan and the errors", got != old, ids(errs))
 	}
 	good := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/other\n      show.last: echo/other\n")
-	if got, errs = resolve.Reload(old, good, tinyNames(), ms); got == old || len(errs) > 0 {
+	if got, errs = resolve.Reload(old, all(good, ms), tinyNames(), ms); got == old || len(errs) > 0 {
 		t.Errorf("a good reload: new plan %v, errors %v", got != old, errs)
 	}
 }

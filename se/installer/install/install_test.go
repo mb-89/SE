@@ -261,7 +261,7 @@ func TestNoGitHook(t *testing.T) {
 		t.Fatal("hooks/pre-push is installed")
 	}
 	for _, p := range owned(sio.IO{}, "se") {
-		if strings.HasPrefix(p, "modules/") || p == "hooks/pre-push" {
+		if p == "hooks/pre-push" {
 			t.Errorf("a file of the se component: %s", p)
 		}
 	}
@@ -436,4 +436,42 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 func want(x sio.IO) []byte {
 	b, _ := x.Releases.Program("se")
 	return b
+}
+
+// F66.c: the install writes SE's own modules as installed module folders, the default entries of the component list;
+// a changed one is repaired, and a removal takes them away.
+func TestInstallWritesSEsModules(t *testing.T) {
+	x, _ := machine(t)
+	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
+		t.Fatalf("install: %+v", a)
+	}
+	file := func(m string) string { return "/h/.se/modules/" + m + "/module.yaml" }
+	for _, m := range resolve.Defaults() {
+		b, err := x.Files.Read(file(m))
+		if err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+		if got, err := resolve.Parse(file(m), b); err != nil || got.Element != m {
+			t.Errorf("%s: %+v %v", m, got, err)
+		}
+	}
+	if _, err := x.Files.Read(file("clock")); err == nil {
+		t.Error("a door of the hub is installed as a module")
+	}
+	want, _ := x.Files.Read(file("work"))
+	if err := x.Files.Write(file("work"), []byte("broken"), files.Installer); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := run(x, "", "repair"); a.Result != "repaired: modules/work/module.yaml" {
+		t.Errorf("repair: %+v", a)
+	}
+	if got, _ := x.Files.Read(file("work")); !bytes.Equal(got, want) {
+		t.Errorf("the repaired file is %q", got)
+	}
+	if a, _ := run(x, "", "remove", "--all"); a.Kind != cli.Done {
+		t.Fatalf("remove: %+v", a)
+	}
+	if _, err := x.Files.Read(file("work")); err == nil {
+		t.Error("the module folders stay after remove --all")
+	}
 }

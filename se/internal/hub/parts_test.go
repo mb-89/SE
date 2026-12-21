@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
+	"se/internal/testkit/shipped"
 )
 
 // nilHub is a hub that a starter only passes on.
@@ -81,7 +82,7 @@ type machineRig struct {
 func newMachineRig(t *testing.T) *machineRig {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
-	contracts, err := Embedded()
+	contracts, err := NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatal(err)
 	}

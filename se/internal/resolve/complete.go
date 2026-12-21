@@ -56,7 +56,7 @@ func Complete(p Project, names msg.Names, modules []*Manifest, key string) []str
 	}
 	var out []string
 	for _, c := range cands {
-		q := Project{Connect: maps.Clone(p.Connect)}
+		q := Project{Connect: maps.Clone(p.Connect), Components: p.Components}
 		if q.Connect == nil {
 			q.Connect = map[string]string{}
 		}
