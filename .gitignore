@@ -4,9 +4,6 @@ __pycache__/
 # The estimate calibration lives in Git (DEC-U72); the rest of .se/ is local state.
 !/.se/calibration.yaml
 
-# the card writer's run log (tools/cards.py --go)
-tools/made.json
-
 # Go test binaries (go test -c)
 *.test
 /se/se

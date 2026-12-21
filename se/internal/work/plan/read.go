@@ -21,7 +21,7 @@ type Plan struct {
 }
 
 // StateLabel gives the state label of an issue's labels as the cockpit reads it: each old name as its new one, the
-// first label of the cockpit's states; "" when none. TestSameStatesAsTheCockpit keeps it equal to the cockpit's code.
+// first label of the cockpit's states; "" when none. The cockpit is se-flow's page; its states are se-flow's flow.json.
 func StateLabel(labels []string) string {
 	if s := issues.StatesIn(labels, issues.StateLabels()); len(s) > 0 {
 		return s[0]

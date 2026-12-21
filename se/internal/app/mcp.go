@@ -30,7 +30,13 @@ func mcpWith(x sio.IO, args []string, t cli.Term, host planHost) cli.Answer {
 		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
 	}
 	defer stop()
-	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(append(append(answered, documentRequests(x)...), idRequests(x)...)), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Caller(x.Env).Chat,
+	cockpit, stopCockpit, err := serveCockpit(x)
+	if err != nil {
+		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
+	}
+	defer stopCockpit()
+	answered = append(append(append(answered, cockpit...), documentRequests(x)...), idRequests(x)...)
+	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(answered), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Caller(x.Env).Chat,
 		Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {
 		return cli.Fail(err.Error(), "restart the MCP server")
