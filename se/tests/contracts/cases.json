@@ -1370,7 +1370,7 @@
  {
   "id": "CT.agent.notes/artifact.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -6050,7 +6050,7 @@
  {
   "id": "CT.items.items/put.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "items items/put: Refuses error case \"a path the caller does not own\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "items items/put: Refuses error case \"a path the caller does not own\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -8426,7 +8426,7 @@
  {
   "id": "CT.pages.pages/snapshot.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages pages/snapshot: Refuses error case \"a page with no rule\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "pages pages/snapshot: Refuses error case \"a page with no rule\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9794,7 +9794,7 @@
  {
   "id": "CT.process.gate/verdict.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses error case \"an item has no answer\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process gate/verdict: Refuses error case \"an item has no answer\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9938,7 +9938,7 @@
  {
   "id": "CT.process.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9962,7 +9962,7 @@
  {
   "id": "CT.process.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10394,7 +10394,7 @@
  {
   "id": "CT.process.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10802,7 +10802,7 @@
  {
   "id": "CT.sedoc.doc/create.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/create: Refuses error case \"a mark the template does not allow\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/create: Refuses error case \"a mark the template does not allow\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10874,7 +10874,7 @@
  {
   "id": "CT.sedoc.doc/get.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/get: Refuses error case \"a home a person broke\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/get: Refuses error case \"a home a person broke\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10946,7 +10946,7 @@
  {
   "id": "CT.sedoc.doc/patch.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/patch: Refuses error case \"a stale base\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/patch: Refuses error case \"a stale base\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11282,7 +11282,7 @@
  {
   "id": "CT.settings.cfg/set.8",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"project scope from an agent\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"project scope from an agent\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11306,7 +11306,7 @@
  {
   "id": "CT.settings.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11330,7 +11330,7 @@
  {
   "id": "CT.settings.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11858,7 +11858,7 @@
  {
   "id": "CT.vc.host/issues.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc host/issues: Refuses error case \"the body changed since it was read\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc host/issues: Refuses error case \"the body changed since it was read\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11930,7 +11930,7 @@
  {
   "id": "CT.vc.ids/take.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc ids/take: Refuses error case \"an unknown prefix with no description\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc ids/take: Refuses error case \"an unknown prefix with no description\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12050,7 +12050,7 @@
  {
   "id": "CT.vc.vc/read.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/read: Refuses error case \"a ref with no commit\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc vc/read: Refuses error case \"a ref with no commit\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12122,7 +12122,7 @@
  {
   "id": "CT.vc.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],

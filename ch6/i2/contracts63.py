@@ -315,7 +315,7 @@ for n, b in sorted(bound.items()):
             for k, e in spec['examples'].items():
                 add(f'Answers example "{k}": the answer meets guarantee and the example; the calls are the scripted ones, in order' + (f'; writes {", ".join(e["writes"])}' if e['writes'] else ''))
             for k, e in spec['errors'].items():
-                if e['refuses']: add(f'Refuses error case "{k}": a refusal with Q5 that meets the case; nothing is written')
+                if e['refuses']: add(f'Refuses error case "{k}": a refusal with Q5 that meets the case. Nothing is written')
                 else: add(f'Answers error case "{k}": the answer meets guarantee and the case' + (f'; writes {", ".join(e["writes"])}' if e['writes'] else ''))
             for k, e in spec['examples'].items():
                 if e['acts']: add(f'Refuses an agent (F64): example "{k}" with actor agent and no proof. It gives a refusal with Q5. Its remedy names {places(spec)}. Nothing is written')

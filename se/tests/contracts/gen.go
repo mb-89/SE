@@ -292,7 +292,7 @@ func Generate(s Source) []Case {
 				}
 				for _, k := range er.Keys {
 					if er.Vals[k].Refuses {
-						add(fmt.Sprintf(`Refuses error case "%s": a refusal with Q5 that meets the case; nothing is written`, k))
+						add(fmt.Sprintf(`Refuses error case "%s": a refusal with Q5 that meets the case. Nothing is written`, k))
 					} else {
 						add(fmt.Sprintf(`Answers error case "%s": the answer meets guarantee and the case%s`, k, writes(er.Vals[k])))
 					}
