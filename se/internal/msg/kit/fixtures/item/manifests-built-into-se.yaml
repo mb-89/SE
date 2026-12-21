@@ -1654,6 +1654,9 @@
         text: The old shells pass arguments to programs as one string and break quotes and empty arguments.
         topic: guard.shell.old-shell
       - kind: guard
+        text: 'A card that fails a check must not leave the box: its body goes to GitHub only through tools/card_write.py, which checks it first (TR1).'
+        topic: guard.card.direct-write
+      - kind: guard
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
       - kind: term
@@ -1840,6 +1843,12 @@
         match: []
         name: shell.old-shell
         remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: a card's body goes to GitHub only through tools/card_write.py, which writes nothing while a check fails (TR1)
+        help: 'A card that fails a check must not leave the box: its body goes to GitHub only through tools/card_write.py, which checks it first (TR1).'
+        level: block
+        match: []
+        name: card.direct-write
+        remedy: 'write the card to a file and run python3 tools/card_write.py --repo OWNER/NAME --number N --body FILE (a new card: --title TITLE instead of --number)'
       - expectation: a command line the guard can read (DEC-U28 rule 5)
         help: The guard cannot see what the line runs.
         level: block
@@ -1847,7 +1856,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: b8eca76049b5
+  hash: 7514bca3c2ab
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

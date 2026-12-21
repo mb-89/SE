@@ -1832,6 +1832,18 @@ const lineBtn = (n, id, act) => '[data-item="' + n + '"] details.ln[data-line="'
 const rowBless = (n) => '[data-item="' + n + '"] > summary button[data-act="bless"]';
 const marker = (c) => JSON.parse(/se:answer (\{.*\}) -->/.exec(c.body)[1]);
 
+test('T72b a card that fails its trace joins no queue: it is listed as a problem; with no trace file nothing is judged (TR1, F56.a)', async (b, fake) => {
+  fake.files.set('acme/proj@:ch6/i2/trace65.json', JSON.stringify({ facets: { Q5: 'Test: every stop carries all four' } }));
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  fake.add({ number: 2, title: 'ER1.5 Untraced', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: wiEdit(WI_BODY, 'serves: [Q5]', 'serves: [DEC-U81]') });
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(() => page.$('details.queue[data-queue="waiting"] [data-item="1"]'), 5000, 'the traced card waits');
+  await until(async () => (await page.textContent('#problems [data-problem-item="2"]').catch(() => '')).includes('serves DEC-U81'), 5000, 'the untraced card is a problem');
+  eq(await page.$('[data-queue] [data-item="2"]'), null, 'the untraced card is in no queue');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
 test('T72 a work item opens on its generated Bottom line: status bar, the lines to answer most critical first, the chapter bottom lines; then four chapters (PS2.10)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page, errors } = await open(b, fake, { poll: 60000 });

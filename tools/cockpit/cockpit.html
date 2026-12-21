@@ -180,8 +180,8 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   `implementation_trivial` (`true` or `false`) and `estimate_min`. Optional: `blocked_by`, `refs`, `inherited`, and
   the model tier of each phase, `design_model` and `implementation_model` (`haiku`, `sonnet` or `opus`; without
   one, the runner's rule picks it: Design opus, Implementation sonnet, one tier lower where the phase is trivial).
-  A new card has `template_version: 2`; a card without it is of version 1 and keeps its old point tables until
-  PS2.12 converts it. Everything that links goes here, never into prose.
+  A missing `template_version` is the latest; only `template_version: 1` keeps the old point tables, until
+  PS2.12. Everything that links goes here, never into prose.
 - **Four chapters**, as `##` headings, in this order: `Overview` (the planner), `Design`, `Implementation` and
   `Field report` (the worker). A chapter is due from a state on: the Overview always, the Design from
   `se:wait-input`, the other two from `se:wait-output`. No other `##` section, except `## Versions`. Never write
@@ -217,8 +217,8 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   interface or contract is new or changed, and it is no spike; changed texts, new files and new dependencies the
   design names are trivial. The check refuses `implementation_trivial: true` with open points in the Design, a
   changed contract (D2 `yes`) or kind `spike`.
-- **O2** ties each check to its 6.5 verification sentence by its unit (such as `F56.c`, from
-  `ch6/i2/verification.md`); where 6.5 has none, the design writes one: `new 6.5 sentence: <sentence>`.
+- **Trace (TR1):** `serves` names facets with a 6.5 sentence (`ch6/i2/trace65.json`); O2 names their units. Write
+  a card only through `tools/card_write.py`; `se/process/templates/work-item/work-agent.md` has the rules.
 - **IDs are stable.** Every ID is unique in the body. Keep a row's ID when you edit it: the person's answer names
   the line by its ID, and the cockpit shows that answer on the line again after your edit.
 
@@ -945,7 +945,7 @@ var SEChecks = (function () {
   }
   // The problems of one issue, as the page lists them. comments null: not read, so the answer record is not judged.
   // Done (closed) items are not checked. A blessed design output needs no estimate any more.
-  function problems(issue, comments) {
+  function problems(issue, comments, trace) {
     if (issue.state === 'closed') return [];
     const s = states(labelNames(issue));
     if (s.length > 1) return ['two state labels: ' + s.join(', ')];
@@ -954,14 +954,14 @@ var SEChecks = (function () {
     if (st !== 'se:output-blessed' && estimateOf(issue.body) == null) out.push('has no estimate_min in its front matter');
     if (ANSWERED[st] && comments) { const j = judge(comments, st); if (!j.ok) out.push('state ' + st + ' ' + j.why); }
     // A work item is checked against its template (PS2.10).
-    if (isWorkItem(issue.body)) out.push(...workItemProblems(issue.body, st));
+    if (isWorkItem(issue.body)) out.push(...workItemProblems(issue.body, st), ...traceProblems(issue.body, trace));
     return out;
   }
   // ---------- The work item template (PS2.10) ----------
   // A body whose front matter says `template: work-item` is a work item: four chapters of rows, and the Bottom line
   // chapter this page generates. The template comes from se/process/templates/work-item/work-item.cue; a Go test
   // keeps this line equal to it. Change the CUE file, never this line by hand.
-  const TEMPLATE = {"name":"work-item","version":2,"met":["yes","partly","no","n/a"],"needs":["decision","mechanism","access","design"],"partly":["Met:","Missing:"],"trivial":"nothing is left open, no new interface or contract, no spike; changed texts, new files and new dependencies the design names are trivial","why_not":{"decision":"the options the person chooses from, as \"<a> or <b>\"","mechanism":"the path outside `where` that must change, in backticks","access":"what the run was refused, quoted; a tool you can install, you install","design":"the row of this card that is wrong, such as D3, or the issue"},"legacy":{"criticality":["to do","risk","breaking"],"until":"PS2.12"},"metadata":[{"key":"kind","label":"Kind","required":true},{"key":"element","label":"Element","required":true},{"key":"serves","label":"Serves","required":true},{"key":"blocked_by","label":"Blocked by","required":false},{"key":"where","label":"Where","required":true},{"key":"refs","label":"References","required":false},{"key":"inherited","label":"Inherited open points","required":false},{"key":"guidance","label":"Guidance","required":true},{"key":"design_api","label":"Design: can it run in an API session?","required":true},{"key":"design_trivial","label":"Design: is it trivial?","required":true},{"key":"implementation_api","label":"Implementation: can it run in an API session?","required":true},{"key":"implementation_trivial","label":"Implementation: is it trivial?","required":true},{"key":"design_model","label":"Design: model tier","required":false},{"key":"implementation_model","label":"Implementation: model tier","required":false},{"key":"estimate_min","label":"Estimate (minutes)","required":true},{"key":"template_version","label":"Template version","required":false}],"chapters":[{"name":"Overview","writer":"planner","review":"design","due":["se:design","se:wait-input","se:input-blessed","se:build","se:wait-output","se:sent-back","se:output-blessed"],"shape":"checklist","questions":[{"id":"O1","question":"Is it one thing?","evidence":"one sentence of about 10 words, with no \"and\""},{"id":"O2","question":"Which checks show it is done?","evidence":"test phrases, each with the unit of its 6.5 verification sentence (such as F56.c), or \"new 6.5 sentence:\" and the sentence the design writes"},{"id":"O3","question":"Do the run flags follow the criteria?","evidence":"the criterion behind each flag"}]},{"name":"Design","writer":"worker","review":"design","due":["se:wait-input","se:input-blessed","se:build","se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"D1","question":"Are all interfaces named?","evidence":"links to the elements, contracts and message types"},{"id":"D2","question":"Does it change a contract?","evidence":"no, or the contract","fact":true},{"id":"D3","question":"Which traps could sink the implementation?","evidence":"each trap and how the design avoids it"},{"id":"D4","question":"Will the implementation be trivial?","evidence":"what is open, new or a spike; or nothing","fact":true,"flag":"implementation_trivial"},{"id":"D5","question":"Can the implementation run in an API session?","evidence":"what it needs from the person, or nothing","fact":true,"flag":"implementation_api"},{"id":"D6","question":"Is there a mockup?","evidence":"the link to the mockup","kinds":["page"]},{"id":"D7","question":"Does the module state only things about itself?","evidence":"each statement and what collects it, or the open point for a missing collector"}],"points":[{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Implementation","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"M1","question":"Does a real session reach the new part, not only a test?","evidence":"the command and its output"}],"points":[{"name":"Deviations","prefix":"DV","shape":"deviations"},{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Field report","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"field report","questions":[{"id":"F1","question":"Where did your time go?","evidence":"work, overhead and lost minutes, each loss named"},{"id":"F2","question":"What did you decide without a person, and how sure are you?","evidence":"each decision and high, medium or low"},{"id":"F3","question":"Was the autonomy right for this package?","evidence":"yes or no, and why"},{"id":"F4","question":"What went badly, each with its moment in the log?","evidence":"each problem and its moment"},{"id":"F5","question":"What took the longest, and why?","evidence":"the step and the cause"},{"id":"F6","question":"Which tool did you wish for, and where does it belong?","evidence":"the tool and its place"},{"id":"F7","question":"Which rule, prompt or tool made a bad output, and what change stops it?","evidence":"the cause and the change"},{"id":"F8","question":"Start, stop, keep, more, less.","evidence":"one line each, or none"},{"id":"F9","question":"Anything else?","evidence":"free text, or none"}]}],"other":["Versions"]}; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue
+  const TEMPLATE = {"name":"work-item","version":2,"met":["yes","partly","no","n/a"],"needs":["decision","mechanism","access","design"],"partly":["Met:","Missing:"],"trivial":"nothing is left open, no new interface or contract, no spike; changed texts, new files and new dependencies the design names are trivial","why_not":{"decision":"the options the person chooses from, as \"<a> or <b>\"","mechanism":"the path outside `where` that must change, in backticks","access":"what the run was refused, quoted; a tool you can install, you install","design":"the row of this card that is wrong, such as D3, or the issue"},"legacy":{"criticality":["to do","risk","breaking"],"until":"PS2.12"},"metadata":[{"key":"kind","label":"Kind","required":true},{"key":"element","label":"Element","required":true},{"key":"serves","label":"Serves","required":true},{"key":"blocked_by","label":"Blocked by","required":false},{"key":"where","label":"Where","required":true},{"key":"refs","label":"References","required":false},{"key":"inherited","label":"Inherited open points","required":false},{"key":"guidance","label":"Guidance","required":true},{"key":"design_api","label":"Design: can it run in an API session?","required":true},{"key":"design_trivial","label":"Design: is it trivial?","required":true},{"key":"implementation_api","label":"Implementation: can it run in an API session?","required":true},{"key":"implementation_trivial","label":"Implementation: is it trivial?","required":true},{"key":"design_model","label":"Design: model tier","required":false},{"key":"implementation_model","label":"Implementation: model tier","required":false},{"key":"estimate_min","label":"Estimate (minutes)","required":true},{"key":"template_version","label":"Template version","required":false}],"chapters":[{"name":"Overview","writer":"planner","review":"design","due":["se:design","se:wait-input","se:input-blessed","se:build","se:wait-output","se:sent-back","se:output-blessed"],"shape":"checklist","questions":[{"id":"O1","question":"Is it one thing?","evidence":"one sentence of about 10 words, with no \"and\""},{"id":"O2","question":"Which checks show it is done?","evidence":"test phrases, each with the unit of a 6.5 verification sentence of a facet in `serves` (such as F56.c)"},{"id":"O3","question":"Do the run flags follow the criteria?","evidence":"the criterion behind each flag"}]},{"name":"Design","writer":"worker","review":"design","due":["se:wait-input","se:input-blessed","se:build","se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"D1","question":"Are all interfaces named?","evidence":"links to the elements, contracts and message types"},{"id":"D2","question":"Does it change a contract?","evidence":"no, or the contract","fact":true},{"id":"D3","question":"Which traps could sink the implementation?","evidence":"each trap and how the design avoids it"},{"id":"D4","question":"Will the implementation be trivial?","evidence":"what is open, new or a spike; or nothing","fact":true,"flag":"implementation_trivial"},{"id":"D5","question":"Can the implementation run in an API session?","evidence":"what it needs from the person, or nothing","fact":true,"flag":"implementation_api"},{"id":"D6","question":"Is there a mockup?","evidence":"the link to the mockup","kinds":["page"]},{"id":"D7","question":"Does the module state only things about itself?","evidence":"each statement and what collects it, or the open point for a missing collector"}],"points":[{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Implementation","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"checklist","questions":[{"id":"M1","question":"Does a real session reach the new part, not only a test?","evidence":"the command and its output"}],"points":[{"name":"Deviations","prefix":"DV","shape":"deviations"},{"name":"Open points","prefix":"OP","shape":"open points"}]},{"name":"Field report","writer":"worker","review":"implementation","due":["se:wait-output","se:output-blessed"],"shape":"field report","questions":[{"id":"F1","question":"Where did your time go?","evidence":"work, overhead and lost minutes, each loss named"},{"id":"F2","question":"What did you decide without a person, and how sure are you?","evidence":"each decision and high, medium or low"},{"id":"F3","question":"Was the autonomy right for this package?","evidence":"yes or no, and why"},{"id":"F4","question":"What went badly, each with its moment in the log?","evidence":"each problem and its moment"},{"id":"F5","question":"What took the longest, and why?","evidence":"the step and the cause"},{"id":"F6","question":"Which tool did you wish for, and where does it belong?","evidence":"the tool and its place"},{"id":"F7","question":"Which rule, prompt or tool made a bad output, and what change stops it?","evidence":"the cause and the change"},{"id":"F8","question":"Start, stop, keep, more, less.","evidence":"one line each, or none"},{"id":"F9","question":"Anything else?","evidence":"free text, or none"}]}],"other":["Versions"]}; // work-item-template (PS2.10): the export of workItem, se/process/templates/work-item/work-item.cue
   // The front matter as plain values: `key: value`, `key: [a, "b"]`, true, false and numbers. Enough for the metadata.
   function frontOf(body) {
     const text = String(body || '').replace(/\r\n/g, '\n');
@@ -1082,8 +1082,11 @@ var SEChecks = (function () {
   // The disposition of an open point (PS2.11): empty from the worker; an issue or person from the integrator.
   const ISSUE = /^(#\d+|[\w.-]+\/[\w.-]+#\d+)$/;
   // A card of template version 1 keeps the point table of version 1 and needs no row the template added since
-  // (PS2.11). PS2.12 converts those cards before iteration 3 and removes this.
-  const isLegacy = (front) => !!TEMPLATE.legacy && String((front || {}).template_version || '') !== String(TEMPLATE.version);
+  // (PS2.11) until PS2.12. A missing version is the latest (TR1).
+  const isLegacy = (front) => {
+    const v = String((front || {}).template_version == null ? '' : front.template_version).trim();
+    return !!TEMPLATE.legacy && v !== '' && Number(v) < Number(TEMPLATE.version);
+  };
   const ADDED_IN_2 = ['D7'];
   // The two lists of a row answered partly (20 Dec): what is met and what is missing, or null where the evidence does
   // not have both parts in order.
@@ -1102,8 +1105,9 @@ var SEChecks = (function () {
     return (where || []).some((e) => { const w = String(e).replace(/^\.\//, ''); return p === w || p.startsWith(w.endsWith('/') ? w : w + '/'); });
   }
   const listOf = (v) => Array.isArray(v) ? v : String(v || '').replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-  // The unit of a 6.5 verification sentence, such as F56.c, C1.a, IF3.b or Q2.a.
-  const UNIT = /\b[A-Z]{1,2}\d+\.[a-z]\b/;
+  // The unit of a 6.5 sentence: a facet (F56.c, IF3.b) or a requirement with one sentence (Q13).
+  const UNIT = /\b(?:IF|[FCQ])\d+(?:\.[a-z])?\b/;
+  const UNITS = /\b(?:IF|[FCQ])\d+(?:\.[a-z])?\b/g;
   const NEW_SENTENCE = /new 6\.5 sentence:/i;
   const INSTALL = /\b(install|pip|npm|apt(-get)?|brew|go get)\b/i;
   const REFUSED = /\b(refused|denied|blocked|forbidden|401|403|404|407)\b/i;
@@ -1130,6 +1134,24 @@ var SEChecks = (function () {
     return out;
   }
   const TRUE = (v) => String(v).trim().toLowerCase() === 'true';
+  const FACET_REMEDY = 'else add one to the verification column, run ch6/i2/verify65.py';
+  const O2_UNTIED = 'row O2: tie each test to a 6.5 unit of a facet in serves (such as F56.c), not a sentence on the card; ' + FACET_REMEDY;
+  // TR1: serves names facets with a sentence in trace; O2 names only their units.
+  function traceProblems(body, trace) {
+    const facets = trace && trace.facets;
+    if (!facets) return [];
+    const w = workItem(body);
+    const out = [];
+    const serves = listOf(w.front.serves);
+    for (const f of serves) if (!Object.prototype.hasOwnProperty.call(facets, f)) out.push('serves ' + f + ': no facet with a 6.5 sentence; ' + FACET_REMEDY);
+    const o2 = w.chapters.Overview && w.chapters.Overview.rows.find((r) => r.id === 'O2');
+    if (o2 && o2.met !== 'n/a') {
+      for (const u of new Set(String(o2.evidence).match(UNITS) || [])) {
+        if (!serves.includes(u)) out.push('row O2 names ' + u + ', which is not a facet the card serves');
+      }
+    }
+    return out;
+  }
   // The problems of a work item body in a state: each names its chapter, row or field.
   function workItemProblems(body, st) {
     const w = workItem(body);
@@ -1173,7 +1195,7 @@ var SEChecks = (function () {
             else if (q.flag && w.front[q.flag] != null && w.front[q.flag] !== '' && (r.met === 'yes') !== TRUE(w.front[q.flag])) out.push('row ' + r.id + ' says ' + r.met + ', but the front matter has ' + q.flag + ': ' + w.front[q.flag] + '; make them agree');
           }
           // O2 holds for every card, version 1 too (21 Dec): the exemption hid 133 untied rows from the person.
-          if (r.id === 'O2' && r.met !== 'n/a' && r.evidence.trim() && !UNIT.test(r.evidence) && !NEW_SENTENCE.test(r.evidence)) out.push('row O2: tie each test to the unit of its 6.5 verification sentence (such as F56.c), or write "new 6.5 sentence:" and the sentence');
+          if (r.id === 'O2' && r.met !== 'n/a' && r.evidence.trim() && (!UNIT.test(r.evidence) || NEW_SENTENCE.test(r.evidence))) out.push(O2_UNTIED);
         } else if (!r.evidence.trim()) out.push('row ' + r.id + ' has no answer');
       }
       const lists = def.points || [];
@@ -1287,7 +1309,7 @@ var SEChecks = (function () {
     return out.join('\n\n');
   }
   return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems,
-    frontOf, isWorkItem, workItem, workItemProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf, blessedPart };
+    frontOf, isWorkItem, workItem, workItemProblems, traceProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf, blessedPart };
 })();
 </script>
 <script>
@@ -1296,7 +1318,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.18';
+  const PAGE_VERSION = '1.19';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1477,7 +1499,7 @@ var SEChecks = (function () {
     const st = s.length === 1 ? s[0] : null;
     // A blessed design output is done: not checked and never shown, by the integrator (DEC-U76) or by the person (CP1.4).
     if (st === 'se:output-blessed') return { q: 'done' };
-    const why = SEChecks.problems({ state: i.state, labels: labelsOf(i), body: i.body }, null);
+      const why = SEChecks.problems({ state: i.state, labels: labelsOf(i), body: i.body }, null, traceOf(i._repo));
     if (why.length) return { q: 'problem', why: why.join('; ') };
     if (st === 'se:wait-input' || st === 'se:wait-output') {
       return { q: 'waiting', st, part: labelsOf(i).includes(PARKED) ? 'parked' : st === 'se:wait-input' ? 'input' : 'output' };
@@ -1636,7 +1658,7 @@ var SEChecks = (function () {
   // 3. Comments, links and events per item, a few at once, in the order of the queues: "Waiting for you" first,
   //    then "Being worked on", then the buffer. Each item is drawn as it comes.
   async function fullRead() {
-    issues.clear(); proof.clear(); notes.clear(); repoState.clear(); calFiles.clear();
+    issues.clear(); proof.clear(); notes.clear(); repoState.clear(); calFiles.clear(); traceFiles.clear();
     loading = true;
     document.body.dataset.loading = '1';
     drawWhere();
@@ -2480,19 +2502,21 @@ var SEChecks = (function () {
         ccache: [...ccache].map(([k, c]) => [k, { etag: c.etag, updated: c.updated, comments: slimComments(c.comments) }]),
         deps: [...deps],
         calFiles: [...calFiles],
+        traceFiles: [...traceFiles],
       };
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(snap)); document.body.dataset.cache = 'saved'; } catch (e) { /* full or blocked: no saved state */ }
     }, 200);
   }
   function loadSnap() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
   function restore(snap) {
-    issues.clear(); repoState.clear(); ccache.clear(); deps.clear(); proof.clear(); notes.clear(); calFiles.clear();
+    issues.clear(); repoState.clear(); ccache.clear(); deps.clear(); proof.clear(); notes.clear(); calFiles.clear(); traceFiles.clear();
     me = snap.me;
     for (const i of snap.issues) issues.set(i._key, i);
     for (const [k, v] of snap.repoState) repoState.set(k, v);
     for (const [k, v] of snap.ccache) ccache.set(k, v);
     for (const [k, v] of snap.deps) deps.set(k, v);
     for (const [k, v] of snap.calFiles || []) calFiles.set(k, v);
+    for (const [k, v] of snap.traceFiles || []) traceFiles.set(k, v);
     computeFlow();
     calibrate();
     // Answers and replies come from the cached comments; no request.
@@ -2654,7 +2678,25 @@ var SEChecks = (function () {
     }
     return out.map((x) => ({ item: x.item || '', est: Number(x.estimate_min), real: Number(x.real_min) })).filter((x) => x.est > 0 && x.real > 0);
   }
+  // The trace of a repository (TR1); none where it has no such file.
+  const TRACE = 'ch6/i2/trace65.json';
+  const traceFiles = new Map();    // repo -> {etag, trace}
+  const traceOf = (repo) => (traceFiles.get(repo) || {}).trace || null;
+  async function readTrace(repo) {
+    const old = traceFiles.get(repo);
+    try {
+      const r = await gh(repoPath(repo) + '/contents/' + TRACE.split('/').map(encodeURIComponent).join('/'), { etag: old && old.etag, raw: true });
+      if (r.status !== 304) {
+        traceFiles.set(repo, { etag: r.etag, trace: JSON.parse(r.data) });
+        renderSoon();
+      }
+    } catch (e) {
+      if (!(e.status === 404 || repoError(e) || e instanceof SyntaxError)) throw e;
+      if (traceFiles.delete(repo)) renderSoon();
+    }
+  }
   async function readCalibration(repo) {
+    await readTrace(repo);
     const old = calFiles.get(repo);
     try {
       const r = await gh(repoPath(repo) + '/contents/' + CALIBRATION.split('/').map(encodeURIComponent).join('/'), { etag: old && old.etag, raw: true });

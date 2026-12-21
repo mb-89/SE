@@ -134,9 +134,10 @@ How to sweep the card:
    by the rule "nothing is left open, no new interface or contract, no spike"; changed texts, new files and new
    dependencies the design names are trivial. Set `implementation_trivial` to agree with D4, and
    `implementation_api` to agree with D5.
-6. O2: tie each check to its 6.5 verification sentence by its unit. The sentences 6.5 gives this card are
-   listed with the card. Where it lists none, or a check fits none, write `new 6.5 sentence: <sentence>` for
-   it. Add D7 ("Does the module state only things about itself?") from the design: name each statement and
+6. O2: tie each check to its 6.5 verification sentence by its unit, and name each unit's facet in `serves`.
+   The sentences 6.5 gives this card are listed with the card. Never write a sentence or a unit on the card that
+   6.5 does not have: the check refuses it, and the body is not written (TR1).
+   Add D7 ("Does the module state only things about itself?") from the design: name each statement and
    what collects it; where the design has the module wire itself into something outside it, answer `no`.
 7. Work left: where rule 3 found work the worker could do that you cannot do from the card, write it as the
    first subsection of the chapter it belongs to, `### Work left`, one item per line, and list the same

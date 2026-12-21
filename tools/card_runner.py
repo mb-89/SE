@@ -188,16 +188,42 @@ def touches_workflows(issue: dict) -> bool:
     return ".github/workflows" in front_value(issue.get("body") or "", "where")
 
 
-def candidates(issues: list[dict], box: str = "api", by_hand: bool = False) -> list[tuple[Kind, dict]]:
+def candidates(issues: list[dict], box: str = "api", by_hand: bool = False,
+               failing: set[int] | None = None) -> list[tuple[Kind, dict]]:
     """The startable cards a box may take, in order. The API box leaves cards with `se:with-person`
     to a cloud session; a cloud session may take any card. A design is written only on a card in the
-    template, except for a card named by hand. Blessed inputs go before new designs, each in issue
-    order, which is the plan's."""
+    template, except for a card named by hand. A work item that fails a check, its trace included, is
+    taken by no box (TR1, F56.a): `failing` holds their numbers, and `failing_cards` finds them where it
+    is None. Blessed inputs go before new designs, each in issue order, which is the plan's."""
+    if failing is None:
+        failing = failing_cards(issues)
     ready = [(kind, issue) for issue in issues
              if (kind := kind_of(issue))
+             and issue.get("number") not in failing
              and (box == "cloud" or not (with_person(issue) or kind.name == "build" and touches_workflows(issue)))
              and (by_hand or kind.name == "build" or in_template(issue))]
     return sorted(ready, key=lambda pair: (pair[0].name != "build", pair[1]["number"]))
+
+
+def failing_cards(issues: list[dict]) -> set[int]:
+    """The numbers of the open work items that fail the cockpit's writer check, in one run of check.cjs
+    on the list (TR1). The answer record is judged where a card is picked (`blessed_as_it_stands`), so a
+    `state se:` line does not count here. Without node, nothing is judged."""
+    items = [{"number": i.get("number"), "title": "", "state": "open",
+              "labels": [{"name": n} for n in labels_of(i)], "body": i.get("body") or ""}
+             for i in issues if is_work_item(i.get("body") or "")]
+    if not items or not shutil.which("node") or not WRITER_CHECK.exists():
+        return set()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "issues.json")
+        path.write_text(json.dumps(items), encoding="utf-8")
+        done = subprocess.run(["node", str(WRITER_CHECK), str(path)], capture_output=True, text=True, check=False)
+    found = set()
+    for line in done.stdout.splitlines():
+        m = re.match(r"^#(\d+): (.*)$", line)
+        if m and not m.group(2).startswith("state se:"):
+            found.add(int(m.group(1)))
+    return found
 
 
 def waiting_for_the_sweep(issues: list[dict]) -> int:
@@ -832,7 +858,12 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
     """The card this box takes, or NoRun with the reason. A card named by hand may have
     `se:with-person`, and an earlier stop does not keep it back. A card sent back too often in a phase
     is left to a session and listed in `escalated`, for the caller to tag."""
-    ready = candidates(issues, "cloud", by_hand=True) if wanted is not None else candidates(issues, box)
+    failing = failing_cards(issues)
+    if wanted in failing:
+        raise NoRun(f"#{wanted} fails a check of the cockpit (the template or its trace, TR1): fix the card "
+                    "through `tools/card_write.py` first")
+    ready = (candidates(issues, "cloud", by_hand=True, failing=failing) if wanted is not None
+             else candidates(issues, box, failing=failing))
     if wanted is not None:
         ready = [pair for pair in ready if pair[1]["number"] == wanted]
         if not ready:
@@ -855,10 +886,11 @@ def pick(cards: Cards, issues: list[dict], wanted: int | None, say: Callable[[st
             say(f"#{number} skipped: no bless comment fits its body as it stands")
         else:
             return Pick(kind, issue, comments, rework)
-    kept = len(candidates(issues, "cloud")) - len(candidates(issues, box))
+    kept = len(candidates(issues, "cloud", failing=failing)) - len(candidates(issues, box, failing=failing))
     old = waiting_for_the_sweep(issues)
     why = [f"{kept} kept for a session by `{WITH_PERSON}`"] if kept else []
     why += [f"{old} not yet in the template, waiting for the sweep"] if old else []
+    why += [f"{len(failing)} failing a check, listed as problems in the cockpit"] if failing else []
     raise NoRun(f"no startable card among {len(issues)} open packages"
                 + (f" ({'; '.join(why)})" if why and wanted is None else ""))
 

@@ -21,7 +21,8 @@ the plan, other cards, progress or decision files unless the ticket's `refs` nam
   The runner checks the body, writes the issue, and sets the wait label and the versions row. Do not write
   `## Versions` rows or a `Branch:` line yourself.
 - **In a session with GitHub access**: read the issue, its labels and its comments with `gh`. Write the body
-  and set the wait label yourself (step 7).
+  and set the wait label yourself with `tools/card_write.py` (step 7). SE's shell guard refuses any other write of a
+  card's body (`card.direct-write`).
 
 ## Commands
 
@@ -71,9 +72,13 @@ Before you write an open point, answer these questions in order. The first `yes`
   `implementation_trivial` and `implementation_api`. The implementation is trivial when nothing is left open, no
   interface or contract is new or changed, and it is no spike. Changed texts, new files and new dependencies the
   Design names are trivial.
-- **O2 ties each check to its 6.5 verification sentence** by its unit (such as `F56.c`, in
-  `ch6/i2/verification.md`). Where 6.5 has none for the card, the Design writes one: `new 6.5 sentence: <sentence>`.
-  Tying a test is your work, never an open point.
+- **The trace is the requirement.** `serves` names requirement facets (such as `F56.a`) that have a 6.5
+  verification sentence (`ch6/i2/trace65.json`). O2 ties each check to the unit of one of those facets. A sentence
+  written on the card is collected by nothing: never write one. Where no facet fits the work, add one to the
+  requirement's verification column in `board-export/work.md`, as its next letter, run
+  `python3 -I ch6/i2/verify65.py` (errors 0), and only then write the card. Tying a test is your work, never an
+  open point.
+- **A missing `template_version` is the latest.** Only a card that declares an older version is old.
 - **A row answered `partly`** lists what is met and what is missing, one item each, in this order:
   `Met: <item>; <item>. Missing: <item>; <item>.`
 - **What a check or monitor already reports is not yours to report again**, nor a test that fails on the base
@@ -114,9 +119,11 @@ Before you write an open point, answer these questions in order. The first `yes`
 6. End each chapter with its line `Bottom line: <one sentence>`. Write no summary and no "For the person":
    the cockpit generates the Bottom line.
 7. Submit: run `node tools/cockpit/check.cjs` on the issue as it will be after your write. On exit 1, fix
-   each problem it names. On exit 0, write the body (on the runner: into `.card-runner/out/card.md`) and,
-   with GitHub access, set the wait label (`se:wait-input` after the Design, `se:wait-output` after the
-   Implementation). Never write an answer comment.
+   each problem it names. On exit 0, write the body: on the runner, into `.card-runner/out/card.md`; with
+   GitHub access, through `python3 tools/card_write.py --repo <owner/name> --number <N> --body <file>
+   --add-label <wait label> --remove-label <old state>`, which runs the same check and writes nothing while it
+   fails. The wait label is `se:wait-input` after the Design and `se:wait-output` after the Implementation. Never
+   write an answer comment.
 8. Only where an open point stops you: leave what stands, start the report with "Not done:" and name the
    open point.
 
