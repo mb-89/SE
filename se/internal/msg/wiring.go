@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 // FaultKind is the kind of a fault of the wiring. A test checks the kind, not the words.
@@ -71,6 +72,7 @@ type Name struct {
 	Group, Count string
 	// Event says that each write is news: an equal write is published too.
 	Event bool
+	Wait  time.Duration // how long a caller waits for the answer of a request; 0: the hub's wait
 }
 
 // Names are the standard names by name.

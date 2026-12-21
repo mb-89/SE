@@ -381,6 +381,12 @@ func (f *Fake) Log(ref string) ([]sio.Commit, error) {
 	return out, nil
 }
 
+// LogSince gives the commits of Log made at since or later.
+func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+	l, err := f.Log(ref)
+	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
+}
+
 // sorted gives the commits of the set, oldest first.
 func (f *Fake) sorted(ids map[string]bool) []string {
 	out := slices.Collect(maps.Keys(ids))

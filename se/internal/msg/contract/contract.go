@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
@@ -334,7 +335,10 @@ func (c *Checker) Names() (msg.Names, error) {
 			Type, Group, Count string
 			Event              bool
 		} `json:"values"`
-		Requests map[string]struct{ Asks, Answers string } `json:"requests"`
+		Requests map[string]struct {
+			Asks, Answers string
+			Wait          int
+		} `json:"requests"`
 	}
 	for _, part := range []string{"values", "requests"} {
 		b, err := c.root.LookupPath(cue.ParsePath(part)).MarshalJSON()
@@ -357,7 +361,8 @@ func (c *Checker) Names() (msg.Names, error) {
 				Expectation: "a name is either a value or a request", Remedy: "rename one of the two in contracts.cue",
 				Link: msg.Contracts}
 		}
-		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers}
+		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
+			Wait: time.Duration(r.Wait) * time.Second}
 	}
 	return out, nil
 }
