@@ -42,6 +42,9 @@ func TemplateName(ref string) string {
 
 // Home writes the document d of the template t as its Markdown home.
 func (t *Template) Home(d Doc) ([]byte, error) {
+	if t.HomeForm == HomeFrontMatter {
+		return t.frontMatterHome(d)
+	}
 	node, err := t.node(d.Instance, nil, d.Instance)
 	if err != nil {
 		return nil, err
@@ -111,6 +114,9 @@ func ReadHome(b []byte) (Doc, error) {
 	fm, body, ok := strings.Cut(rest, "\n---\n")
 	if !ok {
 		return Doc{}, fmt.Errorf("the front matter of the home does not end with ---")
+	}
+	if !strings.Contains(fm, "\nse:") && !strings.HasPrefix(fm, "se:") {
+		return readFrontMatter(fm, body)
 	}
 	var head struct {
 		SE struct {

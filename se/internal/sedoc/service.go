@@ -190,6 +190,7 @@ func (s *Service) Create(r *msg.Request) (*msg.Answer, error) {
 		return nil, refused(p, t, errs, nil)
 	}
 	d := Doc{Template: t.Ref(), ID: idOf(p), State: a.State, Instance: inst}
+	t.seal(&d)
 	h, err := s.write(t, p, d, "", r.Actor, "create")
 	if err != nil {
 		return nil, err
@@ -232,6 +233,7 @@ func (s *Service) Patch(r *msg.Request) (*msg.Answer, error) {
 		return nil, refused(p, t, errs, nil)
 	}
 	d.Instance, d.State = inst, state
+	t.seal(&d)
 	h, err := s.write(t, p, d, base, r.Actor, "patch")
 	if err != nil {
 		return nil, err
@@ -483,4 +485,17 @@ func withLast(r *msg.Refusal, p string, last *Snapshot, sep string) *msg.Refusal
 	r.Detail["last_good"] = map[string]any{"hash": last.Hash, "state": last.State, "instance": last.Instance}
 	r.Remedy += sep + " restore the last good snapshot " + last.Hash + " from " + HistoryPath(p)
 	return r
+}
+
+// seal makes the header of a document of the front-matter form agree with its instance: its ID is the instance's,
+// and the instance names the template as the home does.
+func (t *Template) seal(d *Doc) {
+	m, ok := d.Instance.(map[string]any)
+	if t.HomeForm != HomeFrontMatter || !ok {
+		return
+	}
+	m["template"] = d.Template
+	if id, ok := m["id"].(string); ok {
+		d.ID = id
+	}
 }
