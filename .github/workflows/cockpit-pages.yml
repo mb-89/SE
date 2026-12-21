@@ -1,0 +1,44 @@
+# Publishes the cockpit to GitHub Pages (CP1.13), so a phone opens it at https://mb-89.github.io/SE/.
+# Only tools/cockpit/cockpit.html is published, as index.html and cockpit.html: no other file of the repository,
+# and no Jekyll run. The page holds no data, so the public site shows no plan and no token.
+# It runs on a push to main that changes the page, and by hand. The repository's owner turns Pages on once:
+# Settings, Pages, Source "GitHub Actions".
+name: cockpit-pages
+
+on:
+  push:
+    branches: [main]
+    paths: [tools/cockpit/cockpit.html]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cockpit-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/cockpit/cockpit.html
+          sparse-checkout-cone-mode: false
+      - name: The site holds the one page
+        run: |
+          mkdir site
+          cp tools/cockpit/cockpit.html site/index.html
+          cp tools/cockpit/cockpit.html site/cockpit.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

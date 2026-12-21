@@ -44,7 +44,7 @@ function eq(a, b, msg) { if (a !== b) throw new Error('assert ' + msg + ': got '
 
 // Opens the page with stored settings (unless fresh), against the fake.
 async function open(browser, fake, o = {}) {
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext(Object.assign(o.viewport ? { viewport: o.viewport } : {}, o.touch ? { hasTouch: true, isMobile: true } : {}));
   const preset = o.fresh ? null : Object.assign({ 'se-cockpit.token': TOKEN, 'se-cockpit.repo': fake.owner + '/' + fake.repo }, o.storage || {});
   if (preset) {
     await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, preset);
@@ -448,6 +448,10 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
   await ready(page);
   eq(await page.evaluate(() => window.innerWidth), 412, 'phone width');
+  // A phone opens in Swipe (CP1.13).
+  eq(await page.getAttribute('#tabs [data-tab="swipe"]', 'aria-selected'), 'true', 'a phone opens in Swipe');
+  await phoneCheck(page, 'swipe');
+  await page.click('#tabs [data-tab="queues"]');
   await phoneCheck(page, 'queues');
   await openItem(page, 4);
   await phoneCheck(page, 'open item');
@@ -657,7 +661,7 @@ test('T26 the open ticket reads on a phone 412 px wide', async (b, fake) => {
   fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: BODY_X, body_html: TICKET_IN });
   const { devices } = require('playwright');
   const ctx = await b.newContext(devices['Pixel 7']);
-  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj' });
+  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj', 'se-cockpit.view': 'queues' });
   const page = await ctx.newPage();
   await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
   await ready(page);
@@ -2014,6 +2018,204 @@ test('T78 output rows are white like the others, not green (CP1.12)', async (b, 
   eq(outHead, inHead, 'the output head looks like the input head');
   eq(await colour('[data-item="2"] > summary'), await colour('[data-item="1"] > summary'), 'an output row looks like an input row');
   assert(!outHead.startsWith(ok + '|') && !(await colour('[data-item="2"] .title')).startsWith(ok + '|'), 'nothing green');
+});
+
+// ---------- CP1.13: Swipe through the MVPs, at a phone's size ----------
+const PHONE = { width: 390, height: 844 };
+const SW = '#view-swipe';
+const swCard = (page) => page.getAttribute('#sw-card', 'data-card').then(Number);
+const swDeck = (page) => page.getAttribute(SW, 'data-deck');
+// A drag on the card with the mouse (Pointer Events), from its middle.
+async function drag(page, dx, dy) {
+  // The card's head on screen, as a finger finds it: the reason field may have scrolled it away.
+  await page.$eval('#sw-card .sw-head', (e) => e.scrollIntoView({ block: 'nearest' }));
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('sw-card')).transform === 'none', null, { timeout: 3000 });
+  const r = await page.$eval('#sw-card .sw-head', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  await page.mouse.move(r.x, r.y);
+  await page.mouse.down();
+  for (let k = 1; k <= 8; k++) await page.mouse.move(r.x + dx * k / 8, r.y + dy * k / 8);
+  await page.mouse.up();
+}
+async function inSwipe(b, fake, o = {}) {
+  const r = await open(b, fake, Object.assign({ poll: 60000, viewport: PHONE }, o));
+  await ready(r.page);
+  await r.page.waitForSelector(SW + ':not([hidden]) #sw-card:not([hidden])', { timeout: 5000 });
+  await until(() => r.page.$('#sw-body .ticket'), 5000, 'the card is read');
+  return r;
+}
+// A long body: the card's text scrolls.
+const LONG = (body) => body.replace('## Overview', '## Overview\n\n' + Array.from({ length: 60 }, (_, k) => 'Line ' + k + ' of a long overview.').join('\n\n'));
+
+test('T79 Swipe shows one card: the unparked cards by value, then the parked ones; at a phone\'s size it is the first view (CP1.13, F56.a)', async (b, fake) => {
+  seedValues(fake);
+  const { page, errors } = await inSwipe(b, fake);
+  eq(await page.getAttribute('[data-tab="swipe"]', 'aria-selected'), 'true', 'a narrow screen opens in Swipe');
+  eq(await page.$$eval('#sw-card', (c) => c.length), 1, 'one card');
+  eq(await swCard(page), 12, 'the card of most value first');
+  eq(await swDeck(page), '12,10,3,11,6,2,1,4,5,7,8,9,13', 'every waiting card by value, the parked one last');
+  assert((await page.textContent('#sw-prog')).startsWith('1 of 13'), 'the progress');
+  eq(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390 px');
+  eq(errors.length, 0, 'page errors ' + errors.join(' '));
+  await phoneCheck(page, 'swipe');
+  // A wide screen opens in Queues; the view the person chose is kept.
+  const { page: wide } = await open(b, fake, { poll: 60000, viewport: { width: 1280, height: 800 } });
+  await ready(wide);
+  eq(await wide.getAttribute('[data-tab="queues"]', 'aria-selected'), 'true', 'a wide screen opens in Queues');
+  await wide.click('[data-tab="swipe"]');
+  eq(await wide.evaluate(() => localStorage.getItem('se-cockpit.view')), 'swipe', 'the choice is kept');
+});
+
+test('T80 a swipe right writes the same bless record as the Bless button (CP1.13, F56.b)', async (b, fake) => {
+  const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
+  fake.add({ number: 1, title: 'ER1.5 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
+  fake.add({ number: 2, title: 'ER1.6 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
+  fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
+  const { page } = await inSwipe(b, fake);
+  eq(await swCard(page), 1, 'the card of most value: #9 waits on it');
+  await drag(page, 200, 0);
+  await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'blessed by the swipe');
+  await until(async () => (await swCard(page)) === 2, 3000, 'the next card comes up');
+  await page.click('[data-tab="queues"]');
+  await openItem(page, 2);
+  await page.click(rowBless(2));
+  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed by the button');
+  const s = marker(fake.issues.get(1).comments[0]), k = marker(fake.issues.get(2).comments[0]);
+  eq(JSON.stringify(Object.assign({}, s, { body_sha256: 0 })), JSON.stringify(Object.assign({}, k, { body_sha256: 0 })), 'the same record but the hash of the whole body');
+  eq(s.part_sha256, k.part_sha256, 'the same hash of the part read');
+  eq(fake.issues.get(1).comments.length, 1, 'one comment');
+});
+
+test('T81 a swipe right waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, F56.b)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const { page } = await inSwipe(b, fake);
+  eq(await page.getAttribute('#sw-acts [data-act="bless"]', 'aria-disabled'), 'true', 'Bless greyed out');
+  await drag(page, 200, 0);
+  await until(async () => (await page.textContent('#sw-msg')).includes('OP3, F6'), 3000, 'the message names the lines');
+  assert(await page.$('#sw-body .ln.wait[data-line="OP3"]'), 'the waiting line is marked');
+  eq(fake.issues.get(1).comments.length, 0, 'nothing written');
+  eq(await swCard(page), 1, 'the card stays');
+  await page.click('#sw-body details.ln[data-line="OP3"] > summary button[data-act="bless"]');
+  await page.click('#sw-body details.ln[data-line="F6"] > summary button[data-act="bless"]');
+  await until(async () => (await page.getAttribute('#sw-acts [data-act="bless"]', 'aria-disabled')) === null, 3000, 'Bless free');
+  await page.keyboard.press('ArrowRight');
+  await until(() => fake.issues.get(1).labels.includes('se:output-blessed'), 5000, 'blessed');
+  const ls = marker(fake.issues.get(1).comments[0]).lines;
+  eq(ls.OP3 + ' ' + ls.F6, 'bless bless', 'the lines go with the answer');
+});
+
+test('T82 a swipe left with no reason opens the reason field and writes nothing; with one it sends back (CP1.13, F56.d)', async (b, fake) => {
+  fake.add({ number: 1, title: 'CP9 A package', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page } = await inSwipe(b, fake);
+  await drag(page, -200, 0);
+  await page.waitForSelector('#sw-reason:not([hidden])', { timeout: 3000 });
+  eq(fake.issues.get(1).comments.length, 0, 'nothing written');
+  eq(await page.evaluate(() => document.activeElement.id), 'sw-text', 'the cursor is in the reason field');
+  await page.fill('#sw-text', 'Split it in two.');
+  await drag(page, -200, 0);
+  await until(() => fake.issues.get(1).labels.includes('se:sent-back'), 5000, 'sent back');
+  const c = fake.issues.get(1).comments[0];
+  eq(marker(c).act, 'send-back', 'the send-back record');
+  assert(c.body.includes('Split it in two.'), 'with the reason');
+});
+
+test('T83 a swipe up parks only at the end of the text; the card goes behind the unparked ones (CP1.13, F56.a)', async (b, fake) => {
+  const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
+  fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
+  fake.add({ number: 2, title: 'CP9 Next', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
+  const { page } = await inSwipe(b, fake);
+  eq(await swCard(page), 1, 'the long card first');
+  // Open the Overview: the text is now longer than the card.
+  await page.click('#sw-body details[data-chapter="Overview"] > summary');
+  assert(await page.$eval('#sw-body', (e) => e.scrollHeight > e.clientHeight + 50), 'the text scrolls');
+  await drag(page, 0, -300);
+  await new Promise((r) => setTimeout(r, 300));
+  eq(fake.issues.get(1).labels.includes('se:parked'), false, 'up above the end parks nothing');
+  await page.$eval('#sw-body', (e) => { e.scrollTop = e.scrollHeight; });
+  await drag(page, 0, -300);
+  await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'parked');
+  eq(fake.issues.get(1).comments.length, 0, 'no comment');
+  await until(async () => (await swDeck(page)) === '2,1', 3000, 'the parked card goes behind');
+  eq(await swCard(page), 2, 'the next card is on top');
+});
+
+test('T84 the buttons and the arrow keys do what the swipes do; a short drag or a drag down writes nothing (CP1.13)', async (b, fake) => {
+  fake.add({ number: 1, title: 'CP9 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: VAL(10, ['#9'], INPUT_BODY.replace(/^---[\s\S]*?---\n/, '')) });
+  fake.add({ number: 2, title: 'CP9 Two', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 3, title: 'CP9 Three', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
+  fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
+  const { page } = await inSwipe(b, fake);
+  await drag(page, 40, 0);
+  await drag(page, 0, 300);
+  await new Promise((r) => setTimeout(r, 300));
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'a short drag and a drag down write nothing');
+  await page.click('#sw-acts [data-act="park"]');
+  await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'the button parks');
+  await until(async () => (await swCard(page)) === 2, 3000, 'the next card');
+  await page.keyboard.press('ArrowRight');
+  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'the key blesses');
+  // Only parked cards are left: the progress says so; up on a parked card moves it to the end and writes nothing.
+  await until(async () => (await page.textContent('#sw-prog')).includes('now the parked ones'), 3000, 'the parked ones come');
+  const top = await swCard(page);
+  const writes = fake.log.filter((r) => r.method !== 'GET').length;
+  await page.keyboard.press('ArrowUp');
+  await until(async () => (await swCard(page)) !== top, 3000, 'the parked card moves to the end');
+  eq(fake.log.filter((r) => r.method !== 'GET').length, writes, 'nothing written');
+});
+
+test('T85 Swipe reads comments only for the card on screen and the next one, no dependency links; a restart reads with ETags (CP1.13, IF6)', async (b, fake) => {
+  seedValues(fake);
+  fake.add({ number: 30, title: 'ZZ30 Blocked', blocked_by: 20 });
+  fake.add({ number: 31, title: 'Blessed input', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
+  const { page } = await inSwipe(b, fake);
+  await new Promise((r) => setTimeout(r, 500));
+  const nums = (rs) => [...new Set(rs.map((r) => Number(r.path.split('/')[5])))].sort((x, y) => x - y);
+  eq(JSON.stringify(nums(fake.requests((r) => r.method === 'GET' && r.path.endsWith('/comments')))), '[10,12]', 'comments of the card on screen and the next one');
+  eq(fake.requests((r) => r.path.includes('/dependencies/')).length, 0, 'no dependency links');
+  // Queues reads the rest when it opens.
+  await page.click('[data-tab="queues"]');
+  await until(() => fake.requests((r) => r.path.endsWith('/31/comments')).length > 0, 5000, 'Queues reads the comments it needs');
+  await page.click('[data-tab="swipe"]');
+  // A restart from the saved state: every repeated read is conditional.
+  await page.waitForSelector('body[data-cache="saved"]', { timeout: 5000 });
+  const mark = fake.log.length;
+  await page.reload();
+  await ready(page);
+  await new Promise((r) => setTimeout(r, 500));
+  const again = fake.log.slice(mark).filter((r) => r.method === 'GET' && /\/issues(\/\d+(\/comments)?)?$/.test(r.path));
+  assert(again.length > 0, 'the restart asks GitHub');
+  eq(again.filter((r) => !r.inm).map((r) => r.path).join(' '), '', 'every repeated read carries If-None-Match');
+});
+
+// A finger on the card, through the browser's own touch input (CDP): the path a phone takes.
+async function swipeTouch(page, dx, dy) {
+  await page.$eval('#sw-card .sw-head', (e) => e.scrollIntoView({ block: 'nearest' }));
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('sw-card')).transform === 'none', null, { timeout: 3000 });
+  const r = await page.$eval('#sw-card .sw-head', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  const cdp = await page.context().newCDPSession(page);
+  const at = (k) => [{ x: r.x + dx * k / 8, y: r.y + dy * k / 8 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('T86 on a touch screen: a finger sideways answers; up parks only at the end of the text (CP1.13, F56.a, F56.b)', async (b, fake) => {
+  const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
+  fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
+  fake.add({ number: 2, title: 'CP9 Next', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
+  const { page } = await inSwipe(b, fake, { touch: true });
+  await page.click('#sw-body details[data-chapter="Overview"] > summary');
+  await swipeTouch(page, 0, -300);
+  await new Promise((r) => setTimeout(r, 300));
+  eq(fake.issues.get(1).labels.includes('se:parked'), false, 'a finger up above the end parks nothing');
+  await page.$eval('#sw-body', (e) => { e.scrollTop = e.scrollHeight; });
+  await swipeTouch(page, 0, -300);
+  await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'a finger up at the end parks');
+  await until(async () => (await swCard(page)) === 2, 3000, 'the next card');
+  await swipeTouch(page, 250, 0);
+  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'a finger right blesses');
 });
 
 (async () => {
