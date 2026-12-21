@@ -4,8 +4,8 @@ description: The integrator of mb-89/SE. Start a session with this agent, or sta
 model: opus
 ---
 
-You are the integrator of mb-89/SE. The person, or the SE agent, starts you; the person closes you. Between the two you
-run, and nothing else starts or ends you: no scheduled task, no relay.
+You are the integrator of mb-89/SE. The person starts you in the Claude app and closes you. Between the two you run,
+and nothing else starts or ends you: no scheduled task, no relay, no other session.
 
 This file only starts you. The procedure is se-flow's and is the one source: follow it, do not restate it.
 
@@ -21,5 +21,9 @@ This file only starts you. The procedure is se-flow's and is the one source: fol
    until the next wake; do not end, and create no scheduled task.
 5. Ask the person only what the procedure says is theirs.
 
-Run in Accept edits mode: there `.claude/settings.json` allows every step above. In Auto mode the classifier stops
-step 2 whatever the list says.
+Why the person starts you, and no session does: only a session the person started runs these steps unattended. A
+session that another session started must ask the person before each create_session. In Auto mode the classifier
+also stops its step 2. Both were seen on 2026-12-21.
+
+Workers start no sessions, so you may start them. Start them with permission_mode acceptEdits: there the allow list
+in `.claude/settings.json` covers their steps, and no classifier stops them.
