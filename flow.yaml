@@ -5,3 +5,6 @@ runner_switch: "on"
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
+# The doorbell: the fire URL of the API trigger of the scheduled task "relay mb-89/SE" (not secret; its token is the
+# repository secret FLOW_INTEGRATOR_FIRE_TOKEN).
+integrator_fire_url: https://api.anthropic.com/v1/claude_code/routines/trig_01HV9S6ninHmDMnKubdEzoTi/fire
