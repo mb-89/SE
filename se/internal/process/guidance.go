@@ -56,10 +56,10 @@ type Resolution struct {
 	uses  map[string]Resolved
 }
 
-// InstalledGuidance resolves the installed process with the installed guidance and pins (se/process/guidance/,
+// InstalledGuidance resolves the installed process of the size with the installed guidance and pins (se/process/guidance/,
 // se/process/pins.cue).
-func InstalledGuidance() (*Resolution, []msg.Finding) {
-	m, fs := Installed()
+func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
+	m, fs := Installed(size)
 	r, more := Resolve(m, processfiles.Guidance)
 	return r, append(fs, more...)
 }
@@ -134,8 +134,8 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		if len(res.Drift) > 0 {
 			f := finding(rulePin, pinsFile, 0, u.ID+" got "+strings.Join(res.Drift, ", ")+
 				" at another version than its pins", "each use gets the notes it is pinned to",
-				"read the changed notes, then pin "+u.ID+" again (SE's own: go test ./internal/process -run "+
-					"TestInstalledPins -update)")
+				"read the changed notes, then pin "+u.ID+" again (SE's own: go run "+
+					"./internal/process/writepins)")
 			f.Severity, f.Step, f.ID = "warning", u.ID, f.ID+"/"+u.ID
 			out = append(out, f)
 		}
@@ -299,7 +299,7 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	for _, u := range r.Uses() {
 		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
-			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom}
+			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
 		if u.Kind == "gate" {
 			s.State = "not ready"
 			if st, ok := gates[u.ID]; ok {
@@ -322,7 +322,7 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 func (r *Resolution) Pins() []byte {
 	var b strings.Builder
 	b.WriteString("// The pins of the guidance (PS1.2 G6): each use's notes with the digest of their text.\n" +
-		"// SE's own are written by `go test ./internal/process -run TestInstalledPins -update`.\npackage model\n\n" +
+		"// SE's own are written by `go run ./internal/process/writepins` in se/.\npackage model\n\n" +
 		"pins: {\n")
 	for _, u := range r.Uses() {
 		if len(u.Notes) == 0 {

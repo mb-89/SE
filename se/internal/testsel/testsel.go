@@ -215,6 +215,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	return o, keepResults(x, o.Results)
 }
 
+// whyLines and whyWidth are how much of a failed test's own words se test shows: the lines, and the signs of a line.
+const (
+	whyLines = 15
+	whyWidth = 400
+)
+
 // Test is `se test` (C19, CK3.1): the tests the caller asks for AND the files changed since HEAD touch, then the
 // tool's filter: a suite-only test does not run (C6), nor a test with a pass kept for its inputs, nor a user of a
 // module whose contract suite passes (DEC-8g). No argument and --all ask for all; a name asks for a test id
@@ -260,8 +266,23 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
 	lines := []string{head + " (" + scope + ")" + Line(o)}
+	said := ""
 	for _, t := range o.Tests {
 		lines = append(lines, t.ID+": "+t.Result)
+		if t.Result == "fail" && t.why != "" && t.why != said { // a build error stands for each test of its package
+			said = t.why
+			ls := strings.Split(strings.TrimSpace(t.why), "\n")
+			for i, l := range ls {
+				if i == whyLines {
+					lines = append(lines, fmt.Sprintf("    ... %d more lines", len(ls)-i))
+					break
+				}
+				if r := []rune(strings.TrimSpace(l)); len(r) > whyWidth {
+					l = string(r[:whyWidth]) + " ..."
+				}
+				lines = append(lines, "    "+strings.TrimSpace(l))
+			}
+		}
 	}
 	lines = append(lines, leftLines(o.Left)...)
 	if n := len(o.SuiteOnly); n > 0 {

@@ -27,6 +27,7 @@ type Result struct {
 	Result string `json:"result"`
 	Inputs string `json:"inputs,omitempty"`
 	line   int    // the line of the test in its file, for its finding
+	why    string // what a failed test printed, for the person and the agent; not kept
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.

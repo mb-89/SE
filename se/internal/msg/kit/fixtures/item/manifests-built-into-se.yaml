@@ -1614,12 +1614,11 @@
       - internal/process
       - internal/guard
     commands:
-      - help: Makes a Git repository with se.yaml and the first items of the process.
+      - help: Makes a Git repository with se.yaml and names the first step of the process.
         inputs:
-          - help: the project's name, in lower case with -
+          - help: the project's name, in lower case with -; no name makes this repository an SE project
             name: name
             positional: true
-            required: true
             type: text
         name: new
         places:
@@ -1630,8 +1629,11 @@
     element: process
     help:
       - kind: command
-        text: Makes a Git repository with se.yaml and the first items of the process.
+        text: Makes a Git repository with se.yaml and names the first step of the process.
         topic: new
+      - kind: parameter
+        text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        topic: process.size
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
         topic: guard.git.force-push
@@ -1705,7 +1707,14 @@
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
-    parameters: []
+    parameters:
+      - default: small
+        help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        key: process.size
+        type: text
+        values:
+          - small
+          - full
     ports:
       checks:
         name:
@@ -1865,7 +1874,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 4f8d2f900b5c
+  hash: 23b4676b9ba7
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

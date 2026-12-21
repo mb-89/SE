@@ -233,14 +233,15 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				}
 			}
 		}
-		results, err := goRun(x, s, m, sel, modules)
+		results, why, err := goRun(x, s, m, sel, modules)
 		if err != nil {
 			return ran{}, err
 		}
 		for _, t := range sel {
 			// a package that did not build, or stopped: its result stands for each test
 			res := cmp.Or(results[t.pkg+"."+t.name], results[t.pkg], "fail")
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], line: t.line})
+			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], line: t.line,
+				why: cmp.Or(why[t.pkg+"."+t.name], why[t.pkg])})
 		}
 		for _, md := range modules {
 			if slices.ContainsFunc(group, func(g goPkg) bool { return g.runs(md.Suite) }) {
@@ -276,8 +277,8 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 // path>.<test>") and of each package. The suites of the I/O modules reach git and the network; every other test
 // runs sealed (C9). Each test runs once: SE does not look for flaky tests, a failed test is a failed test (CR-13
 // #827). In s.dry nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (map[string]string, error) {
-	out := map[string]string{}
+func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (out, why map[string]string, err error) {
+	out, why = map[string]string{}, map[string]string{}
 	var reach, sealed []goTest
 	for _, t := range tests {
 		switch {
@@ -310,11 +311,12 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 		}
 		r, err := runs[i]("go", inModule(m, append(args, pkgs...)), "")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		maps.Copy(out, goResults(r.Stdout))
+		maps.Copy(why, goWhy(r.Stdout))
 	}
-	return out, nil
+	return out, why, nil
 }
 
 // goTestNames gives the test functions of a package's test files in the folder dir: `func TestXxx(t *testing.T)`,
@@ -418,6 +420,30 @@ func goResults(stdout string) map[string]string {
 		if out[id] != "fail" {
 			out[id] = e.Action
 		}
+	}
+	return out
+}
+
+// goWhy reads what each top-level test and each package printed, from `go test -json`: the reason of a failure. The
+// lines that go test itself writes (=== RUN, --- FAIL) are left out. A package that did not build has the compiler's
+// words.
+func goWhy(stdout string) map[string]string {
+	out := map[string]string{}
+	for _, l := range strings.Split(stdout, "\n") {
+		var e struct{ Action, Package, Test, ImportPath, Output string }
+		if json.Unmarshal([]byte(l), &e) != nil || e.Action != "output" && e.Action != "build-output" {
+			continue
+		}
+		if t := strings.TrimSpace(e.Output); t == "" || strings.HasPrefix(t, "=== ") || strings.HasPrefix(t, "--- ") ||
+			strings.HasPrefix(t, "FAIL") || strings.HasPrefix(t, "#") || t == "PASS" {
+			continue
+		}
+		top, _, _ := strings.Cut(e.Test, "/")
+		id := strings.TrimSuffix(e.Package+"."+top, ".")
+		if e.Action == "build-output" {
+			id, _, _ = strings.Cut(e.ImportPath, " ")
+		}
+		out[id] += e.Output
 	}
 	return out
 }

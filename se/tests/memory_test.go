@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
 	"testing"
@@ -117,6 +118,7 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			return err
 		}
 		if step == "se_project" {
+			_ = m.files.Seed(fivesteps.Path, []byte(fivesteps.CUE)) // the cases name its steps
 			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
 				return err
 			}

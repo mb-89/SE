@@ -4,7 +4,7 @@ element: process
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml and the first items of the process.
+    help: Makes a Git repository with se.yaml and names the first step of the process.
     places:
       shell: makes the project in a new folder
       tool: makes the project for the agent when you ask for a new one in plain words
@@ -12,9 +12,14 @@ commands:
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -
+        help: the project's name, in lower case with -; no name makes this repository an SE project
         positional: true
-        required: true
+parameters:
+  - key: process.size
+    type: text
+    default: small
+    values: [small, full]
+    help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

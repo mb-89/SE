@@ -49,7 +49,7 @@ uses: {
 	"7.2": #Step & {
 		name:   "Build"
 		inputs: ["7.0", "7.1"]
-		owns:   ["ch7/build/"]
+		owns:   ["ch7/build/", for p in #Code {p}]
 		model: {
 			suppliers: [
 				"7.1: the blessed design input",

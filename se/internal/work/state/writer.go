@@ -82,6 +82,9 @@ func (w Writer) Write() (*msg.State, error) {
 		if len(st.Of) > 0 {
 			v["steps"] = st.Of
 		}
+		if len(st.Gate) > 0 {
+			v["gates"] = st.Gate
+		}
 	}
 	m := &msg.State{Type: "state", V: msg.Version("state"), Kind: "status", Values: v}
 	if err := w.Port.Write(Name, m); err != nil {

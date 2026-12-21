@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/process"
 	wstate "se/internal/work/state"
 )
 
@@ -28,6 +29,8 @@ type Status struct {
 	Changed   map[string][]string // the changed owned files of each open step
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
+	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
+	Size      string              // the size of the installed process: small or full
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
@@ -55,6 +58,8 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
+	st.Missing = ws.Missing
+	st.Size = process.SizeOf(x.Files)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -63,7 +68,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	log, _ := x.VCS.Log("HEAD")
 	st.Local = unpushed(x.VCS, log)
-	st.Found = []api.Finding{unknownFinding(ws.Strange)}
+	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
 	return st, nil
 }
 
@@ -78,7 +83,7 @@ func workSteps(model []Step) []wstate.Step {
 
 func workStep(s Step) wstate.Step {
 	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
-		RenamedFrom: s.RenamedFrom}
+		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
 }
 
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
@@ -121,6 +126,55 @@ func unknownFinding(unknown []string) api.Finding {
 		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
+// OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
+const OutputRule = "step.output-says"
+
+// outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
+// one that closes it.
+func outputFindings(st Status) []api.Finding {
+	var out []api.Finding
+	for _, s := range st.Model {
+		if len(s.Holds) == 0 {
+			continue
+		}
+		at := s.Holds[0].In
+		if len(st.Missing[s.ID]) == 0 {
+			if slices.Contains(st.Green, s.ID) {
+				out = append(out, api.Closed(OutputRule, at))
+			}
+			continue
+		}
+		out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
+			Cause:  "step " + s.ID + " is not done: " + strings.Join(st.Missing[s.ID], "; "),
+			Remedy: "write what is missing, then se " + s.ID})
+	}
+	return out
+}
+
+// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
+const (
+	grownItems = 12
+	grownFiles = 40
+)
+
+// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
+func Grown(f sio.Files, st Status) string {
+	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
+		return ""
+	}
+	why := ""
+	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
+		why = fmt.Sprintf("%d requirements", n)
+	} else if n := wstate.Files(f, "src/"); n > grownFiles {
+		why = fmt.Sprintf("%d files of code", n)
+	}
+	if why == "" {
+		return ""
+	}
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
+		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+}
+
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
 // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
 // a crash).
@@ -147,6 +201,11 @@ func (st Status) Lines() []string {
 	lines := append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	if st.Local != "" {
 		lines = append(lines, st.Local)
+	}
+	for _, s := range st.Model {
+		if m := st.Missing[s.ID]; len(m) > 0 {
+			lines = append(lines, s.ID+" has an output that is not enough: "+strings.Join(m, "; "))
+		}
 	}
 	for _, id := range st.Open {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))

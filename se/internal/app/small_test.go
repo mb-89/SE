@@ -1,0 +1,249 @@
+package app
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	sio "se/internal/io"
+	"se/internal/io/programs"
+	"se/internal/state"
+)
+
+// The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
+const (
+	goodNeed = `# Find duplicate photos
+
+## Who and why
+
+Kim keeps the family photos in one folder. Many stand there twice, and Kim compares them by eye today.
+
+## Requirements
+
+- R1: It lists the photos with the same content. Check: put a copy of one photo in the folder; the two names stand in one group.
+- R2: It changes no file. Check: list the folder before and after a run; both lists are equal.
+
+## Not in it
+
+It finds no similar photos, only equal ones.
+`
+	goodShape = `# Shape
+
+## Shape
+
+Kim runs "dupes FOLDER" and reads one group per line. It compares a hash of the bytes; names and dates say nothing.
+
+## Parts
+
+- src/dupes.py: walks the folder, groups the files by hash and prints the groups (R1). It opens files only to read (R2).
+
+Test command: ` + "`python3 -m unittest discover -s tests`" + `
+`
+	goodTest = `import unittest, dupes
+
+class Dupes(unittest.TestCase):
+    def test_r1_groups_equal_photos(self):
+        self.assertEqual(dupes.groups(["a", "b"]), [["a", "b"]])
+
+    def test_r2_changes_nothing(self):
+        self.assertEqual(dupes.written(), [])
+`
+	goodCode       = "def groups(names):\n    return [names]\n\n\ndef written():\n    return []\n"
+	goodAcceptance = `# Acceptance
+
+- R1: Result: pass. Seen: "dupes photos" on three real photos printed the two equal names in one group.
+- R2: Result: pass. Seen: "ls -l photos" gave the same list before and after the run.
+`
+)
+
+const testLine = "sh -c python3 -m unittest discover -s tests"
+
+// small is a new project of the small process, with the test runner's answers taught.
+func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
+	t.Helper()
+	x, tree := worldWith(t, true, false)
+	p := programs.NewFake()
+	x.Programs = p
+	write := func(path, text string) {
+		t.Helper()
+		if err := tree.Seed(path, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return x, write, func(exit int, out string) { p.Teach(testLine, sio.Result{Exit: exit, Stderr: out}) }
+}
+
+func green(t *testing.T, x sio.IO) []string {
+	t.Helper()
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Green
+}
+
+// A new project goes from the need to the acceptance with one call per step: each checkpoint names the next step and
+// what its output must hold.
+func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
+	x, write, tests := small(t)
+	code, out, _ := run(x, "", "need")
+	if code != 0 || !strings.Contains(out, "docs/need.md") || !strings.Contains(out, "Who and why") || !strings.Contains(out, "Check") {
+		t.Fatalf("se need: %d %q", code, out)
+	}
+	for _, s := range []struct{ id, path, text, next string }{
+		{"need", "docs/need.md", goodNeed, "next: shape"},
+		{"shape", "docs/shape.md", goodShape, "next: red"},
+		{"red", "tests/test_dupes.py", goodTest, "next: build"},
+		{"build", "src/dupes.py", goodCode, "next: acceptance"},
+		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done"},
+	} {
+		switch s.id {
+		case "red":
+			tests(1, "ModuleNotFoundError: No module named 'dupes'\nRan 1 test in 0.000s\nFAILED (errors=1)")
+		case "build":
+			tests(0, "Ran 2 tests in 0.001s\nOK")
+		}
+		write(s.path, s.text)
+		code, out, errs := run(x, "", s.id)
+		if code != 0 || !strings.Contains(out, s.next) {
+			t.Fatalf("se %s: %d %q %q", s.id, code, out, errs)
+		}
+	}
+	if got := green(t, x); !slices.Equal(got, []string{"need", "shape", "red", "build", "acceptance"}) {
+		t.Errorf("green: %v", got)
+	}
+}
+
+// No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
+func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
+	x, write, tests := small(t)
+	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
+	good := map[string]string{"docs/need.md": goodNeed, "docs/shape.md": goodShape, "tests/test_dupes.py": goodTest,
+		"src/dupes.py": goodCode, "docs/acceptance.md": goodAcceptance}
+	for _, s := range []struct{ id, path, names string }{
+		{"need", "docs/need.md", "docs/need.md"}, {"shape", "docs/shape.md", "docs/shape.md"},
+		{"red", "tests/test_dupes.py", "tests/"}, {"build", "src/dupes.py", "src/"},
+		{"acceptance", "docs/acceptance.md", "docs/acceptance.md"},
+	} {
+		if s.id == "build" {
+			tests(0, "Ran 2 tests in 0.001s\nOK")
+		}
+		before := green(t, x)
+		for _, junk := range []string{"{}", "x", "TODO\n", "# TODO\n\ntbd\n"} {
+			write(s.path, junk)
+			code, _, errs := run(x, "", s.id)
+			if code != 2 || !strings.Contains(errs, s.names) || !strings.Contains(errs, "nothing committed") {
+				t.Errorf("se %s on %q: %d %q", s.id, junk, code, errs)
+			}
+		}
+		if got := green(t, x); !slices.Equal(got, before) {
+			t.Fatalf("%s went green on nothing: %v", s.id, got)
+		}
+		write(s.path, good[s.path])
+		if code, _, errs := run(x, "", s.id); code != 0 {
+			t.Fatalf("se %s: %d %q", s.id, code, errs)
+		}
+	}
+}
+
+// The tests must be red for the right reason before the build, and green after it.
+func TestRedAndGreen(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	write("tests/test_dupes.py", goodTest)
+	for _, c := range []struct {
+		exit      int
+		out, want string
+	}{
+		{0, "Ran 2 tests in 0.001s\nOK", "pass before the build"},
+		{127, "sh: 1: python3: not found", "does not run"},
+		{5, "Ran 0 tests in 0.000s\nNO TESTS RAN", "runs no test"},
+		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
+	} {
+		tests(c.exit, c.out)
+		if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, c.want) {
+			t.Errorf("red with exit %d: %d %q, want %q", c.exit, code, errs, c.want)
+		}
+	}
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	if code, _, errs := run(x, "", "red"); code != 0 {
+		t.Fatalf("red: %q", errs)
+	}
+	write("src/dupes.py", goodCode)
+	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") {
+		t.Errorf("build with red tests: %d %q", code, errs)
+	}
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	if code, _, errs := run(x, "", "build"); code != 0 {
+		t.Fatalf("build: %q", errs)
+	}
+	// a test repaired after the build passes at once: that is no first red run
+	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
+	if code, _, errs := run(x, "", "red"); code != 0 {
+		t.Errorf("a repaired test after the build: %q", errs)
+	}
+}
+
+// A result "fail" stops the acceptance, and a requirement that nobody answers is named.
+func TestAcceptanceNamesWhatFails(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/acceptance.md", "- R1: Result: fail. Seen: the run on real photos printed no group at all.\n")
+	_, _, errs := run(x, "", "acceptance")
+	if !strings.Contains(errs, "R1 of docs/acceptance.md failed") || !strings.Contains(errs, "does not name R2") {
+		t.Errorf("acceptance: %q", errs)
+	}
+}
+
+// An output that a hand commit empties makes its step out of date again, with a finding that names what is missing.
+func TestEmptiedOutputIsAFinding(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", "{}")
+	if _, err := x.VCS.Commit("step need", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"docs/need.md"}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Is("need", "green") || st.Next == nil || st.Next.ID != "need" {
+		t.Fatalf("a hand checkpoint of {} made need %v", st.Green)
+	}
+	found := false
+	for _, f := range st.Found {
+		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
+	}
+	if !found {
+		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
+	}
+}
+
+// A project that outgrows the small process gets the full one proposed, in one sentence; the person decides.
+func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
+	x, write, _ := small(t)
+	many := goodNeed
+	for i := 3; i < 16; i++ {
+		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + ": It does one more thing. Check: run it once and see that thing.\n"
+	}
+	write("docs/need.md", strings.Replace(many, "## Not in it", "## Left out", 1)+"\n## Not in it\n\nNo similar photos are found.\n")
+	code, out, errs := run(x, "", "need")
+	if code != 0 || strings.Count(out, "has grown") != 1 || !strings.Contains(out, "process.size full") {
+		t.Errorf("a grown project: %d %q %q", code, out, errs)
+	}
+}
+
+// se new answers in the shell (F4): it names the process in one sentence, and the first step.
+func TestNewNamesTheProcess(t *testing.T) {
+	x, _ := world(t, false)
+	code, out, errs := run(x, "", "new", "dupes")
+	if code != 0 || !strings.Contains(out, "process: small, need, shape, red, build, acceptance") || !strings.Contains(out, "se need") {
+		t.Fatalf("se new dupes: %d %q %q", code, out, errs)
+	}
+	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
+		t.Errorf("se new in a repository: %d %q %q", code, out, errs)
+	}
+}

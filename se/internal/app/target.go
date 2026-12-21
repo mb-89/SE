@@ -25,6 +25,8 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	switch {
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
+	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
+		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
 		return state.CommitStep(x, s.ID)
 	}
@@ -55,5 +57,13 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
-		", then se " + s.ID + done)
+		", then se " + s.ID + done + holdText(s))
+}
+
+// holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
+func holdText(s state.Step) string {
+	if ls := state.HoldLines(s); len(ls) > 0 {
+		return "\n" + strings.Join(ls, "\n")
+	}
+	return ""
 }

@@ -1,9 +1,7 @@
 package process
 
 import (
-	"flag"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -16,7 +14,6 @@ import (
 	processfiles "se/process"
 )
 
-var update = flag.Bool("update", false, "write se/process/pins.cue from the installed guidance (PS1.2 G7)")
 
 // note gives the text of a note file.
 func note(name, kind, tags, text string) string {
@@ -190,24 +187,18 @@ func TestChangedNoteDrifts(t *testing.T) {
 	}
 }
 
-// G-7: the installed guidance has no drift from se/process/pins.cue. Run `go test ./internal/process -run
-// TestInstalledPins -update` after a change of a note: the diff of pins.cue is what a reviewer reads.
+// G-7: the installed guidance has no drift from se/process/pins.cue. Run `go run ./internal/process/writepins`
+// in se/ after a change of a note: the diff of pins.cue is what a reviewer reads.
 func TestInstalledPins(t *testing.T) {
-	r, fs := InstalledGuidance()
-	if *update {
-		if err := os.WriteFile("../../process/pins.cue", r.Pins(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		r, fs = InstalledGuidance()
-	}
+	r, fs := InstalledGuidance(Full)
 	if len(fs) != 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
-	if got := names(t, r, "6.1"); !reflect.DeepEqual(got, []string{"des-004", "iface check", "iface list", "interfaces"}) {
-		t.Errorf("6.1 = %v", got)
+	if got := names(t, r, "6.3"); !reflect.DeepEqual(got, []string{"des-004", "iface check", "iface list", "interfaces"}) {
+		t.Errorf("6.3 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
-		t.Errorf("pins.cue is not as Pins writes it; run with -update")
+		t.Errorf("pins.cue is not as Pins writes it; run go run ./internal/process/writepins")
 	}
 }
 

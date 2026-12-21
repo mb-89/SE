@@ -8,15 +8,21 @@ import "embed"
 //go:embed model/*.cue
 var Schema embed.FS
 
-// Installed holds the process of the installation (C42).
+// Small holds the small process: the process of a new project (process.size: small).
 //
-//go:embed installed/*.cue
-var Installed embed.FS
+//go:embed small/*.cue
+var Small embed.FS
 
-// Chapters holds the chapters of SE's process (PS1.3, PS1.4): chapters/kickoff.cue and a folder per group of chapters.
+// Chapters holds the chapters of SE's process (PS1.3, PS1.4): chapters/kickoff.cue, a folder per group of chapters, and
+// chapters/holds.cue with what each step's output must say.
 //
 //go:embed chapters
 var Chapters embed.FS
+
+// Full holds the full process (process.size: full): the chapters and their gates (PS5.1).
+//
+//go:embed chapters gates
+var Full embed.FS
 
 // Guidance holds the installed guidance notes, guidance/**/*.md, and their pins, pins.cue (PS1.2).
 //

@@ -2,12 +2,15 @@ package state
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/process"
 	"se/internal/resolve"
+	wstate "se/internal/work/state"
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
@@ -41,7 +44,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	fs, err := x.Files.In(name)
 	var paths []string
 	if err == nil {
-		paths, err = missing(fs, starters)
+		paths, err = missing(fs, starters, true)
 	}
 	if err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", "remove "+name+", then se new "+name)
@@ -51,7 +54,19 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
 	}
 	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		"; next: cd " + name)
+		"; next: cd " + name + "\n" + Choice(fs))
+}
+
+// Choice says in one sentence which process the project has, and when the larger one comes.
+func Choice(f sio.Files) string {
+	model, err := Model(f)
+	if err != nil || len(model) == 0 {
+		return ""
+	}
+	if process.SizeOf(f) == process.Full {
+		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
+	}
+	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
@@ -59,7 +74,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse("not in a Git repository", "se new <name> makes a new project in a new folder")
 	}
-	paths, err := missing(x.Files, starters)
+	paths, err := missing(x.Files, starters, false)
 	switch {
 	case err != nil:
 		return cli.Fail("cannot write the files of the project ("+err.Error()+")", "se new again")
@@ -70,12 +85,12 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if len(paths) == 1 {
 		them = "it"
 	}
-	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them)
+	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files))
 }
 
 // missing writes what the project in f lacks: se.yaml, the .gitignore with the machine-local files of C41 (a
 // .gitignore there gets the lines it lacks), and the files of the starters. It gives the paths it wrote.
-func missing(f sio.Files, starters []Starter) ([]string, error) {
+func missing(f sio.Files, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
 		if err := f.Write(projectFile, nil, owner); err != nil {
@@ -83,12 +98,18 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
 		}
 		paths = append(paths, projectFile)
 	}
+	var junk []string
 	old, err := f.Read(".gitignore")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
 	have := strings.Split(string(old), "\n")
 	var lack []string
+	if fresh { // a new project: no test run of it may stand in the way of a checkpoint
+		for _, d := range wstate.Junk() {
+			junk = append(junk, d+"/")
+		}
+	}
 	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
 		if !slices.Contains(have, l) {
 			lack = append(lack, l)
@@ -100,6 +121,9 @@ func missing(f sio.Files, starters []Starter) ([]string, error) {
 			text += "\n"
 		}
 		text += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
+		if len(junk) > 0 {
+			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
+		}
 		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
 			return nil, err
 		}
