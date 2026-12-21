@@ -159,6 +159,7 @@ outside:
   editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
 ports:
   findings: {port: out finding, name: findings/checks}
+  faults: {port: out finding, name: findings/se}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
   release: {port: out state, name: release/status}
@@ -178,6 +179,7 @@ ports:
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
+  - {path: ".se/faults"}
   - {path: ".se/findings"}
   - {path: ".se/io-suites.yaml", format: io-suites/1}
   - {path: ".se/releases/", format: release/1}

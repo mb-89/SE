@@ -64,7 +64,7 @@ func TestWatcherSeesItOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []Change
-	stop, err := Watch(p, FindingsName, func(c Change) { got = append(got, c) })
+	stop, err := Watch(p, FaultsName, func(c Change) { got = append(got, c) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestWatcherSeesItOnce(t *testing.T) {
 	cp, _ := x.Hub.Port(Instance)
 	o, _ := Open(x)
 	sh, _ := ShapeAll(o.Findings)
-	if err := Publish(cp, sh); err != nil { // the same set written again
+	if err := Publish(cp, FaultsName, sh); err != nil { // the same set written again
 		t.Fatal(err)
 	}
 	if len(got) != 1 {

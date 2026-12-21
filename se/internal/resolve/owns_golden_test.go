@@ -42,11 +42,11 @@ func golden(t *testing.T) (old struct {
 
 // T1 of MOD1.5 (card): the merged owns: give each path of the old tables its owner (by the mapping of P1), its
 // format and its local flag; items/put's paths keep their modules. se.local.yaml, local with no owner before, is
-// the settings module's now; the ledger of taken IDs (VC2.6) came later, vc's and local.
+// the settings module's now; the ledger of taken IDs (VC2.6) came later, vc's and local; so did the lock of the set of SE's own faults.
 func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := golden(t)
 	got := resolve.BuiltinTable()
-	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc"}
+	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks"}
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}

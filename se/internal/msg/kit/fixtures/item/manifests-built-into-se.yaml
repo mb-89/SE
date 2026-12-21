@@ -339,6 +339,7 @@
         nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
     owns:
+      - path: .se/faults
       - path: .se/findings
       - format: io-suites/1
         path: .se/io-suites.yaml
@@ -483,6 +484,10 @@
         name:
           - release/confirm
         port: answer request verdict
+      faults:
+        name:
+          - findings/se
+        port: out finding
       findings:
         name:
           - findings/checks
@@ -569,7 +574,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: b336d3bf5ce4
+  hash: 33fb604944fc
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item

@@ -153,7 +153,7 @@ func TestPublishRefusesABrokenFinding(t *testing.T) {
 		"two with one id": {good, good},
 	} {
 		h := fakehub.New(t, "checks")
-		kit.Refused(t, Publish(h.Port(), fs))
+		kit.Refused(t, Publish(h.Port(), FindingsName, fs))
 		if v := h.Read(FindingsName); v.Provided {
 			t.Errorf("%s: findings/checks is written", name)
 		}

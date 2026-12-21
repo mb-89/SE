@@ -45,7 +45,7 @@ func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 			if err := json.Unmarshal(args, &a); err != nil {
 				return nil, err
 			}
-			o, err := Open(x)
+			o, err := openRule(x, a.Rule)
 			return slices.DeleteFunc(o.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
 		},
 	}
@@ -57,9 +57,15 @@ func severities() []string { return []string{"critical", "error", "warning", "in
 // Finding is one finding (C05). Severity is info, warning, error or critical (F10).
 type Finding = api.Finding
 
-// setLock is the name of the lock that makes the writes of the set one at a time, also across processes: each is a
-// read, a merge and a write. The files module keeps the lock in the system temp folder; it writes no file here.
-const setLock = ".se/findings"
+// lockOf gives the name of the lock that makes the writes of the set name one at a time, also across processes: each is
+// a read, a merge and a write. SE's own faults have a lock of their own: they do not wait for a check of the whole
+// tree. The files module keeps the locks in the system temp folder; it writes no file here.
+func lockOf(name string) string {
+	if name == FaultsName {
+		return ".se/faults"
+	}
+	return ".se/findings"
+}
 
 // portOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
 func portOf(x sio.IO) (sio.HubPort, error) {
@@ -69,7 +75,7 @@ func portOf(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(Instance)
 }
 
-// readSet gives the set of findings/checks on port p, and false while no check wrote it since the hub started (F5).
+// readSet gives the set name on port p, and false while no check wrote it since the hub started (F5).
 func readSet(p sio.HubPort, name string) ([]msg.Finding, bool, error) {
 	v, err := p.Read(name)
 	if err != nil {
@@ -84,15 +90,15 @@ func readSet(p sio.HubPort, name string) ([]msg.Finding, bool, error) {
 	return out, v.Provided || !v.Unknown, nil
 }
 
-// change reads the set, gives it to f, and writes what f gives when f says it changed (F2). Nothing is kept when x
-// has no hub.
-func change(x sio.IO, f func(set []msg.Finding) ([]msg.Finding, bool, error)) error {
+// change reads the set name, gives it to f, and writes what f gives when f says it changed (F2). Nothing is kept when
+// x has no hub.
+func change(x sio.IO, name string, f func(set []msg.Finding) ([]msg.Finding, bool, error)) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
 	}
-	return x.Files.Update(setLock, owner, func([]byte) ([]byte, error) {
-		set, _, err := readSet(p, FindingsName)
+	return x.Files.Update(lockOf(name), owner, func([]byte) ([]byte, error) {
+		set, _, err := readSet(p, name)
 		if err != nil {
 			return nil, err
 		}
@@ -100,7 +106,7 @@ func change(x sio.IO, f func(set []msg.Finding) ([]msg.Finding, bool, error)) er
 		if err != nil || !changed {
 			return nil, err
 		}
-		return nil, Publish(p, set) // nil: the lock's file is never written
+		return nil, Publish(p, name, set) // nil: the lock's file is never written
 	})
 }
 
@@ -176,8 +182,8 @@ func ReportFinding(x sio.IO, f Finding) error {
 	return Apply(x, []Finding{f})
 }
 
-// Apply keeps and closes the findings a command met (C05), in one change of the set findings/checks, which it writes
-// only when something changes; nothing outside an SE project (C13). A finding with no severity closes the open
+// Apply keeps and closes the findings a command met (C05), in one change of each set they belong to (setOf), which it
+// writes only when something changes; nothing outside an SE project (C13). A finding with no severity closes the open
 // findings of its rule on its path. The settings of a rule apply (C04, CR-6 E3): a rule that is off keeps no
 // finding, and a level the person set replaces the reporter's severity. The same finding (rule, path, line and
 // severity) reported again while it is open stays as first reported; with another severity it replaces the open
@@ -193,7 +199,21 @@ func apply(x sio.IO, chat string, fs []Finding) error {
 	if slices.ContainsFunc(fs, func(f Finding) bool { return f.Severity != "" }) {
 		in = state.Read(x, Settings(), chat)
 	}
-	return change(x, func(set []msg.Finding) ([]msg.Finding, bool, error) {
+	of := map[string][]Finding{}
+	for _, f := range fs {
+		of[setOf(f.Rule)] = append(of[setOf(f.Rule)], f)
+	}
+	for _, name := range slices.Sorted(maps.Keys(of)) {
+		if err := change(x, name, merge(in, of[name])); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// merge gives the change of a set that keeps and closes fs at the levels in force in in.
+func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, bool, error) {
+	return func(set []msg.Finding) ([]msg.Finding, bool, error) {
 		changed := false
 		for _, f := range fs {
 			if f.Severity == "" {
@@ -223,7 +243,7 @@ func apply(x sio.IO, chat string, fs []Finding) error {
 			changed = true
 		}
 		return set, changed, nil
-	})
+	}
 }
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
@@ -257,17 +277,30 @@ func Findings(x sio.IO, args []string) cli.Answer {
 
 // Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
 // while no check wrote them since the hub started: a reader shows "?", never "no findings" (F5).
-func Open(x sio.IO) (OpenFindings, error) {
+func Open(x sio.IO) (OpenFindings, error) { return openRule(x, "") }
+
+// openRule is Open for a reader that needs the findings of one rule: it reads the set of that rule only; "" reads both.
+func openRule(x sio.IO, rule string) (OpenFindings, error) {
+	out := OpenFindings{Findings: []Finding{}}
 	p, err := portOf(x)
 	if p == nil || err != nil {
-		return OpenFindings{Findings: []Finding{}}, err
+		return out, err
 	}
-	set, known, err := readSet(p, FindingsName)
-	out := OpenFindings{Findings: []Finding{}, Known: known}
-	for _, f := range set {
-		out.Findings = append(out.Findings, old(f))
+	names := []string{FindingsName, FaultsName}
+	if rule != "" {
+		names = []string{setOf(rule)}
 	}
-	return out, err
+	for _, name := range names {
+		set, known, err := readSet(p, name)
+		if err != nil {
+			return out, err
+		}
+		out.Known = out.Known || known
+		for _, f := range set {
+			out.Findings = append(out.Findings, old(f))
+		}
+	}
+	return out, nil
 }
 
 // OpenFindings are the open findings; Known is false while no check wrote them since the hub started.
@@ -295,10 +328,25 @@ func keep(x sio.IO, p string, ids []string, found []Finding) error {
 	if err != nil {
 		return err
 	}
-	return change(x, func(set []msg.Finding) ([]msg.Finding, bool, error) {
-		out := replace(set, p, ids, shaped)
-		return out, !slices.EqualFunc(set, out, same), nil
-	})
+	return keepAll(x, []keptFile{{p: p, ids: ids, shaped: shaped}})
+}
+
+// keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one write per set.
+func keepAll(x sio.IO, ks []keptFile) error {
+	for _, name := range []string{FindingsName, FaultsName} {
+		err := change(x, name, func(set []msg.Finding) ([]msg.Finding, bool, error) {
+			out := set
+			for _, k := range ks {
+				mine := slices.DeleteFunc(slices.Clone(k.shaped), func(f msg.Finding) bool { return setOf(f.Rule) != name })
+				out = replace(out, k.p, k.ids, mine)
+			}
+			return out, !slices.EqualFunc(set, out, same), nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // replace gives set with shaped in place of its findings of path p by the rules ids (nil: every rule).

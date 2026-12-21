@@ -13,8 +13,21 @@ import (
 	"se/internal/msg"
 )
 
-// FindingsName is the value the checks write.
-const FindingsName = "findings/checks"
+// The values the checks write. FindingsName holds the findings of the project, thousands in a large one. FaultsName
+// holds SE's own faults (the rules se-...), a few at most. A hook and each line of the op log need SE's own faults
+// only, so their cost does not grow with the project.
+const (
+	FindingsName = "findings/checks"
+	FaultsName   = "findings/se"
+)
+
+// setOf gives the value that holds the findings of rule.
+func setOf(rule string) string {
+	if strings.HasPrefix(rule, "se-") {
+		return FaultsName
+	}
+	return FindingsName
+}
 
 // ID gives the id of a finding: <rule>@<path>, then #<part> when a named part tells it apart (a section, a link
 // target), else :<line> when it has a line; <rule> alone with no path (K2). A part has no space and no @.
@@ -126,9 +139,9 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	return out, nil
 }
 
-// Publish writes fs as the value findings/checks. Two findings with one id are refused with Q5, and nothing is
-// written. A finding out of the shape is refused by its readers, which check it with CUE (MSG1.4).
-func Publish(port sio.HubPort, fs []msg.Finding) error {
+// Publish writes fs as the findings value name (FindingsName, FaultsName). Two findings with one id are refused with
+// Q5, and nothing is written. A finding out of the shape is refused by the port (MSG1.4).
+func Publish(port sio.HubPort, name string, fs []msg.Finding) error {
 	seen := map[string]bool{}
 	ms := make([]msg.Message, 0, len(fs))
 	for i := range fs {
@@ -136,11 +149,11 @@ func Publish(port sio.HubPort, fs []msg.Finding) error {
 		if seen[f.ID] {
 			return &msg.Refusal{
 				Cause:       "two findings have the id " + f.ID,
-				Expectation: "findings/checks is a set keyed by id",
+				Expectation: name + " is a set keyed by id",
 				Remedy:      "give each finding its own id: a line or a part (checks.ID)"}
 		}
 		seen[f.ID] = true
 		ms = append(ms, &f)
 	}
-	return port.Write(FindingsName, ms...)
+	return port.Write(name, ms...)
 }

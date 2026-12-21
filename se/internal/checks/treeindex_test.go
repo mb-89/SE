@@ -150,7 +150,7 @@ type countingLock struct {
 }
 
 func (c *countingLock) Update(p, by string, fn func([]byte) ([]byte, error)) error {
-	if p == setLock {
+	if p == lockOf(FindingsName) {
 		c.updates++
 	}
 	return c.Files.Update(p, by, fn)

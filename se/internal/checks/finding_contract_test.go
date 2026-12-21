@@ -15,7 +15,7 @@ func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	h := fakehub.New(t, "checks")
 	f := New("links.missing", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
-	if err := Publish(h.Port(), []msg.Finding{f}); err != nil {
+	if err := Publish(h.Port(), FindingsName, []msg.Finding{f}); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	v := h.Read(FindingsName)
@@ -39,7 +39,7 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 		all = append(all, fs...)
 	}
 	h := fakehub.New(t, "checks")
-	if err := Publish(h.Port(), all); err != nil {
+	if err := Publish(h.Port(), FindingsName, all); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	v := h.Read(FindingsName)

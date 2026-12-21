@@ -2,11 +2,11 @@ package checks
 
 import (
 	"path"
-	"se/internal/resolve"
-	"slices"
+	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/vc"
 )
 
@@ -19,6 +19,7 @@ type treeIndex struct {
 	bytes  map[string][]byte // the Markdown and code files of the tree, read once
 	ids    map[string]bool   // the IDs of the tree's items and the names of its modules
 	served map[string]bool   // the contract uses that a `serves:` comment of a code file names
+	mods   []Module          // the elements with a manifest: a module for each folder of their code
 	kept   []keptFile        // the findings the run keeps, written once at its end (flush)
 	// formats are the stored formats of the modules' owns: (MOD1.5, C41): path -> format, read once per run
 	formats map[string]string
@@ -58,6 +59,12 @@ func (t *treeIndex) build() {
 	t.bytes, t.ids, t.served = map[string][]byte{}, map[string]bool{}, map[string]bool{}
 	tree, _ := Tree(headOnce{t.x.VCS, t})
 	for _, p := range tree {
+		if planted(p) {
+			continue
+		}
+		if path.Base(p) == manifestName {
+			t.mods = append(t.mods, t.element(p)...)
+		}
 		md := path.Ext(p) == ".md"
 		if !md && !isCode(p) {
 			continue
@@ -82,6 +89,39 @@ func (t *treeIndex) build() {
 	for _, m := range ms {
 		t.ids[m.Name] = true
 	}
+}
+
+// manifestName is the file name of an element's manifest (manifest/1).
+const manifestName = "module.yaml"
+
+// element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
+// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+func (t *treeIndex) element(p string) []Module {
+	b, err := t.x.Files.Read(p)
+	if err != nil {
+		return nil
+	}
+	m, err := resolve.Parse(p, b)
+	if err != nil {
+		return nil
+	}
+	dir := path.Dir(p)
+	out := []Module{{Name: m.Element, Folder: dir}}
+	for _, c := range m.Code {
+		if root, ok := strings.CutSuffix(dir, c); ok {
+			for _, c := range m.Code {
+				out = append(out, Module{Name: m.Element, Folder: root + c})
+			}
+			break
+		}
+	}
+	return out
+}
+
+// elements gives the modules of the tree's manifests.
+func (t *treeIndex) elements() []Module {
+	t.build()
+	return t.mods
 }
 
 // read gives the bytes of p: from the index when it holds them, else from the files port.
@@ -115,20 +155,14 @@ func (t *treeIndex) keep(p string, ids []string, found []Finding) error {
 	return nil
 }
 
-// flush writes the run's findings to the set, in the order the run kept them, with one write.
+// flush writes the run's findings, in the order the run kept them, with one write per set.
 func (t *treeIndex) flush() error {
 	if len(t.kept) == 0 {
 		return nil
 	}
 	ks := t.kept
 	t.kept = nil
-	return change(t.x, func(set []msg.Finding) ([]msg.Finding, bool, error) {
-		out := set
-		for _, k := range ks {
-			out = replace(out, k.p, k.ids, k.shaped)
-		}
-		return out, !slices.EqualFunc(set, out, same), nil
-	})
+	return keepAll(t.x, ks)
 }
 
 // headOnce is the version control port that reads the committed tree once per run (CK1.6): the index and
