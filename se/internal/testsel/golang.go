@@ -242,6 +242,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}
 		for _, t := range sel {
 			res, text := report.of(t)
+			if res == "skip" && report.result[t.key()] == "" {
+				out.skipped[t.id()] = "go gave no result for it"
+			}
 			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], line: t.line, out: text})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
@@ -362,6 +365,9 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) ([]goTest, error) {
 			if !ok || fn.Recv != nil || len(fn.Type.Params.List) != 1 {
 				continue
 			}
+			if fn.Name.Name == "TestMain" && takesM(fn) {
+				continue
+			}
 			rest, test := strings.CutPrefix(fn.Name.Name, "Test")
 			if r, _ := utf8.DecodeRuneInString(rest); test && (rest == "" || !unicode.IsLower(r)) {
 				out = append(out, goTest{pkg, fn.Name.Name, p, fset.Position(fn.Pos()).Line, only})
@@ -370,6 +376,16 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) ([]goTest, error) {
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
 	return out, nil
+}
+
+// takesM says whether the function takes a *testing.M: the TestMain of its package, no test.
+func takesM(fn *ast.FuncDecl) bool {
+	p, _ := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+	if p == nil {
+		return false
+	}
+	sel, ok := p.X.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "M"
 }
 
 // suiteOnly is the line that marks a test file suite-only (C6).
@@ -480,13 +496,17 @@ func (g *goReport) read(r sio.Result) {
 	}
 }
 
-// of gives the result of the test and, for a fail, what it printed. The result of a package stands for its test when
-// the test has none (it did not build, or stopped), and when it failed with no failed test (a TestMain).
+// of gives the result of the test and, for a fail, what it printed. A failed package fails its test when the test has
+// no result (it did not build, or stopped), and when no test of it failed (a TestMain). A test with no result in a
+// package that passed did not run: a skip.
 func (g goReport) of(t goTest) (result, out string) {
-	result = cmp.Or(g.result[t.key()], g.result[t.pkg], "fail")
-	text := g.output[t.key()]
-	if g.result[t.pkg] == "fail" && (g.result[t.key()] == "" || result == "pass" && !g.failed[t.pkg]) {
-		result, text = "fail", g.output[t.pkg]
+	result, text := g.result[t.key()], g.output[t.key()]
+	pkg := cmp.Or(g.result[t.pkg], result, "fail")
+	switch {
+	case pkg == "fail" && (result == "" || result == "pass" && !g.failed[t.pkg]):
+		result, text = "fail", slices.Concat(text, g.output[t.pkg])
+	case result == "":
+		result = "skip"
 	}
 	if result != "fail" {
 		return result, ""
@@ -497,9 +517,9 @@ func (g goReport) of(t goTest) (result, out string) {
 // goPlace is the place that go puts before the text of a test: "real_test.go:14: ".
 var goPlace = regexp.MustCompile(`^\S+\.go:\d+: `)
 
-// skipReason gives the text of t.Skip from what the test printed.
+// skipReason gives the text of t.Skip from what the test printed: the last text with a place.
 func skipReason(lines []string) string {
-	for _, l := range lines {
+	for _, l := range slices.Backward(lines) {
 		if l = strings.TrimSpace(l); goPlace.MatchString(l) {
 			return goPlace.ReplaceAllString(l, "")
 		}

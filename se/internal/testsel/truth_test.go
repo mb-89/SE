@@ -124,6 +124,17 @@ func TestPackageFailsAlone(t *testing.T) {
 	}
 }
 
+// A test that go does not report is not run, also when its package passes (a TestMain that runs no test).
+func TestNoResultIsNotRun(t *testing.T) {
+	_, a := goSays(t, `{"Action":"pass","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`)
+	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests not run: go gave no result for it (2)" || !strings.Contains(a.Result, "1 passed, 2 not run") {
+		t.Errorf("%+v", a)
+	}
+}
+
 // A test or a case that skips itself is not run, with its reason, in one line.
 func TestSkippedIsNotRun(t *testing.T) {
 	_, a := goSays(t, `{"Action":"output","Package":"m/a","Test":"TestA","Output":"    a_test.go:5: real git: set SE_REAL=1\n"}
@@ -211,5 +222,28 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	}
 	if _, err := pyTests(x, selection{}); !errors.As(err, &notRun{}) {
 		t.Errorf("%v", err)
+	}
+}
+
+// Reasons of one kind are one part of the line, with an example.
+func TestSkipLineGroupsReasons(t *testing.T) {
+	got := skipLine(map[string]string{"a": "todo: the page", "b": "todo: the band", "c": "real git: set SE_REAL=1"})
+	if got != "3 tests not run: todo, such as todo: the page (2), real git: set SE_REAL=1 (1)" {
+		t.Error(got)
+	}
+}
+
+// A test that started when its package stopped shows what it printed; the TestMain of a package is no test.
+func TestStoppedTestShowsItsOutput(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\n\nfunc TestA(t *testing.T) {}\n"))
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: test timed out after 10m0s\n"}
+{"Action":"output","Package":"m/a","Output":"FAIL m/a 600s\n"}
+{"Action":"fail","Package":"m/a"}
+`}
+	})
+	if a := Test(x, []string{"a"}, nil); !strings.HasPrefix(a.Result, "1 selected of 2 ") || !strings.Contains(a.Result, "TestA: fail\n    panic: test timed out after 10m0s\n    FAIL m/a 600s") {
+		t.Errorf("%+v", a)
 	}
 }

@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "write the golden files of the tests that run (se test --update <test>)")
+var _ = flag.Bool("update", false, "write the golden files of the tests that run (se test --update <test>)")
 
 // Renew says whether this run writes the golden files.
-func Renew() bool { return *update }
+func Renew() bool { return flag.Lookup("update").Value.String() == "true" }
 
 // Remedy names the command that renews the golden file of the test t; its test file calls it.
 func Remedy(t testing.TB) string {
