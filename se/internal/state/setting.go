@@ -64,9 +64,8 @@ type Layers struct {
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
 	in := Layers{schema: schema}
-	if settings.ChatFile(chat) != "" {
-		l, err := chatLayer(x, schema, chat)
-		in.add(l, err)
+	if p := settings.ChatFile(chat); p != "" {
+		in.add(read(x, "chat", p))
 	}
 	in.add(read(x, "project", projectFile))
 	return in
@@ -225,13 +224,17 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	return l, nil
 }
 
-// chatLayer reads the chat layer. With no chat file (gone after a restart of the machine) it is rebuilt from the
-// chat's own /se-config commands in its transcript (C04 error 4, A14): the person's typed set and reset, in order;
-// a command that was refused then changes nothing now. The file is written at the next set.
-func chatLayer(x sio.IO, schema Schema, chat string) (layer, error) {
-	l, err := read(x, "chat", settings.ChatFile(chat))
+// restore writes a chat file that is gone (a restart of the machine) from the chat's own /se-config commands in its
+// transcript (C04 error 4, A14): the person's typed set and reset, in order; a command that was refused then changes
+// nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
+func restore(x sio.IO, schema Schema, chat string) error {
+	p := settings.ChatFile(chat)
+	if p == "" || Mode(x) != "SE" {
+		return nil
+	}
+	l, err := read(x, "chat", p)
 	if l.data != nil || err != nil {
-		return l, err
+		return nil // a file SE cannot read stays: its reader says so
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
@@ -249,8 +252,14 @@ func chatLayer(x sio.IO, schema Schema, chat string) (layer, error) {
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
 		l.data = schema.set(l.data, k, l.keys[k])
 	}
-	return l, nil
+	if l.data == nil {
+		return nil
+	}
+	return x.Files.Write(p, l.data, settings.ModuleName)
 }
+
+// TypedLine gives the arguments of the /se-config command that text is.
+func TypedLine(text string) (args string, ok bool) { return strings.CutPrefix(text, "/se-config ") }
 
 // typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
 // user entry whose content is the command, or the command's name and args tags).
@@ -265,7 +274,7 @@ func typedConfig(entry string) ([]string, bool) {
 		return nil, false
 	}
 	text, _ := e.Message.Content.(string)
-	if args, ok := strings.CutPrefix(text, "/se-config "); ok {
+	if args, ok := TypedLine(text); ok {
 		return cli.Fields(args), true
 	}
 	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
@@ -370,7 +379,7 @@ func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding
 	if settings.ChatFile(chat) == "" {
 		return nil, nil, nil
 	}
-	l, err := chatLayer(x, schema, chat)
+	l, err := read(x, "chat", settings.ChatFile(chat))
 	if err != nil {
 		return nil, nil, err
 	}

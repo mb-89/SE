@@ -19,7 +19,8 @@ import (
 	"se/internal/resolve"
 )
 
-// TestRead checks how the guard reads shell lines: refused (rule), unguarded, the files it writes, or allowed.
+// TestRead checks how the guard reads shell lines: refused (rule), the files it writes, or allowed. A command it cannot
+// read is allowed.
 func TestRead(t *testing.T) {
 	env := map[string]string{"HOME": "/home/p"}
 	for _, c := range []struct{ line, want string }{
@@ -44,13 +45,13 @@ func TestRead(t *testing.T) {
 		{"se config show", "allow"},
 		// Finding 8 of the wave 5 review (C04): a reset changes a setting too.
 		{"se config reset rule.x.on", "refuse harness"},
-		{"python tools/gen.py", "unguarded"},
-		{"go build ./...", "unguarded"},
-		{"echo $(date)", "unguarded"},
-		{"echo $UNSET", "unguarded"},
+		{"python tools/gen.py", "allow"},
+		{"go build ./...", "allow"},
+		{"echo $(date)", "allow"},
+		{"echo $UNSET", "allow"},
 		{"echo $HOME", "allow"},
-		{"echo 'open", "unguarded"},
-		{"git frobnicate", "unguarded"},
+		{"echo 'open", "allow"},
+		{"git frobnicate", "allow"},
 		// Finding 7 of the wave 1 review: the forms the guard can read.
 		{"git push --no-verif origin work", "refuse git"},
 		{"git push --no-veri", "refuse git"},
@@ -109,7 +110,7 @@ func TestRead(t *testing.T) {
 		{"nice -n 5 git push --no-verify", "refuse git"},
 		{`sh -c "sh -c 'git push --no-verify'"`, "refuse git"},
 		{`sh -c "ls"`, "allow"},
-		{"sh tools/x.sh", "unguarded"},
+		{"sh tools/x.sh", "allow"},
 		// Finding 8 of the wave 2 review (C04 error 3): the other writes to the settings files.
 		{"cp /tmp/x se.yaml", "refuse files"},
 		{"cp -f /tmp/x ./se.yaml", "refuse files"},
@@ -143,10 +144,10 @@ func TestRead(t *testing.T) {
 		{"mkdir -p build/x && touch build/x/a", "write build/x build/x/a"},
 		{"rm -rf dist", "write dist"},
 		{"chmod +x tools/a.sh", "write tools/a.sh"},
-		{"echo x > $UNSET", "unguarded"},
+		{"echo x > $UNSET", "allow"},
 		{"cd && echo x > a", "write /home/p/a"},
 		{"cd ~ && echo x > a", "write /home/p/a"},
-		{"cd ~nobody && echo x > a", "unguarded"},
+		{"cd ~nobody && echo x > a", "allow"},
 		{"find . -name x -delete", "write ."},
 		// Finding 6 of the wave 3 review: what a line reads is no write; here-documents, subshells, groups.
 		{"cat < se.yaml", "allow"},
@@ -158,7 +159,7 @@ func TestRead(t *testing.T) {
 		{"cat <<-X\n\tpython evil\n\tX\nls", "allow"},
 		{"cat <<X | git push --no-verify\nbody\nX", "refuse git"},
 		{"cat <<X\nbody\nX\ngit push --no-verify", "refuse git"},
-		{"diff <(git show HEAD:a) b", "unguarded"},
+		{"diff <(git show HEAD:a) b", "allow"},
 		{"(cd sub && ls) && ls", "allow"},
 		{"{ echo a; echo b; } > out.txt", "write out.txt"},
 		{"if true; then echo a > x; fi", "write x"},
@@ -184,7 +185,7 @@ func TestRead(t *testing.T) {
 		{"wget -O se.yaml http://x", "refuse files"},
 		{"wget -qO- http://x", "allow"},
 		{"wget -P /etc http://x/a", "write /etc/a"},
-		{"wget -r http://x/", "unguarded"}, // finding 3 of the wave 5 review: files it cannot name in the root
+		{"wget -r http://x/", "write ."}, // finding 3 of the wave 5 review: files it cannot name in the root
 		{"wget -q -o log.txt -O - http://x", "write log.txt"},
 		{"find . -name se.yaml -delete", "refuse files"},
 		{"find . -delete", "refuse files"},
@@ -193,8 +194,8 @@ func TestRead(t *testing.T) {
 		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
 		{"find . -name x", "allow"},
 		{"find . -name x -fprint out.txt", "write out.txt"},
-		{"find . -exec rm {} ;", "unguarded"},
-		{"tar xf a.tar", "unguarded"},
+		{"find . -exec rm {} ;", "allow"},
+		{"tar xf a.tar", "write ."},
 		{"tar -xzf a.tgz -C /etc", "write /etc"},
 		{"tar --extract --file=a.tar --directory=out", "write out"},
 		{"tar -C out -x -f a.tar", "write out"},
@@ -203,7 +204,7 @@ func TestRead(t *testing.T) {
 		{"tar tf a.tar", "allow"},
 		{"tar -tvf a.tar", "allow"},
 		{"tar czf - src | cat > out.tgz", "write out.tgz"},
-		{"unzip -o a.zip", "unguarded"},
+		{"unzip -o a.zip", "write ."},
 		{"tar xf a.tar -C build", "write build"},
 		{"unzip a.zip -d /etc", "write /etc"},
 		{"unzip -qd out a.zip", "write out"},
@@ -215,7 +216,7 @@ func TestRead(t *testing.T) {
 		{"(cd /etc) && echo x > a", "write a"},
 		{"(cd /etc; echo x > a)", "write /etc/a"},
 		{"(cd sub; (cd x); echo y > b); echo z > c", "write sub/b c"},
-		{"(H=/etc); echo x > $H/a", "unguarded"},
+		{"(H=/etc); echo x > $H/a", "allow"},
 		{"H=/etc; (H=/x); echo x > $H/a", "write /etc/a"},
 		{"cd /etc; (cd /tmp); echo x > a", "write /etc/a"},
 	} {
@@ -224,8 +225,6 @@ func TestRead(t *testing.T) {
 		switch {
 		case rd.refuse != nil:
 			got = "refuse " + rd.refuse.module
-		case len(rd.unguarded) > 0:
-			got = "unguarded"
 		case len(rd.targets) > 0:
 			got = "write " + strings.Join(rd.targets, " ")
 		}
@@ -313,7 +312,7 @@ func TestGuardWriteTarget(t *testing.T) {
 }
 
 // Finding 2 of the wave 4 review (C29, CR-7 G3): `~`, `~user`, `$HOME`, `env -C`/`--chdir`, `sudo -D` and `git -C`
-// lead a write to its real folder before the inside/outside decision; what the guard allows unread is logged.
+// lead a write to its real folder before the inside/outside decision.
 func TestGuardFollowsFolders(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -349,12 +348,6 @@ func TestGuardFollowsFolders(t *testing.T) {
 		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj/ch6", Args: string(args)})
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
-		}
-	}
-	log, _ := tree.Read(".se/op.log")
-	for _, want := range []string{"cp a ~bob/x\tallowed\tunguarded: ", "env -C $UNSET touch x\tallowed\tunguarded: "} {
-		if !strings.Contains(string(log), want) {
-			t.Errorf("op log: no %q in\n%s", want, log)
 		}
 	}
 }
@@ -418,8 +411,8 @@ func TestGuardForeign(t *testing.T) {
 	}
 }
 
-// Finding 13 of the wave 3 review (CR-7 G2, C29 use 8): a tool call the guard does not read is allowed and logged
-// "unguarded: <tool>", never "not implemented"; in a foreign project it is allowed with no log.
+// Finding 13 of the wave 3 review (CR-7 G2, C29 use 8; PS3.8 P1): a tool call or a shell line the guard cannot read is
+// allowed, never "not implemented", and writes no line: the log holds what the guard refused or warned of.
 func TestGuardUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
@@ -435,6 +428,10 @@ func TestGuardUnread(t *testing.T) {
 			{Kind: "pre-tool", Name: "Task", Args: `{"prompt": "x"}`},
 			{Kind: "pre-tool", Name: "mcp__github__get_me", Args: `{}`},
 			{Kind: "pre-tool", Name: "mcp__x__y", Args: `[1, 2]`},
+			{Kind: "pre-tool", Name: "Bash", Args: `[1, 2]`},
+			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "echo 'open"}`},
+			{Kind: "pre-tool", Name: "Bash", Args: `{"command": "python tools/gen.py"}`},
+			{Kind: "pre-tool", Name: "Write", Args: `{"content": "no file"}`},
 			{Kind: "post-tool", Name: "Bash", Args: `{"command": "ls"}`},
 			{Kind: "post-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
 		} {
@@ -442,22 +439,12 @@ func TestGuardUnread(t *testing.T) {
 			if ev.Kind == "post-tool" {
 				f = func(x sio.IO, ev sio.Event) cli.Answer { return After(x, ev, nil) }
 			}
-			before, _ := tree.Read(".se/op.log")
-			a := f(x, ev)
-			if a.Kind != cli.Done {
+			if a := f(x, ev); a.Kind != cli.Done {
 				t.Errorf("SE %v, %s %s: %+v", se, ev.Kind, ev.Name, a)
 			}
-			b, _ := tree.Read(".se/op.log")
-			b = b[len(before):]
-			// Finding 8 of the wave 4 review (C29, C31): after a tool call nothing is logged; the guard logged the
-			// call before it ran, so the retro counts each unguarded call once.
-			if logged := strings.Contains(string(b), "unguarded: "+ev.Name); logged != (se && ev.Kind == "pre-tool") {
-				t.Errorf("SE %v, %s %s: logged %v: %s", se, ev.Kind, ev.Name, logged, b)
-			}
 		}
-		a := Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: `{"command": "echo 'open"}`})
-		if b, _ := tree.Read(".se/op.log"); se && (a.Kind != cli.Done || !strings.Contains(string(b), "unguarded: the command cannot be parsed")) {
-			t.Errorf("a line the guard cannot parse: %+v %s", a, b)
+		if b, err := tree.Read(".se/op.log"); err == nil {
+			t.Errorf("SE %v: calls the guard allows wrote the op log:\n%s", se, b)
 		}
 	}
 }
@@ -483,7 +470,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 }
 
 // Findings 9, 10 and 13 of the wave 4 review (C04, C29, E6): the settings are the repository's own; the writing
-// programs are read (no unguarded log); a link in the repository to outside it is refused; a subshell's cd ends
+// programs are read; a link in the repository to outside it is refused; a subshell's cd ends
 // with it.
 func TestGuardWritingPrograms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
@@ -516,9 +503,6 @@ func TestGuardWritingPrograms(t *testing.T) {
 		if got := kind(a); got != c.want {
 			t.Errorf("%s: %s, want %s (%+v)", c.line, got, c.want, a)
 		}
-	}
-	if log, _ := tree.Read(".se/op.log"); strings.Contains(string(log), "unguarded") {
-		t.Errorf("op log: %s", log)
 	}
 }
 
@@ -579,7 +563,7 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 		{"git -C /opt/other stash", "refuse Q16"},
 		{"git -C /opt/other stash pop", "refuse Q16"},
 	})
-	if strings.Contains(log, "unguarded") || strings.Count(log, "\trefused\t") != 10 {
+	if strings.Count(log, "\trefused\t") != 10 {
 		t.Errorf("op log:\n%s", log)
 	}
 }
@@ -587,7 +571,7 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 // Finding 4 of the wave 5 review (E6: a link to outside is refused, A8): cp makes links too (-s, -l), and rsync
 // --link-dest makes hard links to the files of its folder; a copy is no link.
 func TestGuardCopyLinks(t *testing.T) {
-	log := guardIn(t, true, []struct{ line, want string }{
+	guardIn(t, true, []struct{ line, want string }{
 		{"cp -s /etc/passwd p4", "refuse Q16"},
 		{"cp --symbolic-link /etc/hosts p6", "refuse Q16"},
 		{"cp -l /etc/passwd p5", "refuse Q16"},
@@ -604,16 +588,13 @@ func TestGuardCopyLinks(t *testing.T) {
 		{"cp -s /etc/passwd /tmp/se/p", "allow"},
 		{"rsync -a --link-dest=../old /tmp/se/x/ backup/", "allow"},
 	})
-	if strings.Contains(log, "unguarded") {
-		t.Errorf("op log:\n%s", log)
-	}
 }
 
 // Finding 3 of the wave 5 review (C04 error 3, E6): a command that removes or replaces a whole folder that holds
 // the settings is refused (rm, mv, rsync --delete, globs, git stash --all, git clean -dx); one that writes files
-// the guard cannot name into such a folder (an archive, a recursive download or copy) is allowed and logged.
+// the guard cannot name into such a folder (an archive, a recursive download or copy) is allowed.
 func TestGuardWholeFolders(t *testing.T) {
-	cases := []struct{ line, want string }{
+	guardIn(t, true, []struct{ line, want string }{
 		{"rm -rf .se", "refuse C04"},
 		{"rm -r .se/", "refuse C04"},
 		{"rm -rf /w/proj", "refuse C04"},
@@ -637,9 +618,6 @@ func TestGuardWholeFolders(t *testing.T) {
 		{"git clean -ndx", "allow"},
 		{"tar xf a.tar -C build", "allow"},
 		{"cp -r /tmp/se/x .", "allow"},
-	}
-	n := len(cases)
-	cases = append(cases, []struct{ line, want string }{
 		{"tar xf a.tar", "allow"},
 		{"unzip -o a.zip", "allow"},
 		{"wget -r http://x/", "allow"},
@@ -647,23 +625,16 @@ func TestGuardWholeFolders(t *testing.T) {
 		{"rsync -a /tmp/se/x/ .", "allow"},
 		{"cp -r /tmp/se/x/. .", "allow"},
 		{"cp -rT /tmp/se/x .se", "allow"},
-	}...)
-	log := guardIn(t, true, cases)
-	for i, c := range cases {
-		logged := strings.Contains(log, "Bash: "+c.line+"\tallowed\tunguarded: ")
-		if c.want == "allow" && logged != (i >= n) {
-			t.Errorf("%s: logged %v", c.line, logged)
-		}
-	}
+	})
 }
 
 // Finding 1 of the wave 5 review (C29, E6: a target outside the repository is refused): the folders and files git
 // writes through its options and arguments (init, --work-tree, --git-dir, GIT_DIR, config --global, --system,
 // --file, --output), sed's w commands, time -o, and `~` after `=` and `:` as the shell expands it. What the guard
 // cannot see (a sed script file, a sed command that runs a program, xargs that adds the arguments, a patch) is
-// allowed and logged.
+// allowed.
 func TestGuardWritesThroughArguments(t *testing.T) {
-	cases := []struct{ line, want string }{
+	guardIn(t, true, []struct{ line, want string }{
 		{"git init /etc/newrepo", "refuse Q16"},
 		{"git init ~/newrepo", "refuse Q16"},
 		{"git init -b main --separate-git-dir /etc/g sub", "refuse Q16"},
@@ -702,9 +673,6 @@ func TestGuardWritesThroughArguments(t *testing.T) {
 		{"sed 'y/abc/xyz/;a\\\ntext w /etc/x' a.txt", "allow"},
 		{"find . -name '*.md' | xargs grep x", "allow"},
 		{"git apply --check x.patch", "allow"},
-	}
-	n := len(cases)
-	cases = append(cases, []struct{ line, want string }{
 		{"sed -f script.sed a.txt", "allow"},
 		{"sed 's/x/y/e' a.txt", "allow"},
 		{"sed '1e touch /etc/x' a.txt", "allow"},
@@ -716,14 +684,7 @@ func TestGuardWritesThroughArguments(t *testing.T) {
 		{"sort --compress-program=gzip -o out.txt x", "allow"},
 		{"wget -e robots=off http://x/a", "allow"},
 		{"curl -K cfg http://x", "allow"},
-	}...)
-	log := guardIn(t, true, cases)
-	for i, c := range cases {
-		logged := strings.Contains(log, "Bash: "+c.line+"\tallowed\tunguarded: ")
-		if c.want == "allow" && logged != (i >= n) {
-			t.Errorf("%s: logged %v", c.line, logged)
-		}
-	}
+	})
 	for line, want := range map[string]string{
 		"dd if=a of=~/x":         "/home/p/x",
 		"X=a:~/b; echo y > $X":   "a:/home/p/b",

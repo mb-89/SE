@@ -53,7 +53,7 @@ func TestHooksJSONHoldsTodaysRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	g, w := eventEntries(t, b), eventEntries(t, want)
-	if len(w) < 8 {
+	if len(w) < 7 {
 		t.Fatalf("%d events in the golden file", len(w))
 	}
 	gb, _ := json.Marshal(g)

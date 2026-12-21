@@ -115,11 +115,10 @@ func TestTheHookTable(t *testing.T) {
 		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
-		"PreToolUse":          {"|command " + pre, "|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"|command " + se + "PostToolUse"},
+		"PreToolUse":          {"Bash|Write|Edit|MultiEdit|NotebookEdit|command " + pre, "|http " + url}, // T4 (PS3.7): every tool posts
+		"PostToolUse":         {"Write|Edit|MultiEdit|command " + se + "PostToolUse"},
 		"PreCompact":          {"|command " + se + "PreCompact", "|http " + url},
-		"Stop":                {"|command " + se + "Stop"},
-		"SessionEnd":          {"|command " + se + "SessionEnd", "|http " + url},
+		"SessionEnd":          {"clear|command " + se + "SessionEnd", "|http " + url},
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))

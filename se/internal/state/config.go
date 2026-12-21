@@ -51,6 +51,9 @@ func PersonOnly(args []string) (cause, remedy string) {
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
+	if err := restore(x, schema, chat); err != nil {
+		return cli.Fail("cannot restore the chat settings ("+err.Error()+")", "type the command again")
+	}
 	switch {
 	case len(args) == 0:
 		return cli.Refuse("no verb", verbs)
@@ -119,7 +122,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		write = schema.setProject
 		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
 	}
-	l, refused := layerFor(x, schema, scope, chat)
+	l, refused := layerFor(x, scope, chat)
 	if refused != nil {
 		return *refused
 	}
@@ -145,7 +148,7 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	case p == "":
 		return cli.Refuse("no chat to reset it for", "/se-config set "+key+" <value> --project --reason \"why\"")
 	}
-	l, refused := layerFor(x, schema, "chat", chat)
+	l, refused := layerFor(x, "chat", chat)
 	if refused != nil {
 		return *refused
 	}
@@ -164,11 +167,12 @@ func keysOf(b []byte) map[string]string {
 
 // layerFor reads the layer of the scope for a change (the chat layer: of the chat). A layer SE cannot read gives
 // the answer to return: a refusal for a newer format or a file that is no settings YAML, else SE's failure.
-func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) {
-	l, err := read(x, scope, projectFile)
+func layerFor(x sio.IO, scope, chat string) (layer, *cli.Answer) {
+	p := projectFile
 	if scope == "chat" {
-		l, err = chatLayer(x, schema, chat)
+		p = settings.ChatFile(chat)
 	}
+	l, err := read(x, scope, p)
 	if err == nil {
 		return l, nil
 	}
@@ -304,20 +308,21 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := machinery(x)
 	lines = append(lines, shell...)
-	st, err := ReadStatus(x)
-	restate := lost(ev)
-	if st.Model != nil && restate {
-		lines = append(lines, st.Lines()...)
-	}
-	var herr error
-	if restate { // the agent lost the handover with its context; at a new start se next names it (AB5.7)
+	var st Status
+	var err, herr, serr error
+	switch source(ev) {
+	case "resume": // the machine may have started again since the chat's last turn
+		serr = restore(x, schema, ev.Chat)
+	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
+		if st, err = ReadStatus(x); st.Model != nil {
+			lines = append(lines, st.Lines()...)
+		}
 		var handover string
 		handover, herr = LastHandover(x.Files)
 		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
 			lines = append(lines, "last handover ("+handoverPath+"):", handover)
 		}
 	}
-	in := Read(x, schema, ev.Chat)
 	v := cmp.Or(x.Harness.Version(ev.Chat, ev.Transcript), harnessVersion(x, ev.Dialect), "unknown")
 	details := []string{"se_version=" + Version, "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
@@ -325,9 +330,12 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
 	found = append(found, osSuite(x)...)
-	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(append(found, in.Found()...), st.Found...), own)...)
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+	}
+	if serr != nil {
+		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
@@ -335,14 +343,13 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	return a
 }
 
-// lost says whether the agent lost its context at this start: a compaction or a clear (F6). A new or resumed
-// session has it, or reads the band.
-func lost(ev sio.Event) bool {
+// source says what started the session: startup, resume, clear or compact.
+func source(ev sio.Event) string {
 	var m struct {
 		Source string `json:"source"`
 	}
 	_ = json.Unmarshal(ev.Raw, &m)
-	return m.Source == "compact" || m.Source == "clear"
+	return m.Source
 }
 
 // agentShell puts the installed se on the PATH of the agent's shell (C25; the pilots' se calls failed with exit

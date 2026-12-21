@@ -258,8 +258,7 @@ func isProse(x sio.IO, p string) bool {
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
-// in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
-// before it ran (C31 counts each unguarded call once).
+// in a foreign project (C13), or on a file outside the repository. Nothing is logged.
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).

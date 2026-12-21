@@ -13,10 +13,8 @@ import (
 // effect is what one simple command does to files.
 type effect struct {
 	writes []string    // the files it writes or removes
-	fills  []string    // the folders it writes files into that the guard cannot name (an archive, a recursive copy)
 	trees  []tree      // the folders it may empty
 	links  [][2]string // each link it makes and the file it leads to
-	unread string      // why the guard cannot see what it writes; "" when it can
 }
 
 // effects gives what the simple command args does to files.
@@ -57,7 +55,7 @@ func effects(args []string) effect {
 		files, into := fetched(prog, c)
 		ef.writes = files
 		if into != "" {
-			ef.writes, ef.fills = append(ef.writes, into), []string{into}
+			ef.writes = append(ef.writes, into)
 		}
 	case "find":
 		ef = found(args)
@@ -68,37 +66,13 @@ func effects(args []string) effect {
 			ef.writes = c.plain[1:2]
 		}
 	}
-	if u := runs(args); u != "" {
-		ef.unread = u
-	}
 	return ef
-}
-
-// runners are the options of the programs the guard reads that run another program, or take what to write from a
-// file: the guard cannot see what those write.
-func runners() map[string]string {
-	return map[string]string{"tar": "--to-command --use-compress-program -I --checkpoint-action --info-script " +
-		"--new-volume-script -F", "rg": "--pre", "sort": "--compress-program", "wget": "-e --execute --config",
-		"curl": "-K --config"}
-}
-
-// runs says why the guard cannot see what a command writes through an option of runners, or "".
-func runs(args []string) string {
-	prog := path.Base(args[0])
-	for _, a := range args[1:] {
-		for _, o := range strings.Fields(runners()[prog]) {
-			if a == o || strings.HasPrefix(a, o+"=") || len(o) == 2 && strings.HasPrefix(a, o) {
-				return prog + " " + o + ", the guard cannot see what it writes"
-			}
-		}
-	}
-	return ""
 }
 
 // copied reads cp, mv, ln, install and rsync. They write the destination: the last argument, a file of the same
 // name in a folder destination, or the files in the -t folder; mv removes its sources, install -d makes folders.
-// cp -s and -l, ln and rsync --link-dest make links; a recursive copy of a folder's contents fills the destination;
-// mv, rsync --remove-source-files and rsync --delete may empty folders.
+// cp -s and -l, ln and rsync --link-dest make links; mv, rsync --remove-source-files and rsync --delete may empty
+// folders.
 func copied(prog string, c command) effect {
 	var ef effect
 	if prog == "install" && c.has("d", "directory") {
@@ -138,13 +112,6 @@ func copied(prog string, c command) effect {
 		}
 		for _, d := range c.values("link-dest") {
 			ef.links = append(ef.links, [2]string{dest, join(dest, d)})
-		}
-	}
-	whole := prog == "cp" && c.has("no-target-directory", "T")
-	recursive := prog == "rsync" || c.has("recursive", "archive", "r", "R", "a")
-	for _, s := range sources {
-		if (prog == "cp" || prog == "rsync") && recursive && (whole || path.Base(s) == "." || prog == "rsync" && strings.HasSuffix(s, "/")) {
-			ef.fills = []string{dest}
 		}
 	}
 	symbolic := prog != "rsync" && c.has("s", "symbolic", "symbolic-link")
@@ -344,8 +311,6 @@ func found(args []string) effect {
 		case "-fprintf":
 			ef.writes = append(ef.writes, next())
 			next()
-		case "-exec", "-execdir", "-ok", "-okdir":
-			ef.unread = "find " + a + ", the guard cannot see what it runs"
 		}
 	}
 	if del {
@@ -377,20 +342,13 @@ func sed(c command) effect {
 		}
 	}
 	switch {
-	case c.has("sandbox"):
-		return ef
-	case c.has("f", "file"):
-		ef.unread = "sed -f, the guard cannot read the script"
+	case c.has("sandbox", "f", "file"):
 		return ef
 	case len(scripts) == 0 && len(c.plain) > 0:
 		scripts = c.plain[:1]
 	}
 	for _, sc := range scripts {
-		files, runs := sedScript(sc)
-		if runs {
-			ef.unread = "sed e, the guard cannot see what the command it runs writes"
-		}
-		for _, w := range files {
+		for _, w := range sedScript(sc) {
 			if !quiet(w) {
 				ef.writes = append(ef.writes, w)
 			}
@@ -399,10 +357,9 @@ func sed(c command) effect {
 	return ef
 }
 
-// sedScript reads a sed script (GNU sed): the files its w and W commands and the w flag of s write, and whether a
-// command runs a program (e, the e flag of s). A file name, a label and the text of a, i and c go to the end of
-// the line.
-func sedScript(sc string) (files []string, runs bool) {
+// sedScript reads a sed script (GNU sed): the files its w and W commands and the w flag of s write. A file name, a
+// label and the text of a, i and c go to the end of the line.
+func sedScript(sc string) (files []string) {
 	rs := []rune(sc)
 	i := 0
 	more := func() bool { return i < len(rs) }
@@ -489,14 +446,11 @@ func sedScript(sc string) (files []string, runs bool) {
 				}
 				i++ // a line that ends in "\" goes on
 			}
-		case '#', 'r', 'R':
+		case '#', 'r', 'R', 'e':
 			line()
 		case 'w', 'W':
 			skip(space)
 			files = append(files, line())
-		case 'e':
-			runs = true
-			line()
 		case 's', 'y':
 			if !more() {
 				break
@@ -508,15 +462,12 @@ func sedScript(sc string) (files []string, runs bool) {
 			for c == 's' && more() && !strings.ContainsRune(";\n}", rs[i]) {
 				f := rs[i]
 				i++
-				switch f {
-				case 'e':
-					runs = true
-				case 'w':
+				if f == 'w' {
 					skip(space)
 					files = append(files, line())
 				}
 			}
 		}
 	}
-	return files, runs
+	return files
 }

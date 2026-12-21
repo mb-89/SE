@@ -31,7 +31,11 @@ func TestCountsAreUnknownUntilTheTreeIsChecked(t *testing.T) {
 		Rule: "hub.port.taken", Severity: "critical", Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222", Link: "se help hub.port.taken"})
 	for _, want := range []any{"?", 0} {
-		m, err := Writer{Port: h.Port()}.Write()
+		counts, err := ReadCounts(h.Port())
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := Writer{Port: h.Port(), Counts: counts}.Write()
 		if err != nil {
 			t.Fatal(err)
 		}
