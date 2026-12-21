@@ -73,6 +73,18 @@
   v: 1
   value: warn
 - by: se
+  key: finding.tst-004
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: finding.tst-005
+  source: default
+  type: settings
+  v: 1
+  value: info
+- by: se
   key: guard.git.force-push
   source: default
   type: settings

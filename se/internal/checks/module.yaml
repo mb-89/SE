@@ -21,6 +21,16 @@ parameters:
     default: error
     values: ["off", info, warn, error, critical]
     help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+  - key: finding.tst-004
+    type: text
+    default: error
+    values: ["off", info, warn, error, critical]
+    help: the level of the finding that a test the change reaches has no pass since the change
+  - key: finding.tst-005
+    type: text
+    default: info
+    values: ["off", info, warn, error, critical]
+    help: the level of the note that a test is flaky - a pass and a fail on the same inputs
   - key: release.branch
     type: text
     default: release
@@ -104,6 +114,14 @@ help:
   - topic: links.missing
     kind: rule
     text: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has. Fix the link, or add the item. The push verdict refuses dev while such a finding is an error.
+    see: [cfg get]
+  - topic: tst-004
+    kind: rule
+    text: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change. Run it with se test; a pass closes the finding.
+    see: [cfg get]
+  - topic: tst-005
+    kind: rule
+    text: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
     see: [cfg get]
   - topic: boundary.import
     kind: rule

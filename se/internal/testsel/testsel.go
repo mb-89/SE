@@ -212,6 +212,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Took = x.Clock.Now().Sub(start)
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
+	markFlaky(x.Files, o.Tests)
 	return o, keepResults(x, o.Results)
 }
 
@@ -243,7 +244,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, tree, progress)
 	if err == nil {
-		err = checks.Apply(x, findings(o.Tests))
+		if err = checks.Apply(x, findings(o.Tests)); err == nil {
+			err = publishRun(x, o.Tests)
+		}
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
@@ -268,34 +271,6 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
 	return Tell(cli.Result(strings.Join(lines, "\n")), o)
-}
-
-// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, or a change affects it and
-// it has not run since.
-const TestRule = "tst-001"
-
-// findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
-// test.
-func findings(tests []Result) []api.Finding {
-	var out []api.Finding
-	for _, t := range tests {
-		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
-			out = append(out, api.Closed(TestRule, file))
-		}
-	}
-	for _, t := range tests {
-		file, name, _ := strings.Cut(t.ID, "::")
-		cause := name + " failed"
-		switch {
-		case t.Result == "pending":
-			cause = name + " has no pass since a change it builds from"
-		case t.Result != "fail":
-			continue
-		}
-		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause,
-			Remedy: "fix it, then se test"})
-	}
-	return out
 }
 
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as

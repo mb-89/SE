@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/checks"
@@ -26,7 +27,11 @@ type Result struct {
 	ID     string `json:"id"`
 	Result string `json:"result"`
 	Inputs string `json:"inputs,omitempty"`
-	line   int    // the line of the test in its file, for its finding
+	// Flaky marks a result that the kept results contradict on the same inputs (CK3.4 F3): a pass once and a fail
+	// once. It stays with the result until the inputs change.
+	Flaky bool    `json:"flaky,omitempty"`
+	line  int     // the line of the test in its file, for its finding
+	took  float64 // the seconds the test took (go test -json Elapsed), for results/tests
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -70,6 +75,13 @@ func keepResults(x sio.IO, r Results) error {
 		return nil
 	}
 	r.Format = resultsFormat
+	if old, err := ResultsFor(x.Files, r.Tree); err == nil { // F4: a rewrite keeps the tests this run did not give
+		for _, t := range old.Tests {
+			if !slices.ContainsFunc(r.Tests, func(n Result) bool { return n.ID == t.ID }) {
+				r.Tests = append(r.Tests, t)
+			}
+		}
+	}
 	b, err := json.MarshalIndent(r, "", " ")
 	if err != nil {
 		return err
@@ -87,8 +99,10 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 }
 
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them).
+// A flaky test's pass is no pass: the test runs again until its inputs change (CK3.4 F3).
 func passed(f sio.Files) map[Result]bool {
 	out := map[Result]bool{}
+	k := kept(f)
 	names, _ := f.List(resultsDir)
 	for _, n := range names {
 		r, err := ResultsFor(f, strings.TrimSuffix(path.Base(n), ".json"))
@@ -96,7 +110,7 @@ func passed(f sio.Files) map[Result]bool {
 			continue
 		}
 		for _, t := range r.Tests {
-			if t.Result == "pass" && t.Inputs != "" {
+			if t.Result == "pass" && t.Inputs != "" && !k[[2]string{t.ID, t.Inputs}].flaky {
 				out[t] = true
 			}
 		}
