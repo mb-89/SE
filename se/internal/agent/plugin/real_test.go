@@ -16,7 +16,7 @@ func TestRealPluginCarriesTheBand(t *testing.T) {
 	}
 	claude, err := exec.LookPath("claude")
 	if err != nil {
-		t.Fatal("no claude on the PATH")
+		t.Skip("no claude on the PATH")
 	}
 	dir := filepath.Join(t.TempDir(), "se")
 	for p, b := range generate(t, input(t)) {
