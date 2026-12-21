@@ -263,6 +263,9 @@
       - kind: guard
         text: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a).
         topic: guard.tests.direct
+      - kind: guard
+        text: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        topic: guard.files.outside
       - kind: term
         see:
           - cfg get
@@ -559,8 +562,14 @@
             pattern: npx jest
         name: tests.direct
         remedy: se test
+      - expectation: an agent writes only where the session works, or into the temp folder
+        help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+        level: block
+        match: []
+        name: files.outside
+        remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 18770fd092be
+  hash: b336d3bf5ce4
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
