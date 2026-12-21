@@ -417,7 +417,6 @@ details.part > summary.part-head { list-style: none; display: flex; gap: 8px; al
 details.part > summary.part-head::-webkit-details-marker { display: none; }
 details.part > summary.part-head::before { content: '\25B8' / ''; color: var(--muted); }
 details.part[open] > summary.part-head::before { content: '\25BE' / ''; }
-details.queue[data-queue="waiting"] [data-part="output"] .part-head { color: var(--ok); }
 details.item { border-bottom: 1px solid var(--line); }
 details.item:last-child { border-bottom: 0; }
 details.item > summary { cursor: pointer; padding: 8px 14px; display: flex; gap: 10px; align-items: baseline; }
@@ -728,7 +727,12 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <li><b>Every heading folds:</b> click a heading to fold or open it: a queue, a group in a queue (for example
           "Parked"), Blocked, Problems, and a repository in the Plan. The groups in the queues are open at each
           start; the page stores nothing about a fold.</li>
-      <li><b>Waiting for you:</b> "Design inputs: bless the plan" holds what an agent wants to build. "Design outputs: bless the result"
+      <li><b>Waiting for you:</b> "MVPs" comes first: the items of most value, ten by default (the setting "MVPs";
+          0 turns the group off), design inputs and outputs mixed. The value of an item is the number of open cards
+          that wait on it, directly or through other cards, by <code>blocked_by</code> in their front matter. Ties go to
+          the shorter estimate (<code>estimate_min</code>), then to the longer wait. When you answer an MVP, the item of
+          next value fills the list from the bottom. An MVP is not listed again below.
+          "Design inputs: bless the plan" holds what an agent wants to build. "Design outputs: bless the result"
           holds finished work. In an open item, the design input and the design output are each one fold group;
           the design input of a finished item, which you blessed before, is folded below the design output. "Parked" holds what you set aside. Its count is what the agents wait for, parked items included;
           its time is the build time these items hold.</li>
@@ -875,6 +879,8 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
   <button type="button" id="s-clear">Clear cache</button>
   <label for="s-workers">Workers: at most this many packages in se:build at once</label>
   <input id="s-workers" type="number" min="1" step="1">
+  <label for="s-mvps">MVPs: this many items of most value at the top of "Waiting for you" (0: none)</label>
+  <input id="s-mvps" type="number" min="0" step="1">
   <label for="s-iter">Iteration</label>
   <select id="s-iter"></select>
   <label for="s-interval">Poll every (seconds, at least 2)</label>
@@ -1288,15 +1294,18 @@ var SEChecks = (function () {
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.17';
+  const PAGE_VERSION = '1.18';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
   // At most this many packages in se:build at once (the person's setting, default 4).
   const DEFAULT_WORKERS = 4;
   function maxWorkers() { return Math.max(1, Number(load(KEY.workers)) || DEFAULT_WORKERS); }
+  // The number of MVPs at the top of "Waiting for you" (CP1.12; the person's setting, default 10, 0 for none).
+  const DEFAULT_MVPS = 10;
+  function mvpCount() { const v = load(KEY.mvps); const n = Math.floor(Number(v)); return v == null || v === '' || !(n >= 0) ? DEFAULT_MVPS : n; }
   // Suggested on first use only; the person can give any repository.
   const DEFAULT_REPO = 'mb-89/SE';
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -1356,7 +1365,8 @@ var SEChecks = (function () {
   // The head of a queue: its name, its count and one time pill (DEC-U69).
   const QUEUES = [
     { id: 'waiting', name: 'Waiting for you',
-      parts: [{ id: 'input', head: 'Design inputs: bless the plan' },
+      parts: [{ id: 'mvps', head: 'MVPs' },
+              { id: 'input', head: 'Design inputs: bless the plan' },
               { id: 'output', head: 'Design outputs: bless the result' },
               { id: 'parked', head: 'Parked' }] },
     { id: 'working', name: 'Being worked on', parts: [{ id: 'all', head: null }] },
@@ -1794,6 +1804,11 @@ var SEChecks = (function () {
       else if (c.q === 'pending') pending += 1;
       else buckets[c.q].push([i, c]);
     }
+    // MVPs first (CP1.12): the waiting items of most value, not parked, leave their own part.
+    const mvps = mvpOrder(buckets.waiting.filter(([, c]) => c.part !== 'parked').map(([i]) => i), list).slice(0, mvpCount());
+    const mvpSet = new Set(mvps.map((i) => i._key));
+    buckets.waiting = mvps.map((i) => buckets.waiting.find(([x]) => x === i)).map(([i, c]) => [i, Object.assign({}, c, { part: 'mvps' })])
+      .concat(buckets.waiting.filter(([i]) => !mvpSet.has(i._key)));
     const shown = new Set();
     for (const q of QUEUES) {
       for (const pt of q.parts) {
@@ -1967,6 +1982,50 @@ var SEChecks = (function () {
       if (ia || ib) return ia ? -1 : 1;
       return a.number - b.number;
     };
+  }
+  // ---------- The value of a waiting item (CP1.12) ----------
+  // value(x): the number of open cards that wait on x, directly or through other cards, by `blocked_by` in their
+  // front matter. An entry is "#N" or "N", "owner/name#N", or a package id of the same repository; others count for nothing.
+  // A pure function of the issue list: the page reads nothing more for it.
+  function blockersOf(i, all) {
+    const out = [];
+    const bb = SEChecks.frontOf(i.body).fields.blocked_by;
+    for (const e of [].concat(bb == null || bb === '' ? [] : bb)) {
+      const s = String(e).trim();
+      let m = /^#?(\d+)$/.exec(s);
+      if (m) { out.push(keyOf(i._repo, Number(m[1]))); continue; }
+      m = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(s);
+      if (m) { out.push(keyOf(m[1], Number(m[2]))); continue; }
+      const hit = all.find((x) => x._repo === i._repo && packageId(x) === s);
+      if (hit) out.push(hit._key);
+    }
+    return out;
+  }
+  function valueOf(all) {
+    const open = all.filter((i) => i.state === 'open' && !stateOf(i).includes('se:output-blessed'));
+    const direct = new Map(open.map((i) => [i._key, blockersOf(i, all)]));
+    const value = new Map();
+    for (const c of open) {
+      // Everything c waits on, through the closure; a visited set ends cycles.
+      const seen = new Set([c._key]);
+      const stack = [...direct.get(c._key)];
+      while (stack.length) {
+        const k = stack.pop();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        value.set(k, (value.get(k) || 0) + 1);
+        for (const n of direct.get(k) || []) stack.push(n);
+      }
+    }
+    return value;
+  }
+  // The MVP order: value, highest first; then the shorter estimate (none last); then the longer wait; then the plan.
+  function mvpOrder(items, list) {
+    const value = valueOf([...issues.values()]);
+    const est = (i) => { const e = estimateOf(i); return e == null ? Infinity : e; };
+    const plan = planCmp(list);
+    return items.slice().sort((a, b) => (value.get(b._key) || 0) - (value.get(a._key) || 0) || est(a) - est(b)
+      || (a.updated_at < b.updated_at ? -1 : a.updated_at > b.updated_at ? 1 : 0) || plan(a, b));
   }
   function planState(i) {
     if (i.state === 'closed') return ['done', 'done'];
@@ -3007,6 +3066,7 @@ var SEChecks = (function () {
     $('#s-repo').value = repos().join('\n');
     $('#s-interval').value = String(Number(load(KEY.interval)) || DEFAULT_POLL_S);
     $('#s-workers').value = String(maxWorkers());
+    $('#s-mvps').value = String(mvpCount());
     const sel = $('#s-iter');
     sel.textContent = '';
     sel.append(el('option', { value: '', text: 'The newest iteration' }), el('option', { value: 'all', text: 'All iterations' }));
@@ -3030,6 +3090,7 @@ var SEChecks = (function () {
     store(KEY.iter, $('#s-iter').value);
     store(KEY.interval, String(Math.max(2, Number($('#s-interval').value) || DEFAULT_POLL_S)));
     store(KEY.workers, String(Math.max(1, Math.floor(Number($('#s-workers').value)) || DEFAULT_WORKERS)));
+    { const n = Math.floor(Number($('#s-mvps').value)); store(KEY.mvps, $('#s-mvps').value !== '' && n >= 0 ? String(n) : String(DEFAULT_MVPS)); }
     settings.close();
     if (changed) await start(); else { render(); for (const n of opened.keys()) drawPanel(n); schedule(); }
   });
