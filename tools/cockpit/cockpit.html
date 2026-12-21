@@ -226,6 +226,9 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   check fails; SE's shell guard refuses any other write of a card's body (`card.direct-write`). A write from
   outside SE meets the gate: a failing edit goes back to the body before it, a failing new card is closed. A card
   that fails a check joins no queue: the cockpit lists it under the problems, and the runner does not take it.
+- **The plan places, it does not gate:** a card need not be in `ch6/i2/packages.yaml` to be written. The writer
+  places it for its order: blocked by the card it depends on, or else as a blocker of one of the next milestones,
+  as early as the work is wanted, so nothing is dropped.
 - **IDs are stable.** Every ID is unique in the body. Keep a row's ID when you edit it: the person's answer names
   the line by its ID, and the cockpit shows that answer on the line again after your edit.
 
