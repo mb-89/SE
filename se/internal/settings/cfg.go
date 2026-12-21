@@ -148,7 +148,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			Remedy:      "type se cfg set ... --project in the shell, or use the cockpit's settings view"}
 	case r.Actor != "person":
 		return nil, &msg.Refusal{Cause: "only the person changes settings (C39)", Expectation: "a set that the person typed",
-			Remedy: fmt.Sprintf("ask the person to type /se:cfg set %s %v", key, r.Args["value"])}
+			Remedy: fmt.Sprintf("ask the person to type /se:cfg set %s %v in this chat, or se cfg set with --project in the shell", key, r.Args["value"])}
 	case !project && file == "":
 		return nil, &msg.Refusal{Cause: "the shell has no chat; give --project", Expectation: "a chat setting comes from a chat",
 			Remedy: "give --project, or type the command in the chat"}

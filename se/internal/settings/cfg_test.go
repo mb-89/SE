@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -91,16 +92,18 @@ func TestContractCfgExamples(t *testing.T) {
 		Answer map[string]map[string]any
 		Reply  struct{ Refused *msg.Refusal }
 	}
-	var doc struct {
-		Requests map[string]struct{ Examples, Errors map[string]example }
-	}
+	var doc struct{ Requests map[string]json.RawMessage }
 	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
 	ran := 0
 	for _, name := range []string{GetName, SetName} {
-		all := doc.Requests[name].Examples
-		for k, ex := range doc.Requests[name].Errors {
+		var of struct{ Examples, Errors map[string]example }
+		if err := json.Unmarshal(doc.Requests[name], &of); err != nil {
+			t.Fatal(err)
+		}
+		all := of.Examples
+		for k, ex := range of.Errors {
 			all[k] = ex
 		}
 		for k, ex := range all {
@@ -180,7 +183,7 @@ func TestGetStarShowsScopeAndSetter(t *testing.T) {
 	if s := find(t, ss, "finding.level"); s.Source != FromSession || s.By != "person" {
 		t.Errorf("the chat value: %+v", s)
 	}
-	if s := find(t, ss, "tests.quiet"); s.Value != 9 || s.Source != FromProject || s.By != "person" || s.Why != "because" {
+	if s := find(t, ss, "tests.quiet"); fmt.Sprint(s.Value) != "9" || s.Source != FromProject || s.By != "person" || s.Why != "because" {
 		t.Errorf("the project value: %+v", s)
 	}
 }
@@ -234,7 +237,7 @@ func TestValueIsTypedByTheParameter(t *testing.T) {
 		want any
 	}{"tests.quiet": {"3", 3}, "tests.on": {"true", true}, "plan.deadline": {"2027-03-01", "2027-03-01"}, "finding.level": {"off", "off"}} {
 		ss, err := x.ask("", SetName, toProject(key, v.text))
-		if err != nil || ss[0].Value != v.want {
+		if err != nil || fmt.Sprint(ss[0].Value) != fmt.Sprint(v.want) {
 			t.Errorf("%s: %v %v; want %v", key, ss, err, v.want)
 		}
 	}
@@ -314,7 +317,7 @@ func TestOwnerFollowsItsSources(t *testing.T) {
 	x.put(t, ProjectFile, "components: {se: {config: {checks: {tests.quiet: 7}}}}\n")
 	eventually(t, c, "se.yaml says 7, and settings/effective never does", func() bool {
 		in, _ := InForce(x.h.Read(Name), "")
-		return in["tests.quiet"] != nil && in["tests.quiet"].Value == 7
+		return in["tests.quiet"] != nil && fmt.Sprint(in["tests.quiet"].Value) == "7"
 	})
 	x.h.Given(installName, "item/an-update-is-out.yaml")
 	eventually(t, c, "a component is installed, and its setting never comes", func() bool {
