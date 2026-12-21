@@ -26,7 +26,8 @@ const (
 	defaultFixture = "settings/all-defaults-from-manifests.yaml"
 )
 
-var update = flag.Bool("update", false, "write the fixture "+defaultFixture+" from the built-in manifests")
+// SE_WRITE_FIXTURES=1 is the same as -update: se test takes no flags.
+var update = flag.Bool("update", os.Getenv("SE_WRITE_FIXTURES") == "1", "write the fixture "+defaultFixture+" from the built-in manifests")
 
 // harness is a writer on a fake hub.
 type harness struct {

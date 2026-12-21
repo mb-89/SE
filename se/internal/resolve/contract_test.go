@@ -19,7 +19,8 @@ import (
 
 const defaultFixture = "item/manifests-built-into-se.yaml"
 
-var update = flag.Bool("update", false, "write the fixture "+defaultFixture+" from the built-in manifests")
+// SE_WRITE_FIXTURES=1 is the same as -update: se test takes no flags.
+var update = flag.Bool("update", os.Getenv("SE_WRITE_FIXTURES") == "1", "write the fixture "+defaultFixture+" from the built-in manifests")
 
 func builtinValue(t *testing.T) []*msg.Item {
 	t.Helper()
