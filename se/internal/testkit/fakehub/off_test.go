@@ -3,6 +3,7 @@ package fakehub
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -42,8 +43,16 @@ func TestElementSuitesHubOff(t *testing.T) {
 	if err != nil {
 		t.Skip("no go command on the path")
 	}
-	out, err := exec.Command(goBin, "list", "-f",
-		`{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}`, "se/...").CombinedOutput()
+	// the packages are listed as ./... in the module's folder, not as se/...: a pattern of import paths makes go
+	// load the whole module graph, and that needs every module's go.mod, which a sealed run cannot download
+	gomod, err := exec.Command(goBin, "env", "GOMOD").Output()
+	if err != nil || strings.TrimSpace(string(gomod)) == "" {
+		t.Fatalf("go env GOMOD: %v %q", err, gomod)
+	}
+	list := exec.Command(goBin, "list", "-f",
+		`{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}`, "./...")
+	list.Dir = filepath.Dir(strings.TrimSpace(string(gomod)))
+	out, err := list.CombinedOutput()
 	if err != nil {
 		t.Fatalf("go list: %v\n%s", err, out)
 	}
