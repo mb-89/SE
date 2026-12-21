@@ -5,10 +5,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/metrics"
 	"strings"
 	"syscall"
 	"time"
@@ -24,7 +26,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
-	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -42,11 +43,8 @@ func main() {
 			env[k] = v
 		}
 	}
-	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
+	if len(os.Args) == 2 && os.Args[1] == "hub" { // the resident that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
-	}
-	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:]))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
@@ -105,66 +103,80 @@ func seCopy() string {
 	return tools.CopyOf(exe)
 }
 
-// seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
-// a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
-// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
+// seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so a
+// command that uses no hub starts no resident. The resident holds the values and runs the parts; this process is its
+// client. With SE_HUB_OFF=1 it starts and joins none: the bus runs on static, the one router of the process (HUB1.3).
 func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
-	return hub.NewLazy(func() (*hub.Bus, error) {
-		c, err := hub.Embedded()
-		if err != nil {
-			return nil, err
-		}
-		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
-		// any error stops the start (MOD1.2)
-		if b, err := (files.Real{Root: top}).Read(settings.ProjectFile); err == nil {
-			if c, err = c.ForProject(b); err != nil {
-				return nil, err
-			}
-		}
-		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
-			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
-			if err == nil { // no daemon: this process runs the daemon's steps and vc/read parts itself (PS1.5)
-				startSteps(disk(env, top), b, clock.Real{})
-				startVCRead(env, top, b, vc.NewIDs())
-			}
-			return b, err
-		}
+	if hub.Off(env) {
+		return hub.NewLazy(func() (*hub.Bus, error) { return offBus(env, top, static) })
+	}
+	h := hub.NewLazy(func() (*hub.Client, error) {
 		m, err := hub.ForSE(hubDir(env), env, hubDoors())
 		if err != nil {
 			return nil, err
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{})
+		return hub.NewClient(m, clock.Real{}, env, top), nil
 	})
+	h.Remote = true
+	return h
+}
+
+// offBus is the hub of a process with the hub off: it runs the steps and the vc/read parts itself (PS1.5).
+func offBus(env map[string]string, top string, static *hub.Static) (*hub.Bus, error) {
+	c, err := hub.Embedded()
+	if err != nil {
+		return nil, err
+	}
+	// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and any error
+	// stops the start (MOD1.2)
+	if b, err := (files.Real{Root: top}).Read(settings.ProjectFile); err == nil {
+		if c, err = c.ForProject(b); err != nil {
+			return nil, err
+		}
+	}
+	b, err := hub.OpenOff(static, clock.Real{}, env, top, c, hub.Options{})
+	if err == nil {
+		startSteps(disk(env, top), b, clock.Real{})
+		startVCRead(env, top, b, vc.NewIDs())
+	}
+	return b, err
 }
 
 // IdleEnv sets the idle time of a hub that runs in its own folder (SE_HUB_DIR): the real tests of HUB1.11 wait
 // past it. The person's hub always takes hub.IdleStop.
 const IdleEnv = "SE_HUB_IDLE"
 
-// serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
-// of the registry: se starts it, detached, on first use.
+// serveHub runs the machine's resident until a signal ends it or it stands idle (hub.IdleStop). It is not a tool of
+// the registry: se starts it, detached, on first use; a resident whose program was replaced starts it as its
+// successor, with the socket of the door (programs.TakeEnv).
 func serveHub(env map[string]string) int {
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	record := env[hub.RecordEnv]
-	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
-	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
 	}
 	doors := hubDoors()
+	var take *hub.Take
+	var socket net.Listener
+	if h := env[programs.TakeEnv]; h != "" {
+		from, err := programs.Process{}.Inherit(h)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "se hub: the socket of the resident before:", err)
+			return 1
+		}
+		socket, take = from.Listener, &hub.Take{State: from.State, Serving: from.Serving}
+		delete(env, programs.TakeEnv)
+		_ = os.Unsetenv(programs.TakeEnv)
+	}
 	doors.Env = env
-	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(), band(env), stepsPart(env), vcPart(env), localDoor(env))
-	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over, with the lock now free (HUB1.10)
+	doors.Door = door(env, socket)
+	doors.Succeed = succeed
+	doors.Memory = memory
+	err := hub.Serve(hubDir(env), idle, done, doors, parts(env), take)
+	if errors.Is(err, hub.ErrReplaced) { // the handover failed: the new build starts from nothing, with the lock free
 		if err := (programs.Process{}).Detached(self(), []string{"hub"}, os.Environ()); err != nil {
 			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
 			return 1
@@ -181,18 +193,49 @@ func serveHub(env map[string]string) int {
 	return 0
 }
 
+// succeed starts the program's file as the next resident, with the socket of the door d.
+func succeed(d hub.Door) (hub.Successor, error) {
+	r, ok := d.(*localdoor.Running)
+	if !ok {
+		return nil, errors.New("no local door to hand over")
+	}
+	f, err := r.File()
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	next, err := programs.Process{}.Succeed(self(), []string{"hub"}, os.Environ(), f)
+	if err != nil {
+		return nil, err
+	}
+	return next, nil
+}
+
+// memory gives the memory that this process holds from the system.
+func memory() uint64 {
+	s := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}}
+	metrics.Read(s)
+	return s[0].Value.Uint64() - s[1].Value.Uint64()
+}
+
 // hubDir is the hub's runtime folder on this machine.
 func hubDir(env map[string]string) string {
 	return hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 }
 
-// hubDoors are the real doors of the hub (DEC-U63). The daemon follows the file it started from (HUB1.10): on
+// hubDoors are the real doors of the hub (DEC-U63). The resident follows the file it started from (HUB1.10): on
 // Windows a new install moves the running file aside (HUB1.12), so the running image's own name would show no change.
 func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
-		Program: func() string { return programs.StampOf(start) }}
+		Lock: osdoor.Real{}.TryLock, Program: func() string { return programs.StampOf(start) },
+		Post: func(port int, token, route string, body []byte, wait time.Duration) ([]byte, error) {
+			b, err := localdoor.Post(port, token, route, body, wait)
+			if errors.Is(err, localdoor.ErrDown) {
+				err = hub.ErrDown
+			}
+			return b, err
+		}}
 }
 
 // self gives the path of this program's file, which a new install has replaced with the new build.

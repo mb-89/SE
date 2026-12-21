@@ -9,20 +9,11 @@ import (
 )
 
 // T10 (SET1.1): the four requests through the hub, as the agent sends them: create, a refused patch with the
-// allowed values, a right patch, get and render. T2 of MOD1.9.2: the same through the module host's subjects.
+// allowed values, a right patch, get and render.
 func TestRequestsOnTheHub(t *testing.T) {
-	t.Run("in the daemon", func(t *testing.T) { requestsOnTheHub(t, false) })
-	t.Run("in the module host", func(t *testing.T) { requestsOnTheHub(t, true) })
-}
-
-func requestsOnTheHub(t *testing.T, forwarded bool) {
 	h := fakehub.New(t, ModuleName)
 	s, fs := service(t)
-	port := h.Port()
-	if forwarded {
-		port = h.Forwarded()
-	}
-	stop, err := s.Serve(port)
+	stop, err := s.Serve(h.Port())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,12 +3,14 @@ package app
 import (
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/forge"
 	"se/internal/issues"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -16,9 +18,9 @@ import (
 	"se/internal/work"
 )
 
-// The answers of the Work queue that `se mcp` runs on the machine's hub, so the agent's tools reach them (IS1.1,
-// after the send-back): plan/publish, and next/get with the Work module's writer of work/state (WQ1.2). The Work
-// queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
+// The answers of the Work queue and of the cockpit: plan/publish (IS1.1), next/get with the Work module's writer of
+// work/state (WQ1.2), and pages/open. The machine's resident runs them as its part Answers. With no resident, on a
+// hub of its own (the hub off, a test), the process that asks runs them itself.
 
 // workInstance is the module of the wiring that answers plan/publish.
 const workInstance = "work"
@@ -72,6 +74,9 @@ func serveWork(x sio.IO, host planHost) (answered []string, stop func(), err err
 	if x.Hub == nil || x.Files == nil || x.VCS == nil || x.Clock == nil {
 		return nil, func() {}, nil
 	}
+	if hub.Resident(x.Hub) {
+		return []string{"plan/publish", work.NextName}, func() {}, nil
+	}
 	p, err := x.Hub.Port(workInstance)
 	if err != nil {
 		return nil, nil, err
@@ -95,6 +100,9 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	if x.Hub == nil || x.Files == nil || x.VCS == nil {
 		return nil, func() {}, nil
 	}
+	if hub.Resident(x.Hub) {
+		return []string{work.NextName}, func() {}, nil
+	}
 	var stops []func()
 	stop = func() {
 		for i := len(stops) - 1; i >= 0; i-- {
@@ -106,13 +114,9 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	if err := writeSettings(x); err != nil {
 		return fail(err)
 	}
-	p, err := x.Hub.Port(workInstance)
+	m, err := workModule(x)
 	if err != nil {
 		return fail(err)
-	}
-	m := &work.Module{Port: p, Files: x.Files, Folder: filepath.Base(filepath.Clean(x.Dir))}
-	if x.Dir == "" {
-		m.Folder = ""
 	}
 	if s, err = m.Run(); err != nil {
 		return fail(err)
@@ -123,6 +127,85 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 	}
 	stops = append(stops, s)
 	return []string{work.NextName}, stop, nil
+}
+
+// workModule gives the Work module over the project of x.
+func workModule(x sio.IO) (*work.Module, error) {
+	p, err := x.Hub.Port(workInstance)
+	if err != nil {
+		return nil, err
+	}
+	m := &work.Module{Port: p, Files: x.Files, Folder: filepath.Base(filepath.Clean(x.Dir))}
+	if x.Dir == "" {
+		m.Folder = ""
+	}
+	return m, nil
+}
+
+// Answers is the part of the resident that answers plan/publish, next/get and pages/open in each workspace. open
+// gives the I/O of the project at top, and its close.
+func Answers(open func(top string) (x sio.IO, done func())) module.Part {
+	return func(h module.Host) (func(), error) {
+		h.Each(func(top string, hb sio.Hub) func() {
+			x, done := open(top)
+			x.Hub = hb
+			stop, err := answers(x, realPlanHost)
+			if err != nil {
+				done()
+				panic(err) // the resident reports it, and starts the part again
+			}
+			return func() { stop(); done() }
+		})
+		return nil, nil
+	}
+}
+
+// answers starts the answers of the part in the project of x. The Work module's first look at the repository runs in
+// a goroutine: a next/get waits for it, the other asks do not.
+func answers(x sio.IO, host planHost) (stop func(), err error) {
+	m, err := workModule(x)
+	if err != nil {
+		return nil, err
+	}
+	stopPlan, err := m.Port.Answer("plan/publish", publish(x, host))
+	if err != nil {
+		return nil, err
+	}
+	_, stopPages, err := serveCockpit(x)
+	if err != nil {
+		return nil, err
+	}
+	project := func() string { b, _ := x.Files.Read(settings.ProjectFile); return string(b) }
+	last, ready, stopRun := project(), make(chan struct{}), func() {}
+	sio.Go(x.Hub, func() {
+		defer close(ready)
+		if err := writeSettings(x); err != nil {
+			return
+		}
+		if s, err := m.Run(); err == nil {
+			stopRun = s
+		}
+	})
+	var mu sync.Mutex
+	stopNext, err := m.Port.Answer(work.NextName, func(ask msg.Message) ([]msg.Message, error) {
+		<-ready
+		mu.Lock()
+		defer mu.Unlock()
+		if now := project(); now != last { // a hand edit of se.yaml applies at the next ask
+			if err := writeSettings(x); err != nil {
+				return nil, err
+			}
+			last = now
+		}
+		if err := m.Refresh(true); err != nil { // the working tree may have changed: each ask reads it, as se next did
+			return nil, err
+		}
+		return m.Ask(ask)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func() { stopNext(); stopPages(); stopPlan(); <-ready; stopRun() }, nil
 }
 
 // writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will
@@ -164,8 +247,8 @@ func answeredBy(requests []string) func(string) bool {
 	return func(r string) bool { return slices.Contains(requests, r) }
 }
 
-// documentRequests gives the requests of SE documents that the daemon's part sedoc answers in each workspace
-// (SET1.1): none with no hub, or with the hub off, where no daemon runs.
+// documentRequests gives the requests of SE documents that the resident's part sedoc answers in each workspace
+// (SET1.1): none with no hub, or with the hub off, where no resident runs.
 func documentRequests(x sio.IO) []string {
 	if x.Hub == nil || hub.Off(x.Env) {
 		return nil

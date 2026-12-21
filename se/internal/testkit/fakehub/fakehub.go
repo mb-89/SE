@@ -1,6 +1,6 @@
 // Package fakehub is the fake hub of the contract tests (ch6/i2/contracts.md, "The rules"). An element's own suite
-// runs the element as one instance of the wiring on it. The fake hub runs the real bus of package hub on HUB1.1's
-// machine in memory, with the real wiring. It gives the element its given values, answers each call the element
+// runs the element as one instance of the wiring on it. The fake hub runs the real bus of package hub on a router of
+// its own, as the resident does, with the real wiring. It gives the element its given values, answers each call the element
 // makes from a script, in order, and fails the test on any other call. It answers log/append for every caller;
 // a scripted log/append must happen. A value that no one gives reads as its default, marked not provided.
 package fakehub
@@ -42,7 +42,6 @@ type Hub struct {
 	clock    *clock.Fake
 	bus      *hub.Bus
 	port     sio.HubPort
-	off      bool // the hub is off: the bus runs on a static router
 	checker  *contract.Checker
 
 	mu     sync.Mutex
@@ -66,21 +65,12 @@ func New(t kit.T, instance string) *Hub {
 		},
 		Wait: time.Second,
 	}
-	// With SE_HUB_OFF=1 every element suite runs on the static router of HUB1.3: hub on and hub off pass the same
-	// suites, and no suite is copied.
-	off := hub.Off(map[string]string{hub.OffEnv: os.Getenv(hub.OffEnv)})
 	contracts := Contracts(t)
-	var b *hub.Bus
-	var err error
-	if off {
-		b, err = hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
-	} else {
-		b, err = hub.Open(hub.NewFake(c), c, "test", contracts, o)
-	}
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), c, "test", contracts, o)
 	if err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
-	h := &Hub{t: t, instance: instance, clock: c, bus: b, off: off, checker: contracts.Checker}
+	h := &Hub{t: t, instance: instance, clock: c, bus: b, checker: contracts.Checker}
 	if h.port, err = b.Port(instance); err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}
@@ -122,24 +112,6 @@ func (h *Hub) names() map[string]msg.Name {
 
 // Port gives the port of the instance under test.
 func (h *Hub) Port() sio.HubPort { return h.port }
-
-// Forwarded gives the port of the instance under test as a part in the module host has it (MOD1.9.2): through the
-// subjects of the module host, in memory, to this hub.
-func (h *Hub) Forwarded() sio.HubPort {
-	h.t.Helper()
-	hb, stop, err := hub.Forwarded("/work/test", hub.Kept(h.bus))
-	if err != nil {
-		h.t.Fatalf("fakehub: %v", err)
-	}
-	if c, ok := h.t.(interface{ Cleanup(func()) }); ok {
-		c.Cleanup(stop)
-	}
-	p, err := hb.Port(h.instance)
-	if err != nil {
-		h.t.Fatalf("fakehub: %v", err)
-	}
-	return p
-}
 
 // Hub gives a sio.Hub for the element's sio.IO: it opens the port of the instance under test only.
 func (h *Hub) Hub() sio.Hub { return only{h} }
@@ -413,14 +385,6 @@ func (o only) Port(instance string) (sio.HubPort, error) {
 }
 
 func (o only) Close() {}
-
-// Routing says how the fake hub routes: "hub" on HUB1.1's machine in memory, "static" with the hub off (HUB1.3).
-func (h *Hub) Routing() string {
-	if h.off {
-		return "static"
-	}
-	return "hub"
-}
 
 // AskRaw sends data as it is to the instance as a caller of name, and gives the instance's answer or refusal. It is
 // for the contract test "refuses a newer major version" (kit.Newer): no port encodes or checks the bytes.

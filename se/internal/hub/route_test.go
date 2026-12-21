@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,17 +20,22 @@ import (
 	"se/internal/resolve"
 )
 
+// machine is a router and a clock for one case of a suite.
+type machine struct {
+	c      sio.Clock
+	static *Static
+}
+
+// queuedMachine is the router of the resident.
+func queuedMachine(*testing.T) machine {
+	return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: newQueued(clock.Real{})}
+}
+
 // openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, and closes it at the end.
 func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
 	t.Helper()
 	x := newMachine(t)
-	var b *Bus
-	var err error
-	if x.static != nil {
-		b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
-	} else {
-		b, err = Open(x.m, x.c, "ws-one", embedded(t), o)
-	}
+	b, err := OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -37,8 +43,20 @@ func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*B
 	return b, x
 }
 
+// waitFor polls cond for up to 2 s of wall time.
+func waitFor(cond func() bool) error {
+	end := time.Now().Add(2 * time.Second)
+	for !cond() {
+		if time.Now().After(end) {
+			return errors.New("timed out")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return nil
+}
+
 // portOf gives the port of instance, or fails the test.
-func portOf(t *testing.T, b *Bus, instance string) sio.HubPort {
+func portOf(t *testing.T, b sio.Hub, instance string) sio.HubPort {
 	t.Helper()
 	p, err := b.Port(instance)
 	if err != nil {
@@ -68,7 +86,7 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 	return r
 }
 
-// The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
+// The bus suite, run on the router of one process (static_test.go) and on the router of the resident.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
 	t.Run("a reader of a family gets each writer present", func(t *testing.T) {
@@ -408,19 +426,8 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
-func TestBusFake(t *testing.T) {
-	busSuite(t, func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
-	})
-}
-
-func TestBusReal(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	busSuite(t, func(t *testing.T) machine { return realMachine(t) })
-}
+// The resident's router: its watchers run in goroutines of their own.
+func TestBusQueued(t *testing.T) { busSuite(t, queuedMachine) }
 
 func TestSubject(t *testing.T) {
 	for _, c := range []struct{ ws, name, want string }{
@@ -493,16 +500,16 @@ func TestOpenRefusesBadWiring(t *testing.T) {
 }
 
 func TestLazyHub(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+	r, c := NewStatic(clock.Real{}), clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))
 	opens := 0
 	var bus *Bus
 	l := NewLazy(func() (*Bus, error) {
 		opens++
 		var err error
-		bus, err = Open(f, f.clock, "ws-one", embedded(t), Options{})
+		bus, err = OpenStatic(r, c, "ws-one", embedded(t), Options{})
 		return bus, err
 	})
-	if opens != 0 || f.Spawns() != 0 {
+	if opens != 0 {
 		t.Fatal("the lazy hub connected before its first port")
 	}
 	for _, inst := range []string{"agent", "work"} {
@@ -526,81 +533,10 @@ func TestLazyHub(t *testing.T) {
 	}
 }
 
-func TestOpenSE(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	top := "/home/p/brake-rig"
-	starter, err := OpenSE(f, f.clock, nil, top, embedded(t), Options{})
-	if err != nil {
-		t.Fatalf("OpenSE of se: %v", err)
-	}
-	defer starter.Close()
-	if starter.Workspace() != Workspace(top) {
-		t.Errorf("the workspace of se in %s: %q", top, starter.Workspace())
-	}
-	_, token, err := Start(f, f.clock, Workspace(top))
-	if err != nil {
-		t.Fatal(err)
-	}
-	env := map[string]string{TokenEnv: token, WorkspaceEnv: Workspace(top)}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
-	if err != nil {
-		t.Fatalf("OpenSE of a child: %v", err)
-	}
-	defer child.Close()
-	if child.Workspace() != Workspace(top) || f.Spawns() != 1 {
-		t.Errorf("the child: workspace %q, %d spawns", child.Workspace(), f.Spawns())
-	}
-	if err := portOf(t, starter, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	if v, err := portOf(t, child, "agent").Read("work/state"); err != nil || !v.Provided {
-		t.Errorf("the child reads the starter's value: %+v %v", v, err)
-	}
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: "x" + token[1:], WorkspaceEnv: "a.b"}, top, embedded(t), Options{})
-	refusal(t, err, WorkspaceEnv)
-	_, err = OpenSE(f, f.clock, map[string]string{TokenEnv: newToken()}, top, embedded(t), Options{})
-	refusal(t, err, TokenEnv)
-}
-
-// T13 of PR1: the bus gives a started program its token and workspace; a lazy hub gives none before its first port.
-func TestBusChildEnv(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	top := "/home/p/brake-rig"
-	b, err := Open(f, f.clock, Workspace(top), embedded(t), Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
-	env := b.ChildEnv()
-	if env[TokenEnv] == "" || env[WorkspaceEnv] != Workspace(top) || len(env) != 2 {
-		t.Fatalf("the starter's child env: %v", env)
-	}
-	child, err := OpenSE(f, f.clock, env, "/tmp/worktree-of-wp-12", embedded(t), Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer child.Close()
-	if got := child.ChildEnv(); got[TokenEnv] != env[TokenEnv] || got[WorkspaceEnv] != env[WorkspaceEnv] {
-		t.Errorf("a child passes on %v; want %v", got, env)
-	}
-	l := NewLazy(func() (*Bus, error) { return Open(f, f.clock, Workspace(top), embedded(t), Options{}) })
-	defer l.Close()
-	if got := l.ChildEnv(); got != nil {
-		t.Errorf("a lazy hub before its first port: %v", got)
-	}
-	if _, err := l.Port("agent"); err != nil {
-		t.Fatal(err)
-	}
-	if got := l.ChildEnv(); got[TokenEnv] != env[TokenEnv] {
-		t.Errorf("a lazy hub after its first port: %v", got)
-	}
-}
-
 // K-8 (MSG1.4): the bus checks each message it receives with the contracts: an answer and an ask that break a
 // rule of their type are refused, with the rule's ID.
 func TestReceiverRefusesABadMessage(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.clock, kill: f.Kill} }, Options{})
+	b, _ := openBus(t, queuedMachine, Options{})
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Verdict{Allow: false, Cause: "", Expectation: "e", Remedy: "r"}}, nil
 	})
@@ -635,13 +571,6 @@ func (s *spyConn) Request(subject string, data []byte, timeout time.Duration) ([
 	s.sent = append(s.sent, subject)
 	s.mu.Unlock()
 	return s.Conn.Request(subject, data, timeout)
-}
-
-func (s *spyConn) Publish(subject string, data []byte) error {
-	s.mu.Lock()
-	s.sent = append(s.sent, subject)
-	s.mu.Unlock()
-	return s.Conn.Publish(subject, data)
 }
 
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
@@ -692,4 +621,26 @@ func TestRouteNamesNoType(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// T11: the hub package imports no element package: only the io doors, msg with its contract checker (MSG1.4), the
+// module SDK of se, and the resolver, a part of the core (MOD1 D2, MOD1.2).
+func TestRouterHasNoElements(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), f, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, imp := range file.Imports {
+			p := strings.Trim(imp.Path.Value, `"`)
+			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/resolve" &&
+				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
+				t.Errorf("%s imports %s", f, p)
+			}
+		}
+	}
 }

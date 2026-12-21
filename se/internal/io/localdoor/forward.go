@@ -109,9 +109,28 @@ func isStart(in []byte) bool {
 	return json.Unmarshal(in, &m) == nil && m.Hook == "SessionStart"
 }
 
+// ErrDown is Post's error when no door with that token listens: the post reached no one.
+var ErrDown = errors.New("no door answers")
+
+// Post posts body on route of the door at port and gives the answer, within limit: a client of the resident.
+func Post(port int, token, route string, body []byte, limit time.Duration) ([]byte, error) {
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+token)
+	h.Set("Content-Type", "application/json")
+	b, err := post(newClient(limit), "http://"+addr(port)+"/"+route, h, body)
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" || errors.Is(err, errToken) {
+		return nil, ErrDown
+	}
+	return b, err
+}
+
+// errToken is the error of a post with a token that the door does not know: another resident took the port.
+var errToken = errors.New("the door does not know the token")
+
 // newClient gives the client of the post: to the loopback address only, never through a proxy, at most wait.
-func newClient() *http.Client {
-	return &http.Client{Timeout: wait, Transport: &http.Transport{Proxy: nil,
+func newClient(wait time.Duration) *http.Client {
+	return &http.Client{Timeout: wait, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true,
 		DialContext: (&net.Dialer{Timeout: wait}).DialContext}}
 }
 
@@ -127,6 +146,9 @@ func post(client *http.Client, url string, hdr http.Header, body []byte) ([]byte
 		return nil, err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized {
+		return nil, errToken
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, errors.New("the door replied " + res.Status)
 	}
@@ -139,6 +161,6 @@ func RealWorld(harness string, env map[string]string, spawn func() error) World 
 	home, _ := os.UserHomeDir()
 	return World{Harness: harness, Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Spawn: spawn,
 		Post: func(url string, hdr http.Header, body []byte) ([]byte, error) {
-			return post(newClient(), url, hdr, body)
+			return post(newClient(wait), url, hdr, body)
 		}, Pause: func() { clock.Real{}.Sleep(50 * time.Millisecond) }}
 }

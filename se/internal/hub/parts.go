@@ -1,273 +1,350 @@
 package hub
 
+// The parts of the resident (PS3.7, DEC-U46 in one process). Each part has a life: its own bus in each open
+// workspace, its starters and their stops. A panic in a request, a watcher or a goroutine of sio.Go, and a responder
+// that hangs, end that life only; the part starts again with a new one. What the resident cannot stop: a goroutine
+// that a part started with a plain go statement, a fatal error of the Go runtime, and memory that one part uses up.
+
 import (
-	"encoding/json"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
-	"github.com/nats-io/nats-server/v2/server"
-	"github.com/nats-io/nats.go"
-
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/module"
 	"se/internal/msg"
 )
 
-// Part is a part that the program hands the daemon to run beside its modules (AB1.5): SE's local door with the
-// routes of its modules. The hub names no part and relies on none (DEC-U88). stop ends the part with the daemon.
-// It is the module SDK's Part, so one part runs in the daemon or in the module host (MOD1.9.2 H1).
-type Part = module.Part
-
-// Host is what the daemon offers a part: the module SDK's Host (MOD1.9.2 H1).
-type Host = module.Host
+// NamedPart is a part with the name that a finding about it shows. The program hands the parts to Serve; the hub
+// names none of them (DEC-U88).
+type NamedPart struct {
+	Name string
+	Run  module.Part
+}
 
 // PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
 const PartWait = 1500 * time.Millisecond
 
-// MachineFindings is the value of the daemon's machine findings in each workspace (HUB1.9): a member of the
-// family findings/*, so every reader of findings counts it. The hub writes it through its own port, hubPort.
+// MachineFindings is the value of the machine's findings in each workspace (HUB1.9): a member of the family
+// findings/*, so every reader of findings counts it. The hub writes it through its own port, hubPort.
 const MachineFindings = "findings/hub"
 
-// hubPort is the instance of ports.yaml that the daemon writes MachineFindings as.
+// hubPort is the instance that the resident writes MachineFindings as.
 const hubPort = ModuleName
 
-// partHost is the daemon's side of Host: a bus per workspace, made on first use, and the machine findings.
-type partHost struct {
-	s        *server.Server
-	a        *auth
-	register func(ask []byte) []byte       // the daemon's answer on hub.register
-	open     func(ws string) (*Bus, error) // a test's bus of the workspace ws; nil: dial
-	once     sync.Once
-	c        Contracts
-	cerr     error
-	mu       sync.Mutex
-	buses    map[string]*Bus
-	machine  findings
-	starts   starts
-	sessions sessions
+// The limits of the restarts of a part, as the ones of a module process were (HUB1.4 S13).
+const (
+	faultWindow = time.Minute // maxFaults faults within it stop the part
+	brokenFor   = time.Minute // a stopped part waits this long before the next start
+	maxFaults   = 3
+)
+
+// FaultRule begins the ID of the finding of a part that failed.
+const FaultRule = "hub.part.failed"
+
+// opened is a workspace that the resident opened: its top folder and its name.
+type opened struct{ top, ws string }
+
+// partSet runs the parts over the open workspaces.
+type partSet struct {
+	clock sio.Clock
+	// bus gives a new bus of the workspace ws, whose part's faults go to fault.
+	bus func(ws string, fault func(cause string)) (*Bus, error)
+	// host is the Host of every part, without Each.
+	host  module.Host
+	mu    sync.Mutex // held while parts start and stop; no part's code runs under a caller of fault
+	opens []opened
+	parts []*partRun
+	ended bool
 }
 
-// workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
-func (p *partHost) workspace(top string) (sio.Hub, bool) {
-	if top == "" {
-		return nil, false
+// partRun is one part: its life now, and its faults.
+type partRun struct {
+	NamedPart
+	life *life // nil: stopped after too many faults
+	fmu  sync.Mutex
+	// faults are the times of the faults within faultWindow; broken is the end of the wait after too many.
+	faults []time.Time
+	broken time.Time
+}
+
+// life is one run of a part.
+type life struct {
+	mu     sync.Mutex
+	over   bool
+	buses  map[string]*Bus
+	starts []func(top string, h sio.Hub) func()
+	stops  []func()
+}
+
+// partHub is the hub of a workspace as a part gets it: the resident closes it.
+type partHub struct{ b *Bus }
+
+func (h partHub) Port(instance string) (sio.HubPort, error) { return h.b.Port(instance) }
+func (partHub) Close()                                      {}
+func (h partHub) Go(fn func())                              { h.b.Go(fn) }
+
+// start starts the parts ps, in their order.
+func (s *partSet) start(ps []NamedPart) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range ps {
+		r := &partRun{NamedPart: p}
+		s.parts = append(s.parts, r)
+		s.live(r)
 	}
-	ws := Workspace(top)
-	p.a.mu.Lock()
-	_, known := p.a.book[ws]
-	p.a.mu.Unlock()
-	if !known {
-		ask, _ := json.Marshal(map[string]string{"workspace": ws})
-		var r msg.Reply
-		if json.Unmarshal(p.register(ask), &r) != nil || r.Refused != nil {
-			return nil, false
+}
+
+// open starts every part in the workspace of top (s.mu is taken). It gives once every starter ran.
+func (s *partSet) open(o opened) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ended || slices.Contains(s.opens, o) {
+		return
+	}
+	s.opens = append(s.opens, o)
+	for _, r := range s.parts {
+		if r.life != nil {
+			for _, start := range r.life.starters() {
+				s.startIn(r, r.life, o, start)
+			}
 		}
 	}
-	p.once.Do(func() { p.c, p.cerr = Embedded() })
-	if p.cerr != nil {
-		return nil, false
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if b, ok := p.buses[ws]; ok {
-		return keptBus{b}, true
-	}
-	open := p.open
-	if open == nil {
-		open = p.dial
-	}
-	b, err := open(ws)
-	if err != nil {
-		return nil, false
-	}
-	p.buses[ws] = b
-	p.starts.opened(top, keptBus{b}) // under p.mu: no ask reaches the bus before its starters ran
-	return keptBus{b}, true
 }
 
-// dial opens the daemon's own bus into the account of the workspace ws, on the in-process server.
-func (p *partHost) dial(ws string) (*Bus, error) {
-	nc, err := nats.Connect(p.s.ClientURL(), nats.UserInfo(hubUser+accountOf(ws), p.a.admin), nats.Name(hubUser),
-		nats.InProcessServer(p.s))
+// live gives the part r a new life (s.mu held).
+func (s *partSet) live(r *partRun) {
+	l := &life{buses: map[string]*Bus{}}
+	r.life = l
+	h := s.host
+	h.Each = func(start func(top string, h sio.Hub) func()) { // called by the part's Run, under s.mu
+		l.mu.Lock()
+		l.starts = append(l.starts, start)
+		l.mu.Unlock()
+		for _, o := range s.opens {
+			s.startIn(r, l, o, start)
+		}
+	}
+	s.guard(r, l, "its start", func() {
+		stop, err := r.Run(h)
+		if err != nil {
+			s.fault(r, l, "its start: "+err.Error())
+		}
+		l.keep(stop)
+	})
+}
+
+// startIn runs the starter start of r's life l in the workspace o.
+func (s *partSet) startIn(r *partRun, l *life, o opened, start func(string, sio.Hub) func()) {
+	b, err := s.busOf(r, l, o.ws)
+	if err != nil {
+		s.fault(r, l, "its bus of "+o.ws+": "+err.Error())
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.guard(r, l, "its start in "+o.ws, func() { l.keep(start(o.top, partHub{b})) })
+	}()
+	select {
+	case <-done:
+	case <-s.clock.After(startWait): // a start that hangs holds no other part
+	}
+}
+
+// busOf gives the bus of r's life l in the workspace ws.
+func (s *partSet) busOf(r *partRun, l *life, ws string) (*Bus, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if b := l.buses[ws]; b != nil {
+		return b, nil
+	}
+	b, err := s.bus(ws, func(cause string) { s.fault(r, l, cause) })
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait})
-	if err != nil {
-		nc.Close()
-		return nil, err
+	if l.over {
+		b.Close()
 	}
+	l.buses[ws] = b
 	return b, nil
 }
 
-// opens opens the workspace of a client's register (HUB1.9 F4): ask names the workspace and its top folder, and
-// reply gives its token. A workspace then opens with no hook, so its starters run and its machine findings are
-// written also while the port of the local door is taken. Only a top folder whose workspace is the one asked
-// opens; workspace opens each workspace once.
-func opens(ask, reply []byte, workspace func(top string) (sio.Hub, bool)) {
-	var a struct {
-		Workspace string `json:"workspace"`
-		Top       string `json:"top"`
-	}
-	var r msg.Reply
-	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return
-	}
-	if a.Top == "" || Workspace(a.Top) != a.Workspace {
-		return
-	}
-	_, _ = workspace(a.Top)
+// guard runs fn, a piece of r's life l; a panic is the life's fault.
+func (s *partSet) guard(r *partRun, l *life, what string, fn func()) {
+	defer func() {
+		if x := recover(); x != nil {
+			s.fault(r, l, fmt.Sprintf("%s: %v", what, x))
+		}
+	}()
+	fn()
 }
 
-// findings holds the daemon's machine findings (HUB1.9) and writes them into each open workspace.
+// fault ends r's life l and starts the part again, or stops it for brokenFor after maxFaults faults within
+// faultWindow. A life ends once: a fault of a life that is over changes nothing.
+func (s *partSet) fault(r *partRun, l *life, cause string) {
+	if !l.end() {
+		return
+	}
+	now := s.clock.Now()
+	r.fmu.Lock()
+	r.faults = slices.DeleteFunc(append(r.faults, now), func(t time.Time) bool { return now.Sub(t) >= faultWindow })
+	broken := len(r.faults) >= maxFaults
+	if broken {
+		r.broken = now.Add(brokenFor)
+	}
+	r.fmu.Unlock()
+	then, severity := "it started again", "warning"
+	if broken {
+		then, severity = "it starts again in a minute, after three faults within one", "critical"
+	}
+	go func() { // the faulty code may hold s.mu: it is a starter
+		s.mu.Lock()
+		if r.life == l && !s.ended {
+			r.life = nil
+			if !broken {
+				s.live(r)
+			}
+		}
+		s.mu.Unlock()
+		s.host.Finding(msg.Finding{ID: FaultRule + "." + r.Name, Rule: FaultRule, Severity: severity,
+			Cause:       "the part " + r.Name + " failed: " + strings.Join(strings.Fields(cause), " ") + "; " + then,
+			Expectation: "each part of the resident runs until the resident stops",
+			Remedy:      "report the cause; se goes on without the ask that failed", Link: "se help " + FaultRule})
+	}()
+}
+
+// tick starts the parts whose wait after too many faults is over, and clears the findings of the parts that ran
+// without a fault for faultWindow.
+func (s *partSet) tick() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.clock.Now()
+	for _, r := range s.parts {
+		r.fmu.Lock()
+		wait := now.Before(r.broken)
+		clean := len(r.faults) > 0 && now.Sub(r.faults[len(r.faults)-1]) >= faultWindow
+		if clean {
+			r.faults = nil
+		}
+		r.fmu.Unlock()
+		if r.life == nil && !wait && !s.ended {
+			s.live(r)
+		}
+		if clean {
+			s.host.Clear(FaultRule + "." + r.Name)
+		}
+	}
+}
+
+// stop ends every part, the last first.
+func (s *partSet) stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ended = true
+	for _, r := range slices.Backward(s.parts) {
+		if r.life != nil {
+			r.life.end()
+		}
+	}
+}
+
+// stopped says whether stop ended the parts.
+func (s *partSet) stopped() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ended
+}
+
+// tops gives the top folder of every open workspace.
+func (s *partSet) tops() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, o := range s.opens {
+		out = append(out, o.top)
+	}
+	return out
+}
+
+// starters gives the starters of the life.
+func (l *life) starters() []func(string, sio.Hub) func() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.starts)
+}
+
+// keep keeps a stop for the end of the life; a life that is over runs it at once.
+func (l *life) keep(stop func()) {
+	if stop == nil {
+		return
+	}
+	l.mu.Lock()
+	over := l.over
+	l.stops = append(l.stops, stop)
+	l.mu.Unlock()
+	if over {
+		go quietly(stop)
+	}
+}
+
+// end ends the life, once: its buses close, so it answers, watches and writes nothing more. Then its stops run, in a
+// goroutine of their own, as a part that failed may hang in them.
+func (l *life) end() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.over {
+		return false
+	}
+	l.over = true
+	for _, b := range l.buses {
+		b.Close()
+	}
+	stops := slices.Clone(l.stops)
+	go func() {
+		for _, stop := range slices.Backward(stops) {
+			quietly(stop)
+		}
+	}()
+	return true
+}
+
+// quietly runs a stop of a life that is over; its panic changes nothing.
+func quietly(stop func()) {
+	defer func() { _ = recover() }()
+	stop()
+}
+
+// findings holds the machine findings (HUB1.9), and writes them into each open workspace.
 type findings struct {
 	mu   sync.Mutex
 	list map[string]msg.Finding
 }
 
-// starter writes the findings into each workspace bus that opens: the daemon gives it to starts first.
-func (m *findings) starter(_ string, h sio.Hub) func() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.write(h)
-	return nil
-}
-
-// set keeps f, replacing the finding of its ID, and writes the list into each of hubs.
-func (m *findings) set(f msg.Finding, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { l[f.ID] = f }, hubs)
-}
-
-// clear removes the finding id and writes the list into each of hubs.
-func (m *findings) clear(id string, hubs []sio.Hub) {
-	m.change(func(l map[string]msg.Finding) { delete(l, id) }, hubs)
-}
-
-func (m *findings) change(fn func(map[string]msg.Finding), hubs []sio.Hub) {
+// change changes the list by fn and gives it, sorted by ID; an empty list says the machine has none.
+func (m *findings) change(fn func(map[string]msg.Finding)) []msg.Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.list == nil {
 		m.list = map[string]msg.Finding{}
 	}
 	fn(m.list)
-	for _, h := range hubs {
-		m.write(h)
-	}
-}
-
-// write makes the list, sorted by ID, the value MachineFindings of h; an empty list says the machine has none. A
-// failed write leaves the old value: the next change writes again.
-func (m *findings) write(h sio.Hub) {
-	port, err := h.Port(hubPort)
-	if err != nil {
-		return
-	}
-	ids := make([]string, 0, len(m.list))
-	for id := range m.list {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	ms := make([]msg.Message, 0, len(ids))
-	for _, id := range ids {
-		f := m.list[id]
+	ms := make([]msg.Message, 0, len(m.list))
+	for _, f := range m.list {
 		f.Type, f.V = "finding", msg.Version("finding")
 		ms = append(ms, &f)
 	}
-	_ = port.Write(MachineFindings, ms...)
-}
-
-// finding keeps f as a machine finding and writes it into every open workspace.
-func (p *partHost) finding(f msg.Finding) { p.machine.set(f, p.starts.hubs()) }
-
-// clear removes the machine finding id from every open workspace.
-func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
-
-// close stops the starts and closes the buses of the parts.
-func (p *partHost) close() {
-	p.starts.stop()
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, b := range p.buses {
-		b.Close()
-	}
-}
-
-// keptBus is a bus that a part may not close: the daemon closes it.
-type keptBus struct{ b *Bus }
-
-// Kept gives the hub of the bus b, whose Close leaves b open: the owner of b closes it.
-func Kept(b *Bus) sio.Hub { return keptBus{b} }
-
-func (k keptBus) Port(instance string) (sio.HubPort, error) { return k.b.Port(instance) }
-func (keptBus) Close()                                      {}
-
-// starts are the starters that parts gave Host.Each (PS3.7): each runs once for every workspace bus the daemon
-// opens, before the bus is given out, and its stop runs when the daemon ends.
-type starts struct {
-	mu    sync.Mutex
-	fns   []func(top string, h sio.Hub) func()
-	opens []opened
-	stops []func()
-}
-
-// opened is a workspace bus the daemon opened: its top folder and its hub.
-type opened struct {
-	top string
-	h   sio.Hub
-}
-
-// each adds start and runs it for every workspace that is open already.
-func (s *starts) each(start func(top string, h sio.Hub) func()) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.fns = append(s.fns, start)
-	for _, o := range s.opens {
-		s.stops = append(s.stops, start(o.top, o.h))
-	}
-}
-
-// opened runs every starter for the new workspace bus h of top.
-func (s *starts) opened(top string, h sio.Hub) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.opens = append(s.opens, opened{top, h})
-	for _, fn := range s.fns {
-		s.stops = append(s.stops, fn(top, h))
-	}
-}
-
-// hubs gives the hub of every workspace that is open. A workspace that opens after the call gets the machine
-// findings from its starter.
-func (s *starts) hubs() []sio.Hub {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]sio.Hub, 0, len(s.opens))
-	for _, o := range s.opens {
-		out = append(out, o.h)
-	}
-	return out
-}
-
-// stop runs the stop of every start, the last first.
-func (s *starts) stop() {
-	s.mu.Lock()
-	stops := s.stops
-	s.stops = nil
-	s.mu.Unlock()
-	for i := len(stops) - 1; i >= 0; i-- {
-		if stops[i] != nil {
-			stops[i]()
-		}
-	}
+	slices.SortFunc(ms, func(a, b msg.Message) int { return strings.Compare(a.(*msg.Finding).ID, b.(*msg.Finding).ID) })
+	return ms
 }
 
 // SessionLimit is how long an open session holds the hub with no event of it (HUB1.11): a session that ended with
 // no SessionEnd lets the hub go after it.
 const SessionLimit = 12 * time.Hour
 
-// sessions are the open sessions of the harness that the parts told the daemon of, each with the time of its last
+// sessions are the open sessions of the harness that the parts told the resident of, each with the time of its last
 // event (HUB1.11).
 type sessions struct {
 	mu   sync.Mutex

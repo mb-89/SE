@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"se/internal/hub"
+	"se/internal/io/clock"
 )
 
 // CK5.1 R2: `se release-run`, the command that Programs.Detach starts, merges the default branch into the release
 // branch on the machine's hub and leaves the checkout as it was.
 func TestReleaseRunMerges(t *testing.T) {
 	x, tree := world(t, true)
-	b, err := hub.Open(hub.NewFake(x.Clock), x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	b, err := hub.OpenStatic(hub.NewStatic(clock.Real{}), x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,34 +1,26 @@
 package hub
 
 import (
-	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
-
 	sio "se/internal/io"
+	"se/internal/module"
 )
 
-// Real is the real machine: the runtime folder Dir, and the daemon's command (Exe with Args and Env). The hub is no
-// door (DEC-U63): it reaches the files, the processes and the clock through Doors. The standing file and the claim
+// Real is the real machine: the runtime folder Dir, and the resident's command (Exe with Args and Env). The hub is
+// no door (DEC-U63): it reaches the files, the processes and the clock through Doors. The standing file and the claim
 // are ported from quackitect (door.go claims, main.go standingOf) through SP1's probe.
 type Real struct {
 	Dir  string
 	Exe  string
 	Args []string
 	Env  []string
-	// Follow makes a long-lived client (a module, the language server) follow a restarted hub to its new port: it
-	// reconnects, and each dial reads the standing file again (HUB1.7 C9). A hook and a short se call leave it off:
-	// they must fail within their wait (DEC-U84).
-	Follow bool
 	Doors
 }
 
@@ -39,35 +31,52 @@ type Doors struct {
 	Files   func(dir string, owners map[string]string) sio.Files
 	Process sio.Process
 	Clock   sio.Clock
+	// Post posts a client's operation on the local door (localdoor.Post). It gives ErrDown when no one listens.
+	Post func(port int, token, route string, body []byte, wait time.Duration) ([]byte, error)
 	// Lock takes the hub's OS lock at once or says it is held (osdoor.Real.TryLock, HUB1.4 S1).
 	Lock TryLock
-	// Procs starts the module programs (programs.Modules, HUB1.4 S17).
-	Procs Procs
-	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
-	// HUB1.7 C9).
-	Redial func(url func() (string, error)) nats.CustomDialer
-	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
-	// the daemon does not follow its program (HUB1.10).
+	// Program gives the stamp of the resident's program file (programs.Process.Stamp): "" when the file is gone;
+	// nil: the resident does not follow its program (HUB1.10).
 	Program func() string
-	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
-	// daemon starts no module host.
-	ModuleHost []string
-	// Env is the environment that the daemon gives its parts (Host.Env).
+	// Door opens the local door, the only way in, with the clients' route bus. h is the resident's Host for the
+	// door's own routes; from is the state of the resident before, or nil.
+	Door func(h module.Host, bus func(op string, body []byte) []byte, from *State) (Door, error)
+	// Succeed starts the program as the next resident and gives it once it is warm: it has the listener of door, and
+	// waits for the state.
+	Succeed func(door Door) (Successor, error)
+	// Memory gives the memory the process uses, in bytes; nil: the resident does not watch it.
+	Memory func() uint64
+	// Env is the environment that the resident gives its parts (Host.Env).
 	Env map[string]string
 }
 
-// files gives the files module of the runtime folder dir; the hub owns its three files.
-func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
-		jsFolder + "/": owner})
+// Door is the open local door.
+type Door interface {
+	// At gives the port and the token of the door.
+	At() (port int, token string)
+	// Pause takes no more posts and waits for the running ones, at most limit. The port stays bound while the
+	// successor has it: a post waits there.
+	Pause(limit time.Duration) error
+	Close()
 }
 
-// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
+// Successor is the next resident, warm and waiting.
+type Successor interface {
+	// Give hands it the state and waits until it serves.
+	Give(state []byte) error
+}
+
+// files gives the files module of the runtime folder dir; the hub owns its files.
+func (d Doors) files(dir string) sio.Files {
+	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner})
+}
+
+// read reads the file at path, outside the runtime folder: a project's se.yaml.
 func (d Doors) read(path string) ([]byte, error) {
 	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
 }
 
-// ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
+// ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the resident.
 func ForSE(dir string, env map[string]string, d Doors) (Real, error) {
 	exe, err := d.Process.Exe()
 	if err != nil {
@@ -84,13 +93,7 @@ func ForSE(dir string, env map[string]string, d Doors) (Real, error) {
 const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
-	bookFile     = "workspaces.json"
 	owner        = ModuleName
-	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
-	jsFolder = "jetstream"
-	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
-	// private to the user. Emptying the store folder removes it again.
-	jsMark = jsFolder + "/.made"
 )
 
 func (r Real) Standing() (Standing, error) {
@@ -126,210 +129,21 @@ func (r Real) Claim() (bool, error) {
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }
 
-// Spawn starts the daemon detached, with no standard streams. The caller does not wait for it.
+// Spawn starts the resident detached, with no standard streams. The caller does not wait for it.
 func (r Real) Spawn() error { return r.Process.Detached(r.Exe, r.Args, r.Env) }
 
-// Dial connects with the token and no reconnect (quackitect's Dial): a new hub has a new port, so a client reads
-// the standing file again (H9).
-func (r Real) Dial(url, token string) (Conn, error) {
-	hooks := &reconnects{}
-	opts := []nats.Option{nats.Token(token), nats.NoReconnect(), nats.Timeout(time.Second)}
-	if r.Follow {
-		opts = []nats.Option{nats.Token(token), nats.Timeout(time.Second), nats.SetCustomDialer(r.follower()),
-			nats.MaxReconnects(-1), nats.ReconnectWait(20 * time.Millisecond), nats.ReconnectJitter(0, 0),
-			nats.ReconnectHandler(func(*nats.Conn) { hooks.run() })}
+func (r Real) Post(at Standing, op string, body []byte) ([]byte, error) {
+	if at.Port == 0 {
+		return nil, ErrDown
 	}
-	nc, err := nats.Connect(url, opts...)
-	if err != nil {
-		if errors.Is(err, nats.ErrAuthorization) || strings.Contains(strings.ToLower(err.Error()), "authorization") {
-			return nil, ErrUnknownToken
-		}
-		return nil, fmt.Errorf("dial %s: %w", url, err)
+	return r.Doors.Post(at.Port, at.Token, Route+"/"+op, body, ClientWait)
+}
+
+// newToken gives 32 random bytes in hex.
+func newToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
 	}
-	return natsConn{nc, hooks}, nil
+	return hex.EncodeToString(b)
 }
-
-// follower gives the dialer of a client that follows a restarted hub: each dial goes to the address that the
-// standing file names now, whatever address the client asks for, as a restarted hub listens on a new port (C9). The
-// dial itself is the programs door's (DEC-U63).
-func (r Real) follower() nats.CustomDialer {
-	return r.Redial(func() (string, error) {
-		st, err := r.Standing()
-		return st.URL, err
-	})
-}
-
-// reconnects are the functions a Conn runs after each reconnect.
-type reconnects struct {
-	mu  sync.Mutex
-	fns []func()
-}
-
-func (h *reconnects) add(fn func()) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.fns = append(h.fns, fn)
-}
-
-func (h *reconnects) run() {
-	h.mu.Lock()
-	fns := append([]func(){}, h.fns...)
-	h.mu.Unlock()
-	for _, fn := range fns {
-		go fn() // not in the client's own callback goroutine: fn sends requests
-	}
-}
-
-// natsConn is a Conn over a NATS connection.
-type natsConn struct {
-	nc    *nats.Conn
-	hooks *reconnects
-}
-
-// onReconnect runs fn after each reconnect of a following connection.
-func (c natsConn) onReconnect(fn func()) {
-	if c.hooks != nil {
-		c.hooks.add(fn)
-	}
-}
-
-func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
-
-func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
-}
-
-// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
-}
-
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
-	answer := func(m *nats.Msg) {
-		if r := fn(m.Data); r != nil && m.Reply != "" {
-			_ = m.Respond(r)
-		}
-	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
-		if each {
-			go answer(m)
-		} else {
-			answer(m)
-		}
-	})
-	if err != nil {
-		return nil, err
-	}
-	return func() { _ = s.Unsubscribe() }, nil
-}
-
-func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
-	m, err := c.nc.Request(subject, data, timeout)
-	if errors.Is(err, nats.ErrNoResponders) {
-		return nil, ErrNoResponders
-	}
-	if err != nil {
-		return nil, err
-	}
-	return m.Data, nil
-}
-
-func (c natsConn) Flush() error { return c.nc.Flush() }
-
-func (c natsConn) Close() { c.nc.Close() }
-
-// Bucket opens the key-value bucket name in the connection's account, or makes it: memory storage, one entry per
-// key (HUB1.5 V1, V3). Two callers that make it at once make the same bucket.
-func (c natsConn) Bucket(name string) (Bucket, error) {
-	js, err := jetstream.New(c.nc)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
-	defer cancel()
-	kv, err := js.KeyValue(ctx, name)
-	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
-			Storage: jetstream.MemoryStorage})
-	}
-	if err != nil {
-		return nil, fmt.Errorf("the value bucket %s: %w", name, err)
-	}
-	return jsBucket{kv}, nil
-}
-
-// jsBucket is a Bucket in JetStream.
-type jsBucket struct{ kv jetstream.KeyValue }
-
-// ctx gives the context of one bucket call: it waits as long as a read (wait).
-func ctx() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), wait)
-}
-
-func (b jsBucket) Get(key string) ([]byte, uint64, error) {
-	c, cancel := ctx()
-	defer cancel()
-	e, err := b.kv.Get(c, key)
-	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return nil, 0, ErrNoKey
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	return e.Value(), e.Revision(), nil
-}
-
-func (b jsBucket) Put(key string, data []byte) (uint64, error) {
-	c, cancel := ctx()
-	defer cancel()
-	return b.kv.Put(c, key, data)
-}
-
-func (b jsBucket) Delete(key string) error {
-	c, cancel := ctx()
-	defer cancel()
-	return b.kv.Purge(c, key)
-}
-
-func (b jsBucket) Keys() ([]string, error) {
-	c, cancel := ctx()
-	defer cancel()
-	keys, err := b.kv.Keys(c)
-	if errors.Is(err, jetstream.ErrNoKeysFound) {
-		return nil, nil
-	}
-	return keys, err
-}
-
-// Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
-// the key's last value and its updates, and delivers each put of a higher revision. So a write right after Watch
-// returns is never lost, and the value from before the watch is not delivered. Puts reach fn in order, from one
-// goroutine; writes close together may reach it as one, the last. A delete or a purge does not reach it.
-// Its context lives until stop: the ordered consumer uses it again when it resets.
-func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
-	c, cancel := context.WithCancel(context.Background())
-	var start uint64
-	if e, err := b.kv.Get(c, key); err == nil {
-		start = e.Revision()
-	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
-		cancel()
-		return nil, err
-	}
-	w, err := b.kv.Watch(c, key)
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	go func() {
-		for e := range w.Updates() {
-			if e != nil && fresh(start, e.Revision(), e.Operation() == jetstream.KeyValuePut) {
-				fn(e.Value())
-			}
-		}
-	}()
-	return func() { _ = w.Stop(); cancel() }, nil
-}
-
-// fresh says whether a watch delivers an entry: a put whose revision is above start, the revision the key had when
-// the watch began (HUB1.13).
-func fresh(start, rev uint64, put bool) bool { return put && rev > start }

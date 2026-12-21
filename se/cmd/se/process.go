@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/process"
 )
@@ -15,8 +15,8 @@ import (
 // stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
 // model of the project, resolved by the process module, at once and again when a file of the model changes. The
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
-func stepsPart(env map[string]string) hub.Part {
-	return func(h hub.Host) (func(), error) {
+func stepsPart(env map[string]string) module.Part {
+	return func(h module.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb, clock.Real{}) })
 		return func() {}, nil
 	}
@@ -66,7 +66,7 @@ func startSteps(f sio.Files, h sio.Hub, c sio.Clock) func() {
 		stopWatch = func() {}
 	}
 	done := make(chan struct{})
-	go func() {
+	sio.Go(h, func() {
 		for {
 			select {
 			case <-done:
@@ -75,7 +75,7 @@ func startSteps(f sio.Files, h sio.Hub, c sio.Clock) func() {
 				write(false)
 			}
 		}
-	}()
+	})
 	return func() { close(done); stopWatch() }
 }
 

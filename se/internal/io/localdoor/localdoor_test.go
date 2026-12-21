@@ -137,21 +137,29 @@ func (l *stubListener) Close() error {
 }
 func (l *stubListener) Addr() net.Addr { return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: l.port} }
 
-// H-6: a taken port: Open gives no error, the door stays closed, and the refusal hub.port.taken names its remedy.
+// H-6: a taken port: the refusal hub.port.taken names its remedy, and the clients get a door on a random port.
 func TestPortTaken(t *testing.T) {
 	fs := memFiles{"/cfg/se/hook.json": Config{Port: 27190, Token: "t"}.Bytes()}
 	var got []*msg.Refusal
-	var addr string
-	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h",
+	var addrs []string
+	d, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg"}, GOOS: "linux", Home: "/h",
 		Read: fs.read, Write: fs.write, Rand: bytes.NewReader(make([]byte, 64)),
-		Listen: func(a string) (net.Listener, error) { addr = a; return nil, errors.New("address already in use") },
+		Listen: func(a string) (net.Listener, error) {
+			if addrs = append(addrs, a); len(addrs) == 1 {
+				return nil, errors.New("address already in use")
+			}
+			return &stubListener{port: 40002, closed: make(chan struct{})}, nil
+		},
 		Refuse: func(r *msg.Refusal) { got = append(got, r) }})
 	if err != nil {
 		t.Fatalf("Open: %v; want the hub to run on", err)
 	}
-	stop()
-	if addr != "127.0.0.1:27190" {
-		t.Errorf("listened on %q; want the loopback address and the port of hook.json", addr)
+	defer d.Close()
+	if len(addrs) != 2 || addrs[0] != "127.0.0.1:27190" || addrs[1] != "127.0.0.1:0" {
+		t.Errorf("listened on %q; want the port of hook.json, then a random port for the clients", addrs)
+	}
+	if port, token := d.At(); port != 40002 || len(token) != 64 {
+		t.Errorf("the clients' door: port %d, token %q", port, token)
 	}
 	if len(got) != 1 || got[0].ID != IDTaken || !strings.Contains(got[0].Remedy, "RUNME setup install --new-port") {
 		t.Errorf("refusals %+v; want one %s with the remedy RUNME setup install --new-port", got, IDTaken)
@@ -165,13 +173,13 @@ func TestHubDirIsolated(t *testing.T) {
 	fs := memFiles{"/cfg/se/hook.json": person}
 	l := &stubListener{port: 40001, closed: make(chan struct{})}
 	var addr string
-	stop, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg", "SE_HUB_DIR": "/run/x"}, GOOS: "linux",
+	d, err := Open(Setup{Env: map[string]string{"XDG_CONFIG_HOME": "/cfg", "SE_HUB_DIR": "/run/x"}, GOOS: "linux",
 		Home: "/h", Read: fs.read, Write: fs.write, Rand: bytes.NewReader(bytes.Repeat([]byte{7}, 64)),
 		Listen: func(a string) (net.Listener, error) { addr = a; return l, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stop()
+	defer d.Close()
 	if addr != "127.0.0.1:0" {
 		t.Errorf("listened on %q; want a random loopback port", addr)
 	}

@@ -58,34 +58,34 @@ func findingsOf(x sio.IO) string {
 	return string(b)
 }
 
-// fakeHub gives a hub on a fake machine. Each command closes it; the next port opens a new bus on the same machine,
+// fakeHub gives a hub on a router in memory. Each command closes it; the next port opens a new bus on the same router,
 // which keeps the values (HUB1.5), so findings outlive a command (CK1.5).
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
-	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	m := hub.NewStatic(clock.Real{})
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.OpenStatic(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	machines.Store(h, machine{m, c})
 	return h
 }
 
-// machine is the fake machine of a test's hub, for the daemon's parts (daemon).
+// machine is the router of a test's hub, for the daemon's parts (daemon).
 type machine struct {
-	m *hub.Fake
+	m *hub.Static
 	c *clock.Fake
 }
 
-// machines maps each test hub to its fake machine.
+// machines maps each test hub to its router.
 var machines sync.Map
 
-// daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
+// daemon stands in for the daemon's parts of PS1.5 on the router of x's hub: steps/resolved from the project's
 // process model, and vc/read over x's Git, on a bus of their own that stays open for the test.
 func daemon(t *testing.T, x sio.IO) {
 	t.Helper()
 	var b sio.Hub = x.Hub                  // a bus that stays open for the test serves the parts itself
 	if v, ok := machines.Load(x.Hub); ok { // a hub that each command closes: a bus of their own
 		mc := v.(machine)
-		own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+		own, err := hub.OpenStatic(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

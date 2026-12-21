@@ -295,7 +295,7 @@ func (b *Background) checks(changed []string, now time.Time, quiet time.Duration
 func (b *Background) run(args []string, hashes map[string]string, whole bool) {
 	b.checking = true
 	b.runs.Add(1)
-	go func() {
+	sio.Go(b.x.Hub, func() {
 		defer b.runs.Done()
 		err := b.Check(args)
 		b.mu.Lock()
@@ -306,7 +306,7 @@ func (b *Background) run(args []string, hashes map[string]string, whole bool) {
 		}
 		maps.Copy(b.checked, hashes)
 		b.first = b.first || whole
-	}()
+	})
 }
 
 // wait waits for the check runs the element started (tests).

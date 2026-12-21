@@ -4,16 +4,16 @@ import (
 	"os"
 
 	"se/internal/guard"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/module"
 )
 
 // sentinel is the part of the daemon that makes the sentinel (PS3.1) the responder of guard/check in each workspace
 // the daemon opens (PS3.7). The program hands it to hub.Serve before the local door; the hub names neither
 // (DEC-U88). When MOD1's resolver starts the process module, that module starts the sentinel and this part goes.
-func sentinel() hub.Part {
-	return func(h hub.Host) (func(), error) {
+func sentinel() module.Part {
+	return func(h module.Host) (func(), error) {
 		h.Each(startSentinel)
 		return func() {}, nil
 	}

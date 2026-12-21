@@ -32,7 +32,7 @@ func start(c sio.Clock, port sio.HubPort, ready func(minute string)) (*Writer, e
 	if err := w.write(now); err != nil {
 		return nil, err
 	}
-	go w.run(now)
+	sio.Go(port, func() { w.run(now) })
 	return w, nil
 }
 

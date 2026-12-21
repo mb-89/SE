@@ -1,17 +1,36 @@
 package main
 
 import (
+	"se/internal/app"
+	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/vcs"
 	"se/internal/module"
 	"se/internal/sedoc"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
 
-// hostCommand is the command of the module host: `se modules <module>...` runs the parts of the modules named
-// (MOD1.9.2 P2). The hub starts it; it is no tool of the registry.
-const hostCommand = "modules"
+// parts are the parts of the resident, in the order of their start: the sentinel first, so no hook passes before it.
+func parts(env map[string]string) []hub.NamedPart {
+	return []hub.NamedPart{
+		{Name: "sentinel", Run: sentinel()}, {Name: "steps", Run: stepsPart(env)}, {Name: "vc", Run: vcPart(env)},
+		{Name: "band", Run: band(env)}, {Name: "sedoc", Run: sedoc.Run}, {Name: "answers", Run: answers(env)},
+		{Name: "checks", Run: part.Run}, {Name: "work", Run: work.Run},
+	}
+}
 
-// hostParts gives the part of each module that has one (module.yaml part: true), by the module's name.
-func hostParts() map[string]module.Part {
-	return map[string]module.Part{"checks": part.Run, "work": work.Run, "sedoc": sedoc.Run}
+// answers is the part that answers the requests of the Work queue and of the cockpit, over the real modules of each
+// project.
+func answers(env map[string]string) module.Part {
+	return app.Answers(func(top string) (sio.IO, func()) {
+		var opened []*vcs.Real
+		x := modules(top, env, &opened, hub.NewStatic(clock.Real{}))
+		return x, func() {
+			for _, g := range opened {
+				_ = g.Close()
+			}
+		}
+	})
 }

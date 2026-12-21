@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -10,13 +11,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/plugin"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
@@ -25,7 +26,6 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/fakehub"
 )
 
 // R-2 (card, SE_REAL=1): with the real daemon, a PreToolUse by HTTP passes or is denied as guard/check says, a
@@ -157,11 +157,13 @@ type realRig struct {
 	door      localdoor.Config
 	got       chan string
 	daemon    hub.Real // the daemon's machine: its standing file names its pid
-	client    *hub.Bus // the test's own connection: a workspace client, which holds the hub up
+	client    *hub.Client
+	polled    chan struct{} // closed: the rig asks no more
+	once      sync.Once
 }
 
-// release closes the test's own connection, so that only the harness's events hold the daemon up (HUB1.11).
-func (r *realRig) release() { r.client.Close() }
+// release ends the rig's own asks, so that only the harness's events hold the resident up (HUB1.11).
+func (r *realRig) release() { r.once.Do(func() { close(r.polled) }) }
 
 // alive says whether the daemon of the rig still runs: its standing file is there.
 func (r *realRig) alive() bool {
@@ -193,33 +195,47 @@ func newRealRig(t *testing.T) *realRig {
 	}
 	env := append(os.Environ(), hub.DirEnv+"="+run, "CLAUDE_CODE_ENTRYPOINT=remote")
 	m := hub.Real{Dir: run, Exe: filepath.Join(bin, "se"+exe), Args: []string{"hub"}, Env: env,
-		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
-	b, err := hub.Open(m, clock.Real{}, hub.Workspace(proj), fakehub.Contracts(t), hub.Options{})
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
+		Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}, Post: post}}
+	r := &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, got: make(chan string, 4), daemon: m,
+		client: hub.NewClient(m, clock.Real{}, nil, proj), polled: make(chan struct{})}
 	t.Cleanup(func() {
-		b.Close()
+		r.release()
 		if st, err := m.Standing(); err == nil {
 			if p, err := os.FindProcess(st.Pid); err == nil {
 				_ = p.Kill()
 			}
 		}
 	})
-	got := make(chan string, 4)
-	learn, err := b.Port("learn")
+	learn, err := r.client.Port("learn")
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := learn.Watch(bridgehead.EventsName, func(v sio.Value) {
-		for _, m := range v.Messages {
-			got <- m.(*msg.Session).Event
+	if _, err := learn.Read(bridgehead.EventsName); err != nil { // starts the resident
+		t.Fatalf("the first ask: %v", err)
+	}
+	go func() { // a client does not watch: it asks again until the event is there
+		last := ""
+		for {
+			select {
+			case <-r.polled:
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+			v, err := learn.Read(bridgehead.EventsName)
+			if err != nil || !v.Provided {
+				continue
+			}
+			for _, m := range v.Messages {
+				if s := m.(*msg.Session); s.At != last {
+					last = s.At
+					select {
+					case r.got <- s.Event:
+					default:
+					}
+				}
+			}
 		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
+	}()
 	var c localdoor.Config
 	end := time.Now().Add(5 * time.Second) // the daemon writes hook.json once its door listens
 	for {
@@ -232,7 +248,17 @@ func newRealRig(t *testing.T) *realRig {
 	if c.Port == 0 {
 		t.Fatal("the daemon wrote no hook.json in its runtime folder")
 	}
-	return &realRig{t: t, bin: bin, proj: proj, exe: exe, env: env, door: c, got: got, daemon: m, client: b}
+	r.door = c
+	return r
+}
+
+// post is the client's post, as se's main hands it to the hub.
+func post(port int, token, route string, body []byte, wait time.Duration) ([]byte, error) {
+	b, err := localdoor.Post(port, token, route, body, wait)
+	if errors.Is(err, localdoor.ErrDown) {
+		err = hub.ErrDown
+	}
+	return b, err
 }
 
 // http posts the event in to the daemon's door as Claude Code's HTTP hook does, and gives the answer.

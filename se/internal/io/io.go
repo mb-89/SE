@@ -242,11 +242,6 @@ type Result struct {
 	Stdout, Stderr string
 }
 
-// Proc is a started module program of the hub (HUB1.4 S17).
-type Proc interface {
-	Kill()
-}
-
 // Process is this program as a process (C38, DEC-U63): its path and id, and the start of a program that outlives
 // it. The hub starts its daemon through it.
 type Process interface {
@@ -510,6 +505,16 @@ type HubPort interface {
 	// Answer makes fn the responder of name. One message goes as one; none or more go as a list. A *msg.Refusal of
 	// fn reaches the caller as it is.
 	Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (stop func(), err error)
+}
+
+// Go runs fn in a goroutine of the element that uses h, a Hub or a HubPort. In the resident process, a panic of fn
+// then ends that element's part only, and the part starts again; a plain go statement would end the process.
+func Go(h any, fn func()) {
+	if g, ok := h.(interface{ Go(fn func()) }); ok {
+		g.Go(fn)
+		return
+	}
+	go fn()
 }
 
 // Value is the value of a standard name as a reader sees it.

@@ -1,15 +1,13 @@
-// Package hub is the machine's hub door (HUB1): an embedded NATS server in a detached `se hub` daemon, with one
-// account per workspace. Start starts the hub or joins the one that runs; Join lets a program that se started join
-// with the workspace token it inherits. The start logic runs against a Machine: the real machine (real.go,
-// daemon.go) in the door suite, the fake (fake.go) in memory.
+// Package hub is the machine's hub (HUB1): the one resident process per machine, `se hub`, which runs every part of
+// every module and keeps the values of each workspace in its memory. The parts talk on a router in memory
+// (static.go); every other process is a client through the local door (client.go), the only way in. A client starts
+// the resident when none answers. The start runs against a Machine: the real machine (real.go), or a fake in a test.
 package hub
 
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"path/filepath"
-	"strconv"
 	"time"
 
 	sio "se/internal/io"
@@ -20,46 +18,27 @@ import (
 const (
 	// DirEnv sets the runtime folder (tests, and a person who wants it elsewhere).
 	DirEnv = "SE_HUB_DIR"
-	// adminAccount is the account of the hub's admin token, where hub.register is answered.
-	adminAccount = "SE_HUB_ADMIN"
-	// registerSubject is the request that gives a workspace its token.
-	registerSubject = "hub.register"
 	// claimStale is the age after which a start claim counts as left behind.
 	claimStale = 5 * time.Second
-	// startWait is how long a start waits for a hub that answers.
-	startWait = 2 * time.Second
-	// poll is the pause between two looks for the hub.
+	// startWait is how long a start waits for a resident that answers.
+	startWait = 3 * time.Second
+	// poll is the pause between two looks for the resident.
 	poll = time.Millisecond
-	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
+	// IdleStop is how long the resident runs without an ask before it stops (HUB1 D1).
 	IdleStop = 30 * time.Minute
 )
 
-// TokenEnv is the variable that carries the workspace token to the programs se starts (HUB1 D3).
-const TokenEnv = "SE_WORKSPACE_TOKEN"
-
-// Standing is the standing file hub.json: where the hub listens, its process and its admin token.
+// Standing is the standing file hub.json: the port and the token of the local door, and the resident's process.
 type Standing struct {
-	URL   string `json:"url"`
+	Port  int    `json:"port"`
+	Token string `json:"token"`
 	Pid   int    `json:"pid"`
-	Admin string `json:"admin"`
 }
 
-// Conn is one connection to the hub, in one account. HUB1.2 builds the message port over it.
-type Conn interface {
-	Publish(subject string, data []byte) error
-	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
-	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
-	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
-	Flush() error
-	Close()
-	// Bucket opens the key-value bucket name, or makes it (HUB1.5).
-	Bucket(name string) (Bucket, error)
-}
+// ErrDown is Post's error when no resident with the token of the standing file listens: the post reached no one.
+var ErrDown = errors.New("no resident answers")
 
-// ErrUnknownToken is Dial's error when the hub refuses the token. Any other error of Dial means no hub answers.
-var ErrUnknownToken = errors.New("the hub does not know this token")
-
-// Machine is what the start needs of the machine: the standing file, the claim, the daemon's spawn and the dial.
+// Machine is what a client needs of the machine: the standing file, the claim, the resident's spawn and the post.
 type Machine interface {
 	// Standing reads the standing file; an error when there is none.
 	Standing() (Standing, error)
@@ -67,103 +46,15 @@ type Machine interface {
 	Claim() (bool, error)
 	// Release gives the claim back.
 	Release()
-	// Spawn starts the daemon, detached from the caller.
+	// Spawn starts the resident, detached from the caller.
 	Spawn() error
-	// Dial connects to the hub at url with token.
-	Dial(url, token string) (Conn, error)
+	// Post posts body on /bus/<op> of the door at and gives the answer; ErrDown when no resident is there.
+	Post(at Standing, op string, body []byte) ([]byte, error)
 }
 
-// Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
-// the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
-func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
-	return StartModules(m, c, workspace, "")
-}
-
-// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
-// their install record (S6); "" for none.
-func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "")
-}
-
-// startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4).
-func startAt(m Machine, c sio.Clock, workspace, modules, top string) (Conn, string, error) {
-	st, admin, err := ensure(m, c)
-	if err != nil {
-		return nil, "", err
-	}
-	a := map[string]string{"workspace": workspace}
-	if modules != "" {
-		a["modules"] = modules
-	}
-	if top != "" {
-		a["top"] = top
-	}
-	ask, _ := json.Marshal(a)
-	b, err := admin.Request(registerSubject, ask, startWait)
-	admin.Close()
-	if err != nil {
-		return nil, "", refused("the hub at "+st.URL+" gave no token for workspace "+workspace+": "+err.Error(),
-			"the hub registers each workspace", "run the command again; if it fails again, stop the hub process "+
-				strconv.Itoa(st.Pid)+" and run it once more")
-	}
-	var r msg.Reply
-	if err := json.Unmarshal(b, &r); err != nil {
-		return nil, "", fmt.Errorf("the hub's reply to %s: %w", registerSubject, err)
-	}
-	if r.Refused != nil {
-		return nil, "", r.Refused
-	}
-	token, _ := r.Answer.(string)
-	conn, err := m.Dial(st.URL, token)
-	if err != nil {
-		return nil, "", noHub(st, err)
-	}
-	return conn, token, nil
-}
-
-// Join connects a program that se started to its workspace, with the token of env[TokenEnv]. It starts the hub
-// when none answers. A program without the token, or with a token the hub does not know, gets a *msg.Refusal.
-func Join(m Machine, c sio.Clock, env map[string]string) (Conn, error) {
-	token := env[TokenEnv]
-	if token == "" {
-		return nil, refused("no workspace token in "+TokenEnv,
-			"a program joins the hub with the token of its workspace, which se gives to the programs it starts",
-			"start this program from se, or from a shell of the workspace")
-	}
-	st, err := m.Standing()
-	conn, derr := dialIf(m, st, err, token)
-	if derr != nil && !errors.Is(derr, ErrUnknownToken) { // no hub answers: start one; it reads its book
-		var admin Conn
-		if st, admin, err = ensure(m, c); err != nil {
-			return nil, err
-		}
-		admin.Close()
-		conn, derr = m.Dial(st.URL, token)
-	}
-	if errors.Is(derr, ErrUnknownToken) {
-		return nil, refused("the hub does not know the workspace token in "+TokenEnv,
-			"a program joins with the token se gave it; the hub knows the token of each workspace it registered",
-			"start this program again from se in its workspace, so it gets the current token")
-	}
-	if derr != nil {
-		return nil, noHub(st, derr)
-	}
-	return conn, nil
-}
-
-// dialIf dials the hub of the standing file st when there is one.
-func dialIf(m Machine, st Standing, err error, token string) (Conn, error) {
-	if err != nil {
-		return nil, err
-	}
-	return m.Dial(st.URL, token)
-}
-
-// ensure gives the standing file of a hub that answers, and a connection with its admin token. When no hub
-// answers, it takes the claim and spawns the daemon; when another caller holds the claim, it waits for that
-// caller's hub. It gives up after startWait.
-func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
+// ensure gives the standing file of a resident that answers. When none answers, it takes the claim and spawns one;
+// when another caller holds the claim, it waits for that caller's. It gives up after startWait.
+func ensure(m Machine, c sio.Clock) (Standing, error) {
 	end := c.Now().Add(startWait)
 	claimed := false
 	defer func() {
@@ -172,27 +63,28 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 		}
 	}()
 	for {
-		st, err := m.Standing()
-		if admin, derr := dialIf(m, st, err, st.Admin); derr == nil {
-			return st, admin, nil
+		if st, err := m.Standing(); err == nil {
+			if _, err := m.Post(st, opPing, nil); err == nil {
+				return st, nil
+			}
 		}
 		if !claimed {
 			ok, err := m.Claim()
 			if err != nil {
-				return st, nil, refused("the hub's start claim cannot be taken: "+err.Error(),
+				return Standing{}, refused("the hub's start claim cannot be taken: "+err.Error(),
 					"se can write its runtime folder", "check that the runtime folder of se belongs to you and has room")
 			}
 			if ok {
 				claimed = true
 				if err := m.Spawn(); err != nil {
-					return st, nil, refused("the hub daemon did not start: "+err.Error(),
-						"se starts the hub daemon `se hub` on first use", "check that the se binary can run, then run the command again")
+					return Standing{}, refused("the resident did not start: "+err.Error(),
+						"se starts the resident `se hub` on first use", "check that the se binary can run, then run the command again")
 				}
 			}
 		}
 		if !c.Now().Before(end) {
-			return st, nil, refused("no hub answered within "+startWait.String(),
-				"the first se call of the machine starts the hub daemon, which answers in a few milliseconds",
+			return Standing{}, refused("no resident answered within "+startWait.String(),
+				"the first se call of the machine starts the resident, which answers within a second",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		c.Sleep(poll)
@@ -204,10 +96,13 @@ func refused(cause, expectation, remedy string) *msg.Refusal {
 	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
-// noHub is the refusal when the hub of the standing file st does not answer.
-func noHub(st Standing, err error) *msg.Refusal {
-	return refused("no hub answers at "+st.URL+": "+err.Error(), "the machine's hub answers while se runs",
-		"run the command again: se starts a new hub")
+// mustJSON gives v as JSON; v is a plain struct.
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // Dir is the runtime folder of the hub: SE_HUB_DIR, else $XDG_RUNTIME_DIR/se, else %LOCALAPPDATA%\se on

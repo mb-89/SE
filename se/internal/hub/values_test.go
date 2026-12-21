@@ -3,9 +3,6 @@ package hub
 import (
 	"bytes"
 	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -18,19 +15,13 @@ import (
 	"se/internal/msg/contract"
 )
 
-// The value suite of HUB1.5: values live in one bucket per workspace in the hub's memory. It runs on the fake
-// machine and the static router always, and on the real machine with SE_REAL=1.
+// The value suite of HUB1.5: values live in one bucket per workspace in the hub's memory. It runs on
+// the router of one process and on the router of the resident.
 
 // openOn gives a bus of workspace ws with the contracts c on the machine x, and closes it at the end.
 func openOn(t *testing.T, x machine, ws string, c Contracts) *Bus {
 	t.Helper()
-	var b *Bus
-	var err error
-	if x.static != nil {
-		b, err = OpenStatic(x.static, x.c, ws, c, Options{})
-	} else {
-		b, err = Open(x.m, x.c, ws, c, Options{})
-	}
+	b, err := OpenStatic(x.static, x.c, ws, c, Options{})
 	if err != nil {
 		t.Fatalf("Open %s: %v", ws, err)
 	}
@@ -195,73 +186,13 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
-// A stopped hub starts at the defaults (DEC-U73): on the fake and the real machine, which have a hub to stop.
-func restartSuite(t *testing.T, newMachine func(t *testing.T) machine, dir func(x machine) string) {
-	t.Run("a stopped hub starts at the defaults", func(t *testing.T) {
-		x := newMachine(t)
-		b := openOn(t, x, "ws-one", embedded(t))
-		s := one(t, "state/se-status.yaml").(*msg.State)
-		s.Values["mark"] = "kept-only-in-memory-41"
-		if err := portOf(t, b, "work").Write("work/state", s); err != nil {
-			t.Fatal(err)
-		}
-		x.kill()
-		b.Close()
-		if err := waitFor(func() bool {
-			_, err := x.m.Dial(standingURL(x.m), "x")
-			return err != nil && !errors.Is(err, ErrUnknownToken)
-		}); err != nil {
-			t.Fatal("the killed hub still answers")
-		}
-		again := openOn(t, x, "ws-one", embedded(t))
-		if v, err := portOf(t, again, "agent").Read("work/state"); err != nil || v.Provided {
-			t.Errorf("after a hub restart: %+v %v; want the default, not provided", v, err)
-		}
-		if d := dir(x); d != "" {
-			_ = filepath.WalkDir(d, func(p string, e fs.DirEntry, err error) error {
-				if err == nil && !e.IsDir() {
-					if b, _ := os.ReadFile(p); bytes.Contains(b, []byte("kept-only-in-memory-41")) {
-						t.Errorf("a value is on disk: %s", p)
-					}
-				}
-				return nil
-			})
-		}
-	})
-}
-
-// standingURL gives the URL of the standing file of m, or "".
-func standingURL(m Machine) string {
-	st, err := m.Standing()
-	if err != nil {
-		return ""
-	}
-	return st.URL
-}
-
-func TestValuesFake(t *testing.T) {
-	newMachine := func(t *testing.T) machine {
-		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-		return machine{m: f, c: f.clock, kill: f.Kill}
-	}
-	valueSuite(t, newMachine)
-	restartSuite(t, newMachine, func(machine) string { return "" })
-}
-
 func TestValuesStatic(t *testing.T) {
 	valueSuite(t, func(t *testing.T) machine {
 		return machine{c: clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), static: NewStatic(clock.Real{})}
 	})
 }
 
-func TestValuesReal(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	valueSuite(t, func(t *testing.T) machine { return realMachine(t) })
-	restartSuite(t, func(t *testing.T) machine { return realMachine(t) },
-		func(x machine) string { return x.m.(Real).Dir })
-}
+func TestValuesQueued(t *testing.T) { valueSuite(t, queuedMachine) }
 
 // The bucket name keeps the workspace in it.
 func TestBucketName(t *testing.T) {

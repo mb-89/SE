@@ -1,10 +1,10 @@
 package main
 
 import (
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/vc"
@@ -14,8 +14,8 @@ import (
 // (PS1.5): the Work module reads the history through it, with no command line in between. It also answers ids/take
 // (VC2.6), with one set of given IDs for the daemon, so two takers never get one ID. MOD1.12 moves it into the vc
 // module program.
-func vcPart(env map[string]string) hub.Part {
-	return func(h hub.Host) (func(), error) {
+func vcPart(env map[string]string) module.Part {
+	return func(h module.Host) (func(), error) {
 		ids := vc.NewIDs()
 		h.Each(func(top string, hb sio.Hub) func() { return startVCRead(env, top, hb, ids) })
 		return func() {}, nil

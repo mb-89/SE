@@ -31,7 +31,7 @@ import (
 // and their defaults come from the compiled catalog contracts.cue (msg/contract), not from a file.
 //
 // ErrNoResponders is the error of Conn.Request when no subscriber answers the subject.
-var ErrNoResponders = errors.New("nats: no responders available for request")
+var ErrNoResponders = errors.New("no responder answers the request")
 
 // The forms of a workspace and of a standard name in a subject.
 var (
@@ -43,7 +43,9 @@ var (
 const (
 	// wait is how long a call or a read waits for its answer, unless Options say otherwise.
 	wait = 5 * time.Second
-	// maxBody is the largest message the hub carries (the daemon's MaxPayload). There are no chunks (R8).
+	// hangs is how long a responder may take before the bus reports it as hanging (Options.Fault).
+	hangs = 30 * time.Second
+	// maxBody is the largest message the hub carries (the local door's MaxBody). There are no chunks (R8).
 	maxBody = 8 << 20
 	// stampTime is the form of the stamp's `at`: UTC, RFC 3339 with milliseconds.
 	stampTime = "2006-01-02T15:04:05.000Z07:00"
@@ -121,9 +123,9 @@ type Options struct {
 	Fixtures func(path string) ([]msg.Message, error)
 	// Wait is how long a call or a read waits for an answer; 0 means 5 s.
 	Wait time.Duration
-	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
-	// bus's own.
-	Static *Static
+	// Fault takes a panic of the part that uses the bus, in a responder, a watcher or a goroutine of Go, and a
+	// responder that hangs. The bus then answers with a refusal, and the process goes on. nil: a panic ends the process.
+	Fault func(cause string)
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -132,8 +134,6 @@ type Bus struct {
 	conn      Conn
 	clock     sio.Clock
 	workspace string
-	token     string // the workspace token, which the programs se starts get (PR1 P6); "" on a bus of NewBus
-	off       bool   // the bus runs on the static router: the hub is off (HUB1.3)
 	wiring    *msg.Wiring
 	names     msg.Names
 	defaults  map[string]json.RawMessage
@@ -144,26 +144,6 @@ type Bus struct {
 
 	mu        sync.Mutex
 	answering map[string]bool // the requests this process answers
-}
-
-// Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
-// hub and gives the bus of workspace.
-func Open(m Machine, clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
-	return open(m, clock, workspace, "", c, o)
-}
-
-// open is Open that names the top folder of the workspace to the hub ("" when it is not known).
-func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Options) (*Bus, error) {
-	b, err := prepare(clock, workspace, c, o)
-	if err != nil {
-		return nil, err
-	}
-	conn, token, err := startAt(m, clock, workspace, "", top)
-	if err != nil {
-		return nil, err
-	}
-	b.token = token
-	return b.connect(conn)
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
@@ -445,6 +425,8 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 }
 
 func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
+	watcher := fn
+	fn = func(v sio.Value) { p.b.guard(p.instance+" watches "+name, func() { watcher(v) }) }
 	n, _, err := p.role(name, msg.KindValue, false)
 	if err != nil {
 		return nil, err
@@ -552,7 +534,7 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	if err := p.b.checker.Check(data); err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
-	out, err := fn(ask)
+	out, err := p.b.run(p.instance+" answers "+name, func() ([]msg.Message, error) { return fn(ask) })
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
@@ -562,6 +544,46 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	}
 	return append(append([]byte(`{"answer":`), body...), '}')
 }
+
+// errFault is the error of a responder that panicked.
+var errFault = errors.New("it failed in the middle of the answer and starts again; ask again")
+
+// run runs the responder fn. With Options.Fault it turns a panic into errFault, and reports a fn that hangs.
+func (b *Bus) run(what string, fn func() ([]msg.Message, error)) (out []msg.Message, err error) {
+	if b.o.Fault == nil {
+		return fn()
+	}
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-done:
+		case <-b.clock.After(hangs):
+			b.o.Fault(what + ": no end after " + hangs.String())
+		}
+	}()
+	err = errFault
+	b.guard(what, func() { out, err = fn() })
+	return out, err
+}
+
+// guard runs fn. With Options.Fault, a panic of fn is reported there and ends fn only.
+func (b *Bus) guard(what string, fn func()) {
+	if b.o.Fault != nil {
+		defer func() {
+			if x := recover(); x != nil {
+				b.o.Fault(fmt.Sprintf("%s: %v", what, x))
+			}
+		}()
+	}
+	fn()
+}
+
+// Go runs fn in a goroutine of the part that uses the bus (sio.Go).
+func (b *Bus) Go(fn func()) { go b.guard("a goroutine", fn) }
+
+// Go is Bus.Go, for an element that has its port only.
+func (p *port) Go(fn func()) { go p.b.guard("a goroutine of "+p.instance, fn) }
 
 // lost is the refusal when the connection to the hub fails. A client then starts or joins the hub again (H9).
 func (p *port) lost(err error) error {
@@ -672,93 +694,87 @@ func refusedReply(r *msg.Refusal) []byte {
 	return b
 }
 
-// Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
+// Joined is what a process opens at its first port: a bus on a router of its own (*Bus), or the machine's resident
+// through the local door (*Client).
+type Joined interface {
+	sio.Hub
+	// ChildEnv gives the variables that a program se starts needs to work in the same workspace.
+	ChildEnv() map[string]string
+}
+
+// Lazy is a sio.Hub that opens its hub at the first Port call, so a command that uses no hub starts none.
 type Lazy struct {
 	mu   sync.Mutex
-	open func() (*Bus, error)
-	bus  *Bus
+	open func() (Joined, error)
+	hub  Joined
+	// Remote says that the hub is the machine's resident, whose parts answer the requests: this process answers none.
+	Remote bool
 }
 
 // NewLazy gives a hub that calls open at the first Port call; a failed open is tried again at the next.
-func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open} }
+func NewLazy[T Joined](open func() (T, error)) *Lazy {
+	return &Lazy{open: func() (Joined, error) { return open() }}
+}
+
+// Resident says whether the machine's resident answers the requests of h.
+func Resident(h sio.Hub) bool {
+	l, ok := h.(*Lazy)
+	return ok && l.Remote
+}
 
 func (l *Lazy) Port(instance string) (sio.HubPort, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.bus == nil {
-		b, err := l.open()
+	if l.hub == nil {
+		h, err := l.open()
 		if err != nil {
 			return nil, err
 		}
-		l.bus = b
+		l.hub = h
 	}
-	return l.bus.Port(instance)
+	return l.hub.Port(instance)
 }
 
 func (l *Lazy) Close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.bus != nil {
-		l.bus.Close()
-		l.bus = nil
+	if l.hub != nil {
+		l.hub.Close()
+		l.hub = nil
 	}
 }
 
-// ChildEnv gives the variables a program that se starts needs to join this bus: TokenEnv and WorkspaceEnv. With the
-// hub off, it gives OffEnv and WorkspaceEnv: the program runs with the hub off too, in a router of its own (S6).
-func (b *Bus) ChildEnv() map[string]string {
-	if b.off {
-		return map[string]string{OffEnv: "1", WorkspaceEnv: b.workspace}
-	}
-	return map[string]string{TokenEnv: b.token, WorkspaceEnv: b.workspace}
-}
-
-// ChildEnv gives the variables of the open bus (Bus.ChildEnv), or none while no port opened it.
+// ChildEnv gives the variables of the open hub (Joined.ChildEnv), or none while no port opened it.
 func (l *Lazy) ChildEnv() map[string]string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.bus == nil {
+	if l.hub == nil {
 		return nil
 	}
-	return l.bus.ChildEnv()
+	return l.hub.ChildEnv()
 }
 
-// WorkspaceEnv carries the workspace name to the programs se starts, beside its token (TokenEnv): a worker in
-// another folder then still uses the subjects of its workspace.
+// WorkspaceEnv carries the workspace name to the programs that an se with the hub off starts: a worker in another
+// folder then still uses the subjects of its workspace.
 const WorkspaceEnv = "SE_WORKSPACE"
 
-// OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
-// bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the
-// inherited token and workspace (env); any other se process starts or joins the hub for the workspace of top. It
-// loads the wiring first and refuses to start on a fault.
-func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
-	if !Off(env) && env[TokenEnv] == "" {
-		return open(m, clock, Workspace(top), top, c, o)
-	}
+// ChildEnv gives OffEnv and WorkspaceEnv: a bus of an se process runs with the hub off, and so does a program that
+// it starts, in a router of its own (S6).
+func (b *Bus) ChildEnv() map[string]string {
+	return map[string]string{OffEnv: "1", WorkspaceEnv: b.workspace}
+}
+
+// OpenOff gives the bus of an se process with the hub off (HUB1.3), in the project whose top folder is top, on the
+// router r. A program that such an se started keeps its workspace (env).
+func OpenOff(r *Static, clock sio.Clock, env map[string]string, top string, c Contracts, o Options) (*Bus, error) {
 	ws := env[WorkspaceEnv]
 	if ws == "" {
 		ws = Workspace(top)
 	}
-	b, err := prepare(clock, ws, c, o)
+	b, err := OpenStatic(r, clock, ws, c, o)
 	if bad := (badWorkspace{}); errors.As(err, &bad) {
 		return nil, refused("the workspace in "+WorkspaceEnv+" is not a workspace: "+bad.Error(),
-			"se gives its programs the workspace name and its token", "start this program from se")
+			"se gives its programs the workspace name", "start this program from se")
 	}
-	if err != nil {
-		return nil, err
-	}
-	if Off(env) {
-		r := o.Static
-		if r == nil {
-			r = NewStatic(clock)
-		}
-		b.off = true
-		return b.connect(r.Conn())
-	}
-	conn, err := Join(m, clock, env)
-	if err != nil {
-		return nil, err
-	}
-	b.token = env[TokenEnv]
-	return b.connect(conn)
+	return b, err
 }

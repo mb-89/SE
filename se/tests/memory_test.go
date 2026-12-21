@@ -63,9 +63,9 @@ func newMemory(t *testing.T) *memory {
 	m.git.Clock = m.clock
 	m.setOS(osdoor.NewFake("linux"))
 	m.releases = releases.NewFake(nil, nil)
-	machine := hub.NewFake(m.clock)
+	machine := hub.NewStatic(clock.Real{})
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+		return hub.OpenStatic(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(m.hub.Close)
 	return m

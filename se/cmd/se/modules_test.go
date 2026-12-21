@@ -1,18 +1,23 @@
 package main
 
 import (
-	"slices"
 	"testing"
-
-	"maps"
 
 	"se/internal/resolve"
 )
 
-// MOD1.9.2 H2: `se modules` has the part of each module whose module.yaml says part: true, and no other.
-func TestHostPartsAreTheModulesParts(t *testing.T) {
-	want := slices.Sorted(slices.Values(resolve.BuiltinTable().Parts))
-	if got := slices.Sorted(maps.Keys(hostParts())); !slices.Equal(got, want) {
-		t.Errorf("se modules runs the parts of %v; the modules with part: true are %v", got, want)
+// MOD1.9.2 H2: the resident runs the part of each module whose module.yaml says part: true.
+func TestResidentRunsTheModulesParts(t *testing.T) {
+	ran := map[string]bool{}
+	for _, p := range parts(nil) {
+		if ran[p.Name] {
+			t.Errorf("two parts are named %s", p.Name)
+		}
+		ran[p.Name] = true
+	}
+	for _, m := range resolve.BuiltinTable().Parts {
+		if !ran[m] {
+			t.Errorf("no part of the module %s runs", m)
+		}
 	}
 }

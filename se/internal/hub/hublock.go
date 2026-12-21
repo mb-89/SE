@@ -11,7 +11,7 @@ import (
 // lockFile is the hub's OS lock in the runtime folder (S1).
 const lockFile = "hub.lock"
 
-// ExitHubRuns is the exit code of a hub daemon that found another hub running.
+// ExitHubRuns is the exit code of a resident that found another one running.
 const ExitHubRuns = 4
 
 // TryLock takes a lock at once or says it is held (osdoor.TryLock).

@@ -117,8 +117,8 @@ func Queuer(open func(top string) Source) func(string, sio.Hub) func() {
 			busy, src = false, at
 			mu.Unlock()
 		}
-		go refresh() // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
-		stop, err := p.Watch(clock.Name, func(sio.Value) { go refresh() })
+		sio.Go(h, refresh) // starters run under the host's lock; the first read of a big plan takes minutes (WQ2.1)
+		stop, err := p.Watch(clock.Name, func(sio.Value) { sio.Go(h, refresh) })
 		if err != nil {
 			return func() {}
 		}

@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/issues"
 	"se/internal/msg"
@@ -56,6 +57,9 @@ func openCockpit(x sio.IO) func(msg.Message) ([]msg.Message, error) {
 func serveCockpit(x sio.IO) (answered []string, stop func(), err error) {
 	if x.Hub == nil {
 		return nil, func() {}, nil
+	}
+	if hub.Resident(x.Hub) {
+		return []string{data.OpenName}, func() {}, nil
 	}
 	p, err := x.Hub.Port(cockpitInstance)
 	if err != nil {

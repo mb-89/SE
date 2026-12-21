@@ -81,41 +81,24 @@ func TestStaticRequestTimeout(t *testing.T) {
 // S15: a program that a hub-off se starts runs with the hub off too.
 func TestStaticChildEnv(t *testing.T) {
 	env := staticBus(t, NewStatic(clock.Real{}), Options{}).ChildEnv()
-	if env[OffEnv] != "1" || env[WorkspaceEnv] != "ws-one" || env[TokenEnv] != "" || len(env) != 2 {
+	if env[OffEnv] != "1" || env[WorkspaceEnv] != "ws-one" || len(env) != 2 {
 		t.Errorf("the child env of a static bus: %v", env)
 	}
 }
 
-// S16: with the hub off, OpenSE starts no hub.
-func TestOpenSEOff(t *testing.T) {
-	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	top := "/home/p/brake-rig"
-	r := NewStatic(clock.Real{})
-	b, err := OpenSE(f, f.clock, map[string]string{OffEnv: "1"}, top, embedded(t), Options{Static: r})
-	if err != nil {
-		t.Fatalf("OpenSE with the hub off: %v", err)
+// S16: with the hub off, a process opens its own workspace, and a program it starts keeps it.
+func TestOpenOff(t *testing.T) {
+	c, top := clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "/home/p/brake-rig"
+	b, err := OpenOff(NewStatic(clock.Real{}), c, map[string]string{OffEnv: "1"}, top, embedded(t), Options{})
+	if err != nil || b.Workspace() != Workspace(top) {
+		t.Fatalf("OpenOff: %v", err)
 	}
 	defer b.Close()
-	same, err := OpenSE(nil, f.clock, map[string]string{OffEnv: "1"}, "/home/p/brake-rig", embedded(t), Options{Static: r})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer same.Close()
-	if err := portOf(t, b, "work").Write("work/state", one(t, "state/se-status.yaml")); err != nil {
-		t.Fatal(err)
-	}
-	if v, err := portOf(t, same, "agent").Read("work/state"); err != nil || !v.Provided {
-		t.Errorf("a second bus of the process with the hub off: %+v %v", v, err)
-	}
-	if f.Spawns() != 0 || b.Workspace() != Workspace(top) {
-		t.Errorf("hub off: %d spawns, workspace %q", f.Spawns(), b.Workspace())
-	}
-	if env := b.ChildEnv(); env[OffEnv] != "1" {
-		t.Errorf("hub off: child env %v", env)
-	}
-	child, err := OpenSE(nil, f.clock, b.ChildEnv(), "/tmp/worktree", embedded(t), Options{})
+	child, err := OpenOff(NewStatic(clock.Real{}), c, b.ChildEnv(), "/tmp/worktree", embedded(t), Options{})
 	if err != nil || child.Workspace() != Workspace(top) {
 		t.Fatalf("a child with the hub off: %v", err)
 	}
 	child.Close()
+	_, err = OpenOff(NewStatic(clock.Real{}), c, map[string]string{WorkspaceEnv: "a.b"}, top, embedded(t), Options{})
+	refusal(t, err, WorkspaceEnv)
 }

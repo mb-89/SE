@@ -5,6 +5,7 @@
 package localdoor
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -233,75 +234,116 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
+	// Take is the open door of the resident before: its port, its token and its listener. nil: open a new one.
+	Take *Taken
 	// Refuse takes an error the daemon runs on with: a taken port, a broken hook.json. nil drops it.
 	Refuse func(*msg.Refusal)
 }
 
+// Taken is the door that a resident takes over from the one before.
+type Taken struct {
+	Config
+	Listener net.Listener
+}
+
+// Running is the open door.
+type Running struct {
+	cfg Config
+	ln  net.Listener
+	srv *http.Server
+}
+
 // Open starts the door: with SE_HUB_DIR on a random port with a new token, written to hook.json in that folder
-// (H4); else on the port and token of the person's hook.json (H3). No hook.json: no door (SE is not installed
-// for a harness). A taken port or a broken hook.json goes to Refuse, and the daemon runs on with no door (H7).
-// stop closes the door.
-func Open(s Setup) (stop func(), err error) {
-	nothing := func() {}
-	refuse := func(r *msg.Refusal) {
-		if s.Refuse != nil {
-			s.Refuse(r)
-		}
-	}
-	path := ConfigPath(s.Env, s.GOOS, s.Home)
-	var cfg Config
-	isolated := s.Env[HubDirEnv] != ""
-	if isolated {
-		rnd := s.Rand
-		if rnd == nil {
-			rnd = rand.Reader
-		}
-		if cfg.Token, err = NewToken(rnd); err != nil {
-			return nothing, err
-		}
-	} else {
-		b, err := s.Read(path)
-		if err != nil {
-			return nothing, nil
-		}
-		if cfg, err = Decode(b); err != nil {
-			var r *msg.Refusal
-			if errors.As(err, &r) {
-				refuse(r)
-			}
-			return nothing, nil
-		}
-	}
-	ln, err := s.Listen(addr(cfg.Port))
+// (H4); else on the port and token of the person's hook.json (H3). The clients need a door in any case: with no
+// hook.json (SE is not installed for a harness), a broken one or a taken port it opens on a random port. A taken
+// port or a broken hook.json goes to Refuse (H7): the hooks then reach no one.
+func Open(s Setup) (*Running, error) {
+	cfg, ln, err := s.listen()
 	if err != nil {
-		refuse(refusal(IDTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
-			"SE's daemon listens on the port of hook.json; while it does not, every hook passes", Remedy))
-		return nothing, nil
-	}
-	if isolated {
-		cfg.Port = ln.Addr().(*net.TCPAddr).Port
-		if err := s.Write(path, cfg.Bytes()); err != nil {
-			_ = ln.Close()
-			return nothing, err
-		}
+		return nil, err
 	}
 	d := New(cfg)
 	for name, r := range s.Routes {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	return func() { _ = srv.Close() }, nil
+	r := &Running{cfg: cfg, ln: ln, srv: &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}}
+	go func() { _ = r.srv.Serve(ln) }()
+	return r, nil
 }
+
+// listen gives the config of the door and its listener.
+func (s Setup) listen() (cfg Config, ln net.Listener, err error) {
+	if s.Take != nil {
+		return s.Take.Config, s.Take.Listener, nil
+	}
+	path := ConfigPath(s.Env, s.GOOS, s.Home)
+	isolated := s.Env[HubDirEnv] != ""
+	if !isolated {
+		if b, err := s.Read(path); err == nil {
+			var r *msg.Refusal
+			if cfg, err = Decode(b); err == nil {
+				if ln, err = s.Listen(addr(cfg.Port)); err == nil {
+					return cfg, ln, nil
+				}
+				r = refusal(IDTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
+					"SE's resident listens on the port of hook.json; while it does not, every hook passes", Remedy)
+			}
+			if (r != nil || errors.As(err, &r)) && s.Refuse != nil {
+				s.Refuse(r)
+			}
+		}
+	}
+	rnd := s.Rand
+	if rnd == nil {
+		rnd = rand.Reader
+	}
+	if cfg.Token, err = NewToken(rnd); err != nil {
+		return cfg, nil, err
+	}
+	if ln, err = s.Listen(addr(0)); err != nil {
+		return cfg, nil, err
+	}
+	cfg.Port = ln.Addr().(*net.TCPAddr).Port
+	if isolated {
+		if err := s.Write(path, cfg.Bytes()); err != nil {
+			_ = ln.Close()
+			return cfg, nil, err
+		}
+	}
+	return cfg, ln, nil
+}
+
+// At gives the port and the token of the door.
+func (r *Running) At() (int, string) { return r.cfg.Port, r.cfg.Token }
+
+// File gives the listening socket for the next resident.
+func (r *Running) File() (*os.File, error) {
+	l, ok := r.ln.(*net.TCPListener)
+	if !ok {
+		return nil, errors.New("the door has no socket to hand over")
+	}
+	return l.File()
+}
+
+// Pause takes no more posts and waits for the running ones, at most limit. The posts that come wait at the socket for
+// the process that has its copy (File).
+func (r *Running) Pause(limit time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	return r.srv.Shutdown(ctx)
+}
+
+// Close ends the door at once.
+func (r *Running) Close() { _ = r.srv.Close() }
 
 // OpenReal is Open on this machine: the user's config folder, private files, and a TCP listener on the loopback
 // address.
-func OpenReal(env map[string]string, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+func OpenReal(env map[string]string, routes map[string]Route, touch func(), refuse func(*msg.Refusal), take *Taken) (*Running, error) {
 	home, _ := os.UserHomeDir()
 	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: writePrivate,
 		Listen: func(a string) (net.Listener, error) { return net.Listen("tcp", a) }, Routes: routes, Touch: touch,
-		Refuse: refuse})
+		Refuse: refuse, Take: take})
 }
 
 // writePrivate writes b to path in a folder and a file that only the user can read.

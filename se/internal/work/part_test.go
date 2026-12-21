@@ -23,14 +23,7 @@ func (h partHub) Close()                             {}
 
 // WQ5.1 Q4, Q5: the queue part writes work/packages at once in an SE project with a GitHub origin and a token; with
 // no token (or no project) it writes nothing, so Q stays "?".
-//
-// T2 of MOD1.9.2: the same through the module host's subjects.
 func TestQueuePartNeedsProjectAndToken(t *testing.T) {
-	t.Run("in the daemon", func(t *testing.T) { queuePartNeedsProjectAndToken(t, false) })
-	t.Run("in the module host", func(t *testing.T) { queuePartNeedsProjectAndToken(t, true) })
-}
-
-func queuePartNeedsProjectAndToken(t *testing.T, forwarded bool) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC))
 	open := func(t *testing.T) *hub.Bus {
 		b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
@@ -55,16 +48,7 @@ func queuePartNeedsProjectAndToken(t *testing.T, forwarded bool) {
 			}
 			return Source{Project: true, Host: forge, Repo: "acme/app"}
 		})
-		var hb sio.Hub = partHub{b}
-		if forwarded {
-			fw, end, err := hub.Forwarded("/work/proj", partHub{b})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer end()
-			hb = fw
-		}
-		stop := start("/work/proj", hb)
+		stop := start("/work/proj", partHub{b})
 		p, _ := b.Port("work")
 		v, _ := p.Read("work/packages")
 		for guard := time.Now().Add(2 * time.Second); w.want && !v.Provided && time.Now().Before(guard); {

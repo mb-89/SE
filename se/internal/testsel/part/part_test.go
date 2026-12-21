@@ -32,35 +32,15 @@ func minuteOf(t *testing.T, b *hub.Bus) string {
 	return m
 }
 
-// CK3.3 C-1: the clock part writes clock/minute on each workspace bus at once and again when the minute turns. T2 of
-// MOD1.9.2: the same through the module host's subjects.
+// CK3.3 C-1: the clock part writes clock/minute on each workspace bus at once and again when the minute turns.
 func TestClockPartWritesTheMinute(t *testing.T) {
-	t.Run("in the daemon", func(t *testing.T) { clockPartWritesTheMinute(t, false) })
-	t.Run("in the module host", func(t *testing.T) { clockPartWritesTheMinute(t, true) })
-}
-
-// viaHost gives the hub of the bus b as the part sees it: directly, or through the module host's subjects.
-func viaHost(t *testing.T, b *hub.Bus, forwarded bool) sio.Hub {
-	t.Helper()
-	if !forwarded {
-		return busHub{b}
-	}
-	hb, stop, err := hub.Forwarded("/work/proj", busHub{b})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
-	return hb
-}
-
-func clockPartWritesTheMinute(t *testing.T, forwarded bool) {
 	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 30, 0, time.UTC))
 	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	stop := Minutes(c)("/work/proj", viaHost(t, b, forwarded))
+	stop := Minutes(c)("/work/proj", busHub{b})
 	t.Cleanup(stop)
 	if got := minuteOf(t, b); got != "2026-12-17T09:00Z" {
 		t.Fatalf("at the start: clock/minute %q; want 2026-12-17T09:00Z", got)

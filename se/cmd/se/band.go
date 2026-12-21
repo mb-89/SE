@@ -4,9 +4,9 @@ import (
 	"time"
 
 	"se/internal/agent/statusbar"
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/settings"
 )
 
@@ -16,9 +16,9 @@ const Beat = 5 * time.Second
 
 // band is the part of the daemon that keeps the status band's feed fresh in each workspace the daemon opens
 // (AB5.4): at once, then every Beat. Each write carries the daemon's time, so the band sees when the daemon stops.
-// The program hands it to hub.Serve; the hub names neither the part nor the band (DEC-U88).
-func band(env map[string]string) hub.Part {
-	return func(h hub.Host) (func(), error) {
+// The hub names neither the part nor the band (DEC-U88).
+func band(env map[string]string) module.Part {
+	return func(h module.Host) (func(), error) {
 		notes := bandNotes(env, clock.Real{})
 		h.Each(beater(clock.Real{}, notes, func(top string) (statusbar.Files, bool) {
 			fs := disk(env, top)
@@ -46,7 +46,7 @@ func beater(c sio.Clock, notes func(top string) func() statusbar.Notes, files fu
 				return false
 			}
 		}
-		go func() {
+		sio.Go(h, func() {
 			for !stopped() {
 				next := c.After(Beat) // asked before the write: the next beat is due 5 s after this one
 				if fs, ok := files(top); ok {
@@ -58,7 +58,7 @@ func beater(c sio.Clock, notes func(top string) func() statusbar.Notes, files fu
 				case <-next:
 				}
 			}
-		}()
+		})
 		return func() { close(done) }
 	}
 }

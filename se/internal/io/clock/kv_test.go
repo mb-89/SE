@@ -14,8 +14,8 @@ import (
 // and its connection are gone, and another process reads it.
 func TestMinuteOutlivesItsWriter(t *testing.T) {
 	c := NewFake(time.Date(2026, 12, 14, 9, 12, 41, 0, time.UTC))
-	m := hub.NewFake(c)
-	writer, err := hub.Open(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
+	m := hub.NewStatic(Real{})
+	writer, err := hub.OpenStatic(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestMinuteOutlivesItsWriter(t *testing.T) {
 	}
 	w.Stop()
 	writer.Close()
-	reader, err := hub.Open(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
+	reader, err := hub.OpenStatic(m, c, "ws-clock", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
