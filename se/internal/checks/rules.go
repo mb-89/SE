@@ -2,7 +2,6 @@ package checks
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -30,21 +29,21 @@ const (
 	modulesFormat = "modules/1"
 )
 
-// Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file: no modules.
+// Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file, or one that does
+// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none.
 func Modules(f sio.Files) ([]Module, error) {
+	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
 	b, err := f.Read(modulesPath)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
 	if err != nil {
-		return nil, err
+		not.Err = err
+		return nil, not
 	}
 	var file struct {
 		Format string   `yaml:"format"`
 		Module []Module `yaml:"module"`
 	}
-	if err := api.YAML(modulesPath, modulesFormat, b, &file); err != nil {
-		return nil, err
+	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
+		return nil, not
 	}
 	return file.Module, nil
 }
@@ -113,7 +112,7 @@ func ids(s string) []string {
 
 // untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // code file in a module's folder traces to its module: a module of modules.yaml, or an element with a manifest.
-func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
+func untraced(_ sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	name, to := p, []string(nil)
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
@@ -124,8 +123,7 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	} else {
 		lines := comments(b, "traces")
 		if len(lines) == 0 {
-			ms, _ := Modules(x.Files)
-			if _, in := ModuleOf(append(ms, t.elements()...), p); in {
+			if _, in := ModuleOf(append(t.modules(""), t.elements()...), p); in {
 				return nil
 			}
 			return []Finding{{Cause: p + " has no traces line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line traces: <id>"}}
@@ -197,8 +195,8 @@ func templateGap(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
 }
 
 // blockUse is mod-001 (C17, F38): an entry of another module's block list in a code file.
-func blockUse(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
-	ms, _ := Modules(x.Files)
+func blockUse(_ sio.IO, t *treeIndex, p string, b []byte) []Finding {
+	ms := t.modules("mod-001")
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
 	for _, m := range ms {
@@ -214,14 +212,15 @@ func blockUse(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
 
 // staleSuite is tst-003 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
-func staleSuite(x sio.IO, _ *treeIndex, p string, _ []byte) []Finding {
-	ms, _ := Modules(x.Files)
-	m, ok := ModuleOf(ms, p)
+func staleSuite(x sio.IO, t *treeIndex, p string, _ []byte) []Finding {
+	m, ok := ModuleOf(t.modules("tst-003"), p)
 	if !ok || !m.IO {
 		return nil
 	}
 	args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-	if stale, err := api.Call(x, "E7.io_stale", args); err != nil || stale != true {
+	stale, err := api.Call(x, "E7.io_stale", args)
+	t.miss("tst-003", err)
+	if stale != true {
 		return nil
 	}
 	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",

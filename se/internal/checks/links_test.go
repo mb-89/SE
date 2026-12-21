@@ -20,12 +20,12 @@ func TestBrokenLinks(t *testing.T) {
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nSee [the plan](plan.md), [B](b.md#top), [web](https://example.com),\n"+
 		"[top](#a), [up](../README.md) and ![pic](img/x.png \"title\").\n"))
 	x := sio.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := Paths(x, "", []string{"docs/a.md"})
+	res, err := Paths(x, "", []string{"docs/a.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got []Finding
-	for _, f := range found {
+	for _, f := range res.Found {
 		if f.Rule == "doc-001" {
 			got = append(got, f)
 		}

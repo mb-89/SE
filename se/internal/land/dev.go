@@ -155,9 +155,12 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)
 	var nw state.Newer
+	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal()), ""
+	case errors.As(err, &not):
+		return cli.Refuse(not.Error(), not.Remedy+", then se push dev"), ""
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push dev again"), ""
 	case len(r.Blocking) > 0:
@@ -190,7 +193,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	for _, n := range run.Notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return a, id
+	return r.Tell(a), id
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of

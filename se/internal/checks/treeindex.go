@@ -1,7 +1,10 @@
 package checks
 
 import (
+	"cmp"
+	"errors"
 	"path"
+	"slices"
 	"strings"
 
 	sio "se/internal/io"
@@ -32,6 +35,51 @@ type treeIndex struct {
 	changed  map[string]bool
 	idRead   bool
 	headRead bool
+	// mods0 are the modules of modules.yaml and modsErr why there are none, read once per run
+	mods0    []Module
+	modsErr  error
+	modsRead bool
+	missed   []Missed // the rules that could not do their work
+	broken   error    // an input that is there and cannot be read: the run gives no answer
+}
+
+// Missed is an input that is missing, and the rules that did not check because of it.
+type Missed struct {
+	sio.NotChecked
+	Rules []string
+}
+
+// miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
+// stops the run. A nil error is no miss.
+func (t *treeIndex) miss(rule string, err error) {
+	var n sio.NotChecked
+	switch {
+	case err == nil:
+		return
+	case !errors.As(err, &n) || !n.Missing():
+		t.broken = cmp.Or(t.broken, err)
+		return
+	}
+	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
+	if i < 0 {
+		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
+	}
+	if !slices.Contains(t.missed[i].Rules, rule) {
+		t.missed[i].Rules = append(t.missed[i].Rules, rule)
+	}
+}
+
+// modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
+// read stops it.
+func (t *treeIndex) modules(rule string) []Module {
+	if !t.modsRead {
+		t.modsRead = true
+		t.mods0, t.modsErr = Modules(t.x.Files)
+	}
+	if rule != "" || !errors.Is(t.modsErr, sio.ErrNotFound) {
+		t.miss(rule, t.modsErr)
+	}
+	return slices.Clone(t.mods0)
 }
 
 // keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
@@ -57,7 +105,8 @@ func (t *treeIndex) build() {
 	}
 	t.built = true
 	t.bytes, t.ids, t.served = map[string][]byte{}, map[string]bool{}, map[string]bool{}
-	tree, _ := Tree(headOnce{t.x.VCS, t})
+	tree, err := Tree(headOnce{t.x.VCS, t})
+	t.miss("", err)
 	for _, p := range tree {
 		if planted(p) {
 			continue
@@ -85,8 +134,7 @@ func (t *treeIndex) build() {
 			}
 		}
 	}
-	ms, _ := Modules(t.x.Files)
-	for _, m := range ms {
+	for _, m := range t.modules("") {
 		t.ids[m.Name] = true
 	}
 }
@@ -155,14 +203,15 @@ func (t *treeIndex) keep(p string, ids []string, found []Finding) error {
 	return nil
 }
 
-// flush writes the run's findings, in the order the run kept them, with one write per set.
-func (t *treeIndex) flush() error {
-	if len(t.kept) == 0 {
+// flush writes the run's findings, in the order the run kept them, with one write per set. A run of the whole tree
+// writes an empty set too: only then is "no findings" known.
+func (t *treeIndex) flush(whole bool) error {
+	if len(t.kept) == 0 && !whole {
 		return nil
 	}
 	ks := t.kept
 	t.kept = nil
-	return keepAll(t.x, ks)
+	return keepAll(t.x, ks, whole)
 }
 
 // headOnce is the version control port that reads the committed tree once per run (CK1.6): the index and

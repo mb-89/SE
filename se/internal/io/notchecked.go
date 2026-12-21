@@ -17,6 +17,14 @@ func (n NotChecked) Error() string {
 	return "not checked: " + n.Input + " cannot be read (" + n.Err.Error() + ")"
 }
 
+// Unwrap gives the reason; a missing input is ErrNotFound for errors.Is, whether a file or a value.
+func (n NotChecked) Unwrap() error {
+	if n.Err == nil {
+		return ErrNotFound
+	}
+	return n.Err
+}
+
 // Missing says whether the input is not there; false: it is there, and it cannot be read.
 func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, ErrNotFound) }
 

@@ -35,7 +35,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true, run); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
-	if err := run.flush(); err != nil {
+	if err := run.flush(false); err != nil {
 		t.Fatal(err)
 	}
 	if open := openOf(x); len(open) != 1 || open[0].Path != "other/contracts.json" {

@@ -105,6 +105,12 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
+	if _, err := Whole(x, "", nil); err != nil { // a tree with no finding: only now 0 is known
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 0 {
+		t.Fatalf("after a check of the whole tree: %+v %v; want a known empty set", o, err)
+	}
 }
 
 // F-T4: Blocking reads the value: a critical finding on another file blocks a push.
@@ -112,6 +118,12 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("---\nformat: x/1\n---\n# A\n"))
 	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+		t.Fatalf("with only a fault of SE known: %v; want a refusal, for no check of the tree ran", err)
+	}
+	if _, err := Whole(x, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	r, err := Blocking(x, []string{"docs/a.md"})
