@@ -1007,6 +1007,12 @@ def green_item(design_trivial: str = "true", implementation_trivial: str = "true
 
 
 GREEN = green_item()
+
+
+def page(body: str) -> str:
+    """The item as a page package: its Design has the mockup row D6."""
+    return body.replace("kind: port", "kind: page").replace(
+        "| D7 | Does the module", "| D6 | Is there a mockup? | yes | | [mockup](mockup.html) |\n| D7 | Does the module", 1)
 GREEN_DESIGN = GREEN.split("## Implementation\n")[0]
 GREEN_PLAN = GREEN.split("## Design\n")[0]
 
@@ -1086,6 +1092,7 @@ class Trivial(WorkItems):
             ("1 line of the phase not green", {"left": yellow}),
             ("the agent set `implementation_trivial` to false", {"left": lowered}),
             ("files outside `where` changed: `tools/other.py`", {"files": {"tools/other.py": "x\n"}}),
+            ("a page is the person's to see", {"body": page(GREEN_DESIGN), "left": page(GREEN)}),
         ]
         for reason, how in cases:
             with self.subTest(reason):

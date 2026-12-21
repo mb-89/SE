@@ -328,6 +328,8 @@ def trivial_gate(kind: Kind, old_body: str, package: str, changed: list[str] | N
     if front_value(old_body, flag) != "true":
         return False, []
     why = [] if front_value(package, flag) == "true" else [f"the agent set `{flag}` to false"]
+    if front_value(old_body, "kind") == "page":
+        why.append("a page is the person's to see (F56.g: a mark on a page package is refused)")
     why += [f"the run raised `{f}`; only the person raises it" for f in TRIVIAL_FLAGS.values()
             if front_value(package, f) == "true" and front_value(old_body, f) != "true"]
     part = blessed_part(package, TABS[kind.name])
