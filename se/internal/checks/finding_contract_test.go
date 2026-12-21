@@ -3,6 +3,7 @@ package checks
 import (
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -10,13 +11,22 @@ import (
 
 // The contract tests of findings/checks for its writer, the instance checks (verification.md, CK1.1).
 
+// publish writes fs as findings/checks, as change does.
+func publish(p sio.HubPort, fs []msg.Finding) error {
+	ms, err := messages(FindingsName, fs)
+	if err != nil {
+		return err
+	}
+	return p.Write(FindingsName, ms...)
+}
+
 // C1: writes example "a link that names no item": the value holds a message that meets then and the invariant.
 func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	h := fakehub.New(t, "checks")
 	f := New("links.missing", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
-	if err := Publish(h.Port(), FindingsName, []msg.Finding{f}); err != nil {
-		t.Fatalf("Publish: %v", err)
+	if err := publish(h.Port(), []msg.Finding{f}); err != nil {
+		t.Fatalf("write: %v", err)
 	}
 	v := h.Read(FindingsName)
 	if !v.Provided || len(v.Messages) != 1 {
@@ -39,8 +49,8 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 		all = append(all, fs...)
 	}
 	h := fakehub.New(t, "checks")
-	if err := Publish(h.Port(), FindingsName, all); err != nil {
-		t.Fatalf("Publish: %v", err)
+	if err := publish(h.Port(), all); err != nil {
+		t.Fatalf("write: %v", err)
 	}
 	v := h.Read(FindingsName)
 	if len(v.Messages) != len(all) {

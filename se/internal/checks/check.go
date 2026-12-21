@@ -53,11 +53,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if exists(x.Files, p) {
 			continue
 		}
-		gone, err := gone(x, nil)
+		o, err := openAt(x, "", p)
 		if err != nil {
 			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
 		}
-		if !slices.Contains(gone, p) {
+		if len(o.Findings) == 0 {
 			return cli.Refuse("no file "+p, nearest(x, p, usage))
 		}
 	}

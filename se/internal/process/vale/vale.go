@@ -47,7 +47,7 @@ const by = process.ModuleName
 
 // Port is what the check needs of the hub: it reads settings/effective and calls programs/run.
 type Port interface {
-	Read(name string) (sio.Value, error)
+	Read(name string, groups ...string) (sio.Value, error)
 	Call(name string, ask msg.Message) ([]msg.Message, error)
 }
 

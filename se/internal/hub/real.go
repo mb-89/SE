@@ -309,6 +309,29 @@ func (b jsBucket) Keys() ([]string, error) {
 	return keys, err
 }
 
+// Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
+func (b jsBucket) Under(key string) (map[string][]byte, error) {
+	c, cancel := ctx()
+	defer cancel()
+	w, err := b.kv.Watch(c, key+".*", jetstream.IgnoreDeletes())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = w.Stop() }()
+	out := map[string][]byte{}
+	for {
+		select {
+		case e := <-w.Updates():
+			if e == nil { // each entry of the start was given
+				return out, nil
+			}
+			out[e.Key()] = e.Value()
+		case <-c.Done():
+			return nil, c.Err()
+		}
+	}
+}
+
 // Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
 // the key's last value and its updates, and delivers each put of a higher revision. So a write right after Watch
 // returns is never lost, and the value from before the watch is not delivered. Puts reach fn in order, from one
