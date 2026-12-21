@@ -562,31 +562,28 @@ details.item > summary > .msg:empty { display: none; }
 .ticket dl.meta-list dt { color: var(--muted); }
 .ticket dl.meta-list dd { margin: 0; }
 details.item .title, details.item .tag { overflow-wrap: anywhere; }
-/* Swipe (CP1.13): one card at a time, made for the phone. */
-#view-swipe { max-width: 560px; margin: 0 auto; overscroll-behavior: contain; }
-.sw-top { margin: 0 0 8px; color: var(--muted); }
+/* Swipe (CP1.13): a mode of Queues, one card at a time, made for the phone. The page scrolls as any page; the
+   answer buttons float under the header. */
+.q-mode { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 8px; }
+.q-mode button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.sw-bar { position: sticky; top: var(--head-h, 0px); z-index: 1; background: var(--bg); padding: 6px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.sw-top { margin: 0 0 6px; color: var(--muted); }
 .sw-top b { color: var(--fg); }
-.sw-card { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); touch-action: pan-y; user-select: none; transition: transform .2s; }
+#sw-acts { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+.sw-card { position: relative; transition: transform .2s; }
 .sw-card.drag { transition: none; }
 .sw-card[hidden] { display: none; }
-.sw-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
-.sw-head h2 { font-size: 18px; line-height: 1.25; margin: 4px 0 0; overflow-wrap: anywhere; }
+.sw-head h2 { font-size: 18px; line-height: 1.25; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .sw-head .meta { margin: 0; }
-.sw-body { padding: 8px 14px 12px; overflow-y: auto; max-height: max(200px, calc(100dvh - 480px)); overscroll-behavior: contain; user-select: text; }
 .sw-body .ln.wait > summary { outline: 2px solid var(--bad); outline-offset: 1px; border-radius: 6px; }
-.stamp { position: absolute; top: 14px; padding: 2px 10px; border: 3px solid; border-radius: 8px; font-weight: 700; font-size: 18px; background: var(--bg); opacity: 0; pointer-events: none; }
-.stamp[data-stamp="bless"] { left: 14px; color: var(--ok); transform: rotate(-10deg); }
-.stamp[data-stamp="send-back"] { right: 14px; color: var(--bad); transform: rotate(10deg); }
-.stamp[data-stamp="park"] { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); color: var(--wait); }
+body[data-swipe="1"] { touch-action: pan-y; }
+.stamp { position: absolute; top: 4px; padding: 2px 10px; border: 3px solid; border-radius: 8px; font-weight: 700; font-size: 18px; background: var(--bg); opacity: 0; pointer-events: none; }
+.stamp[data-stamp="bless"] { left: 4px; color: var(--ok); transform: rotate(-10deg); }
+.stamp[data-stamp="send-back"] { right: 4px; color: var(--bad); transform: rotate(10deg); }
+.stamp[data-stamp="park"] { left: 50%; transform: translateX(-50%); color: var(--wait); }
 #sw-reason { margin-top: 8px; }
 #sw-reason label { display: block; color: var(--muted); font-size: 14px; }
 #sw-reason textarea { font-size: 16px; min-height: 56px; }
-.sw-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.sw-acts button { min-height: 48px; font-size: 16px; font-weight: 600; border-radius: 10px; }
-.sw-acts [data-act="send-back"] { color: var(--bad); }
-.sw-acts [data-act="park"] { color: var(--wait); }
-.sw-acts [data-act="bless"] { color: var(--ok); }
-.sw-acts button[aria-disabled="true"] { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .sw-card { transition: none; } }
 @media (max-width: 600px) {
   header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
@@ -626,16 +623,39 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
 <nav id="tabs" role="tablist" aria-label="Views">
   <button type="button" role="tab" data-tab="queues" aria-selected="true">Queues</button>
   <button type="button" role="tab" data-tab="plan" aria-selected="false">Plan</button>
-  <button type="button" role="tab" data-tab="swipe" aria-selected="false">Swipe</button>
 </nav>
 <main>
   <div id="banner" role="status"></div>
   <div id="repo-errors"></div>
   <div id="view-queues">
-    <div id="queues"></div>
-    <details id="blocked-list" class="side-list"><summary>Blocked <span class="count">0</span></summary><ul id="blocked"></ul></details>
-    <details id="problems-list" class="side-list"><summary>Problems <span class="count">0</span></summary><ul id="problems"></ul></details>
-    <div id="footer" data-blocked="0"><span id="footer-text"></span></div>
+    <div id="q-mode" class="q-mode buttons" role="group" aria-label="How Waiting for you shows">
+      <button type="button" data-mode="list" aria-pressed="true">List</button><button type="button" data-mode="swipe" aria-pressed="false">Swipe</button>
+    </div>
+    <div id="q-list">
+      <div id="queues"></div>
+      <details id="blocked-list" class="side-list"><summary>Blocked <span class="count">0</span></summary><ul id="blocked"></ul></details>
+      <details id="problems-list" class="side-list"><summary>Problems <span class="count">0</span></summary><ul id="problems"></ul></details>
+      <div id="footer" data-blocked="0"><span id="footer-text"></span></div>
+    </div>
+    <div id="swipe" hidden>
+      <div id="sw-bar" class="sw-bar">
+        <p class="sw-top"><b id="sw-part"></b> <span id="sw-prog"></span></p>
+        <div id="sw-acts" class="buttons row-acts" role="group" aria-label="Answer the card">
+          <button type="button" data-act="send-back" title="Swipe left">Send back</button><button type="button" data-act="park" title="Swipe up at the end of the page">Park</button><button type="button" data-act="bless" title="Swipe right">Bless</button>
+        </div>
+        <p id="sw-msg" class="msg" role="status"></p>
+        <div id="sw-reason" hidden>
+          <label for="sw-text">Reason for the send back</label>
+          <textarea id="sw-text" class="answer-text" rows="2" placeholder="Type the reason, then swipe left again"></textarea>
+        </div>
+      </div>
+      <div id="sw-card" class="sw-card" data-card="">
+        <div class="sw-head"><p class="meta" id="sw-meta"></p><h2 id="sw-title"></h2></div>
+        <div class="sw-body" id="sw-body"></div>
+        <span class="stamp" data-stamp="bless">Bless</span><span class="stamp" data-stamp="send-back">Send back</span><span class="stamp" data-stamp="park">Park</span>
+      </div>
+      <p id="sw-empty" class="meta" hidden>Nothing waits for you.</p>
+    </div>
   </div>
   <div id="plan" hidden>
     <div id="plan-filters" role="group" aria-label="Show states">
@@ -647,23 +667,6 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
       <label><input type="checkbox" value="problem" checked> problem</label>
     </div>
     <div class="plan-list" id="plan-list"></div>
-  </div>
-  <div id="view-swipe" hidden>
-    <p class="sw-top"><b id="sw-part"></b> <span id="sw-prog"></span></p>
-    <div id="sw-card" class="sw-card" data-card="">
-      <div class="sw-head"><p class="meta" id="sw-meta"></p><h2 id="sw-title"></h2></div>
-      <div class="sw-body" id="sw-body"></div>
-      <span class="stamp" data-stamp="bless">Bless</span><span class="stamp" data-stamp="send-back">Send back</span><span class="stamp" data-stamp="park">Park</span>
-    </div>
-    <p id="sw-empty" class="meta" hidden>Nothing waits for you.</p>
-    <p id="sw-msg" class="msg" role="status"></p>
-    <div id="sw-reason" hidden>
-      <label for="sw-text">Reason for the send back</label>
-      <textarea id="sw-text" class="answer-text" rows="2" placeholder="Type the reason, then swipe left again"></textarea>
-    </div>
-    <div id="sw-acts" class="sw-acts" role="group" aria-label="Answer the card">
-      <button type="button" data-act="send-back">← Send back</button><button type="button" data-act="park">↑ Park</button><button type="button" data-act="bless">Bless →</button>
-    </div>
   </div>
 </main>
 
@@ -837,15 +840,17 @@ details.item .title, details.item .tag { overflow-wrap: anywhere; }
     <p>Each answer is one comment on the issue, then one label change. If the issue changed after you opened it,
        nothing is written and the new version shows; read it and answer again. Done work (a blessed design output, or closed
        after the merge) is not shown and not read, also not in the Plan. Each answered item shows who answered, and through which app, if any.</p>
-    <p><b>Swipe</b> (the tab at the top) is made for the phone. It shows one waiting card at a time: the MVPs order
-       over every card that is not parked, then the parked ones. The card opens on its Bottom line; answer its lines
-       there. Then swipe: <b>right</b> blesses, <b>left</b> sends back, <b>up</b> parks. Each swipe does what its button
-       does and writes the same answer. A swipe right waits while a line waits, and names it. A swipe left with no
-       reason opens the reason field. Park is up, because a pull down reloads the page on a phone; up counts only when
-       the card's text is scrolled to its end, so you read the card first. Up on a parked card moves it to the end. The
-       three buttons under the card and the arrow keys Left, Up and Right do the same. Swipe reads the comments only of
-       the card on screen and the next one, and no dependency links, so the phone spends little of the rate limit.
-       The page keeps the view you chose; on a narrow screen, it opens in Swipe the first time.</p>
+    <p><b>Swipe</b> is a mode of Queues, made for the phone: click <b>Swipe</b> at the top of Queues, and
+       <b>List</b> to go back. It shows one waiting card at a time: the MVPs order over every card that is not
+       parked, then the parked ones. The card opens on its Bottom line; answer its lines there. The page scrolls as
+       any page, and the buttons Send back, Park and Bless float at the top. Swipe anywhere on the screen: <b>right</b>
+       blesses, <b>left</b> sends back, <b>up</b> at the end of the page parks. Each swipe does what its button does
+       and writes the same answer. A swipe right waits while a line waits, and names it. A swipe left with no reason
+       opens the reason field. Park is up, because a pull down reloads the page on a phone; up counts only when you
+       have scrolled to the end, so you read the card first. Park on a parked card moves it to the end. The arrow keys
+       Left and Right do the same as the swipes. Swipe reads the comments only of the card on screen and the next
+       one, and no dependency links, so the phone spends little of the rate limit. The page keeps the mode you chose;
+       on a narrow screen, it opens in Swipe the first time.</p>
   </section>
 
   <section data-chapter-body="problems" hidden>
@@ -1386,9 +1391,9 @@ var SEChecks = (function () {
 'use strict';
 (function () {
   // ---------- Settings and storage ----------
-  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps', view: 'se-cockpit.view' };
+  const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps', swipe: 'se-cockpit.swipe' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.20';
+  const PAGE_VERSION = '1.21';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -2822,7 +2827,7 @@ var SEChecks = (function () {
       const r = rank(i);
       // Swipe (CP1.13) reads comments only for the card on screen and the next one, and no dependency links:
       // a phone spends little of the rate limit. Queues reads the rest when it opens.
-      const sw = view === 'swipe';
+      const sw = swipeOn();
       if (needsComments(i) && (!sw || swKeys.includes(i._key))) tasks.push({ r, key: i._key, what: 'comments', run: () => commentTask(i, force) });
       if (!sw && needsDeps(i)) tasks.push({ r, key: i._key, what: 'links', run: () => depTask(i) });
     }
@@ -3156,10 +3161,14 @@ var SEChecks = (function () {
     }
   }
 
-  // ---------- Swipe (CP1.13): one waiting card at a time, made for the phone ----------
+  // ---------- Swipe (CP1.13): a mode of Queues, one waiting card at a time, made for the phone ----------
   // Right blesses, left sends back, up parks: each through the function its button calls, so the record is the same.
-  // Park is up: a pull down reloads the page on a phone, and up counts only at the end of the card's text.
+  // A swipe works anywhere on the screen; up and down scroll the page as on any page. Park is up, and only at the end
+  // of the page: a pull down reloads the page on a phone, and the person reads the card to its end first.
   let view = 'queues';
+  let swMode = false;              // Queues shows one card at a time (the person's choice, kept in se-cockpit.swipe)
+  const swipeOn = () => view === 'queues' && swMode;
+  let swShown = null;              // the card the page last scrolled to the top for
   let swDeck = [];                 // the waiting items in swipe order (render)
   let swKeys = [];                 // the keys of the card on screen and the next one: the only comments Swipe reads
   let swTop = null;                // the key on screen: it stays while the person reads, until it is answered
@@ -3172,7 +3181,7 @@ var SEChecks = (function () {
     return keys.filter((k) => !swSkip.includes(k)).concat(swSkip.filter((k) => keys.includes(k)));
   }
   function drawSwipe() {
-    if (view !== 'swipe') return;
+    if (!swipeOn()) return;
     const order = swOrder();
     // While the first read fills the queue, the top follows the order; then it stays while the person reads.
     if (!order.includes(swTop) || (!document.body.dataset.ready && swTop !== order[0])) { swTop = order[0] || null; swEl.reason.hidden = true; swEl.text.value = ''; swEl.msg.textContent = ''; }
@@ -3180,7 +3189,7 @@ var SEChecks = (function () {
     const next = order.filter((k) => k !== swTop)[0];
     const keys = [swTop, next].filter(Boolean);
     swKeys = keys;
-    $('#view-swipe').dataset.deck = order.map((k) => k.split('#')[1]).join(',');
+    $('#swipe').dataset.deck = order.map((k) => k.split('#')[1]).join(',');
     const i = swTop && issues.get(swTop);
     const parked = !!i && labelsOf(i).includes(PARKED);
     const unparked = order.filter((k) => !labelsOf(issues.get(k)).includes(PARKED)).length;
@@ -3188,7 +3197,7 @@ var SEChecks = (function () {
     $('#sw-prog').textContent = !i ? '' : (at + 1) + ' of ' + order.length + (parked && unparked === 0 ? ' · the unparked cards are done; now the parked ones' : '');
     swEl.card.hidden = !i;
     $('#sw-empty').hidden = !!i;
-    swEl.acts.hidden = !i;
+    $('#sw-bar').hidden = !i;
     if (!i) { swEl.card.dataset.card = ''; swDrawn = ''; return; }
     swEl.card.dataset.card = String(i.number);
     swEl.card.dataset.key = swTop;
@@ -3203,7 +3212,8 @@ var SEChecks = (function () {
       $('#sw-meta').textContent = i._repo + ' #' + i.number + ' · ' + (wi ? (tab === 'output' ? 'Implementation: bless the result' : 'Design: bless the plan') : (tab === 'output' ? 'Design output: bless the result' : 'Design input: bless the plan')) + (parked ? ' · parked' : '');
       $('#sw-title').textContent = i.title;
       swEl.body.textContent = '';
-      swEl.body.scrollTop = 0;
+      // A new card starts at the top of the page.
+      if (swShown !== swTop) { swShown = swTop; window.scrollTo(0, 0); }
       if (!o || !d) swEl.body.append(el('p', { class: 'meta', text: 'Loading…' }));
       else {
         swEl.body.append(wi ? buildWorkItem(swTop, d, o.issue, cc && cc.comments) : buildTicket(o.issue.body_html, tab, cc && cc.comments));
@@ -3276,30 +3286,34 @@ var SEChecks = (function () {
     const ln = e.target.closest('.ln');
     if (ln && e.target.closest('button[data-act]')) { ln.classList.remove('wait'); setTimeout(swActs, 0); }
   });
-  // The drag. Mouse and pen: Pointer Events. Touch: Touch Events, so an upward move at the end of the text is ours and
-  // not the browser's scroll.
+  // The drag. Touch: Touch Events anywhere on the screen, so a sideways move, or an upward move at the end of the
+  // page, is ours and every other move scrolls the page. Mouse and pen: Pointer Events on the card.
   let swStart = null;
   function swFollow(dx, dy) {
     const up = Math.abs(dy) > Math.abs(dx) && dy < 0;
     swEl.card.style.transform = up ? 'translateY(' + dy + 'px)' : 'translateX(' + dx + 'px) rotate(' + (dx / 20) + 'deg)';
-    const w = swEl.card.clientWidth / 3, h = swEl.card.clientHeight / 4;
+    const w = window.innerWidth / 3, h = window.innerHeight / 4;
     for (const s of swEl.card.querySelectorAll('.stamp')) {
       const a = s.dataset.stamp;
       s.style.opacity = String(a === 'bless' && !up ? Math.max(0, dx / w) : a === 'send-back' && !up ? Math.max(0, -dx / w) : a === 'park' && up ? -dy / h : 0);
     }
   }
-  const swAtEnd = () => swEl.body.scrollTop + swEl.body.clientHeight >= swEl.body.scrollHeight - 2;
-  const swFree = (t) => !t.closest('button, a, textarea, input, select, summary, label');
+  const swAtEnd = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+  // A move that starts on a control, the header or a dialog is not a swipe.
+  const swFree = (t) => !!t.closest && !t.closest('button, a, textarea, input, select, summary, label, header, #tabs, dialog');
+  // A finger may start on a line or a button too: a moved touch is no tap. Text fields keep their own moves.
+  const swFreeTouch = (t) => !!t.closest && !t.closest('textarea, input, select, header, #tabs, dialog');
   function swEnd(x, y) {
     if (!swStart) return;
     const s = swStart;
     swStart = null;
     swEl.card.classList.remove('drag');
-    const a = SEChecks.swipeOf(x - s.x, y - s.y, Date.now() - s.t, swEl.card.clientWidth, swEl.card.clientHeight, s.end || swAtEnd());
+    const a = SEChecks.swipeOf(x - s.x, y - s.y, Date.now() - s.t, window.innerWidth, window.innerHeight, s.end || swAtEnd());
     if (a) swAct(a); else swBack();
   }
   swEl.card.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch' || e.button !== 0 || !swFree(e.target)) return;
+    if (!swipeOn() || e.pointerType === 'touch' || e.button !== 0 || !swFree(e.target)) return;
+    e.preventDefault();
     swStart = { x: e.clientX, y: e.clientY, t: Date.now(), end: swAtEnd() };
     swEl.card.classList.add('drag');
     swEl.card.setPointerCapture(e.pointerId);
@@ -3307,17 +3321,17 @@ var SEChecks = (function () {
   swEl.card.addEventListener('pointermove', (e) => { if (swStart && e.pointerType !== 'touch') swFollow(e.clientX - swStart.x, e.clientY - swStart.y); });
   swEl.card.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') swEnd(e.clientX, e.clientY); });
   swEl.card.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') { swStart = null; swEl.card.classList.remove('drag'); swBack(); } });
-  swEl.card.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1 || !swFree(e.target)) { swStart = null; return; }
+  document.addEventListener('touchstart', (e) => {
+    if (!swipeOn() || e.touches.length !== 1 || !swFreeTouch(e.target)) { swStart = null; return; }
     const t = e.touches[0];
     swStart = { x: t.clientX, y: t.clientY, t: Date.now(), end: swAtEnd(), lx: t.clientX, ly: t.clientY, mine: false };
   }, { passive: true });
-  swEl.card.addEventListener('touchmove', (e) => {
+  document.addEventListener('touchmove', (e) => {
     if (!swStart) return;
     const t = e.touches[0];
     const dx = t.clientX - swStart.x, dy = t.clientY - swStart.y;
     swStart.lx = t.clientX; swStart.ly = t.clientY;
-    // Sideways, or up at the end of the text: the move is the swipe's. Anything else scrolls the text.
+    // Sideways, or up at the end of the page: the move is the swipe's. Anything else scrolls the page.
     if (!swStart.mine && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) swStart.mine = Math.abs(dx) > Math.abs(dy) || (dy < 0 && (swStart.end || swAtEnd()));
     if (!swStart.mine) return;
     swStart.end = swStart.end || swAtEnd();
@@ -3325,26 +3339,44 @@ var SEChecks = (function () {
     swEl.card.classList.add('drag');
     swFollow(dx, dy);
   }, { passive: false });
-  swEl.card.addEventListener('touchend', () => { if (swStart && swStart.mine) swEnd(swStart.lx, swStart.ly); else { swStart = null; swBack(); } });
-  swEl.card.addEventListener('touchcancel', () => { swStart = null; swEl.card.classList.remove('drag'); swBack(); });
+  document.addEventListener('touchend', () => { if (swStart && swStart.mine) swEnd(swStart.lx, swStart.ly); else { swStart = null; swBack(); } });
+  document.addEventListener('touchcancel', () => { swStart = null; swEl.card.classList.remove('drag'); swBack(); });
   document.addEventListener('keydown', (e) => {
-    if (view !== 'swipe' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (!swipeOn() || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     if (e.target.closest && e.target.closest('textarea, input, select')) return;
-    const a = { ArrowRight: 'bless', ArrowLeft: 'send-back', ArrowUp: 'park' }[e.key];
+    // Up and down stay the page's scroll keys; Park is its button.
+    const a = { ArrowRight: 'bless', ArrowLeft: 'send-back' }[e.key];
     if (a) { e.preventDefault(); swAct(a); }
   });
-  // The views. The page keeps the last one; with none kept, a phone opens in Swipe.
-  function showView(name, keep) {
+  // The views, Queues and Plan; Swipe is a mode of Queues. The page keeps the mode; with none kept, a phone opens in it.
+  function showView(name) {
     view = name;
     for (const x of $('#tabs').children) x.setAttribute('aria-selected', String(x.dataset.tab === name));
     $('#view-queues').hidden = name !== 'queues';
     $('#plan').hidden = name !== 'plan';
-    $('#view-swipe').hidden = name !== 'swipe';
-    document.body.dataset.view = name;
-    if (keep) store(KEY.view, name);
-    if (name === 'swipe') { swDrawn = ''; swReadFor = ''; drawSwipe(); }
+    swShow();
   }
-  showView(['queues', 'plan', 'swipe'].includes(load(KEY.view)) ? load(KEY.view) : matchMedia('(max-width: 600px)').matches ? 'swipe' : 'queues', false);
+  function setMode(on, keep) {
+    const was = swMode;
+    swMode = on;
+    if (keep) store(KEY.swipe, on ? '1' : '0');
+    for (const b of $('#q-mode').children) b.setAttribute('aria-pressed', String((b.dataset.mode === 'swipe') === on));
+    swShow();
+    // Swipe read the comments of two cards only: the list reads the rest now, with ETags.
+    if (was && !on && document.body.dataset.ready) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
+  }
+  function swShow() {
+    const on = swipeOn();
+    $('#q-list').hidden = swMode;
+    $('#swipe').hidden = !swMode;
+    document.body.dataset.swipe = on ? '1' : '';
+    if (on) { swDrawn = ''; swReadFor = ''; swShown = null; drawSwipe(); }
+  }
+  $('#q-mode').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode === 'swipe', true); });
+  // The floating answer bar sits under the sticky header, whatever its height.
+  const headEl = $('header');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--head-h', headEl.offsetHeight + 'px')).observe(headEl);
+  { const kept = load(KEY.swipe); setMode(kept === '1' || (kept == null && matchMedia('(max-width: 600px)').matches), false); }
 
   // ---------- Dialogs and menu ----------
   const help = $('#help');
@@ -3437,10 +3469,10 @@ var SEChecks = (function () {
   $('#tabs').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-tab]');
     if (!b) return;
-    const was = view;
-    showView(b.dataset.tab, true);
-    // Swipe read the comments of two cards only: the other views read the rest now, with ETags.
-    if (was === 'swipe' && view !== 'swipe' && running === false) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
+    const was = swipeOn();
+    showView(b.dataset.tab);
+    // Swipe read the comments of two cards only: the Plan reads the rest now, with ETags.
+    if (was && !swipeOn()) fillDetails(false).then(() => { render(); saveSoon(); }, handleError);
   });
   $('#plan-filters').addEventListener('change', () => renderPlan());
 

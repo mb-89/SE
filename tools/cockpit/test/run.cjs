@@ -449,9 +449,9 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await ready(page);
   eq(await page.evaluate(() => window.innerWidth), 412, 'phone width');
   // A phone opens in Swipe (CP1.13).
-  eq(await page.getAttribute('#tabs [data-tab="swipe"]', 'aria-selected'), 'true', 'a phone opens in Swipe');
+  eq(await page.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'a phone opens in Swipe');
   await phoneCheck(page, 'swipe');
-  await page.click('#tabs [data-tab="queues"]');
+  await page.click('#q-mode [data-mode="list"]');
   await phoneCheck(page, 'queues');
   await openItem(page, 4);
   await phoneCheck(page, 'open item');
@@ -661,7 +661,7 @@ test('T26 the open ticket reads on a phone 412 px wide', async (b, fake) => {
   fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: BODY_X, body_html: TICKET_IN });
   const { devices } = require('playwright');
   const ctx = await b.newContext(devices['Pixel 7']);
-  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj', 'se-cockpit.view': 'queues' });
+  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj', 'se-cockpit.swipe': '0' });
   const page = await ctx.newPage();
   await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
   await ready(page);
@@ -2022,15 +2022,26 @@ test('T78 output rows are white like the others, not green (CP1.12)', async (b, 
 
 // ---------- CP1.13: Swipe through the MVPs, at a phone's size ----------
 const PHONE = { width: 390, height: 844 };
-const SW = '#view-swipe';
+const SW = '#swipe';
 const swCard = (page) => page.getAttribute('#sw-card', 'data-card').then(Number);
 const swDeck = (page) => page.getAttribute(SW, 'data-deck');
 // A drag on the card with the mouse (Pointer Events), from its middle.
-async function drag(page, dx, dy) {
-  // The card's head on screen, as a finger finds it: the reason field may have scrolled it away.
-  await page.$eval('#sw-card .sw-head', (e) => e.scrollIntoView({ block: 'nearest' }));
+// A point on the screen inside the card, below the floating bar: where a finger or the mouse starts.
+async function cardPoint(page) {
   await page.waitForFunction(() => getComputedStyle(document.getElementById('sw-card')).transform === 'none', null, { timeout: 3000 });
-  const r = await page.$eval('#sw-card .sw-head', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  return page.evaluate(() => {
+    const c = document.getElementById('sw-card').getBoundingClientRect();
+    const top = Math.max(c.top, document.getElementById('sw-bar').getBoundingClientRect().bottom) + 10;
+    const bottom = Math.min(c.bottom, window.innerHeight) - 10;
+    // The title, where it is on screen: the lines of the card are controls, and a move on a control is not a swipe.
+    const h = document.getElementById('sw-title').getBoundingClientRect();
+    if (h.top >= top - 10 && h.bottom <= bottom + 10) return { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+    return { x: c.x + c.width / 2, y: (top + bottom) / 2 };
+  });
+}
+// A drag with the mouse (Pointer Events), from inside the card.
+async function drag(page, dx, dy) {
+  const r = await cardPoint(page);
   await page.mouse.move(r.x, r.y);
   await page.mouse.down();
   for (let k = 1; k <= 8; k++) await page.mouse.move(r.x + dx * k / 8, r.y + dy * k / 8);
@@ -2049,7 +2060,9 @@ const LONG = (body) => body.replace('## Overview', '## Overview\n\n' + Array.fro
 test('T79 Swipe shows one card: the unparked cards by value, then the parked ones; at a phone\'s size it is the first view (CP1.13, F56.a)', async (b, fake) => {
   seedValues(fake);
   const { page, errors } = await inSwipe(b, fake);
-  eq(await page.getAttribute('[data-tab="swipe"]', 'aria-selected'), 'true', 'a narrow screen opens in Swipe');
+  eq(await page.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'a narrow screen opens in Swipe');
+  eq(await page.getAttribute('[data-tab="queues"]', 'aria-selected'), 'true', 'Swipe is a mode of Queues');
+  eq(await page.$('[data-tab="swipe"]'), null, 'no Swipe tab');
   eq(await page.$$eval('#sw-card', (c) => c.length), 1, 'one card');
   eq(await swCard(page), 12, 'the card of most value first');
   eq(await swDeck(page), '12,10,3,11,6,2,1,4,5,7,8,9,13', 'every waiting card by value, the parked one last');
@@ -2060,9 +2073,12 @@ test('T79 Swipe shows one card: the unparked cards by value, then the parked one
   // A wide screen opens in Queues; the view the person chose is kept.
   const { page: wide } = await open(b, fake, { poll: 60000, viewport: { width: 1280, height: 800 } });
   await ready(wide);
-  eq(await wide.getAttribute('[data-tab="queues"]', 'aria-selected'), 'true', 'a wide screen opens in Queues');
-  await wide.click('[data-tab="swipe"]');
-  eq(await wide.evaluate(() => localStorage.getItem('se-cockpit.view')), 'swipe', 'the choice is kept');
+  eq(await wide.getAttribute('#q-mode [data-mode="list"]', 'aria-pressed'), 'true', 'a wide screen opens in the list');
+  await wide.click('#q-mode [data-mode="swipe"]');
+  eq(await wide.evaluate(() => localStorage.getItem('se-cockpit.swipe')), '1', 'the choice is kept');
+  await wide.reload();
+  await ready(wide);
+  eq(await wide.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'and the page reopens in it');
 });
 
 test('T80 a swipe right writes the same bless record as the Bless button (CP1.13, F56.b)', async (b, fake) => {
@@ -2075,7 +2091,7 @@ test('T80 a swipe right writes the same bless record as the Bless button (CP1.13
   await drag(page, 200, 0);
   await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'blessed by the swipe');
   await until(async () => (await swCard(page)) === 2, 3000, 'the next card comes up');
-  await page.click('[data-tab="queues"]');
+  await page.click('#q-mode [data-mode="list"]');
   await openItem(page, 2);
   await page.click(rowBless(2));
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed by the button');
@@ -2127,11 +2143,11 @@ test('T83 a swipe up parks only at the end of the text; the card goes behind the
   eq(await swCard(page), 1, 'the long card first');
   // Open the Overview: the text is now longer than the card.
   await page.click('#sw-body details[data-chapter="Overview"] > summary');
-  assert(await page.$eval('#sw-body', (e) => e.scrollHeight > e.clientHeight + 50), 'the text scrolls');
+  assert(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 50), 'the page scrolls');
   await drag(page, 0, -300);
   await new Promise((r) => setTimeout(r, 300));
   eq(fake.issues.get(1).labels.includes('se:parked'), false, 'up above the end parks nothing');
-  await page.$eval('#sw-body', (e) => { e.scrollTop = e.scrollHeight; });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await drag(page, 0, -300);
   await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'parked');
   eq(fake.issues.get(1).comments.length, 0, 'no comment');
@@ -2158,7 +2174,7 @@ test('T84 the buttons and the arrow keys do what the swipes do; a short drag or 
   await until(async () => (await page.textContent('#sw-prog')).includes('now the parked ones'), 3000, 'the parked ones come');
   const top = await swCard(page);
   const writes = fake.log.filter((r) => r.method !== 'GET').length;
-  await page.keyboard.press('ArrowUp');
+  await page.click('#sw-acts [data-act="park"]');
   await until(async () => (await swCard(page)) !== top, 3000, 'the parked card moves to the end');
   eq(fake.log.filter((r) => r.method !== 'GET').length, writes, 'nothing written');
 });
@@ -2173,9 +2189,9 @@ test('T85 Swipe reads comments only for the card on screen and the next one, no 
   eq(JSON.stringify(nums(fake.requests((r) => r.method === 'GET' && r.path.endsWith('/comments')))), '[10,12]', 'comments of the card on screen and the next one');
   eq(fake.requests((r) => r.path.includes('/dependencies/')).length, 0, 'no dependency links');
   // Queues reads the rest when it opens.
-  await page.click('[data-tab="queues"]');
-  await until(() => fake.requests((r) => r.path.endsWith('/31/comments')).length > 0, 5000, 'Queues reads the comments it needs');
-  await page.click('[data-tab="swipe"]');
+  await page.click('#q-mode [data-mode="list"]');
+  await until(() => fake.requests((r) => r.path.endsWith('/31/comments')).length > 0, 5000, 'the list reads the comments it needs');
+  await page.click('#q-mode [data-mode="swipe"]');
   // A restart from the saved state: every repeated read is conditional.
   await page.waitForSelector('body[data-cache="saved"]', { timeout: 5000 });
   const mark = fake.log.length;
@@ -2188,10 +2204,8 @@ test('T85 Swipe reads comments only for the card on screen and the next one, no 
 });
 
 // A finger on the card, through the browser's own touch input (CDP): the path a phone takes.
-async function swipeTouch(page, dx, dy) {
-  await page.$eval('#sw-card .sw-head', (e) => e.scrollIntoView({ block: 'nearest' }));
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('sw-card')).transform === 'none', null, { timeout: 3000 });
-  const r = await page.$eval('#sw-card .sw-head', (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+async function swipeTouch(page, dx, dy, from) {
+  const r = from ? await page.$eval(from, (e) => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }) : await cardPoint(page);
   const cdp = await page.context().newCDPSession(page);
   const at = (k) => [{ x: r.x + dx * k / 8, y: r.y + dy * k / 8 }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
@@ -2204,18 +2218,42 @@ test('T86 on a touch screen: a finger sideways answers; up parks only at the end
   const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
   fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
   fake.add({ number: 2, title: 'CP9 Next', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  fake.add({ number: 3, title: 'ER1.5 Lines', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |') });
   fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
   const { page } = await inSwipe(b, fake, { touch: true });
   await page.click('#sw-body details[data-chapter="Overview"] > summary');
   await swipeTouch(page, 0, -300);
   await new Promise((r) => setTimeout(r, 300));
   eq(fake.issues.get(1).labels.includes('se:parked'), false, 'a finger up above the end parks nothing');
-  await page.$eval('#sw-body', (e) => { e.scrollTop = e.scrollHeight; });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await swipeTouch(page, 0, -300);
   await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'a finger up at the end parks');
   await until(async () => (await swCard(page)) === 2, 3000, 'the next card');
-  await swipeTouch(page, 250, 0);
+  eq(await page.evaluate(() => window.scrollY), 0, 'the next card starts at the top of the page');
+  // Anywhere on the screen: a finger on the progress line, not on the card.
+  await swipeTouch(page, 250, 0, '#sw-prog');
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'a finger right blesses');
+  // On a line of the card too: a finger that moves is no tap.
+  await until(async () => (await swCard(page)) === 3 && !!(await page.$('#sw-body details.ln')), 3000, 'the card with lines');
+  await swipeTouch(page, 250, 0, '#sw-body details.ln > summary .ltext');
+  await until(() => fake.issues.get(3).labels.includes('se:input-blessed'), 5000, 'a finger right on a line blesses');
+});
+
+test('T87 Swipe is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
+  const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
+  fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
+  const { page } = await inSwipe(b, fake);
+  await page.click('#sw-body details[data-chapter="Overview"] > summary');
+  const box = await page.$eval('#sw-body', (e) => [getComputedStyle(e).overflowY, e.scrollHeight - e.clientHeight]);
+  eq(JSON.stringify(box), '["visible",0]', 'the card text does not scroll by itself');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  assert(await page.evaluate(() => window.scrollY > 200), 'the page scrolls');
+  const bar = await page.evaluate(() => [document.querySelector('header').getBoundingClientRect().bottom, document.getElementById('sw-acts').getBoundingClientRect().top]);
+  assert(bar[1] >= bar[0] - 1 && bar[1] < bar[0] + 80, 'the buttons float under the header: ' + bar.join(' '));
+  // The page's own button style: the same as the answer buttons of a queue row.
+  const style = (sel) => page.$eval(sel, (e) => { const c = getComputedStyle(e); return [c.fontSize, c.paddingTop, c.paddingLeft, c.borderRadius, c.borderTopColor, c.backgroundColor, c.color].join('|'); });
+  for (const act of ['bless', 'send-back']) eq(await style('#sw-acts [data-act="' + act + '"]'), await style('[data-item="1"] > summary .row-acts [data-act="' + act + '"]'), act + ' looks like the row button');
+  eq((await page.textContent('#sw-acts')).trim(), 'Send backParkBless', 'the button words');
 });
 
 (async () => {
