@@ -1,5 +1,6 @@
 ---
 kind: use-case
+state: backlogged
 id: UC18
 title: "Work with Copilot"
 ---

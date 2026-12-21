@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.3 Contracts between elements: check the contracts and the wiring, and generate every contract test.
 
 Runs `cue vet` and `cue export` on the CUE package ch6/i2/contracts/ (contracts.cue); no JSON copy is written

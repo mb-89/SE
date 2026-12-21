@@ -1,3 +1,4 @@
+# traces: F54.e
 """Ad hoc (F54.e): the interfaces of the chosen structure. Per element pair, the message types that cross between
 them on the hub: a function of the first publishes the type, a function of the second reads it. Elements own
 functions through their facets (chosen.json, dmm.json); flows come from the 4.1 model. Writes interfaces.md."""

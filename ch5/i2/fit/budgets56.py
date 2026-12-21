@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """5.6 budgets: check each budget in budgets56.yaml (margin at least 15 %, margin plus parts equal the limit) and
 write budgets.md with the share per element. Usage: budgets56.py"""
 import os, yaml

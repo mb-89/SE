@@ -70,13 +70,16 @@ func isCode(p string) bool {
 }
 
 var (
+	// partID is an item that is a part of a page: a row of a table (| F31 | ...) or a section (### DEC-U81 ...).
+	partID    = regexp.MustCompile(`(?m)^(?:\|\s*|#+ )([A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*)(?:\s*\||[ \t]|$)`)
+	facetOf   = regexp.MustCompile(`^(.*\d)\.?[a-z]$`) // a facet of an item: F31.a, DEC-8e
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
 )
 
-// item is the front matter of a Markdown item (C30): id, kind, traces.
+// item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
 type item struct {
-	id, kind string
-	traces   []string
+	id, kind, state string
+	traces          []string
 }
 
 // itemOf reads the front matter of a Markdown file; false when it names no id.
@@ -95,8 +98,10 @@ func itemOf(b []byte) (item, bool) {
 			it.id = v
 		case "kind":
 			it.kind = v
-		case "traces":
-			it.traces = state.List(v)
+		case "state":
+			it.state = v
+		case "traces", "serves":
+			it.traces = append(it.traces, state.List(v)...)
 		}
 	}
 	return it, ok && it.id != ""
@@ -112,12 +117,13 @@ func ids(s string) []string {
 }
 
 // untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
-// code file in a module's folder traces to its module: a module of modules.yaml, or an element with a manifest.
+// backlogged item is clipped from it (F53.b). A code file in a module's folder traces to its module: a module of
+// modules.yaml, or an element with a manifest.
 func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	name, to := p, []string(nil)
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
-		if !ok || it.kind == "story" {
+		if !ok || it.kind == "story" || it.state == "backlogged" {
 			return nil
 		}
 		name, to = it.id, it.traces
@@ -135,7 +141,10 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 		}
 	}
 	ks := t.known()
-	if slices.ContainsFunc(to, func(id string) bool { return ks[id] }) {
+	if slices.ContainsFunc(to, func(id string) bool {
+		m := facetOf.FindStringSubmatch(id)
+		return ks[id] || m != nil && ks[m[1]]
+	}) {
 		return nil
 	}
 	cause := name + " traces to nothing"

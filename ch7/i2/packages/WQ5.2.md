@@ -3,6 +3,7 @@ id: WQ5.2
 title: A findings wire for the Work queue
 group: WQ5
 kind: feature
+serves: [F10.a]
 in: [WQ5.1, MS1.6, MOD1.4]
 where: [se/internal/work/, ch6/i2/contracts/]
 estimate_min: 75

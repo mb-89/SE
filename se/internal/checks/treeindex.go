@@ -77,6 +77,11 @@ func (t *treeIndex) build() {
 		if it, ok := itemOf(b); md && ok {
 			t.ids[it.id] = true
 		}
+		if md {
+			for _, m := range partID.FindAllSubmatch(b, -1) {
+				t.ids[string(m[1])] = true
+			}
+		}
 		if !md {
 			for _, l := range comments(b, "serves") {
 				for _, id := range ids(l) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.8 Red for the right reason, concept form (ad hoc, until the red run AT1.3 replaces it). Reads the green
 points of plan67.py, the schedule of ch6/i2/packages.md and ch6/i2/integration.yaml.
 Step 1: each test is red for its reason. It turns green at the last package it needs. That package must come after

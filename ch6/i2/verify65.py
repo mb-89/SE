@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.5 package verification, step 1 and 2 (ad hoc, until the Go plan tool PL1 replaces it).
 
 Step 1 (split): reads the verification column of each requirement (board-export/work.md) and the units of the 5.6

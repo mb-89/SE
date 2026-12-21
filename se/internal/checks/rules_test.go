@@ -61,6 +61,12 @@ func TestTraces(t *testing.T) {
 		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
+		"design/D3.md": "---\nid: D3\nkind: port\nserves: [F31.a, F99.b]\n---\n", // a facet of a requirement in a table
+		"design/D4.md": "---\nid: D4\nkind: port\nserves: [F99.b]\n---\n",
+		"design/D5.md": "---\nid: D5\nkind: audit\nserves: [DEC-U81]\n---\n", // a record in a page of records
+		"design/D6.md": "---\nid: D6\nkind: element\nstate: backlogged\n---\n",
+		"records.md":   "# Records\n\n### DEC-U81 Every error has an ID\n",
+		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement. |\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
 		"m/m.go":                        "package m\n",
 		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
@@ -71,7 +77,8 @@ func TestTraces(t *testing.T) {
 			"it is planted here to show that the checks do not read the test data of a project as prose of the project.\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
-	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
+		"design/D4.md": "trc-001:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
 		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no traces line",
 		"src/b.go":               "trc-001:src/b.go has no traces line",
