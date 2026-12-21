@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style>
+<title>SE documentation mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A clickable mockup of a one-page README and the hosted documentation it leads to. Press the steps to move from the README to the learning path, commands, settings, glossary, templates and an entry with no help. Black and white with a mint field; sample data.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0d0c);--ink:light-dark(#111,#f1f3f1);--mute:light-dark(#555,#a9b0ab);--rule:light-dark(#d9dcd9,#2d322f);--field:light-dark(#b8f5d0,#173a28);--code:light-dark(#f2f4f2,#191d1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:28px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--field)}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0 0 12px}
+h1{font-size:32px}h2{font-size:28px}h3{font-size:19px;margin-top:24px}
+p{margin:0 0 12px;max-width:68ch}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mute);outline-offset:2px}
+.sheet{border:1px solid var(--rule);border-radius:10px;overflow:hidden;max-width:860px}
+.url{padding:10px 16px;background:var(--code);border-bottom:1px solid var(--rule);font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.in{padding:20px 16px}
+.tabs{padding:12px 16px 0}
+pre{overflow-x:auto;background:var(--code);padding:12px;border-radius:6px;font-size:14px}
+code{overflow-wrap:anywhere}a{color:inherit;text-underline-offset:3px}
+.how,.note{color:var(--mute);font-size:15px}
+.hit{background:var(--field);margin-inline:-16px;padding:14px 16px}.hit h3{margin-top:0}
+.note{margin-top:18px}
+</style>
+<div class="band top">
+<h1>One README, then the documentation</h1>
+<p>PG15 mockup, second version. The README text is the one on main. Help texts are shortened samples.</p>
+<nav id="steps" aria-label="States"></nav>
+</div>
+<div class="band">
+<div class="sheet"><div class="url" id="url"></div><div class="tabs" id="tabs"></div><div class="in" id="page"></div></div>
+<p class="note" id="note"></p>
+</div>
+<script>{
+const $=i=>document.getElementById(i), hosted='https://mb-89.github.io/SE/';
+const en=(t,k,x,h,s,hit)=>`<div class="${hit?'hit':''}"><h3>${t}</h3><p>${x}</p><p class="how">${k}${h?' · <code>'+h+'</code>':''}${s?' · See <a href="#" data-go="'+s[1]+'">'+s[0]+'</a>':''}</p></div>`;
+const gloss=hit=>'<h2>Glossary</h2>'+en('DSM','Term','A design structure matrix: a square table of the elements and what each needs from the others.')+en('boundary.git','Rule','Only the version control door may run Git.','se help boundary.git',0,hit);
+const S={
+readme:['README','https://github.com/mb-89/SE',`<h2>SE</h2><p>SE teaches a coding agent systematic engineering.</p><h3>Install</h3><pre>git clone --branch &lt;release|dev&gt; https://github.com/mb-89/SE.git se && se/RUNME.cmd setup install</pre><h3>Run the showcase</h3><pre>se/RUNME.cmd showcase</pre><h3>Who it is for</h3><p>People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method: requirements, design and tests before code.</p><h3>Further reading</h3><ul><li><a href="#" data-go="path">Release documentation</a></li><li><a href="#" data-go="dev">Dev documentation</a></li></ul>`,'One page: what it is, how to run it, who it is for, further reading. PG15 does not change it. Press “Release documentation”.'],
+path:['Learning path',hosted,'<h2>Learning path</h2><p>The text of <code>book/learning-path.md</code> (DOC1.2): the way from the README to a running session, step by step.</p>','The first chapter of the documentation. It is left out until DOC1.2 writes the file; the page then opens on Commands. The README is not repeated here.'],
+commands:['Commands',hosted,'<h2>Commands</h2>'+en('cockpit','Command','Gives the link of the cockpit, the page for the project’s cards.','se cockpit, /se:cockpit')+'<p>Term: the cockpit is the set of pages where you read and decide.</p>'+en('help','Command','Answers a question about SE from the help entries.','se help <words>, /se:help'.replace(/</g,'&lt;')),'One heading for each topic. “cockpit” is a command and a term, so its heading holds both texts, as se help cockpit does.'],
+settings:['Settings',hosted,'<h2>Settings</h2>'+en('workers.cap','Parameter','The most workers that run at one time.','se cfg get workers.cap')+en('guard.boundary.git','Guard','How strictly SE applies the rule.','se cfg get guard.boundary.git',['boundary.git','entry']),'Parameters and guards, each with the command that shows its value.'],
+glossary:['Glossary',hosted,gloss(),'Terms, topics and rules.'],
+templates:['Templates',hosted,'<h2>Templates</h2>'+en('requirement template','Template','What SE must do, as one item.')+en('requirement.status','Field, required','The state of the requirement.','se help requirement.status'),'One heading for each template and each field.'],
+book:['Concept book',hosted,'<h2>Concept book</h2><p><a href="#" data-go="book">SE, concept book</a></p>','One link. The book stays its own document.'],
+entry:['From a help link',hosted+'#boundary-git',gloss(1),'A “se help boundary.git” link on a page opens at the entry. The exact address form comes from obs-html.','glossary'],
+miss:['No help entry',hosted,'<h2>Glossary</h2><div class="hit"><h3>No help entry for “gate”</h3><p>Nearest: <a href="#" data-go="glossary">gate review</a>.</p></div>','A topic with no entry shows the nearest entries, from the same search as se help.','glossary'],
+dev:['Dev version',hosted+'dev/','<h2>Learning path</h2><p>The same chapters, built from the dev version.</p>','The README links both versions. Each is one file that also opens offline.','path']};
+const views=['path','commands','settings','glossary','templates','book'],steps=['readme','path','entry','miss','dev'];
+const go=k=>{const s=S[k],v=s[4]||k,b=(x,l)=>`<button data-go="${x}" aria-pressed="${x===l}">${S[x][0]}</button>`;
+$('steps').innerHTML=steps.map(x=>b(x,views.includes(k)?'path':k)).join('').replace('>Learning path<','>Documentation<');
+$('url').textContent=s[1];$('tabs').hidden=k==='readme';$('tabs').innerHTML='<nav aria-label="Chapters">'+views.map(x=>b(x,v)).join('')+'</nav>';
+$('page').innerHTML=s[2];$('note').textContent=s[3]};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){e.preventDefault();go(t.dataset.go)}});go('readme');
+}</script>
