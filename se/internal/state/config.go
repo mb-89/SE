@@ -310,8 +310,11 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	var st Status
 	var err, herr, serr error
 	switch source(ev) {
-	case "resume": // the machine may have started again since the chat's last turn
-		serr = restore(x, schema, ev.Chat)
+	default: // the agent has its context, or needs none: the start says only that the process cannot be read
+		_, err = Model(x.Files)
+		if source(ev) == "resume" { // the machine may have started again since the chat's last turn
+			serr = restore(x, schema, ev.Chat)
+		}
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)

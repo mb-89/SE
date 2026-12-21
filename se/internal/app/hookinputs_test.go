@@ -45,7 +45,7 @@ func samples() []sample {
 	start := func(source string, grows map[string]string) sample {
 		return sample{"SessionStart", source, map[string]any{"source": source}, grows}
 	}
-	gone := "the chat file is gone: the settings come back from the person's own commands, once"
+	gone := "with no chat file the settings come back from the person's own commands"
 	lost := "the agent lost its context: the state of the steps comes from the trailers of the history"
 	restate := "the restate rule picks the worst findings from the whole set"
 	return []sample{
