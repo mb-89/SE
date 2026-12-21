@@ -21,8 +21,9 @@ the plan, other cards, progress or decision files unless the ticket's `refs` nam
   The runner checks the body, writes the issue, and sets the wait label and the versions row. Do not write
   `## Versions` rows or a `Branch:` line yourself.
 - **In a session with GitHub access**: read the issue, its labels and its comments with `gh`. Write the body
-  and set the wait label yourself with `tools/card_write.py` (step 7). SE's shell guard refuses any other write of a
-  card's body (`card.direct-write`).
+  and set the wait label yourself with se-flow's `node flow.html push` (step 7). SE's shell guard refuses any other
+  write of a card's body (`card.direct-write`). Get `flow.html` from se-flow's dev file:
+  `curl -sSfL https://mb-89.github.io/se-flow/dev/ -o <scratch>/flow.html`. Keep no copy in the repository.
 
 ## Commands
 
@@ -92,8 +93,7 @@ Before you write an open point, answer these questions in order. The first `yes`
    runner has merged it already; where `git status` shows a merge still open, resolve it and commit. Tools
    you run, the writer check among them, are the base's from then on. The hand-in refuses a branch that
    does not hold the base it started from.
-1. Read the format: the section `## The work item template` of `tools/cockpit/cockpit.html` (find it with
-   `grep -n`; read only that section, about 50 lines) and the example `tools/cockpit/test/work-item.md`.
+1. Read the format: `node flow.html template work-item` prints the template to fill.
    Read `RULES.md`, the person's standing rules, and `PRINCIPLES.md`, the standing design principles: a
    design keeps each one that applies, or says in one sentence why not.
 2. Read the Overview. Its metadata names your scope (`where`), your inputs (`refs`, `blocked_by`,
@@ -118,12 +118,11 @@ Before you write an open point, answer these questions in order. The first `yes`
    with an answer.
 6. End each chapter with its line `Bottom line: <one sentence>`. Write no summary and no "For the person":
    the cockpit generates the Bottom line.
-7. Submit: run `node tools/cockpit/check.cjs` on the issue as it will be after your write. On exit 1, fix
+7. Submit: run `node flow.html check <file>` on the body as it will be after your write. On exit 1, fix
    each problem it names. On exit 0, write the body: on the runner, into `.card-runner/out/card.md`; with
-   GitHub access, through `python3 tools/card_write.py --repo <owner/name> --number <N> --body <file>
-   --add-label <wait label> --remove-label <old state>`, which runs the same check and writes nothing while it
-   fails. The wait label is `se:wait-input` after the Design and `se:wait-output` after the Implementation. Never
-   write an answer comment.
+   GitHub access, through `node flow.html push <N> <file>`, which runs the same check, writes nothing while it
+   fails, and sets the wait label: `se:wait-input` after the Design, `se:wait-output` after the
+   Implementation. Never write an answer comment.
 8. Only where an open point stops you: leave what stands, start the report with "Not done:" and name the
    open point.
 
