@@ -288,6 +288,56 @@ func (Real) Path(env map[string]string, dir string) error {
 	return err
 }
 
+// WorkFolders reads permissions.additionalDirectories of Claude Code's settings files: the project's
+// (.claude/settings.json and settings.local.json under Root) and the person's (settings.json under Config). A
+// relative folder is under Root; ~/ is the home folder of env. A file that is missing or no JSON adds none. The
+// folders of --add-dir and /add-dir for one session reach no hook: Claude Code does not name them (#2943).
+func (r Real) WorkFolders(env map[string]string) []string {
+	var files []string
+	if r.Root != "" {
+		files = append(files, filepath.Join(r.Root, ".claude", "settings.json"), filepath.Join(r.Root, ".claude", "settings.local.json"))
+	}
+	if r.Config != "" {
+		files = append(files, filepath.Join(r.Config, "settings.json"))
+	}
+	var out []string
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		out = append(out, workFolders(b, r.Root, env["HOME"])...)
+	}
+	return out
+}
+
+// workFolders gives the folders of permissions.additionalDirectories in the settings file b: absolute, a relative
+// one under root, ~/ under home.
+func workFolders(b []byte, root, home string) []string {
+	var s struct {
+		Permissions struct {
+			AdditionalDirectories []string `json:"additionalDirectories"`
+		} `json:"permissions"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return nil
+	}
+	var out []string
+	for _, d := range s.Permissions.AdditionalDirectories {
+		switch rest, ok := strings.CutPrefix(d, "~/"); {
+		case d == "":
+		case ok && home != "":
+			out = append(out, filepath.Join(home, rest))
+		case ok:
+		case filepath.IsAbs(d):
+			out = append(out, filepath.Clean(d))
+		case root != "":
+			out = append(out, filepath.Join(root, d))
+		}
+	}
+	return out
+}
+
 // Version reads the transcript the event named, else the chat's transcript in the project folder.
 func (r Real) Version(chat, at string) string {
 	if b, err := os.ReadFile(at); at != "" && err == nil {
@@ -375,7 +425,11 @@ type Fake struct {
 	Answers  []sio.Answer
 	Exports  map[string]bool
 	EnvFiles map[string][]string // the lines Path wrote, by file
+	Work     []string            // the working folders the person added to the session (WorkFolders)
 }
+
+// WorkFolders gives Work.
+func (f *Fake) WorkFolders(map[string]string) []string { return f.Work }
 
 func NewFake(recorded map[string][]byte) *Fake {
 	return &Fake{Recorded: recorded, Chats: map[string][]string{}, Exports: map[string]bool{}, EnvFiles: map[string][]string{}}

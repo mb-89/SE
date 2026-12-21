@@ -1,6 +1,7 @@
 // Package frame is SE's page frame (PG1.1): it writes a page as a small obs vault and makes one self-contained HTML
 // file of it with obs-document and obs-html, in the style of a style folder (DEC-U40). SE holds no HTML template
-// and no look of its own; the one CSS rule it adds hides the live status in the band (F13).
+// and no look of its own; the one CSS rule it adds hides the live status in the band (F13), and the one script it
+// adds gives every field dictation (PG16).
 package frame
 
 import (
@@ -265,6 +266,14 @@ func (f Frame) Build(p Page, out string) (err error) {
 	b, err := f.Files.Read(out)
 	if err != nil {
 		return fmt.Errorf("obs-html wrote no page at %s: %w", out, err)
+	}
+	// Every field of the page takes dictation (PG16, IF4.g). obs-html takes CSS snippets only, so the frame adds its
+	// one script to the page that obs-html wrote.
+	if d := Dictate(b); len(d) != len(b) {
+		b = d
+		if err := f.Files.Write(out, b, writer); err != nil {
+			return err
+		}
 	}
 	if loads := Offline(b); len(loads) > 0 {
 		return refuse("the page would load from outside its file: %s; remedy: embed the resource or remove it from the note",

@@ -2,10 +2,6 @@ package work
 
 import (
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -86,47 +82,6 @@ func TestQuietRefreshReadsTheSame(t *testing.T) {
 	}
 	if got := h.Reads - before; got != 1 {
 		t.Errorf("a refresh made %d reads; want 1 (the forge door answers it with 304)", got)
-	}
-}
-
-// WQ5.1 T2: on one set of issues, Q equals the cockpit's "Waiting for you": open items in a waiting state that the
-// cockpit's own item checks find no problem in. Skipped where node is missing.
-func TestQueueMatchesTheCockpit(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("no node: the cockpit's code is not run")
-	}
-	cockpit, _ := filepath.Abs("../../../tools/cockpit/cockpit.html")
-	if _, err := os.Stat(cockpit); err != nil {
-		t.Skip("no cockpit.html in this checkout")
-	}
-	is := []issues.Issue{item("A", true, "se:wait-input"), item("B", false, "se:wait-output"),
-		item("C", true, "se:wait-input", "se:wait-output"), item("D", true, "se:build"), item("E", true, "se:wait-output", "se:parked"),
-		item("F", false, "se:output-blessed")}
-	var ghs []map[string]any
-	for _, i := range is {
-		var ls []map[string]string
-		for _, l := range i.Labels {
-			ls = append(ls, map[string]string{"name": l})
-		}
-		ghs = append(ghs, map[string]any{"labels": ls, "state": "open", "body": i.Body})
-	}
-	in, _ := json.Marshal(ghs)
-	script := `const fs=require('fs');const vm=require('vm');
-const html=fs.readFileSync(process.argv[1],'utf8');const m=/<script id="item-checks">([\s\S]*?)<\/script>/.exec(html);
-const ctx=vm.createContext({});vm.runInContext(m[1]+'\n;this.SEChecks=SEChecks;',ctx);const C=ctx.SEChecks;
-const is=JSON.parse(fs.readFileSync(0,'utf8'));
-const n=is.filter(i=>{const s=C.states(C.labelNames(i));return s.length===1&&(s[0]==='se:wait-input'||s[0]==='se:wait-output')&&C.problems(i,null).length===0}).length;
-process.stdout.write(String(n));`
-	c := exec.Command(node, "-e", script, cockpit)
-	c.Stdin = strings.NewReader(string(in))
-	out, err := c.Output()
-	if err != nil {
-		t.Fatalf("node: %v", err)
-	}
-	n, _ := q(t, forgeWith(is...))
-	if got := strings.TrimSpace(string(out)); got != toText(n) {
-		t.Errorf("Q %v; the cockpit's Waiting for you %s", n, got)
 	}
 }
 

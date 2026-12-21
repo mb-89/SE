@@ -40,6 +40,11 @@ Full story: [[story-09-develop-and-release-se|Story 9: develop and release SE]]
 **Side story · Story 9: develop and release SE**
 The story switches to the colleague who develops SE. They change it, release it and run the benchmark, while you work on.
 
+**Side story · Story 16: use a tool with or without SE**
+Back from the release, the colleague mentions that some of SE's tools run on their own or inside SE. The flow cockpit, for example, runs the work of any project that keeps its work in GitHub issues, also one that SE does not manage. You try it on a side project.
+
+Full story: [[story-16-use-a-tool-with-or-without-se|Story 16: use a tool with or without SE]]
+
 **Day 3**
 
 **New: ask why**
@@ -120,7 +125,7 @@ As an engineer, I want to design a part in CAD with SE, so that SE shows that it
 **Decisions and open points**
 - You are a developer who uses SE. You join a team that uses SE; the team and SE teach you. SE is a tool, not a person.
 - The path is the arc, and the stories branch from it. It is one part of chapter 2, not its centre.
-- A side story switches the stakeholder: Story 9 follows the colleague who develops SE.
+- A side story switches the stakeholder: Story 9 follows the colleague who develops SE. Story 16 grows from it: a tool that runs with or without SE.
 - Small ideas join a day; they do not get their own day. Their use cases: ask why (UC4) and recovery (UC2). Share for review and the video call (UC17) grew into Story 15, with undo as one step.
 - Off the path: Stories 4, 6, 8 and 13 (backlogged), at the bottom. Story 7 (the retro and the overhaul) closes week 2.
 - SE's own book is the template for the documentation SE writes for other projects, the learning path included.

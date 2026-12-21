@@ -62,6 +62,17 @@ type Files interface {
 	// Within says whether the absolute path p is in the temp folder or in one of the folders dirs ("" is none).
 	// Paths are compared as real paths, as Rel does.
 	Within(p string, dirs []string) bool
+	// Holder gives the Git repository that holds the absolute path p outside this repository: its top folder, p as
+	// a path in it, and whether it is an SE project (se.yaml at its top, C13). ok is false when no repository holds
+	// p. Paths are compared as real paths, as Rel does.
+	Holder(p string) (r Holder, ok bool)
+}
+
+// Holder is a Git repository that holds a path outside this repository (Files.Holder).
+type Holder struct {
+	Top  string // the top folder, absolute
+	Path string // the path in it, relative, with "/"
+	SE   bool   // an SE project: se.yaml at its top
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -337,6 +348,9 @@ type Harness interface {
 	// Folders gives the folders where the harness keeps its own files under env (Claude Code: its config folder
 	// and ~/.claude); the guard lets the agent write there (C29, CR-7 G3).
 	Folders(env map[string]string) []string
+	// WorkFolders gives the folders the person added to the session as working folders under env (Claude Code:
+	// permissions.additionalDirectories of its settings files); the guard lets the agent write there (#2943).
+	WorkFolders(env map[string]string) []string
 	// Version gives the version of the harness that runs the chat, from the chat's transcript (at: the transcript a
 	// hook event named, or ""), or "" when the harness does not say (C25, CR-7 G6).
 	Version(chat, at string) string

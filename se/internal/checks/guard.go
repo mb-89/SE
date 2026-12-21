@@ -21,6 +21,22 @@ import (
 // false refusals (C29 use 8, C31).
 type refusal struct{ module, entry, cause, remedy string }
 
+// outside is the sentinel rule of a write outside the repository (#2943): the checks manifest declares it, so its
+// level is the setting guard.files.outside, default block.
+const outside = "files.outside"
+
+// outsideEntry is the entry the op log names for a refusal of the rule outside.
+const outsideEntry = "outside the repository"
+
+// rule gives the sentinel rule whose level guard.<name> decides the refusal r (off, warn or block); "" for an entry
+// of the lists, which always refuses.
+func (r refusal) rule() string {
+	if r.module == "files" && r.entry == outsideEntry {
+		return outside
+	}
+	return ""
+}
+
 // tools gives the hand commands the project's tools replace (C28 use 6, E4.replaced), as entries of the list
 // "tools": each follows step.<id>.manual and names its tool.
 func tools(x sio.IO) []entry {
@@ -133,6 +149,22 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		p, err := x.Files.Rel(x.Path(t))
 		return p, err == nil
 	}
+	var warned []refusal // the rules at warn the call meets
+	// judge refuses r unless its rule is off or warns (#2943); a rule that is off or warns lets the call through
+	judge := func(r *refusal) (cli.Answer, bool) {
+		if r == nil {
+			return cli.Answer{}, false
+		}
+		switch guardLevel(x, r.rule(), ev.Chat) {
+		case "off":
+			_, _ = learn.Log(x, "hook", op, "allowed", "guard."+r.rule()+" off: "+r.cause)
+			return cli.Answer{}, false
+		case "warn":
+			warned = append(warned, *r)
+			return cli.Answer{}, false
+		}
+		return refuse(*r), true
+	}
 	rd := reading{rel: rel, paths: paths}
 	switch {
 	case writeTools()[ev.Name] != "" && file != "":
@@ -152,14 +184,14 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 	}
 	for _, t := range rd.targets {
-		if r := write(x, paths, t); r != nil {
-			return refuse(*r)
+		if a, ok := judge(write(x, paths, t)); ok {
+			return a
 		}
 	}
 	for _, d := range rd.folders { // git's own changes in the repository stay allowed, as without -C
 		if _, err := x.Files.Rel(x.Path(d)); err != nil {
-			if r := write(x, paths, d); r != nil {
-				return refuse(*r)
+			if a, ok := judge(write(x, paths, d)); ok {
+				return a
 			}
 		}
 	}
@@ -171,6 +203,10 @@ func Guard(x sio.IO, ev sio.Event) cli.Answer {
 		}
 	}
 	a := cli.Result("")
+	for _, w := range warned {
+		found, _ := learn.Log(x, "hook", op, "warned", "module="+w.module, "entry="+w.entry)
+		a = a.Warn("guard."+w.rule()+" warns and lets the call through: "+w.cause, w.remedy).Report(found...)
+	}
 	if len(rd.hits) > 0 {
 		schema := Settings()
 		for _, h := range rd.hits {
@@ -261,8 +297,10 @@ func unguardedLog(x sio.IO, op string, unguarded []string) []api.Finding {
 }
 
 // write checks a write of the file t, absolute or relative to the call's folder: in the repository, against the
-// files list paths; outside it, only in the temp folder or the harness's own folders. The rule outside the
-// repository is the door's code (Q16, CR-7 G3): no path of the list can say it.
+// files list paths. Outside it, the repository that holds t judges it (#2943): an SE project by the same files list,
+// as its own guard does; any other repository lets it through, as a foreign project does (C13). A folder in no
+// repository is allowed in the temp folder, the harness's own folders and the session's working folders. Any other
+// write breaks the sentinel rule files.outside (Q16, CR-7 G3), whose level the caller reads.
 func write(x sio.IO, paths []entry, t string) *refusal {
 	abs := x.Path(t)
 	p, err := x.Files.Rel(abs)
@@ -275,8 +313,34 @@ func write(x sio.IO, paths []entry, t string) *refusal {
 	case x.Files.Within(abs, x.Harness.Folders(x.Env)):
 		return nil
 	}
-	return &refusal{"files", "outside the repository", abs + " is outside the repository",
-		"write inside the repository or the temp folder"}
+	if h, ok := x.Files.Holder(abs); ok {
+		if e := named(paths, path.Clean(h.Path)); h.SE && e != nil {
+			r := pathRefusal(*e, path.Join(h.Top, h.Path))
+			r.cause += " (in the SE project " + h.Top + ")"
+			return r
+		}
+		return nil
+	}
+	if x.Files.Within(abs, x.Harness.WorkFolders(x.Env)) {
+		return nil
+	}
+	return &refusal{"files", outsideEntry, abs + " is outside the repository",
+		"write inside the repository or the temp folder, or add the folder to the session as a working folder; " +
+			"guard." + outside + " switches the rule to warn or off"}
+}
+
+// guardLevel gives the level of the sentinel rule name in the chat (off, warn or block): the setting guard.<name> of
+// the chat layer, then of se.yaml, else block. A value that is no level is block (fail closed, DEC-7d). A refusal
+// of the lists, with no rule (""), is block.
+func guardLevel(x sio.IO, name, chat string) string {
+	if name == "" {
+		return "block"
+	}
+	v, _ := state.Read(x, Settings(), chat).Get("guard." + name)
+	if s, _ := v.Value.(string); s == "off" || s == "warn" {
+		return s
+	}
+	return "block"
 }
 
 // readIn reads a shell line against the files list paths and the command entries, each simple command with the

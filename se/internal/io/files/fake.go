@@ -19,6 +19,8 @@ type Fake struct {
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
 	mu    *sync.Mutex       // Update's lock
+	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder).
+	Repos map[string]bool
 }
 
 func NewFake(r Rules) *Fake {
@@ -75,7 +77,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, Repos: f.Repos}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -86,6 +88,13 @@ func (f *Fake) Rel(p string) (string, error) { return f.rel(p) }
 func (f *Fake) Owner(p string) string { return f.Owners.Owner(p) }
 
 func (f *Fake) Within(p string, dirs []string) bool { return f.within(p, dirs) }
+
+func (f *Fake) Holder(p string) (sio.Holder, bool) {
+	return f.holder(p, func(dir string) (bool, bool) {
+		se, ok := f.Repos[dir]
+		return ok, se
+	})
+}
 
 func (f *Fake) Read(p string) ([]byte, error) {
 	q, err := f.at(p)

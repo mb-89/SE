@@ -1,25 +1,26 @@
 # SE
 
-SE teaches a coding agent systematic engineering. You say what you want; the agent asks what it needs, designs it with you, tests it and builds it.
-
+SE teaches a coding agent systematic engineering. 
 ## Install
 
 ```sh
 git clone --branch <release|dev> https://github.com/mb-89/SE.git se && se/RUNME.cmd setup install
 ```
 
-The same line runs in sh and PowerShell 7. In cmd, write `se\RUNME.cmd` (cmd reads `/` as a switch).
-
 ## Run the showcase
 
 ```sh
 se/RUNME.cmd showcase
 ```
-
-## Documentation
-
-[released version](https://mb-89.github.io/SE/) or [development version](https://mb-89.github.io/SE/dev/).
-
 ## Who it is for
 
 People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method: requirements, design and tests before code.
+
+## Further reading
+
+- [Release documentation](https://mb-89.github.io/SE/)
+- [Dev documentation](https://mb-89.github.io/SE/dev/)
+
+## Cockpit
+
+[The cockpit of SE's cards](https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE) (se-flow)

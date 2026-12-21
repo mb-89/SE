@@ -87,25 +87,6 @@ func TestDocumentHoldsAll(t *testing.T) {
 	}
 }
 
-// S-4: the cockpit snapshot is CP1's file plus the marker, byte for byte else; HoldsNoData drops items and fields.
-func TestCockpitSnapshotHoldsNoData(t *testing.T) {
-	w := newWorld(t)
-	r, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "cockpit", nil)
-	must(t, err)
-	got := w.files[r.Path]
-	m := Marker{Page: "cockpit", Rule: "holds-no-data", ID: idOf(r.Path), Made: now}
-	if string(got) != string(PlaceFile(m, []byte(cockpitHTML))) || string(got) == cockpitHTML {
-		t.Errorf("cockpit snapshot:\n%s\nwant CP1's file with the marker", got)
-	}
-	p, _ := threeNotes(Ask{})
-	kept, err := HoldsNoData{}.Holds(p, nil)
-	must(t, err)
-	if len(kept.Views) != 1 || len(kept.Views[0].Items) != 0 || len(kept.Views[0].Fields) != 0 ||
-		kept.Views[0].Title != "Work" {
-		t.Errorf("HoldsNoData{} gave %+v; want the view without items and fields", kept)
-	}
-}
-
 // idOf gives the ID of a snapshot from its path review/<page>-<ID>.html.
 func idOf(path string) string {
 	base := strings.TrimSuffix(strings.TrimPrefix(path, ReviewDir), ".html")
@@ -136,11 +117,11 @@ func TestQuestionsBeforeSnapshot(t *testing.T) {
 // Place puts the line first.
 func TestMarkerInEverySnapshot(t *testing.T) {
 	w := newWorld(t)
-	for _, name := range []string{"cockpit", "status"} {
+	for _, name := range []string{"status"} {
 		r, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, name, nil)
 		must(t, err)
 		got := string(w.files[r.Path])
-		m := Marker{Page: name, Rule: map[string]string{"cockpit": "holds-no-data", "status": "holds-all"}[name],
+		m := Marker{Page: name, Rule: "holds-all",
 			ID: idOf(r.Path), Made: now}
 		for _, s := range []string{m.Meta(), m.Line()} {
 			if s == "" || !strings.Contains(got, s) {
@@ -186,14 +167,14 @@ func TestSnapshotNeverGoesLive(t *testing.T) {
 // two snapshots of one page are two files.
 func TestSnapshotGoesToReviewOutOfGit(t *testing.T) {
 	w := newWorld(t)
-	r1, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "cockpit", nil)
+	r1, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "status", nil)
 	must(t, err)
 	w.clock.Advance(time.Second)
-	r2, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "cockpit", nil)
+	r2, err := Snapshot(w.list, w.doors(), Ask{Workspace: "ws"}, "status", nil)
 	must(t, err)
 	for _, r := range []Result{r1, r2} {
-		if !strings.HasPrefix(r.Path, "review/cockpit-") || !strings.HasSuffix(r.Path, ".html") {
-			t.Errorf("path %q; want review/cockpit-<ID>.html", r.Path)
+		if !strings.HasPrefix(r.Path, "review/status-") || !strings.HasSuffix(r.Path, ".html") {
+			t.Errorf("path %q; want review/status-<ID>.html", r.Path)
 		}
 	}
 	if r1.Path == r2.Path || len(w.reviewFiles()) != 2 {

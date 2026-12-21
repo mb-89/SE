@@ -245,7 +245,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:cockpit": the fake responder gives it; the caller does not fail
 - `pages/snapshot`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se snapshot cockpit": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "se snapshot status": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a page with no rule": its cause, expectation and remedy reach the output unchanged (Q5)
 - `person/ask`
   - Answers example "the retro asks before it builds a tool": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -393,7 +393,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "/se:cockpit": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `pages/snapshot`
-  - Answers example "se snapshot cockpit": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "se snapshot status": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "a page with no rule": a refusal with Q5 that meets the case; nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/bless`
@@ -572,7 +572,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "/se:cockpit": the fake responder gives it; the caller does not fail
 - `pages/snapshot`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "se snapshot cockpit": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "se snapshot status": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a page with no rule": its cause, expectation and remedy reach the output unchanged (Q5)
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
