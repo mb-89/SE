@@ -141,6 +141,30 @@ func (r Rules) within(p string, dirs []string) bool {
 	return false
 }
 
+// holder gives the repository that holds the absolute path p outside this repository (sio.Files.Holder): the
+// nearest folder above p, or p itself, that at says is the top of a Git repository, and whether it is an SE project.
+func (r Rules) holder(p string, at func(dir string) (repo, se bool)) (sio.Holder, bool) {
+	q := clean(p)
+	if !abs(q) {
+		return sio.Holder{}, false
+	}
+	q = r.realPath(q)
+	if _, in := r.under(q, r.Repo); in {
+		return sio.Holder{}, false
+	}
+	for d := q; ; {
+		if repo, se := at(d); repo {
+			rel, _ := r.under(q, d)
+			return sio.Holder{Top: d, Path: rel, SE: se}, true
+		}
+		up := path.Dir(d)
+		if up == d || up == "." {
+			return sio.Holder{}, false
+		}
+		d = up
+	}
+}
+
 // abs says whether the cleaned path q is absolute: it starts with / or, on Windows, with a drive letter (C:/). On
 // any system: SE's paths come from the person's machine (CI1.1: a Windows install path read as a project path).
 func abs(q string) bool {
