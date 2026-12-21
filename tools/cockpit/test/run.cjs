@@ -54,7 +54,8 @@ async function open(browser, fake, o = {}) {
   const errors = [];
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith('file:') && !u.startsWith(fake.url)) outside.push(u); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  const hash = o.hash != null ? o.hash : '#api=' + fake.url + '&poll=' + (o.poll || 150);
+  // Most tests work in Queues; o.view: 'mvp' or 'plan', or null for the page's own first view.
+  const hash = o.hash != null ? o.hash : '#api=' + fake.url + '&poll=' + (o.poll || 150) + (o.view === null ? '' : '&view=' + (o.view || 'queues'));
   await page.goto(PAGE_URL + hash);
   return { ctx, page, outside, errors };
 }
@@ -448,10 +449,10 @@ test('T19 the page reads on a phone 412 px wide', async (b, fake) => {
   await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
   await ready(page);
   eq(await page.evaluate(() => window.innerWidth), 412, 'phone width');
-  // A phone opens in Swipe (CP1.13).
-  eq(await page.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'a phone opens in Swipe');
-  await phoneCheck(page, 'swipe');
-  await page.click('#q-mode [data-mode="list"]');
+  // The cockpit opens on MVP (CP1.16).
+  eq(await page.getAttribute('#tabs [data-tab="mvp"]', 'aria-selected'), 'true', 'the cockpit opens on MVP');
+  await phoneCheck(page, 'mvp');
+  await page.click('#tabs [data-tab="queues"]');
   await phoneCheck(page, 'queues');
   await openItem(page, 4);
   await phoneCheck(page, 'open item');
@@ -661,9 +662,9 @@ test('T26 the open ticket reads on a phone 412 px wide', async (b, fake) => {
   fake.add({ number: 50, title: 'CP9 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: BODY_X, body_html: TICKET_IN });
   const { devices } = require('playwright');
   const ctx = await b.newContext(devices['Pixel 7']);
-  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj', 'se-cockpit.swipe': '0' });
+  await ctx.addInitScript((p) => { if (!sessionStorage.getItem('preset')) { for (const k in p) localStorage.setItem(k, p[k]); sessionStorage.setItem('preset', '1'); } }, { 'se-cockpit.token': TOKEN, 'se-cockpit.repo': 'acme/proj' });
   const page = await ctx.newPage();
-  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150');
+  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=150&view=queues');
   await ready(page);
   await openItem(page, 50);
   for (const d of await page.$$('[data-item="50"] details.fold')) await d.evaluate((x) => { x.open = true; });
@@ -1317,7 +1318,7 @@ test('T48 the buffer holds startable work only; a new dependency link shows at t
   // A link that goes away while the page is closed shows after a reload.
   await page.goto('about:blank');
   fake.issues.get(5).blockedBy = [];
-  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=60000');
+  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=60000&view=queues');
   await until(async () => (await items(page, 'buffer')).includes(5), 5000, 'free again after the reload');
 });
 
@@ -2048,7 +2049,7 @@ async function drag(page, dx, dy) {
   await page.mouse.up();
 }
 async function inSwipe(b, fake, o = {}) {
-  const r = await open(b, fake, Object.assign({ poll: 60000, viewport: PHONE }, o));
+  const r = await open(b, fake, Object.assign({ poll: 60000, viewport: PHONE, view: null }, o));
   await ready(r.page);
   await r.page.waitForSelector(SW + ':not([hidden]) #sw-card:not([hidden])', { timeout: 5000 });
   await until(() => r.page.$('#sw-body .ticket'), 5000, 'the card is read');
@@ -2057,31 +2058,31 @@ async function inSwipe(b, fake, o = {}) {
 // A long body: the card's text scrolls.
 const LONG = (body) => body.replace('## Overview', '## Overview\n\n' + Array.from({ length: 60 }, (_, k) => 'Line ' + k + ' of a long overview.').join('\n\n'));
 
-test('T79 Swipe shows one card: the unparked cards by value, then the parked ones; at a phone\'s size it is the first view (CP1.13, F56.a)', async (b, fake) => {
+test('T79 MVP is the first tab and the cockpit opens on it at every size: one card, the unparked ones by value, then the parked ones (CP1.16, F56.a)', async (b, fake) => {
   seedValues(fake);
   const { page, errors } = await inSwipe(b, fake);
-  eq(await page.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'a narrow screen opens in Swipe');
-  eq(await page.getAttribute('[data-tab="queues"]', 'aria-selected'), 'true', 'Swipe is a mode of Queues');
-  eq(await page.$('[data-tab="swipe"]'), null, 'no Swipe tab');
+  eq(JSON.stringify(await page.$$eval('#tabs [data-tab]', (bs) => bs.map((x) => x.dataset.tab + ':' + x.getAttribute('aria-selected')))), '["mvp:true","queues:false","plan:false"]', 'MVP is the first tab, and open');
+  eq(await page.$('#q-mode'), null, 'no List or Swipe mode');
+  eq(await page.isVisible('#view-queues'), false, 'Queues is behind its tab');
   eq(await page.$$eval('#sw-card', (c) => c.length), 1, 'one card');
   eq(await swCard(page), 12, 'the card of most value first');
   eq(await swDeck(page), '12,10,3,11,6,2,1,4,5,7,8,9,13', 'every waiting card by value, the parked one last');
   assert((await page.textContent('#sw-prog')).startsWith('1 of 13'), 'the progress');
   eq(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'no sideways scroll at 390 px');
   eq(errors.length, 0, 'page errors ' + errors.join(' '));
-  await phoneCheck(page, 'swipe');
-  // A wide screen opens in Queues; the view the person chose is kept.
-  const { page: wide } = await open(b, fake, { poll: 60000, viewport: { width: 1280, height: 800 } });
+  await phoneCheck(page, 'mvp');
+  // A wide screen opens on MVP too, also after a reload from Queues: nothing to choose.
+  const { page: wide } = await open(b, fake, { poll: 60000, viewport: { width: 1280, height: 800 }, view: null });
   await ready(wide);
-  eq(await wide.getAttribute('#q-mode [data-mode="list"]', 'aria-pressed'), 'true', 'a wide screen opens in the list');
-  await wide.click('#q-mode [data-mode="swipe"]');
-  eq(await wide.evaluate(() => localStorage.getItem('se-cockpit.swipe')), '1', 'the choice is kept');
+  eq(await wide.getAttribute('#tabs [data-tab="mvp"]', 'aria-selected'), 'true', 'a wide screen opens on MVP');
+  await wide.click('#tabs [data-tab="queues"]');
+  eq(await wide.isVisible('#view-queues'), true, 'Queues shows the list');
   await wide.reload();
   await ready(wide);
-  eq(await wide.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'and the page reopens in it');
+  eq(await wide.getAttribute('#tabs [data-tab="mvp"]', 'aria-selected'), 'true', 'and the page opens on MVP again');
 });
 
-test('T80 Bless in Swipe writes the same bless record as the Bless button of a row (CP1.13, F56.b)', async (b, fake) => {
+test('T80 Bless on MVP writes the same bless record as the Bless button of a row (CP1.13, CP1.16, F56.b)', async (b, fake) => {
   const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
   fake.add({ number: 1, title: 'ER1.5 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   fake.add({ number: 2, title: 'ER1.6 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
@@ -2091,7 +2092,7 @@ test('T80 Bless in Swipe writes the same bless record as the Bless button of a r
   await page.click('#sw-acts [data-act="bless"]');
   await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'blessed in Swipe');
   await until(async () => (await swCard(page)) === 2, 3000, 'the next card comes up');
-  await page.click('#q-mode [data-mode="list"]');
+  await page.click('#tabs [data-tab="queues"]');
   await openItem(page, 2);
   await page.click(rowBless(2));
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed by the button');
@@ -2101,7 +2102,7 @@ test('T80 Bless in Swipe writes the same bless record as the Bless button of a r
   eq(fake.issues.get(1).comments.length, 1, 'one comment');
 });
 
-test('T81 Bless in Swipe waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, F56.b)', async (b, fake) => {
+test('T81 Bless on MVP waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, CP1.16, F56.b)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page } = await inSwipe(b, fake);
   eq(await page.getAttribute('#sw-acts [data-act="bless"]', 'aria-disabled'), 'true', 'Bless greyed out');
@@ -2183,7 +2184,7 @@ test('T84 the buttons and the arrow keys answer; a drag sideways, up or down wri
   eq(fake.log.filter((r) => r.method !== 'GET').length, writes, 'nothing written');
 });
 
-test('T85 Swipe reads comments only for the card on screen and the next one, no dependency links; a restart reads with ETags (CP1.13, IF6)', async (b, fake) => {
+test('T85 MVP reads comments only for the card on screen and the next one, no dependency links; a restart reads with ETags (CP1.13, IF6)', async (b, fake) => {
   seedValues(fake);
   fake.add({ number: 30, title: 'ZZ30 Blocked', blocked_by: 20 });
   fake.add({ number: 31, title: 'Blessed input', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
@@ -2193,9 +2194,9 @@ test('T85 Swipe reads comments only for the card on screen and the next one, no 
   eq(JSON.stringify(nums(fake.requests((r) => r.method === 'GET' && r.path.endsWith('/comments')))), '[10,12]', 'comments of the card on screen and the next one');
   eq(fake.requests((r) => r.path.includes('/dependencies/')).length, 0, 'no dependency links');
   // Queues reads the rest when it opens.
-  await page.click('#q-mode [data-mode="list"]');
+  await page.click('#tabs [data-tab="queues"]');
   await until(() => fake.requests((r) => r.path.endsWith('/31/comments')).length > 0, 5000, 'the list reads the comments it needs');
-  await page.click('#q-mode [data-mode="swipe"]');
+  await page.click('#tabs [data-tab="mvp"]');
   // A restart from the saved state: every repeated read is conditional.
   await page.waitForSelector('body[data-cache="saved"]', { timeout: 5000 });
   const mark = fake.log.length;
@@ -2242,7 +2243,7 @@ test('T86 on a touch screen: a finger sideways, up or down answers nothing; up a
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
-test('T87 Swipe is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
+test('T87 MVP is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
   const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
   fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
   const { page } = await inSwipe(b, fake);
@@ -2260,7 +2261,7 @@ test('T87 Swipe is part of the page: no inner scroll box; the buttons float at t
   eq(await style('#sw-acts [data-act="comment"]'), await style('[data-item="1"] > summary .row-acts [data-act="comment"]'), 'Comment looks like the row button');
 });
 
-test('T93 Comment in Swipe opens a speech bubble over the card and a second tap closes it; Bless with its text blesses with changes (CP1.13, F56.b)', async (b, fake) => {
+test('T93 Comment on MVP opens a speech bubble over the card and a second tap closes it; Bless with its text blesses with changes (CP1.13, F56.b)', async (b, fake) => {
   fake.add({ number: 1, title: 'CP9 A package', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   const { page, errors } = await inSwipe(b, fake, { touch: true });
   const cardTop = () => page.$eval('#sw-card', (c) => Math.round(c.getBoundingClientRect().top));
@@ -2369,7 +2370,7 @@ test('T88 dictation, speech API faked: the words land in an item comment and in 
 
 test('T89 dictation without the speech API: the bubble opens the hint for the device and focuses the field (PG16, IF4.g)', async (b, fake) => {
   fake.add({ number: 4, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
-  const { page, errors, ctx } = await open(b, fake, { poll: 60000, viewport: PHONE, storage: { 'se-cockpit.swipe': '0' } });
+  const { page, errors, ctx } = await open(b, fake, { poll: 60000, viewport: PHONE });
   await ctx.addInitScript(noSpeech);
   await page.reload();
   await ready(page);
@@ -2444,7 +2445,7 @@ test('T92 the cockpit carries the one dictation script: its copy equals frame/di
 const shownLines = (page, scope) => page.$$eval(scope + ' .bottom-line .section-body > .lines > details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
 const greyLines = (page, scope) => page.$$eval(scope + ' .bottom-line details.grey-lines details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
 
-test('T94 the list of a card\'s lines shows only yellow and red ones; the grey ones are behind their count, in List and in Swipe (CP1.15, F56.c)', async (b, fake) => {
+test('T94 the list of a card\'s lines shows only yellow and red ones; the grey ones are behind their count, in List and on MVP (CP1.15, F56.c)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
@@ -2458,7 +2459,7 @@ test('T94 the list of a card\'s lines shows only yellow and red ones; the grey o
   await page.click(row + ' details.grey-lines > summary');
   eq(await page.isVisible(row + ' details.grey-lines details.ln[data-line="DV1"]'), true, 'a tap on the count shows it');
   // Swipe shows the same list.
-  await page.click('#q-mode [data-mode="swipe"]');
+  await page.click('#tabs [data-tab="mvp"]');
   await until(() => page.$('#sw-body .ticket'), 5000, 'the card in Swipe');
   eq(JSON.stringify(await shownLines(page, '#sw-body')), '["OP3:r","F6:r","M1:y","OP2:y"]', 'Swipe: yellow and red only');
   eq(JSON.stringify(await greyLines(page, '#sw-body')), '["DV1:n"]', 'Swipe: the grey one behind its count');
