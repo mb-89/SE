@@ -50,6 +50,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}
+	want["se.yaml"], want[".se/sessions/"] = "settings", "settings" // the owner of the settings writes both layers
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}

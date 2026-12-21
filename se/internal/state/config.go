@@ -13,6 +13,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/learn"
+	"se/internal/settings"
 )
 
 // Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
@@ -105,10 +106,10 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 		return cli.Refuse(err.Error(), usage)
 	case project && reason == "":
 		return cli.Refuse("a project setting needs a reason", toProject)
-	case !project && chatPath(chat) == "":
+	case !project && settings.ChatFile(chat) == "":
 		return cli.Refuse("no chat to set it for", toProject)
 	}
-	scope, p, done := "chat", chatPath(chat), "set for this chat"
+	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
 	if project {
 		if cause, fix, ok := OnDefault(x.VCS); ok {
@@ -137,7 +138,7 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	if len(args) != 1 {
 		return cli.Refuse("reset takes a key", "/se-config reset <key>")
 	}
-	key, p := args[0], chatPath(chat)
+	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
 		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
@@ -151,7 +152,7 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	if _, ok := keysOf(l.data)[key]; !ok {
 		return cli.Result(key + " is not set for this chat; nothing changed")
 	}
-	return store(x, p, schema.unset(l.data, key), nil, "", source, op, "reset for this chat")
+	return store(x, p, settings.Unset(l.data, key), nil, "", source, op, "reset for this chat")
 }
 
 // keysOf gives the keys of a settings file as it is, a module's key at the top included; none for a file that is
@@ -177,7 +178,7 @@ func layerFor(x sio.IO, schema Schema, scope, chat string) (layer, *cli.Answer) 
 
 // store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
 func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string) cli.Answer {
-	if err := x.Files.Write(p, data, owner); err != nil {
+	if err := x.Files.Write(p, data, settings.ModuleName); err != nil {
 		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
 	details := []string{learn.Hash(p, data)}

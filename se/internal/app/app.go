@@ -95,6 +95,9 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
+// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
+func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
@@ -206,6 +209,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
 		line.Answered = answeredBy(idRequests(x))
+	}
+	if args[0] == "cfg" {
+		line.Answered = answeredBy(settingRequests(x))
 	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {

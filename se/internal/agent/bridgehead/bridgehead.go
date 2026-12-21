@@ -234,7 +234,7 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
-		Args: []string{}, Paths: []string{}}
+		Args: []string{}, Paths: []string{}, Session: ev.Chat}
 	if sh, ok := shells()[ev.Name]; ok {
 		a.Tool, a.Args = sh, []string{in.Command}
 	}

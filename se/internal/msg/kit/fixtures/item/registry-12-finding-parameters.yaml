@@ -1,0 +1,24 @@
+# registry/manifests, the input of the cfg/set examples that match finding.*: twelve parameters. Recorded by ST1.2.
+- type: item
+  v: 1
+  path: se/internal/checks/module.yaml
+  template: manifest/1
+  hash: 5e1a0c2f9b7d
+  fields:
+    element: checks
+    commands: []
+    parameters: 
+      - {key: finding.no-example, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-trace, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-test, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-owner, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-remedy, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-reason, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-date, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-link, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-title, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-state, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-unit, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+      - {key: finding.no-source, type: text, default: error, values: ["off", info, warn, error, critical], help: the level of a finding}
+    help: []
+  body: ""

@@ -2023,7 +2023,7 @@
     commands:
       - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
         inputs:
-          - help: a key, or a pattern with *; * gives every setting
+          - help: a key, a pattern with *, or a filter; * gives every setting
             name: query
             positional: true
             required: true
@@ -2064,7 +2064,7 @@
         places:
           session: changes a setting for this chat, or for the project when the person typed it
           shell: changes a project setting; the shell has no chat
-          tool: changes a chat setting for the agent; a project setting or a guard is refused
+          tool: refuses the agent, because only the person changes settings, and gives the command that the person types
         purpose: change a setting for the chat or the project
         replaces:
           - edit se.yaml by hand
@@ -2102,6 +2102,9 @@
       se-yaml:
         what: se.yaml at the top of the project (DEC-U13)
     owns:
+      - path: se.yaml
+      - local: true
+        path: .se/sessions/
       - path: se.lock
       - local: true
         path: se.local.yaml
@@ -2123,6 +2126,10 @@
         name:
           - settings/effective
         port: out settings
+      findings:
+        name:
+          - findings/settings
+        port: out finding
       get:
         name:
           - cfg/get
@@ -2149,7 +2156,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 7d8843bb7bb7
+  hash: 6eb2a485dfc5
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2301,15 +2308,12 @@
         topic: status bar
     owns:
       - path: .gitignore
-      - local: true
-        path: .se/sessions/
       - format: change/1
         path: docs/changes/
       - format: handover/1
         local: true
         path: .se/handover.md
       - path: process/
-      - path: se.yaml
     parameters:
       - default: []
         help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
@@ -2451,7 +2455,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: e4248910f89d
+  hash: 44da094225a4
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
