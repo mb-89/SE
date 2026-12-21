@@ -770,6 +770,14 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "pages/import": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "brings the comments of saved copies of one page back onto today's page: split by author, merged by id, each placed at its node, by its quoted text, or at the nearest place left (PG3.3)"
+	assume: args: close({page?: #Text, files: #Text})
+	guarantee: #Answer
+}
+
 #requests: "items/get": {
 	asks:    "request"
 	answers: "item"

@@ -166,6 +166,10 @@
         name:
           - retro/run
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       settings:
         name:
           - settings/effective
@@ -190,7 +194,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ff485e74e4cd
+  hash: e9d3bfb676b4
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -753,6 +757,10 @@
         name:
           - release/start
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -768,7 +776,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: d9c558343b35
+  hash: d6cf6e74fc93
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1499,6 +1507,23 @@
           tool: writes the snapshot for the agent
         purpose: make a static snapshot of a page, to keep or send
         request: pages/snapshot
+      - help: Reads one or more copies of one page that colleagues saved, merges their comments by author and id, and puts each comment on today's page at the place it was made. A comment whose paragraph moved follows it by its quoted text. A comment whose place is gone is kept and shown next to the nearest place that is left. A copy of another page, or one SE cannot read, is refused with the reason; the other copies are still taken. Each new or changed comment also becomes a note.
+        inputs:
+          - help: the page the copies are of; by default the page each copy names, when all name the same one
+            name: page
+            type: text
+          - help: the saved copies, as paths split by spaces
+            name: files
+            positional: true
+            required: true
+            type: text
+        name: review import
+        places:
+          session: takes the copies and gives the same answer in the chat
+          shell: takes the copies and prints the copies taken and refused, the authors, the counts, and each comment that moved or lost its place
+          tool: takes the copies for the agent
+        purpose: bring the comments of returned copies of a page back onto today's page
+        request: pages/import
     element: pages
     help:
       - kind: command
@@ -1507,6 +1532,9 @@
       - kind: command
         text: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
         topic: snapshot
+      - kind: command
+        text: Reads one or more copies of one page that colleagues saved, merges their comments by author and id, and puts each comment on today's page at the place it was made. A comment whose paragraph moved follows it by its quoted text. A comment whose place is gone is kept and shown next to the nearest place that is left. A copy of another page, or one SE cannot read, is refused with the reason; the other copies are still taken. Each new or changed comment also becomes a note.
+        topic: review import
       - kind: term
         see:
           - cockpit
@@ -1621,6 +1649,10 @@
         name:
           - results/tests
         port: in result
+      review-import:
+        name:
+          - pages/import
+        port: answer request answer
       send-back:
         name:
           - work/send-back
@@ -1657,7 +1689,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: cff715c3fe61
+  hash: 422ef93c808a
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

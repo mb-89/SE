@@ -27,6 +27,23 @@ commands:
       - name: choices
         type: text
         help: your answers to the page's questions, as key=value pairs split by commas
+  - name: review import
+    purpose: bring the comments of returned copies of a page back onto today's page
+    help: Reads one or more copies of one page that colleagues saved, merges their comments by author and id, and puts each comment on today's page at the place it was made. A comment whose paragraph moved follows it by its quoted text. A comment whose place is gone is kept and shown next to the nearest place that is left. A copy of another page, or one SE cannot read, is refused with the reason; the other copies are still taken. Each new or changed comment also becomes a note.
+    places:
+      shell: takes the copies and prints the copies taken and refused, the authors, the counts, and each comment that moved or lost its place
+      session: takes the copies and gives the same answer in the chat
+      tool: takes the copies for the agent
+    request: pages/import
+    inputs:
+      - name: page
+        type: text
+        help: the page the copies are of; by default the page each copy names, when all name the same one
+      - name: files
+        type: text
+        help: the saved copies, as paths split by spaces
+        positional: true
+        required: true
 help:
   - topic: cockpit
     kind: term
@@ -57,6 +74,7 @@ ports:
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
+  review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}
