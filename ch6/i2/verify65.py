@@ -103,7 +103,7 @@ def verification_column(lines):
             else:
                 whole.append(p)
         if whole:
-            ver[rid] = '; '.join(whole)
+            ver[rid] = '<br>'.join(whole)
     return ver, backlogged, facet_letters
 
 
