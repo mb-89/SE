@@ -10,6 +10,8 @@ const { createFake } = require('./fake-github.cjs');
 const PAGE = path.resolve(__dirname, '..', 'cockpit.html');
 const PAGE_URL = 'file://' + PAGE;
 const TOKEN = 'tok-person';
+// Tests of the input and output parts turn the MVPs off (CP1.12): with ten MVPs, every small queue is all MVPs.
+const NO_MVPS = { 'se-cockpit.mvps': '0' };
 
 // Every open item carries estimate_min (DEC-U68); without it, the item is a problem.
 const INPUT_BODY = [
@@ -480,7 +482,7 @@ test('T21 several repositories: one queue, each row names its repository; a fail
   fake.add({ repo: 'acme/obs', number: 1, title: 'OB1 Other project input', labels: ['se:package', 'se:iter-5', 'se:wait-input'], body: INPUT_BODY });
   fake.add({ repo: 'acme/obs', number: 2, title: 'OB2 Other project ready', labels: ['se:package', 'se:iter-5'] });
   fake.forbidden.add('acme/locked');
-  const { page } = await open(b, fake, { storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs\nacme/gone\nacme/locked' }, poll: 150 });
+  const { page } = await open(b, fake, { storage: { 'se-cockpit.mvps': '0', 'se-cockpit.repos': 'acme/proj\nacme/obs\nacme/gone\nacme/locked' }, poll: 150 });
   await ready(page);
   const keys = async (q) => page.$$eval('[data-queue="' + q + '"] [data-key]', (els) => els.map((e) => e.dataset.key));
   eq(JSON.stringify(await keys('waiting')), '["acme/proj#4","acme/obs#1","acme/proj#7"]', 'one waiting queue over both: inputs, then outputs');
@@ -715,7 +717,7 @@ test('T28 one bless button: text in the box makes it a bless with changes', asyn
 
 test('T29 design outputs are apart from design inputs: their own part, the design output first', async (b, fake) => {
   seedStates(fake);
-  const { page } = await open(b, fake);
+  const { page } = await open(b, fake, { storage: NO_MVPS });
   await ready(page);
   const part = async (name) => page.$$eval('[data-queue="waiting"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
   eq(JSON.stringify(await part('input')), '[4]', 'design inputs part');
@@ -886,7 +888,7 @@ test('T35 flow tags: BUFnn frees packages, DEPnn counts all that depend; two dig
 test('T36 a reload draws the saved state at once; the marks stay grey until each repository answers 304', async (b, fake) => {
   seedStates(fake);
   fake.add({ repo: 'acme/obs', number: 1, title: 'OB1 Other', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
-  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
+  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.mvps': '0', 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
   await ready(page);
   await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
   // Small: only the fields the page uses; no rendered bodies.
@@ -1173,7 +1175,7 @@ test('T44 park: a waiting item goes to Parked by a label, and back; no comment; 
   fake.add({ number: 1, title: 'AA1 Input', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: IN_EST(30) });
   fake.add({ number: 2, title: 'AA2 Output', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: OUT_EST(20) });
   fake.add({ number: 3, title: 'AA3 Parked on the phone', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: IN_EST(10) });
-  const { page } = await open(b, fake, { poll: 200 });
+  const { page } = await open(b, fake, { poll: 200, storage: NO_MVPS });
   await ready(page);
   const part = async (name) => page.$$eval('[data-queue="waiting"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
   eq(JSON.stringify(await part('parked')), '[3]', 'the label from another device parks it here too');
@@ -1625,7 +1627,7 @@ test('T61 an open item: the design input and the design output are each one fold
 test('T62 every heading of the queues folds and opens on a click: Parked, Design inputs, Design outputs (CP1.6)', async (b, fake) => {
   seedStates(fake);
   fake.add({ number: 9, title: 'Parked one', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
-  const { page } = await open(b, fake);
+  const { page } = await open(b, fake, { storage: NO_MVPS });
   await ready(page);
   const heads = [['waiting', 'input', 'Design inputs: bless the plan', 4], ['waiting', 'output', 'Design outputs: bless the result', 7], ['waiting', 'parked', 'Parked', 9], ['buffer', 'ready', 'Ready to design', 1]];
   for (const [q, pt, name, n] of heads) {
@@ -1934,6 +1936,83 @@ test('T74 an answer still points at its line after the agent edits the body (PS2
   assert(last.includes('Sent back') && last.includes('List the texts.'), 'D4 shows its last answer: ' + last);
   assert((await page.textContent('[data-item="1"] details.ln[data-line="D4"]')).includes('now with the list of texts'), 'with its new text');
   assert((await page.textContent('[data-item="1"] details.ln[data-line="OP1"] .last-answer')).includes('Blessed'), 'OP1 shows its bless');
+});
+
+// ---------- CP1.12: MVPs first, ten at a time ----------
+// A body with its estimate and its blocked_by in the front matter.
+const VAL = (est, blocked, rest) => '---\nid: X\nestimate_min: ' + est + '\n' + (blocked ? 'blocked_by: [' + blocked.map((x) => '"' + x + '"').join(', ') + ']\n' : '') + '---\n' + (rest || '# T\n');
+// Items 1..12 wait (odd: design input, even: output), 13 is parked; 20..26 and a closed card wait on them.
+// Values: 12:3 (20, 21 through 20, 22), 10:2 (24 and 25, in a cycle), 3:1 (by its package id), 11:1, 6:1 (item 5),
+// 13:1 but parked; the closed card counts for nothing. Ties: 3 and 11 have 20 min, 3 waits longer; 2 has 10 min.
+function seedValues(fake) {
+  const est = { 2: 10, 3: 20, 11: 20, 6: 50 };
+  const by = { 5: ['#6'] };
+  for (let n = 1; n <= 12; n++) {
+    const out = n % 2 === 0;
+    const rest = (out ? OUTPUT_BODY : INPUT_BODY).replace(/^---[\s\S]*?---\n/, '');
+    fake.add({ number: n, title: (n === 3 ? 'CP1.3' : 'ZZ' + n) + ' Item ' + n, labels: ['se:package', 'se:iter-2', out ? 'se:wait-output' : 'se:wait-input'], body: VAL(est[n] || 30, by[n], rest) });
+  }
+  fake.add({ number: 13, title: 'ZZ13 Parked', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: VAL(5, null, INPUT_BODY.replace(/^---[\s\S]*?---\n/, '')) });
+  fake.add({ number: 20, title: 'ZZ20 Card', body: VAL(10, ['#12']) });
+  fake.add({ number: 21, title: 'ZZ21 Card', body: VAL(10, ['20']) });
+  fake.add({ number: 22, title: 'ZZ22 Card', body: VAL(10, ['#11', 'acme/proj#12']) });
+  fake.add({ number: 23, title: 'ZZ23 Card', body: VAL(10, ['CP1.3']) });
+  fake.add({ number: 24, title: 'ZZ24 Card', body: VAL(10, ['#25']) });
+  fake.add({ number: 25, title: 'ZZ25 Card', body: VAL(10, ['#24', '#10']) });
+  fake.add({ number: 26, title: 'ZZ26 Card', body: VAL(10, ['#13']) });
+  fake.add({ number: 27, title: 'ZZ27 Closed', state: 'closed', body: VAL(10, ['#9']) });
+}
+const partItems = (page, name) => page.$$eval('[data-queue="waiting"] [data-part="' + name + '"] [data-item]', (els) => els.map((e) => Number(e.dataset.item)));
+
+test('T75 MVPs: the ten waiting items of most value, inputs and outputs mixed; ties to the shorter estimate, then the longer wait (CP1.12, F56.a)', async (b, fake) => {
+  seedValues(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  eq(JSON.stringify(await partItems(page, 'mvps')), '[12,10,3,11,6,2,1,4,5,7]', 'the ten of most value, in order');
+  eq((await page.textContent('[data-queue="waiting"] [data-part="mvps"] .part-head')).trim(), 'MVPs', 'the head');
+  const help = await page.textContent('#help [data-chapter-body="queues"]');
+  assert(help.includes('MVPs') && help.includes('blocked_by') && help.includes('estimate_min') && help.includes('longer wait'), 'the help states the formula');
+  // The number is a setting: 3 shows three.
+  const { page: p3 } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.mvps': '3' } });
+  await ready(p3);
+  eq(JSON.stringify(await partItems(p3, 'mvps')), '[12,10,3]', 'the setting gives three');
+});
+
+test('T76 MVPs: answering one fills the list from the bottom (CP1.12, F56.a)', async (b, fake) => {
+  seedValues(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await page.click('[data-item="12"] > summary button[data-act="bless"]');
+  await until(async () => JSON.stringify(await partItems(page, 'mvps')) === '[10,3,11,6,2,1,4,5,7,8]', 3000, 'refilled from the bottom');
+  await until(() => fake.issues.get(12).labels.includes('se:output-blessed'), 3000, 'the bless is written');
+  eq(JSON.stringify(await partItems(page, 'output')), '[]', 'the item that moved up is not listed below');
+});
+
+test('T77 the parts of "Waiting for you": MVPs, Design inputs, Design outputs, Parked; an MVP is not listed again (CP1.12)', async (b, fake) => {
+  seedValues(fake);
+  const { page } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  const parts = await page.$$eval('[data-queue="waiting"] details.part', (ds) => ds.map((d) => d.dataset.part + ':' + d.querySelector('.part-head').textContent.trim()));
+  eq(JSON.stringify(parts), JSON.stringify(['mvps:MVPs', 'input:Design inputs: bless the plan', 'output:Design outputs: bless the result', 'parked:Parked']), 'the order of the parts');
+  eq(JSON.stringify(await partItems(page, 'input')), '[9]', 'the inputs below');
+  eq(JSON.stringify(await partItems(page, 'output')), '[8]', 'the outputs below');
+  eq(JSON.stringify(await partItems(page, 'parked')), '[13]', 'a parked item stays parked, whatever its value');
+  const all = await items(page, 'waiting');
+  eq(all.length, new Set(all).size, 'each item once');
+  eq(await count(page, 'waiting'), 13, 'the count is every waiting item');
+});
+
+test('T78 output rows are white like the others, not green (CP1.12)', async (b, fake) => {
+  seedValues(fake);
+  const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.mvps': '0' } });
+  await ready(page);
+  const colour = (sel) => page.$eval(sel, (e) => getComputedStyle(e).color + '|' + getComputedStyle(e).backgroundColor);
+  const ok = await page.evaluate(() => { const s = document.createElement('span'); s.style.color = 'var(--ok)'; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+  const inHead = await colour('[data-queue="waiting"] [data-part="input"] .part-head');
+  const outHead = await colour('[data-queue="waiting"] [data-part="output"] .part-head');
+  eq(outHead, inHead, 'the output head looks like the input head');
+  eq(await colour('[data-item="2"] > summary'), await colour('[data-item="1"] > summary'), 'an output row looks like an input row');
+  assert(!outHead.startsWith(ok + '|') && !(await colour('[data-item="2"] .title')).startsWith(ok + '|'), 'nothing green');
 });
 
 (async () => {
