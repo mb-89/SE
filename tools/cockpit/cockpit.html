@@ -1166,7 +1166,8 @@ var SEChecks = (function () {
             if (r.met !== 'yes' && r.met !== 'no') out.push('row ' + r.id + ' states a fact: Met is yes or no, not ' + r.met);
             else if (q.flag && w.front[q.flag] != null && w.front[q.flag] !== '' && (r.met === 'yes') !== TRUE(w.front[q.flag])) out.push('row ' + r.id + ' says ' + r.met + ', but the front matter has ' + q.flag + ': ' + w.front[q.flag] + '; make them agree');
           }
-          if (!legacy && r.id === 'O2' && r.met !== 'n/a' && r.evidence.trim() && !UNIT.test(r.evidence) && !NEW_SENTENCE.test(r.evidence)) out.push('row O2: tie each test to the unit of its 6.5 verification sentence (such as F56.c), or write "new 6.5 sentence:" and the sentence');
+          // O2 holds for every card, version 1 too (21 Dec): the exemption hid 133 untied rows from the person.
+          if (r.id === 'O2' && r.met !== 'n/a' && r.evidence.trim() && !UNIT.test(r.evidence) && !NEW_SENTENCE.test(r.evidence)) out.push('row O2: tie each test to the unit of its 6.5 verification sentence (such as F56.c), or write "new 6.5 sentence:" and the sentence');
         } else if (!r.evidence.trim()) out.push('row ' + r.id + ' has no answer');
       }
       const lists = def.points || [];
@@ -1289,7 +1290,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.16';
+  const PAGE_VERSION = '1.17';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
