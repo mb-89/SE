@@ -45,8 +45,8 @@ type Module struct {
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
 
 // Run writes work/state now and again after each change: a write of items/changed or steps/resolved derives the
-// step states again; a write of a counted value writes its counts, from what the watch brought; each minute of clock/minute checks the head
-// commit, and a new one derives the states again. It runs until stop.
+// step states again; a write of a counted value writes its counts, from what the watch brought; each minute of
+// clock/minute checks the head commit, and a new one derives the states again. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
 	derive := func(sio.Value) { _ = m.Refresh(true) }
 	watches := map[string]func(sio.Value){itemsName: derive, stepsName: derive,

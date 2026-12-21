@@ -956,6 +956,9 @@ values: {for n, v in #values {
 		holds: v.holds
 		many: v.many
 		if v.many == "set" {key: v.key}
+		if v.group != _|_ {group: v.group}
+		if v.count != _|_ {count: v.count}
+		if v.event != _|_ {event: v.event}
 
 		default: v.default
 	}

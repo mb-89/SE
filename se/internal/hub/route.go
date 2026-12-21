@@ -554,11 +554,14 @@ func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(),
 			s()
 		}
 	}
+	var mu sync.Mutex // each member has a watch of its own: without it, fn could get older counts last
 	for _, m := range sets {
 		stop, err := p.b.values.Watch(m, func(data []byte) {
 			if countsIn(data) == nil {
 				return // a reset to the default is no write (V7)
 			}
+			mu.Lock()
+			defer mu.Unlock()
 			if v, err := p.count(name, n); err == nil {
 				fn(v)
 			}
