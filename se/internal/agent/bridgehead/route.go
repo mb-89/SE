@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"se/internal/agent"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -35,13 +36,14 @@ func filters() map[string]bool {
 // Caught says whether the filter table catches the hook event.
 func Caught(event string) bool { return filters()[event] }
 
-// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes and
-// the files port of the status band's feed (AB5; nil: no feed is written).
+// Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
+// files port of the status band's feed (AB5; nil: no feed is written) and the guide of its chats (AB1.4).
 type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+	Guide *agent.Guide // the step context of the workspace's chats (AB1.4); nil: given at each session start only
 }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
@@ -91,7 +93,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 			env[v] = s
 		}
 	}
-	code, out, errs := RunWith(body, env, p.Hub, p.Files, p.Notes, p.Feed)
+	code, out, errs := RunAt(body, env, p)
 	return httpForm(m.Hook, code, out, errs)
 }
 
