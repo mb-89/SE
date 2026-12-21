@@ -18,6 +18,9 @@ People who build software with Claude Code or GitHub Copilot, and who want the a
 
 ## Further reading
 
-- [Cockpit](https://mb-89.github.io/SE/cockpit/)
 - [Release documentation](https://mb-89.github.io/SE/)
 - [Dev documentation](https://mb-89.github.io/SE/dev/)
+
+## Cockpit
+
+[The cockpit of SE's cards](https://mb-89.github.io/se-flow/dev/#repos=mb-89/SE) (se-flow)
