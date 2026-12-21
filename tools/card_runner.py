@@ -19,12 +19,15 @@ runner is the API box, and a cloud session is the cloud box. A card with no tag 
   body with one more version row, sets the wait label and comments the agent's report with the cost.
   A run that did not finish puts the card back as it was and says why. It sets or removes
   `se:with-person` for the next phase, and a run that handed in or stopped starts the next run.
+- The trivial path: a phase whose run flag the person left true, and that passes every gate
+  (`trivial_gate`), gets the runner's bless instead of the wait label; a build's pull request then merges
+  itself. `merge` merges the pull request of each blessed output: the bless event and the watchdog run it.
 
 Only what the repository's owner and members wrote reaches the agent: a card by anyone else is not
 taken, and a comment by anyone else is left out. No person talks to the agent; all it says is on the
 issue.
 
-Usage: `python3 tools/card_runner.py {take,claim,work,hand-in} --help`. Tests: `python3 -m unittest
+Usage: `python3 tools/card_runner.py {take,claim,work,hand-in,merge} --help`. Tests: `python3 -m unittest
 discover -s tools -p 'test_card_runner.py'`.
 """
 
@@ -92,6 +95,20 @@ TEMPLATE_EVENTS = {"design": "Design", "build": "Implementation"}
 TIERS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5"}
 #: A stop on a tier below the top raises the card's tier by this label, and the next run takes it again.
 ESCALATED = "Escalated by the cloud runner"
+# The trivial path (RUN1): a phase whose run flag `<phase>_trivial` the person left true, and that passes the
+# gates, needs no review. The gates are the bless: the runner writes it, and a build's pull request merges
+# itself when its required check is green. The runner never raises a flag; any gate that fails drops the
+# mark for this phase, and the phase goes to the person.
+RUNNER_BLESSED = "Blessed by the cloud runner"
+DROPPED = "Trivial mark dropped by the cloud runner"
+MERGING = "Merging by the cloud runner"
+TRIVIAL_FLAGS = {"design": "design_trivial", "build": "implementation_trivial"}
+TABS = {"design": "input", "build": "output"}
+BLESSED_STATES = {"design": "se:input-blessed", "build": "se:output-blessed"}
+#: The job of check.yml that the base branch's rules must require before a pull request may merge itself.
+REQUIRED_CHECK = "check"
+AUTO_MERGE = ("mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: MERGE})"
+              " { clientMutationId } }")
 TEMPLATE_CHAPTERS = {"design": ["Overview", "Design"], "build": ["Overview", "Design", "Implementation", "Field report"]}
 
 VERSIONS_HEAD = ["## Versions", "", "| Version | Date | Event | What changed |", "|---|---|---|---|"]
@@ -290,6 +307,55 @@ def needs_person(package: str) -> tuple[bool, str]:
     return False, ""
 
 
+def where_of(body: str) -> list[str]:
+    """The card's `where`: the paths of its area of work, as written (front_value lowers the case)."""
+    match = re.match(r"^---\n(.*?)\n---", (body or "").replace("\r\n", "\n"), re.S)
+    line = re.search(r"^where:\s*\[(.*)\]\s*$", match.group(1), re.M) if match else None
+    return [w.strip().strip("\"'") for w in (line.group(1).split(",") if line else []) if w.strip().strip("\"'")]
+
+
+def inside(path: str, where: list[str]) -> bool:
+    return any(path == w.rstrip("/") or path.startswith(w.rstrip("/") + "/") for w in where)
+
+
+def trivial_gate(kind: Kind, old_body: str, package: str, changed: list[str] | None = None) -> tuple[bool, list[str]]:
+    """The trivial path of one phase (RUN1): whether the person marked it trivial (its run flag was true
+    before the run), and each reason it drops the mark. No reason: the gates bless the phase. The runner
+    never raises a flag; a flag the run raised is a reason, as is a lowered one, a line of the phase's
+    chapters that is not green, a changed contract (D2), and for a build a deviation or a file outside
+    `where`."""
+    flag = TRIVIAL_FLAGS[kind.name]
+    if front_value(old_body, flag) != "true":
+        return False, []
+    why = [] if front_value(package, flag) == "true" else [f"the agent set `{flag}` to false"]
+    why += [f"the run raised `{f}`; only the person raises it" for f in TRIVIAL_FLAGS.values()
+            if front_value(package, f) == "true" and front_value(old_body, f) != "true"]
+    part = blessed_part(package, TABS[kind.name])
+    colours = line_colours(part)
+    if not_green := len(colours) - colours.count("green"):
+        why.append(f"{not_green} line{'s' if not_green > 1 else ''} of the phase not green")
+    if any(r.get("id", "").strip() == "D2" and r.get("met", "").lower().strip("* ") == "yes"
+           for r in table_rows(package)):
+        why.append("the design changes a contract (D2)")
+    if kind.name == "build":
+        moved = [r["id"].strip() for r in table_rows(part) if "deviation" in r and r.get("id", "").strip()]
+        why += [f"the build left the design ({', '.join(moved)})"] if moved else []
+        outside = [p for p in changed or [] if not inside(p, where_of(old_body))]
+        if outside:
+            why.append("files outside `where` changed: " + ", ".join(f"`{p}`" for p in outside[:5])
+                       + (f" and {len(outside) - 5} more" if len(outside) > 5 else ""))
+    return True, why
+
+
+def bless_record(tab: str, body: str) -> str:
+    """The runner's bless (RUN1): its text and the hash of the tab's part as it stands."""
+    digest = hashlib.sha256(blessed_part(body, tab).encode()).hexdigest()
+    then = ("The next run builds it." if tab == "input" else
+            "The pull request merges itself when its check is green, and the merge closes the issue.")
+    return (f"{RUNNER_BLESSED} (trivial, design {tab}): the phase kept its trivial mark and passed every gate. "
+            f"{then}\n\n<!-- se:runner-bless {json.dumps({'tab': tab, 'part_sha256': digest})} -->")
+
+
 def tier_label(tier: str) -> str:
     return f"se:model-{tier}"
 
@@ -336,6 +402,15 @@ def answer_of(comments: list[dict]) -> dict | None:
             return {**answer, "text": body[machine.end():].strip()}
         if body.startswith("Blessed by the integrator"):
             return {"act": "bless", "tab": "input", "integrator": True, "text": body.strip()}
+        runner_bless = re.search(r"<!-- se:runner-bless (\{.*?\}) -->", body)
+        if body.startswith(RUNNER_BLESSED) and runner_bless and (comment.get("user") or {}).get("login") == BOT:
+            try:
+                record = json.loads(runner_bless.group(1))
+            except ValueError:
+                continue
+            # Its hash is of the tab's part: an edit of that part after the bless stops the next phase.
+            return {"act": "bless", "tab": record.get("tab"), "part_sha256": record.get("part_sha256") or "0",
+                    "runner": True, "text": body.strip()}
     return None
 
 
@@ -637,6 +712,46 @@ class Cards:
         return found[0] if found else self.api(
             "POST", f"repos/{self.repo}/pulls", {"title": title, "head": branch, "base": base, "body": text})
 
+    def open_pulls(self) -> list[dict]:
+        """Every open pull request, in pages of 100: one read for all cards (batch by default)."""
+        found, page = [], 1
+        while True:
+            batch = self.api("GET", f"repos/{self.repo}/pulls?state=open&per_page=100&page={page}", None) or []
+            found += batch
+            if len(batch) < 100:
+                return found
+            page += 1
+
+    def requires_check(self, base: str) -> bool:
+        """Whether the base's rules require the check `check` before a merge. Raises where they cannot be read."""
+        rules = self.api("GET", f"repos/{self.repo}/rules/branches/{base}", None) or []
+        return any(rule.get("type") == "required_status_checks" and any(
+            c.get("context") == REQUIRED_CHECK
+            for c in (rule.get("parameters") or {}).get("required_status_checks") or []) for rule in rules)
+
+    def auto_merge_refused(self, pull: dict) -> str:
+        """Turns on the pull request's auto-merge: GitHub merges once the required check is green. Answers
+        "" or why GitHub refused it."""
+        try:
+            done = self.api("POST", "graphql", {"query": AUTO_MERGE, "variables": {"id": pull.get("node_id")}})
+        except RuntimeError as error:
+            return f"GitHub refused auto-merge ({error})"
+        if isinstance(done, dict) and done.get("errors"):
+            return "GitHub refused auto-merge (" + "; ".join(str(e.get("message")) for e in done["errors"]) + ")"
+        return ""
+
+    def check_of(self, pull: dict) -> str:
+        """The state of the check `check` on the pull request's head: `green`, `red` or `waiting`."""
+        sha = (pull.get("head") or {}).get("sha")
+        runs = (self.api("GET", f"repos/{self.repo}/commits/{sha}/check-runs?check_name={REQUIRED_CHECK}", None)
+                or {}).get("check_runs") or []
+        if not runs or any(r.get("status") != "completed" for r in runs):
+            return "waiting"
+        return "green" if all(r.get("conclusion") in ("success", "neutral", "skipped") for r in runs) else "red"
+
+    def merge_pull(self, pull: dict) -> None:
+        self.api("PUT", f"repos/{self.repo}/pulls/{pull['number']}/merge", {"merge_method": "merge"})
+
     def start_check(self, branch: str) -> None:
         """Starts the workflow that the base branch requires. A pull request that a workflow's token
         opens starts no workflow by itself."""
@@ -646,8 +761,10 @@ class Cards:
         """Adds first, so the card is never without a state between the two calls."""
         if added := [label for label in add if label]:
             self.api("POST", f"repos/{self.repo}/issues/{number}/labels", {"labels": added})
+        # One read for all removals: a label that is not on the card is not removed (a DELETE would fail).
+        held = labels_of(self.issue(number)) if any(remove) else []
         for label in remove:
-            if label and label in labels_of(self.issue(number)):
+            if label and label in held:
                 self.api("DELETE", f"repos/{self.repo}/issues/{number}/labels/{label}", None)
 
     def set_body(self, number: int, body: str) -> None:
@@ -697,12 +814,78 @@ def release_leftover(cards: Cards, issues: list[dict], dry: bool, say: Callable[
             release_dead(cards, issue, "the run that claimed it ended without a report")
 
 
+def merge_blessed(cards: Cards, issues: list[dict], base: str, dry: bool, say: Callable[[str], None]) -> None:
+    """A blessed output merges itself (RUN1, 20 Dec): each `se:output-blessed` card whose bless fits its
+    body as it stands, and whose branch has an open pull request without auto-merge, is merged. Where the
+    base requires the check `check`, GitHub's auto-merge waits for it; else the runner merges at a green
+    check, in this step of a later run. One read lists the pull requests of all cards."""
+    blessed = [i for i in issues if states_of(i) == [BLESSED_STATES["build"]]]
+    if not blessed:
+        return
+    pulls = {(p.get("head") or {}).get("ref"): p for p in cards.open_pulls()}
+    required: bool | None = None  # the base's rules, read once and only where a merge is due
+    for issue in blessed:
+        number = issue["number"]
+        pull = pulls.get(branch_of(card_id(issue)))
+        if not pull or pull.get("auto_merge"):
+            continue
+        answer = answer_of(cards.comments(number) if issue.get("comments") else [])
+        if not (answer and (answer.get("integrator") or answer.get("tab") == "output")
+                and blessed_as_it_stands(issue, answer)):
+            say(f"#{number}: its output bless does not fit the body as it stands; not merged")
+            continue
+        if dry:
+            say(f"#{number}: blessed; a real run would merge {pull.get('html_url')} at a green check")
+            continue
+        if required is None:
+            try:
+                required = cards.requires_check(base)
+            except RuntimeError as error:
+                say(f"#{number}: not merged: the rules of `{base}` could not be read ({error})")
+                continue
+        if required:
+            if why := cards.auto_merge_refused(pull):
+                say(f"#{number}: not merged: {why}. The integrator merges {pull.get('html_url')} by hand")
+                continue
+            cards.comment(number, f"{MERGING}: the output is blessed, so {pull.get('html_url')} merges itself when "
+                          "its check is green. The merge closes this issue and deletes the branch.")
+            say(f"#{number}: auto-merge on for {pull.get('html_url')}")
+            continue
+        # The base requires no check, so auto-merge would not wait for it: the runner merges at a green check.
+        state = cards.check_of(pull)
+        if state != "green":
+            say(f"#{number}: the check of {pull.get('html_url')} is {state}; not merged yet")
+            continue
+        try:
+            cards.merge_pull(pull)
+        except RuntimeError as error:
+            say(f"#{number}: not merged: GitHub refused the merge ({error}). The integrator merges it by hand")
+            continue
+        cards.comment(number, f"{MERGING}: the output is blessed and the check is green, so {pull.get('html_url')} "
+                      "is merged. The merge closes this issue and deletes the branch.")
+        say(f"#{number}: merged {pull.get('html_url')}")
+
+
+def merge(args: argparse.Namespace, api: Api = gh_api) -> int:
+    """The merge step: after a bless of an output (the label event), and with each routine run."""
+    cards, lines = Cards(api, args.repo), []
+    issues = [cards.issue(args.issue)] if args.issue else cards.open_packages()
+    merge_blessed(cards, issues, args.base, args.dry_run, lines.append)
+    summary("\n".join([f"**Card runner merge{' (dry run)' if args.dry_run else ''}:** "
+                       f"{len(lines) or 'no'} blessed output{'' if len(lines) == 1 else 's'}.",
+                       *[f"- {x}" for x in lines]]))
+    return 0
+
+
 def watch(args: argparse.Namespace, api: Api = gh_api) -> int:
     """The watchdog of the routine run (20 Dec): a card still suspect from the last routine run is
     released; every other card the runner holds is marked suspect, for its job to clear."""
     cards = Cards(api, args.repo)
-    lines = []
-    for issue in cards.open_packages():
+    lines: list[str] = []
+    merged: list[str] = []
+    issues = cards.open_packages()
+    merge_blessed(cards, issues, args.base, args.dry_run, merged.append)
+    for issue in issues:
         labels, number = labels_of(issue), issue["number"]
         if RUNNER in labels and SUSPECT in labels:
             lines.append(f"#{number}: still suspect since the last routine run; released")
@@ -718,7 +901,7 @@ def watch(args: argparse.Namespace, api: Api = gh_api) -> int:
                 cards.relabel(number, [], [SUSPECT])
     summary("\n".join([f"**Card runner watchdog{' (dry run)' if args.dry_run else ''}:** "
                        f"{len(lines) or 'no'} claimed card{'' if len(lines) == 1 else 's'}.",
-                       *[f"- {x}" for x in lines]]))
+                       *[f"- {x}" for x in lines], *[f"- merge: {x}" for x in merged]]))
     return 0
 
 
@@ -1140,21 +1323,31 @@ def push(tree: str, clean: str, branch: str, repo: str, token: str, remote: str 
     return commit
 
 
-def pull_request_of(cards: Cards, issue: dict, args: argparse.Namespace) -> str:
-    """A build ends in a pull request, which the integrator merges after the output's bless. The
-    merge deletes the branch. Answers the sentence for the report: the address, or what failed."""
-    text = (f"Work package: #{issue['number']}. The card runner built it: {args.run_url}\n\n"
-            "Merge it after the person blesses the design output on the issue. Do not merge it before.")
+def pull_request_of(cards: Cards, issue: dict, args: argparse.Namespace) -> tuple[str, dict | None]:
+    """A build ends in a pull request (RUN1, 20 Dec: plumbing, one per build). It merges itself once the
+    output is blessed: at once for a trivial build, else at the person's bless; the merge closes the issue
+    and deletes the branch. Answers the sentence for the report, and the pull request where one is open."""
+    text = (f"Closes #{issue['number']}. The card runner built it: {args.run_url}\n\n"
+            "It merges itself once the output is blessed on the issue: at once for a trivial build, else at "
+            "the person's bless. The person reviews on the issue, not here.")
     try:
         made = cards.pull_request(args.branch, args.base, issue.get("title") or args.package, text)
     except RuntimeError as error:
-        return f"No pull request was opened ({error}). "
+        return f"No pull request was opened ({error}). ", None
     try:
         cards.start_check(args.branch)
     except RuntimeError as error:
         return (f"Pull request: {made['html_url']} . Its check did not start ({error}); start the "
-                f"workflow `{CHECK}` on the branch by hand. ")
-    return f"Pull request: {made['html_url']} . "
+                f"workflow `{CHECK}` on the branch by hand. "), made
+    return f"Pull request: {made['html_url']} . ", made
+
+
+def changed_files(tree: str, since: str) -> list[str]:
+    """The files the branch changed since the commit, for the trivial gate's `where`."""
+    try:
+        return [f for f in git("diff", "--name-only", since, "HEAD", cwd=tree).splitlines() if f]
+    except RuntimeError:
+        return []
 
 
 def cost_line(result: dict | None, model: str) -> str:
@@ -1208,14 +1401,15 @@ def holds_base(tree: str, base_commit: str) -> bool:
 
 def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = None) -> int:
     cards, kind, number = Cards(api, args.repo), KINDS[args.kind], args.issue
-    cards.relabel(number, [], [SUSPECT])  # the job lives: its own hand-in renews the claim
+    issue = cards.issue(number)
+    if SUSPECT in labels_of(issue):  # the job lives: its own hand-in renews the claim
+        api("DELETE", f"repos/{args.repo}/issues/{number}/labels/{SUSPECT}", None)
     out = Path(args.work, "out")
     try:
         result = json.loads((out / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         result = None
     committed = git("rev-parse", "HEAD", cwd=args.tree) != args.start
-    issue = cards.issue(number)
     old_body = issue.get("body") or ""
     template = is_work_item(old_body)
     event = TEMPLATE_EVENTS[kind.name] if template else kind.event
@@ -1255,23 +1449,41 @@ def hand_in(args: argparse.Namespace, api: Api = gh_api, remote: str | None = No
             refused_push = True
     report = (read_text(out / "report.md", 6000) or str((result or {}).get("result") or "").strip()[:6000]
               or "The agent left no report.")
-    request = ""
+    request, pull = "", None
     if how == "done" and pushed and kind.name == "build":
-        request = pull_request_of(cards, issue, args)
+        request, pull = pull_request_of(cards, issue, args)
+    # The trivial path (RUN1): the gates bless a phase the person marked trivial, or the mark drops.
+    marked, dropped = (trivial_gate(kind, old_body, package or "", changed_files(
+        args.tree, args.base_commit or args.start) if kind.name == "build" else None)
+        if how == "done" and template else (False, []))
+    if marked and not dropped and kind.name == "build":
+        try:
+            # Where the base requires the check, auto-merge waits for it; else a later run's merge step merges.
+            refused = (cards.auto_merge_refused(pull) if cards.requires_check(args.base) else "") if pull else \
+                "no pull request is open"
+        except RuntimeError as error:
+            refused = f"the rules of `{args.base}` could not be read ({error})"
+        dropped = [refused] if refused else []
+    trivial = marked and not dropped
     where = (f"Branch `{args.branch}` at `{pushed[:7]}`. {request}" if pushed else
              "No branch: the issue's body holds the design input. " if how == "done" else
              "No commit was pushed. ")
     tail = f"{where}{cost_line(result, args.model)} Run: {args.run_url}"
     card = link(args.repo, number)
     if how == "done":
-        cards.set_body(number, body or compose_body(package, old_body, event, what, args.branch,
-                                                    pushed, args.date))
+        written = body or compose_body(package, old_body, event, what, args.branch, pushed, args.date)
+        cards.set_body(number, written)
         person, because = needs_person(package or "")
-        cards.relabel(number, [kind.after, WITH_PERSON if person else None],
+        cards.relabel(number, [BLESSED_STATES[kind.name] if trivial else kind.after, WITH_PERSON if person else None],
                       [kind.working, RUNNER, None if person else WITH_PERSON])
         tag = f"\n\nThe next phase needs the person ({because}): `{WITH_PERSON}`." if person else ""
+        tag += (f"\n\n{DROPPED}: {'; '.join(dropped)}. The person reviews this design {TABS[kind.name]}."
+                if dropped else "")
         cards.comment(number, f"{HANDED_IN} ({event.lower()}).\n\n{report}{tag}\n\n{tail}")
-        summary(f"**Card runner: {card} handed in ({event.lower()}).** {tail}")
+        if trivial:
+            cards.comment(number, bless_record(TABS[kind.name], written))
+        state = "blessed by its gates (trivial)" if trivial else "handed in"
+        summary(f"**Card runner: {card} {state} ({event.lower()}).** {tail}")
         outputs(chain="true")
         return 0
     # A refused push is no fault of the model: a higher tier would be refused the same (20 Dec).
@@ -1348,6 +1560,12 @@ def make_parser() -> argparse.ArgumentParser:
     watched = steps.add_parser("watch", help="the routine run's watchdog: release cards still suspect, mark the rest")
     watched.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
     watched.add_argument("--dry-run", action="store_true")
+    watched.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
+    merged = steps.add_parser("merge", help="turn on auto-merge for the pull requests of blessed outputs")
+    merged.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
+    merged.add_argument("--issue", type=int, help="this card only (the bless event's issue)")
+    merged.add_argument("--base", default=env("SE_RUNNER_BASE") or "main", help="the integration branch")
+    merged.add_argument("--dry-run", action="store_true")
     beating = steps.add_parser("heartbeat", help="beside the agent: clear the card's mark while the job lives; "
                                "the token on standard input")
     beating.add_argument("--repo", default=env("GITHUB_REPOSITORY", ""))
@@ -1366,7 +1584,7 @@ def make_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     return {"claim": claim, "take": take, "work": work, "hand-in": hand_in, "watch": watch,
-            "heartbeat": heartbeat, "next": next_run}[args.step](args)
+            "heartbeat": heartbeat, "next": next_run, "merge": merge}[args.step](args)
 
 
 if __name__ == "__main__":

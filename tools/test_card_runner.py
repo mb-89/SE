@@ -85,6 +85,12 @@ class GitHub:
         self.pulls: list[dict] = []
         self.checks: list[str] = []
         self.refuses_pulls = False
+        self.required = ["check"]  # the contexts the base branch's ruleset requires
+        self.refuses_auto_merge = False
+        self.auto_merged: list[str] = []  # node ids of the pull requests with auto-merge on
+        self.calls: list[tuple[str, str]] = []
+        self.check = ("completed", "success")  # the check `check` on every head: status, conclusion
+        self.merged: list[int] = []
 
     def card(self, number: int, labels: list[str], body: str = PLAN_CARD, blocked: int = 0,
              association: str = "OWNER") -> dict:
@@ -106,8 +112,27 @@ class GitHub:
         return sorted(runner.labels_of(self.issues[number]))
 
     def api(self, method: str, path: str, body: dict | None) -> object:
+        self.calls.append((method, path))
         if method != "GET":
             self.writes.append((method, path))
+        if path == "graphql":
+            if self.refuses_auto_merge:
+                return {"errors": [{"message": "Auto merge is not allowed for this repository"}]}
+            self.auto_merged.append(body["variables"]["id"])
+            pull = next(p for p in self.pulls if p["node_id"] == body["variables"]["id"])
+            pull["auto_merge"] = {"merge_method": "MERGE"}
+            return {"data": {}}
+        if path == f"repos/{REPO}/rules/branches/{BASE}":
+            return [{"type": "required_status_checks", "parameters": {
+                "required_status_checks": [{"context": c} for c in self.required]}}]
+        if re.fullmatch(rf"repos/{REPO}/commits/\w+/check-runs\?check_name=check", path):
+            status, conclusion = self.check
+            return {"check_runs": [{"status": status, "conclusion": conclusion}]}
+        if match := re.fullmatch(rf"repos/{REPO}/pulls/(\d+)/merge", path):
+            self.merged.append(int(match.group(1)))
+            return {"merged": True}
+        if match := re.fullmatch(rf"repos/{REPO}/pulls\?state=open&per_page=100&page=(\d+)", path):
+            return list(self.pulls) if match.group(1) == "1" else []
         if match := re.fullmatch(rf"repos/{REPO}/issues\?state=open&labels=se:package&per_page=100&page=(\d+)", path):
             return list(self.issues.values()) if match.group(1) == "1" else []
         if match := re.fullmatch(rf"repos/{REPO}/issues/(\d+)", path):
@@ -135,10 +160,13 @@ class GitHub:
             return None
         if match := re.fullmatch(rf"repos/{REPO}/pulls(\?state=open&head=acme:(.+))?", path):
             if method == "GET":
-                return [pull for pull in self.pulls if pull["head"] == match.group(2)]
+                return [pull for pull in self.pulls if pull["head"]["ref"] == match.group(2)]
             if self.refuses_pulls:
                 raise RuntimeError("GitHub Actions is not permitted to create or approve pull requests")
-            self.pulls.append({**body, "html_url": f"https://github.com/{REPO}/pull/{90 + len(self.pulls)}"})
+            n = 90 + len(self.pulls)
+            self.pulls.append({**body, "head": {"ref": body["head"], "sha": "abc"}, "base": {"ref": body["base"]},
+                               "number": n, "node_id": f"PR_{n}", "auto_merge": None,
+                               "html_url": f"https://github.com/{REPO}/pull/{n}"})
             return self.pulls[-1]
         if path == f"repos/{REPO}/actions/workflows/check.yml/dispatches":
             self.checks.append(body["ref"])
@@ -624,9 +652,10 @@ class Working(Folders):
         self.claim()
         self.agent_writes("AB1.2", DESIGN_OUTPUT, {"ended": True, "is_error": False})
         self.hand_in("build")
-        self.assertEqual([(p["head"], p["base"], p["title"]) for p in self.github.pulls],
+        self.assertEqual([(p["head"]["ref"], p["base"]["ref"], p["title"]) for p in self.github.pulls],
                          [("work/AB1.2", BASE, "AB1.2 Count the words")])
-        self.assertIn("Work package: #1.", self.github.pulls[0]["body"])
+        self.assertIn("Closes #1.", self.github.pulls[0]["body"])
+        self.assertEqual(self.github.auto_merged, [])  # not trivial: it waits for the person's bless
         self.assertEqual(self.github.checks, ["work/AB1.2"])
         self.assertIn(f"Pull request: https://github.com/{REPO}/pull/90 .", self.github.comments[1][-1]["body"])
         self.hand_in("build")
@@ -959,3 +988,257 @@ class Retry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def green_item(design_trivial: str = "true", implementation_trivial: str = "true") -> str:
+    """The example work item with every line green: no open point, no deviation, nothing marked."""
+    body = WORK_ITEM.replace("blocked_by: [\"#2773\"]\n", "")
+    body = body.replace("design_trivial: true", f"design_trivial: {design_trivial}")
+    body = body.replace("implementation_trivial: false", f"implementation_trivial: {implementation_trivial}")
+    body = body.replace("| D4 | Will the implementation be trivial? | no | ! | OP1 is open. |",
+                        "| D4 | Will the implementation be trivial? | yes | | Nothing is open. |"
+                        if implementation_trivial == "true" else
+                        "| D4 | Will the implementation be trivial? | no | | A new error type. |")
+    body = re.sub(r"### Open points\n\n\| ID \| Point[^\n]*\n\|---[^\n]*\n(\| OP\d[^\n]*\n)+\n", "", body)
+    body = re.sub(r"### Deviations\n\n\| ID \| Deviation[^\n]*\n\|---[^\n]*\n(\| DV\d[^\n]*\n)+\n", "", body)
+    body = re.sub(r"\| M1 \| (.*?) \| partly \| \| .*? \|", r"| M1 | \1 | yes | | `se note list` shows log.time-bad. |", body)
+    return body.replace("| F6 | Which tool did you wish for, and where does it belong? | ! |",
+                        "| F6 | Which tool did you wish for, and where does it belong? | |")
+
+
+GREEN = green_item()
+GREEN_DESIGN = GREEN.split("## Implementation\n")[0]
+GREEN_PLAN = GREEN.split("## Design\n")[0]
+
+
+@unittest.skipUnless(shutil.which("node"), "the writer check needs node")
+class Trivial(WorkItems):
+    """RUN1: a phase the person marked trivial, that passes the gates, needs no review; the runner never
+    raises the mark."""
+
+    def build(self, body: str = GREEN_DESIGN, left: str = GREEN, files: dict[str, str] | None = None) -> int:
+        self.github.card(1, ["se:input-blessed"], body=body)
+        self.github.say(1, "Blessed by the integrator (DEC-U76): go.")
+        self.assertEqual(self.claim(), 0)
+        for name, text in (files or {"se/internal/log/ids.go": "package log\n"}).items():
+            (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.tree / name).write_text(text)
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "work", cwd=self.tree)
+        self.agent_leaves(left, {"ended": True, "is_error": False})
+        return self.hand_in("build")
+
+    def dropped(self) -> str:
+        said = "\n".join(c["body"] for c in self.github.comments[1])
+        self.assertIn(runner.DROPPED, said)
+        self.assertFalse(any(c["body"].startswith(runner.RUNNER_BLESSED) for c in self.github.comments[1]))
+        return said
+
+    def test_the_fixture_passes_the_writer_check(self) -> None:
+        for body, kind, labels in ((GREEN, "build", ["se:wait-output"]), (GREEN_DESIGN, "design", ["se:wait-input"])):
+            self.assertEqual(runner.template_problems(runner.KINDS[kind], body, {"number": 1, "title": "t"},
+                                                      ["se:package", *labels]), [])
+
+    def test_a_trivial_card_on_plan_reaches_the_merge_with_no_review(self) -> None:
+        """T2 (new 6.5 sentence: a trivial card that stays on plan reaches the merge with no
+        `se:wait-input` or `se:wait-output`)."""
+        self.github.card(1, [], body=GREEN_PLAN)
+        self.claim()
+        self.agent_leaves(GREEN_DESIGN, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("design"), 0)
+        self.assertEqual(self.github.labels(1), ["se:input-blessed", "se:package"])
+        bless = self.github.comments[1][-1]["body"]
+        self.assertTrue(bless.startswith(f"{runner.RUNNER_BLESSED} (trivial, design input)"))
+        answer = runner.answer_of(self.github.comments[1])
+        self.assertTrue(runner.blessed_as_it_stands(self.github.issues[1], answer))
+        # The next run builds it, on the runner's bless.
+        shutil.rmtree(self.work)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        self.assertEqual(self.claim(), 0)
+        self.assertEqual(self.outputs()["kind"], "build")
+        (self.tree / "se/internal/log").mkdir(parents=True)
+        (self.tree / "se/internal/log/ids.go").write_text("package log\n")
+        git("add", "-A", cwd=self.tree)
+        git("commit", "-q", "-m", "work", cwd=self.tree)
+        self.agent_leaves(GREEN, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("build"), 0)
+        self.assertEqual(self.github.labels(1), ["se:output-blessed", "se:package"])
+        self.assertIn("Closes #1.", self.github.pulls[0]["body"])
+        self.assertEqual(self.github.auto_merged, ["PR_90"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(f"{runner.RUNNER_BLESSED} (trivial, design output)"))
+        added = [path for method, path in self.github.writes if method == "POST" and path.endswith("/labels")]
+        self.assertTrue(added)
+        self.assertNotIn("se:wait-input", json.dumps(self.github.issues[1]["labels"]))
+        self.assertEqual(sum(c["body"].startswith(runner.RUNNER_BLESSED) for c in self.github.comments[1]), 2)
+
+    def test_each_way_off_the_plan_drops_the_mark(self) -> None:
+        """T3 (new 6.5 sentence: each way a build leaves the plan drops the trivial mark and brings the card
+        to the person)."""
+        deviation = GREEN.replace("Bottom line: done", "### Deviations\n\n| ID | Deviation | Why |\n|---|---|---|\n"
+                                  "| DV1 | Two errors, not one. | Two remedies. |\n\nBottom line: done", 1)
+        yellow = GREEN.replace("| yes | | `se note list` shows log.time-bad. |",
+                               "| partly | | Met: `se note list`. Missing: the broken store. |")
+        lowered = GREEN.replace("implementation_trivial: true", "implementation_trivial: false").replace(
+            "| D4 | Will the implementation be trivial? | yes | | Nothing is open. |",
+            "| D4 | Will the implementation be trivial? | no | | A new error type. |")
+        cases = [
+            ("the build left the design (DV1)", {"left": deviation}),
+            ("1 line of the phase not green", {"left": yellow}),
+            ("the agent set `implementation_trivial` to false", {"left": lowered}),
+            ("files outside `where` changed: `tools/other.py`", {"files": {"tools/other.py": "x\n"}}),
+        ]
+        for reason, how in cases:
+            with self.subTest(reason):
+                self.setUp()
+                self.assertEqual(self.build(**how), 0)
+                self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
+                self.assertIn(reason, self.dropped())
+                self.assertEqual(self.github.auto_merged, [])
+
+    def test_a_refused_auto_merge_drops_the_mark(self) -> None:
+        self.github.refuses_auto_merge = True
+        self.assertEqual(self.build(), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:wait-output"])
+        self.assertIn("GitHub refused auto-merge (Auto merge is not allowed", self.dropped())
+
+    def test_without_a_required_check_a_later_run_merges_at_a_green_check(self) -> None:
+        """The base requires no check, so auto-merge would not wait: the merge step merges at a green check."""
+        self.github.required = []
+        self.github.check = ("in_progress", None)
+        self.assertEqual(self.build(), 0)
+        self.assertEqual(self.github.labels(1), ["se:output-blessed", "se:package"])
+        self.assertEqual(self.github.auto_merged, [])
+        merge = runner.make_parser().parse_args(["merge", "--repo", REPO, "--base", BASE])
+        runner.merge(merge, self.github.api)
+        self.assertEqual(self.github.merged, [])
+        self.assertIn("is waiting; not merged yet", (self.root / "summary").read_text())
+        self.github.check = ("completed", "failure")
+        runner.merge(merge, self.github.api)
+        self.assertEqual(self.github.merged, [])
+        self.github.check = ("completed", "success")
+        runner.merge(merge, self.github.api)
+        self.assertEqual(self.github.merged, [90])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.MERGING))
+
+    def test_a_changed_contract_drops_the_design_mark(self) -> None:
+        changed = GREEN_DESIGN.replace("| D2 | Does it change a contract? | no | | No |",
+                                       "| D2 | Does it change a contract? | yes | | The log's record. |")
+        changed = changed.replace("implementation_trivial: true", "implementation_trivial: false").replace(
+            "| D4 | Will the implementation be trivial? | yes | | Nothing is open. |",
+            "| D4 | Will the implementation be trivial? | no | | A changed contract. |")
+        self.github.card(1, [], body=GREEN_PLAN.replace("implementation_trivial: true", "implementation_trivial: false"))
+        self.claim()
+        self.agent_leaves(changed, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("design"), 0)
+        self.assertEqual(self.github.labels(1), ["se:package", "se:wait-input"])
+        self.assertIn("the design changes a contract (D2)", self.dropped())
+
+    def test_the_runner_never_marks_a_card_trivial(self) -> None:
+        """T4 (new 6.5 sentence: the runner never marks a card trivial)."""
+        plain = GREEN_PLAN.replace("design_trivial: true", "design_trivial: false").replace(
+            "implementation_trivial: true", "implementation_trivial: false")
+        self.github.card(1, [], body=plain)
+        self.claim()
+        raised = GREEN_DESIGN.replace("design_trivial: true", "design_trivial: false")
+        self.agent_leaves(raised, {"ended": True, "is_error": False})
+        self.assertEqual(self.hand_in("design"), 0)
+        # Not marked before the run: the person reviews, and the flag the agent raised is the person's to bless.
+        self.assertEqual(self.github.labels(1), ["se:package", "se:wait-input"])
+        self.assertNotIn(runner.DROPPED, self.github.comments[1][-1]["body"])
+        # Marked for the design only: the agent raised the build's flag, so the design goes to the person.
+        self.setUp()
+        self.github.card(1, [], body=GREEN_PLAN.replace("implementation_trivial: true", "implementation_trivial: false"))
+        self.claim()
+        self.agent_leaves(GREEN_DESIGN, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        self.assertEqual(self.github.labels(1), ["se:package", "se:wait-input"])
+        self.assertIn("the run raised `implementation_trivial`", self.dropped())
+        for method, path in self.github.writes:
+            self.assertFalse(path.endswith("/labels") and "trivial" in path)
+
+    def test_a_body_edited_after_the_runners_bless_stops_the_build(self) -> None:
+        """T6 (new 6.5 sentence: a body edited after the runner's bless stops the build)."""
+        self.github.card(1, [], body=GREEN_PLAN)
+        self.claim()
+        self.agent_leaves(GREEN_DESIGN, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        self.github.issues[1]["body"] = self.github.issues[1]["body"].replace("One table of IDs", "Two tables of IDs")
+        shutil.rmtree(self.work)
+        git("checkout", "-q", BASE, cwd=self.tree)
+        (self.root / "outputs").unlink()
+        self.claim()
+        self.assertEqual(self.outputs(), {})
+        self.assertIn("no bless comment fits", (self.root / "summary").read_text())
+
+    def test_a_stranger_cannot_bless_as_the_runner(self) -> None:
+        self.github.card(1, ["se:input-blessed"], body=GREEN_DESIGN)
+        self.github.say(1, runner.bless_record("input", GREEN_DESIGN), "NONE", "mallory")
+        self.assertIsNone(runner.answer_of(self.github.comments[1]))
+
+
+class Merging(Folders):
+    """RUN1, 20 Dec: a blessed output's pull request merges itself; the person reviews on the issue."""
+
+    def blessed(self, answer: str) -> None:
+        self.github.card(1, ["se:output-blessed"], body=WORK_ITEM)
+        self.github.say(1, answer)
+        self.github.pulls.append({"head": {"ref": "work/ER1.4", "sha": "abc"}, "base": {"ref": BASE}, "number": 7, "node_id": "PR_7",
+                                  "auto_merge": None, "html_url": f"https://github.com/{REPO}/pull/7"})
+
+    def merge(self, *words: str) -> int:
+        args = runner.make_parser().parse_args(["merge", "--repo", REPO, "--base", BASE, *words])
+        return runner.merge(args, self.github.api)
+
+    def test_the_persons_bless_turns_on_auto_merge_once(self) -> None:
+        part = hashlib.sha256(runner.blessed_part(WORK_ITEM, "output").encode()).hexdigest()
+        self.blessed('<!-- se:answer {"v":1,"tab":"output","act":"bless","part_sha256":"%s"} -->\n**Blessed**' % part)
+        self.assertEqual(self.merge("--issue", "1"), 0)
+        self.assertEqual(self.github.auto_merged, ["PR_7"])
+        self.assertTrue(self.github.comments[1][-1]["body"].startswith(runner.MERGING))
+        self.merge()
+        self.assertEqual(self.github.auto_merged, ["PR_7"])
+
+    def test_a_bless_of_an_older_output_merges_nothing(self) -> None:
+        self.blessed('<!-- se:answer {"v":1,"tab":"output","act":"bless","part_sha256":"%s"} -->\n**Blessed**' % ("0" * 64))
+        self.merge()
+        self.assertEqual(self.github.auto_merged, [])
+        self.assertIn("does not fit the body as it stands", (self.root / "summary").read_text())
+
+    def test_the_watchdog_merges_too_and_a_dry_run_writes_nothing(self) -> None:
+        self.blessed("Blessed by the integrator (DEC-U76): went to plan.")
+        args = runner.make_parser().parse_args(["watch", "--repo", REPO, "--base", BASE, "--dry-run"])
+        runner.watch(args, self.github.api)
+        self.assertEqual(self.github.writes, [])
+        self.assertIn("a real run would merge", (self.root / "summary").read_text())
+        args = runner.make_parser().parse_args(["watch", "--repo", REPO, "--base", BASE])
+        runner.watch(args, self.github.api)
+        self.assertEqual(self.github.auto_merged, ["PR_7"])
+
+
+class Requests(Folders):
+    """D3: how many GitHub API requests one run makes; the runner's token is the job's, not the person's."""
+
+    def test_one_design_run_makes_few_requests(self) -> None:
+        for n in range(1, 31):
+            self.github.card(n, ["se:wait-input"], body=PLAN_CARD)
+        self.github.card(31, [], body=PLAN_CARD)
+        self.claim()
+        claimed = len(self.github.calls)
+        self.agent_writes("AB1.2", DESIGN_INPUT, {"ended": True, "is_error": False})
+        self.hand_in("design")
+        # 30 waiting cards cost nothing extra: one list read, then only the card that is taken.
+        self.assertLessEqual(claimed, 6)
+        self.assertLessEqual(len(self.github.calls) - claimed, 7)
+
+
+class Workflow(unittest.TestCase):
+    """The workflow wires the merge to the bless event; that event never starts a card's run."""
+
+    def test_the_bless_event_starts_the_merge_and_no_card(self) -> None:
+        text = (Path(__file__).resolve().parent.parent / ".github/workflows/card-runner.yml").read_text()
+        self.assertIn("  issues:\n    types: [labeled]\n", text)
+        self.assertIn("github.event.label.name == 'se:output-blessed'", text)
+        self.assertIn("card_runner.py merge --repo", text)
+        card = text[text.index("\n  card:\n"):]
+        self.assertIn("github.event_name != 'issues'", card[:card.index("runs-on")])
+        self.assertNotIn("\n  push:", text)

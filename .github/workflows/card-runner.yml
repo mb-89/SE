@@ -39,11 +39,19 @@
 # Optional repository variables: SE_RUNNER_MODEL (cards in the old form; default claude-opus-5-5), SE_RUNNER_EFFORT,
 # SE_RUNNER_BUDGET_USD (the most one run may spend, default 100), SE_RUNNER_BASE (the integration
 # branch), SE_RUNNER_SE (off: the agent runs without SE's plugin).
+#
+# The merge (RUN1, 20 Dec): a build ends in a pull request that merges itself once the output is blessed.
+# A trivial build's hand-in turns on auto-merge at once. The person's bless sets `se:output-blessed`; that
+# label event starts the job `merge`, which turns on auto-merge for the card's pull request. The watchdog
+# does the same for every blessed output it finds. Where `main` requires the check `check`, GitHub merges when
+# it is green; else the merge step merges a pull request whose `check` is green.
 name: card-runner
 
 on:
   schedule:
     - cron: "17 * * * *"
+  issues:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       issue:
@@ -76,13 +84,29 @@ jobs:
       - name: Release the cards still suspect; mark the claimed ones
         env:
           GH_TOKEN: ${{ github.token }}
+          SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
         run: python3 tools/card_runner.py watch --repo "${{ github.repository }}"
+
+  # A bless of an output: its pull request merges itself. No sign-in to the Claude API is needed.
+  merge:
+    if: github.event_name == 'issues' && github.event.label.name == 'se:output-blessed'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Turn on auto-merge for the blessed output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SE_RUNNER_BASE: ${{ vars.SE_RUNNER_BASE || 'main' }}
+        run: python3 tools/card_runner.py merge --repo "${{ github.repository }}" --issue "${{ github.event.issue.number }}"
 
   card:
     needs: watchdog
     # The hourly run is the cycle, and the variable is its switch. The watchdog is skipped on a run by
     # hand, and a failed watchdog holds no card back.
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || vars.SE_CARD_RUNNER == 'on') }}
+    if: ${{ !cancelled() && github.event_name != 'issues' && (github.event_name != 'schedule' || vars.SE_CARD_RUNNER == 'on') }}
     outputs:
       chain: ${{ steps.handin.outputs.chain }}
     # One card at a time: a second run waits for the first.

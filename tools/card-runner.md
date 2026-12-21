@@ -5,8 +5,8 @@ workflow starts it on a schedule, and each run that hands a card in starts the n
 `.github/workflows/card-runner.yml` runs `tools/card_runner.py`.
 
 It began as a spike. Real runs have written design inputs and built one card to its pull request. The tests
-cover the claim and the hand-in against a GitHub in memory. RUN1 (20 Dec) built pulling by box, `se:with-person`
-and the chain. Still to build: the trivial path and the cockpit's part.
+cover the claim and the hand-in against a GitHub in memory. RUN1 built pulling by box, `se:with-person`, the
+chain, the trivial path and the merge of a blessed output.
 
 ## For an integrator or an SE agent
 
@@ -30,12 +30,23 @@ runner is in no session list, and no session can send it a message. All it says 
 - **Leave a claimed card alone.** Do not start a worker for a card with `se:runner` or with a working state. Do not
   change its labels. Do not push to its branch, `work/<package id>`. The card counts against the worker limit.
 - **Take a card only through `take`,** so the claim and the check happen in one step.
+- **The trivial path.** The run flags `design_trivial` and `implementation_trivial` in the card's front matter
+  are the trivial mark of each phase. Only the person raises one: in the plan, or at the bless of a design
+  input whose front matter raises `implementation_trivial`. The runner never raises one. A phase whose flag was
+  true before the run, and that passes every gate, needs no review: the runner blesses it ("Blessed by the cloud
+  runner") and the next phase starts. A trivial build's pull request merges itself when its check is green.
+  The gates: the agent keeps the flag; the run raises no flag; every line of the phase's chapters is green; D2
+  is `no`; and for a build, no deviation, no file outside `where`, and auto-merge allowed where the base
+  requires the check `check`. One gate that fails drops the mark for this phase, and the phase goes to the person.
+  The hand-in comment then says "Trivial mark dropped by the cloud runner" and why.
 
 Each run ends with one comment on the card. Its first words say what you do next.
 
 | The comment starts | The card then | What you do |
 |---|---|---|
-| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file. After a build it names the branch, and the comment links the pull request. | Nothing until the person answers. After a blessed output, merge the pull request. The merge deletes the branch. |
+| "Handed in by the cloud runner" | Waits for the person (`se:wait-input` or `se:wait-output`). The body holds the package file. After a build it names the branch, and the comment links the pull request. | Nothing until the person answers. The pull request merges itself at the person's bless. |
+| "Blessed by the cloud runner" | A trivial phase passed every gate: `se:input-blessed`, or `se:output-blessed` with auto-merge on. Its machine line holds the hash of the part it blessed, so an edit of that part stops the next phase. | Nothing. The cockpit counts it as a bless. |
+| "Merging by the cloud runner" | The output is blessed: its pull request merges itself when its check is green, or is merged. The merge closes the issue and deletes the branch. | Nothing. Where the check stays red, fix the branch. |
 | "Stopped by the cloud runner" | Has its earlier state again and the label `se:with-person`. The branch can hold partial work. | Take it over with a session. The runner does not take this card again. |
 | "Released by the cloud runner" | Has its earlier state again. | Nothing. The credits or the sign-in ended the run, and a later run or a session takes the card. |
 
@@ -58,10 +69,15 @@ blessed text as the first commit of `work/<package id>`. Only a build pushes tha
 it. Two cases keep a branch earlier: a design input that is too long for an issue body, and a stopped run with
 commits.
 
-A build ends in a pull request from `work/<package id>` to `main`. The hand-in comment and the run's summary link
-it. The run starts the workflow `check` on the branch, because a pull request that a workflow opens starts no
-workflow by itself. The integrator merges the pull request after the person blesses the output. GitHub deletes the
-branch at the merge.
+A build ends in a pull request from `work/<package id>` to `main`, with "Closes #N". The hand-in comment and the
+run's summary link it. The run starts the workflow `check` on the branch, because a pull request that a workflow
+opens starts no workflow by itself. The pull request merges itself once the output is blessed (RUN1): at once for
+a trivial build, else at the person's bless. The bless sets `se:output-blessed`; that label event starts the job
+`merge`, which turns on GitHub's auto-merge, and the watchdog does the same for each blessed output it finds.
+Where `main` requires the check `check`, GitHub merges when it is green. Where `main` requires no check,
+auto-merge would not wait for one, so the merge step of a later run merges the pull request once its `check` is
+green. The merge closes the issue and deletes the branch. A merge GitHub refuses is in the run's summary, and the
+integrator merges by hand. The person reviews on the issue, never on GitHub.
 
 A run that does not finish gives the card its earlier state and says why. "Stopped" means the ceiling was
 reached, the agent failed, or the package file is not in shape. "Released" means the credits ran out or the API
@@ -94,7 +110,9 @@ it would claim and writes nothing.
    card; a card named by hand is taken even with `se:with-person`. A run that hands a card in starts the next run.
 6. For the pull requests, open Settings, Actions, General in the repository. Under "Workflow permissions", tick
    "Allow GitHub Actions to create and approve pull requests". Without it, a build is still handed in, and its
-   comment says that no pull request was opened.
+   comment says that no pull request was opened. In Settings, General, tick "Allow auto-merge". A ruleset of
+   `main` that requires the check `check` makes the merge wait for it at once; without one, the routine run
+   merges a blessed pull request whose check is green.
 7. To start the cycle, add the repository variable `SE_CARD_RUNNER` with the value `on`. The scheduled run then
    starts the chain. Each run that hands a card in starts the next one, until no card is left for the runner.
    GitHub starts the scheduled run every few hours, not each hour. To stop the cycle, give the variable another
@@ -140,6 +158,5 @@ Known limits:
 - The runner's machine has no Playwright. An agent that needs it for the cockpit's tests installs it in its run.
 - An `se:sent-back` card is taken again for the phase the person sent back. After the second send-back in a
   phase it gets `se:with-person`: a session or the integrator takes it, else the person.
-- The design phase always ends at the person's review, also with nothing for the person.
 - A job ends after six hours at most.
-- The runner does not merge. The integrator merges the pull request of a blessed output.
+- The runner never merges by itself: GitHub's auto-merge does, once the required check is green.

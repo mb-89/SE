@@ -236,6 +236,25 @@ test('T1h check.cjs refuses a bad work item with exit 1', () => {
   assert(out.includes('O2'), 'names O2: ' + out);
 });
 
+test('T7a the cloud runner\'s bless of a trivial phase is a record of its own state, and only from the runner (RUN1)', () => {
+  const bless = (tab, login) => ({ body: 'Blessed by the cloud runner (trivial, design ' + tab + '): the phase kept its trivial mark.\n\n<!-- se:runner-bless {"tab": "' + tab + '", "part_sha256": "ab"} -->', user: { login } });
+  const bot = 'github-actions[bot]';
+  eq(C.judge([bless('input', bot)], 'se:input-blessed').ok, true, 'an input bless fits se:input-blessed');
+  eq(C.judge([bless('output', bot)], 'se:output-blessed').ok, true, 'an output bless fits se:output-blessed');
+  eq(C.judge([bless('output', bot)], 'se:output-blessed').runner, true, 'shown as the runner\'s');
+  assert(!C.judge([bless('input', bot)], 'se:output-blessed').ok, 'an input bless does not fit the output state');
+  assert(!C.judge([bless('input', 'mallory')], 'se:input-blessed').ok, 'a stranger\'s copy is no record');
+  eq(C.problems(issue(BODY, 'se:output-blessed'), [bless('output', bot)]), [], 'no problem for the item');
+  eq(C.judge([bless('input', bot)], 'se:input-blessed').by, 'the cloud runner (trivial)', 'named as the runner');
+});
+test('T7b the trivial chip names a next phase the person marked trivial (RUN1)', () => {
+  const at = (st) => ({ number: 7, state: 'open', labels: st ? [{ name: st }] : [], body: BODY });
+  eq(C.trivialNext(at(null)), true, 'no state: the design flag, true in the sample');
+  eq(C.trivialNext(at('se:input-blessed')), false, 'a blessed input: the implementation flag, false in the sample');
+  eq(C.trivialNext({ ...at('se:input-blessed'), body: edit(BODY, 'implementation_trivial: false', 'implementation_trivial: true') }), true, 'raised by the person');
+  eq(C.trivialNext(at('se:wait-input')), false, 'a card that waits for the person has no next phase to run');
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log('PASS ' + name); } catch (e) { failed++; console.log('FAIL ' + name + ': ' + (e && e.message)); }

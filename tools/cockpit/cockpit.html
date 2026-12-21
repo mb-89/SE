@@ -240,6 +240,12 @@ the person sent back.
   one comment that starts with `Blessed by the integrator (DEC-U76): `, then one line why. That comment has no
   `se:answer` marker. The cockpit does not show the item: it is done. The integrator closes the issue when its design
   output is blessed and merged.
+- The cloud runner blesses a phase the person marked trivial (`design_trivial` or `implementation_trivial` true
+  before the run) once it passes every gate (RUN1): it sets `se:input-blessed` or `se:output-blessed` and writes one
+  comment that starts with `Blessed by the cloud runner` and holds the machine line
+  `<!-- se:runner-bless {"tab":"input"|"output","part_sha256":"<hex>"} -->`. The cockpit counts it as a bless when
+  the runner's own account wrote it, and the Buffer tags a card whose next phase is trivial "trivial: no review".
+  Only the person raises a trivial flag.
 - The cockpit writes the answer comments and sets `se:input-blessed`, `se:output-blessed` and `se:sent-back`.
 - An agent never writes an answer comment, and never sets an answer state label itself.
 - Change the body only while the item is yours (`se:design` or `se:build`). A body change after `se:wait-input` or
@@ -912,14 +918,31 @@ var SEChecks = (function () {
     const m = fm && /^estimate_min:\s*(\d+(?:\.\d+)?)\s*$/m.exec(fm[1]);
     return m ? Number(m[1]) : null;
   }
+  // RUN1: whether the card's next phase is marked trivial: its run flag in the front matter, the design's with no
+  // state, the implementation's once the input is blessed. Only the person raises a flag; the runner never does.
+  function trivialNext(issue) {
+    const st = states(labelNames(issue))[0] || null;
+    const flag = st === null ? 'design_trivial' : st === 'se:input-blessed' ? 'implementation_trivial' : null;
+    const fm = flag && /^---\s*\n([\s\S]*?)\n---/.exec(String(issue.body || '').replace(/\r\n/g, '\n'));
+    return !!(fm && new RegExp('^' + flag + ':\\s*true\\s*$', 'm').test(fm[1]));
+  }
   function parseAnswer(body) {
     const m = /^<!-- se:answer (\{.*?\}) -->/.exec(body || '');
     if (!m) return null;
     try { return JSON.parse(m[1]); } catch (e) { return { bad: true }; }
   }
   const isIntegratorBless = (c) => !!c && (/^Blessed by the integrator[\s(,:]/.test(String(c.body || '')) || String(c.body || '').startsWith(OLD_INTEGRATOR));
-  // A record: the person's answer comment, or the integrator's bless.
-  const isRecord = (c) => !!parseAnswer(c && c.body) || isIntegratorBless(c);
+  // RUN1: the cloud runner's bless of a phase the person marked trivial, which passed every gate. Only the runner's
+  // own account writes it; its machine line names the tab and the hash of the part it blessed.
+  const RUNNER_BLESS = 'Blessed by the cloud runner';
+  function runnerBless(c) {
+    const body = String((c && c.body) || '');
+    if (!body.startsWith(RUNNER_BLESS) || ((c.user && c.user.login) || '') !== 'github-actions[bot]') return null;
+    const m = /<!-- se:runner-bless (\{.*?\}) -->/.exec(body);
+    try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; }
+  }
+  // A record: the person's answer comment, the integrator's bless, or the cloud runner's bless.
+  const isRecord = (c) => !!parseAnswer(c && c.body) || isIntegratorBless(c) || !!runnerBless(c);
   // The newest record must fit the answered state. Who wrote it is shown, not judged.
   function judge(comments, st) {
     const recs = (comments || []).filter(isRecord);
@@ -928,6 +951,11 @@ var SEChecks = (function () {
     const app = c.performed_via_github_app;
     const by = (c.user && c.user.login) || 'unknown';
     const via = app ? (app.slug || app.name || 'an app') : null;
+    const rb = runnerBless(c);
+    if (rb) {
+      const fits = (rb.tab === 'input' && st === 'se:input-blessed') || (rb.tab === 'output' && st === 'se:output-blessed');
+      return fits ? { ok: true, by: 'the cloud runner (trivial)', via, runner: true, at: c.created_at } : { ok: false, why: 'does not fit the newest answer comment (a bless by the cloud runner of the ' + rb.tab + ')' };
+    }
     if (isIntegratorBless(c)) {
       return INTEGRATOR_STATES.includes(st) ? { ok: true, by, via, integrator: true, at: c.created_at } : { ok: false, why: 'does not fit the newest answer comment (a bless by the integrator)' };
     }
@@ -1280,7 +1308,7 @@ var SEChecks = (function () {
     }
     return out.join('\n\n');
   }
-  return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, isRecord, judge, problems,
+  return { STATES, OLD_NAMES, ANSWERED, INTEGRATOR, TEMPLATE, canon, labelNames, states, estimateOf, parseAnswer, isIntegratorBless, runnerBless, trivialNext, isRecord, judge, problems,
     frontOf, isWorkItem, workItem, workItemProblems, colourOf, bottomLine, blockers, lineAnswers, partsOf, blessedPart };
 })();
 </script>
@@ -1814,6 +1842,8 @@ var SEChecks = (function () {
           // A card the API box leaves (sent back twice, a stopped run, or work that needs the person): a cloud
           // session or the integrator takes it, else the person (20 Dec).
           if (q.id === 'buffer' && (i.labels || []).some((l) => (l && l.name || l) === 'se:with-person')) tag.push('for a session or you');
+          // RUN1: the next phase is marked trivial, so its gates bless it and the person sees it only where one fails.
+          if (q.id === 'buffer' && SEChecks.trivialNext(i)) tag.push('trivial: no review');
           const m = rowMin(i);
           if (m != null) tag.push(fmtMin(m));
           $('.tag', d).textContent = tag.join(' · ');
