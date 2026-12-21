@@ -1,9 +1,12 @@
 package main
 
 import (
+	"os"
+
 	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/files"
 )
 
 // sentinel is the part of the daemon that makes the sentinel (PS3.1) the responder of guard/check in each workspace
@@ -27,6 +30,9 @@ func startSentinel(top string, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
+	// The rule card.direct-write reads the body file of a gh write: in the workspace, or in the temp folder where
+	// an agent keeps its drafts (TR1).
+	e.WithFiles(files.Real{Root: top, Rules: files.Rules{Temp: os.TempDir()}})
 	stop, err := e.Serve()
 	if err != nil {
 		return func() {}

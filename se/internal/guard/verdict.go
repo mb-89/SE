@@ -48,6 +48,14 @@ type Element struct {
 	session  string
 	patterns []Pattern
 	rules    map[string]resolve.Rule
+	files    sio.Files
+}
+
+// WithFiles gives the element the files of its workspace: the rule card.direct-write reads the body file a gh
+// write names (TR1). Without them, body files are not judged.
+func (e *Element) WithFiles(f sio.Files) *Element {
+	e.files = f
+	return e
 }
 
 // Join gives the sentinel rules of the manifests ms by name and their patterns in one list, in the order of the
@@ -200,9 +208,16 @@ func (e *Element) verdicts(a *msg.Action) []*msg.Verdict {
 func (e *Element) shellRules() shell.Rules {
 	v, err := e.port.Read(InstallName)
 	if err != nil {
-		return shell.Rules{}
+		r := shell.Rules{}
+		if e.files != nil {
+			r.Read = e.files.Read
+		}
+		return r
 	}
 	r, _ := shell.FromInstall(v)
+	if e.files != nil {
+		r.Read = e.files.Read
+	}
 	return r
 }
 

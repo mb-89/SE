@@ -739,12 +739,24 @@ class WorkItems(Folders):
         self.assertIn("the push failed", self.github.comments[1][-1]["body"])
 
     def test_the_api_box_leaves_a_build_of_a_workflow_file_to_a_session(self) -> None:
-        body = WORK_ITEM_PLAN.replace("where: [", "where: [.github/workflows/card-sweep.yml, ", 1)
-        self.assertNotEqual(body, WORK_ITEM_PLAN)
+        design = WORK_ITEM.split("## Implementation\n")[0]
+        body = design.replace("where: [", "where: [.github/workflows/card-sweep.yml, ", 1)
+        self.assertNotEqual(body, design)
         self.github.card(1, ["se:input-blessed"], body=body)
         issues = list(self.github.issues.values())
         self.assertEqual(runner.candidates(issues, "api"), [])
         self.assertEqual([i["number"] for _, i in runner.candidates(issues, "cloud")], [1])
+
+    def test_no_box_takes_a_card_that_fails_a_check(self) -> None:
+        """TR1, F56.a: a card whose facet has no 6.5 sentence, or that breaks the template, is taken by no box."""
+        self.github.card(1, [], body=WORK_ITEM_PLAN.replace("serves: [Q5]", "serves: [DEC-U81]"))
+        self.github.card(2, ["se:input-blessed"], body=WORK_ITEM_PLAN)
+        self.github.card(3, [], body=WORK_ITEM_PLAN)
+        issues = list(self.github.issues.values())
+        self.assertEqual(runner.failing_cards(issues), {1, 2})
+        self.assertEqual([i["number"] for _, i in runner.candidates(issues, "cloud")], [3])
+        self.assertEqual(self.claim("--issue", "1"), 0)
+        self.assertIn("#1 fails a check", (self.root / "summary").read_text())
 
     def send_back(self, number: int, tab: str) -> None:
         self.github.say(number, '<!-- se:answer {"v":1,"tab":"%s","act":"send-back","body_sha256":"%s",'

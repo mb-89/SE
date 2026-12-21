@@ -18,6 +18,9 @@ import (
 type Rules struct {
 	// Pwsh is the installed PowerShell version of the install record; "" while unknown.
 	Pwsh string
+	// Read reads a body file that a gh write names, for the rule card.direct-write (TR1); nil leaves body files
+	// unread. The sentinel gives it the files door of the workspace.
+	Read func(path string) ([]byte, error)
 }
 
 // Guard is the guard id of the shell rules; a refusal names guard.shell.<rule>.
@@ -79,10 +82,12 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	if d == "ps" && l.heredoc {
 		add(refuse("wrong-shell", "a bash here-document (<<) in PowerShell"))
 	}
+	line := strings.Join(a.Args, " ")
 	for _, c := range l.commands {
 		for _, v := range r.command(strip(c), d == "ps") {
 			add(v)
 		}
+		add(r.cardWrite(strip(c), line))
 	}
 	return out
 }
