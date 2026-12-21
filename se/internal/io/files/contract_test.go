@@ -10,8 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"crypto/sha256"
-	"encoding/hex"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"time"
@@ -437,13 +435,13 @@ func TestRealWriteIsWhole(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := f.List(".se"); len(l) != 1 {
-		t.Fatalf("left %v", l)
+	if l, err := f.List("."); err != nil || len(l) != 1 {
+		t.Fatalf("left %v (%v), want modules.yaml only", l, err)
 	}
 }
 
-// Finding 19 of the wave 3 review (C40, C36): the lock waits and ages by the module's clock, so a test never waits;
-// a stale lock is taken over, and its old holder's unlock leaves the new holder's lock alone.
+// Finding 19 of the wave 3 review (C40): the lock waits by the module's clock, so a test never waits. A lock has no
+// age: however long its holder works, another se waits and then refuses; it never takes the lock over.
 func TestRealLockByTheClock(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
@@ -455,43 +453,15 @@ func TestRealLockByTheClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer unlockA()
-	l := lockFile(t, full)
-	st, err := os.Stat(l)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// a clock an hour before the lock was taken: never stale, so the wait ends after 30 s of the clock
-	c := clock.NewFake(st.ModTime().Add(-time.Hour))
+	c := clock.NewFake(time.Now().Add(time.Hour)) // an hour after the lock was taken
 	b := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: c}
 	if _, err := b.lock(full); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
 		t.Fatalf("a held lock: %v", err)
 	}
-	// at the lock's time the lock gets stale after 10 s of the clock, and b takes it over
-	c.Set(st.ModTime())
+	unlockA()
 	unlockB, err := b.lock(full)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if got := c.Now().Sub(st.ModTime()); got <= staleLock || got > staleLock+time.Second {
-		t.Fatalf("taken over after %v", got)
-	}
-	unlockA()
-	if _, err := os.Stat(l); err != nil {
-		t.Fatalf("the old holder removed the new holder's lock: %v", err)
+		t.Fatalf("a free lock: %v", err)
 	}
 	unlockB()
-	if _, err := os.Stat(l); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("unlock left the lock: %v", err)
-	}
-}
-
-// lockFile gives the lock file of the file full.
-func lockFile(t *testing.T, full string) string {
-	abs, err := filepath.Abs(full)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := sha256.Sum256([]byte(abs))
-	return filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
 }
