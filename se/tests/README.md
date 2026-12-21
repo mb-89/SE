@@ -1,17 +1,17 @@
 # SE tests
 
-Chapter 7 writes these tests before the build, from the outside: story rows, use case paths and verification
-sentences (CR-14: contract lines and design behaviours are Go tests next to the code). Each test is a case in a table
+Chapter 7 writes these tests before the build, from the outside. They come from story rows, use case paths and
+verification sentences (CR-14: contract lines and design behaviours are Go tests next to the code). Each test is a case in a table
 in `cases/`: one file per story (`S2.json`), use case (`UC5.json`) and kind of requirement (`RF.json`, `RQ.json`,
-`RC.json`); a few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
+`RC.json`). A few cases that also serve a contract line keep their contract's file (`C18.json`). The Go runner
 (`go test ./tests/`) runs them. No case needs a person.
 
 The tables of iteration 2's stories and integration tests are generated (AT1.2), in `cases/i2/`: one table per
 story (`story-02-start-a-project.json`) and `integration.json`. Each `# expect:` line of a story's usage block gives
-one case (`S2.u1.e2`: story 2, the usage of row 1, expect line 2), a row with a prose usage gives one (`S2.u3`), and
+one case (`S2.u1.e2`: story 2, the usage of row 1, expect line 2). A row with a prose usage gives one (`S2.u3`), and
 each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/casegen/write` writes them;
 `go test ./tests/cases/casegen/` fails when a table is not current. A new case is pending: it runs the call
-`pending`, which no element registers, so it is red for the right reason ("not implemented") and, in normal mode,
+`pending`, which no element registers. So it is red for the right reason ("not implemented") and, in normal mode,
 not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
 `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
 the line moved). A changed line puts it back to pending; a line that is gone removes it. `SE_CASES` with the table
@@ -39,15 +39,15 @@ counted, never passed.
 | Command | Runs |
 |---|---|
 | `go test ./tests/` | In memory (default): SE's main function (`internal/app.Run`) with the fakes of the I/O modules (`internal/io/*`). No spawned binary, no disk, no git. |
-| `SE_MODE=real go test ./tests/` | Real: builds `se` and runs the real-mode cases only, each in a new temp folder with real git and the spawned binary: the agent runs (a real model) and the measurements of the real system (`real_only`). Every other case runs in memory only, with the fakes, also in the release suite; real mode skips and counts them (CR-13 #836). The I/O suites (`SE_REAL=1 go test ./internal/io/...`) check each fake against its real module once (C9). |
+| `SE_MODE=real go test ./tests/` | Real: builds `se` and runs the real-mode cases only, each in a new temp folder with real git and the spawned binary. These are the agent runs (a real model) and the measurements of the real system (`real_only`). Every other case runs in memory only, with the fakes, also in the release suite. Real mode skips and counts them (CR-13 #836). The I/O suites (`SE_REAL=1 go test ./internal/io/...`) check each fake against its real module once (C9). |
 | `SE_RED=1` | Red mode (7.4, DEC-U36): every case must fail, and only for a red reason. "not implemented": exit 3 with `se: not implemented`, `ErrNotImplemented`, or a refusal "not built yet". "no responder": the hub's refusal "no responder answers <request>". A pass is an early pass; any other failure is red for the wrong reason. The release and overhaul tiers are not red-run. |
-| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more, (a) with the wrong exit code (0 becomes 2, any other becomes 0) and (b) as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want whose words ask that SE says and changes nothing (`"unchanged": true` and only `exit`, `_not_contains` and `_empty` keys: a guardrail that does not fire in a foreign project) skips (b), and so does a `suite` case (its checks are in the suite case; only its result can be wrong). |
+| `SE_WRONG=1` | Can fail (7.4 step 3): each passing case is checked twice more. Check (a) uses the wrong exit code (0 becomes 2, any other becomes 0). Check (b) acts as if SE did nothing (the state before the run, no output, the same exit code). Its want must fail both. A want that still holds is the finding "want cannot fail". A want may have words that ask that SE says and changes nothing. It has `"unchanged": true` and only `exit`, `_not_contains` and `_empty` keys: a guardrail that does not fire in a foreign project. Such a want skips (b). So does a `suite` case (its checks are in the suite case; only its result can be wrong). |
 | `SE_SUITE=1` | Runs only the release tier: the judged tests, graded (below), and, in real mode, the agent runs (`claude -p`, headless). They cost model calls. |
 | `SE_OVERHAUL=1` | Runs only the overhaul tier: the timed tests (`"suite": true`), measurements of the real system (`real_only`, so with `SE_MODE=real`). They cost wall time (CR-13 #837). |
 | `SE_CASES=S1,UC1` | Only these case files. |
 | `SE_WAVE=1` | Only the cases of waves up to 1 (7.3). |
 
-Add `-v` to see the counts and the lists. At the end the runner reports: pass, fail, not built yet, and each kind
+Add `-v` to see the counts and the lists. At the end the runner reports pass, fail and not built yet. It also reports each kind
 of skip by name (todo, real-mode only, memory only, release tier, overhaul tier), so a skip is never silent.
 
 ## A case
@@ -67,7 +67,7 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 | `status` | `ready` (the runner runs it) or `judged` (a judged test: a model grades it; release suite). Nothing else. |
 | `todo` | The case is not written yet; the text says what is missing. The runner skips it and lists it. It does not count in the matrix or the claim check. |
 | `real_only` | `true`: the case measures the real system, which no fake can give (the wall time of SE's own suite, of a real install). It runs in real mode only; in memory it is skipped and listed. An agent run is real mode only without the key. Every other case runs in memory (CR-13 #836); a setup step with no fake in such a case is an error. |
-| `suite` | `true`: a timed test (C6: a work test reads no wall clock), with the want `within`. It is `real_only` too (a time in memory measures nothing) and runs only with `SE_MODE=real SE_OVERHAUL=1`; otherwise it is skipped and listed with the overhaul tier (CR-13 #837). |
+| `suite` | `true`: a timed test (C6: a work test reads no wall clock), with the want `within`. It is `real_only` too (a time in memory measures nothing) and runs only with `SE_MODE=real SE_OVERHAUL=1`. Otherwise it is skipped and listed with the overhaul tier (CR-13 #837). |
 | `rubric`, `pass` | Judged tests only (below) |
 | `note` | Optional. What the case assumes. |
 
@@ -91,16 +91,16 @@ Each step is an object with one key. They run in order in a new empty folder.
 | `{"se_project": {}}` | `repo`, then `se.toml` with no keys, as `se new` writes it (a project SE knows) |
 | `{"file": {"path": "p", "text": "..."}}` | Writes a file |
 | `{"commit": "message"}` | `git add -A` but the machine-local paths of C41, then `git commit` |
-| `{"sandbox": {}}` | The case folder is a clone of the SB1 sandbox at its seed (`tests/sandbox`): the seed files on `main`, `origin` at the sandbox, the sandbox's `main` at the reset commit. In memory on the git fake; in real mode a bare repository in a temp folder |
+| `{"sandbox": {}}` | The case folder is a clone of the SB1 sandbox at its seed (`tests/sandbox`). It has the seed files on `main`, `origin` at the sandbox, and the sandbox's `main` at the reset commit. In memory on the git fake; in real mode a bare repository in a temp folder |
 | `{"env": {"K": "V"}}` | Sets variables for the run. Only variables a contract names. |
 | `{"chat": "id"}` | Starts the chat as the harness does: sends the session start event (`session_id` = the id) to `se hook SessionStart`. The agent's runs of the case are in this chat (`by: agent`, below). |
 | `{"chat": {"id": "c1", "set": {"k": "v"}}}` | Also sets chat settings, as `/se-config set` leaves them |
 | `{"transcript": {"chat": "c1", "lines": ["{...}"]}}` | Writes the chat's Claude Code transcript where the product finds it (in real mode under the scratch home) |
 | `{"home_file": {"path": ".claude/settings.json", "text": "..."}}` | Writes a file in the scratch home (what an installer leaves there). Real mode only. |
 | `{"fake": "claude"}` | Puts the harness stand-in on `PATH`; it records each call in `.fake/<name>.log`. `{"fake": {"name": "claude", "version": "1.9.0 (Claude Code)"}}`: it also answers `--version` with that text |
-| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | The operating system the OS door's fake plays, the package operations it fails, the packages already on the machine with their versions, `"manager": "none"` for a machine with no package manager, the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`), and the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
-| `{"releases": {"se": ["7.1.0", "7.2.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux; the packages whose hash does not match the lock; the dev builds it offers in a folder (C22 fake). Memory only |
-| `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`; a test in `needs` passes only while that file of the repository exists; a test in `reach_git` fails when it runs sealed (C9); `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
+| `{"os": "windows"}`, `{"os": {"name": "linux", "fail": ["install git"], "installed": {"git": "2.43"}, "manager": "none", "takes": {"install git": 130}}}` | It sets the operating system the OS door's fake plays and the package operations it fails. It sets the packages already on the machine with their versions, and `"manager": "none"` for a machine with no package manager. It sets the output a failing operation gives (`"fail": {"install git": "E: Unable to locate package git"}`). It sets the fake seconds a package operation takes on the fake clock (C44 fake, C40). Memory only: in real mode a case that names another operating system, or any of these options, is skipped and listed |
+| `{"releases": {"se": ["7.1.0", "7.2.0"], "git": ["2.50"], "bad_hash": ["git 2.50"], "builds": {"/tmp/se-dev": "7.3.0-dev"}}}` | The SE releases and package versions the fake source offers, each release tested on linux. The packages whose hash does not match the lock. The dev builds it offers in a folder (C22 fake). Memory only |
+| `{"go": {"fail": ["TestX"], "needs": {"TestY": "fixed.txt"}, "reach_git": ["TestZ"], "seconds": {"TestW": 65}}}` | The programs fake answers `go list` and `go test -json` from the Go files of the fake tree, as the real `go` does (CR-13 #836). Each test passes, but those in `fail`. A test in `needs` passes only while that file of the repository exists. A test in `reach_git` fails when it runs sealed (C9). `seconds` is the time a test takes on the fake clock. That the real `go` answers in this form, and that SE's Go adapter reads it, is the programs suite (`TestRealGoJSON`, `TestRealGoAdapter`, `SE_REAL=1`). |
 | `{"terminal": false}` | RUNME runs with no terminal (headless, as a benchmark runs it). In memory the programs fake answers so; a spawned program in real mode never has a terminal |
 | `{"git_identity": null}` | Git has no identity (no `user.name`, no `user.email`). Memory only |
 | `{"sh_test": {}}` | The programs fake answers `sh -c "test -f <path>"` (also `-e`, `-d`) from the fake files: the RAID check lines (F22, CR-13 #836). Any other `sh` line is not taught. |
@@ -116,11 +116,11 @@ setup put there.
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`se hook PreToolUse`, a Bash call with this command, in the chat of the `chat` step). If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`): the door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
+| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`se hook PreToolUse`). That is a Bash call with this command, in the chat of the `chat` step. If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`). The door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the chat that the door gives an agent's `se` call (`se --chat <id>`, CR-13 #819) |
-| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). It runs in memory, against the fake (`TestFake/<test>`); the real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes; `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed; 1: it failed or does not exist; 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
+| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. Each step before the last must exit 0, or the exit it states (`{"cmd": "...", "exit": 2}`). A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory `/fake/home` of the files fake) |
@@ -131,12 +131,12 @@ setup put there.
 
 An agent run starts the real harness headless in the case folder: `claude -p <prompt> --max-turns N
 --output-format stream-json --verbose`. Its home is the case's scratch home. It may use only the tools in `allow`
-(`--allowedTools`); other tools need a permission it does not get. A step with `"model": "sonnet"` runs that model
+(`--allowedTools`). Other tools need a permission it does not get. A step with `"model": "sonnet"` runs that model
 (`--model sonnet`, CR-13 #835); without it, the harness default. Its `PATH` is `se`, the stand-ins, `git`, `go`
 and the system's basic programs. Of the host's variables it gets only those that reach the model
 (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_BASE_URL`, the proxy and its certificates).
 
-The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit, then it and its
+The run ends at its answer: when the harness writes its result event, it gets a few seconds to exit. Then it and its
 background jobs are stopped, so a worker the agent left running does not hold the case. stdout is the final answer;
 the transcript (what came until the answer) is kept for `transcript_contains` and for the grader. The want `within`
 of an agent step times its answer. `SE_TRANSCRIPTS=<folder>` keeps each agent run's transcript there as `<case id>.jsonl`. Agent runs
@@ -153,7 +153,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | Key | Must be true |
 |---|---|
 | `exit` | The exit code |
-| `within` | Seconds: the run ends within this wall time; in a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
+| `within` | Seconds: the run ends within this wall time. In a run of steps, its last step does (the steps before prepare it, such as an install). Only in a suite-only case (`"suite": true`, or an agent run) |
 | `stdout_starts` | The output starts with this text (after blank lines): what a run says first |
 | `stdout_ends` | The output ends with this text (before trailing blank lines): what a run says last |
 | `stdout_contains`, `stderr_contains` | Each text is in the output |
@@ -167,7 +167,7 @@ A `cli`, `prompt` or `hook` case with no `exit` must exit 0. A refusal states `"
 | `git_log_contains` | Each text is in `git log --format=%B` of HEAD |
 | `refs` | `{"refs/heads/main": "text"}`: the ref exists and its commit's message holds the text; `true`: it exists; `null`: it does not |
 | `branch_log` | `{"<ref>": ["text", ...]}`: each text is in `git log --format=%B <ref>` |
-| `tags` | `{"<tag>": {"at": "<ref>", "on": "<ref>", "not_on": "<ref>", "remote": "origin"}}`: the tag exists; its commit is the tip of `at`, is in the history of `on` and not in the history of `not_on`; the remote has the tag on the same commit (each optional); `true`: it exists; `null`: it does not |
+| `tags` | `{"<tag>": {"at": "<ref>", "on": "<ref>", "not_on": "<ref>", "remote": "origin"}}`: the tag exists. Its commit is the tip of `at`, is in the history of `on` and not in the history of `not_on`. The remote has the tag on the same commit (each optional). `true`: it exists. `null`: it does not |
 | `remote` | `{"<remote>/<branch>": ["text", ...]}`: the remote (a bare repository from setup) has the branch, and each text is in its log; `null`: it has no such branch |
 | `head` | The branch checked out after the run (`HEAD` when detached) |
 | `unchanged` | `true`: nothing changed in the work tree, the refs, HEAD or the remotes. A list: only these may change: paths (a folder takes what is in it; `*` patterns work), refs (`refs/heads/main`), `HEAD`, remote branches (`origin/main`, with its tracking ref `refs/remotes/origin/main`) |
@@ -179,7 +179,7 @@ A ref is named in full (`refs/heads/main`, `refs/tags/v1`, `refs/remotes/origin/
 `origin/main`). The runner takes the state of the world before and after the run; `unchanged` compares the two.
 The work tree leaves out `.git` (and, in real mode, `.fakebin`, the runner's own folder).
 
-Where the words of a case name a place (a branch, a tag, a remote, a file), the want checks that place, and
+Where the words of a case name a place (a branch, a tag, a remote, a file), the want checks that place. Also,
 `unchanged` checks that nothing else changed.
 
 ## Judged tests
@@ -191,7 +191,7 @@ A judged test (status `judged`) is for a result only judgment can read. It has `
 - `want`: optional; if present it must hold too
 
 With `SE_SUITE=1` the runner runs the case, then the grader (`claude -p`, the fixed prompt in `judged/grader.md`) reads
-the run, its output, the changed files and the transcript, and answers one verdict (pass or fail) and one reason per
+the run, its output, the changed files and the transcript. It answers one verdict (pass or fail) and one reason per
 criterion. The case passes by its `pass` rule. The results go to `judged/last.json`. Without `SE_SUITE=1` judged tests
 are skipped and counted.
 
@@ -199,7 +199,7 @@ are skipped and counted.
 
 | Tool | Checks |
 |---|---|
-| `python3 ch7/lint.py` | The form of every case: `serves`, status, remedy on every refusal, rubric and pass on every judged test, known want keys, no variable that no contract names. Counts the cases that rely on the exit default. |
+| `python3 ch7/lint.py` | The form of every case: `serves`, status, remedy on every refusal, rubric and pass on every judged test. Also known want keys, and no variable that no contract names. Counts the cases that rely on the exit default. |
 | `python3 ch7/claims.py` | Every unit and the cases that serve it (`ch7/claims.md`). A unit with no ready or judged case is a gap. |
 | `python3 ch7/matrix.py` | The verification matrix. Counts only ready and judged cases; lists the rest as gaps. |
 | `python3 ch7/waves.py` | The waves (`--check` checks them without writing). |
@@ -218,7 +218,7 @@ Each exits 1 when it finds an error or a gap.
   (refs by their full names, the remotes' far side) is in the git fake and its suite.
 - A missing program in memory: a case that needs a program missing says so with the setup step `{"missing": "contextgit"}` (any program; memory only). SE checks its prose rules itself, with no program (CR-13 #829).
 - `tests/fake`: the harness stand-in for real mode (`claude`, `copilot`). In memory the `fake` step teaches the
-  programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`, but `--version`, which is answered and not recorded.
+  programs fake the same: every call answers exit 0 and is recorded in `.fake/<name>.log`. The exception is `--version`, which is answered and not recorded.
 - `tests/events/`: hook events recorded from the real harnesses. `Stop` and `PreCompact` of Claude Code are not recorded yet (open, chapter 9). A hook's input is the recorded event of
   that kind with the case's fields over it.
 - `cases/_smoke.json`: two cases that check the runner itself (an agent run, a judged test). They serve no unit.

@@ -7,7 +7,8 @@ title: "use a tool with or without SE"
 # Story 16: use a tool with or without SE
 
 **Want**
-As a developer, I want to use one of SE's tools on a project that SE does not manage, and the same tool inside SE, so that a good tool is not locked into SE and I learn it only once.
+
+As a developer, I want to use one of SE's tools on a project that SE does not manage. I also want to use the same tool inside SE. The goal is that a good tool is not locked into SE and I learn it only once.
 
 | You do | SE does |
 |---|---|
@@ -17,7 +18,7 @@ As a developer, I want to use one of SE's tools on a project that SE does not ma
 | Set the tool up for Claude | Shows the steps, writes the runner workflow, and names each part that is still missing |
 | Give an agent its role | Prints the worker's instructions: the tool's own, then what the project adds |
 | Set the project's settings | Lists each setting with its value and where the value comes from |
-| In an SE project, add the tool to the dependencies | SE starts the tool with the hub; its commands appear in the shell, in the session and as the agent's tools, generated from the file |
+| In an SE project, add the tool to the dependencies | SE starts the tool with the hub. Its commands appear in the shell, in the session and as the agent's tools, generated from the file |
 
 ## Usage
 
@@ -39,7 +40,7 @@ node flow.html help
 node flow.html waiting
 # expect: the cards that wait for you, the same list as the page
 ```
-Node runs the file as it is: the HTML part is a comment to Node, and the script part is a comment to the browser
+Node runs the file as it is: the HTML part is a comment to Node. The script part is a comment to the browser
 (F65.c). The tool's help, its commands and its agent tools all come from one manifest in the file (F65.d).
 
 ### Set the tool up for Claude

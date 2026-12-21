@@ -2,6 +2,7 @@
 kind: use-case
 id: UC1
 title: "Start SE"
+traces: [Story 1, Story 2, Story 3]
 ---
 
 # UC1 Start SE

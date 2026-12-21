@@ -2,6 +2,7 @@
 kind: use-case
 id: UC3
 title: "Propose the next step"
+traces: [Story 3]
 ---
 
 # UC3 Propose the next step

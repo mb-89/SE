@@ -7,7 +7,8 @@ title: "work on a foreign project"
 # Story 4: work on a foreign project
 
 **Want**
-As a user, I want SE's help in a project that SE does not manage, so that I can work there under that project's own house rules.
+
+As a user, I want SE's help in a project that SE does not manage. Then I can work there under that project's own house rules.
 
 | You do | SE does |
 |---|---|

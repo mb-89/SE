@@ -2,6 +2,7 @@
 kind: use-case
 id: UC13
 title: "Benchmark a version"
+traces: [Story 9]
 ---
 
 # UC13 Benchmark a version

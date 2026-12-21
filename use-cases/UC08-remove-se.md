@@ -2,6 +2,7 @@
 kind: use-case
 id: UC8
 title: "Remove SE"
+traces: [Story 6]
 ---
 
 # UC8 Remove SE

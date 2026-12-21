@@ -7,7 +7,8 @@ title: "run the build in streams"
 # Story 12: run the build in streams
 
 **Want**
-As a user, I want to run the implementation in parallel streams with sync points, and to backlog what does not fit, so that the build meets its deadline and the trace stays clean.
+
+As a user, I want to run the implementation in parallel streams with sync points, and to backlog what does not fit. The goal is that the build meets its deadline and the trace stays clean.
 
 On the path, a colleague shows you this on day 4.
 
