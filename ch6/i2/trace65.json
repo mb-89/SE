@@ -112,7 +112,7 @@
   "F55.c": "Test: the result is in the history; a new model gets a new baseline",
   "F55.d": "Test with a faked harness fault in three jobs",
   "F55.e": "Test: a run with the hub off runs the same tasks and records both results",
-  "F56.a": "Test: the queue follows the plan's order; an item with a failing check is not listed",
+  "F56.a": "Test: the queue opens with the items of most value, the plan's order after; an item with a failing check is not listed",
   "F56.b": "Test: a blessed input refuses changes",
   "F56.c": "Test: a failing test run blocks the bless; a deviation is listed",
   "F56.d": "Test: a sent-back tab is reworked and the round counted",

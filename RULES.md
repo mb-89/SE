@@ -12,7 +12,8 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **No special treatment** for single commands (such as `se push release`).
 - **A missing version is the latest.** Whatever wants an old version declares it.
 - **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence, and a card that
-  fails a check never leaves the box: it is written only through `tools/card_write.py` (TR1).
+  fails a check never leaves the box: it is written only through `tools/card_write.py` (TR1). The plan places a
+  card, it does not gate it: blocked by the card it depends on, or a blocker of one of the next milestones.
 - **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault
   (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
   obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.

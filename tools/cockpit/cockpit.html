@@ -180,9 +180,8 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   `implementation_trivial` (`true` or `false`) and `estimate_min`. Optional: `blocked_by`, `refs`, `inherited`, and
   the model tier of each phase, `design_model` and `implementation_model` (`haiku`, `sonnet` or `opus`; without
   one, the runner's rule picks it: Design opus, Implementation sonnet, one tier lower where the phase is trivial).
-  A new card has `template_version: 2`. A missing version is the latest: only a card that declares
-  `template_version: 1` keeps its old point tables, until PS2.12 converts it. Everything that links goes here, never
-  into prose.
+  A missing `template_version` is the latest; only `template_version: 1` keeps the old point tables, until
+  PS2.12. Everything that links goes here, never into prose.
 - **Four chapters**, as `##` headings, in this order: `Overview` (the planner), `Design`, `Implementation` and
   `Field report` (the worker). A chapter is due from a state on: the Overview always, the Design from
   `se:wait-input`, the other two from `se:wait-output`. No other `##` section, except `## Versions`. Never write
@@ -218,17 +217,8 @@ cockpit can read. The template's rows and values are the line `const TEMPLATE = 
   interface or contract is new or changed, and it is no spike; changed texts, new files and new dependencies the
   design names are trivial. The check refuses `implementation_trivial: true` with open points in the Design, a
   changed contract (D2 `yes`) or kind `spike`.
-- **The trace (TR1):** `serves` names requirement facets (such as `F56.a`) that have a 6.5 verification sentence
-  in `ch6/i2/trace65.json`, which `ch6/i2/verify65.py` writes from `board-export/work.md`. **O2** ties each check to
-  the unit of one of those facets. A sentence written on the card is refused: where no facet fits the work, add one
-  to the requirement's verification column as its next letter, run `verify65.py` (errors 0), then write the card.
-- **One write path:** a card is created or edited only through `tools/card_write.py`, which writes nothing while a
-  check fails; SE's shell guard refuses any other write of a card's body (`card.direct-write`). A write from
-  outside SE meets the gate: a failing edit goes back to the body before it, a failing new card is closed. A card
-  that fails a check joins no queue: the cockpit lists it under the problems, and the runner does not take it.
-- **The plan places, it does not gate:** a card need not be in `ch6/i2/packages.yaml` to be written. The writer
-  places it for its order: blocked by the card it depends on, or else as a blocker of one of the next milestones,
-  as early as the work is wanted, so nothing is dropped.
+- **Trace (TR1):** `serves` names facets with a 6.5 sentence (`ch6/i2/trace65.json`); O2 names their units. Write
+  a card only through `tools/card_write.py`; `se/process/templates/work-item/work-agent.md` has the rules.
 - **IDs are stable.** Every ID is unique in the body. Keep a row's ID when you edit it: the person's answer names
   the line by its ID, and the cockpit shows that answer on the line again after your edit.
 
@@ -955,7 +945,6 @@ var SEChecks = (function () {
   }
   // The problems of one issue, as the page lists them. comments null: not read, so the answer record is not judged.
   // Done (closed) items are not checked. A blessed design output needs no estimate any more.
-  // trace: the facets of ch6/i2/trace65.json (TR1); null or left out where the repository has none.
   function problems(issue, comments, trace) {
     if (issue.state === 'closed') return [];
     const s = states(labelNames(issue));
@@ -1093,8 +1082,7 @@ var SEChecks = (function () {
   // The disposition of an open point (PS2.11): empty from the worker; an issue or person from the integrator.
   const ISSUE = /^(#\d+|[\w.-]+\/[\w.-]+#\d+)$/;
   // A card of template version 1 keeps the point table of version 1 and needs no row the template added since
-  // (PS2.11). PS2.12 converts those cards before iteration 3 and removes this. A missing version is the latest
-  // (TR1): only a card that declares a lower version is old.
+  // (PS2.11) until PS2.12. A missing version is the latest (TR1).
   const isLegacy = (front) => {
     const v = String((front || {}).template_version == null ? '' : front.template_version).trim();
     return !!TEMPLATE.legacy && v !== '' && Number(v) < Number(TEMPLATE.version);
@@ -1117,11 +1105,9 @@ var SEChecks = (function () {
     return (where || []).some((e) => { const w = String(e).replace(/^\.\//, ''); return p === w || p.startsWith(w.endsWith('/') ? w : w + '/'); });
   }
   const listOf = (v) => Array.isArray(v) ? v : String(v || '').replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-  // The unit of a 6.5 verification sentence: a requirement facet such as F56.c, C1.a, IF3.b or Q2.a, or a whole
-  // requirement with one sentence, such as Q13.
+  // The unit of a 6.5 sentence: a facet (F56.c, IF3.b) or a requirement with one sentence (Q13).
   const UNIT = /\b(?:IF|[FCQ])\d+(?:\.[a-z])?\b/;
   const UNITS = /\b(?:IF|[FCQ])\d+(?:\.[a-z])?\b/g;
-  // A sentence written on the card itself (before TR1): nothing collects it, so the card's facet has no sentence.
   const NEW_SENTENCE = /new 6\.5 sentence:/i;
   const INSTALL = /\b(install|pip|npm|apt(-get)?|brew|go get)\b/i;
   const REFUSED = /\b(refused|denied|blocked|forbidden|401|403|404|407)\b/i;
@@ -1148,22 +1134,20 @@ var SEChecks = (function () {
     return out;
   }
   const TRUE = (v) => String(v).trim().toLowerCase() === 'true';
-  const FACET_REMEDY = 'where no facet fits the work, add one to the requirement\'s verification column (board-export/work.md) as its next letter, run ch6/i2/verify65.py (errors 0), then write the card';
-  const O2_UNTIED = 'row O2: tie each test to the unit of a 6.5 verification sentence of a facet the card serves (such as F56.c); a sentence written on the card is collected by nothing: ' + FACET_REMEDY;
-  // The trace of a work item (TR1): every facet in `serves` is a requirement facet with a 6.5 verification sentence,
-  // and O2 names only units of those facets. trace is ch6/i2/trace65.json ({facets: {unit: sentence}}), which
-  // verify65.py writes; without a trace (another repository) nothing is judged.
+  const FACET_REMEDY = 'else add one to the verification column, run ch6/i2/verify65.py';
+  const O2_UNTIED = 'row O2: tie each test to a 6.5 unit of a facet in serves (such as F56.c), not a sentence on the card; ' + FACET_REMEDY;
+  // TR1: serves names facets with a sentence in trace; O2 names only their units.
   function traceProblems(body, trace) {
     const facets = trace && trace.facets;
     if (!facets) return [];
     const w = workItem(body);
     const out = [];
     const serves = listOf(w.front.serves);
-    for (const f of serves) if (!Object.prototype.hasOwnProperty.call(facets, f)) out.push('serves ' + f + ': not a requirement facet with a 6.5 verification sentence; name the facets the card serves (such as F56.a); ' + FACET_REMEDY);
+    for (const f of serves) if (!Object.prototype.hasOwnProperty.call(facets, f)) out.push('serves ' + f + ': no facet with a 6.5 sentence; ' + FACET_REMEDY);
     const o2 = w.chapters.Overview && w.chapters.Overview.rows.find((r) => r.id === 'O2');
     if (o2 && o2.met !== 'n/a') {
       for (const u of new Set(String(o2.evidence).match(UNITS) || [])) {
-        if (!serves.includes(u)) out.push('row O2 names ' + u + ', which is not a facet the card serves (' + (serves.join(', ') || 'none') + '): add it to `serves`, or tie the test to a unit of one of them');
+        if (!serves.includes(u)) out.push('row O2 names ' + u + ', which is not a facet the card serves');
       }
     }
     return out;
@@ -1334,7 +1318,7 @@ var SEChecks = (function () {
   // ---------- Settings and storage ----------
   const KEY = { token: 'se-cockpit.token', repos: 'se-cockpit.repos', oldRepo: 'se-cockpit.repo', iter: 'se-cockpit.iter', interval: 'se-cockpit.interval', workers: 'se-cockpit.workers', mvps: 'se-cockpit.mvps' };
   // The page's own version. A newer cockpit.html in Git gets an asterisk next to it (DEC-U69).
-  const PAGE_VERSION = '1.18';
+  const PAGE_VERSION = '1.19';
   const SOURCE = { repo: 'mb-89/SE', ref: 'main', path: 'tools/cockpit/cockpit.html' };
   // The estimate calibration, in Git in each repository (DEC-U72). The page reads it; the integrator writes it.
   const CALIBRATION = '.se/calibration.yaml';
@@ -1515,8 +1499,7 @@ var SEChecks = (function () {
     const st = s.length === 1 ? s[0] : null;
     // A blessed design output is done: not checked and never shown, by the integrator (DEC-U76) or by the person (CP1.4).
     if (st === 'se:output-blessed') return { q: 'done' };
-    // A card that fails a check, its trace included, joins no queue (TR1, F56.a): it is listed as a problem only.
-    const why = SEChecks.problems({ state: i.state, labels: labelsOf(i), body: i.body }, null, traceOf(i._repo));
+      const why = SEChecks.problems({ state: i.state, labels: labelsOf(i), body: i.body }, null, traceOf(i._repo));
     if (why.length) return { q: 'problem', why: why.join('; ') };
     if (st === 'se:wait-input' || st === 'se:wait-output') {
       return { q: 'waiting', st, part: labelsOf(i).includes(PARKED) ? 'parked' : st === 'se:wait-input' ? 'input' : 'output' };
@@ -2695,8 +2678,7 @@ var SEChecks = (function () {
     }
     return out.map((x) => ({ item: x.item || '', est: Number(x.estimate_min), real: Number(x.real_min) })).filter((x) => x.est > 0 && x.real > 0);
   }
-  // The trace of a repository (TR1): ch6/i2/trace65.json, the requirement facets with a 6.5 sentence. A repository
-  // without it, or a token that cannot read files, checks no trace.
+  // The trace of a repository (TR1); none where it has no such file.
   const TRACE = 'ch6/i2/trace65.json';
   const traceFiles = new Map();    // repo -> {etag, trace}
   const traceOf = (repo) => (traceFiles.get(repo) || {}).trace || null;
@@ -2705,8 +2687,7 @@ var SEChecks = (function () {
     try {
       const r = await gh(repoPath(repo) + '/contents/' + TRACE.split('/').map(encodeURIComponent).join('/'), { etag: old && old.etag, raw: true });
       if (r.status !== 304) {
-        const trace = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
-        traceFiles.set(repo, { etag: r.etag, trace });
+        traceFiles.set(repo, { etag: r.etag, trace: JSON.parse(r.data) });
         renderSoon();
       }
     } catch (e) {
