@@ -295,18 +295,32 @@ func TestForeignProjectTakesNoSetting(t *testing.T) {
 	}
 }
 
-// The owner follows a hand edit with no call: the next look writes the value again.
-func TestOwnerFollowsAHandEdit(t *testing.T) {
-	x, c := serving(t, map[string]string{ProjectFile: ""})
-	x.put(t, ProjectFile, "components: {se: {config: {checks: {tests.quiet: 7}}}}\n")
-	for range 200 { // the fake clock moves until the owner's loop has waited once
-		c.Sleep(Pace)
-		if in, _ := InForce(x.h.Read(Name), ""); in["tests.quiet"].Value == 7 {
+// eventually waits for ok while the fake clock moves: the owner's loop runs beside the test.
+func eventually(t *testing.T, c *clock.Fake, what string, ok func() bool) {
+	t.Helper()
+	for range 500 {
+		if ok() {
 			return
 		}
+		c.Sleep(Pace)
 		time.Sleep(time.Millisecond)
 	}
-	t.Error("se.yaml says 7, and settings/effective never does")
+	t.Error(what)
+}
+
+// The owner follows a hand edit, and a component that adds a parameter, with no call.
+func TestOwnerFollowsItsSources(t *testing.T) {
+	x, c := serving(t, map[string]string{ProjectFile: ""})
+	x.put(t, ProjectFile, "components: {se: {config: {checks: {tests.quiet: 7}}}}\n")
+	eventually(t, c, "se.yaml says 7, and settings/effective never does", func() bool {
+		in, _ := InForce(x.h.Read(Name), "")
+		return in["tests.quiet"] != nil && in["tests.quiet"].Value == 7
+	})
+	x.h.Given(installName, "item/an-update-is-out.yaml")
+	eventually(t, c, "a component is installed, and its setting never comes", func() bool {
+		in, _ := InForce(x.h.Read(Name), "")
+		return len(in) > 6
+	})
 }
 
 // A value that SE cannot apply is a finding that names the file; the fix closes it.

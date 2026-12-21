@@ -85,7 +85,7 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		}
 	}
 	for _, m := range manifests.Messages {
-		it, err := item("registry/manifests", m)
+		it, err := item(manifestsName, m)
 		if err != nil {
 			return nil, err
 		}
@@ -118,7 +118,7 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 		}
 	}
 	for _, m := range install.Messages {
-		it, err := item("install/record", m)
+		it, err := item(installName, m)
 		if err != nil {
 			return nil, err
 		}

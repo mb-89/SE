@@ -25,6 +25,12 @@ const FindingsName = "findings/settings"
 // RuleNotInForce is the rule of a value in a settings file that SE does not apply.
 const RuleNotInForce = "settings.not-in-force"
 
+// The values the parameters come from.
+const (
+	manifestsName = "registry/manifests"
+	installName   = "install/record"
+)
+
 // Pace is how often the owner looks at the settings files. The sentinel does not wait for it: it calls Follow.
 const Pace = time.Second
 
@@ -47,7 +53,7 @@ type Service struct {
 	Elsewhere func(key string) bool
 
 	mu   sync.Mutex
-	last string // the files of the last write
+	last string // the files of the last write; "" writes at the next look
 }
 
 // layers are the settings of the workspace as its files hold them now.
@@ -78,6 +84,19 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message", Remedy: "send a request"}
 			}
 			return fn(r)
+		})
+		if err != nil {
+			stop()
+			return func() {}, err
+		}
+		stops = append(stops, s)
+	}
+	for _, name := range []string{manifestsName, installName} { // a component adds or takes away parameters
+		s, err := o.Port.Watch(name, func(sio.Value) {
+			o.mu.Lock()
+			o.last = ""
+			o.mu.Unlock()
+			_ = o.Follow()
 		})
 		if err != nil {
 			stop()
@@ -167,7 +186,7 @@ func (o *Service) files() []file {
 // layers reads the registered parameters and the values of the files.
 func (o *Service) layers(files []file) (layers, error) {
 	l := layers{project: map[string]Entry{}, chats: map[string][]Override{}}
-	manifests, err := o.Port.Read("registry/manifests")
+	manifests, err := o.Port.Read(manifestsName)
 	if err != nil {
 		return l, err
 	}
@@ -181,7 +200,7 @@ func (o *Service) layers(files []file) (layers, error) {
 			manifests.Messages = append(manifests.Messages, it)
 		}
 	}
-	install, err := o.Port.Read("install/record")
+	install, err := o.Port.Read(installName)
 	if err != nil {
 		return l, err
 	}
