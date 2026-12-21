@@ -16,9 +16,11 @@ The same line runs in sh and PowerShell 7. In cmd, write `se\RUNME.cmd` (cmd rea
 se/RUNME.cmd showcase
 ```
 
-## Documentation
+## Further reading
 
-[released version](https://mb-89.github.io/SE/) or [development version](https://mb-89.github.io/SE/dev/).
+- [Cockpit](https://mb-89.github.io/SE/cockpit/): your queue of cards to bless, also on the phone
+- [Documentation, released version](https://mb-89.github.io/SE/)
+- [Documentation, development version](https://mb-89.github.io/SE/dev/)
 
 ## Who it is for
 
