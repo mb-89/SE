@@ -216,7 +216,7 @@ func TestBuildCallsObsDocumentThenObsHtml(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(out); err != nil || string(b) != goodPage {
+	if b, err := os.ReadFile(out); err != nil || string(b) != string(Dictate([]byte(goodPage))) {
 		t.Fatalf("page %q, %v", b, err)
 	}
 	if r.vaultSeen == "" {

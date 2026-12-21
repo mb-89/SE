@@ -2286,6 +2286,158 @@ test('T93 Comment in Swipe opens a speech bubble over the card and a second tap 
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
+
+// ---------- Dictation in every field (PG16, IF4.g) ----------
+const DICTATE_JS = path.resolve(__dirname, '..', '..', '..', 'se', 'internal', 'pages', 'frame', 'dictate.js');
+const FRAME_PAGE = path.resolve(__dirname, '..', '..', '..', 'se', 'internal', 'pages', 'frame', 'testdata', 'comment.dictated.html');
+// A fake speech API: start() counts; window.__say(text, final) and window.__end() drive the recogniser that runs.
+function fakeSpeech() {
+  window.__starts = 0;
+  class SR {
+    start() { window.__starts += 1; window.__sr = this; window.__lang = this.lang; }
+    stop() { setTimeout(() => this.onend && this.onend(), 0); }
+    abort() { this.stop(); }
+  }
+  window.__say = (text, final) => { const r = [{ transcript: text }]; r.isFinal = final; window.__sr.onresult({ resultIndex: 0, results: [r] }); };
+  window.__fail = (error) => { window.__sr.onerror({ error }); window.__sr.onend(); };
+  window.__end = () => window.__sr.onend();
+  Object.defineProperty(window, 'SpeechRecognition', { value: SR, configurable: true, writable: true });
+  Object.defineProperty(window, 'webkitSpeechRecognition', { value: SR, configurable: true, writable: true });
+}
+function noSpeech() {
+  for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { value: undefined, configurable: true, writable: true });
+}
+async function dictateInto(page, field, words) {
+  const m = await page.$(field);
+  const btn = await m.evaluateHandle((f) => f.parentElement.querySelector(':scope > .dictate'));
+  await btn.click();
+  await until(() => page.evaluate(() => window.__starts > 0 && window.__sr), 2000, 'the recogniser starts');
+  eq(await btn.getAttribute('aria-pressed'), 'true', 'the bubble is pressed');
+  await page.evaluate(([w]) => window.__say(w.split(' ').slice(0, 2).join(' '), false), [words]);
+  const pop = await m.evaluateHandle((f) => f.parentElement.querySelector(':scope > .dictate-pop'));
+  assert((await pop.textContent()).includes(words.split(' ').slice(0, 2).join(' ')), 'the words not yet final show in the pop-up');
+  eq(await m.inputValue().then((v) => v.includes(words)), false, 'words not yet final stay out of the field');
+  await page.evaluate(([w]) => { window.__say(w, true); window.__end(); }, [words]);
+  await until(async () => (await btn.getAttribute('aria-pressed')) === 'false', 2000, 'the bubble is idle again');
+  return btn;
+}
+
+test('T88 dictation, speech API faked: the words land in an item comment and in a line comment, the line note holds them, nothing is sent (PG16, IF4.g)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const { page, errors, ctx } = await open(b, fake, { poll: 60000 });
+  await ctx.addInitScript(fakeSpeech);
+  await page.reload();
+  await ready(page);
+  await openItem(page, 1);
+  // The item comment: the bubble sits inside the field and adds no row.
+  await page.click('[data-item="1"] > summary button[data-act="comment"]');
+  const item = '[data-item="1"] > summary .bubble .answer-text';
+  const box0 = await page.$eval(item, (f) => { const r = f.getBoundingClientRect(); return [r.width, r.height]; });
+  const btn = await page.$eval(item, (f) => !!f.parentElement.querySelector(':scope > .dictate'));
+  assert(btn, 'the field has its bubble');
+  const geo = await page.$eval(item, (f) => {
+    const b = f.parentElement.querySelector(':scope > .dictate').getBoundingClientRect(); const r = f.getBoundingClientRect();
+    return { inside: b.left >= r.left && b.right <= r.right && b.top >= r.top && b.bottom <= r.bottom, room: parseFloat(getComputedStyle(f).paddingRight) >= b.width, bottomRight: r.right - b.right < 16 && r.bottom - b.bottom < 16 };
+  });
+  assert(geo.inside, 'the bubble is inside the field');
+  assert(geo.room, 'the field keeps room for the bubble');
+  assert(geo.bottomRight, 'the bubble sits bottom right in a text box');
+  // A twin field without the bubble, in the same place: the bubble changes neither width nor height.
+  const twin = await page.$eval(item, (f) => {
+    const t = document.createElement('textarea'); t.className = f.className; t.rows = f.rows; t.setAttribute('data-dictate', 'off');
+    f.parentElement.after(t); const r = t.getBoundingClientRect(); t.remove(); return [r.width, r.height];
+  });
+  eq(JSON.stringify(box0), JSON.stringify(twin), 'the field keeps its size');
+  await page.fill(item, 'Bless, but');
+  await page.$eval(item, (f) => f.setSelectionRange(f.value.length, f.value.length));
+  await dictateInto(page, item, 'keep the old chart');
+  eq(await page.inputValue(item), 'Bless, but keep the old chart', 'the words land at the cursor with a space');
+  eq(await page.evaluate(() => window.__lang), await page.evaluate(() => navigator.language), 'the person\'s language');
+  // A line comment: the words reach the line note that goes with the answer.
+  await page.click(lineBtn(1, 'OP3', 'bless'));
+  await page.click(lineBtn(1, 'F6', 'bless'));
+  await page.click(lineBtn(1, 'M1', 'comment'));
+  const line = '[data-item="1"] details.ln[data-line="M1"] .answer-text';
+  await page.focus(line);
+  await dictateInto(page, line, 'Reach the notes errors live.');
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'dictation sends nothing');
+  await page.click('[data-item="1"] > summary button[data-act="send-back"]');
+  await until(() => fake.issues.get(1).labels.includes('se:sent-back'), 5000, 'sent back by the person');
+  eq(JSON.stringify(marker(fake.issues.get(1).comments[0]).notes), '{"M1":"Reach the notes errors live."}', 'the line note holds the dictated words');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T89 dictation without the speech API: the bubble opens the hint for the device and focuses the field (PG16, IF4.g)', async (b, fake) => {
+  fake.add({ number: 4, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page, errors, ctx } = await open(b, fake, { poll: 60000, viewport: PHONE, storage: { 'se-cockpit.swipe': '0' } });
+  await ctx.addInitScript(noSpeech);
+  await page.reload();
+  await ready(page);
+  await page.click('[data-item="4"] > summary button[data-act="comment"]');
+  const f = '[data-item="4"] > summary .bubble .answer-text';
+  const btn = await page.$eval(f, (x) => { const b = x.parentElement.querySelector(':scope > .dictate').getBoundingClientRect(); return [b.width, b.height]; });
+  assert(btn[0] >= 32 && btn[1] >= 32, 'the bubble is at least 32 px');
+  await page.$eval(f, (x) => x.parentElement.querySelector(':scope > .dictate').click());
+  const pop = await page.$eval(f, (x) => { const p = x.parentElement.querySelector(':scope > .dictate-pop'); return p && !p.hidden ? p.textContent : ''; });
+  eq(pop, await page.evaluate(() => window.SEDictate.hintFor(navigator.userAgent, navigator.maxTouchPoints > 1)), 'the hint for this device');
+  eq(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('answer-text')), true, 'the field has the focus');
+  // The hint per device is a pure function.
+  const hints = await page.evaluate(() => ['Linux; Android 14', 'iPhone; CPU iPhone OS 17', 'Macintosh; Intel Mac OS X', 'Windows NT 10.0', 'X11; Linux x86_64'].map((u) => window.SEDictate.hintFor(u)));
+  assert(hints[0].includes('keyboard') && hints[1].includes('keyboard'), 'a phone uses the keyboard microphone');
+  assert(hints[2].includes('Fn'), 'a Mac uses Fn twice');
+  assert(hints[3].includes('Win+H'), 'Windows uses Win+H');
+  assert(hints[4].includes('Chrome'), 'any other names a browser that has it');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T90 dictation, a refused service (Edge with the policy off) shows the device hint; the repository field has no bubble (PG16, IF4.g)', async (b, fake) => {
+  fake.add({ number: 4, title: 'Input waits', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page, errors, ctx } = await open(b, fake, { poll: 60000 });
+  await ctx.addInitScript(fakeSpeech);
+  await page.reload();
+  await ready(page);
+  await page.click('[data-item="4"] > summary button[data-act="comment"]');
+  const f = '[data-item="4"] > summary .bubble .answer-text';
+  await page.$eval(f, (x) => x.parentElement.querySelector(':scope > .dictate').click());
+  await until(() => page.evaluate(() => window.__starts > 0), 2000, 'the recogniser starts');
+  await page.evaluate(() => window.__fail('service-not-allowed'));
+  const pop = await page.$eval(f, (x) => { const p = x.parentElement.querySelector(':scope > .dictate-pop'); return p && !p.hidden ? p.textContent : ''; });
+  assert(pop.includes('no dictation'), 'the hint shows: ' + pop);
+  eq(await page.$eval(f, (x) => x.parentElement.querySelector(':scope > .dictate').getAttribute('aria-pressed')), 'false', 'the bubble is idle');
+  eq(await page.$$eval('#f-repo, #s-repo, #f-token, #s-workers', (fs) => fs.filter((x) => x.parentElement.querySelector(':scope > .dictate')).length), 0, 'no bubble on repository, token and number fields');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T91 dictation on a frame page: the speech lands in its comment field and no request leaves the page (PG16, IF4.g)', async (b) => {
+  const ctx = await b.newContext();
+  await ctx.addInitScript(fakeSpeech);
+  const page = await ctx.newPage();
+  const outside = []; const errors = [];
+  page.on('request', (r) => { if (!r.url().startsWith('file:')) outside.push(r.url()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('file://' + FRAME_PAGE);
+  const f = '#comment';
+  await page.waitForFunction(() => document.querySelector('#comment').parentElement.querySelector(':scope > .dictate'), null, { timeout: 2000 });
+  await page.focus(f);
+  await dictateInto(page, f, 'a spoken note');
+  eq(await page.inputValue(f), 'a spoken note', 'the words land in the field');
+  // A field the page adds later gets its bubble too (obs's comment overlay adds its fields late).
+  await page.evaluate(() => { const t = document.createElement('textarea'); t.id = 'late'; document.body.append(t); });
+  await page.waitForFunction(() => document.querySelector('#late').parentElement.querySelector(':scope > .dictate'), null, { timeout: 2000 });
+  eq(await page.$$eval('input[type="password"], input[type="number"]', (fs) => fs.filter((x) => x.parentElement.querySelector(':scope > .dictate')).length), 0, 'no bubble on password and number fields');
+  eq(JSON.stringify(outside), '[]', 'nothing loaded from outside');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T92 the cockpit carries the one dictation script: its copy equals frame/dictate.js; the cockpit stays under 500 KB (PG16)', async () => {
+  const src = fs.readFileSync(DICTATE_JS, 'utf8');
+  const html = fs.readFileSync(PAGE, 'utf8');
+  const m = /\/\* se:dictate begin \*\/\n([\s\S]*?)\/\* se:dictate end \*\//.exec(html);
+  assert(m, 'the cockpit has the dictation block');
+  eq(m[1], src, 'the copy equals the source');
+  assert(fs.statSync(PAGE).size < 500 * 1024, 'the cockpit is under 500 KB');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();
