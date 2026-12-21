@@ -416,15 +416,15 @@ func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 	return found, effectiveMode(x).Line(len(found))
 }
 
-// effectiveMode reads the mode from settings/effective on the hub as the instance checks (modeOf).
+// effectiveMode reads the mode from settings/effective on the hub as the instance checks.
 func effectiveMode(x sio.IO) Mode {
-	var v sio.Value
+	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
 			v, _ = port.Read(SettingsName)
 		}
 	}
-	return modeOf(x, v)
+	return ReadMode(v)
 }
 
 // Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their

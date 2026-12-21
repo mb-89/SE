@@ -86,12 +86,13 @@ func InstallLine() string { return "go " + strings.Join(InstallArgs(), " ") }
 // Levels maps a rule to its level in force (off, info, warn, error, critical).
 type Levels map[string]string
 
-// LevelsOf gives the levels of the prose rules from the value settings/effective (keys finding.prose.*).
+// LevelsOf gives the levels of the prose rules from the value settings/effective (keys finding.prose.*). A file has
+// the levels of the project: the value of one chat does not count.
 func LevelsOf(v sio.Value) Levels {
 	l := Levels{}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
-		if !ok || !strings.HasPrefix(s.Key, "finding.prose.") {
+		if !ok || s.Session != "" || !strings.HasPrefix(s.Key, "finding.prose.") {
 			continue
 		}
 		if v, ok := s.Value.(string); ok {

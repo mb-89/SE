@@ -176,7 +176,7 @@ func keyOf(tree, target string, items []msg.Message, settings sio.Value) string 
 	}
 	var levels []string
 	for _, m := range settings.Messages {
-		if s, ok := m.(*msg.Settings); ok && strings.HasPrefix(s.Key, "finding.") {
+		if s, ok := m.(*msg.Settings); ok && s.Session == "" && strings.HasPrefix(s.Key, "finding.") {
 			levels = append(levels, fmt.Sprintf("s\x00%s\x00%v\x00", s.Key, s.Value))
 		}
 	}
@@ -202,11 +202,12 @@ func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {
 }
 
 // Level gives the level of a finding of rule from settings/effective, key finding.<rule> (CK1.1 K5): off drops the
-// finding (false), warn is warning, the others are as written. With no key, the level the check reported.
+// finding (false), warn is warning, the others are as written. With no key, the level the check reported. The level of
+// the project counts, never one of a chat: a push is for everyone.
 func Level(settings sio.Value, rule, reported string) (string, bool) {
 	for _, m := range settings.Messages {
 		s, ok := m.(*msg.Settings)
-		if !ok || s.Key != "finding."+rule {
+		if !ok || s.Session != "" || s.Key != "finding."+rule {
 			continue
 		}
 		switch l := fmt.Sprint(s.Value); l {

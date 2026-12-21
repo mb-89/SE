@@ -37,12 +37,12 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 // rulesOf runs the checks of p and gives its findings as "rule:line" words, se-001 left out.
 func rulesOf(t *testing.T, x sio.IO, p string) string {
 	t.Helper()
-	found, _, err := Paths(x, "", []string{p})
+	res, err := Paths(x, "", []string{p})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out []string
-	for _, f := range found {
+	for _, f := range res.Found {
 		if f.Rule != toolRule {
 			out = append(out, f.Rule+":"+f.Cause)
 		}

@@ -152,7 +152,10 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		b := path.Base(c)
 		return (b == "go.mod" || b == "go.sum") && path.Dir(c) == m
 	})
-	modules, _ := checks.Modules(x.Files)
+	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return ran{}, err
+	}
 	data := testdata(x, s, dirs)
 	out := ran{left: map[string]string{}, skipped: map[string]string{}}
 	var todo []goPkg

@@ -41,6 +41,7 @@ package msg
 	paths:  [...string]
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
+	session?: #Text @go(,type=string) // the chat the action comes from
 }
 
 #Verdict: {
@@ -117,6 +118,7 @@ package msg
 	by:     #Text @go(,type=string)
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
+	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 
 #Step: {
@@ -325,7 +327,7 @@ package msg
 	type:  "settings"
 	many:  "set"
 	key:   "key"
-	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it"
+	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it; after them, each chat's own values, with their session"
 	invariant: #SettingsSet & {
 		// cfg/set: a guard needs --why
 		[string]~(K,_): {let R = self, if K =~ "^guard\\." && R.source != "default" {why!: #Text}}

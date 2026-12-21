@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"strings"
 	"testing"
 
 	"se/internal/checks"
@@ -10,8 +11,8 @@ import (
 	"se/internal/resolve"
 )
 
-// F39: an I/O module is stale when its files differ from the hash of its last real pass; with no pass kept, or
-// the same hash, it is not.
+// F39: an I/O module is stale when its files differ from the hash of its last real pass; with the same hash it is not;
+// with no pass kept, nobody knows, and that is said.
 func TestIOStale(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -21,20 +22,23 @@ func TestIOStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g}
-	if IOStale(x, "gitio", "gitio") {
-		t.Fatal("no pass kept")
+	if _, err := IOStale(x, "gitio", "gitio"); err == nil || err.Error() != "not checked: .se/io-suites.yaml is missing" {
+		t.Fatalf("no pass kept: %v", err)
 	}
 	h, err := moduleHash(x, "gitio")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = tree.Seed(ioSuitesPath, []byte("format: io-suites/1\nsuite:\n  gitio:\n    hash: \""+h+"\"\n"))
-	if IOStale(x, "gitio", "gitio") {
-		t.Fatal("same hash")
+	if stale, err := IOStale(x, "gitio", "gitio"); stale || err != nil {
+		t.Fatal("same hash", stale, err)
+	}
+	if _, err := IOStale(x, "netio", "netio"); err == nil || !strings.Contains(err.Error(), "the pass of netio") {
+		t.Fatalf("a module with no pass in the file: %v", err)
 	}
 	_ = tree.Seed("gitio/g.go", []byte("package gitio\n\nfunc F() {}\n"))
-	if !IOStale(x, "gitio", "gitio/") {
-		t.Fatal("changed")
+	if stale, err := IOStale(x, "gitio", "gitio/"); !stale || err != nil {
+		t.Fatal("changed", err)
 	}
 }
 

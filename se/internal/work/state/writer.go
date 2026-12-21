@@ -23,7 +23,7 @@ type Writer struct {
 func (w Writer) Write() (*msg.State, error) {
 	v := map[string]any{"Q": "?", "N": "?", "S": "?", "I": "?", "W": "?", "E": "?", "C": "?"}
 	vals := map[string]sio.Value{}
-	for _, name := range []string{"work/packages", "notes/open", "trace/current", "findings/*"} {
+	for _, name := range []string{"work/packages", "notes/open", "trace/current", "findings/*", "findings/checks"} {
 		val, err := w.Port.Read(name)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", name, err)
@@ -52,15 +52,18 @@ func (w Writer) Write() (*msg.State, error) {
 		}
 		v["S"] = n
 	}
-	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C.
-	if val := vals["findings/*"]; val.Provided {
-		by := map[string]int{}
-		for _, m := range val.Messages {
-			if f, ok := m.(*msg.Finding); ok {
-				by[f.Severity]++
-			}
+	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C. A zero needs the
+	// checks of the tree: a family where only another writer answered says nothing about the tree.
+	by := map[string]int{}
+	for _, m := range vals["findings/*"].Messages {
+		if f, ok := m.(*msg.Finding); ok {
+			by[f.Severity]++
 		}
-		v["I"], v["W"], v["E"], v["C"] = by["info"], by["warning"], by["error"], by["critical"]
+	}
+	for l, severity := range map[string]string{"I": "info", "W": "warning", "E": "error", "C": "critical"} {
+		if n := by[severity]; n > 0 || vals["findings/checks"].Provided {
+			v[l] = n
+		}
 	}
 	if w.Project != "" {
 		v["project"] = w.Project
