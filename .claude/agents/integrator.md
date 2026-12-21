@@ -11,8 +11,8 @@ This file only starts you. The procedure is se-flow's and is the one source: fol
 
 1. Take the flow tool fresh at the start of every round:
    `curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/`
-2. Run `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node /tmp/flow.html how integrator` and
-   follow it. Run every flow command with that prefix.
+2. Run `node /tmp/flow.html how integrator` and
+   follow it. Run every flow command in that form, alone; settings.json sets the proxy variables.
 3. Start each worker yourself with create_session: source_url https://github.com/mb-89/SE and the model the card asks
    for. Its prompt begins "You are the worker agent (.claude/agents/worker.md) for mb-89/SE#<card>". It names your
    session id, so the worker reports to you. A worker starts no session of its own.
