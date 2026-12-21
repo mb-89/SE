@@ -31,29 +31,29 @@ uses: {
 				"5. Close the flows: each flow has a producer and a consumer. Gaps go back to chapter 3.",
 			]
 			outputs: [
-				"Function structure: functions, typed flows, stores",
-				"Function DSM (derived, never drawn by hand)",
-				"Clusters",
-				"Gaps: missing or changed requirements",
-				"Renames count: functions that only restate one requirement",
+				"Function structure: functions, typed flows, stores.",
+				"Function DSM (derived, never drawn by hand).",
+				"Clusters.",
+				"Gaps: missing or changed requirements.",
+				"Renames count: functions that only restate one requirement.",
 			]
 			customers: [
-				"4.3 Option search: options per cluster",
-				"4.4 Morphological box: clusters as rows; flow types show which options fit together",
-				"5.5 Element structure: crossing flows and shared stores become interfaces",
-				"Chapter 3: the gaps",
+				"4.3 Option search: options per cluster.",
+				"4.4 Morphological box: clusters as rows; flow types show which options fit together.",
+				"5.5 Element structure: crossing flows and shared stores become interfaces.",
+				"Chapter 3: the gaps.",
 			]
 			enablers: [
-				"Method card: Function structure (Methods page)",
-				"Tools: DSM derivation and clustering",
-				"Validators: flow closure, matching types, output differs from input, every F requirement has a function",
-				"The person, for the clusters",
+				"Method card: Function structure (Methods page).",
+				"Tools: DSM derivation and clustering.",
+				"Validators: flow closure, matching types, output differs from input, every F requirement has a function.",
+				"The person, for the clusters.",
 			]
 			why: [
 				"Requirements say what a person gets, not what passes inside SE. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.",
 			]
 			skip: [
-				"Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
+				"Skip 4.1 when all of these hold. Most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
 			]
 		}
 	}
@@ -84,19 +84,19 @@ uses: {
 				"All before any candidate exists.",
 			]
 			outputs: [
-				"Criteria table: name, definition, how judged, source, requirement ids, ratings, weight",
-				"The order, each place with its reason",
-				"Groups left out, with their ratings",
-				"Findings: cycles, unjudged pairs, a criterion that lost every pair",
+				"Criteria table: name, definition, how judged, source, requirement ids, ratings, weight.",
+				"The order, each place with its reason.",
+				"Groups left out, with their ratings.",
+				"Findings: cycles, unjudged pairs, a criterion that lost every pair.",
 			]
 			customers: [
 				"5.1 Pugh matrix: criteria and weights",
 				"5.3 Combination search: what \"better\" means",
 			]
 			enablers: [
-				"Method cards: Decision model, Prioritization (Methods page)",
-				"Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles",
-				"The person, for every judgment",
+				"Method cards: Decision model, Prioritization (Methods page).",
+				"Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles.",
+				"The person, for every judgment.",
 			]
 			why: [
 				"Nobody can score every option on every requirement. The criteria are the few that tell candidates apart, fixed before any candidate exists, so nobody can tune them to make a favourite win. Requirements give no weights.",
@@ -110,49 +110,49 @@ uses: {
 		tags:   {"option-finders": true}
 		model: {
 			suppliers: [
-				"4.1: clusters and typed flows",
-				"4.2: criteria and knock-outs",
-				"The outside world: papers, products, open repositories, catalogs",
-				"Old systems: quack, kern, old SE",
-				"The person: options they know",
+				"4.1: clusters and typed flows.",
+				"4.2: criteria and knock-outs.",
+				"The outside world: papers, products, open repositories, catalogs.",
+				"Old systems: quack, kern, old SE.",
+				"The person: options they know.",
 			]
 			inputs: [
-				"Clusters with their flow types: what an option must take in and give out",
-				"Criteria: what makes an option worth a cell",
-				"Requirements: what prunes an option",
-				"What exists today: the baseline and its parts",
+				"Clusters with their flow types: what an option must take in and give out.",
+				"Criteria: what makes an option worth a cell.",
+				"Requirements: what prunes an option.",
+				"What exists today: the baseline and its parts.",
 			]
 			process: [
 				"1. Per cluster, run the finders. Each searches a different way:",
-				"prior art: written down or shipped, our old systems included. Search online, never from memory: memory only gives search words. Start from what changed (vendor changelogs, GitHub search of repositories and code, package registries, standards bodies), one query per function in its own verbs. Each option has a link and the date it was seen.",
-				"TRIZ: a contradiction that looked impossible",
-				"analogy: the problem solved in another field",
-				"trimming: do not do it at all",
-				"heuristics: old engineering rules",
-				"SCAMPER: change what exists",
-				"probe: the cheapest runnable try, to see if it is an option at all",
+				"prior art: written down or shipped, our old systems included. Search online, never from memory: memory only gives search words. Start from what changed (vendor changelogs, GitHub search of repositories and code, package registries, standards bodies). Use one query per function in its own verbs. Each option has a link and the date it was seen.",
+				"TRIZ: a contradiction that looked impossible.",
+				"analogy: the problem solved in another field.",
+				"trimming: do not do it at all.",
+				"heuristics: old engineering rules.",
+				"SCAMPER: change what exists.",
+				"probe: the cheapest runnable try, to see if it is an option at all.",
 				"2. A finder may be skipped, with a named reason.",
-				"3. Miss check: a second searcher with a fresh context, no example list and the first list in hand, searches for what is new (this year's releases and standards) and what the first search missed.",
-				"4. Record each option: what it does, its source, its flow types in and out, and its evidence: shipped, shown, described, or only an idea.",
+				"3. Miss check: a second searcher with a fresh context, no example list and the first list in hand, is used. This searcher searches for what is new (this year's releases and standards). It also searches for what the first search missed.",
+				"4. Record each option: what it does, its source, its flow types in and out. Record its evidence too: shipped, shown, described, or only an idea.",
 				"5. Merge duplicates. Prune what breaks a requirement, with the reason.",
 				"The search gives no scores: an agent that knows the score writes options that earn it.",
 			]
 			outputs: [
-				"Option list per cluster: name, what it does, source, flow types in and out, evidence",
-				"Pruned options, each with its reason",
-				"Coverage: cluster × finder, with the count or the skip reason",
+				"Option list per cluster: name, what it does, source, flow types in and out, evidence.",
+				"Pruned options, each with its reason.",
+				"Coverage: cluster × finder, with the count or the skip reason.",
 			]
 			customers: [
-				"4.4 Morphological box: options fill the cells; flow types feed the fit check",
-				"5.3 Combination search: the whole list, pruned options included",
-				"5.4 Decision records: the roads not taken",
-				"Gate 4: coverage shows the search was wide",
+				"4.4 Morphological box: options fill the cells; flow types feed the fit check.",
+				"5.3 Combination search: the whole list, pruned options included.",
+				"5.4 Decision records: the roads not taken.",
+				"Gate 4: coverage shows the search was wide.",
 			]
 			enablers: [
-				"Method cards for the seven finders (quack v3 has them)",
-				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today)",
-				"Validators: each option has a source and flow types; each coverage cell has a count or a reason",
-				"The person, for options they know",
+				"Method cards for the seven finders (quack v3 has them).",
+				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today).",
+				"Validators: each option has a source and flow types; each coverage cell has a count or a reason.",
+				"The person, for options they know.",
 			]
 			why: [
 				"One agent asked for \"options\" finds the obvious ones. Each finder searches a different way, and an agent can run each catalog to the end. Without the step, the box holds near-twins and the Pugh matrix compares variants of one idea. Coverage tells the gate an empty cell from a search nobody did.",
@@ -176,38 +176,38 @@ uses: {
 				"The person: fit judgments",
 			]
 			inputs: [
-				"Clusters: the rows",
-				"Options: the cells",
-				"Flows between clusters: which rows must fit",
-				"Flow types of each option: in and out",
-				"The baseline as a line",
+				"Clusters: the rows.",
+				"Options: the cells.",
+				"Flows between clusters: which rows must fit.",
+				"Flow types of each option: in and out.",
+				"The baseline as a line.",
 			]
 			process: [
 				"1. Rows: the clusters of 4.1. Cells: the options of 4.3. A cluster with one option is a fixed block, not a row.",
 				"2. Fit check, by tool first. Two rows need a check only where they exchange a flow. There, the producer's output type must match the consumer's input type. The person judges what the types cannot decide (Ritchey: cross-consistency). Each excluded pair gets a reason.",
 				"3. Lines, by judgment: the agent draws the lines that make sense together, never a strange line only to use an option. What exists today is one line. Lines are not checked against every requirement: 5.6 checks the winner. Options no line uses are listed: likely useless or worse, open again at 5.3. The person may draw more lines, for example to use the box for ideas.",
-				"4. Write each candidate: how it works, the seams between its options, what it leans on, and its feasibility: in doubt where an option is only described or an idea, or a seam was never built. New assumptions go to RAID.",
+				"4. Write each candidate: how it works, the seams between its options, what it leans on, and its feasibility. Its feasibility is in doubt where an option is only described or an idea, or a seam was never built. New assumptions go to RAID.",
 				"No scores here: 5.1 judges.",
 			]
 			outputs: [
-				"The box: rows, options, fixed blocks",
-				"Excluded pairs, each with its reason (tool or person)",
-				"Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts",
-				"Options no line uses",
-				"New RAID assumptions",
+				"The box: rows, options, fixed blocks.",
+				"Excluded pairs, each with its reason (tool or person).",
+				"Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts.",
+				"Options no line uses.",
+				"New RAID assumptions.",
 			]
 			customers: [
-				"Gate 4: the candidate set",
-				"5.1 Pugh matrix: the candidates; the baseline line is the datum",
-				"5.3 Combination search: the box, its exclusions, the unused options",
-				"5.5 Element structure: the winner's seams become interfaces",
-				"RAID register",
+				"Gate 4: the candidate set.",
+				"5.1 Pugh matrix: the candidates; the baseline line is the datum.",
+				"5.3 Combination search: the box, its exclusions, the unused options.",
+				"5.5 Element structure: the winner's seams become interfaces.",
+				"RAID register.",
 			]
 			enablers: [
-				"Method card: Morphological box (Zwicky; Ritchey's cross-consistency)",
-				"Tools: fit check by flow type; the list of options no line uses",
-				"Validators: each row is a cluster, each option has a source, each exclusion a reason, each candidate is a consistent line",
-				"The person, for the fits types cannot decide and for the lines",
+				"Method card: Morphological box (Zwicky; Ritchey's cross-consistency).",
+				"Tools: fit check by flow type; the list of options no line uses.",
+				"Validators: each row is a cluster, each option has a source, each exclusion a reason, each candidate is a consistent line.",
+				"The person, for the fits types cannot decide and for the lines.",
 			]
 			why: [
 				"The box shows the whole space and which parts cannot combine. Without it, the candidates are the first ideas, and the combination search has nothing to look back at. The excluded pairs are the only record of why a combination was never drawn.",
