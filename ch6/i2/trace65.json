@@ -211,6 +211,7 @@
   "IF4.d": "Demonstration (Q4)",
   "IF4.e": "Test: one filter gives the same items in the shell, the session and the cockpit",
   "IF4.f": "Inspection: each act of a person in the stories has a session command or a page",
+  "IF4.g": "Test with the speech API faked: the dictated text lands in the field, and a browser without it shows the hint; demonstration on a phone",
   "IF5.a": "Demonstration with a browser only, offline",
   "IF5.b": "Demonstration with a browser only, offline",
   "IF5.c": "Test: a package branch from a colleague enters the queue",
