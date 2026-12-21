@@ -9,10 +9,13 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "write the golden files of the tests that run (se test --update <test>)")
+const name = "update" // the flag
+
+// The flag must exist before the test binary parses its flags. The flag package keeps its value: this package has none.
+var _ = flag.Bool(name, false, "write the golden files of the tests that run (se test --update <test>)")
 
 // Renew says whether this run writes the golden files.
-func Renew() bool { return *update }
+func Renew() bool { return flag.Lookup(name).Value.String() == "true" }
 
 // Remedy names the command that renews the golden file of the test t; its test file calls it.
 func Remedy(t testing.TB) string {
