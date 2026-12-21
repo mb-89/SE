@@ -1904,6 +1904,9 @@ test('T73 a red line not blessed, or a sent-back line, greys out Bless and names
   await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'blessed');
   const k = marker(fake.issues.get(2).comments[0]);
   eq(k.act, 'bless', 'act'); eq(JSON.stringify(k.lines), '{"OP1":"bless"}', 'every line blessed');
+  // The bless covers the design part only (21 Dec): its hash is the hash of that part, cut as the runner cuts it.
+  eq(k.part_sha256, sha256(await page.evaluate((body) => SEChecks.blessedPart(body, 'input'), green)), 'the part the bless covers');
+  eq(j.part_sha256, sha256(await page.evaluate((body) => SEChecks.blessedPart(body, 'output'), WI_BODY)), 'a send-back of the output names its part');
 });
 
 test('T74 an answer still points at its line after the agent edits the body (PS2.10)', async (b, fake) => {
