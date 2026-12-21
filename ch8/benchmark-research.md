@@ -8,21 +8,21 @@ The question: SE in its current state against a bare agent. At which point does 
 
 | Idea | Where | What it says |
 |---|---|---|
-| Q1, the speed requirement | [book/ch3.md](../book/ch3.md) Q1, I1, A2; [book/ch1.md](../book/ch1.md) Speed | SE should finish "the benchmark problem" in at most 80% of a plain agent's time, at equal quality. I1: no benchmark problem exists yet. A2: a plain agent is assumed to be a fair baseline. |
-| Two benchmarks | [gate-reviews/gate5-answers.md](../gate-reviews/gate5-answers.md) point 2 | An overhead benchmark with no agent (time per hook, checkpoint, check), on each change. An end-to-end benchmark with an agent: one reference task with and without SE, a few repeats, only at gates and releases. |
-| Owner E9 | [gate-reviews/gate6-answers.md](../gate-reviews/gate6-answers.md) point 11 | `se bench` (overhead) and `se bench --agent` (the reference task) belong to E9 Learning, contract C31. |
-| Cadence | [changes/CR-11.md](../changes/CR-11.md) K11; [changes/CR-13.md](../changes/CR-13.md) #37; [ch7/method7.md](../ch7/method7.md) | The benchmark runs at each overhaul (F25), not at gates. The overhaul report adds the benchmark line. |
-| Test for Q1 | [ch5/chapter5.md](../ch5/chapter5.md) Q1 row | Run the benchmark problem N times with and without SE; assert median time ratio at most 0.8 at equal quality score. |
-| Measure: effort, not time | [changes/CR-4-inventory.md](../changes/CR-4-inventory.md) B-3, G-4 | Open: measure tokens against quality and find the crossover. The person proposed a benchmark problem ("Loop Tuner"), still open. |
-| Third arm: plain agent plus a stop line | [idea-mining/quack-v5.md](../idea-mining/quack-v5.md) idea 1 | v5's benchmark on closed tickets: no quality gain, 11 to 16 times the cost, 2 to 13 times the time. A one-line stopping rule matched the machinery. SE must beat that arm, not only the bare agent. |
-| v5 task recipe | [idea-mining/quack-v5.md](../idea-mining/quack-v5.md) idea 1 details | Task under 250 lines with code and a test; hidden tests are the tests the original work added, run three times to drop flaky ones; the same signature note for every arm. Measures: hidden tests pass, cost, wall clock, turns, ended needing the owner, files changed outside the ask. |
-| Past work as the benchmark | [idea-mining/quack-v3.md](../idea-mining/quack-v3.md) idea 2 | Replay finished work from the commit before it. The unit is a median over at least three runs. Re-run when the model changes. A drifted guide shows up only on a small model. |
-| Refusals as a cost | [idea-mining/quack-v5.md](../idea-mining/quack-v5.md) idea 2 | v5 Haiku sessions averaged 6.9 door refusals and 15.5 stop-hook blocks. Count refusals and false refusals per run. |
-| Kill at random points | [idea-mining/quack-v5.md](../idea-mining/quack-v5.md) A3; [changes/CR-4-inventory.md](../changes/CR-4-inventory.md) P-14 | A recovery benchmark, later. |
-| Rule ablation trial | [ch4/chapter4.md](../ch4/chapter4.md) K8.10 | Switch a rule off in a trial branch; the benchmark compares. Fallback of DEC9. |
-| Relative times, no machine factor | [ch4/chapter4.md](../ch4/chapter4.md) K1.12; [ch4/options-prior-art.md](../ch4/options-prior-art.md) | Compare against a reference task in the same run, on the same machine. |
-| Method papers use own benchmarks | [prior-art-ch1.md](../prior-art-ch1.md) | Spec and clarification papers report gains on self-chosen benchmarks: weak evidence. |
-| Token counts | [token-counts.md](token-counts.md) | Count by summing `message.usage` per unique `message.id` over the transcript and its sub-agents. Cache reads grow with context size, not with work. One SE chapter session: 540 main calls, 634k output tokens, context 220k to 290k per call. |
+| Q1, the speed requirement | [book/ch3.md](https://github.com/mb-89/SE/blob/543b5fc2/book/ch3.md) Q1, I1, A2; [book/ch1.md](https://github.com/mb-89/SE/blob/543b5fc2/book/ch1.md) Speed | SE should finish "the benchmark problem" in at most 80% of a plain agent's time, at equal quality. I1: no benchmark problem exists yet. A2: a plain agent is assumed to be a fair baseline. |
+| Two benchmarks | [gate-reviews/gate5-answers.md](https://github.com/mb-89/SE/blob/543b5fc2/gate-reviews/gate5-answers.md) point 2 | An overhead benchmark with no agent (time per hook, checkpoint, check), on each change. An end-to-end benchmark with an agent: one reference task with and without SE, a few repeats, only at gates and releases. |
+| Owner E9 | [gate-reviews/gate6-answers.md](https://github.com/mb-89/SE/blob/543b5fc2/gate-reviews/gate6-answers.md) point 11 | `se bench` (overhead) and `se bench --agent` (the reference task) belong to E9 Learning, contract C31. |
+| Cadence | [changes/CR-11.md](https://github.com/mb-89/SE/blob/543b5fc2/changes/CR-11.md) K11; [changes/CR-13.md](https://github.com/mb-89/SE/blob/543b5fc2/changes/CR-13.md) #37; [ch7/method7.md](https://github.com/mb-89/SE/blob/543b5fc2/ch7/method7.md) | The benchmark runs at each overhaul (F25), not at gates. The overhaul report adds the benchmark line. |
+| Test for Q1 | chapter 5 Q1 row | Run the benchmark problem N times with and without SE; assert median time ratio at most 0.8 at equal quality score. |
+| Measure: effort, not time | [changes/CR-4-inventory.md](https://github.com/mb-89/SE/blob/543b5fc2/changes/CR-4-inventory.md) B-3, G-4 | Open: measure tokens against quality and find the crossover. The person proposed a benchmark problem ("Loop Tuner"), still open. |
+| Third arm: plain agent plus a stop line | [idea-mining/quack-v5.md](https://github.com/mb-89/SE/blob/543b5fc2/idea-mining/quack-v5.md) idea 1 | v5's benchmark on closed tickets: no quality gain, 11 to 16 times the cost, 2 to 13 times the time. A one-line stopping rule matched the machinery. SE must beat that arm, not only the bare agent. |
+| v5 task recipe | [idea-mining/quack-v5.md](https://github.com/mb-89/SE/blob/543b5fc2/idea-mining/quack-v5.md) idea 1 details | Task under 250 lines with code and a test. Hidden tests are the tests the original work added, run three times to drop flaky ones. The same signature note for every arm. Measures: hidden tests pass, cost, wall clock, turns, ended needing the owner, files changed outside the ask. |
+| Past work as the benchmark | [idea-mining/quack-v3.md](https://github.com/mb-89/SE/blob/543b5fc2/idea-mining/quack-v3.md) idea 2 | Replay finished work from the commit before it. The unit is a median over at least three runs. Re-run when the model changes. A drifted guide shows up only on a small model. |
+| Refusals as a cost | [idea-mining/quack-v5.md](https://github.com/mb-89/SE/blob/543b5fc2/idea-mining/quack-v5.md) idea 2 | v5 Haiku sessions averaged 6.9 door refusals and 15.5 stop-hook blocks. Count refusals and false refusals per run. |
+| Kill at random points | [idea-mining/quack-v5.md](https://github.com/mb-89/SE/blob/543b5fc2/idea-mining/quack-v5.md) A3; [changes/CR-4-inventory.md](https://github.com/mb-89/SE/blob/543b5fc2/changes/CR-4-inventory.md) P-14 | A recovery benchmark, later. |
+| Rule ablation trial | [ch4/chapter4.md](https://github.com/mb-89/SE/blob/543b5fc2/ch4/chapter4.md) K8.10 | Switch a rule off in a trial branch; the benchmark compares. Fallback of DEC9. |
+| Relative times, no machine factor | [ch4/chapter4.md](https://github.com/mb-89/SE/blob/543b5fc2/ch4/chapter4.md) K1.12; [ch4/options-prior-art.md](https://github.com/mb-89/SE/blob/543b5fc2/ch4/options-prior-art.md) | Compare against a reference task in the same run, on the same machine. |
+| Method papers use own benchmarks | [prior-art-ch1.md](https://github.com/mb-89/SE/blob/543b5fc2/prior-art-ch1.md) | Spec and clarification papers report gains on self-chosen benchmarks: weak evidence. |
+| Token counts | [token-counts.md](https://github.com/mb-89/SE/blob/543b5fc2/ch8/token-counts.md) | Count by summing `message.usage` per unique `message.id` over the transcript and its sub-agents. Cache reads grow with context size, not with work. One SE chapter session: 540 main calls, 634k output tokens, context 220k to 290k per call. |
 
 What the product has today:
 
@@ -161,7 +161,7 @@ Per step, per arm, per repeat:
 | Interventions | Person turns; words the person wrote; "your call" answers | runner log |
 | Ended needing the person | Step ended at the budget, not at the done marker | runner log |
 | Refusals | SE refusals and hook blocks, by rule (arm C only) | transcript |
-| Judged quality | Only what tests cannot see: is the README true for the new feature; is the design still one design or two glued together; are the agent's own tests real. The grader sees the product files only, with SE's own folders removed, so it cannot tell the arm. | `grader.md` pattern |
+| Judged quality | Only what tests cannot see: is the README true for the new feature; is the design still one design or two glued together. Also: are the agent's own tests real. The grader sees the product files only, with SE's own folders removed, so it cannot tell the arm. | `grader.md` pattern |
 
 The headline per track and arm, as curves over the step index:
 
@@ -179,7 +179,7 @@ The pass bar of a step is all its new hidden tests. Partial credit is kept as a 
 - Proposal: **5 repeats per arm per track**. With 6 steps that is 30 step results per arm per track. That is enough to see a large effect, such as v5's 11 to 16 times cost, or a regression rate of 10% against 40%. It is not enough to see a 10% cost difference. We report medians with bootstrap intervals and say so. Arms are compared paired, step by step (Wilcoxon signed-rank).
 - Sequential stop: run 3 repeats; if the intervals of A, B and C on the headline do not overlap, stop. Otherwise add repeats up to 5.
 - Two tracks of different kind, so one product's luck does not decide.
-- Report pass^k too (all k repeats pass the step), as tau-bench does: it shows how reliable an arm is, not only how good its best run is.
+- Report pass^k too (all k repeats pass the step), as tau-bench does. It shows how reliable an arm is, not only how good its best run is.
 
 ### 3.7 Not testing what SE was tuned on
 
@@ -213,13 +213,13 @@ The pass bar of a step is all its new hidden tests. Partial credit is kept as a 
 5. **Report**: the three curves per track and arm, the crossover step, medians and intervals, Q1's ratio. A Markdown table first; charts later.
 6. **Dry run with the fake harness**: the runner runs end to end with `tests/fake` standing in for `claude`, at no model cost. This is the work test of the runner.
 
-Rough size: the runner and ledger about 800 to 1,200 lines of Go; each track about 1 to 2 days to write with its hidden tests and reference solution.
+Rough size: the runner and ledger about 800 to 1,200 lines of Go. Each track about 1 to 2 days to write with its hidden tests and reference solution.
 
 ## 5. Cost
 
 ### 5.1 Price basis
 
-List prices per million tokens (December 2026): Claude Opus 5.5 $4 input, $20 output, $0.20 cache read; Claude Sonnet 5.5 $2, $10, $0.10; Claude Haiku 5.5 $0.10, $0.50. Cache writes are assumed at 1.25 times input. On a subscription the USD is notional, but tokens are the same.
+List prices per million tokens (December 2026): Claude Opus 5.5 $4 input, $20 output, $0.20 cache read. Claude Sonnet 5.5 $2, $10, $0.10; Claude Haiku 5.5 $0.10, $0.50. Cache writes are assumed at 1.25 times input. On a subscription the USD is notional, but tokens are the same.
 
 ### 5.2 One step
 

@@ -2,11 +2,11 @@
 
 This catalog is a reference source for step 4.3, References and alternatives (the R of FRAME: what exists?), and for the overhaul (F25). For each pattern, they ask: does it apply somewhere in SE, or in the project? The catalog grows with each use. A pattern that does not apply stays; the user writes why not.
 
-The catalog holds implementation patterns that are useful but not obvious. Column "Kind": a *pattern* is a known way to build something; a *repurposing* uses an existing tool or protocol for a job it was not made for. Column "Quack": quack already had it.
+The catalog holds implementation patterns that are useful but not obvious. Column "Kind": a *pattern* is a known way to build something. A *repurposing* uses an existing tool or protocol for a job it was not made for. Column "Quack": quack already had it.
 
 Not repeated here, because SE uses them already:
 - Git as a substrate and bridges as remotes ([ch8/git-research.md](ch8/git-research.md), [ch8/bridges.md](ch8/bridges.md)).
-- The Go test cache and test selection ([test-impact.md](test-impact.md)); steps as build targets; golden files; mutation testing; ratchet baselines.
+- The Go test cache and test selection ([test-impact.md](https://github.com/mb-89/SE/blob/543b5fc2/test-impact.md)); steps as build targets; golden files; mutation testing; ratchet baselines.
 - Template updates by merge; a language server; a fake clock; examples as the tests.
 
 Research date: 2026-12-11. **[V]** checked against the primary source, **[S]** secondary sources only, **[U]** not checked.
@@ -15,7 +15,7 @@ Research date: 2026-12-11. **[V]** checked against the primary source, **[S]** s
 
 A search by topic ("patterns for sync") finds the textbook answers. Repurposings hide behind functional fixedness: we see a tool only as what it is for.
 
-The method that finds them is McCaffrey's generic parts technique (GPT), from the obscure features hypothesis: almost every invention starts from a feature that people overlook. In a test, people trained in GPT solved 67% more insight problems. [S] [APS](https://www.psychologicalscience.org/news/releases/stumped-by-a-problem-this-technique-unsticks-you.html)
+The method that finds them is McCaffrey's generic parts technique (GPT), from the obscure features hypothesis. The hypothesis says that almost every invention starts from a feature that people overlook. In a test, people trained in GPT solved 67% more insight problems. [S] [APS](https://www.psychologicalscience.org/news/releases/stumped-by-a-problem-this-technique-unsticks-you.html)
 
 Why GPT and not TRIZ, SCAMPER or analogy: TRIZ needs a contradiction, and we had none. SCAMPER changes what exists in small steps. Analogy needs a source field. GPT works on the tools we already hold, which is where "a Git remote as a bridge" came from.
 
@@ -27,7 +27,7 @@ The steps, for each hard dependency or extension point:
 
 Two search forms support step 4:
 - By mechanism: "X as a Y", "abusing X", "X is secretly a Y", "creative misuse of X".
-- By problem: for sync, review, rendering, queueing, locking, audit or notifying a person, ask which existing protocol solves it if we treat it as a remote, a file or a URL.
+- By problem: take sync, review, rendering, queueing, locking, audit or notifying a person. For each, ask which existing protocol solves the problem if we treat it as a remote, a file or a URL.
 
 Rows found by this method are marked "GPT" in the column "Kind".
 

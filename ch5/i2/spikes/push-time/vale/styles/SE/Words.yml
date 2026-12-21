@@ -1,8 +1,0 @@
-extends: existence
-message: "Do not use '%s' (Methods: Words and IDs)."
-level: warning
-ignorecase: true
-tokens:
-  - land
-  - landing
-  - graft
