@@ -897,10 +897,10 @@ test('T36 a reload draws the saved state at once; the marks stay grey until each
   const { page } = await open(b, fake, { poll: 60000, storage: { 'se-cockpit.mvps': '0', 'se-cockpit.repos': 'acme/proj\nacme/obs' } });
   await ready(page);
   await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
-  // Small: only the fields the page uses; no rendered bodies.
-  const saved = await page.evaluate(() => localStorage.getItem('se-cockpit.cache'));
-  assert(saved && !saved.includes('body_html":"<') && !saved.includes('Technical text'), 'no rendered bodies, no full bodies');
-  assert(saved.length < 12000, 'small: ' + saved.length + ' characters');
+  // Whole cards in IndexedDB (CP1.17); nothing in localStorage.
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.cache')), null, 'no saved state in localStorage');
+  const whole = await savedState(page);
+  assert(whole && whole.issues.some((i) => (i.body || '').includes('Technical text')), 'the bodies whole');
   const n0 = fake.log.length;
   fake.delayMs = 1500;
   await page.reload();
@@ -935,7 +935,7 @@ test('T36 a reload draws the saved state at once; the marks stay grey until each
   await until(async () => fake.log.slice(n1).some((r) => r.query.state === 'open' && r.path.endsWith('/issues') && r.query.per_page !== '1'), 5000, 'full read after clear');
   await ready(page);
   const help = await page.textContent('#help [data-chapter-body="cache"]');
-  assert(help.includes('local storage') && help.includes('Clear cache'), 'help chapter on the cache');
+  assert(help.includes('IndexedDB') && help.includes('Clear cache'), 'help chapter on the cache');
 });
 
 test('T37 an answer collapses the item to its row and removes it; the next row takes its place; the buffer row shows the answer', async (b, fake) => {
@@ -2483,16 +2483,22 @@ test('T95 Bless waits for a red line and never for a grey one; the bless still n
 });
 
 
-// ---------- The saved state belongs to the page that wrote it (CP1.17) ----------
+// ---------- The saved state keeps whole cards (CP1.17) ----------
 // Waiting work items whose template check reads the chapters, and a card that is a problem in full.
 function seedCards(fake) {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   fake.add({ number: 2, title: 'ER1.5 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY });
-  fake.add({ number: 3, title: 'ER1.6 Broken', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY.replace(/## Design[\s\S]*$/, '') .replace('## Overview', '## Overvue') });
+  fake.add({ number: 3, title: 'ER1.6 Broken', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY.replace(/## Design[\s\S]*$/, '').replace('## Overview', '## Overvue') });
   fake.add({ number: 4, title: 'Ready one' });
 }
 const queuesNow = (page) => page.evaluate(() => ({ waiting: [...document.querySelectorAll('[data-queue="waiting"] [data-item]')].map((e) => Number(e.dataset.item)).sort(), problems: [...document.querySelectorAll('#problems [data-problem-item]')].map((e) => Number(e.dataset.problemItem)).sort() }));
-const fullListReads = (fake, n0) => fake.log.slice(n0).filter((r) => r.method === 'GET' && r.path.endsWith('/issues') && r.query.state === 'open' && !r.inm);
+// The requests that are no ETag ask: a read that costs rate.
+const unconditional = (fake, n0) => fake.log.slice(n0).filter((r) => r.method === 'GET' && !r.inm && r.path !== '/user' && !r.path.endsWith('/rate_limit'));
+const savedState = (page) => page.evaluate(() => new Promise((ok) => {
+  const r = indexedDB.open('se-cockpit-state', 1);
+  r.onerror = () => ok(null);
+  r.onsuccess = () => { const g = r.result.transaction('state').objectStore('state').get('snap'); g.onsuccess = () => { ok(g.result || null); r.result.close(); }; g.onerror = () => ok(null); };
+}));
 // A copy of the page whose script differs by one comment: another page version, in the same browser storage.
 function otherPage() {
   const os = require('os');
@@ -2502,78 +2508,95 @@ function otherPage() {
   fs.writeFileSync(p, html);
   return 'file://' + p;
 }
+// A card of template version 1: its old point table and no D7 (the version 1 checks accept it, version 2 does not).
+const WI_V1 = WI_BODY.replace('template_version: 2\n', 'template_version: 1\n')
+  .replace('| D7 | Does the module state only things about itself? | yes | | Each module names its own error IDs in its errors file; `se help` collects them. |\n', '')
+  .replace('| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n|---|---|---|---|---|---|---|\n| OP1 | Old error texts in the help stay. | The help shows the old texts without IDs, so a person cannot look an error up by its ID. | decision | Rewrite the help here or leave it to #2772, which plans a new help. | Leave the help as it is here; #2772 rewrites it. | #2772 |',
+    '| ID | Point | Criticality | Disposition |\n|---|---|---|---|\n| OP1 | Old error texts in the help stay. | to do | #2772 |');
 
-test('T96 a saved state of another page version is dropped: one fresh read, the waiting cards listed, no problem from a cut body (CP1.17, F56.a)', async (b, fake) => {
+test('T96 a saved state written by another page version is used as it is: the same queues as a fresh read, and only ETag asks (CP1.17, F56.a)', async (b, fake) => {
   seedCards(fake);
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
   await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
   const fresh = await queuesNow(page);
   eq(JSON.stringify(fresh), '{"waiting":[1,2],"problems":[3]}', 'a fresh read: two waiting, one real problem');
-  // The same browser storage opened by another page version.
   const n0 = fake.log.length;
+  fake.delayMs = 1500;
   await page.goto(otherPage() + '#api=' + fake.url + '&poll=60000&view=queues');
-  await ready(page);
-  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'the same queues as the fresh read');
-  assert(fullListReads(fake, n0).length >= 1, 'another page\'s saved state is dropped: a full read');
-  // The saved state of an old page (1.18 to 1.24): a fixed version name, cut bodies and no verdicts.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('se-cockpit.cache')); s.v = 'cp1-17'; for (const i of s.issues) delete i._verdict; localStorage.setItem('se-cockpit.cache', JSON.stringify(s)); });
-  const n1 = fake.log.length;
-  await page.goto(PAGE_URL + '#api=' + fake.url + '&poll=60000&view=queues');
-  await ready(page);
-  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'the old saved state shows no false problems');
-  assert(fullListReads(fake, n1).length >= 1, 'the old saved state is dropped: a full read');
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
+  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'the new page draws the same queues before GitHub answers');
+  fake.delayMs = 0;
+  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
+  await new Promise((r) => setTimeout(r, 300));
+  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'and after');
+  // The cards: no issue, comment or link is read again; only ETag asks (the page's version check and absent files
+  // are a fixed few per start, read as before).
+  eq(JSON.stringify(unconditional(fake, n0).filter((r) => r.path.includes('/issues')).map((r) => r.path)), '[]', 'a new page version reads no card again');
+  assert(fake.log.slice(n0).some((r) => r.path.endsWith('/issues') && r.inm), 'it asks the open list with its ETag');
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
-test('T97 a start from the page\'s own saved state lists the same cards in the same queues; a card with no fitting verdict is read again, never judged cut (CP1.17, F56.a)', async (b, fake) => {
+test('T97 a card not read in full is listed as not read, never as a problem; the saved state of the old pages is migrated by a list read (CP1.17, F56.a)', async (b, fake) => {
   seedCards(fake);
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
   await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
   const fresh = await queuesNow(page);
+  // The saved state of pages 1.18 to 1.25: localStorage, the front matter of each body only.
+  await page.evaluate(async (s) => {
+    const cut = (b) => { const m = /^---\s*\n[\s\S]*?\n---/.exec(b || ''); return m ? m[0] : ''; };
+    s.v = 'cp1-17'; delete s.shape;
+    for (const i of s.issues) i.body = cut(i.body);
+    s.ccache = [];
+    localStorage.setItem('se-cockpit.cache', JSON.stringify(s));
+    await new Promise((ok) => { const r = indexedDB.deleteDatabase('se-cockpit-state'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+  }, await savedState(page));
   const n0 = fake.log.length;
-  fake.delayMs = 1500;
-  await page.reload();
-  await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
-  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'drawn from the saved state at once: the same queues');
-  fake.delayMs = 0;
-  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
-  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'still the same after GitHub answered');
-  eq(fullListReads(fake, n0).length, 0, 'no full read');
-  // A card whose verdict is missing (the trace changed, or a saved state of a partial read): not a problem, read again.
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('se-cockpit.cache')); for (const i of s.issues) if (i.number === 2) delete i._verdict; localStorage.setItem('se-cockpit.cache', JSON.stringify(s)); });
-  const n1 = fake.log.length;
   fake.delayMs = 1500;
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]', { timeout: 1000 });
   const early = await queuesNow(page);
-  assert(!early.problems.includes(2), 'the cut card is never a problem: ' + JSON.stringify(early));
+  eq(JSON.stringify(early.problems), '[]', 'no card is a problem from a cut body: ' + JSON.stringify(early));
+  assert(!early.waiting.includes(1) && !early.waiting.includes(2), 'the cut cards are not read yet');
   fake.delayMs = 0;
-  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 5000, 'read again in full, it waits');
-  assert(fullListReads(fake, n1).length >= 1, 'its list is read in full');
+  await until(async () => JSON.stringify(await queuesNow(page)) === JSON.stringify(fresh), 8000, 'read in full: the same queues as the fresh read');
+  const lists = unconditional(fake, n0).filter((r) => r.path.endsWith('/issues'));
+  assert(lists.length >= 1 && lists.length <= 2, 'migrated by a list read, not a full read: ' + lists.length);
+  await until(async () => (await savedState(page)) !== null, 5000, 'saved in the new shape');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.cache')), null, 'the old saved state is gone');
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
-test('T98 the saved state carries the page\'s hash; the same page uses it again without a full read (CP1.17, IF4.c)', async (b, fake) => {
+test('T98 a card of template version 1 is checked by the version 1 checks, one of version 2 by the version 2 checks (CP1.17, F56.a)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Old card', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_V1 });
+  fake.add({ number: 2, title: 'ER1.5 Same text, version 2', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_V1.replace('template_version: 1\n', 'template_version: 2\n') });
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await until(async () => (await queuesNow(page)).waiting.includes(1), 5000, 'the version 1 card waits');
+  const q = await queuesNow(page);
+  eq(JSON.stringify(q), '{"waiting":[1],"problems":[2]}', 'version 1 checks accept the old table; version 2 checks do not');
+  assert((await page.textContent('#problems [data-problem-item="2"]')).includes('version 1'), 'the problem names the version');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T99 the saved state holds whole bodies in IndexedDB, and a restart draws the queues before any request (CP1.17, IF4.c)', async (b, fake) => {
   seedCards(fake);
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
   await until(async () => (await page.getAttribute('body', 'data-cache')) === 'saved', 5000, 'saved');
-  const v = await page.evaluate(() => JSON.parse(localStorage.getItem('se-cockpit.cache')).v);
-  const hash = await page.evaluate(async () => {
-    const t = [...document.scripts].map((s) => s.text).join('\n');
-    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-    return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
-  });
-  eq(v, 'page-' + hash, 'the version is the hash of the page\'s own scripts');
-  const cut = await page.evaluate(() => JSON.parse(localStorage.getItem('se-cockpit.cache')).issues.find((i) => i.number === 1));
-  assert(cut._verdict && Array.isArray(cut._verdict.why), 'each card keeps the verdict this page made from its full body');
+  const fresh = await queuesNow(page);
+  const s = await savedState(page);
+  assert(s && s.shape === 2, 'IndexedDB holds the saved state');
+  eq(s.issues.find((i) => i.number === 1).body, WI_BODY, 'the body whole, as GitHub sent it');
+  eq(await page.evaluate(() => localStorage.getItem('se-cockpit.cache')), null, 'nothing in localStorage');
   const n0 = fake.log.length;
+  fake.delayMs = 3000;
   await page.reload();
-  await ready(page);
-  await page.waitForSelector('body[data-conn="live"]', { timeout: 5000 });
-  eq(fullListReads(fake, n0).length, 0, 'the same page reads no full list');
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 1500 });
+  eq(JSON.stringify(await queuesNow(page)), JSON.stringify(fresh), 'the queues drawn from the saved state');
+  eq(fake.log.slice(n0).filter((r) => r.status).length, 0, 'before any request was answered');
+  fake.delayMs = 0;
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
