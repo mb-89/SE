@@ -37,7 +37,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
-			if err := f.Write(p, nil, "work"); err != nil {
+			if err := f.Write(p, nil, "settings"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -160,7 +160,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := in.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := in.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("demo/se.yaml"); err != nil || string(b) != "s" {
@@ -180,7 +180,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
@@ -202,7 +202,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
