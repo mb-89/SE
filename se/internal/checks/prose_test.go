@@ -124,6 +124,10 @@ func TestProseSentences(t *testing.T) {
 		{"Text before\n| a | b |\n" + strings.TrimSuffix(strings.TrimPrefix(longSentence, "One "), "."), nil},
 		{"| " + strings.Repeat("word ", 20) + "| " + strings.Repeat("word ", 20) + "|", nil}, // a cell ends a sentence
 		{"| x | " + strings.TrimSuffix(longSentence, ".") + " |", []int{1}},
+		{strings.Replace(short, " three four ", " hub-wide F51.a ", 1), nil}, // one word each (ASD-STE100)
+		{strings.Replace(short, " three four ", " SE's se/internal ", 1), nil},
+		{"**Want.** " + short, nil}, // a closing mark after the end
+		{"(It ran.) " + short, nil},
 	} {
 		var got []int
 		for _, f := range Prose([]byte(c.text)) {

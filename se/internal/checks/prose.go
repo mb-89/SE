@@ -26,7 +26,10 @@ func commonWords() []struct{ re, use string } {
 }
 
 var (
-	proseToken  = regexp.MustCompile(`\w+|[.!?]+(\s|$)`) // a word, or the end of a sentence
+	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
+	// (F51.a, se/internal) are one word each, as ASD-STE100 counts them (rules 8.6 and 8.7). The end of a sentence
+	// may stand before a closing mark: "(It ran.)", "**Want.**".
+	proseToken  = regexp.MustCompile("\\w+(?:['’./_-]+\\w+)*" + `|[.!?]+[*_"'”’)\]]*(\s|$)`)
 	codeFence   = regexp.MustCompile("^\\s*(```|~~~)")
 	listItem    = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
 	headingLine = regexp.MustCompile(`^\s*#{1,6}\s+`)
