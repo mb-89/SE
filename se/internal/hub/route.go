@@ -558,7 +558,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	stop, err := b.conn.Subscribe(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
+	stop, err := b.conn.Answer(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
 	if err != nil {
 		b.mu.Lock()
 		delete(b.answering, name)

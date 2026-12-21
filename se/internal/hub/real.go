@@ -196,21 +196,29 @@ func (c natsConn) onReconnect(fn func()) {
 func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
+	return c.subscribe(subject, "", fn, false)
 }
 
-// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
+// answerers is the queue group of the responders: the hub gives each request to one member.
+const answerers = "answer"
+
+func (c natsConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, false)
 }
 
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
+// answerEach is Answer with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) answerEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, true)
+}
+
+// subscribe gives fn the messages on subject; the members of a queue group that is not "" share them.
+func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each bool) (func(), error) {
 	answer := func(m *nats.Msg) {
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
 	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+	s, err := c.nc.QueueSubscribe(subject, group, func(m *nats.Msg) {
 		if each {
 			go answer(m)
 		} else {
