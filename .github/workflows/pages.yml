@@ -1,0 +1,45 @@
+# The GitHub Pages site of the repository (CP1.13). Pages serves one artifact for the whole site, so this one
+# workflow builds all of it: each part is one step that writes its folder into site/.
+# Today the site holds only the cockpit, at https://mb-89.github.io/SE/cockpit/ (tools/cockpit/cockpit.html as
+# cockpit/index.html), so a phone opens it. No other file of the repository is published, and Jekyll does not run.
+# The documentation can join later as its own step, at / and /dev/. A deploy replaces the whole site.
+# The page holds no data, so the public site shows no plan and no token.
+# It runs on a push to main that changes a published file, and by hand. Pages' source is "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [tools/cockpit/cockpit.html, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/cockpit/cockpit.html
+          sparse-checkout-cone-mode: false
+      - name: The cockpit, at /cockpit/
+        run: |
+          mkdir -p site/cockpit
+          cp tools/cockpit/cockpit.html site/cockpit/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
