@@ -2082,7 +2082,7 @@ test('T79 MVP is the first tab and the cockpit opens on it at every size: one ca
   eq(await wide.getAttribute('#tabs [data-tab="mvp"]', 'aria-selected'), 'true', 'and the page opens on MVP again');
 });
 
-test('T80 Bless in Swipe writes the same bless record as the Bless button of a row (CP1.13, F56.b)', async (b, fake) => {
+test('T80 Bless on MVP writes the same bless record as the Bless button of a row (CP1.13, CP1.16, F56.b)', async (b, fake) => {
   const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
   fake.add({ number: 1, title: 'ER1.5 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   fake.add({ number: 2, title: 'ER1.6 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
@@ -2102,7 +2102,7 @@ test('T80 Bless in Swipe writes the same bless record as the Bless button of a r
   eq(fake.issues.get(1).comments.length, 1, 'one comment');
 });
 
-test('T81 Bless in Swipe waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, F56.b)', async (b, fake) => {
+test('T81 Bless on MVP waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, CP1.16, F56.b)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page } = await inSwipe(b, fake);
   eq(await page.getAttribute('#sw-acts [data-act="bless"]', 'aria-disabled'), 'true', 'Bless greyed out');
@@ -2184,7 +2184,7 @@ test('T84 the buttons and the arrow keys answer; a drag sideways, up or down wri
   eq(fake.log.filter((r) => r.method !== 'GET').length, writes, 'nothing written');
 });
 
-test('T85 Swipe reads comments only for the card on screen and the next one, no dependency links; a restart reads with ETags (CP1.13, IF6)', async (b, fake) => {
+test('T85 MVP reads comments only for the card on screen and the next one, no dependency links; a restart reads with ETags (CP1.13, IF6)', async (b, fake) => {
   seedValues(fake);
   fake.add({ number: 30, title: 'ZZ30 Blocked', blocked_by: 20 });
   fake.add({ number: 31, title: 'Blessed input', labels: ['se:package', 'se:iter-2', 'se:input-blessed'], body: INPUT_BODY, comments: [{ body: answer('input', 'bless', INPUT_BODY) }] });
@@ -2243,7 +2243,7 @@ test('T86 on a touch screen: a finger sideways, up or down answers nothing; up a
   eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
-test('T87 Swipe is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
+test('T87 MVP is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
   const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
   fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
   const { page } = await inSwipe(b, fake);
@@ -2261,7 +2261,7 @@ test('T87 Swipe is part of the page: no inner scroll box; the buttons float at t
   eq(await style('#sw-acts [data-act="comment"]'), await style('[data-item="1"] > summary .row-acts [data-act="comment"]'), 'Comment looks like the row button');
 });
 
-test('T93 Comment in Swipe opens a speech bubble over the card and a second tap closes it; Bless with its text blesses with changes (CP1.13, F56.b)', async (b, fake) => {
+test('T93 Comment on MVP opens a speech bubble over the card and a second tap closes it; Bless with its text blesses with changes (CP1.13, F56.b)', async (b, fake) => {
   fake.add({ number: 1, title: 'CP9 A package', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   const { page, errors } = await inSwipe(b, fake, { touch: true });
   const cardTop = () => page.$eval('#sw-card', (c) => Math.round(c.getBoundingClientRect().top));
@@ -2445,7 +2445,7 @@ test('T92 the cockpit carries the one dictation script: its copy equals frame/di
 const shownLines = (page, scope) => page.$$eval(scope + ' .bottom-line .section-body > .lines > details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
 const greyLines = (page, scope) => page.$$eval(scope + ' .bottom-line details.grey-lines details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
 
-test('T94 the list of a card\'s lines shows only yellow and red ones; the grey ones are behind their count, in List and in Swipe (CP1.15, F56.c)', async (b, fake) => {
+test('T94 the list of a card\'s lines shows only yellow and red ones; the grey ones are behind their count, in List and on MVP (CP1.15, F56.c)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page, errors } = await open(b, fake, { poll: 60000 });
   await ready(page);
