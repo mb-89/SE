@@ -12,13 +12,12 @@ git clone --branch <release|dev> https://github.com/mb-89/SE.git se && se/RUNME.
 ```sh
 se/RUNME.cmd showcase
 ```
+## Who it is for
+
+People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method: requirements, design and tests before code.
 
 ## Further reading
 
 - [Cockpit](https://mb-89.github.io/SE/cockpit/)
 - [Release documentation](https://mb-89.github.io/SE/)
 - [Dev documentation](https://mb-89.github.io/SE/dev/)
-
-## Who it is for
-
-People who build software with Claude Code or GitHub Copilot, and who want the agent to work to a method: requirements, design and tests before code.
