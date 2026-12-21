@@ -2081,15 +2081,15 @@ test('T79 Swipe shows one card: the unparked cards by value, then the parked one
   eq(await wide.getAttribute('#q-mode [data-mode="swipe"]', 'aria-pressed'), 'true', 'and the page reopens in it');
 });
 
-test('T80 a swipe right writes the same bless record as the Bless button (CP1.13, F56.b)', async (b, fake) => {
+test('T80 Bless in Swipe writes the same bless record as the Bless button of a row (CP1.13, F56.b)', async (b, fake) => {
   const green = wiEdit(WI_BODY, '| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |');
   fake.add({ number: 1, title: 'ER1.5 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   fake.add({ number: 2, title: 'ER1.6 Twin', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: green });
   fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
   const { page } = await inSwipe(b, fake);
   eq(await swCard(page), 1, 'the card of most value: #9 waits on it');
-  await drag(page, 200, 0);
-  await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'blessed by the swipe');
+  await page.click('#sw-acts [data-act="bless"]');
+  await until(() => fake.issues.get(1).labels.includes('se:input-blessed'), 5000, 'blessed in Swipe');
   await until(async () => (await swCard(page)) === 2, 3000, 'the next card comes up');
   await page.click('#q-mode [data-mode="list"]');
   await openItem(page, 2);
@@ -2101,11 +2101,11 @@ test('T80 a swipe right writes the same bless record as the Bless button (CP1.13
   eq(fake.issues.get(1).comments.length, 1, 'one comment');
 });
 
-test('T81 a swipe right waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, F56.b)', async (b, fake) => {
+test('T81 Bless in Swipe waits while a red line waits, and names it; after the lines are blessed it blesses (CP1.13, F56.b)', async (b, fake) => {
   fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
   const { page } = await inSwipe(b, fake);
   eq(await page.getAttribute('#sw-acts [data-act="bless"]', 'aria-disabled'), 'true', 'Bless greyed out');
-  await drag(page, 200, 0);
+  await page.click('#sw-acts [data-act="bless"]', { force: true });
   await until(async () => (await page.textContent('#sw-msg')).includes('OP3, F6'), 3000, 'the message names the lines');
   assert(await page.$('#sw-body .ln.wait[data-line="OP3"]'), 'the waiting line is marked');
   eq(fake.issues.get(1).comments.length, 0, 'nothing written');
@@ -2119,22 +2119,23 @@ test('T81 a swipe right waits while a red line waits, and names it; after the li
   eq(ls.OP3 + ' ' + ls.F6, 'bless bless', 'the lines go with the answer');
 });
 
-test('T82 a swipe left with no reason opens the reason field and writes nothing; with one it sends back (CP1.13, F56.d)', async (b, fake) => {
+test('T82 Send back with no comment opens the comment bubble and writes nothing; with one it sends back (CP1.13, F56.d)', async (b, fake) => {
   fake.add({ number: 1, title: 'CP9 A package', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   const { page } = await inSwipe(b, fake);
-  await drag(page, -200, 0);
+  await page.click('#sw-acts [data-act="send-back"]');
   await page.waitForSelector('#sw-reason:not([hidden])', { timeout: 3000 });
+  eq(await page.getAttribute('#sw-acts [data-act="comment"]', 'aria-expanded'), 'true', 'the Comment button shows the bubble open');
   eq(fake.issues.get(1).comments.length, 0, 'nothing written');
-  eq(await page.evaluate(() => document.activeElement.id), 'sw-text', 'the cursor is in the reason field');
+  eq(await page.evaluate(() => document.activeElement.id), 'sw-text', 'the cursor is in the comment');
   await page.fill('#sw-text', 'Split it in two.');
-  await drag(page, -200, 0);
+  await page.click('#sw-acts [data-act="send-back"]');
   await until(() => fake.issues.get(1).labels.includes('se:sent-back'), 5000, 'sent back');
   const c = fake.issues.get(1).comments[0];
   eq(marker(c).act, 'send-back', 'the send-back record');
   assert(c.body.includes('Split it in two.'), 'with the reason');
 });
 
-test('T83 a swipe up parks only at the end of the text; the card goes behind the unparked ones (CP1.13, F56.a)', async (b, fake) => {
+test('T83 a scroll or a drag up never parks, also at the end of the text; Park parks and the card goes behind the unparked ones (CP1.13, F56.a)', async (b, fake) => {
   const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
   fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
   fake.add({ number: 2, title: 'CP9 Next', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
@@ -2145,26 +2146,29 @@ test('T83 a swipe up parks only at the end of the text; the card goes behind the
   await page.click('#sw-body details[data-chapter="Overview"] > summary');
   assert(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 50), 'the page scrolls');
   await drag(page, 0, -300);
-  await new Promise((r) => setTimeout(r, 300));
-  eq(fake.issues.get(1).labels.includes('se:parked'), false, 'up above the end parks nothing');
+  await page.mouse.wheel(0, 2000);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await drag(page, 0, -300);
+  await page.mouse.wheel(0, -500);
+  await new Promise((r) => setTimeout(r, 300));
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'a scroll and a drag up park nothing, also at the end');
+  await page.click('#sw-acts [data-act="park"]');
   await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'parked');
   eq(fake.issues.get(1).comments.length, 0, 'no comment');
   await until(async () => (await swDeck(page)) === '2,1', 3000, 'the parked card goes behind');
   eq(await swCard(page), 2, 'the next card is on top');
 });
 
-test('T84 the buttons and the arrow keys do what the swipes do; a short drag or a drag down writes nothing (CP1.13)', async (b, fake) => {
+test('T84 the buttons and the arrow keys answer; a drag sideways, up or down writes nothing (CP1.13)', async (b, fake) => {
   fake.add({ number: 1, title: 'CP9 One', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: VAL(10, ['#9'], INPUT_BODY.replace(/^---[\s\S]*?---\n/, '')) });
   fake.add({ number: 2, title: 'CP9 Two', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
   fake.add({ number: 3, title: 'CP9 Three', labels: ['se:package', 'se:iter-2', 'se:wait-input', 'se:parked'], body: INPUT_BODY });
   fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
   const { page } = await inSwipe(b, fake);
-  await drag(page, 40, 0);
-  await drag(page, 0, 300);
+  for (const [dx, dy] of [[200, 0], [-200, 0], [0, -300], [0, 300]]) await drag(page, dx, dy);
   await new Promise((r) => setTimeout(r, 300));
-  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'a short drag and a drag down write nothing');
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'no drag writes anything');
+  eq(await swCard(page), 1, 'the card stays');
   await page.click('#sw-acts [data-act="park"]');
   await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'the button parks');
   await until(async () => (await swCard(page)) === 2, 3000, 'the next card');
@@ -2214,29 +2218,28 @@ async function swipeTouch(page, dx, dy, from) {
   await cdp.detach();
 }
 
-test('T86 on a touch screen: a finger sideways answers; up parks only at the end of the text (CP1.13, F56.a, F56.b)', async (b, fake) => {
+test('T86 on a touch screen: a finger sideways, up or down answers nothing; up and down scroll the page (CP1.13, F56.a, F56.b)', async (b, fake) => {
   const body = LONG(WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |'));
   fake.add({ number: 1, title: 'ER1.4 Long', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: body });
   fake.add({ number: 2, title: 'CP9 Next', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
-  fake.add({ number: 3, title: 'ER1.5 Lines', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: WI_BODY.replace('| D4 | Will the implementation be trivial? | no | ! |', '| D4 | Will the implementation be trivial? | no | |') });
   fake.add({ number: 9, title: 'ZZ9 Card', body: VAL(10, ['#1']) });
-  const { page } = await inSwipe(b, fake, { touch: true });
+  const { page, errors } = await inSwipe(b, fake, { touch: true });
   await page.click('#sw-body details[data-chapter="Overview"] > summary');
+  await swipeTouch(page, 250, 0, '#sw-prog');
+  await swipeTouch(page, -250, 0);
+  const y0 = await page.evaluate(() => window.scrollY);
   await swipeTouch(page, 0, -300);
-  await new Promise((r) => setTimeout(r, 300));
-  eq(fake.issues.get(1).labels.includes('se:parked'), false, 'a finger up above the end parks nothing');
+  await until(async () => (await page.evaluate(() => window.scrollY)) > y0 + 100, 3000, 'a finger up scrolls the page');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await swipeTouch(page, 0, -300);
-  await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'a finger up at the end parks');
-  await until(async () => (await swCard(page)) === 2, 3000, 'the next card');
-  eq(await page.evaluate(() => window.scrollY), 0, 'the next card starts at the top of the page');
-  // Anywhere on the screen: a finger on the progress line, not on the card.
-  await swipeTouch(page, 250, 0, '#sw-prog');
-  await until(() => fake.issues.get(2).labels.includes('se:input-blessed'), 5000, 'a finger right blesses');
-  // On a line of the card too: a finger that moves is no tap.
-  await until(async () => (await swCard(page)) === 3 && !!(await page.$('#sw-body details.ln')), 3000, 'the card with lines');
-  await swipeTouch(page, 250, 0, '#sw-body details.ln > summary .ltext');
-  await until(() => fake.issues.get(3).labels.includes('se:input-blessed'), 5000, 'a finger right on a line blesses');
+  await swipeTouch(page, 0, 300);
+  await new Promise((r) => setTimeout(r, 1000));
+  eq(fake.log.filter((r) => r.method !== 'GET').length, 0, 'no finger move writes anything, also up at the end of the text');
+  eq(await swCard(page), 1, 'the card stays');
+  eq(await page.evaluate(() => getComputedStyle(document.body).touchAction), 'auto', 'the page leaves every move to the browser');
+  await page.tap('#sw-acts [data-act="park"]');
+  await until(() => fake.issues.get(1).labels.includes('se:parked'), 5000, 'a tap on Park parks');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
 test('T87 Swipe is part of the page: no inner scroll box; the buttons float at the top in the page\'s style (CP1.13)', async (b, fake) => {
@@ -2253,7 +2256,34 @@ test('T87 Swipe is part of the page: no inner scroll box; the buttons float at t
   // The page's own button style: the same as the answer buttons of a queue row.
   const style = (sel) => page.$eval(sel, (e) => { const c = getComputedStyle(e); return [c.fontSize, c.paddingTop, c.paddingLeft, c.borderRadius, c.borderTopColor, c.backgroundColor, c.color].join('|'); });
   for (const act of ['bless', 'send-back']) eq(await style('#sw-acts [data-act="' + act + '"]'), await style('[data-item="1"] > summary .row-acts [data-act="' + act + '"]'), act + ' looks like the row button');
-  eq((await page.textContent('#sw-acts')).trim(), 'Send backParkBless', 'the button words');
+  eq((await page.textContent('#sw-acts')).trim(), 'Send backParkCommentBless', 'the button words');
+  eq(await style('#sw-acts [data-act="comment"]'), await style('[data-item="1"] > summary .row-acts [data-act="comment"]'), 'Comment looks like the row button');
+});
+
+test('T93 Comment in Swipe opens a speech bubble over the card and a second tap closes it; Bless with its text blesses with changes (CP1.13, F56.b)', async (b, fake) => {
+  fake.add({ number: 1, title: 'CP9 A package', labels: ['se:package', 'se:iter-2', 'se:wait-input'], body: INPUT_BODY });
+  const { page, errors } = await inSwipe(b, fake, { touch: true });
+  const cardTop = () => page.$eval('#sw-card', (c) => Math.round(c.getBoundingClientRect().top));
+  const top0 = await cardTop();
+  await page.tap('#sw-acts [data-act="comment"]');
+  await page.waitForSelector('#sw-reason:not([hidden])', { timeout: 2000 });
+  eq(await page.getAttribute('#sw-acts [data-act="comment"]', 'aria-expanded'), 'true', 'the button shows it open');
+  eq(await page.evaluate(() => document.activeElement.id), 'sw-text', 'the cursor is in the comment');
+  // Over the card, not beside it and not pushing it down; inside the phone's width.
+  eq(await cardTop(), top0, 'the card does not move');
+  const g = await page.evaluate(() => { const r = document.getElementById('sw-reason').getBoundingClientRect(); const c = document.getElementById('sw-card').getBoundingClientRect(); return { left: r.left, right: r.right, over: r.bottom > c.top && r.top < c.bottom, w: window.innerWidth, pos: getComputedStyle(document.getElementById('sw-reason')).position }; });
+  eq(g.pos, 'absolute', 'the bubble floats');
+  assert(g.over, 'the bubble lies over the card');
+  assert(g.left >= 0 && g.right <= g.w, 'the bubble fits the screen: ' + g.left + ' ' + g.right);
+  await page.tap('#sw-acts [data-act="comment"]');
+  await page.waitForSelector('#sw-reason[hidden]', { state: 'attached', timeout: 2000 });
+  eq(await page.getAttribute('#sw-acts [data-act="comment"]', 'aria-expanded'), 'false', 'a second tap closes it');
+  await page.tap('#sw-acts [data-act="comment"]');
+  await page.fill('#sw-text', 'Keep the old chart.');
+  await page.tap('#sw-acts [data-act="bless"]');
+  await until(() => fake.issues.get(1).comments.length === 1, 5000, 'blessed');
+  assert(fake.issues.get(1).comments[0].body.includes('Keep the old chart.'), 'the comment goes with the bless');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
 });
 
 (async () => {

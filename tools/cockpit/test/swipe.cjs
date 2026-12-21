@@ -1,4 +1,4 @@
-// Swipe (CP1.13): the gesture and the deck order, on the cockpit's own pure functions, with no browser; and the Pages
+// Swipe (CP1.13): the deck order, on the cockpit's own pure functions, with no browser; and the Pages
 // workflow that serves the page to a phone.
 // Run: node tools/cockpit/test/swipe.cjs
 'use strict';
@@ -22,30 +22,6 @@ function assert(c, msg) { if (!c) throw new Error('assert: ' + msg); }
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-// A card of 360 × 600 px: right and left need 108 px, up needs 150 px, or a fling of 0.5 px/ms over 40 px.
-const W = 360, H = 600;
-test('S1 right blesses, left sends back, past 30% of the width (F56.b, F56.d)', () => {
-  eq(C.swipeOf(120, 10, 1000, W, H, false), 'bless', 'right');
-  eq(C.swipeOf(-120, -30, 1000, W, H, true), 'send-back', 'left, also with some upward move');
-  eq(C.swipeOf(100, 0, 1000, W, H, false), null, 'a slow short move');
-});
-test('S2 a fast fling counts below the distance; a tap or a jitter does not', () => {
-  eq(C.swipeOf(60, 5, 80, W, H, false), 'bless', 'a fling right');
-  eq(C.swipeOf(-60, 5, 80, W, H, false), 'send-back', 'a fling left');
-  eq(C.swipeOf(30, 0, 20, W, H, false), null, 'under 40 px is no fling');
-  eq(C.swipeOf(0, 0, 0, W, H, true), null, 'a tap');
-});
-test('S3 up parks only at the end of the text; down never parks (F56.a)', () => {
-  eq(C.swipeOf(10, -200, 1000, W, H, true), 'park', 'up at the end');
-  eq(C.swipeOf(10, -200, 1000, W, H, false), null, 'up above the end scrolls');
-  eq(C.swipeOf(0, -60, 80, W, H, true), 'park', 'a fling up at the end');
-  eq(C.swipeOf(0, 300, 1000, W, H, true), null, 'down');
-  eq(C.swipeOf(0, -100, 1000, W, H, true), null, 'up, short and slow');
-});
-test('S4 a diagonal goes to the larger axis', () => {
-  eq(C.swipeOf(130, -120, 1000, W, H, true), 'bless', 'more right than up');
-  eq(C.swipeOf(120, -200, 1000, W, H, true), 'park', 'more up than right');
-});
 test('S5 the deck: the unparked cards in the given order, then the parked ones in it (F56.a)', () => {
   const items = [{ n: 1, v: 1 }, { n: 2, v: 5, p: true }, { n: 3, v: 3 }, { n: 4, v: 9, p: true }, { n: 5, v: 7 }];
   const byValue = (xs) => xs.slice().sort((a, b) => b.v - a.v);
