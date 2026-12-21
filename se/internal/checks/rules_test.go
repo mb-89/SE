@@ -51,21 +51,32 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 }
 
 // trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
-// design; a code file in a module folder of modules.yaml traces to its module.
+// design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
+// module. Test data is read by no rule.
 func TestTraces(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
+		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
+		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
-		"m/m.go":       "package m\n",
+		"m/m.go":                        "package m\n",
+		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
+		"app/internal/pump/deep/p.go":   "package deep\n", "app/internal/valve/v.go": "package valve\n",
+		"app/internal/tank/t.go": "package tank\n",
+		"src/testdata/bad.go":    "package bad\n",
+		"src/testdata/bad.md": "---\nid: D8\nkind: element\ntraces: []\n---\nThis sentence has far more than twenty-five words because " +
+			"it is planted here to show that the checks do not read the test data of a project as prose of the project.\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
-	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "story/S1.md": "", "m/m.go": "",
-		"src/b.go":     "trc-001:src/b.go has no traces line",
-		"src/c.go":     "trc-001:src/c.go traces to nothing (no item D9)",
-		"design/D2.md": "trc-001:D2 traces to nothing (no item R9)"} {
+	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
+		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no traces line",
+		"src/b.go":               "trc-001:src/b.go has no traces line",
+		"src/c.go":               "trc-001:src/c.go traces to nothing (no item D9)",
+		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
 		}

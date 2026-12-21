@@ -196,8 +196,10 @@ func readByTreeRule(p string) bool {
 	return slices.ContainsFunc(fileRules(nil), func(r rule) bool { return r.tree && r.reads(p) })
 }
 
-// isProse: the person's Markdown files are prose (F32); a Markdown file an element owns is not.
-func isProse(x sio.IO, p string) bool { return path.Ext(p) == ".md" && x.Files.Owner(p) == "" }
+// isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
+func isProse(x sio.IO, p string) bool {
+	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !planted(p)
+}
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
@@ -345,7 +347,7 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Findi
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules(t.formats) {
-		if r.reads(p) && (tree || !r.tree) {
+		if r.reads(p) && !planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}
 	}

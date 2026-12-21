@@ -59,6 +59,10 @@ func ModuleOf(ms []Module, p string) (Module, bool) {
 	return Module{}, false
 }
 
+// planted says whether p is test data (a testdata/ folder): its text and its faults are planted for a test, so no rule
+// of the project's own files reads it, and an ID in it is no item.
+func planted(p string) bool { return slices.Contains(strings.Split(path.Dir(p), "/"), "testdata") }
+
 // isCode: a source file of a language (the trace and block-list rules read it).
 func isCode(p string) bool {
 	return slices.Contains([]string{".go", ".py", ".js", ".jsx", ".ts", ".tsx", ".rs", ".java", ".kt", ".c", ".h",
@@ -92,7 +96,7 @@ func itemOf(b []byte) (item, bool) {
 		case "kind":
 			it.kind = v
 		case "traces":
-			it.traces = ids(strings.Trim(v, "[]"))
+			it.traces = state.List(v)
 		}
 	}
 	return it, ok && it.id != ""
@@ -108,7 +112,7 @@ func ids(s string) []string {
 }
 
 // untraced is trc-001 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
-// code file in a module's folder traces to its module.
+// code file in a module's folder traces to its module: a module of modules.yaml, or an element with a manifest.
 func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	name, to := p, []string(nil)
 	if path.Ext(p) == ".md" {
@@ -121,10 +125,10 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 		lines := comments(b, "traces")
 		if len(lines) == 0 {
 			ms, _ := Modules(x.Files)
-			if _, in := ModuleOf(ms, p); in {
+			if _, in := ModuleOf(append(ms, t.elements()...), p); in {
 				return nil
 			}
-			return []Finding{{Cause: p + " has no traces line", Remedy: "add the comment line traces: <id> naming what it implements"}}
+			return []Finding{{Cause: p + " has no traces line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line traces: <id>"}}
 		}
 		for _, l := range lines {
 			to = append(to, ids(l)...)
