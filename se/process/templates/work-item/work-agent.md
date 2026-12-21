@@ -89,7 +89,8 @@ Before you write an open point, answer these questions in order. The first `yes`
    does not hold the base it started from.
 1. Read the format: the section `## The work item template` of `tools/cockpit/cockpit.html` (find it with
    `grep -n`; read only that section, about 50 lines) and the example `tools/cockpit/test/work-item.md`.
-   Read `RULES.md`, the person's standing rules.
+   Read `RULES.md`, the person's standing rules, and `PRINCIPLES.md`, the standing design principles: a
+   design keeps each one that applies, or says in one sentence why not.
 2. Read the Overview. Its metadata names your scope (`where`), your inputs (`refs`, `blocked_by`,
    `inherited`), the guidance you follow (`guidance`) and the run flags. Load each guidance item before you
    start.
