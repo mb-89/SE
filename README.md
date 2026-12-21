@@ -18,9 +18,9 @@ se/RUNME.cmd showcase
 
 ## Further reading
 
-- [Cockpit](https://mb-89.github.io/SE/cockpit/): your queue of cards to bless, also on the phone
-- [Documentation, released version](https://mb-89.github.io/SE/)
-- [Documentation, development version](https://mb-89.github.io/SE/dev/)
+- [Cockpit](https://mb-89.github.io/SE/cockpit/)
+- [Release documentation](https://mb-89.github.io/SE/)
+- [Dev documentation](https://mb-89.github.io/SE/dev/)
 
 ## Who it is for
 
