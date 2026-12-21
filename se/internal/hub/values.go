@@ -40,10 +40,11 @@ const seedKey = "_seed"
 // there are no accounts (the static router).
 func BucketName(workspace string) string { return "values_" + workspace }
 
-// seedHash gives the hash of the defaults: a changed contracts.json gives another hash (V5, V6).
-func seedHash(defaults map[string]json.RawMessage) string {
+// seedHash gives the hash of the contracts and the defaults: changed contracts give another hash (V5, V6). So a
+// written value in a bucket was checked by its writer with the contracts of each bus that reads it.
+func seedHash(contracts string, defaults map[string]json.RawMessage) string {
 	b, _ := json.Marshal(defaults) // map keys are sorted
-	sum := sha256.Sum256(b)
+	sum := sha256.Sum256(append([]byte(contracts+"\n"), b...))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -62,10 +63,10 @@ func written(data []byte) bool {
 	return len(t) > 0 && t[0] == '['
 }
 
-// seed fills the bucket with the defaults (V5). When _seed holds the hash of these defaults, it does nothing. Else
+// seed fills the bucket with the defaults (V5). When _seed holds the hash (seedHash), it does nothing. Else
 // it puts every default, also over a written value (V6), deletes the keys that are no value, and writes _seed last.
-func seed(bk Bucket, defaults map[string]json.RawMessage) error {
-	hash := seedHash(defaults)
+func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) error {
+	hash := seedHash(contracts, defaults)
 	if got, _, err := bk.Get(seedKey); err == nil && string(got) == hash {
 		return nil
 	} else if err != nil && !errors.Is(err, ErrNoKey) {

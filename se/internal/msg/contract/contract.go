@@ -8,6 +8,8 @@ package contract
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -42,7 +44,11 @@ type Checker struct {
 	root  cue.Value
 	types cue.Value
 	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
+	hash  string                 // of the source it was compiled from
 }
+
+// Hash gives the hash of the contracts the checker holds: two checkers with one hash accept the same messages.
+func (c *Checker) Hash() string { return c.hash }
 
 // New compiles the contracts SE is built with.
 func New() (*Checker, error) {
@@ -60,7 +66,9 @@ func Compile(src string) (*Checker, error) {
 			Remedy:      "fix se/internal/msg/contracts.cue or the examples.cue the cause names, and run go generate ./internal/msg",
 			Link:        msg.Contracts}
 	}
-	c := &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{}}
+	sum := sha256.Sum256([]byte(src))
+	c := &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+		hash: hex.EncodeToString(sum[:])}
 	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
 	for it != nil && it.Next() {
 		var k [2][]string

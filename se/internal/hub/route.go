@@ -217,7 +217,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 func (b *Bus) connect(conn Conn) (*Bus, error) {
 	bk, err := conn.Bucket(BucketName(b.workspace))
 	if err == nil {
-		err = seed(bk, b.defaults)
+		err = seed(bk, b.checker.Hash(), b.defaults)
 	}
 	if err != nil {
 		conn.Close()
@@ -372,10 +372,12 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
-	// a value is checked by its writer before it goes into the bucket: a bad value would stay there and fail every
-	// read (MSG1.4)
+	// a value is checked by its writer, and only here: a bad value would stay in the bucket, and no reader checks it
+	// (MSG1.4). A record that the bucket holds already was checked when it was written, so a change of one record in a
+	// set costs one check, not one per record.
+	checked := p.records(name, n.Type)
 	for _, m := range ms {
-		if e, _ := msg.Encode(m); e != nil {
+		if e, _ := msg.Encode(m); e != nil && !checked[content(m)] {
 			if err := p.b.checker.Check(e); err != nil {
 				return err
 			}
@@ -385,6 +387,34 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 		return p.lost(err)
 	}
 	return nil
+}
+
+// records gives the contents of the records that the bucket holds for name, as content gives them.
+func (p *port) records(name, typ string) map[string]bool {
+	data, _, err := p.b.values.Get(name)
+	if err != nil || !written(data) {
+		return nil
+	}
+	ms, err := decodeValue(data, typ)
+	if err != nil {
+		return nil // nothing is known as checked: the writer checks every record
+	}
+	out := make(map[string]bool, len(ms))
+	for _, m := range ms {
+		out[content(m)] = true
+	}
+	return out
+}
+
+// content gives m as JSON without the time and the source of its stamp, which each write sets anew.
+func content(m msg.Message) string {
+	s := msg.StampOf(m)
+	bare := s
+	bare.At, bare.Source = "", ""
+	msg.SetStamp(m, bare)
+	b, _ := json.Marshal(m)
+	msg.SetStamp(m, s)
+	return string(b)
 }
 
 func (p *port) Read(name string) (sio.Value, error) {
@@ -437,7 +467,7 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
 	}
-	ms, err := p.b.decodeList(data, n.Type)
+	ms, err := decodeValue(data, n.Type)
 	if err != nil {
 		return sio.Value{}, causedBy("the value "+name+": ", err)
 	}
@@ -456,7 +486,7 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
-		if ms, err := p.b.decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
+		if ms, err := decodeValue(data, n.Type); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
@@ -631,8 +661,18 @@ func causedBy(where string, err error) error {
 }
 
 // decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
-// contracts.
+// contracts: it reads what another party sent.
 func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
+	return decode(data, typ, b.checker.Check)
+}
+
+// decodeValue reads a written value of the bucket, strictly. Its writer checked it with the same contracts (seedHash).
+func decodeValue(data []byte, typ string) ([]msg.Message, error) {
+	return decode(data, typ, func([]byte) error { return nil })
+}
+
+// decode reads one message or a JSON list of messages of type typ, strictly, and gives each to check.
+func decode(data []byte, typ string, check func([]byte) error) ([]msg.Message, error) {
 	var parts []json.RawMessage
 	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
 		if err := json.Unmarshal(t, &parts); err != nil {
@@ -647,7 +687,7 @@ func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
 		if err := msg.DecodeInto(p, m); err != nil {
 			return nil, err
 		}
-		if err := b.checker.Check(p); err != nil {
+		if err := check(p); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
