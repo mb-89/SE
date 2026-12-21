@@ -124,11 +124,28 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 		return refuse(stderr, err), true
 	}
 	for _, m := range ms {
+		if v, ok := m.(*msg.Verdict); ok && Warning(v) != "" { // a warning is no result: standard error, exit unchanged (PS3.6 V3)
+			fmt.Fprintln(stderr, "se: "+Warning(v))
+			continue
+		}
 		if s := Show(m); s != "" {
 			fmt.Fprintln(stdout, s)
 		}
 	}
 	return 0, true
+}
+
+// Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):
+// warning: <guard>: <reason>, without the guard where it has none. It gives "" for any other verdict. Every door
+// that shows a warning uses it (PS3.6 V1).
+func Warning(v *msg.Verdict) string {
+	if v == nil || !v.Allow || v.Cause == "" {
+		return ""
+	}
+	if v.Guard == "" {
+		return "warning: " + v.Cause
+	}
+	return "warning: " + v.Guard + ": " + v.Cause
 }
 
 // Find gives the registered tool that the words start with: the longest run of words that names one, in any place.

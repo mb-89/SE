@@ -17,6 +17,7 @@ import (
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
@@ -79,7 +80,7 @@ func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, no
 		return 0, "", ""
 	}
 	if v.Allow {
-		if v.Guard != "" && v.Cause != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+		if cli.Warning(v) != "" { // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 			return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
 		}
 		return 0, "", ""
