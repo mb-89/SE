@@ -252,6 +252,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("date %v, author %q", c.Date, c.Author)
 		}
 	})
+	t.Run("log since a time: only the commits from then on, with their files", func(t *testing.T) {
+		r := make(t)
+		r.write("a.md", "a\n")
+		id, err := r.g.Commit("two", nil, []string{"a.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		l, err := r.g.LogSince("HEAD", date.Add(-time.Hour))
+		if err != nil || len(l) == 0 || l[0].ID != id || !slices.Equal(l[0].Files, []string{"a.md"}) {
+			t.Fatalf("since an hour before: %+v %v", l, err)
+		}
+		if l, err = r.g.LogSince("HEAD", date.Add(time.Hour)); err != nil || len(l) != 0 {
+			t.Fatalf("since an hour after: %+v %v; want none", l, err)
+		}
+		all, _ := r.g.Log("HEAD")
+		if l, err = r.g.LogSince("HEAD", time.Time{}); err != nil || len(l) != len(all) {
+			t.Fatalf("since the zero time: %d commits %v; want all %d", len(l), err, len(all))
+		}
+	})
 	t.Run("a commit takes only the named paths", func(t *testing.T) {
 		r := make(t)
 		for _, p := range []string{"a.md", "b.md", "ch6/x.md", "ch6/y.md"} {

@@ -693,3 +693,16 @@ func TestRouteNamesNoType(t *testing.T) {
 		return true
 	})
 }
+
+// A request that declares its own wait in contracts.cue is waited for that long; any other for the bus's wait.
+func TestARequestDeclaresItsWait(t *testing.T) {
+	names, err := embedded(t).Checker.Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]time.Duration{"retro/run": 10 * time.Minute, "notes/add": 5 * time.Second} {
+		if got := callWait(names[name], wait); got != want {
+			t.Errorf("%s waits %s; want %s", name, got, want)
+		}
+	}
+}
