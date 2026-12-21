@@ -1,4 +1,6 @@
 // Package se is the module root. It gives the module files of every element (MOD1.3, DEC-U88).
+//
+// traces: DEC-U88
 package se
 
 import (

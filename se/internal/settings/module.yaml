@@ -96,4 +96,4 @@ owns:
   - {path: "se.local.yaml", local: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/settings]
+code: [internal/settings, internal/state]

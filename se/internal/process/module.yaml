@@ -127,7 +127,7 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard]
+code: [internal/process, internal/guard, internal/guidance, process]
 
 # Process's hook duties (MOD1.7): the shell guard's script, and every tool call to the sentinel through the door
 # (PS3.7).

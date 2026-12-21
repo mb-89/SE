@@ -20,7 +20,7 @@ import (
 // queue module takes them over when it runs in the hub (DEC-U46); then this file goes.
 
 // workInstance is the module of the wiring that answers plan/publish.
-const workInstance = "work"
+const workInstance = work.ModuleName
 
 // realPlanHost is the forge door of plan/publish: GitHub's REST API, with the token of GH_TOKEN.
 func realPlanHost(env map[string]string, now func() time.Time) (issues.Host, error) {

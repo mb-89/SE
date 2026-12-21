@@ -23,7 +23,7 @@ import (
 func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = "checks"
+const owner = checks.ModuleName
 
 // PushRelease is `se push release` (C32). It reads the project settings and the defaults only, never a chat's (Q9).
 // It merges the committed dev branch into the release branch (`release.branch`) in a temporary tree (its commit,
