@@ -326,6 +326,21 @@
           - release
         text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
         topic: prose.once
+      - kind: topic
+        see:
+          - release
+        text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
+        topic: issuerefs
+      - kind: rule
+        see:
+          - release
+        text: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away. Say in the sentence what the issue says, and keep the reference only as a pointer, as in "Values live in memory (#2649)."
+        topic: issuerefs.defers
+      - kind: rule
+        see:
+          - release
+        text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
+        topic: issuerefs.bare
       - kind: rule
         see:
           - release
@@ -574,7 +589,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: 33fb604944fc
+  hash: 68e301469dc1
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
