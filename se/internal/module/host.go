@@ -66,6 +66,7 @@ const (
 	OpRead     = "read"
 	OpCount    = "count"
 	OpWrite    = "write"
+	OpChange   = "change"
 	OpWatch    = "watch"
 	OpUnwatch  = "unwatch"
 	OpCall     = "call"
@@ -75,7 +76,7 @@ const (
 
 // Ops gives the operations the hub forwards.
 func Ops() []string {
-	return []string{OpRead, OpCount, OpWrite, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
+	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
 }
 
 // OpSubject gives the subject of op in workspace: host.<op>.<workspace>.
@@ -298,15 +299,18 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 	return r, r.Err()
 }
 
-func (p remotePort) Write(name string, ms ...msg.Message) error { return p.write(name, nil, ms) }
+func (p remotePort) Write(name string, ms ...msg.Message) error {
+	return p.write(OpWrite, Op{Name: name}, ms)
+}
 
-// write makes ms the members of the groups of name, or its value for no groups.
-func (p remotePort) write(name string, groups []string, ms []msg.Message) error {
+// write asks the hub for op with ms.
+func (p remotePort) write(op string, o Op, ms []msg.Message) error {
 	raw, err := EncodeAll(ms)
 	if err != nil {
 		return err
 	}
-	_, err = p.do(OpWrite, Op{Name: name, Groups: groups, Messages: raw})
+	o.Messages = raw
+	_, err = p.do(op, o)
 	return err
 }
 
@@ -319,7 +323,7 @@ func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) 
 	if err != nil {
 		return err
 	}
-	return p.write(name, groups, ms)
+	return p.write(OpChange, Op{Name: name, Groups: groups}, ms)
 }
 
 func (p remotePort) Read(name string, groups ...string) (sio.Value, error) {

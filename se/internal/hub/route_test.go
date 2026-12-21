@@ -190,8 +190,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		defer stop()
 		work := portOf(t, b, "work")
-		for range 2 {
-			if err := work.Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+		for i := range 2 {
+			s := one(t, "state/se-status.yaml").(*msg.State)
+			s.Values["W"] = i
+			if err := work.Write("work/state", s); err != nil {
 				t.Fatal(err)
 			}
 		}

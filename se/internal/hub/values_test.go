@@ -43,8 +43,8 @@ func openOn(t *testing.T, x machine, ws string, c Contracts) *Bus {
 // findingsSet is the set in groups that the suite uses.
 const findingsSet = "findings/checks"
 
-// at gives a finding of severity on a line of path.
-func at(path string, line int, severity string) *msg.Finding {
+// found gives a finding of severity on a line of path.
+func found(path string, line int, severity string) *msg.Finding {
 	return &msg.Finding{ID: fmt.Sprintf("doc-001@%s:%d", path, line), Rule: "doc-001", Severity: severity, Path: path,
 		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help doc-001"}
 }
@@ -227,7 +227,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if v, _ := r.Count(findingsSet); v.Provided {
 			t.Error("a change that changes nothing wrote the set")
 		}
-		if err := w.Write(findingsSet, at("a.md", 1, "error"), at("a.md", 2, "warning"), at("b.md", 1, "warning")); err != nil {
+		if err := w.Write(findingsSet, found("a.md", 1, "error"), found("a.md", 2, "warning"), found("b.md", 1, "warning")); err != nil {
 			t.Fatal(err)
 		}
 		_, before, _ := bk.Get(groupKey(findingsSet, "b.md"))
@@ -235,7 +235,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			if len(now) != 2 {
 				t.Errorf("the change got %d members; want the 2 of a.md", len(now))
 			}
-			return []msg.Message{at("a.md", 1, "critical")}, nil
+			return []msg.Message{found("a.md", 1, "critical")}, nil
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -258,10 +258,10 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
 		w := portOf(t, b, "checks")
-		bad := at("a.md", 2, "warning")
+		bad := found("a.md", 2, "warning")
 		bad.Expectation = ""
-		for what, ms := range map[string][]msg.Message{"a member out of the shape": {at("a.md", 1, "error"), bad},
-			"a member of a group it does not name": {at("b.md", 1, "error")}} {
+		for what, ms := range map[string][]msg.Message{"a member out of the shape": {found("a.md", 1, "error"), bad},
+			"a member of a group it does not name": {found("b.md", 1, "error")}} {
 			err := w.Change(findingsSet, []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 			refusal(t, err)
 			if v, _ := w.Read(findingsSet); v.Provided {
@@ -276,7 +276,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		x := newMachine(t)
 		b := openOn(t, x, "ws-one", embedded(t))
 		w := portOf(t, b, "checks")
-		ms := []msg.Message{at("a.md", 1, "error"), at("b.md", 1, "error")}
+		ms := []msg.Message{found("a.md", 1, "error"), found("b.md", 1, "error")}
 		if err := w.Write(findingsSet, ms...); err != nil {
 			t.Fatal(err)
 		}
