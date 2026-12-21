@@ -12,18 +12,18 @@ review: person
 ## Bottom line
 
 A person or an agent says "make a note of this"; SE records it with its source and goes on. Notes stay private, in
-the local log. When a worker's work is done, its notes become a field report: each note maps to a finding or is
-closed with a reason, duplicates merge, and a pattern scrub removes private details before anything leaves. An empty session
+the local log. When a worker's work is done, its notes become a field report. Each note maps to a finding or is
+closed with a reason, and duplicates merge. A pattern scrub removes private details before anything leaves. An empty session
 leaves no report.
 
 ## Decisions to bless
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
-| D1 | A note is a `request` of kind `note` (text, source: session, step, file); the Learn element writes it as a `log` entry of the session, so it lives where the log lives, outside the repository | F54.b (private, outside the repository); the person: logs and notes never in the repository | A notes file in the repository |
+| D1 | A note is a `request` of kind `note` (text, source: session, step, file); the Learn element writes it as a `log` entry of the session. So it lives where the log lives, outside the repository | F54.b (private, outside the repository); the person: logs and notes never in the repository | A notes file in the repository |
 | D2 | Where the harness offers artifacts, the notes go into one private notes artifact per project, one document per note; that is the copy SE reads. Else the local log. A retro deletes each note it collected | DEC-U9: an artifact stays until deleted, so a collector on any machine reads it; deleting documents needs no confirmation per artifact | Artifact only: not harness-neutral; one artifact per session: many artifacts, each deletion confirmed by the person |
-| D3 | When a worker's work is done, SE drafts the field report: each note is mapped to a finding (new or existing) or closed with a reason; duplicates merge; each learning gives what went wrong, the proposed fix, the owner and place, and its state (done or proposed) (DEC-U29); the session's agent writes the drafts, SE checks that every note is accounted for | F54.c; the notes of a local session stay open in its log until a gate or a retro collects them (DEC-U9) | Copy notes into the report as they are |
-| D4 | The pattern scrub (DEC-10c) runs before the report leaves the session: emails, tokens, keys, URLs with credentials, names from a project-local deny list; a hit is replaced and counted | DEC-10c, DEC20 tripwire (a leak), Q8 | A model judges privacy: not deterministic (C5) |
+| D3 | When a worker's work is done, SE drafts the field report. Each note is mapped to a finding (new or existing) or closed with a reason. Duplicates merge. Each learning gives what went wrong, the proposed fix, the owner and place, and its state (done or proposed) (DEC-U29). The session's agent writes the drafts, and SE checks that every note is accounted for | F54.c; the notes of a local session stay open in its log until a gate or a retro collects them (DEC-U9) | Copy notes into the report as they are |
+| D4 | The pattern scrub (DEC-10c) runs before the report leaves the session: emails, tokens, keys, URLs with credentials, names from a project-local deny list. A hit is replaced and counted | DEC-10c, DEC20 tripwire (a leak), Q8 | A model judges privacy: not deterministic (C5) |
 | D5 | A session with no notes and no findings leaves no report (DEC-10b) | DEC-10b | An empty report |
 | D6 | The field report is written into the package's issue (IF6.b) or, without one, as a finding item in the repository | Field reports persist in GitHub for retros (the person) | Kept local |
 
@@ -47,8 +47,8 @@ close, retro reads finished sessions).
 ## Story
 
 During a step the person says "note: the template's help text for 'risk' is confusing". The agent records it and
-goes on. When the package is done, the field report maps it to a new finding against the requirement template; the scrub finds
-nothing; the report is written into the package's issue.
+goes on. When the package is done, the field report maps it to a new finding against the requirement template. The scrub finds
+nothing. The report is written into the package's issue.
 
 ## Example
 

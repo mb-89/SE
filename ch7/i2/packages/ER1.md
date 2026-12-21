@@ -10,13 +10,14 @@ estimate_min: 180
 ---
 # ER1 Every error message has an ID, a description and a remedy
 
-Outcome: every error that SE shows to a person or an agent has an ID that a code search finds, a description and
-a remedy, in one shape; an error without them shows up as a finding until it is fixed.
+Outcome: every error that SE shows to a person or an agent has an ID, a description and
+a remedy, in one shape. A code search finds the ID. An error without these parts shows up as a
+finding until it is fixed.
 
 Bottom line: the shape is TL1.2's `msg.Refusal` with its `ID`, which only 11 of about 375 error places use today.
-ER1 builds the shape for the command line too, the module's own list of its error IDs, and a check that gives a
-finding for each error place without the shape. Five move cards then fix the places, area by area. No list of old
-exceptions: the findings are the list (DEC-U52).
+ER1 builds the shape for the command line too, and the module's own list of its error IDs. It also builds a check
+that gives a finding for each error place without the shape. Five move cards then fix the places, area by area. No list
+of old exceptions: the findings are the list (DEC-U52).
 
 ## For the person
 

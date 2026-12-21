@@ -12,27 +12,27 @@ review: person
 ## Bottom line
 
 `RUNME setup` already installs, lists, upgrades, repairs and removes SE through the system package manager, keeps a
-lockfile and registers SE in the harnesses. This package adds what iteration 2 needs: a project names the SE version
-it needs, an update is announced and runs only on the person's yes, template changes are replayed from the project's
-answers file (DEC-4e), the outside tools of the new elements are installed, and the pilot finding (setup does not
-replace an installed SE of the same version) is fixed.
+lockfile and registers SE in the harnesses. This package adds what iteration 2 needs. A project names the SE version
+it needs. An update is announced and runs only on the person's yes. Template changes are replayed from the
+project's answers file (DEC-4e). The outside tools of the new elements are installed. The pilot finding (setup
+does not replace an installed SE of the same version) is fixed.
 
 ## Decisions to bless
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
 | D1 | The project's settings item names `se.version` (a range); a session with a different installed version says so at start and names `se/RUNME setup upgrade`; a session never updates SE | F4.d, F1.e (no silent updates), DEC-U11 (no install in a session) | Use whatever SE is installed |
-| D2 | Answers file: every answer a person gave to a template (filled forms, decisions) is kept with the template version; on an update with changed templates, SE replays the answers into the new templates and lists what needs a new answer | DEC-4e; Q6 (no manual migration) | Ask every question again |
-| D3 | Outside tools installed by RUNME through the package manager or the tool's official release: Git, Go (exists), Vale (CK4), git-cliff (CK5); jj only when the undo tool is installed | Q7 (official sources only); DEC-U11 (only `RUNME setup` installs) | Install everything up front |
+| D2 | Answers file: every answer a person gave to a template (filled forms, decisions) is kept with the template version. On an update with changed templates, SE replays the answers into the new templates and lists what needs a new answer | DEC-4e; Q6 (no manual migration) | Ask every question again |
+| D3 | Outside tools installed by RUNME through the package manager or the tool's official release: Git, Go (exists), Vale (CK4), git-cliff (CK5). jj only when the undo tool is installed | Q7 (official sources only); DEC-U11 (only `RUNME setup` installs) | Install everything up front |
 | D4 | `RUNME setup` reinstalls when the installed files' hashes differ from the release's, even at the same version | Pilot finding: a same-version SE was not replaced | Compare version strings only |
 | D5 | Removal (F17) also removes the generated harness plugin and the hub's local state; it names each leftover with how to remove it | F17.b, F17.c | Leave the plugin |
 
 ## Open points
 
-1. **One RUNME file for cmd, PowerShell and sh (C14).** Problem: today there are two files (`RUNME`, `RUNME.ps1`);
-   a single file that each of the three shells runs unchanged needs a polyglot header, and Windows does not run a
-   file without an extension from cmd. Risk: high. Confidence: low. Proposal: a short spike before this package
-   (one day): try a `RUNME.cmd` polyglot that sh also reads, and say whether C14 holds or needs the person's change.
+1. **One RUNME file for cmd, PowerShell and sh (C14).** Problem: today there are two files (`RUNME`, `RUNME.ps1`).
+   A single file that each of the three shells runs unchanged needs a polyglot header. Windows also does not
+   run a file without an extension from cmd. Risk: high. Confidence: low. Proposal: a short spike before this package
+   (one day). Try a `RUNME.cmd` polyglot that sh also reads, and say whether C14 holds or needs the person's change.
 2. **Where the answers file lives.** Proposal: `se/answers.md` in the project (an item, YAML front matter), since
    answers are the person's inputs and must outlive SE versions (C11: store inputs).
 3. **Windows test.** Q12 needs Windows 11; today SE is tested on Linux only (`TestedOn`). Proposal: the Windows

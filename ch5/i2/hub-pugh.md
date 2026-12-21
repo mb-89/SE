@@ -303,10 +303,10 @@ Each requirement with its source. "Gate" means a hard gate in the matrix.
 | R21 | Every refusal names cause and remedy | Q5 | no: every option can |
 | R22 | Every log line on one clock | Q14 | no: every option can |
 | R23 | A module keeps no state in its own process. Values live in the process model; private state lives in a sidecar per workspace and module, which survives a swap. Check: a module restarted between two asks gives the same answers. Disposable caches keyed by workspace are allowed | The person ("modules have no state"; "with 3 workspaces you have 3 state sidecars") | no: a check for B; bench2 part 6 shows it catches a counter in module memory and passes the same counter in the sidecar |
-| R25 | Claims die with their claimer: a resource is free when its last claim is released; when a claimer's connection closes, the hub drops all its claims; in a swap the new version claims before the old one drains | The person (claims as a hub mechanism) | no: a check for B, bench2 part 7 |
-| R27 | Never a second copy of a module version (or of the hub) by mistake: two starts that race leave one copy, and a crash leaves no lock behind | The person ("what matters: never start a second copy by mistake") | no: every option can meet it with an OS lock; tested for B in bench2 part 9 |
+| R25 | Claims die with their claimer: a resource is free when its last claim is released. When a claimer's connection closes, the hub drops all its claims. In a swap the new version claims before the old one drains | The person (claims as a hub mechanism) | no: a check for B, bench2 part 7 |
+| R27 | Never a second copy of a module version (or of the hub) by mistake. Two starts that race leave one copy, and a crash leaves no lock behind | The person ("what matters: never start a second copy by mistake") | no: every option can meet it with an OS lock; tested for B in bench2 part 9 |
 | R28 | A module cannot reach another workspace's values, by mechanism, not by its code | The person; the integrator | no: judged in "Workspace separation"; bench2 part 8 |
-| R26 | A workspace queries the index only for folders it declared; a query for another folder is refused with cause and remedy; a folder drops out when its last declaration is released; two workspaces may declare the same folder | The person | no: a check for B, index-share |
+| R26 | A workspace queries the index only for folders it declared. A query for another folder is refused with cause and remedy. A folder drops out when its last declaration is released. Two workspaces may declare the same folder | The person | no: a check for B, index-share |
 | R24 | Every page reads on a phone about 412 px wide | DEC-U45 | no: a check of this page, see the last tab |
 
 ## What each option breaks in se/
@@ -357,8 +357,9 @@ linear memory and 9 MB Go heap (spike A). G's memory and size are estimates.
 wazero adds 3.6 MB to a stripped binary (measured here). D's size is 5.5 MB without NATS, plus wazero, the socket
 door and an HTTP door for pages.
 
-The memory row adds the CUE element per workspace: 12 MB heap native, 80 MB per wasm instance (36 MB linear
-memory and 44 MB host heap, spike D). The memory row has no index in it. The index takes 300 MB native and 824 MB in wasm at 50,000 items (spike C).
+The memory row adds the CUE element per workspace. It is 12 MB heap native and 80 MB per wasm instance (36 MB
+linear memory and 44 MB host heap, spike D). The memory row has no index in it. The index takes 300 MB native and 824
+MB in wasm at 50,000 items (spike C).
 
 ### Option B as reshaped (bench2)
 
@@ -438,9 +439,16 @@ None fits well enough to adopt as a whole. NATS, already in SE, stays the one de
 | go-plugin | A process per plugin, a panic stays in the plugin, a handshake checks the protocol version (the project README) | One process per host and plugin pair, no sharing between callers, a second transport | Native (loopback TCP) | Copy the pattern: the start handshake with a protocol version |
 | Extism, Spin | Cheap swap and a sandbox in one process ([host functions](https://extism.org/docs/concepts/host-functions/)) | In process, so weaker isolation; modules must be wasm | Spin native; Extism's Go SDK not stated | Reject for now; maybe later for small modules |
 
-What B takes: NATS micro for every module service; Erlang's two versions with drain and purge for the swap; restart
-limits from OTP supervisors; the go-plugin handshake at module start; lazy start on first request; a job object on
-Windows. Of these, B already has the swap and lazy start; the rest are small additions.
+What B takes:
+
+- NATS micro for every module service;
+- Erlang's two versions with drain and purge for the swap;
+- restart limits from OTP supervisors;
+- the go-plugin handshake at module start;
+- lazy start on first request;
+- a job object on Windows.
+
+Of these, B already has the swap and lazy start; the rest are small additions.
 
 ## No second copy by mistake
 
@@ -472,7 +480,7 @@ Inside a shared module, separation rested on module code. Four ways to make it m
 
 | Way | What it is | Measured or judged | Leaks that remain |
 |---|---|---|---|
-| (a) Capability per request | The hub sits in the path, binds a random capability to the request and its workspace, accepts process model and sidecar calls only with it, and revokes it when the answer passes. Module accounts import no process model | 471 to 568 µs p50, 883 to 987 µs p99 per ask with one read. A kept capability is refused | Data the module keeps in memory between requests |
+| (a) Capability per request | The hub sits in the path, and binds a random capability to the request and its workspace. It accepts process model and sidecar calls only with it, and revokes it when the answer passes. Module accounts import no process model | 471 to 568 µs p50, 883 to 987 µs p99 per ask with one read. A kept capability is refused | Data the module keeps in memory between requests |
 | (b) Pure function | The hub fetches the declared inputs, pushes them with the request, and writes the declared outputs. The module has no handle | 272 to 335 µs p50, 493 to 601 µs p99, cheaper than the shared import (384 to 425 µs) | The same. Inputs must be declared up front |
 | (c) One process per workspace for modules marked sensitive | Option I for those modules | As I: 444 µs p99; one process per workspace | None across workspaces; more processes |
 | (d) NATS permissions per connection | Publish and subscribe allow lists per user | Judged: a module process serves all its workspaces on one connection, so a list cannot tell their requests apart | All: it separates connections, not requests |
@@ -535,8 +543,8 @@ same versions give 12 too. Old SE gave about 12 per session.
 
 ## Sensitivity
 
-Totals with the gates lifted (weight times mark): B +4, A 0, I −1, F −6, G −7, C −9, E −12, H −12, D −13. With the
-gates, B, I, G and H fit. The choice holds: B wins all seeded draws within ±1.
+The totals are weight times mark, with the gates lifted. They are B +4, A 0, I −1, F −6, G −7, C −9, E −12, H −12,
+D −13. With the gates, B, I, G and H fit. The choice holds: B wins all seeded draws within ±1.
 
 - Swap quality now weighs 1, not 2: the person does not care whether a restart takes milliseconds or seconds.
 - B against I: B gains on processes (13 against 34 for 3 workspaces), memory (156 against 315 MB) and index memory
@@ -559,8 +567,8 @@ gates, B, I, G and H fit. The choice holds: B wins all seeded draws within ±1.
    module from reaching another workspace's values. It cannot stop a module from keeping what it saw in one
    request and using it in the next. Only one process per workspace (I, or (c) per module) closes that path.
 
-The process and memory point is small now: 12 processes and about 97 MB for 1 or 3 workspaces, 4 and 33 MB with
-idle stop. A module process ends 0.5 ms after its hub ends.
+The process and memory point is small now. It is 12 processes and about 97 MB for 1 or 3 workspaces, and 4 and
+33 MB with idle stop. A module process ends 0.5 ms after its hub ends.
 
 Open in the bench: the claimer's identity comes from the claim message; the real hub must take it from the server
 (the shared request info). quackitect's `claims` in `src/index/door.go` is an exclusive start marker (a file made

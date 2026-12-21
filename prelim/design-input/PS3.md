@@ -12,9 +12,9 @@ review: person
 ## Bottom line
 
 The guards answer one question for any actor, agent or person: may this action run? The block lists stay process
-content; the verdict carries cause, expectation and remedy; only a person overrides, by switching a guard off with a reason; and a
-tracked pre-push hook asks the same verdict for every push, also by hand. Today's 900-line `checks/guard.go` moves
-here behind the `action` and `verdict` messages.
+content. The verdict carries cause, expectation and remedy. Only a person overrides, by switching a guard off with a
+reason. And a tracked pre-push hook asks the same verdict for every push, also by hand. Today's 900-line
+`checks/guard.go` moves here behind the `action` and `verdict` messages.
 
 ## Decisions to bless
 
@@ -24,14 +24,14 @@ here behind the `action` and `verdict` messages.
 | D2 | Block lists stay YAML files per I/O module (`files`, `git`, `programs`, `harness`) under the process content, template `blocklist/2` | Today's lists (`install/release/checks/*.toml`, blocklist/1) work; C10 moves them to YAML | Rules in Go code |
 | D3 | An override is a setting: the person switches one guard, or every guard, off with a reason (`cfg set guard.<id> off --why`), for the chat or the project | F11.i, F51.c, DEC-U6 | A one-action override (`se override --once`): the person sees no need for it. Time-boxed overrides. A separate god mode |
 | D4 | Only a person can switch a guard off (F64); an agent's change is refused and the person is told with the exact command | F51.c, F64.c | Agents override with a log line |
-| D5 | The pre-push hook is a tracked file in the repository (`.githooks/pre-push`, `core.hooksPath` set at install), which asks the Checks' push verdict (CK1); a skipped hook (`--no-verify`) is caught at the next push and logged | DEC-7e (tracked pre-push hook); F26.d (everyone) | A server-side check: needs a CI SE does not rely on (C13) |
+| D5 | The pre-push hook is a tracked file in the repository (`.githooks/pre-push`, `core.hooksPath` set at install), which asks the Checks' push verdict (CK1). A skipped hook (`--no-verify`) is caught at the next push and logged | DEC-7e (tracked pre-push hook); F26.d (everyone) | A server-side check: needs a CI SE does not rely on (C13) |
 | D6 | Every refusal, warning and override is logged with who, when, which guard and why | F51.d, Q9 | Log overrides only |
 
 ## Open points
 
 1. **"Everyone" without SE installed** (F26.d). Problem: a colleague without SE pushes by hand; the tracked hook
    calls `se`, which is missing. Risk: medium. Confidence: medium. Proposal: the hook prints that SE is not installed
-   and how to get it, and allows the push; the next SE push finds the unchecked commits and reports them as an error.
+   and how to get it, and allows the push. The next SE push finds the unchecked commits and reports them as an error.
 2. **Foreign projects.** Guards only advise there (F13.b); PS4 sets the mode, this package reads it.
 
 ## What this package covers

@@ -10,8 +10,8 @@ estimate_min: 120
 ---
 # ST1.8 Settings types from CUE
 
-Outcome: a setting's type, allowed values, range and default are one CUE expression in its module's declaration,
-and SE checks every value against it; Go keeps only which layer wins and where a value came from.
+Outcome: a setting's type, allowed values, range and default are one CUE expression in its module's declaration.
+SE checks every value against it. Go keeps only which layer wins and where a value came from.
 
 Bottom line: today a parameter has `type` (text, int, number, bool, list, any), an optional `values` list and a
 `default`, and `settings.Param.take` checks them in hand-written Go. An int has no range (CK3.3 found this for

@@ -19,7 +19,7 @@ already carries to 6.4 are not repeated.
 | C62-1 | conflict | Notes must stay open across sessions, but they are private to one machine and close at session end | F54.b, F54.c, F61.g; DEC-U9; DEC24; `prelim/design-input/LN1.md:23-25`; `LOG1.md:22`; 5.5 Learn; `use-cases/UC09-improve-se-from-its-own-work.md:9` | DEC-U9: a note stays open, and a gate does not pass while one is open. Story 3.2 shows an N count, and Story 3 resumes "on any machine". LN1 D3 maps or closes each note at session end. LOG1 D1 keeps notes in the user's state folder. A gate in a cloud session cannot see them. | Decide where an open note lives so that the next session, the status bar and the gate can read it, after the private check. LN1 D3 keeps unmapped notes open. Reword F54.b, UC9 and DEC24. | H | board, design input, 6.3 |
 | C62-2 | gap | A project setting and a project guard override have no route without a shell | F11.a; DEC22; IF4.c, IF4.f; Q20; `stories/story-03.1-change-how-se-behaves.md:45-48`; PG4 | F11.a and Story 3.1 name "the SE page". The page list of IF4.c has no settings page, and no story has a page action for a setting. The session form is refused. The IF4.f inspection fails for this act. | Add a settings view (in the cockpit or its own page) to IF4.c, with a usage in Story 3.1. Or state that SP7 is the cloud route, with a fallback. | H | board, design input |
 | C62-3 | stale | RG1 ports every old tool as a command and an MCP tool | `prelim/design-input/RG1.md:14, 69`; `prelim/plan.yaml:364-366` | RG1 G1 and the plan test: "each of the 21 existing tools ... reachable as a command and as an MCP tool". DEC-U2 rejects this. The walk drops explain, correct, check, findings, decide, mode and others. The registry entry has no places. | The registry entry declares its places: shell, session skill, agent tool. Port only the commands that the stories use; list the dropped ones. | H | design input, plan |
-| C62-4 | gap | No package serves the cockpit's views, the status bar, `se status` or the filter language | `prelim/plan.yaml`; `prelim/design-input/` | No design input names the cockpit. PL1 only gives it data. SP6 is a spike; no package builds the bar after it. No package owns `se status` (F10.a) or the filter (IF4.e, DEC-U5). DEC-U14 leaves only the cockpit's requirements open. | In 6.4, add packages: the cockpit views on Pages (process view, progress map, trace, backlog, gate bless), the status bar on Agent binding, and one filter library. | H | plan |
+| C62-4 | gap | No package serves the cockpit's views, the status bar, `se status` or the filter language | `prelim/plan.yaml`; `prelim/design-input/` | No design input names the cockpit. PL1 only gives it data. SP6 is a spike; no package builds the bar after it. No package owns `se status` (F10.a) or the filter (IF4.e, DEC-U5). DEC-U14 leaves only the cockpit's requirements open. | In 6.4, add packages for the cockpit views on Pages (process view, progress map, trace, backlog, gate bless). Also add packages for the status bar on Agent binding, and for one filter library. | H | plan |
 | C62-5 | gap | Components and the editable mode have no package, and the Git port drops what they need | DEC-U11; F11.h, F11.j; `prelim/design-input/IN1.md`; `ST1.md`; `VC1.md:24` | IN1 and ST1 do not name remotes, `component.yaml`, the `components:` list, pins, the lock file or `--editable`. VC1 D2 drops `Remotes`. Component discovery and the clone's address (Story 1) need it. | IN1, or a new package, serves F11.h and F11.j. VC1 keeps `Remotes`, with its callers named. | H | design input, plan |
 | C62-6 | RAID | An SE page must open from a cloud session; no entry records this | DEC-U3 ("Open for 6.4"); SP5; Stories 5, 10, 11, 12; RAID register | In a cloud session, release confirmation, bless, backlog and the gate verdict exist only on pages. SP5 assumes a local server. The register has no assumption, tripwire or spike for it. | Add an assumption with a spike, a tripwire and a fallback, for example SP7's typed command as the second route. | H | board |
 | C62-7 | conflict | Story 3.1 gives the same session form two opposite results | `stories/story-03.1-change-how-se-behaves.md:48, 84` | Line 48: `/se:cfg set ... --project` is refused. Line 84: `/se:cfg set component.release-notes off --project` succeeds. Neither line says that it depends on SP7. | Move line 84 to the shell or the settings page, or mark both lines as SP7-dependent. | M | board (stories) |
@@ -42,8 +42,8 @@ already carries to 6.4 are not repeated.
 | C62-24 | RAID | R18 predates DEC-U9 | R18 | R18 accepts that a crashed session loses its notes. With DEC-U9 a note stays open, so the loss now depends on where notes live (C62-1). | Reword R18 when C62-1 is decided. | L | board |
 | C62-25 | RAID | DEC-U11 implies assumptions with no entry | DEC-U11; F11.h | Component repositories are reachable on the clone's remotes with its credentials. Each machine that builds a component has the Go tool. | Add one assumption with a tripwire. | L | board |
 
-Nits: EX1 still serves DEC-6f, which DEC-U1 replaces; RG1 says 22 tools, the plan says 21; Story 10 says "Bless" and
-Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
+Nits: EX1 still serves DEC-6f, which DEC-U1 replaces. RG1 says 22 tools, the plan says 21. Story 10 says "Bless" and
+Story 11 says "Bless input". F56.c says the dev branch, Story 10 says `main`.
 
 ## Notes for 6.3
 
@@ -53,8 +53,8 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
    This needs a note type or an item with an owner (C62-1).
 3. Cockpit: Pages needs `package`, `state`, `step`, `trace` and the gate states. Checks sends Pages no `trace`, and
    Process steps sends Pages only `finding`.
-4. Reserved acts from a page: release confirmation needs a verdict from Pages to Checks; the gate verdict needs one
-   to Process steps; a retro proposal needs one to Learn. None of these rows carries a verdict.
+4. Reserved acts from a page: release confirmation needs a verdict from Pages to Checks. The gate verdict needs one
+   to Process steps, and a retro proposal needs one to Learn. None of these rows carries a verdict.
 5. Components: Installation reads remotes through Version control, but no Version control to Installation row
    exists. A component adds commands to the registry and a question to `se release` (Benchmark and Checks have no
    row). A contract for "a component extends a command" is missing.
@@ -63,8 +63,10 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
 7. `se push`: one owner and one contract (C62-13).
 8. 5.5 Settings says "settings are Markdown items"; DEC-U13 says key-value pairs in `se.yaml`. Explain becomes Help
    in more than its name: entries registered per element, with no explain method per kind.
-9. Rows the usage no longer needs: Pages to Explain (no help page), Benchmark to Pages (the "benchmark ask" page has
-   no usage), and the Undo rows while no story uses undo (C62-16).
+9. Rows the usage no longer needs:
+   - Pages to Explain (no help page);
+   - Benchmark to Pages (the "benchmark ask" page has no usage);
+   - the Undo rows while no story uses undo (C62-16).
 
 ## Disposition (integrator)
 
@@ -80,7 +82,7 @@ Story 11 says "Bless input"; F56.c says the dev branch, Story 10 says `main`.
 | C62-8 | Fixed: the button is "Accept". F22.e lets the chat accept, so it is no reserved act. |
 | C62-9 | Fixed: F22.g, UC13 and Story 7 ask about the benchmark only where it is installed. |
 | C62-10 | Fixed: IN1 D1 names `se/RUNME setup upgrade`; a session never updates SE. |
-| C62-11 | IN1 D3 fixed (jj with the undo tool's install). Settled in 6.4: `se tool` stays (DEC-U32) and F62.c stands. A side tool runs in the shell, outside a session (Story 15), so its first-call build does not break DEC-U11, which keeps builds out of sessions (TL1.1). |
+| C62-11 | IN1 D3 fixed (jj with the undo tool's install). Settled in 6.4: `se tool` stays (DEC-U32) and F62.c stands. A side tool runs in the shell, outside a session (Story 15). So its first-call build does not break DEC-U11, which keeps builds out of sessions (TL1.1). |
 | C62-12 | Fixed: IT1's example is a port call with the DEC-U5 filter. |
 | C62-13 | PS3 has the DEC26 flow. 6.3: one owner and one contract for `se push`. |
 | C62-14 | Fixed: PG4 and CK5 carry the release confirmation; the stories' README lists every reserved act of F64.a. |

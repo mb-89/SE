@@ -19,7 +19,7 @@ Counts: 106 examples, 21 error cases, 668 generated tests (159 responder, 231 ca
 ## The rules
 
 - Responder, per request: one test per example; one per error case; one F64 test per example whose ask meets `act`; one for a newer major version.
-- Caller, per caller instance: one test per example and one per error case; one proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.
+- Caller, per caller instance: one test per example and one per error case. One proof test for a reserved act when the caller is not the agent. The check of every ask against `assume` is always on.
 - Writer, per value: one test per example and one for the default. The check of every message against the invariant is always on.
 - Reader, per reader instance: one test for the default, one per example, one for a newer major version.
 - The fake hub answers each call from the example's `calls` and fails the test on any other call. The one exception is `log/append`: the fake hub answers it for every caller, and a listed `log/append` call must happen.
@@ -37,14 +37,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.
 - finding: `id` and `step`; each findings value is a set keyed by `id`.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
-- step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.
+- step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.
 - answer: `lines` holds a list, one line per entry (se help gate).
-- Shapes: trace links and suspects per requirement, orphans and clipped as lists; result.duration in seconds; state.values of release (phase, passes, fails) and status (Q N S I W E C, project, step); item.fields of the manifests and the install record.
+- Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
-- items/put owners: learn writes docs/findings/ and docs/retro/; benchmark writes tools/benchmark/history/; process writes the rest of docs/; pages writes only the answer fields of a returned form.
+- items/put owners: learn writes docs/findings/ and docs/retro/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
 - vc/read gives its result as an item: `fields` hold the log, the files or the remotes.
-- An error case may end in an answer, not a refusal: main moved (fetch, merge, retest), and a form answer the template does not allow (a finding).
+- An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).
 - log/append: the fake hub answers it for every caller; a listed log/append call must happen.
 - A chat setting from the shell is outside assume (a session setting needs a session), so the shell does not send it.
 - benchmark/run without --no-ask answers with needs_person and the question "Run the benchmark on 0.4.0?".
@@ -616,9 +616,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "gate 6 passed with fixes": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
   - Answers example "gate 6 failed": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
   - Refuses error case "an item has no answer": a refusal with Q5 that meets the case; nothing is written
-  - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof; a refusal with Q5 whose remedy names "on gate 6, press "Bless""; nothing is written
-  - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof; a refusal with Q5 whose remedy names "on gate 6, press "Bless""; nothing is written
-  - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof; a refusal with Q5 whose remedy names "on gate 6, press "Bless""; nothing is written
+  - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -714,8 +714,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `release/confirm`
   - Answers example "press Release 1.2.0": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
   - Answers example "y at the shell prompt": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
-  - Refuses an agent (F64): example "press Release 1.2.0" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Release"; nothing is written
-  - Refuses an agent (F64): example "y at the shell prompt" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Release"; nothing is written
+  - Refuses an agent (F64): example "press Release 1.2.0" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
+  - Refuses an agent (F64): example "y at the shell prompt" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Release". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `release/start`
   - Answers example "/se:release": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes release/status
@@ -882,7 +882,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `plan/bless`
   - Answers example "bless the plan": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "bless the plan" with actor agent and no proof; a refusal with Q5 whose remedy names "on the plan, press "Bless""; nothing is written
+  - Refuses an agent (F64): example "bless the plan" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on the plan, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/publish`
   - Answers example "a dry run": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -946,10 +946,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the output of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the architecture": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
   - Answers example "the inputs of WP-15 to WP-19": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
-  - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless""; nothing is written
-  - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless""; nothing is written
-  - Refuses an agent (F64): example "the architecture" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless""; nothing is written
-  - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless""; nothing is written
+  - Refuses an agent (F64): example "the design input of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the output of WP-12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the architecture" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
+  - Refuses an agent (F64): example "the inputs of WP-15 to WP-19" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Bless"", "keep each switch at its proposal", "press "Bless input"", "on the architecture, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/packages`
   - Writes example "WP-12 output waiting": the value holds a message that meets then and the invariant
@@ -1046,10 +1046,10 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "project scope from an agent": a refusal with Q5 that meets the case; nothing is written
   - Refuses error case "two matches without --batch": a refusal with Q5 that meets the case; nothing is written
   - Refuses error case "a chat setting from the shell": a refusal with Q5 that meets the case; nothing is written
-  - Refuses an agent (F64): example "a project setting from the shell" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
-  - Refuses an agent (F64): example "every guard off for the chat" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
-  - Refuses an agent (F64): example "a guard off for the project" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
-  - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
+  - Refuses an agent (F64): example "a project setting from the shell" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses an agent (F64): example "every guard off for the chat" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses an agent (F64): example "a guard off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "the deadline" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
@@ -1386,6 +1386,40 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (56): Agent binding to Documents; Benchmark to Command line; Benchmark to Items; Checks to Benchmark; Checks to Command line; Checks to Log; Checks to Programs; Clock to Checks; Clock to Work queue; Command line to Benchmark; Command line to Checks; Command line to Documents; Command line to Help; Command line to Learn; Command line to Pages; Command line to Process steps; Command line to Settings; Command line to Version control; Command line to Work queue; Documents to Agent binding; Documents to Command line; Help to Command line; Help to Items; Hub to Agent binding; Hub to Command line; Hub to Pages; Hub to Work queue; Installation to Command line; Installation to Settings; Installation to Version control; Items to Benchmark; Items to Command line; Items to Learn; Items to Log; Learn to Command line; Learn to Log; Learn to Programs; Log to Programs; Log to Settings; Pages to Command line; Process steps to Command line; Process steps to Help; Process steps to Items; Process steps to Version control; Programs to Checks; Programs to Learn; Programs to Log; Settings to Command line; Settings to Learn; Settings to Log; Version control to Agent binding; Version control to Command line; Version control to Installation; Version control to Learn; Version control to Log; Work queue to Command line.
+New against 5.5 (56), from each element to the elements listed:
 
-Dropped against 5.5 (40): Agent binding to Installation; Agent binding to Items; Agent binding to Undo; Benchmark to Learn; Benchmark to Work queue; Checks to Help; Checks to Undo; Help to Pages; Help to Work queue; Installation to Checks; Items to Undo; Learn to Checks; Learn to Help; Learn to Undo; Log to Help; Log to Undo; Pages to Benchmark; Pages to Help; Pages to Installation; Pages to Undo; Pages to Version control; Process steps to Benchmark; Settings to Items; Settings to Undo; Settings to Version control; Undo to Checks; Undo to Help; Undo to Items; Undo to Pages; Undo to Process steps; Undo to Version control; Undo to Work queue; Version control to Help; Version control to Pages; Version control to Undo; Work queue to Benchmark; Work queue to Help; Work queue to Installation; Work queue to Settings; Work queue to Undo.
+- Agent binding to Documents
+- Benchmark to Command line, Items
+- Checks to Benchmark, Command line, Log, Programs
+- Clock to Checks, Work queue
+- Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
+- Documents to Agent binding, Command line
+- Help to Command line, Items
+- Hub to Agent binding, Command line, Pages, Work queue
+- Installation to Command line, Settings, Version control
+- Items to Benchmark, Command line, Learn, Log
+- Learn to Command line, Log, Programs
+- Log to Programs, Settings
+- Pages to Command line
+- Process steps to Command line, Help, Items, Version control
+- Programs to Checks, Learn, Log
+- Settings to Command line, Learn, Log
+- Version control to Agent binding, Command line, Installation, Learn, Log
+- Work queue to Command line
+
+Dropped against 5.5 (40), from each element to the elements listed:
+
+- Agent binding to Installation, Items, Undo
+- Benchmark to Learn, Work queue
+- Checks to Help, Undo
+- Help to Pages, Work queue
+- Installation to Checks
+- Items to Undo
+- Learn to Checks, Help, Undo
+- Log to Help, Undo
+- Pages to Benchmark, Help, Installation, Undo, Version control
+- Process steps to Benchmark
+- Settings to Items, Undo, Version control
+- Undo to Checks, Help, Items, Pages, Process steps, Version control, Work queue
+- Version control to Help, Pages, Undo
+- Work queue to Benchmark, Help, Installation, Settings, Undo
