@@ -36,7 +36,7 @@ func Hash(inst any) string {
 
 // TemplateName gives the template name of a reference: se-std/pugh@1.0.0 gives pugh.
 func TemplateName(ref string) string {
-	name, _, _ := strings.Cut(strings.TrimPrefix(ref, Module+"/"), "@")
+	_, name, _ := splitRef(ref)
 	return name
 }
 

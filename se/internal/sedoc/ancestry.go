@@ -14,6 +14,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
 )
 
@@ -123,6 +124,11 @@ func compile(ctx *cue.Context, std fs.FS, t *Template, name string, content []by
 	}
 	if err := c.Validate(); err != nil && len(anc) > 0 {
 		return cue.Value{}, &ConflictError{Template: name, Ancestor: strings.Join(ancNames, ", "), Field: "?", Detail: firstLine(err)}
+	}
+	if len(anc) > 0 { // a company template that extends this one needs the ancestors too (SET1.3)
+		if t.content, err = format.Node(all); err != nil {
+			return cue.Value{}, fmt.Errorf("%s/%s: %w", Module, name, err)
+		}
 	}
 	return c, nil
 }

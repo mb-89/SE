@@ -629,6 +629,10 @@
         name:
           - doc/render
         port: call request answer
+      doc-trust:
+        name:
+          - doc/trust
+        port: call request answer
       findings:
         name:
           - findings/*
@@ -692,7 +696,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: d6cf6e74fc93
+  hash: 19003afef14c
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1968,6 +1972,20 @@
           tool: writes the page and gives its path
         purpose: write the standalone HTML page of an SE document
         request: doc/render
+      - help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+        inputs:
+          - help: the module and its version, such as acme@v1.0.0
+            name: module
+            positional: true
+            required: true
+            type: text
+        name: trust
+        places:
+          shell: prints the version and the hash to record
+        purpose: trust the code of a template module, by its version and content hash
+        request: doc/trust
+        reserved:
+          - module: '*'
     element: sedoc
     help:
       - kind: command
@@ -1982,6 +2000,9 @@
       - kind: command
         text: Writes one HTML page that opens from disk with no network, or a Markdown file with --adapter markdown. The page holds the document in a data block, so it reads back to the same document. A part the adapter cannot draw shows as a table of its fields, and the answer names each such part.
         topic: doc render
+      - kind: command
+        text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+        topic: trust
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -2007,9 +2028,13 @@
         name:
           - doc/render
         port: answer request answer
+      trust:
+        name:
+          - doc/trust
+        port: answer request answer
     sentinel: []
     title: Documents
-  hash: e3cb41f0c00d
+  hash: ee9f06a003da
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

@@ -1,0 +1,6 @@
+# The test company module (SET1.3, M8): a Git repository the test makes of this folder.
+module: acme
+templates:
+  data: [risk, pugh, conflict]
+  code:
+    - {name: acme-adapter, kind: adapter, program: bin/acme-adapter}
