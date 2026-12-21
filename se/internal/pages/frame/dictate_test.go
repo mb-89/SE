@@ -3,6 +3,7 @@ package frame
 import (
 	"os"
 	"path/filepath"
+	"se/internal/testkit/golden"
 	"strings"
 	"testing"
 )
@@ -36,18 +37,18 @@ func TestDictateGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Dictate(src)
-	golden := filepath.Join("testdata", "comment.dictated.html")
-	if os.Getenv("SE_UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(golden, want, 0o644); err != nil {
+	page := filepath.Join("testdata", "comment.dictated.html")
+	if golden.Renew() {
+		if err := os.WriteFile(page, want, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := os.ReadFile(golden)
+	got, err := os.ReadFile(page)
 	if err != nil {
-		t.Fatalf("%v; remedy: SE_UPDATE_GOLDEN=1 se test", err)
+		t.Fatalf("%v; remedy: %s", err, golden.Remedy(t))
 	}
 	if string(got) != string(want) {
-		t.Error("the golden page differs from Dictate(comment.html); remedy: SE_UPDATE_GOLDEN=1 se test")
+		t.Errorf("the golden page differs from Dictate(comment.html); remedy: %s", golden.Remedy(t))
 	}
 }
 

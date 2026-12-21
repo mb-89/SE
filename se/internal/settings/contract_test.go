@@ -3,7 +3,6 @@ package settings
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"io/fs"
 	"os"
 	"testing"
@@ -15,18 +14,17 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/golden"
 )
 
 // The contract tests of the instance settings for ST1.1 (verification.md: install/record C1-C2, registry/manifests C4-C5,
-// settings/effective 3). Run `go test ./internal/settings -update` after a change of a built-in manifest: it writes
-// the default fixture of settings/effective again.
+// settings/effective 3). Run `se test --update se/internal/settings` after a change of a built-in manifest: it
+// writes the default fixture of settings/effective again.
 
 const (
 	instance       = "settings"
 	defaultFixture = "settings/all-defaults-from-manifests.yaml"
 )
-
-var update = flag.Bool("update", false, "write the fixture "+defaultFixture+" from the built-in manifests")
 
 // harness is a writer on a fake hub.
 type harness struct {
@@ -144,16 +142,16 @@ func TestContractWritesExampleASessionSetting(t *testing.T) {
 // C8, settings/effective: with only the inputs of the default, the value equals the default.
 func TestContractWritesTheDefault(t *testing.T) {
 	ss := builtinDefaults(t)
-	if *update {
+	if golden.Renew() {
 		writeFixture(t, ss)
 	}
 	want := kit.Load(t, defaultFixture)
 	if len(want) != len(ss) {
-		t.Fatalf("%d settings, the default has %d; run go test ./internal/settings -update", len(ss), len(want))
+		t.Fatalf("%d settings, the default has %d; remedy: %s", len(ss), len(want), golden.Remedy(t))
 	}
 	for i, w := range want {
 		if a, b := comparable(t, ss[i]), comparable(t, w); !bytes.Equal(a, b) {
-			t.Errorf("setting %d differs from the default; run go test ./internal/settings -update\n got %s\nwant %s", i, a, b)
+			t.Errorf("setting %d differs from the default; remedy: %s\n got %s\nwant %s", i, golden.Remedy(t), a, b)
 		}
 	}
 }
@@ -220,7 +218,7 @@ func writeFixture(t *testing.T, ss []*msg.Settings) {
 	}
 	var out bytes.Buffer
 	out.WriteString("# settings/effective, the default: every parameter of the built-in manifests at its default, with no\n")
-	out.WriteString("# se.yaml and no session. Written by go test ./internal/settings -update (ST1.1); do not edit it by hand.\n")
+	out.WriteString("# se.yaml and no session. Written by se test --update se/internal/settings (ST1.1); do not edit it by hand.\n")
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
 	if err := enc.Encode(list); err != nil {
@@ -229,5 +227,5 @@ func writeFixture(t *testing.T, ss []*msg.Settings) {
 	if err := os.WriteFile("../msg/kit/fixtures/"+defaultFixture, out.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Fatalf("wrote %s; run the tests again without -update", defaultFixture)
+	t.Skipf("wrote %s", defaultFixture)
 }

@@ -134,8 +134,7 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		if len(res.Drift) > 0 {
 			f := finding(rulePin, pinsFile, 0, u.ID+" got "+strings.Join(res.Drift, ", ")+
 				" at another version than its pins", "each use gets the notes it is pinned to",
-				"read the changed notes, then pin "+u.ID+" again (SE's own: go test ./internal/process -run "+
-					"TestInstalledPins -update)")
+				"read the changed notes, then pin "+u.ID+" again (SE's own: "+renewPins+")")
 			f.Severity, f.Step, f.ID = "warning", u.ID, f.ID+"/"+u.ID
 			out = append(out, f)
 		}
@@ -318,11 +317,14 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	return out
 }
 
+// renewPins is the command that writes SE's own pins.
+const renewPins = "se test --update se/internal/process/guidance_test.go::TestInstalledPins"
+
 // Pins gives the text of a pins file that pins every use with notes to the notes it gets now.
 func (r *Resolution) Pins() []byte {
 	var b strings.Builder
 	b.WriteString("// The pins of the guidance (PS1.2 G6): each use's notes with the digest of their text.\n" +
-		"// SE's own are written by `go test ./internal/process -run TestInstalledPins -update`.\npackage model\n\n" +
+		"// SE's own are written by `" + renewPins + "`.\npackage model\n\n" +
 		"pins: {\n")
 	for _, u := range r.Uses() {
 		if len(u.Notes) == 0 {

@@ -120,11 +120,11 @@ func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
 }
 
 // K-1 (the card, F29.c): a helper change with unchanged contract results leaves its users closed. The suite of c
-// passed on v2 in an earlier call; the ask names b only: b does not run, its reason is the contract.
+// passed on v2 in an earlier call: b does not run, its reason is the contract.
 func TestHelperChangeKeepsUsersClosed(t *testing.T) {
 	x, runs := keptSuitePass(t, map[string]bool{})
 	n := len(*runs)
-	o, err := SelectAsk(x, Ask{Names: []string{"b"}}, "HEAD", []string{"c/c.go"}, "t3")
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
 	if err != nil || len(*runs) != n || o.Left["b/b_test.go::TestB"] != ReasonContract {
 		t.Fatalf("%+v %v %q", o, err, (*runs)[n:])
 	}
