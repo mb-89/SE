@@ -37,6 +37,8 @@ type Module struct {
 	Files sio.Files   // the working tree, read only: the input files of the steps
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
+	// Base is the branch the push merges into the package; "" means main.
+	Base string
 
 	mu    sync.Mutex
 	last  *state.States // the states of the last derivation; nil: none yet

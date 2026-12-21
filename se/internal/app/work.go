@@ -122,7 +122,11 @@ func serveNext(x sio.IO) (answered []string, stop func(), err error) {
 		return fail(err)
 	}
 	stops = append(stops, s)
-	return []string{work.NextName}, stop, nil
+	if s, err = m.ServePush(); err != nil {
+		return fail(err)
+	}
+	stops = append(stops, s)
+	return []string{work.NextName, work.PushName}, stop, nil
 }
 
 // writeSettings writes settings/effective from the built-in manifests and se.yaml, as the settings element will

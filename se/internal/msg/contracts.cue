@@ -671,7 +671,7 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): merges onto main, asks checks/verdict for the merged tree, pushes (DEC26, DEC-U24)"
+	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75)"
 	assume: args: close({})
 	guarantee: #Verdict
 }

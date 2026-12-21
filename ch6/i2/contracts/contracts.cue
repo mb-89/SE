@@ -1305,7 +1305,7 @@ package msg
 	asks:     "request"
 	answers:  "verdict"
 	commands: ["push"]
-	does:     "the agent's push (DEC-U10): merges onto main, asks checks/verdict for the merged tree, pushes (DEC26, DEC-U24)"
+	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75)"
 	assume: args: close({})
 	guarantee: #Verdict
 	examples: "the agent pushes WP-12": {
@@ -1319,7 +1319,7 @@ package msg
 		ask:    {args: {}, actor: "agent", session: "w-12"}
 		answer: {allow: true, reason: =~"merged WP-12 into main at 4f2a1c"}
 	}
-	errors: "main moved": {
+	errors: "the package branch moved": {
 		given: "session/events": {"w-12": {event: "start", role: "worker", package: "WP-12", harness: "claude-code"}}
 		calls: [
 			{name: "vc/write", ask: {args: {op: "merge", into: "main"}}, reply: answer: {text: "4f2a1c", needs_person: false}},

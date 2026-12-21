@@ -1754,7 +1754,7 @@
  {
   "id": "CT.agent.push/package.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent push/package: Takes the answer of error case \"main moved\"",
+  "text": "agent push/package: Takes the answer of error case \"the package branch moved\"",
   "serves": [
    "Q11.b"
   ],
@@ -13514,7 +13514,7 @@
  {
   "id": "CT.work.push/package.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work push/package: Answers error case \"main moved\": the answer meets guarantee and the case",
+  "text": "work push/package: Answers error case \"the package branch moved\": the answer meets guarantee and the case",
   "serves": [
    "Q11.b"
   ],
