@@ -2438,6 +2438,49 @@ test('T92 the cockpit carries the one dictation script: its copy equals frame/di
   assert(fs.statSync(PAGE).size < 500 * 1024, 'the cockpit is under 500 KB');
 });
 
+
+// ---------- Only yellow and red lines in the list (CP1.15) ----------
+// The lines shown in the list, and the grey ones behind their count.
+const shownLines = (page, scope) => page.$$eval(scope + ' .bottom-line .section-body > .lines > details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
+const greyLines = (page, scope) => page.$$eval(scope + ' .bottom-line details.grey-lines details.ln', (ds) => ds.map((d) => d.dataset.line + ':' + d.dataset.colour));
+
+test('T94 the list of a card\'s lines shows only yellow and red ones; the grey ones are behind their count, in List and in Swipe (CP1.15, F56.c)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  const row = '[data-item="1"]';
+  eq(JSON.stringify(await shownLines(page, row)), '["OP3:r","F6:r","M1:y","OP2:y"]', 'yellow and red only, most critical first');
+  eq(JSON.stringify(await greyLines(page, row)), '["DV1:n"]', 'the grey deviation is behind the count');
+  eq((await page.textContent(row + ' details.grey-lines > summary')).trim(), '1 grey line', 'the count names it');
+  eq(await page.$eval(row + ' details.grey-lines', (d) => d.open), false, 'folded');
+  eq(await page.isVisible(row + ' details.grey-lines details.ln[data-line="DV1"]'), false, 'the grey line is not shown');
+  await page.click(row + ' details.grey-lines > summary');
+  eq(await page.isVisible(row + ' details.grey-lines details.ln[data-line="DV1"]'), true, 'a tap on the count shows it');
+  // Swipe shows the same list.
+  await page.click('#q-mode [data-mode="swipe"]');
+  await until(() => page.$('#sw-body .ticket'), 5000, 'the card in Swipe');
+  eq(JSON.stringify(await shownLines(page, '#sw-body')), '["OP3:r","F6:r","M1:y","OP2:y"]', 'Swipe: yellow and red only');
+  eq(JSON.stringify(await greyLines(page, '#sw-body')), '["DV1:n"]', 'Swipe: the grey one behind its count');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
+test('T95 Bless waits for a red line and never for a grey one; the bless still names every line (CP1.15, F56.b)', async (b, fake) => {
+  fake.add({ number: 1, title: 'ER1.4 Error IDs', labels: ['se:package', 'se:iter-2', 'se:wait-output'], body: WI_BODY });
+  const { page, errors } = await open(b, fake, { poll: 60000 });
+  await ready(page);
+  await openItem(page, 1);
+  assert((await page.getAttribute(rowBless(1), 'title')).includes('OP3, F6'), 'Bless waits for the red lines');
+  assert(!(await page.getAttribute(rowBless(1), 'title')).includes('DV1'), 'not for the grey one');
+  await page.click(lineBtn(1, 'OP3', 'bless'));
+  await page.click(lineBtn(1, 'F6', 'bless'));
+  eq(await page.getAttribute(rowBless(1), 'aria-disabled'), null, 'Bless free with the grey line unanswered');
+  await page.click(rowBless(1));
+  await until(() => fake.issues.get(1).labels.includes('se:output-blessed'), 5000, 'blessed');
+  eq(JSON.stringify(marker(fake.issues.get(1).comments[0]).lines), '{"OP3":"bless","F6":"bless","M1":"bless","OP2":"bless","DV1":"bless"}', 'the record names every line, as before');
+  eq(JSON.stringify(errors), '[]', 'no page errors');
+});
+
 (async () => {
   const filter = process.argv[2] || '';
   const browser = await chromium.launch();
