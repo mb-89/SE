@@ -92,8 +92,9 @@ const test = (name, fn) => tests.push({ name, fn });
 
 test('T1 opens from disk, one file, no other host', async (b, fake) => {
   const html = fs.readFileSync(PAGE, 'utf8');
-  // The design input said 100 KB; the features the person added since need more (see CP1.md, part 8).
-  assert(html.length < 200 * 1024, 'file under 200 KB, is ' + html.length);
+  // The design input said 100 KB; the features the person added since need more (see CP1.md, part 8). The person
+  // raised the limit to 500 KB on 21 Dec.
+  assert(html.length < 500 * 1024, 'file under 500 KB, is ' + html.length);
   assert(!/<(script|link|img|iframe)[^>]+(src|href)\s*=\s*["']?(https?:)?\/\//i.test(html), 'no external resource in the file');
   seedStates(fake);
   const { page, outside, errors } = await open(b, fake);
