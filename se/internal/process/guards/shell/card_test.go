@@ -18,7 +18,7 @@ func files(m map[string]string) func(string) ([]byte, error) {
 	}
 }
 
-// TR1 (F56.a): a gh write of a card's body around tools/card_write.py is refused with card.direct-write, from a body
+// TR1 (F56.a): a gh write of a card's body around se-flow's write path is refused with card.direct-write, from a body
 // file, an inline body, a JSON input and a here-document; any other body passes.
 func TestCardDirectWrite(t *testing.T) {
 	r := Rules{Read: files(map[string]string{
@@ -40,7 +40,8 @@ func TestCardDirectWrite(t *testing.T) {
 		{"gh issue comment 7 --body-file card.md", false},
 		{"gh api repos/o/r/issues/7/comments -F body=@card.md", false},
 		{"gh api repos/o/r/issues/7", false},
-		{"python3 tools/card_write.py --repo o/r --number 7 --body card.md", false},
+		{"node flow.html push 7 card.md", false},
+		{"node flow.html new work-item card.md", false},
 		{"cat card.md", false},
 	} {
 		vs := r.CheckAll(call("bash", c.line))

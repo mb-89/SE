@@ -80,8 +80,8 @@ const (
 	droppedLabel = "se:dropped"
 )
 
-// StateLabels gives the state labels of the issue protocol (CP1) in the cockpit's order (cockpit.html,
-// item-checks: STATES); an open issue has at most one.
+// StateLabels gives the state labels of the issue protocol (CP1) in the order of se-flow's
+// flow.json (the state labels); an open issue has at most one.
 func StateLabels() []string {
 	return []string{"se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output", "se:sent-back",
 		outputBlessed}
