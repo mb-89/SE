@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/resolve -update; do not edit it by hand.
+# se test --update se/internal/resolve; do not edit it by hand.
 - body: ""
   fields:
     agents:

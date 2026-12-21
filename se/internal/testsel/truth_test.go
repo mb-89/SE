@@ -1,0 +1,215 @@
+package testsel
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+)
+
+// se test says what ran, what did not and why: a check that did not run never looks like one that passed.
+
+// seTest gives the go runs that `se test args` starts on a tree with no change, and its answer.
+func seTest(t *testing.T, args ...string) ([]string, cli.Answer) {
+	t.Helper()
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	a := Test(x, args, nil)
+	return runs, a
+}
+
+// --all on a tree with no change runs every test. Asked again, it runs none and says that each passed.
+func TestAllRunsAll(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	a := Test(x, []string{"--all"}, nil)
+	if !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}) || !strings.HasPrefix(a.Result, "3 selected of 3 ") {
+		t.Fatalf("%q %+v", runs, a)
+	}
+	for range 2 { // a run that selects nothing keeps the passes of its tree
+		a = Test(x, []string{"--all"}, nil)
+		if len(runs) != 1 || !strings.Contains(a.Result, "3 not run: "+ReasonPassed) {
+			t.Fatalf("again: %q %+v", runs, a)
+		}
+	}
+}
+
+// A named folder runs with no change, and each time it is asked for. A name that no test has is refused.
+func TestNamedRunsUnchanged(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	for n := 1; n <= 2; n++ {
+		a := Test(x, []string{"b"}, nil)
+		if len(runs) != n || runs[n-1] != "test -json -count=1 -run ^(TestB)$ m/b" || !strings.Contains(a.Result, "1 passed") {
+			t.Fatalf("%q %+v", runs, a)
+		}
+	}
+	if runs, a := seTest(t, "nowhere"); len(runs) != 0 || a.Kind != cli.Refusal || a.Note.Cause != "no test matches nowhere" {
+		t.Errorf("%q %+v", runs, a)
+	}
+	if _, a := seTest(t, "b", "nowhere"); a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "not run: no test matches nowhere" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// With no change and no argument nothing runs, and the answer says so.
+func TestNoChangeSaysNotRun(t *testing.T) {
+	if runs, a := seTest(t); len(runs) != 0 || !strings.Contains(a.Result, "not run: every test, because no file changed since HEAD") {
+		t.Errorf("%q %+v", runs, a)
+	}
+}
+
+// goSays is a world where go test prints the events, and the answer to `se test --all`.
+func goSays(t *testing.T, events string) (*files.Fake, cli.Answer) {
+	t.Helper()
+	x, tree, p, _ := goWorld(t)
+	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stdout: events} })
+	return tree, Test(x, []string{"--all"}, nil)
+}
+
+// A failed test shows the last lines it printed, cases included; the file named in the warning holds all.
+func TestFailureShowsItsReason(t *testing.T) {
+	events := `{"Action":"output","Package":"m/a","Test":"TestA","Output":"=== RUN   TestA\n"}` + "\n"
+	for range 40 {
+		events += `{"Action":"output","Package":"m/a","Test":"TestA/sub","Output":"    noise\n"}` + "\n"
+	}
+	events += `{"Action":"output","Package":"m/a","Test":"TestA/sub","Output":"    a_test.go:5: got 1, want 2\n"}
+{"Action":"fail","Package":"m/a","Test":"TestA/sub"}
+{"Action":"fail","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"fail","Package":"m/a"}
+{"ImportPath":"m/b [m/b.test]","Action":"build-output","Output":"b/b_test.go:9:2: undefined: Gone\n"}
+{"Action":"fail","Package":"m/b","FailedBuild":"m/b [m/b.test]"}
+`
+	tree, a := goSays(t, events)
+	for _, want := range []string{"a/a_test.go::TestA: fail\n        noise\n", "a_test.go:5: got 1, want 2\n", "TestB: fail\n    b/b_test.go:9:2: undefined: Gone"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("no %q in\n%s", want, a.Result)
+		}
+	}
+	if n := strings.Count(a.Result, "noise"); n != shownLines-1 {
+		t.Errorf("%d lines of noise", n)
+	}
+	remedy := a.Warnings[len(a.Warnings)-1].Remedy
+	p, _, _ := strings.Cut(strings.TrimPrefix(remedy, "read "), ",")
+	if full, err := tree.Read(p); err != nil || !strings.HasPrefix(p, ".se/") || strings.Count(string(full), "noise") != 40 {
+		t.Errorf("%q: %v %s", remedy, err, full)
+	}
+}
+
+// A panic is shown from its first line, not from the end of the stack.
+func TestPanicShowsItsCause(t *testing.T) {
+	if ls := tail("x\npanic: boom\n" + strings.Repeat("stack\n", 50)); len(ls) != shownLines || ls[0] != "    panic: boom" {
+		t.Errorf("%q", ls)
+	}
+}
+
+// A package that fails with no failed test (its TestMain) fails its tests.
+func TestPackageFailsAlone(t *testing.T) {
+	_, a := goSays(t, `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"output","Package":"m/a","Output":"a server still runs\n"}
+{"Action":"fail","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+`)
+	if !strings.Contains(a.Result, "1 passed, 2 failed") || !strings.Contains(a.Result, "TestA: fail\n    a server still runs\n") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// A test or a case that skips itself is not run, with its reason, in one line.
+func TestSkippedIsNotRun(t *testing.T) {
+	_, a := goSays(t, `{"Action":"output","Package":"m/a","Test":"TestA","Output":"    a_test.go:5: real git: set SE_REAL=1\n"}
+{"Action":"skip","Package":"m/a","Test":"TestA"}
+{"Action":"output","Package":"m/a","Test":"TestA2/real","Output":"    a_test.go:9: real git: set SE_REAL=1\n"}
+{"Action":"skip","Package":"m/a","Test":"TestA2/real"}
+{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+`)
+	if len(a.Warnings) != 1 || a.Warnings[0].Cause != "2 tests not run: real git: set SE_REAL=1 (2)" || !strings.Contains(a.Result, "2 passed, 1 not run") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// With SE_REAL=1 the tests reach git, and a pass kept without it does not count.
+func TestRealRunsUnsealed(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	Test(x, []string{"--all"}, nil)
+	sealed := len(p.SealedLines)
+	x.Env = map[string]string{RealVar: "1"}
+	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || sealed != 1 || len(p.SealedLines) != 1 {
+		t.Errorf("%q, sealed %q, %+v", runs, p.SealedLines, a)
+	}
+}
+
+// --update runs the named test with -update, names the files it wrote, and lets a normal run judge.
+func TestUpdateRenewsGolden(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	pass := goPasses(&runs, nil)
+	p.TeachProgram("go", func(args []string, stdin string) sio.Result {
+		if args, ok := strings.CutSuffix(strings.Join(args, " "), " -args -update"); ok {
+			runs = append(runs, "update: "+args)
+			_ = tree.Seed("a/testdata/x.golden", []byte("new\n"))
+			return sio.Result{Exit: 1}
+		}
+		return pass(args, stdin)
+	})
+	a := Test(x, []string{"--update", "a/a_test.go::TestA"}, nil)
+	run := "test -json -count=1 -run ^(TestA)$ m/a"
+	if !slices.Equal(runs, []string{"update: " + run, run}) || !strings.HasPrefix(a.Result, "renewed: a/testdata/x.golden\n1 selected of 3 ") {
+		t.Errorf("%q %+v", runs, a)
+	}
+	if a := Test(x, []string{"--update", "a/a_test.go::TestA"}, nil); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no golden file renewed") {
+		t.Errorf("nothing to renew: %+v", a)
+	}
+	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal {
+		t.Errorf("no name: %+v", a)
+	}
+}
+
+// A long list of tests runs in several go commands, each short enough for Windows; a package stays whole.
+func TestLongPatternIsSplit(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	long := strings.Repeat("x", maxPattern)
+	r, err := goRun(x, selection{work: true}, ".", []goTest{{pkg: "m/a", name: long}, {pkg: "m/a", name: "TestA"}, {pkg: "m/b", name: "TestB"}}, nil)
+	if err != nil || len(runs) != 2 || !strings.HasSuffix(runs[0], "|TestA)$ m/a") || !strings.HasSuffix(runs[1], "^(TestB)$ m/b") || r.result["m/b.TestB"] != "pass" {
+		t.Errorf("%d runs, %v", len(runs), err)
+	}
+}
+
+// A language with no test left nothing out: no warning. With a test, the missing tool is named with its remedy.
+func TestMissingToolWithNoTest(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	stop := sio.Result{Exit: 4, Stderr: "ERROR: usage: pytest\npytest: error: unrecognized arguments: --testmon\n"}
+	p.Teach("pytest --testmon -q -rA", stop)
+	p.Teach("pytest -q -rA", sio.Result{Stdout: "PASSED tools/test_plan.py::test_p\n1 passed in 0.01s\n"})
+	_ = tree.Seed("tools/plan.py", []byte("x = 1\n"))
+	if a := Test(x, nil, nil); a.Kind != cli.Done || len(a.Warnings) != 0 {
+		t.Errorf("no test: %+v", a)
+	}
+	_ = tree.Seed("tools/test_plan.py", []byte("def test_p(): pass\n"))
+	a := Test(x, nil, nil)
+	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "python tests not run: pytest-testmon is not installed",
+		Remedy: "pip install pytest-testmon, then se test"}) {
+		t.Errorf("a test: %+v", a)
+	}
+	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
+	if err != nil || len(r.tests) != 1 {
+		t.Errorf("%+v %v", r, err)
+	}
+	if _, err := pyTests(x, selection{}); !errors.As(err, &notRun{}) {
+		t.Errorf("%v", err)
+	}
+}

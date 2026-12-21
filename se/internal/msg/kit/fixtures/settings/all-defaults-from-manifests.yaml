@@ -1,5 +1,5 @@
 # settings/effective, the default: every parameter of the built-in manifests at its default, with no
-# se.yaml and no session. Written by go test ./internal/settings -update (ST1.1); do not edit it by hand.
+# se.yaml and no session. Written by se test --update se/internal/settings (ST1.1); do not edit it by hand.
 - by: se
   key: checks.background
   source: default

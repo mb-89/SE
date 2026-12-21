@@ -11,10 +11,11 @@ import (
 )
 
 // Ask is what the caller asks for (CK3.1 S9): every test (All), or the named ones. A name is a test id
-// ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. An ask with no names is all.
+// ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. An ask with no names is all. Of
+// All, only the tests that the change touches run; with Every, and for a name, the change does not matter.
 type Ask struct {
-	All   bool
-	Names []string
+	All, Every bool
+	Names      []string
 }
 
 // AskAll is the ask for every test: only the touched ones run.
@@ -69,7 +70,7 @@ type Choice struct {
 	Left map[string]string
 }
 
-// Choose is the selection rule (CK3.1 S9, S10): a known test runs when the ask names it AND the change touches it,
+// Choose is the selection rule (CK3.1 S9, S10): a known test runs when the ask names it AND it is touched,
 // and the tool's filter keeps it. filter gives the reason that takes a test out, or ""; nil keeps every test. A
 // test that is neither asked nor touched is "not asked".
 func Choose(ask Ask, known []string, touched func(id string) bool, filter func(id string) string) Choice {
@@ -89,9 +90,8 @@ func Choose(ask Ask, known []string, touched func(id string) bool, filter func(i
 	return c
 }
 
-// SelectAsk is Select for the tests the ask names: the AND of the ask and the touched set, then the tool's filter.
-// A test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite
-// passes (S8).
+// SelectAsk is Select for the tests of the ask, then the tool's filter. But for a named test, a test that passed
+// before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8).
 func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
 	return selectTests(x, ask, base, changed, tree, nil)
 }

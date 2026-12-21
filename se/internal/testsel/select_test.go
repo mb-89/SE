@@ -73,7 +73,7 @@ func TestGoSelect(t *testing.T) {
 {"Action":"fail","Package":"m/b","Test":"TestB/sub"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 not an event
-{"Action":"fail","Package":"m/b"}
+{"Action":"pass","Package":"m/b"}
 `}
 	})
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
@@ -159,12 +159,12 @@ func TestNotes(t *testing.T) {
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
-		a.Warnings[0].Cause != "go tests did not run (go is not installed; remedy: RUNME setup repair)" ||
-		a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
+		a.Warnings[0].Cause != "go tests not run: go is not installed; remedy: RUNME setup repair" ||
+		a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}
 	a = Test(x, []string{"--all"}, nil)
-	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "no selector for rust: its tests run in the release suite" {
+	if len(a.Warnings) != 2 || a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -180,7 +180,8 @@ SKIPPED [1] tests/test_s.py:3: no db
 1 failed, 1 passed, 1 skipped, 2 deselected in 0.03s
 `)
 	if r.total != 5 || len(r.tests) != 2 || r.tests[0] != (Result{ID: "tests/test_y.py::test_f", Result: "pass"}) ||
-		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail"}) {
+		r.tests[1] != (Result{ID: "tests/test_z.py::test_z", Result: "fail", out: "assert 0"}) ||
+		r.skipped["tests/test_s.py:3"] != "no db" {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -194,7 +195,7 @@ func TestJest(t *testing.T) {
   {"fullName": "a later", "status": "todo"}]}]}`})
 	r, err := jestTests(x, selection{base: "HEAD"})
 	if err != nil || r.total != 3 || len(r.tests) != 3 || r.tests[1] != (Result{ID: "src/a.test.js::a subtracts", Result: "fail"}) ||
-		r.tests[2].Result != "skip" {
+		r.tests[2].Result != "skip" || r.skipped["src/a.test.js::a later"] != "todo in its file" {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
