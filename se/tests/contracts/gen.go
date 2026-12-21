@@ -299,7 +299,7 @@ func Generate(s Source) []Case {
 				}
 				for _, k := range ex.Keys {
 					if ex.Vals[k].Acts {
-						add(fmt.Sprintf(`Refuses an agent (F64): example "%s" with actor agent and no proof; a refusal with Q5 whose remedy names %s; nothing is written`, k, places(c)))
+						add(fmt.Sprintf(`Refuses an agent (F64): example "%s" with actor agent and no proof. It gives a refusal with Q5. Its remedy names %s. Nothing is written`, k, places(c)))
 					}
 				}
 				add("Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)")

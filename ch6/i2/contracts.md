@@ -230,7 +230,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
 - `notes/artifact`
   - Answers example "Learn stores a note": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the harness has no artifact tools": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "the harness has no artifact tools": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/list`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -394,7 +394,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `pages/snapshot`
   - Answers example "se snapshot status": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a page with no rule": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a page with no rule": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `plan/bless`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -615,15 +615,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "bless gate 6": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
   - Answers example "gate 6 passed with fixes": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
   - Answers example "gate 6 failed": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes steps/gates
-  - Refuses error case "an item has no answer": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "an item has no answer": a refusal with Q5 that meets the case. Nothing is written
   - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "an unknown actor or a missing proof": a refusal with Q5 that meets the case; nothing is written
-  - Refuses error case "a missing proof": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "an unknown actor or a missing proof": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses error case "a missing proof": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `install/record`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -653,7 +653,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `project/new`
   - Answers example "brake-test-rig": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the folder is already a Git repository": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "the folder is already a Git repository": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `registry/manifests`
   - Writes example "se -h": the value holds a message that meets then and the invariant
@@ -679,7 +679,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### checks (Checks): 44 tests
+### checks (Checks): 45 tests
 
 - `checks/verdict`
   - Answers example "the merged tree of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -691,6 +691,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `findings/checks`
   - Writes example "a link that names no item": the value holds a message that meets then and the invariant
+  - Writes the default: with only the inputs of the default, the value equals the default
+  - Writes within the invariant: the kit checks every message the instance writes
+- `findings/se`
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 - `guard/check`
@@ -939,7 +942,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 - `work/backlog`
   - Answers example "backlog F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "backlog F12" with actor agent and no proof; a refusal with Q5 whose remedy names "press "Backlog""; nothing is written
+  - Refuses an agent (F64): example "backlog F12" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "press "Backlog"". Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `work/bless`
   - Answers example "the design input of WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages
@@ -977,11 +980,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "the field report on the package issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the worker sets its state label": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the dispatcher comments": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the body changed since it was read": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "the body changed since it was read": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `ids/take`
   - Answers example "two requirement IDs": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "an unknown prefix with no description": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "an unknown prefix with no description": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -989,11 +992,11 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `vc/read`
   - Answers example "the remotes": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "the newest commit": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a ref with no commit": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a ref with no commit": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `vc/write`
   - Answers example "merge WP-12 onto main": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the remote moved": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### items (Items): 19 tests
@@ -1014,7 +1017,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/put`
   - Answers example "a field report without an issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a path the caller does not own": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a path the caller does not own": a refusal with Q5 that meets the case. Nothing is written
   - Answers error case "an answer the template does not allow": the answer meets guarantee and the case; writes findings/items
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/query`
@@ -1043,14 +1046,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a guard off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "a component off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "the deadline": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
-  - Refuses error case "project scope from an agent": a refusal with Q5 that meets the case; nothing is written
-  - Refuses error case "two matches without --batch": a refusal with Q5 that meets the case; nothing is written
-  - Refuses error case "a chat setting from the shell": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "project scope from an agent": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses error case "two matches without --batch": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses error case "a chat setting from the shell": a refusal with Q5 that meets the case. Nothing is written
   - Refuses an agent (F64): example "a project setting from the shell" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "every guard off for the chat" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "a guard off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "the deadline" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written
+  - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -1188,15 +1191,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 - `doc/create`
   - Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a mark the template does not allow": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a mark the template does not allow": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `doc/get`
   - Answers example "the agent reads the matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a home a person broke": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a home a person broke": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `doc/patch`
   - Answers example "an agent fixes a mark on its base": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "a stale base": a refusal with Q5 that meets the case; nothing is written
+  - Refuses error case "a stale base": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `doc/render`
   - Answers example "the person renders the matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
