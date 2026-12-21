@@ -14,10 +14,10 @@ func TestAllReusesPassed(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		runs = append(runs, strings.Join(args, " "))
-		out := ""
-		for _, a := range args[3:] {
-			out += `{"Action":"pass","Package":"` + a + `"}` + "\n"
-		}
+		out := `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+`
 		return sio.Result{Stdout: out}
 	})
 	files, _ := x.VCS.Files("HEAD")
@@ -44,7 +44,7 @@ func TestSuiteOnly(t *testing.T) {
 	var runs []string
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		runs = append(runs, strings.Join(args, " "))
-		return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/b"}` + "\n"}
+		return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
 	})
 	o, err := Select(x, "HEAD", []string{"a/a.go", "c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {

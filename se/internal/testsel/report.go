@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -40,7 +41,7 @@ func tail(text string) []string {
 	from := -1
 	for _, l := range strings.Split(text, "\n") {
 		l = strings.TrimRight(l, " \t\r")
-		if l == "" || strings.HasPrefix(l, "=== ") {
+		if l == "" || strings.HasPrefix(l, "=== ") || strings.HasPrefix(strings.TrimSpace(l), "--- PASS: ") {
 			continue
 		}
 		if from < 0 && (strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ")) {
@@ -58,26 +59,31 @@ func tail(text string) []string {
 }
 
 // skipLine names the tests and cases that skipped themselves, by their reasons, the most frequent first: "43 tests
-// not run: real git: set SE_REAL=1 (40), no claude on PATH (3)"; "" for none.
+// not run: real git: set SE_REAL=1 (40), no claude on PATH (3)"; "" for none. Reasons with the same words before their
+// first colon are one: "todo, such as todo: the page (7)".
 func skipLine(skipped map[string]string) string {
 	if len(skipped) == 0 {
 		return ""
 	}
-	count := map[string]int{}
-	for _, why := range skipped {
-		count[why]++
+	kinds := map[string][]string{}
+	for _, id := range slices.Sorted(maps.Keys(skipped)) {
+		kind, _, _ := strings.Cut(skipped[id], ":")
+		kinds[kind] = append(kinds[kind], skipped[id])
 	}
-	whys := slices.SortedFunc(maps.Keys(count), func(a, b string) int {
-		if count[a] != count[b] {
-			return count[b] - count[a]
-		}
-		return strings.Compare(a, b)
+	byCount := slices.SortedFunc(maps.Keys(kinds), func(a, b string) int {
+		return cmp.Or(len(kinds[b])-len(kinds[a]), strings.Compare(a, b))
 	})
 	var parts []string
-	for _, w := range whys[:min(len(whys), 3)] {
-		parts = append(parts, fmt.Sprintf("%s (%d)", w, count[w]))
+	for _, k := range byCount[:min(len(byCount), 5)] {
+		whys := kinds[k]
+		if text := whys[0]; len(slices.Compact(slices.Sorted(slices.Values(whys)))) > 1 {
+			k += ", such as " + text
+		} else {
+			k = text
+		}
+		parts = append(parts, fmt.Sprintf("%s (%d)", k, len(whys)))
 	}
-	if n := len(whys) - len(parts); n > 0 {
+	if n := len(byCount) - len(parts); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d more reasons", n))
 	}
 	return fmt.Sprintf("%d %s not run: %s", len(skipped), plural(len(skipped), "test"), strings.Join(parts, ", "))
