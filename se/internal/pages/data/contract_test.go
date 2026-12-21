@@ -23,7 +23,7 @@ func served(t *testing.T) (*fakehub.Hub, *world) {
 	h := fakehub.New(t, instance)
 	w := newWorld(t)
 	must(t, w.list.Register(Page{Name: "plan", Kind: Vault, Content: threeNotes}))
-	m := &Module{List: w.list, Workspace: "ws", Open: w.open(), Snap: w.doors()}
+	m := &Module{List: w.list, Workspace: "ws", Repo: "acme/app", Open: w.open(), Snap: w.doors()}
 	stop, err := m.Serve(h.Port())
 	must(t, err)
 	t.Cleanup(stop)
@@ -44,16 +44,20 @@ func answer(t *testing.T, ms []msg.Message, err error) *msg.Answer {
 	return a
 }
 
-// pages/open: "se cockpit" and "/se:cockpit" are answered with the link; the element makes no call.
+// pages/open: "se cockpit" and "/se:cockpit" are answered with se-flow's link; no server starts and the element
+// makes no call.
 func TestContractOpenAnswersTheExamples(t *testing.T) {
-	h, _ := served(t)
+	h, w := served(t)
 	for _, session := range []string{"", "s-41"} {
 		ask := &msg.Request{Kind: OpenName, Args: map[string]any{}, Actor: "person", Proof: "typed command", Session: session}
 		ms, err := h.Ask(OpenName, ask)
 		a := answer(t, ms, err)
-		if a.Text != "opened cockpit" || !strings.HasPrefix(a.Link, "http://127.0.0.1:47130/cockpit.html") {
-			t.Errorf("session %q: %+v; want the cockpit opened with its link", session, a)
+		if want := "https://mb-89.github.io/se-flow/dev/#repos=acme/app"; a.Link != want || !strings.Contains(a.Text, want) {
+			t.Errorf("session %q: %+v; want se-flow's link %s", session, a, want)
 		}
+	}
+	if len(w.servers.starts) != 0 || len(*w.browser) != 0 {
+		t.Errorf("starts %v, browser %v; want none", w.servers.starts, *w.browser)
 	}
 	h.Done()
 	if len(h.Made()) != 0 {
@@ -61,13 +65,13 @@ func TestContractOpenAnswersTheExamples(t *testing.T) {
 	}
 }
 
-// pages/snapshot: "se snapshot cockpit" is answered with a link into review/.
+// pages/snapshot: "se snapshot status" is answered with a link into review/.
 func TestContractSnapshotAnswersTheExample(t *testing.T) {
 	h, w := served(t)
-	ask := &msg.Request{Kind: SnapshotName, Args: map[string]any{"page": "cockpit"}, Actor: "person", Proof: "typed command"}
+	ask := &msg.Request{Kind: SnapshotName, Args: map[string]any{"page": "status"}, Actor: "person", Proof: "typed command"}
 	ms, err := h.Ask(SnapshotName, ask)
 	a := answer(t, ms, err)
-	if !strings.HasPrefix(a.Link, "review/cockpit-") || w.files[a.Link] == nil || a.Text == "" {
+	if !strings.HasPrefix(a.Link, "review/status-") || w.files[a.Link] == nil || a.Text == "" {
 		t.Errorf("%+v; want a link to the file in review/", a)
 	}
 }
@@ -103,7 +107,7 @@ func TestContractSnapshotAsksTheQuestions(t *testing.T) {
 // Each request with v: 2 is refused with Q5.
 func TestContractRefusesNewer(t *testing.T) {
 	h, _ := served(t)
-	for name, args := range map[string]map[string]any{OpenName: {}, SnapshotName: {"page": "cockpit"}} {
+	for name, args := range map[string]map[string]any{OpenName: {}, SnapshotName: {"page": "status"}} {
 		b, err := msg.Encode(&msg.Request{Kind: name, Args: args, Actor: "person", Proof: "typed command"})
 		must(t, err)
 		b = []byte(strings.Replace(string(b), `"v":1`, `"v":2`, 1))
@@ -115,7 +119,7 @@ func TestContractRefusesNewer(t *testing.T) {
 	}
 }
 
-// The shell reaches pages/snapshot: `se snapshot cockpit` goes through the hub and prints the path.
+// The shell reaches pages/snapshot: `se snapshot status` goes through the hub and prints the path.
 func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
 	c := clock.NewFake(now)
 	b, err := hub.Open(hub.NewFake(c), c, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
@@ -131,9 +135,9 @@ func TestShellSnapshotGoesThroughTheHub(t *testing.T) {
 	must(t, err)
 	line := cli.Line{Tools: reg, Hub: b, Clock: c, Answered: func(r string) bool { return r == SnapshotName }}
 	var out, errw bytes.Buffer
-	code, ok := line.Run([]string{"snapshot", "cockpit"}, &out, &errw)
-	if !ok || code != 0 || !strings.Contains(out.String(), "review/cockpit-") || len(w.reviewFiles()) != 1 {
-		t.Errorf("se snapshot cockpit: %d %v, out %q, err %q, files %v; want the path of one file", code, ok,
+	code, ok := line.Run([]string{"snapshot", "status"}, &out, &errw)
+	if !ok || code != 0 || !strings.Contains(out.String(), "review/status-") || len(w.reviewFiles()) != 1 {
+		t.Errorf("se snapshot status: %d %v, out %q, err %q, files %v; want the path of one file", code, ok,
 			out.String(), errw.String(), w.reviewFiles())
 	}
 }

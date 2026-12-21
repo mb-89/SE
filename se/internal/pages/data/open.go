@@ -17,14 +17,11 @@ type Server struct {
 type Servers interface {
 	// StartVault starts `obs-html serve --live manifest` and gives its server.
 	StartVault(manifest string) (Server, error)
-	// StartFile starts SE's file server for one file on port, with token.
-	StartFile(port int, token, file string) (Server, error)
 	// Alive says whether the server answers.
 	Alive(s Server) bool
 }
 
-// Sidecar is the private state of Pages in one workspace, in the hub's memory (DEC-U46). For the cockpit, one per
-// machine, the key is machine-wide.
+// Sidecar is the private state of Pages in one workspace, in the hub's memory (DEC-U46).
 type Sidecar interface {
 	Get(key string) (Server, bool)
 	Put(key string, s Server) error
@@ -38,15 +35,14 @@ type Browser interface{ Open(url string) error }
 
 // OpenDoors are what pages/open reaches through the hub.
 type OpenDoors struct {
-	Servers     Servers
-	Sidecar     Sidecar
-	Claims      Claims
-	Browser     Browser
-	WriteVault  func(dir string, files map[string]string) error // the declared output into the state folder (D3)
-	State       string                                          // the state folder
-	Cloud       bool                                            // SE runs in a cloud session (D6)
-	CockpitPort int                                             // the fixed port of the cockpit, from SE's settings (D8)
-	Token       func() string                                   // a new random token
+	Servers    Servers
+	Sidecar    Sidecar
+	Claims     Claims
+	Browser    Browser
+	WriteVault func(dir string, files map[string]string) error // the declared output into the state folder (D3)
+	State      string                                          // the state folder
+	Cloud      bool                                            // SE runs in a cloud session (D6)
+	Token      func() string                                   // a new random token
 }
 
 // CloudLine is the answer of pages/open in a cloud session (D6).
@@ -65,41 +61,27 @@ func Open(l *List, d OpenDoors, ask Ask, name string) (Opened, error) {
 	if d.Cloud {
 		return Opened{Text: CloudLine}, nil
 	}
-	var link string
-	switch p.Kind {
-	case File:
-		key := "page:" + name // one server per machine at a fixed port, so the address stays (D8)
-		s, err := running(d, key, func() (Server, error) { return d.Servers.StartFile(d.CockpitPort, d.Token(), p.File) })
-		if err != nil {
-			return Opened{}, err
-		}
-		if err := d.Claims.Claim(key); err != nil {
-			return Opened{}, err
-		}
-		link = browser.FileLink(s.Port, name, s.Token)
-	default:
-		content, err := p.Content(ask)
-		if err != nil {
-			return Opened{}, err
-		}
-		files, err := frame.Vault(content)
-		if err != nil {
-			return Opened{}, err
-		}
-		dir := path.Join(d.State, "pages", ask.Workspace, name)
-		if err := d.WriteVault(dir, files); err != nil {
-			return Opened{}, err
-		}
-		key := "page:" + ask.Workspace + ":" + name
-		s, err := running(d, key, func() (Server, error) { return d.Servers.StartVault(path.Join(dir, "manifest.md")) })
-		if err != nil {
-			return Opened{}, err
-		}
-		if err := d.Claims.Claim(key); err != nil {
-			return Opened{}, err
-		}
-		link = browser.LiveLink(s.Port, name, s.Token)
+	content, err := p.Content(ask)
+	if err != nil {
+		return Opened{}, err
 	}
+	files, err := frame.Vault(content)
+	if err != nil {
+		return Opened{}, err
+	}
+	dir := path.Join(d.State, "pages", ask.Workspace, name)
+	if err := d.WriteVault(dir, files); err != nil {
+		return Opened{}, err
+	}
+	key := "page:" + ask.Workspace + ":" + name
+	s, err := running(d, key, func() (Server, error) { return d.Servers.StartVault(path.Join(dir, "manifest.md")) })
+	if err != nil {
+		return Opened{}, err
+	}
+	if err := d.Claims.Claim(key); err != nil {
+		return Opened{}, err
+	}
+	link := browser.LiveLink(s.Port, name, s.Token)
 	if err := d.Browser.Open(link); err != nil {
 		return Opened{}, err
 	}

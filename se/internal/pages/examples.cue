@@ -16,9 +16,9 @@ package msg
 
 #requests: "pages/snapshot": {
 	commands: ["snapshot"]
-	examples: "se snapshot cockpit": {
-		ask: {args: page: "cockpit", actor: "person", proof: "typed command"}
-		answer: link: =~"^review/cockpit-"
+	examples: "se snapshot status": {
+		ask: {args: page: "status", actor: "person", proof: "typed command"}
+		answer: link: =~"^review/status-"
 	}
 	errors: "a page with no rule": {
 		ask:            {args: page: "plan", actor: "agent", session: "s-41"}

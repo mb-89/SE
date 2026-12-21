@@ -29,7 +29,7 @@ func (m Marker) Meta() string {
 		"; made="+m.Made.UTC().Format(time.RFC3339)) + `">`
 }
 
-// Place puts the marker's line into the content of a vault page. With PlaceFile it is the marker's one slot (D14):
+// Place puts the marker's line into the content of a vault page. It is the marker's one slot (D14):
 // today the first line of the first view, as an obs info callout. The page given is not changed.
 func Place(m Marker, p frame.Page) frame.Page {
 	if len(p.Views) == 0 {
@@ -39,13 +39,6 @@ func Place(m Marker, p frame.Page) frame.Page {
 	v := &p.Views[0]
 	v.Body = "> [!info] " + m.Line() + "\n\n" + v.Body
 	return p
-}
-
-// PlaceFile puts the marker into a finished HTML file: the meta into the head, the line first in the body. It is
-// the slot of File pages, beside Place so that the two move together.
-func PlaceFile(m Marker, page []byte) []byte {
-	line := `<p data-se-snapshot>` + html.EscapeString(m.Line()) + `</p>`
-	return stamp(m, after(page, "<body", line))
 }
 
 // stamp puts the marker's meta into a built page, right after its head tag.

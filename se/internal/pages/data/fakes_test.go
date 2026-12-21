@@ -16,12 +16,9 @@ import (
 // now is the fake clock's time in every test.
 var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
-// cockpitHTML stands for CP1's cockpit.html: one finished file.
-const cockpitHTML = "<!doctype html>\n<html><head><title>Cockpit</title></head>\n<body><main>queue</main></body></html>\n"
-
 // fakeServers is the programs module's detached start in memory.
 type fakeServers struct {
-	starts []string // "vault <manifest>" or "file <port> <file>"
+	starts []string // "vault <manifest>"
 	dead   map[Server]bool
 	next   int
 }
@@ -30,11 +27,6 @@ func (f *fakeServers) StartVault(manifest string) (Server, error) {
 	f.starts = append(f.starts, "vault "+manifest)
 	f.next++
 	return Server{Port: 40000 + f.next, Token: fmt.Sprintf("t%d", f.next)}, nil
-}
-
-func (f *fakeServers) StartFile(port int, token, file string) (Server, error) {
-	f.starts = append(f.starts, fmt.Sprintf("file %d %s", port, file))
-	return Server{Port: port, Token: token}, nil
 }
 
 func (f *fakeServers) Alive(s Server) bool { return !f.dead[s] }
@@ -82,9 +74,8 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{list: &List{}, servers: &fakeServers{dead: map[Server]bool{}}, sidecar: fakeSidecar{},
 		claims: &fakeClaims{}, browser: &fakeBrowser{}, vaults: map[string]map[string]string{},
-		files: map[string][]byte{"tools/cockpit/cockpit.html": []byte(cockpitHTML)}, git: &fakeGit{},
+		files: map[string][]byte{}, git: &fakeGit{},
 		clock: clock.NewFake(now)}
-	must(t, w.list.Register(Cockpit("tools/cockpit/cockpit.html")))
 	must(t, w.list.Register(Page{Name: "status", Kind: Vault, Content: threeNotes, Rule: HoldsAll{}}))
 	return w
 }
@@ -109,19 +100,12 @@ func threeNotes(Ask) (frame.Page, error) {
 func (w *world) open() OpenDoors {
 	return OpenDoors{Servers: w.servers, Sidecar: w.sidecar, Claims: w.claims, Browser: w.browser,
 		WriteVault: func(dir string, files map[string]string) error { w.vaults[dir] = files; return nil },
-		State:      "/state", Cloud: w.cloud, CockpitPort: 47130,
+		State:      "/state", Cloud: w.cloud,
 		Token: func() string { w.tokens++; return fmt.Sprintf("k%d", w.tokens) }}
 }
 
 func (w *world) doors() Doors {
 	return Doors{Build: fakeBuild,
-		Read: func(p string) ([]byte, error) {
-			b, ok := w.files[p]
-			if !ok {
-				return nil, fmt.Errorf("no file %s", p)
-			}
-			return b, nil
-		},
 		Write: func(p string, b []byte) error { w.files[p] = b; return nil },
 		VCS:   w.git, Clock: w.clock}
 }
