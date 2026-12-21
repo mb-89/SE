@@ -126,6 +126,12 @@ func TestStartAddsNoReport(t *testing.T) {
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "session start") {
 		t.Errorf("op log %q; want the session start logged", b)
 	}
+	_ = tree.Seed(stepsFile, []byte("no process"))
+	for _, src := range []string{"startup", "resume", "compact"} { // each start says that the process cannot be read
+		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) != 1 {
+			t.Errorf("%s with a broken process: got %+v; want one warning", src, a)
+		}
+	}
 }
 
 // AB5.5 (F6): after a compaction or a clear the agent lost its context, so the start gives the state and the next

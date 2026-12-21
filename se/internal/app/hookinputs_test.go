@@ -16,6 +16,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
@@ -45,7 +46,7 @@ func samples() []sample {
 	start := func(source string, grows map[string]string) sample {
 		return sample{"SessionStart", source, map[string]any{"source": source}, grows}
 	}
-	gone := "the chat file is gone: the settings come back from the person's own commands, once"
+	gone := "with no chat file the settings come back from the person's own commands"
 	lost := "the agent lost its context: the state of the steps comes from the trailers of the history"
 	restate := "the restate rule picks the worst findings from the whole set"
 	return []sample{
@@ -122,6 +123,31 @@ func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 			if !worked {
 				t.Errorf("the hook row %+v answers nothing and writes nothing on %s: give it a matcher, or delete it", row, what)
 			}
+		}
+	}
+}
+
+// A typed /se-config changes the setting of its chat when the prompt arrives, and each form of the command gets its
+// answer (C33); any other prompt opens no module.
+func TestPromptAppliesATypedSetting(t *testing.T) {
+	x, _ := world(t, true)
+	open := func() sio.IO { return x }
+	for _, c := range []struct{ prompt, want string }{
+		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
+		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
+		{"/se-config set learn.retro_every often", "se: refused: "},
+		{"/se-config", "se: refused: no verb"},
+	} {
+		if got, ok := Prompt(open, "s", c.prompt); !ok || !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s: %q %v; want %q", c.prompt, got, ok, c.want)
+		}
+	}
+	if v, err := state.Read(x, schema(), "other").Get("learn.retro_every"); err != nil || v.Scope != "default" {
+		t.Errorf("another chat: %+v %v; want the default", v, err)
+	}
+	for _, p := range []string{"go on", "what does /se-config do?", "/se-configure x"} {
+		if got, ok := Prompt(nil, "s", p); ok {
+			t.Errorf("%s: %q; want no answer", p, got)
 		}
 	}
 }

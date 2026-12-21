@@ -238,6 +238,9 @@ func restore(x sio.IO, schema Schema, chat string) error {
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
+		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
+			continue
+		}
 		args, ok := typedConfig(e)
 		switch {
 		case !ok:
@@ -259,7 +262,10 @@ func restore(x sio.IO, schema Schema, chat string) error {
 }
 
 // TypedLine gives the arguments of the /se-config command that text is.
-func TypedLine(text string) (args string, ok bool) { return strings.CutPrefix(text, "/se-config ") }
+func TypedLine(text string) (args string, ok bool) {
+	name, args, _ := strings.Cut(text, " ")
+	return args, name == "/se-config"
+}
 
 // typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
 // user entry whose content is the command, or the command's name and args tags).
