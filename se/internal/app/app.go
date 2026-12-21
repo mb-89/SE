@@ -196,6 +196,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) > 0 && args[0] == "doc" { // SET1.1: the daemon's part sedoc answers the doc requests
 		line.Answered = answeredBy(documentRequests(x))
 	}
+	if args[0] == "cockpit" { // the cockpit is se-flow's page: this process answers pages/open with its link
+		answered, stop, err := serveCockpit(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se cockpit again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
 		line.Answered = answeredBy(idRequests(x))
 	}

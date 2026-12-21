@@ -1418,7 +1418,7 @@
     code:
       - internal/pages
     commands:
-      - help: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+      - help: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         name: cockpit
         places:
           session: gives the link of the cockpit in the chat
@@ -1446,7 +1446,7 @@
     element: pages
     help:
       - kind: command
-        text: Gives the link of the cockpit and starts its server if needed. The cockpit shows the queue, the trace, the plan, the progress map and the settings view.
+        text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: command
         text: Writes a static copy of the page into the review folder, which stays out of Git. The page decides what its snapshot holds. Comments added to the snapshot stay in it when it is saved.
@@ -1601,7 +1601,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: e564f0ee821b
+  hash: cff715c3fe61
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
