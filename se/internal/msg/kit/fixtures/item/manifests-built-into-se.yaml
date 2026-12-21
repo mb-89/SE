@@ -314,6 +314,16 @@
       - kind: rule
         see:
           - release
+        text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
+        topic: dep-001
+      - kind: rule
+        see:
+          - release
+        text: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding. Move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go.
+        topic: dep-002
+      - kind: rule
+        see:
+          - release
         text: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100). Split the sentence.
         topic: prose.sentence
       - kind: rule
@@ -629,7 +639,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: b8acab5b0b4f
+  hash: 0544758fb4e0
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
