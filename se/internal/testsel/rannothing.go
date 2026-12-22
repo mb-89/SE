@@ -34,7 +34,7 @@ func testFile(x sio.IO, p string) bool {
 // other run. The languages that SE could not run stand at the end of that line (silent).
 func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 	switch {
-	case o.silent() != "" || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
+	case o.silent() != "" || len(o.OverTime) > 0 || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "

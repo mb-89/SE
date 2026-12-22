@@ -391,6 +391,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				inputs[ip] = ""
 			}
 		}
+		for _, ip := range slices.Sorted(maps.Keys(report.stopped)) {
+			out.overTime = append(out.overTime, report.overTime(ip, dirs[ip], sel))
+		}
 		for _, t := range sel {
 			res, text := report.of(t)
 			switch {
@@ -510,6 +513,10 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 // network, so with it no test runs sealed.
 const RealVar = "SE_REAL"
 
+// realLimit is the time limit of go for one package in such a run. These tests start git, the hub and a browser, so on a
+// slow machine they need more than the 10 minutes of go. The job "real" of check.yml reads it here.
+const realLimit = "30m"
+
 // maxPattern is the length of the -run pattern after which the next package gets a `go test` of its own: Windows
 // takes a command line of at most 32,767 characters.
 const maxPattern = 8000
@@ -550,6 +557,9 @@ func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Mod
 			}
 			part = part[n:]
 			args := []string{"test", "-json", "-count=1"}
+			if x.Env[RealVar] == "1" && !strings.Contains(x.Env["GOFLAGS"], "-timeout") {
+				args = append(args, "-timeout="+realLimit)
+			}
 			if s.work || both {
 				args = append(args, "-run", "^("+strings.Join(names, "|")+")$")
 			}
@@ -760,10 +770,13 @@ type goReport struct {
 	failed          map[string]bool // the packages with a failed test that the answer names (explain)
 	stderr          string
 	took            map[string]float64 // the seconds of each test
+	stopped         map[string]string  // each package that go stopped at its time limit -> the limit
+	running         map[string]string  // each test that ran then, by its key -> how long
 }
 
 func newGoReport() goReport {
-	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{}}
+	return goReport{map[string]string{}, map[string]string{}, map[string][]string{}, map[string]bool{}, "", map[string]float64{},
+		map[string]string{}, map[string]string{}}
 }
 
 // read adds the answer r of one run, one event a line. A fail stays a fail. A line that is not an event is left out.
@@ -785,6 +798,11 @@ func (g *goReport) read(r sio.Result) {
 			builds[e.ImportPath] = append(builds[e.ImportPath], e.Output)
 		case "output":
 			g.output[key] = append(g.output[key], e.Output)
+			if m := timeLimit.FindStringSubmatch(e.Output); m != nil {
+				g.stopped[e.Package] = m[1]
+			} else if m := runningTest.FindStringSubmatch(e.Output); m != nil && g.stopped[e.Package] != "" {
+				g.running[e.Package+"."+m[1]] = m[2]
+			}
 			if top != e.Test {
 				g.output[id] = append(g.output[id], e.Output)
 			}
@@ -806,6 +824,35 @@ func (g *goReport) read(r sio.Result) {
 	}
 }
 
+// timeLimit is the line of a test binary that reached its time limit, or of go when it had to end the binary.
+var timeLimit = regexp.MustCompile(`^(?:panic: test timed out after |\*\*\* Test killed .*: ran too long \()([\d.hms]+)`)
+
+// runningTest is a line under it: a test that ran, with its time. A case has a slash.
+var runningTest = regexp.MustCompile(`^\t\t([^\s/]+) \(([\d.hms]+)\)\n?$`)
+
+// overTime tells that go stopped the package ip, in the folder dir, and which tests of sel had not finished.
+func (g goReport) overTime(ip, dir string, sel []goTest) string {
+	var ids, running []string
+	for _, t := range sel {
+		if res, _ := g.of(t); t.pkg != ip || res != "stopped" {
+			continue
+		}
+		ids = append(ids, t.name)
+		if d := g.running[t.key()]; d != "" {
+			running = append(running, t.name+" for "+d)
+		}
+	}
+	s := fmt.Sprintf("the package %s was stopped after %s; ", dir, strings.TrimSuffix(g.stopped[ip], "0s"))
+	if len(ids) == 0 {
+		return s + "each test had finished"
+	}
+	s += fmt.Sprintf("%d %s had not finished: %s", len(ids), plural(len(ids), "test"), Brief(ids))
+	if len(running) > 0 {
+		s += "; then ran " + Brief(running)
+	}
+	return s
+}
+
 // explain notes the packages where a test of sel failed: only a test that the answer names explains the fail of its
 // package.
 func (g goReport) explain(sel []goTest) {
@@ -815,12 +862,16 @@ func (g goReport) explain(sel []goTest) {
 }
 
 // of gives the result of the test and, for a fail, what it printed. A failed package fails its test when the test has
-// no result (it did not build, or stopped), and when no test of it failed (a TestMain). A test with no result in a
-// package that passed did not run: a skip.
+// no result (it did not build, or stopped), and when no test of it failed (a TestMain). At the time limit of the package,
+// a test with no result is "stopped": it has no fault that anybody knows, and the others keep their result. A test with
+// no result in a package that passed did not run: a skip.
 func (g goReport) of(t goTest) (result, out string) {
 	result, text := g.result[t.key()], g.output[t.key()]
 	pkg := cmp.Or(g.result[t.pkg], result, "fail")
 	switch {
+	case pkg == "fail" && result == "" && g.stopped[t.pkg] != "":
+		return "stopped", strings.Join(text, "")
+	case pkg == "fail" && g.stopped[t.pkg] != "":
 	case pkg == "fail" && (result == "" || result == "pass" && !g.failed[t.pkg]):
 		result, text = "fail", slices.Concat(text, g.output[t.pkg])
 	case result == "":

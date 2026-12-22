@@ -413,7 +413,7 @@ func orNone(items []string, sep string) string {
 	return strings.Join(items, sep)
 }
 
-// refuseRelease refuses a release with open findings or a failed suite, else answers Done. Failed suite-only tests
+// refuseRelease refuses a release with open findings, or a suite that failed or did not end, else answers Done. Failed suite-only tests
 // are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
 func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 	var a cli.Answer
@@ -424,6 +424,8 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 	case len(ids) > 0:
 		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
 			"make them pass on a work branch, se push, then se release")
+	case len(suite.OverTime) > 0:
+		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
 	default:
 		return cli.Result("")
 	}

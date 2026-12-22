@@ -302,17 +302,58 @@ func TestSkipLineCountsATestWithASlash(t *testing.T) {
 	}
 }
 
+// A package that reached the time limit of go: its tests that had not finished are no failed tests, and those that passed
+// did pass. The run is red, and one warning names the package.
+func TestAPackageOverItsTimeHasNoFailedTests(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n\nfunc TestC(t *testing.T) {}\n"))
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"output","Package":"m/a","Test":"TestB/x","Output":"panic: test timed out after 10m0s\n"}
+{"Action":"output","Package":"m/a","Test":"TestB/x","Output":"\trunning tests:\n"}
+{"Action":"output","Package":"m/a","Test":"TestB/x","Output":"\t\tTestB (1m2s)\n"}
+{"Action":"output","Package":"m/a","Test":"TestB/x","Output":"\t\tTestB/x (1m1s)\n"}
+{"Action":"output","Package":"m/a","Output":"FAIL m/a 600s\n"}
+{"Action":"fail","Package":"m/a"}
+`}
+	})
+	a := Test(x, []string{"a"}, nil)
+	const want = "the package a was stopped after 10m; 2 tests had not finished: TestB, TestC; then ran TestB for 1m2s"
+	if a.Exit != exitFailed || len(a.Warnings) != 1 || a.Warnings[0].Cause != want {
+		t.Errorf("exit %d, %+v; want %q", a.Exit, a.Warnings, want)
+	}
+	if !strings.Contains(a.Result, "; 1 passed, 2 not finished in ") || strings.Contains(a.Result, "fail") {
+		t.Errorf("%s; want 1 passed, 2 not finished and none failed", a.Result)
+	}
+}
+
+// With SE_REAL=1 a package gets more time than go gives it, but for a limit of the person's own.
+func TestRealTestsGetMoreTime(t *testing.T) {
+	for _, c := range []struct{ real, flags, want string }{
+		{"1", "", "-timeout=" + realLimit}, {"1", "-timeout=1h", ""}, {"", "", ""},
+	} {
+		x, _, p, _ := goWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		x.Env = map[string]string{RealVar: c.real, "GOFLAGS": c.flags}
+		Test(x, []string{"--all"}, nil)
+		if len(runs) != 1 || c.want == "" && strings.Contains(runs[0], "-timeout") || !strings.Contains(runs[0], c.want) {
+			t.Errorf("%+v: %q", c, runs)
+		}
+	}
+}
+
 // A test that started when its package stopped shows what it printed; the TestMain of a package is no test.
 func TestStoppedTestShowsItsOutput(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\n\nfunc TestA(t *testing.T) {}\n"))
 	p.TeachProgram("go", func([]string, string) sio.Result {
-		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: test timed out after 10m0s\n"}
+		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: boom\n"}
 {"Action":"output","Package":"m/a","Output":"FAIL m/a 600s\n"}
 {"Action":"fail","Package":"m/a"}
 `}
 	})
-	if a := Test(x, []string{"a"}, nil); !strings.HasPrefix(a.Result, "1 selected of 2 ") || !strings.Contains(a.Result, "TestA: fail\n    panic: test timed out after 10m0s\n    FAIL m/a 600s") {
+	if a := Test(x, []string{"a"}, nil); !strings.HasPrefix(a.Result, "1 selected of 2 ") || !strings.Contains(a.Result, "TestA: fail\n    panic: boom\n    FAIL m/a 600s") {
 		t.Errorf("%+v", a)
 	}
 }

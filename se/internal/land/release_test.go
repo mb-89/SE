@@ -305,6 +305,14 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	}
 }
 
+// A suite that go stopped at its time limit has no failed test, and no release goes on with it.
+func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
+	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
+		t.Fatalf("%+v", a)
+	}
+}
+
 // Finding 5 of the round 2 review (C32 use 5): after the suite ran, every refusal logs the failed suite-only tests,
 // also when open findings stop the release first.
 func TestSuiteOnlyFailedWithFindings(t *testing.T) {

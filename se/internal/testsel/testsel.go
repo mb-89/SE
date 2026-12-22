@@ -70,13 +70,14 @@ type ran struct {
 	left, skipped map[string]string
 	built         []string // the folders of the packages that were only compiled, and build
 	asked         []string // what again asked for
+	overTime      []string // each package that go stopped at its time limit, with the tests that had not finished
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
-	r.asked = append(r.asked, o.asked...)
+	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -104,7 +105,10 @@ type Outcome struct {
 	NotRun []string
 	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
 	Stopped []string
-	Found   []api.Finding
+	// OverTime gives each Go package that reached its time limit, with the tests that had not finished. Nobody knows whether
+	// they pass, so the run is red, but none of them failed.
+	OverTime []string
+	Found    []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -264,7 +268,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked = all.built, all.asked
+	o.built, o.asked, o.OverTime = all.built, all.asked, all.overTime
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -287,8 +291,14 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
 		return o, err
 	}
+	for _, cause := range o.OverTime {
+		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
+	}
 	return o, keepResults(x, o.Results)
 }
+
+// OverTimeRemedy is what helps after a package reached its time limit.
+const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
@@ -412,7 +422,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
 	}
 	switch {
-	case o.Failed > 0 || red != nil: // a script and a chain with && stop here
+	case o.Failed > 0 || red != nil || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
@@ -517,7 +527,16 @@ func Line(o Outcome) string {
 	if o.Failed > 0 {
 		s += fmt.Sprintf(", %d failed", o.Failed)
 	}
-	if n := o.Selected - o.Passed - o.Failed; n > 0 {
+	late := 0
+	for _, t := range o.Tests {
+		if t.Result == "stopped" {
+			late++
+		}
+	}
+	if late > 0 {
+		s += fmt.Sprintf(", %d not finished", late)
+	}
+	if n := o.Selected - o.Passed - o.Failed - late; n > 0 {
 		s += fmt.Sprintf(", %d not run", n)
 	}
 	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
