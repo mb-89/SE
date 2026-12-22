@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/items"
 )
 
@@ -104,7 +106,31 @@ type Link struct {
 const (
 	kindCode = "code"
 	kindTest = "test"
+	kindPlan = "plan"
 )
+
+// planFile is the name of a plan of work packages. Its list cross_cutting names the requirements that every package meets, so
+// no single one names them.
+const planFile = "packages.yaml"
+
+// hasNodes says whether the file p can give nodes to the trace.
+func hasNodes(p string) bool { return path.Ext(p) == ".md" || isCode(p) || path.Base(p) == planFile }
+
+// planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
+// list, or one that is no YAML.
+func planOf(p string, b []byte) []Node {
+	var plan struct {
+		Every []string `yaml:"cross_cutting"`
+	}
+	if yaml.Unmarshal(b, &plan) != nil || len(plan.Every) == 0 {
+		return nil
+	}
+	n := Node{ID: p, Kind: kindPlan, Path: p, Line: lineOf(b, "cross_cutting:"), Title: "every package", Hash: hashOf(strings.Join(plan.Every, ","))}
+	for _, id := range plan.Every {
+		n.rests(id, whyServes)
+	}
+	return []Node{n}
+}
 
 // whyServes is the Why of a link that the node itself names.
 const whyServes = "serves"
@@ -157,6 +183,9 @@ func nodesOf(p string, b []byte) []Node {
 			out = append(out, n)
 		}
 		return out
+	}
+	if path.Base(p) == planFile {
+		return planOf(p, b)
 	}
 	if !isCode(p) {
 		return nil
