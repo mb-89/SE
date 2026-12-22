@@ -2,9 +2,10 @@
 // operation runs and holds them against a budget in instructions: the time budget times the conversion factor of
 // the reference machine (factor.json). Only the benchmark measures time (bench.go, SE_OVERHAUL=1).
 //
-// Instructions are counted with Valgrind's Cachegrind (`--cache-sim=no`, the I refs). AtMost runs a copy of the
-// test binary under Cachegrind with only the named subtest, and the client requests of Cachegrind start and stop
-// the count around the operation, so the setup before it is not counted.
+// Instructions are counted with Valgrind's Callgrind (`--cache-sim=no`, the I refs). AtMost runs a copy of the
+// test binary under Callgrind with only the named subtest, and the client requests of Callgrind start the count
+// at the operation and take it after it, so the setup before it is not counted. The setup is still slow there: operations
+// on one big setup share one copy (EachAtMost).
 //
 // Child processes are not traced: a count holds the instructions of the test process alone. A test that runs a
 // program counts the program's starts as work (calls on a fake), or counts the program alone with AtMostCommand.
@@ -19,19 +20,22 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-// envRun names the subtest that a child copy of the test binary counts.
+// envRun names the test, or the subtest, that a child copy of the test binary counts.
 const envRun = "SE_COST_RUN"
 
-// The client requests of Cachegrind (cachegrind.h, Valgrind 3.22): VG_USERREQ_TOOL_BASE('C','G') and the next.
+// The client requests of Callgrind (callgrind.h, Valgrind 3.22), from VG_USERREQ_TOOL_BASE('C','T') on. dumpStats writes
+// the count to a file of its own and starts the next one. There is no stop: it leaves the next count wrong.
 const (
-	startInstrumentation = uint64('C')<<24 | uint64('G')<<16
-	stopInstrumentation  = startInstrumentation + 1
+	dumpStats            = uint64('C')<<24 | uint64('T')<<16
+	startInstrumentation = dumpStats + 4
 )
 
 // Factor is the conversion factor between time and instructions on the reference machine, with the time of the
@@ -65,7 +69,7 @@ func Budget(d time.Duration) uint64 {
 func Why() string {
 	switch {
 	case runtime.GOOS != "linux" || !requests:
-		return "instructions are counted with Cachegrind on linux/amd64 only, not on " + runtime.GOOS + "/" + runtime.GOARCH
+		return "instructions are counted with Callgrind on linux/amd64 only, not on " + runtime.GOOS + "/" + runtime.GOARCH
 	case raceOn():
 		return "no count under the race detector: Valgrind cannot run its shadow memory, and it multiplies the count"
 	}
@@ -76,12 +80,38 @@ func Why() string {
 }
 
 // AtMost fails t when op runs more instructions than budget converts to (Budget). It runs as the subtest label:
-// a copy of the test binary runs the test again under Cachegrind and counts op alone. It skips the subtest, with
+// a copy of the test binary runs the test again under Callgrind and counts op alone. It skips the subtest, with
 // the reason, where no count can run. The count runs in parallel, after the test's body: op must not depend on
 // what the test does after AtMost, and the test must not set environment variables (t.Setenv).
 func AtMost(t *testing.T, label string, budget time.Duration, op func()) {
 	t.Helper()
 	measure(t, label, op, true, func(t *testing.T, n uint64) { check(t, n, budget) })
+}
+
+// Op is a named operation to count.
+type Op struct {
+	Name string
+	Run  func()
+}
+
+// EachAtMost is AtMost for operations on one setup: one copy of the test binary counts them all, in their order, and
+// the subtest of each has its name. It waits for the copy, so a slow test calls t.Parallel.
+func EachAtMost(t *testing.T, budget time.Duration, ops ...Op) {
+	t.Helper()
+	if !child(t, ops...) {
+		var ns []uint64
+		if Why() == "" {
+			ns = count(t, len(ops))
+		}
+		for i, op := range ops {
+			t.Run(op.Name, func(t *testing.T) {
+				if ns == nil {
+					t.Skip(Why())
+				}
+				check(t, ns[i], budget)
+			})
+		}
+	}
 }
 
 // Instructions gives the instructions op runs, counted as AtMost counts them, in the subtest label. It gives 0
@@ -97,17 +127,15 @@ func measure(t *testing.T, label string, op func(), parallel bool, then func(*te
 	t.Helper()
 	var n uint64
 	t.Run(label, func(t *testing.T) {
-		if child(t, op) {
-			return
-		}
-		if parallel && Why() == "" {
+		switch {
+		case child(t, Op{Run: op}):
+			t.Skip("a copy that counts another subtest")
+		case Why() != "":
+			t.Skip(Why())
+		case parallel:
 			t.Parallel()
 		}
-		got, ok := Count(t)
-		if !ok {
-			return
-		}
-		n = got
+		n = count(t, 1)[0]
 		then(t, n)
 	})
 	return n
@@ -129,58 +157,58 @@ func check(t *testing.T, n uint64, budget time.Duration) {
 	}
 }
 
-// child runs op between the client requests when this process is the copy that counts t, and ends the process. It
-// skips t in a copy that counts another subtest. It gives false in the parent.
-func child(t *testing.T, op func()) bool {
+// child says whether this process is a copy that counts. In the copy that counts t, it counts each op
+// by the client requests, and ends the process.
+func child(t *testing.T, ops ...Op) bool {
 	want := os.Getenv(envRun)
-	switch {
-	case want == "":
-		return false
-	case want != t.Name():
-		t.Skip("a copy that counts another subtest")
+	if want != t.Name() {
+		return want != ""
 	}
-	runtime.GC() // a clean heap: the garbage of the setup is not collected in the count
-	args := [6]uint64{startInstrumentation}
-	request(&args)
-	op()
-	args[0] = stopInstrumentation
-	request(&args)
-	os.Exit(0) // the count is in the out file; the rest of the test is not counted and need not run
+	debug.SetGCPercent(100) // the copy's setup collects less (count)
+	runtime.GC()            // a clean heap: the garbage of the setup is not collected in the count
+	request(&[6]uint64{startInstrumentation})
+	for _, op := range ops {
+		op.Run()
+		request(&[6]uint64{dumpStats})
+	}
+	os.Exit(0) // the counts are in the out files; the rest of the test is not counted and need not run
 	return true
 }
 
-// Count runs the test binary again under Cachegrind with only the subtest t and gives the instructions its op ran.
-// It skips t, with the reason, where no count can run.
-func Count(t *testing.T) (uint64, bool) {
+// count runs the test binary again under Callgrind with only the test or subtest t, and gives the instructions of each
+// of its n operations.
+func count(t *testing.T, n int) []uint64 {
 	t.Helper()
-	if why := Why(); why != "" {
-		t.Skip(why)
-		return 0, false
-	}
 	dir := t.TempDir()
-	out := filepath.Join(dir, "cachegrind.out")
-	args := []string{"--tool=cachegrind", "--cache-sim=no", "--instr-at-start=no", "--cachegrind-out-file=" + out,
-		os.Args[0], "-test.run=" + pattern(t.Name()), "-test.count=1"}
+	out := filepath.Join(dir, "callgrind.out")
+	args := append(callgrind(out), "--instr-atstart=no", os.Args[0], "-test.run="+pattern(t.Name()), "-test.count=1")
 	if testing.Short() {
 		args = append(args, "-test.short")
 	}
 	cmd := exec.Command("valgrind", args...)
-	cmd.Env = append(os.Environ(), envRun+"="+t.Name(), "TMPDIR="+dir, "GODEBUG=asyncpreemptoff=1", "GOMAXPROCS=1")
+	cmd.Env = append(os.Environ(), envRun+"="+t.Name(), "TMPDIR="+dir, "GODEBUG=asyncpreemptoff=1", "GOMAXPROCS=1", "GOGC=400")
 	b, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("the count under Cachegrind failed: %v\n%s", err, tail(b))
+		t.Fatalf("the count under Callgrind failed: %v\n%s", err, tail(b))
 	}
-	n, err := summary(out)
-	if err != nil {
-		t.Fatalf("%v\n%s", err, tail(b))
+	ns := make([]uint64, n)
+	for i := range ns { // each dump is a file: callgrind.out.1 and on
+		if ns[i], err = summary(out + "." + strconv.Itoa(i+1)); err != nil {
+			t.Fatalf("%v\n%s", err, tail(b))
+		}
+		if ns[i] == 0 {
+			t.Fatalf("Callgrind counted no instruction: the copy did not reach the operation\n%s", tail(b))
+		}
 	}
-	if n == 0 {
-		t.Fatalf("Cachegrind counted no instruction: the copy did not reach the operation\n%s", tail(b))
-	}
-	return n, true
+	return ns
 }
 
-// AtMostCommand fails t when the program of cmd, run once under Cachegrind, runs more instructions than budget
+// callgrind gives the arguments of valgrind for a count that goes to the file out.
+func callgrind(out string) []string {
+	return []string{"--tool=callgrind", "--cache-sim=no", "--callgrind-out-file=" + out}
+}
+
+// AtMostCommand fails t when the program of cmd, run once under Callgrind, runs more instructions than budget
 // converts to. The count holds the program's own process from its start, without its children. It gives the
 // program's exit code, standard output and standard error for the test's own checks.
 func AtMostCommand(t *testing.T, label string, budget time.Duration, cmd *exec.Cmd) (code int, stdout, stderr string) {
@@ -192,9 +220,8 @@ func AtMostCommand(t *testing.T, label string, budget time.Duration, cmd *exec.C
 		if os.Getenv(envRun) != "" {
 			t.Skip("a copy that counts another subtest")
 		}
-		out := filepath.Join(t.TempDir(), "cachegrind.out")
-		c := exec.Command("valgrind", append([]string{"--tool=cachegrind", "--cache-sim=no",
-			"--cachegrind-out-file=" + out, "--log-file=" + out + ".log", cmd.Path}, cmd.Args[1:]...)...)
+		out := filepath.Join(t.TempDir(), "callgrind.out")
+		c := exec.Command("valgrind", slices.Concat(callgrind(out), []string{"--log-file=" + out + ".log", cmd.Path}, cmd.Args[1:])...)
 		c.Dir, c.Env, c.Stdin = cmd.Dir, cmd.Env, cmd.Stdin
 		var o, e strings.Builder
 		c.Stdout, c.Stderr = &o, &e
@@ -223,11 +250,11 @@ func pattern(n string) string {
 	return strings.Join(parts, "/")
 }
 
-// summary reads the total of a Cachegrind out file: the line "summary: <I refs>".
+// summary reads the total of a Callgrind out file: the line "summary: <I refs>".
 func summary(path string) (uint64, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return 0, fmt.Errorf("no Cachegrind out file: %w", err)
+		return 0, fmt.Errorf("no Callgrind out file: %w", err)
 	}
 	for _, l := range strings.Split(string(b), "\n") {
 		if rest, ok := strings.CutPrefix(l, "summary:"); ok {
@@ -238,7 +265,7 @@ func summary(path string) (uint64, error) {
 			return strconv.ParseUint(f[0], 10, 64)
 		}
 	}
-	return 0, fmt.Errorf("the Cachegrind out file %s holds no summary", path)
+	return 0, fmt.Errorf("the Callgrind out file %s holds no summary", path)
 }
 
 // group writes n with thousands separators.

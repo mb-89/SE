@@ -491,13 +491,14 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 	}
 	const n = 50000
 	budget := (time.Second - Window) / 2
+	t.Parallel()
 	w := newWorld(t)
 	x := fromEntries(fiftyThousand(n))
 	r := watchOn(t, w, x)
 	edit := item("R4242", "Requirement", "The needle word is quokka.")
 	r.edit("docs/R4242.md", edit)
 	r.waitArmed()
-	// Under Cachegrind the burst runs many times slower than nextBurst's 5 s safety: the count waits for it alone,
+	// Under Callgrind the burst runs many times slower than nextBurst's 5 s safety: the count waits for it alone,
 	// and the test binary's own time-out stops a hang.
 	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); <-r.bursts })
 	r.clock.Advance(Window)

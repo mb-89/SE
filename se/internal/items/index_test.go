@@ -563,6 +563,7 @@ func TestTwoThousandItems(t *testing.T) {
 	// Budgets (ch5/i2/fit/budgets.md, Q2.next): Items has 13 s for a cold index of 2,000 items (Q18), and 0.2 s
 	// when warm. The test holds half the cold budget and the whole warm budget.
 	const cold, warm = 13 * time.Second / 2, 200 * time.Millisecond
+	t.Parallel()
 	w := twoThousand(t, n)
 	cost.AtMost(t, "cold index", cold, func() { w.start() })
 	x, s := w.start()
@@ -597,14 +598,21 @@ func TestQueriesAtFiftyThousand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("50,000 items: not in -short")
 	}
-	const budget = 100 * time.Millisecond
-	x := needleIndex()
-	for _, q := range indexQueries(x) {
+	t.Parallel()
+	costQueries(t, 100*time.Millisecond, indexQueries(needleIndex()))
+}
+
+// costQueries checks the answer of each query, and then its cost.
+func costQueries(t *testing.T, budget time.Duration, qs []query) {
+	t.Helper()
+	var ops []cost.Op
+	for _, q := range qs {
 		if !q.ok() {
 			t.Errorf("%s: wrong answer", q.name)
 		}
-		cost.AtMost(t, q.name, budget, func() { q.ok() })
+		ops = append(ops, cost.Op{Name: q.name, Run: func() { q.ok() }})
 	}
+	cost.EachAtMost(t, budget, ops...)
 }
 
 // needleIndex gives the index of 50,000 items where R31337 holds the word quokka.

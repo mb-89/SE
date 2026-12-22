@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"se/internal/testkit/cost"
 )
 
 // sample is a small project with links of every form IT1.1 resolves.
@@ -122,14 +120,8 @@ func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 	}
 	const n, hub = 50000, 5000
 	const budget = 100 * time.Millisecond
-	es := linkEntries(n, hub)
-	x := fromEntries(es)
-	for _, q := range linkQueries(x, hub) {
-		if !q.ok() {
-			t.Errorf("%s: wrong answer", q.name)
-		}
-		cost.AtMost(t, q.name, budget/2, func() { q.ok() })
-	}
+	t.Parallel()
+	costQueries(t, budget/2, linkQueries(fromEntries(linkEntries(n, hub)), hub))
 }
 
 // linkEntries gives n entries with three links each; every n/hub-th entry also links to HUB, entry 0.
