@@ -239,8 +239,8 @@ func below(t *testing.T, dir string) map[string]string {
 			return nil
 		}
 		b, err := os.ReadFile(p)
-		if rel == ".se/status.json" { // the hub writes its time there every few seconds, until the remove stops it
-			b = regexp.MustCompile(`"beat":\d+`).ReplaceAll(b, []byte(`"beat":0`))
+		if rel == ".se/status.json" { // the hub writes the counts of now there, until the remove stops it
+			b = nil
 		}
 		out[rel] = string(b)
 		return err

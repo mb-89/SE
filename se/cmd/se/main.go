@@ -179,11 +179,11 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), band(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range app.Answerers() {
 		parts = append(parts, answers(env, a))
 	}
-	parts = append(parts, localDoor(env, socket))
+	parts = append(parts, localDoor(env, socket), band(env, socket.Port)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}

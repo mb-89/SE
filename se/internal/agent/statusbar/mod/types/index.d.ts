@@ -5,7 +5,7 @@ export type Status = {
   counts?: Record<string, number | string>
   step?: string // the state text of line 2
   part?: boolean // the findings are not of the whole tree with every rule: + after the counts
-  beat?: number // the daemon's time of the write, Unix ms (AB5.4)
+  door?: number // the port of SE's local door, which says whether the hub runs (AB5.4)
 }
 
 declare module 'claude-code' {
