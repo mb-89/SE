@@ -871,11 +871,11 @@
         - cause: only se config changes the settings (C04)
           do: refuse
           match: se.yaml
-          remedy: ask the person to run se config set <key> <value> in a terminal
+          remedy: ask the person to run se config set <key> <value> --project --reason "<why>" in a terminal
         - cause: only se config changes the settings (C04)
           do: refuse
           match: .se/sessions/
-          remedy: ask the person to run se config set <key> <value> in a terminal
+          remedy: ask the person to run se config set <key> <value> --project --reason "<why>" in a terminal
       module: files
     commands: []
     door:
@@ -887,7 +887,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: cc2dbc743e4d
+  hash: 7b3df937f8a8
   path: se/internal/io/files/module.yaml
   template: manifest/1
   type: item
@@ -918,11 +918,11 @@
         - cause: only the person changes settings
           do: refuse
           match: se config set
-          remedy: ask the person to run se config set {args} in a terminal
+          remedy: ask the person to run se config set {args} in a terminal; it needs --project --reason "<why>"
         - cause: only the person changes settings
           do: refuse
           match: se config reset
-          remedy: ask the person to run se config reset {args} in a terminal
+          remedy: a chat's setting ends with its chat; ask the person to run se config set <key> <value> --project --reason "<why>" in a terminal
       module: harness
     commands: []
     door:
@@ -932,7 +932,7 @@
     help: []
     parameters: []
     sentinel: []
-  hash: 85f1aa6c711b
+  hash: 621c93407615
   path: se/internal/io/harness/module.yaml
   template: manifest/1
   type: item

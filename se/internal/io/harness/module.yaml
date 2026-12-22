@@ -11,5 +11,5 @@ blocklist:
   module: "harness"
   entry:
     - {match: "se hook", do: "refuse", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: "run the se command itself (se --list)"}
-    - {match: "se config set", do: "refuse", cause: "only the person changes settings", remedy: "ask the person to run se config set {args} in a terminal"}
-    - {match: "se config reset", do: "refuse", cause: "only the person changes settings", remedy: "ask the person to run se config reset {args} in a terminal"}
+    - {match: "se config set", do: "refuse", cause: "only the person changes settings", remedy: "ask the person to run se config set {args} in a terminal; it needs --project --reason \"<why>\""}
+    - {match: "se config reset", do: "refuse", cause: "only the person changes settings", remedy: "a chat's setting ends with its chat; ask the person to run se config set <key> <value> --project --reason \"<why>\" in a terminal"}

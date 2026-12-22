@@ -76,7 +76,7 @@ func TestDoorLogsModuleAndEntry(t *testing.T) {
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
 	a := call(x, "env -u SE_CHAT se config set rule.tst-002.level warning")
-	if a.Kind != cli.Refusal || a.Note.Remedy != "ask the person to run se config set rule.tst-002.level warning in a terminal" {
+	if a.Kind != cli.Refusal || a.Note.Remedy != "ask the person to run se config set rule.tst-002.level warning in a terminal; it needs --project --reason \"<why>\"" {
 		t.Errorf("%+v", a)
 	}
 }

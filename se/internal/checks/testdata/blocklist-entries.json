@@ -4,14 +4,14 @@
     "Match": "se.yaml",
     "Do": "refuse",
     "Cause": "only se config changes the settings (C04)",
-    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e in a terminal"
+    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e --project --reason \"\u003cwhy\u003e\" in a terminal"
   },
   {
     "Module": "files",
     "Match": ".se/sessions/",
     "Do": "refuse",
     "Cause": "only se config changes the settings (C04)",
-    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e in a terminal"
+    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e --project --reason \"\u003cwhy\u003e\" in a terminal"
   },
   {
     "Module": "git",
@@ -172,13 +172,13 @@
     "Match": "se config set",
     "Do": "refuse",
     "Cause": "only the person changes settings",
-    "Remedy": "ask the person to run se config set {args} in a terminal"
+    "Remedy": "ask the person to run se config set {args} in a terminal; it needs --project --reason \"\u003cwhy\u003e\""
   },
   {
     "Module": "harness",
     "Match": "se config reset",
     "Do": "refuse",
     "Cause": "only the person changes settings",
-    "Remedy": "ask the person to run se config reset {args} in a terminal"
+    "Remedy": "a chat's setting ends with its chat; ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e --project --reason \"\u003cwhy\u003e\" in a terminal"
   }
 ]

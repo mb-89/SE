@@ -43,9 +43,13 @@ func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 func Changes(verb string) bool { return verb == "set" || verb == "reset" }
 
 // PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04 error 2): the remedy is the command
-// for the person to run. args start with the verb.
+// for the person to run. A terminal has no chat, so it sets the project's value. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings", "ask the person to run se config " + cli.Join(args) + " in a terminal"
+	cause = "only the person changes settings"
+	if args[0] == "reset" {
+		return cause, "a chat's setting ends with its chat; ask the person to run se config set <key> <value> --project --reason \"<why>\" in a terminal"
+	}
+	return cause, "ask the person to run se config " + cli.Join(args) + " in a terminal; it needs --project --reason \"<why>\""
 }
 
 // config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).

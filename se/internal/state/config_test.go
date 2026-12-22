@@ -294,7 +294,7 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if a := Config(x, schema, []string{"reset", "rule.tst-002.level"}); a.Kind != cli.Refusal ||
-		a.Note.Remedy != "ask the person to run se config reset rule.tst-002.level in a terminal" {
+		!strings.Contains(a.Note.Remedy, "ask the person to run se config set <key> <value> --project") {
 		t.Fatalf("the agent's reset: %+v", a)
 	}
 }
