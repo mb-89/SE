@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 426
+most: 456
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -130,6 +130,21 @@ waiting:
   - {card: "PG2.1 #2558", parts: [internal/pages/view]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
+  # SE asks GitHub nothing today; the first program that writes issues opens the box, and not the door.
+  - card: "VC3.5 #2888"
+    parts:
+      - internal/io/forge.Box.AddLabels
+      - internal/io/forge.Box.Blockers
+      - internal/io/forge.Box.Comment
+      - internal/io/forge.Box.Create
+      - internal/io/forge.Box.Flush
+      - internal/io/forge.Box.Issue
+      - internal/io/forge.Box.Labels
+      - internal/io/forge.Box.Link
+      - internal/io/forge.Box.NewLabel
+      - internal/io/forge.Box.RemoveLabels
+      - internal/io/forge.Box.Unlink
+      - internal/io/forge.Box.Update
   - card: "VC3.2, the forge door for pull requests and releases"
     parts:
       - internal/io/forge.Real.Attach

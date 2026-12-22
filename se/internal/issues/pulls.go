@@ -105,3 +105,7 @@ var ErrNoTag = errors.New("the remote has no such tag")
 
 // ErrNotFound is the error of a read of a pull request, a release or an issue that the repository does not have.
 var ErrNotFound = errors.New("not found on the host")
+
+// ErrChanged is the error of a held change of a body that somebody else changed before it was sent: the change is not
+// written over theirs.
+var ErrChanged = errors.New("the body was changed on the host meanwhile; read the issue again and write the change anew")
