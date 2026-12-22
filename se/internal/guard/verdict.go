@@ -137,8 +137,8 @@ func (e *Element) Serve() (stop func(), err error) {
 	return e.port.Answer(Name, e.Check)
 }
 
-// Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The shell rules come first, then
-// each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
+// Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
+// (F64), then the shell rules, then each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
 // action through and tells why. A rule that is off lets the action through. Each is logged.
 func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
@@ -147,18 +147,19 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			Expectation: "an action message", Remedy: "send an action on guard/check"}
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.
-	if a.Act != "" && a.Proof == "" {
-		return nil, &msg.Refusal{Cause: "a reserved act without the proof of a person",
-			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
-			Remedy:      "press the button on the page, or answer the shell prompt"}
-	}
 	var at Place
 	if e.place != nil {
 		p, done := e.place(a)
 		defer done()
 		at = p
 	}
-	found := e.verdicts(a, at)
+	runs := simple(a)
+	if v, err := e.reserved(a, runs, at); err != nil {
+		return nil, err
+	} else if v != nil {
+		return []msg.Message{v}, nil
+	}
+	found := e.verdicts(a, runs, at)
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
@@ -229,9 +230,19 @@ func (e *Element) refusal(x line.Entry) *msg.Verdict {
 		Remedy: cmp.Or(x.Remedy, r.Remedy), Reason: r.Help, Guard: x.Rule, Override: override(x.Rule)}
 }
 
-// verdicts gives the refusals of the rules the action meets, in order: every shell rule that refuses the line (SH1.3),
+// simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
+// line that cannot be read has none: the rule shell.unparsed refuses it.
+func simple(a *msg.Action) []shell.Run {
+	if !shell.Shell(a.Tool) {
+		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+	}
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh")
+	return runs
+}
+
+// verdicts gives the refusals of the rules the action meets with its simple commands runs, in order: every shell rule that refuses the line (SH1.3),
 // then each pattern that a simple command matches, then what the line reader finds: one per rule.
-func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
+func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
 	seen := map[string]bool{}
 	add := func(x line.Entry) {
@@ -240,14 +251,12 @@ func (e *Element) verdicts(a *msg.Action, at Place) []*msg.Verdict {
 			out = append(out, e.refusal(x))
 		}
 	}
-	runs := []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
 			v.Override = override(v.Guard)
 			out = append(out, v)
 		}
-		runs, _ = shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh") // the rule shell.unparsed refuses a line it cannot read
 	}
 	for _, r := range runs {
 		for _, c := range e.commands {

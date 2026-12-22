@@ -224,7 +224,8 @@ _pushOK: {allow: true, cause: "", expectation: "", remedy: "", reason: "no open 
 	actions: ["press \"Work on it\""]
 	examples: "work on F12": {
 		given: "trace/current": #Fixture & {fixture: "trace/f12-backlogged.yaml"}
-		ask: {args: item: "F12", actor: "person", proof: "page button"}
+		ask:  {args: item: "F12", actor: "person", proof: "page button"}
+		acts: true
 	}
 }
 

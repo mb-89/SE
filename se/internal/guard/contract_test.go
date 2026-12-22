@@ -105,7 +105,7 @@ func TestContractRefusesAnUnknownActor(t *testing.T) {
 func TestContractRefusesAMissingProof(t *testing.T) {
 	h := served(t, "")
 	a := action("person", "page", "se", "work", "bless")
-	a.Act = "bless"
+	a.Act = "work/bless"
 	_, err := h.Ask(Name, a)
 	r := kit.Refused(t, err)
 	want := msg.Refusal{Cause: "a reserved act without the proof of a person",
