@@ -117,25 +117,21 @@ func (g goPkg) runs(suite string) bool {
 	return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == suite })
 }
 
-// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
-// run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
-// the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
-// (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+// goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
+// binary of each package with tests, by the package's import path, and the folder of each in the repository.
+func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
-		return ran{}, err
+		return nil, nil, nil, err
 	}
 	if r.Exit != 0 {
-		return ran{}, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
+		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
 	}
 	pkgs, err := decodeAll[goPackage](r.Stdout)
 	if err != nil {
-		return ran{}, fmt.Errorf("go list: %w", err)
+		return nil, nil, nil, fmt.Errorf("go list: %w", err)
 	}
-	plain := map[string]goPackage{} // the module's packages as built for use, by import path
-	mains := map[string]goPackage{} // the test binary of each package with tests, by the package's import path
-	dirs := map[string]string{}     // import path -> folder in the repository
+	plain, mains, dirs = map[string]goPackage{}, map[string]goPackage{}, map[string]string{}
 	for _, p := range pkgs {
 		under, isMain := strings.CutSuffix(p.ImportPath, ".test")
 		switch {
@@ -147,6 +143,30 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				plain[p.ImportPath], dirs[p.ImportPath] = p, dir
 			}
 		}
+	}
+	return plain, mains, dirs, nil
+}
+
+// goDeps gives the packages of the module that the test binary of the package ip builds from: itself first.
+func goDeps(plain, mains map[string]goPackage, ip string) []string {
+	deps := []string{ip}
+	for _, d := range mains[ip].Deps {
+		d, _, _ = strings.Cut(d, " ")
+		if _, ok := plain[d]; ok && !slices.Contains(deps, d) {
+			deps = append(deps, d)
+		}
+	}
+	return deps
+}
+
+// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
+// run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
+// the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
+// (CK3.2, keptContracts).
+func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+	plain, mains, dirs, err := goPackages(x, m)
+	if err != nil {
+		return ran{}, err
 	}
 	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
 		b := path.Base(c)
@@ -170,13 +190,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		if len(tests) == 0 {
 			continue
 		}
-		deps := []string{ip}
-		for _, d := range mains[ip].Deps {
-			d, _, _ = strings.Cut(d, " ")
-			if _, ok := plain[d]; ok && !slices.Contains(deps, d) {
-				deps = append(deps, d)
-			}
-		}
+		deps := goDeps(plain, mains, ip)
 		built[ip], known[ip] = buildFiles(plain, dirs, deps, data[ip]), tests
 		touched := every || slices.ContainsFunc(s.changed, func(c string) bool { return slices.Contains(built[ip], c) })
 		byID := map[string]goTest{}

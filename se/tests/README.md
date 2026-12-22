@@ -34,6 +34,19 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 Neither of the last two runs during work or at gates. Without its variable a case of those tiers is skipped and
 counted, never passed.
 
+## Faults that no test sees
+
+`se test --mutate` breaks each function that differs from HEAD, one break at a time, and runs only the tests that reach
+the break. `se test --mutate <file, folder or file::Func>...` breaks the named ones. There are three
+kinds: a function gives nothing, a condition is always or never true, or a call is left out. The answer names each break that no test sees,
+with its file and line: first those that tests reach and still pass, then the places that no test gets to.
+
+- One build holds every break of a package behind a switch. The files come from `.se/`, so the working tree stays as it
+  is.
+- One call tries breaks for 5 minutes. The tries are kept by the content they build from, so the same command goes on.
+- A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
+  not, leave it. There is no score to reach.
+
 ## Runs
 
 | Command | Runs |
