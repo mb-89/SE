@@ -235,6 +235,24 @@ func TestARepositoryWithNoRemote(t *testing.T) {
 	wantOpen(t, x, "committed on main", "R1<UC1 R2<UC1")
 }
 
+// A se.yaml with sections of other tools makes no SE project: what changed before the key project: came counts for nothing.
+func TestARepositoryWhoseFileCameBeforeSE(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq})
+	looked(t, x)
+	commit := func(p, text string) {
+		_ = x.Files.(*files.Fake).Seed(p, []byte(text))
+		if _, err := x.VCS.Commit(p, nil, []string{"."}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit("se.yaml", "runme:\n  run: x\n")
+	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	commit("se.yaml", "runme:\n  run: x\nproject:\n  name: demo\n")
+	wantOpen(t, x, "changed before SE came", "")
+	commit("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 25 euros", 1))
+	wantOpen(t, x, "changed since", "R1<UC1 R2<UC1")
+}
+
 // What changed before SE first looked opens nothing. The line stands in the history once a push recorded it. Nobody moves
 // it without a word: a later record, and a change of the file of this machine, do nothing.
 func TestWhereTheLooksBegin(t *testing.T) {

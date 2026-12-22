@@ -5,7 +5,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -302,12 +301,12 @@ func TestRealMovedRoot(t *testing.T) {
 	if d.Here() {
 		t.Error("the folder at the path counts as the one that moved")
 	}
-	if runtime.GOOS == "windows" { // it lets nobody move a folder with a watched one in it
-		return
-	}
 	e := openAt(t, d.root, "docs").(realDisk)
-	if err := os.Rename(above, above+"2"); err != nil {
-		t.Fatal(err)
+	if err := os.Rename(above, above+"2"); err != nil { // Windows lets nobody move a folder with a watched one in it
+		if _, there := os.Stat(d.root); there != nil {
+			t.Fatal(err)
+		}
+		return
 	}
 	e.write(t, "docs/a.md")
 	if err := e.Mark(1); err == nil {
