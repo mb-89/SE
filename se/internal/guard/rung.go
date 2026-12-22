@@ -52,6 +52,7 @@ func Acts() []Act {
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
 		{"gate/verdict", cockpit + `press "Bless" on the gate`},
+		{"retro/decide", `on the page of the retro, press "Send"`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}

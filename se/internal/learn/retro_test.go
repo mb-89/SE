@@ -453,91 +453,56 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 	}
 }
 
-// proposal gives the proposal n of retro 1 as the store has it.
-func proposal(t *testing.T, f sio.Files, n int) retro.Proposal {
-	t.Helper()
-	ps, err := readProposals(f, ".se/retros/retro-1/classes.json")
-	if err != nil || len(ps) < n {
-		t.Fatalf("the proposals: %+v %v", ps, err)
-	}
-	return ps[n-1]
-}
-
 // serves: F22.e
-// The numbers of the report are those that the store keeps, and the next retro names what was accepted and has no issue.
-func TestRetroNamesAnAcceptedProposalWithoutAnIssue(t *testing.T) {
-	x, tree, _, _, c := retroWorld(t)
+// A person's answers stand in the document of the newest retro and in its report. The next retro names what is blessed and
+// not built, until a commit names it in its trailer.
+func TestAnsweredDocumentIsTheRecord(t *testing.T) {
+	x, tree, g, h, c := retroWorld(t)
+	me := Who{Actor: "person", Proof: "page button", Name: "Kim"}
+	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
+		t.Errorf("no retro: %v", err)
+	}
+	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
+		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}
 	r := mustRetro(t, x, Ask{})
-	name := proposal(t, tree, 1).Name
-	b, _ := tree.Read(r.Dir + "/what-we-change.md")
-	if !strings.Contains(string(b), "\n## 1. "+name+"\n") {
-		t.Fatalf("the report has no number for %s:\n%s", name, b)
+	n, ds, err := Decisions(x.Files)
+	if err != nil || n != 1 || len(ds) < 2 {
+		t.Fatalf("%d %+v %v", n, ds, err)
 	}
+	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in " + "/root/a"}}
+	x.Home = "/root"
+	for _, who := range []Who{{Actor: "agent", Proof: "page button"}, {Actor: "person"}, {}} {
+		if _, err := Decide(x, who, []Reply{bless}); err == nil || !strings.Contains(err.Error(), "reserved act") {
+			t.Errorf("%+v: %v", who, err)
+		}
+	}
+	before, _ := g.Changed("HEAD")
+	out, err := Decide(x, me, []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
+	if err != nil || len(out) != 2 || out[0].Text != "Blessed." || out[0].Refusal != nil || out[1].Refusal == nil {
+		t.Fatalf("one good and one bad answer: %+v %v", out, err)
+	}
+	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.By != "Kim" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "Yes, in ~/a" {
+		t.Errorf("the document: %+v", ds[0].Answer)
+	}
+	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “Yes, in ~/a”") {
+		t.Errorf("the chapter:\n%s", b)
+	}
+	if after, _ := g.Changed("HEAD"); !slices.Equal(before, after) {
+		t.Errorf("Git sees changes: %v, before %v", after, before)
+	}
+	delete(h.Chats, "c1")
 	c.Advance(time.Hour)
-	if r := mustRetro(t, x, Ask{}); strings.Contains(r.Text, "accepted") {
-		t.Errorf("nothing is accepted: %s", r.Text)
-	}
-	x, tree, _, _, c = retroWorld(t)
-	mustRetro(t, x, Ask{})
-	if _, err := AcceptProposal(x, 0, "1", 0); err != nil {
-		t.Fatal(err)
-	}
-	c.Advance(time.Hour)
-	want := "Proposal 1 of retro 1 (" + name + ") is accepted and has no issue: write it, then se retro --accept 1 --of 1 --issue <number>"
+	want := "blessed: retro-1/" + ds[0].ID + ", " + ds[0].Title
 	if r := mustRetro(t, x, Ask{}); !strings.Contains(r.Text, want) {
 		t.Errorf("%q; want %q", r.Text, want)
 	}
-	if _, err := AcceptProposal(x, 1, "1", 2950); err != nil {
+	if out, err := Decide(x, me, []Reply{bless}); err != nil || out[0].Refusal == nil {
+		t.Errorf("an answer from the page of the older retro: %+v %v", out, err)
+	}
+	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/" + ds[0].ID}}); err != nil {
 		t.Fatal(err)
 	}
-	if p := proposal(t, tree, 1); p.Issue != 2950 {
-		t.Errorf("%+v", p)
-	}
-	c.Advance(time.Hour)
-	if r := mustRetro(t, x, Ask{}); strings.Contains(r.Text, "no issue") {
-		t.Errorf("it has an issue: %s", r.Text)
-	}
-}
-
-// serves: F22.e
-// With a newer retro there, only the issue of a proposal accepted before is recorded; each refusal writes nothing.
-func TestAnOlderRetroStillTakesTheIssue(t *testing.T) {
-	x, tree, _, h, c := retroWorld(t)
-	if _, err := AcceptProposal(x, 0, "1", 0); err == nil || !strings.Contains(err.Error(), "there is no retro on this machine") {
-		t.Errorf("no retro: %v", err)
-	}
-	_ = tree.Seed(".se/retros/.gitignore", []byte("*\n"))
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
-	mustRetro(t, x, Ask{})
-	if _, err := AcceptProposal(x, 0, "1", 0); err != nil {
-		t.Fatal(err)
-	}
-	c.Advance(time.Hour)
-	mustRetro(t, x, Ask{})
-	if text, err := AcceptProposal(x, 1, "1", 77); err != nil || !strings.Contains(text, "Its issue is #77.") {
-		t.Errorf("the issue of what was accepted: %q %v", text, err)
-	}
-	if text, err := AcceptProposal(x, 1, "1", 0); err != nil || !strings.Contains(text, "Its issue is #77.") {
-		t.Errorf("accepted again: %q %v", text, err)
-	}
-	ps, _ := readProposals(tree, ".se/retros/retro-1/classes.json")
-	_ = writeProposals(x.Files, ".se/retros/retro-1/classes.json", append(ps, retro.Proposal{Number: "9", Name: "Late"}))
-	before, _ := tree.Read(".se/retros/retro-1/classes.json")
-	for _, bad := range []struct {
-		of     int
-		number string
-		issue  int
-		cause  string
-	}{{1, "9", 0, "retro 1 is not the newest: that is 2"}, {1, "9", 5, "nobody accepted"}, {8, "1", 0, "no retro 8"}, {0, "G1", 0, "github/classes.json cannot be read"}} {
-		if _, err := AcceptProposal(x, bad.of, bad.number, bad.issue); err == nil || !strings.Contains(err.Error(), bad.cause) {
-			t.Errorf("%+v: %v", bad, err)
-		}
-	}
-	if after, _ := tree.Read(".se/retros/retro-1/classes.json"); string(after) != string(before) {
-		t.Errorf("a refusal wrote:\n%s", after)
-	}
-	_ = writeProposals(x.Files, ".se/retros/retro-2/github/classes.json", []retro.Proposal{{Number: "G1", Name: "Late builds"}})
-	if text, err := AcceptProposal(x, 0, "g1", 0); err != nil || !strings.Contains(text, "proposal G1 of retro 2, Late builds") {
-		t.Errorf("a proposal of the report of GitHub: %q %v", text, err)
+	if bs := Blessed(x); len(bs) != 0 {
+		t.Errorf("it is built: %v", bs)
 	}
 }

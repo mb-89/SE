@@ -176,6 +176,7 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
+  - {card: "PG12 #2572", names: [retro/decide]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "none: the owner decides what happens to the door to GitHub", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}

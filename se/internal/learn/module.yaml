@@ -28,15 +28,6 @@ commands:
       - name: overhaul
         type: bool
         help: run an overhaul now, due or not
-      - name: accept
-        type: text
-        help: the number of a proposal of the report that the person accepts, such as 2; it gives what its issue must say, and runs no retro
-      - name: issue
-        type: int
-        help: with accept, the number of the issue that the proposal got
-      - name: of
-        type: int
-        help: with accept, the retro of the proposal; without it, the newest
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list
@@ -49,7 +40,7 @@ help:
     see: [note, retro]
   - topic: retro
     kind: term
-    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
     see: [retro]
 
 # The errors of the module (ER1.0): each ID starts with a word of the module.
@@ -113,7 +104,7 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
+  decide: {port: answer request answer, name: retro/decide}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}

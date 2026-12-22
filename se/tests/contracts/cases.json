@@ -2160,9 +2160,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.agent.retro/accept.1",
+  "id": "CT.agent.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
+  "text": "agent retro/decide: Takes the answer of example \"bless decision 2\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -2171,7 +2171,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.agent.retro/accept.1"
+    "case": "CT.agent.retro/decide.1"
    },
    "call": "pending"
   },
@@ -7968,9 +7968,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.1",
+  "id": "CT.learn.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Answers example \"accept proposal 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "learn retro/decide: Answers example \"bless decision 2\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -7979,7 +7979,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.1"
+    "case": "CT.learn.retro/decide.1"
    },
    "call": "pending"
   },
@@ -7992,9 +7992,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.learn.retro/accept.2",
+  "id": "CT.learn.retro/decide.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "learn retro/accept: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "learn retro/decide: Refuses an agent (F64): example \"bless decision 2\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on decision 2, press \"Bless\", then \"Send\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -8003,7 +8003,31 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.learn.retro/accept.2"
+    "case": "CT.learn.retro/decide.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.learn.retro/decide.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "learn retro/decide: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.learn.retro/decide.3"
    },
    "call": "pending"
   },
@@ -10080,9 +10104,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.pages.retro/accept.1",
+  "id": "CT.pages.retro/decide.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages retro/accept: Takes the answer of example \"accept proposal 2\": the fake responder gives it; the caller does not fail",
+  "text": "pages retro/decide: Sends proof for an act: an ask that meets act carries proof (page button)",
   "serves": [
    "Q11.b"
   ],
@@ -10091,7 +10115,31 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.pages.retro/accept.1"
+    "case": "CT.pages.retro/decide.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.retro/decide.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages retro/decide: Takes the answer of example \"bless decision 2\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.retro/decide.2"
    },
    "call": "pending"
   },

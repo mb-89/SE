@@ -36,10 +36,6 @@
         path: .se/status.json
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -63,6 +59,10 @@
       cockpit:
         name:
           - pages/open
+        port: call request answer
+      decide:
+        name:
+          - retro/decide
         port: call request answer
       doc-create:
         name:
@@ -188,7 +188,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ad724b65f8aa
+  hash: 63e685525e86
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1360,15 +1360,6 @@
           - help: run an overhaul now, due or not
             name: overhaul
             type: bool
-          - help: the number of a proposal of the report that the person accepts, such as 2; it gives what its issue must say, and runs no retro
-            name: accept
-            type: text
-          - help: with accept, the number of the issue that the proposal got
-            name: issue
-            type: int
-          - help: with accept, the retro of the proposal; without it, the newest
-            name: of
-            type: int
         name: retro
         needs_agent: true
         places:
@@ -1397,7 +1388,7 @@
       - kind: term
         see:
           - retro
-        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
         topic: retro
     owns:
       - format: bench/1
@@ -1422,10 +1413,6 @@
         schema: string | *"~/.se/private.local"
     part: true
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: answer request answer
       add:
         name:
           - notes/add
@@ -1437,6 +1424,10 @@
       collect:
         name:
           - notes/collect
+        port: answer request answer
+      decide:
+        name:
+          - retro/decide
         port: answer request answer
       issues:
         name:
@@ -1492,7 +1483,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 86c04bcda714
+  hash: f23b555b1add
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1558,10 +1549,6 @@
         what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -1586,6 +1573,10 @@
         name:
           - release/confirm
         port: call request verdict
+      decide:
+        name:
+          - retro/decide
+        port: call request answer
       findings:
         name:
           - findings/*
@@ -1697,7 +1688,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 5e79e0144303
+  hash: d8f05b318fb2
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

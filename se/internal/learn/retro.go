@@ -30,10 +30,9 @@ const (
 	// retrosDir keeps the retros, each in a folder retro-<n>. It is local: a retro never goes into version control.
 	retrosDir    = ".se/retros"
 	retroFormat  = "retro/1"
-	recordFile   = "retro.yaml"   // the record of one retro, which the next one reads
-	classesFile  = "classes.json" // the proposals of one retro, and what became of them (LN2.4)
-	overhaulEach = 3              // every third retro is an overhaul (F25)
-	windowDays   = 30             // the days of history that a first retro reads
+	recordFile   = "retro.yaml" // the document of one retro: its record and the decisions with their answers
+	overhaulEach = 3            // every third retro is an overhaul (F25)
+	windowDays   = 30           // the days of history that a first retro reads
 )
 
 // Ask is what one retro is asked for.
@@ -56,6 +55,8 @@ type record struct {
 	Retro    int       `yaml:"retro"`
 	At       time.Time `yaml:"at"`
 	Overhaul bool      `yaml:"overhaul"`
+
+	Decisions []retro.Decision `yaml:"decisions,omitempty"`
 }
 
 // lastRetros reads the store: the record of the newest retro, and how many retros ran since the last overhaul. It
@@ -69,11 +70,9 @@ func lastRetros(f sio.Files) (last record, since int, bad []string, err error) {
 		return record{}, 0, nil, err
 	}
 	for _, n := range retroNumbers(names) {
-		p := fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile)
-		var r record
-		b, err := f.Read(p)
-		if err != nil || yaml.Unmarshal(b, &r) != nil || r.At.IsZero() {
-			bad = append(bad, p)
+		r, err := readRecord(f, n)
+		if err != nil {
+			bad = append(bad, fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile))
 			last.Retro = max(last.Retro, n) // its number is taken
 			continue
 		}
@@ -87,6 +86,32 @@ func lastRetros(f sio.Files) (last record, since int, bad []string, err error) {
 		since++
 	}
 	return last, since, bad, nil
+}
+
+// readRecord gives the document of the retro n.
+func readRecord(f sio.Files, n int) (r record, err error) {
+	b, err := f.Read(fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile))
+	if err == nil {
+		err = yaml.Unmarshal(b, &r)
+	}
+	if err == nil && r.At.IsZero() {
+		err = errors.New("it has no time")
+	}
+	return r, err
+}
+
+// newest gives the document of the newest retro that can be read.
+func newest(f sio.Files) (int, record, error) {
+	names, err := f.List(retrosDir)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return 0, record{}, fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
+	}
+	for _, n := range retroNumbers(names) {
+		if r, err := readRecord(f, n); err == nil {
+			return n, r, nil
+		}
+	}
+	return 0, record{}, &msg.Refusal{Cause: "there is no retro on this machine", Expectation: "a retro with decisions", Remedy: "se retro"}
 }
 
 var retroName = regexp.MustCompile(`^retro-([0-9]+)$`)
@@ -744,119 +769,133 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 			return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, p, err)
 		}
 	}
-	ps := retro.Proposals(retro.Classes(r))
-	for _, p := range ps {
-		for i, f := range p.Findings {
-			p.Findings[i] = retro.Finding{What: clean(f.What), Evidence: clean(f.Evidence), Action: clean(f.Action)}
-		}
-	}
-	if err := writeProposals(x.Files, out.Dir+"/"+classesFile, ps); err != nil {
-		return Retro{}, err
-	}
 	page, how := buildPage(x, out.Dir)
 	out.Page = page
-	b, err := yaml.Marshal(record{retroFormat, r.Number, now, r.Overhaul != nil})
-	if err == nil {
-		err = x.Files.Write(out.Dir+"/"+recordFile, b, owner)
+	doc := record{Format: retroFormat, Retro: r.Number, At: now, Overhaul: r.Overhaul != nil}
+	for _, d := range retro.Decisions(r) {
+		doc.Decisions = append(doc.Decisions, d.Each(clean))
 	}
-	if err != nil {
-		return Retro{}, fmt.Errorf("%s/%s cannot be written: %w", out.Dir, recordFile, err)
+	if err := writeRecord(x.Files, out.Dir, doc); err != nil {
+		return Retro{}, err
 	}
-	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, waiting(x.Files, r.Number)...), "\n"))
+	out.Text = clean(strings.Join(append([]string{fmt.Sprintf("%s #%d: %s\n%s", r.Kind(), r.Number, retro.BottomLine(r), how)}, Blessed(x)...), "\n"))
 	return out, nil
 }
 
-// writeProposals writes the proposals ps to the file p.
-func writeProposals(f sio.Files, p string, ps []retro.Proposal) error {
-	b, err := json.MarshalIndent(ps, "", "  ")
+// Who is the one who answers: the actor and its proof, as a request carries them, and the name for the record.
+type Who struct{ Actor, Proof, Name string }
+
+// Outcome is what became of one answer: Text for the person, or the refusal.
+type Outcome struct {
+	ID, Text string
+	Refusal  *msg.Refusal
+}
+
+// Reply is an answer to one decision of the newest retro.
+type Reply struct {
+	ID string
+	retro.Answer
+}
+
+// Decisions gives what the person decides in the newest retro, with the answers so far, and the number of the retro.
+func Decisions(f sio.Files) (int, []retro.Decision, error) {
+	n, r, err := newest(f)
+	return n, r.Decisions, err
+}
+
+// Decide writes the answers of a person into the document of the newest retro (LN2.4, F22.e): each good one, and for a bad
+// one why not. Nobody but a person answers. The chapters of the decisions and the page follow the document.
+func Decide(x sio.IO, by Who, replies []Reply) ([]Outcome, error) {
+	if by.Actor != "person" || by.Proof == "" {
+		return nil, &msg.Refusal{Cause: "a decision of a retro is a reserved act of a person", Expectation: "only a person does a reserved act (F64)",
+			Remedy: "the person answers on the page of the retro"}
+	}
+	n, last, err := newest(x.Files)
+	if err != nil {
+		return nil, err
+	}
+	clean, err := cleaner(x)
+	if err != nil {
+		return nil, err
+	}
+	var out []Outcome
+	wrote := false
+	for _, r := range replies {
+		r.By, r.At, r.Text = by.Name, x.Clock.Now().UTC(), clean(r.Text)
+		o := Outcome{ID: r.ID}
+		if o.Text, err = retro.Decide(n, last.Decisions, r.ID, r.Answer); err != nil && !errors.As(err, &o.Refusal) {
+			return nil, err
+		}
+		wrote = wrote || o.Refusal == nil
+		out = append(out, o)
+	}
+	if !wrote {
+		return out, nil
+	}
+	dir := fmt.Sprintf("%s/retro-%d", retrosDir, n)
+	if err := writeRecord(x.Files, dir, last); err != nil {
+		return nil, err
+	}
+	files := retro.Answered(n, last.Decisions)
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if err := x.Files.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
+			return nil, fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
+		}
+	}
+	if x.Programs != nil {
+		buildPage(x, dir)
+	}
+	return out, nil
+}
+
+func writeRecord(f sio.Files, dir string, r record) error {
+	b, err := yaml.Marshal(r)
 	if err == nil {
-		err = f.Write(p, append(b, '\n'), owner)
+		err = f.Write(dir+"/"+recordFile, b, owner)
 	}
 	if err != nil {
-		return fmt.Errorf("%s cannot be written: %w", p, err)
+		return fmt.Errorf("%s/%s cannot be written: %w", dir, recordFile, err)
 	}
 	return nil
 }
 
-func readProposals(f sio.Files, p string) (ps []retro.Proposal, err error) {
-	b, err := f.Read(p)
-	if err == nil {
-		err = json.Unmarshal(b, &ps)
-	}
-	return ps, err
-}
-
-// waiting names each accepted proposal of the retros before the retro n that has no issue yet, with the command that
-// records it.
-func waiting(f sio.Files, n int) []string {
-	names, err := f.List(retrosDir)
+// Blessed gives what the session needs for each decision of the retros on this machine that is blessed and not built: no
+// commit since the bless names it in its trailer.
+func Blessed(x sio.IO) []string {
+	names, err := x.Files.List(retrosDir)
 	if err != nil {
 		return nil
 	}
-	var out []string
-	for _, k := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
-		if k >= n {
-			continue
+	type open struct{ name, brief string }
+	var found []open
+	var from time.Time
+	for _, n := range retroNumbers(names) { // unbatched: a small file of this machine for each retro
+		r, err := readRecord(x.Files, n)
+		if err != nil {
+			continue // the retro names it as missing
 		}
-		dir := fmt.Sprintf("%s/retro-%d/", retrosDir, k)
-		for _, file := range []string{classesFile, githubClasses} {
-			ps, _ := readProposals(f, dir+file) // a retro of an older SE has none
-			for _, p := range ps {
-				if p.Accepted && p.Issue == 0 {
-					out = append(out, fmt.Sprintf("Proposal %s of retro %d (%s) is accepted and has no issue: write it, then %s", p.Number, k, p.Name, retro.Record(k, p.Number)))
+		for _, d := range r.Decisions {
+			if b := retro.Brief(n, d); b != "" {
+				found = append(found, open{retro.Name(n, d.ID), b})
+				if from.IsZero() || d.Answer.At.Before(from) {
+					from = d.Answer.At
 				}
 			}
 		}
 	}
+	if len(found) == 0 {
+		return nil
+	}
+	log, _ := x.VCS.LogSince("HEAD", from) // with no log, each one still stands
+	var out []string
+	for _, o := range found {
+		if !slices.ContainsFunc(log, func(c sio.Commit) bool {
+			return slices.ContainsFunc(c.Trailers, func(t sio.Trailer) bool { return t.Key == retro.Trailer && t.Value == o.name })
+		}) {
+			out = append(out, o.brief)
+		}
+	}
 	return out
-}
-
-// githubClasses holds the proposals of the report of GitHub (#2834), beside those of the retro.
-const githubClasses = "github/" + classesFile
-
-// AcceptProposal accepts the proposal number of the retro of, or of the newest one for 0, and records its issue when
-// issue is above 0 (LN2.4, F22.e). It gives what the session needs to write the issue. Only the newest retro takes a
-// new accept: the numbers of an older one name other classes. An older one still takes the issue of what was accepted.
-func AcceptProposal(x sio.IO, of int, number string, issue int) (string, error) {
-	names, err := x.Files.List(retrosDir)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return "", fmt.Errorf("%s cannot be listed: %w", retrosDir, err)
-	}
-	ns := slices.DeleteFunc(retroNumbers(names), func(n int) bool { // a retro that did not finish is no retro
-		_, err := x.Files.Read(fmt.Sprintf("%s/retro-%d/%s", retrosDir, n, recordFile))
-		return err != nil
-	})
-	if len(ns) == 0 {
-		return "", &msg.Refusal{Cause: "there is no retro on this machine", Expectation: "a proposal of a retro report", Remedy: "se retro"}
-	}
-	newest := ns[0]
-	if of == 0 {
-		of = newest
-	}
-	if !slices.Contains(ns, of) {
-		return "", &msg.Refusal{Cause: fmt.Sprintf("there is no retro %d on this machine", of), Expectation: fmt.Sprintf("a retro up to %d, the newest", newest), Remedy: "leave out --of for the newest"}
-	}
-	dir := fmt.Sprintf("%s/retro-%d/", retrosDir, of)
-	file, again := dir+classesFile, "name a proposal of the newest report; a new one: se retro"
-	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(number)), "G") {
-		file = dir + githubClasses
-	}
-	ps, err := readProposals(x.Files, file)
-	if err != nil {
-		return "", &msg.Refusal{Cause: fmt.Sprintf("retro %d has no list of its proposals: %s cannot be read", of, file), Expectation: "a report with numbers", Remedy: again}
-	}
-	before := slices.Clone(ps)
-	p, err := retro.Accept(ps, number, issue)
-	if err != nil {
-		return "", err
-	}
-	if of != newest && !slices.ContainsFunc(before, func(q retro.Proposal) bool { return q.Number == p.Number && q.Accepted }) {
-		return "", &msg.Refusal{Cause: fmt.Sprintf("retro %d is not the newest: that is %d", of, newest), Expectation: "a proposal of the newest report", Remedy: again}
-	}
-	if err := writeProposals(x.Files, file, ps); err != nil {
-		return "", err
-	}
-	return retro.Brief(of, p), nil
 }
 
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private

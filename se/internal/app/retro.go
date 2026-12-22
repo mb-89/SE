@@ -21,14 +21,6 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no retro here", "")
 	}
-	if number, ok := args["accept"].(string); ok {
-		return accept(x, number, args["of"], args["issue"])
-	}
-	for _, k := range []string{"issue", "of"} {
-		if args[k] != nil {
-			return cli.Refuse("--"+k+" goes with --accept", "se retro --accept <proposal> --"+k+" <number>")
-		}
-	}
 	asked, _ := args["overhaul"].(bool)
 	r, err := learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable()})
 	var refused *msg.Refusal
@@ -49,36 +41,6 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 		link = r.Dir + "/manifest.md"
 	}
 	return cli.Result(strings.Join(append(lines, link), "\n"))
-}
-
-// accept is se retro --accept and the request retro/accept (LN2.4): the person's yes to a proposal of a retro. It gives
-// what the session needs to write the issue; se-flow makes it.
-func accept(x sio.IO, number string, of, issue any) cli.Answer {
-	if state.Mode(x) != "SE" {
-		return state.Foreign(x, "SE keeps no retro here", "")
-	}
-	text, err := learn.AcceptProposal(x, whole(of), number, whole(issue))
-	var refused *msg.Refusal
-	switch {
-	case errors.As(err, &refused):
-		return cli.Refuse(refused.Cause, refused.Remedy)
-	case err != nil:
-		return cli.Fail("the proposal is not accepted: "+err.Error(), "repair what the cause names, then se retro --accept "+number)
-	}
-	return cli.Result(text)
-}
-
-// whole gives a whole number as the command line, a tool or a page brings it; 0 for none.
-func whole(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case int64:
-		return int(n)
-	case float64:
-		return int(n)
-	}
-	return 0
 }
 
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).
