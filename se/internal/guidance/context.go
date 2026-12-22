@@ -26,7 +26,7 @@ type Context struct {
 // copy of the step graph. In an SE project the notes go into the load ledger of the caller's chat (the E3 design:
 // where the harness gives no load event, the ledger comes from C15).
 func StepContext(x sio.IO, step string) (Context, error) {
-	model, err := state.Model(x.Files)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return Context{}, err
 	}
@@ -37,7 +37,7 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	if !slices.Contains(ids, step) {
 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
 	}
-	loaded, template, err := notes(x.Files, step)
+	loaded, template, err := notes(x, step)
 	if err != nil {
 		return Context{}, err
 	}
@@ -64,8 +64,8 @@ func StepContext(x sio.IO, step string) (Context, error) {
 }
 
 // notes gives the installed notes of the step, as ledger entries with why and source, and the step's template.
-func notes(f sio.Files, step string) ([]entry, string, error) {
-	r, found := process.ProjectGuidance(f)
+func notes(x sio.IO, step string) ([]entry, string, error) {
+	r, found := process.ProjectGuidance(x.Files, x.VCS)
 	for _, f := range found {
 		if f.Severity == "error" {
 			return nil, "", fmt.Errorf("the installed guidance does not resolve: %s", f.Cause)

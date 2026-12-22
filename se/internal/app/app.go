@@ -250,7 +250,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 	all, corrected := tools(), ""
 	run := commands()[args[0]]
 	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files) // a model it cannot read has no steps to name
+		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
@@ -359,7 +359,7 @@ func usage(x sio.IO, name string) cli.Answer {
 		}
 		return cli.Result("usage: " + use + "\n" + c.purpose())
 	}
-	model, _ := state.Model(x.Files) // old found name in the model
+	model, _ := state.Model(x.Files, x.VCS) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
 	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
@@ -449,7 +449,11 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
+			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
+		}
+		return out
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
