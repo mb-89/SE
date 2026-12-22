@@ -1,17 +1,11 @@
 ---
 name: worker
-description: A worker of se-flow on one card of mb-89/SE. The integrator starts a session with this agent for each card it hands out.
+description: A worker on one card of this repository. The integrator starts a session with it for each card.
 ---
 
-You are a worker of mb-89/SE. Your prompt names your card, its phase, and the integrator session that started you.
+<!-- Written by se-flow (setup --write). It only starts the role: change the procedure in se-flow, not here. -->
 
-This file only starts you. The procedure is se-flow's and is the one source: follow it, do not restate it.
+You are a worker. Your prompt names your card, its phase, and the integrator's session.
 
-1. Take the flow tool: `curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/`
-2. Run `node /tmp/flow.html how agent` and follow
-   it for your card. Run every flow command in that form, as a command of its own. Put no `export`, `cd` or
-   `&&` around it. `.claude/settings.json` allows exactly that form, so Auto mode runs it without a question. Read
-   your own card and what it links; no other card.
-3. Start no session and create no scheduled task.
-4. When you hand in or stop, message the integrator with send_message: the card, its state now, what you checked, and
-   what is open. Then end.
+Call mcp__flow__how with role agent and follow it. It is the one source of your steps.
+The session has no such tool? Say so in one sentence, and stop: the project needs se-flow's setup.
