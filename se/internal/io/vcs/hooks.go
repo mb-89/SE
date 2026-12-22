@@ -5,12 +5,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
 // Hooks: see sio.VersionControl.
-func (r *Real) Hooks() (folder string, active bool, err error) {
+func (r *Real) Hooks() (folder string, there bool, err error) {
 	out, err := r.git("", "config", "--default", "", "--get", "core.hooksPath")
 	if err != nil {
 		return "", false, err
@@ -24,11 +23,11 @@ func (r *Real) Hooks() (folder string, active bool, err error) {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(r.Dir, p)
 	}
-	st, err := os.Stat(p)
+	_, err = os.Stat(p)
 	if errors.Is(err, fs.ErrNotExist) {
 		return folder, false, nil
 	}
-	return folder, err == nil && (runtime.GOOS == "windows" || st.Mode()&0o111 != 0), err
+	return folder, err == nil, err
 }
 
 // SetHooks: see sio.VersionControl. Git skips a hook that nobody may run, on Windows the mode in the index.

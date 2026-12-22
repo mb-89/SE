@@ -4,7 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -170,9 +170,6 @@ func TestHookOfARealPush(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: SE_REAL=1")
 	}
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in for se is a script of sh")
-	}
 	dir := t.TempDir()
 	proj, bin := filepath.Join(dir, "proj"), filepath.Join(dir, "bin")
 	run := func(env []string, name string, args ...string) (string, error) {
@@ -214,7 +211,15 @@ func TestHookOfARealPush(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	path := []string{"PATH=" + bin + ":/usr/bin:/bin"}
+	dirs := []string{bin} // and the folders of PATH with no se: the stand-in, a script of sh, is the only one
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		if found, _ := filepath.Glob(filepath.Join(d, "se*")); !slices.ContainsFunc(found, func(p string) bool {
+			return filepath.Base(p) == "se" || filepath.Base(p) == "se.exe"
+		}) {
+			dirs = append(dirs, d)
+		}
+	}
+	path := []string{"PATH=" + strings.Join(dirs, string(filepath.ListSeparator))}
 	answers("2")
 	if out, err := run(path, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {
 		t.Errorf("a refusal: %v %s", err, out)
