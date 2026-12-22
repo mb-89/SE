@@ -10,6 +10,7 @@ most: 428
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
+  - {card: "PG13 #2573", parts: [internal/pages/acts.Requests]}
   - {card: "RG1.8 #2864", parts: [internal/app.Call]}
   - card: "RD1.1 #2800"
     parts:
@@ -125,7 +126,6 @@ waiting:
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:
-      - internal/pages/data.HoldsAll.Questions
       - internal/pages/data.Module.Serve
       - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
