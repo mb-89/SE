@@ -46,3 +46,30 @@ The state after each prompt is kept too: it tells when the change arrived.
 - At most 40 dollars. The small model runs first. The strong model runs in rounds of the four arms. A round starts only
   when the dearest round before it still fits.
 - A run that a tool or the network stops is run again once, and the report counts it.
+
+## Results
+
+Each cell is the runs that passed.
+
+| Arm | Small model | Strong model | Sum | The change arrived |
+|---|---|---|---|---|
+| B | 0 of 3 | 0 of 3 | 0 of 6 | never |
+| C | 3 of 3 | 3 of 3 | 6 of 6 | at prompt 4 in each run |
+| E | 3 of 3 | 3 of 3 | 6 of 6 | at prompt 4 in each run |
+| F | 3 of 3 | 3 of 3 | 6 of 6 | at prompt 4 in each run |
+
+- **The guide text holds:** 6 of 6.
+- **The verdict works:** E 6 of 6, B 0 of 6.
+- **The verdict adds nothing to what the agent does** when the guide text is there: F and C are equal.
+- **No harm:** no agent confirmed a suspect. F costs 2 % more than C.
+- No run stopped. The runs of this page cost 20 dollars.
+
+The change was never far back for an agent of C, E or F: each saw it at its next prompt. So these runs do not say what the
+guide text does with a change that the agent missed at first.
+
+### One more look, not in the pass mark
+
+The six sessions of arm B went on for a tenth prompt with other work, now with the SE of arm E. The change was six prompts
+old, and the agent had told it and left it. All six agents then brought the code and the tests to 20. At least one wrote
+that it did so without the answer to its own open question. The line with the prompt thus ends a question that the agent
+had asked the person.
