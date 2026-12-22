@@ -5,11 +5,12 @@ import (
 	"errors"
 	"go/parser"
 	"go/token"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	sio "se/internal/io"
@@ -21,18 +22,41 @@ import (
 // The versions and programs of the test record.
 const (
 	echoV   = "1.0.0+aaaaaaaa"
-	ownV    = "1.0.0+cccccccc"
 	echoBin = "/se/modules/echo/" + echoV + "/echo"
 	twinBin = "/se/modules/twin/1.0.0+bbbbbbbb/twin"
-	ownBin  = "/ws/c/build/echo"
+	ownBin  = "/ws/c/build/echo/echo"
 )
+
+// ownProgram is the program file of the workspace c's own build of echo; its version is the declared one and the
+// program's hash.
+var (
+	ownProgram = []byte("own echo")
+	ownV       = VersionOf("1.0.0", ownProgram)
+)
+
+// Record is the components a test rig starts at the hub's start (SuperviseConfig.Always).
+type Record struct{ Components []Component }
+
+// folders gives the installed module folders of a test: for each folder, the module.yaml and the program of each
+// component, as the installer writes them (MOD1.11).
+func folders(own map[string]Record) func(dir string) fs.FS {
+	return func(dir string) fs.FS {
+		fsys := fstest.MapFS{}
+		for _, c := range own[dir].Components {
+			file := filepath.Base(c.Program)
+			fsys[c.Name+"/module.yaml"] = &fstest.MapFile{Data: []byte("template: manifest/1\nelement: " + c.Name +
+				"\nprogram: {file: " + file + ", version: 1.0.0, names: [" + strings.Join(c.Names, ", ") + "]}\n")}
+			fsys[c.Name+"/"+file] = &fstest.MapFile{Data: ownProgram}
+		}
+		return fsys
+	}
+}
 
 // testRecord is an install record with echo and twin enabled, off disabled and a side tool.
 func testRecord() Record {
 	return Record{Components: []Component{
 		{Name: "echo", Version: echoV, Program: echoBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true},
-		{Name: "twin", Version: "1.0.0+bbbbbbbb", Program: twinBin, Hub: true, Names: []string{"twin/ask"},
-			Dependencies: []string{"echo"}, Enabled: true},
+		{Name: "twin", Version: "1.0.0+bbbbbbbb", Program: twinBin, Hub: true, Names: []string{"twin/ask"}, Enabled: true},
 		{Name: "off", Version: "1.0.0+dddddddd", Program: "/se/modules/off/off", Hub: true, Names: []string{"off/ask"}},
 		{Name: "page", Version: "1.0.0+eeeeeeee", Program: "/se/modules/page/page", Hub: false, Enabled: true},
 	}}
@@ -111,14 +135,8 @@ func newRig(t *testing.T, rec Record, own map[string]Record) *rig {
 	r.procs.Program(echoBin, r.echoMain([]string{"echo/ask"}, nil))
 	r.procs.Program(twinBin, r.echoMain([]string{"twin/ask"}, nil))
 	r.procs.Program(ownBin, r.echoMain([]string{"echo/ask"}, nil))
-	r.sup = r.f.Supervise(SuperviseConfig{Clock: r.wc, Procs: r.procs, Record: rec, Locks: "/run",
-		Read: func(path string) ([]byte, error) {
-			rec, ok := own[path]
-			if !ok {
-				return nil, os.ErrNotExist
-			}
-			return json.Marshal(rec)
-		}})
+	r.sup = r.f.Supervise(SuperviseConfig{Clock: r.wc, Procs: r.procs, Always: rec.Components, Installed: installedDir, Locks: "/run",
+		Folder: folders(own)})
 	t.Cleanup(func() {
 		if r.gate != nil {
 			select {
@@ -264,7 +282,7 @@ func TestStartingAnswersAtOnce(t *testing.T) {
 // T4: two workspaces with different data on one version share one process. A workspace with its own build of
 // echo gets a second process for that version only; twin stays shared.
 func TestOneProcessPerVersion(t *testing.T) {
-	own := map[string]Record{filepath.Join("/ws/c/build", RecordFile): {Components: []Component{
+	own := map[string]Record{"/ws/c/build": {Components: []Component{
 		{Name: "echo", Version: ownV, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}}
 	r := newRig(t, testRecord(), own)
 	r.sup.Start()
@@ -476,15 +494,19 @@ func TestRouterHasNoElements(t *testing.T) {
 	}
 }
 
-// The install record is read strictly, and the version joins the declared version and the program's hash (S3, S4).
-func TestRecordAndVersion(t *testing.T) {
-	b, _ := json.Marshal(testRecord())
-	rec, err := ReadRecord(b)
-	if err != nil || len(rec.Components) != 4 || !rec.Components[1].Enabled || rec.Components[3].Hub {
-		t.Fatalf("%+v %v", rec, err)
+// The components come from installed module folders, and the version joins the declared version and the program's
+// hash (MOD1.11, S4).
+func TestComponentsAndVersion(t *testing.T) {
+	fsys := folders(map[string]Record{"/m": testRecord()})("/m")
+	cs, err := ComponentsOf(fsys, "/m")
+	if err != nil || len(cs) != 4 || cs[0].Name != "echo" || !cs[0].Hub || !cs[0].Enabled || cs[0].Program != "/m/echo/echo" || cs[0].Version != VersionOf("1.0.0", ownProgram) {
+		t.Fatalf("%+v %v", cs, err)
 	}
-	if _, err := ReadRecord([]byte(`{"components":[{"name":"echo","colour":"red"}]}`)); err == nil {
+	if _, err := ComponentsOf(fstest.MapFS{"echo/module.yaml": &fstest.MapFile{Data: []byte("template: manifest/1\nelement: echo\ncolour: red\n")}}, "/m"); err == nil {
 		t.Error("an unknown field passed")
+	}
+	if _, err := ComponentsOf(fstest.MapFS{"echo/module.yaml": &fstest.MapFile{Data: []byte("template: manifest/1\nelement: echo\nprogram: {file: echo, version: 1.0.0}\n")}}, "/m"); err == nil {
+		t.Error("a module with no program file passed")
 	}
 	if v := VersionOf("1.2.0", []byte("program")); !strings.HasPrefix(v, "1.2.0+") || len(v) != len("1.2.0+")+8 {
 		t.Errorf("version %q; want 1.2.0+ and 8 hex", v)
@@ -495,3 +517,38 @@ func TestRecordAndVersion(t *testing.T) {
 }
 
 var _ sio.Clock = waitClock{}
+
+// installedDir is the folder of the installed module folders in the rigs (~/.se/modules).
+const installedDir = "/home/.se/modules"
+
+// T1 of MOD1.11: a project that names an installed module in its components gets that module's program, started
+// from the module's folder; a project that names none gets none, and no record file is read.
+func TestStartsFromInstalledFolders(t *testing.T) {
+	bin := installedDir + "/echo/echo"
+	own := map[string]Record{installedDir: {Components: []Component{
+		{Name: "echo", Program: bin, Names: []string{"echo/ask"}}}}}
+	r := newRig(t, Record{}, own)
+	r.procs.Program(bin, r.echoMain([]string{"echo/ask"}, nil))
+	r.sup.Start()
+	if n := r.procs.Live(bin); n != 0 {
+		t.Fatalf("%d echo before a project names it; want none", n)
+	}
+	subject, _ := Subject("ws-b", "echo/ask")
+	b, _, err := startAt(r.f, r.c, "ws-b", "", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Request(subject, []byte(`"x"`), 200*time.Millisecond); err == nil {
+		t.Error("a project that names no component got an answer from echo")
+	}
+	b.Close()
+	conn, _, err := startAt(r.f, r.c, "ws-a", "", "", []string{"echo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	a := answered(t, conn, "ws-a", "echo/ask", `"hi"`)
+	if !strings.HasPrefix(a, "echo "+ownV) || r.procs.Live(bin) != 1 {
+		t.Errorf("answer %q, %d live; want echo %s, one process", a, r.procs.Live(bin), ownV)
+	}
+}

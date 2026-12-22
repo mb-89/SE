@@ -48,7 +48,7 @@ rem has no .git. The output folder ends with "/": a "\" before the closing quote
 if not exist "%here%bin\runme.exe" (
   pushd "%here%se" || exit /b 1
   set "GOTOOLCHAIN=auto"
-  go build -buildvcs=false -o "%here%.build/" ./cmd/runme ./cmd/se ./cmd/se-hook || (
+  go build -buildvcs=false -o "%here%.build/" ./installer/cmd/runme ./cmd/se ./cmd/se-hook || (
     popd
     exit /b 1
   )
@@ -92,6 +92,6 @@ if [ ! -x "$bin/runme" ]; then
   bin="$here/.build"
   # GOTOOLCHAIN=auto: an older Go (such as Ubuntu's) fetches the Go version that se/go.mod names.
   # -buildvcs=false: a downloaded copy has no .git, and the build needs no Git.
-  (cd "$here/se" && GOTOOLCHAIN=auto go build -buildvcs=false -o "$bin/" ./cmd/runme ./cmd/se ./cmd/se-hook)
+  (cd "$here/se" && GOTOOLCHAIN=auto go build -buildvcs=false -o "$bin/" ./installer/cmd/runme ./cmd/se ./cmd/se-hook)
 fi
 exec "$bin/runme" "$@"

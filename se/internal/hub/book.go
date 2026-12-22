@@ -122,9 +122,9 @@ func (a *accounts) register(ask []byte, keep func(changed bool) error, sup *Supe
 	if err != nil {
 		return nil
 	}
-	if ws, modules, token, ok := registered(ask, reply); ok && sup != nil {
+	if ws, modules, components, token, ok := registered(ask, reply); ok && sup != nil {
 		acc, _ := a.of(token)
-		if err := sup.Register(ws, acc, modules); err != nil {
+		if err := sup.Register(ws, acc, modules, components); err != nil {
 			return refusedReply(asRefusal(err, registerSubject, "the hub"))
 		}
 	}

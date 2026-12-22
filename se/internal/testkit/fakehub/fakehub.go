@@ -22,6 +22,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/kit"
+	"se/internal/testkit/shipped"
 )
 
 // logAppend is the call the fake hub answers for every caller (contracts.md, "The rules").
@@ -433,10 +434,10 @@ func (h *Hub) AskRaw(name string, data []byte) ([]msg.Message, error) {
 	return reply(name, raw)
 }
 
-// Contracts gives the contracts built into se, or fails t.
+// Contracts gives the contracts of the default component list, SE's own modules, or fails t.
 func Contracts(t kit.T) hub.Contracts {
 	t.Helper()
-	c, err := hub.Embedded()
+	c, err := hub.NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatalf("fakehub: %v", err)
 	}

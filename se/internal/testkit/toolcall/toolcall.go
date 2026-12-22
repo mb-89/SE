@@ -19,6 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/testkit/shipped"
 )
 
 // bus is one bus as the hub of a workspace.
@@ -31,7 +32,7 @@ func (h bus) Close()                             {}
 // and the lines of the sentinel's log (its kind and its text).
 func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
-	c, err := hub.Embedded()
+	c, err := hub.NewContracts(shipped.FS(), "/m")
 	if err != nil {
 		t.Fatal(err)
 	}

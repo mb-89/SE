@@ -17,7 +17,7 @@ import (
 	"se/internal/cli"
 	"se/internal/help"
 	"se/internal/hub"
-	"se/internal/install"
+	"se/internal/installed"
 	"se/internal/io/clock"
 	"se/internal/io/programs"
 	"se/internal/items"
@@ -188,7 +188,7 @@ func TestNameIsDeclared(t *testing.T) {
 	got := map[string]string{
 		"internal/agent/module.yaml": agent.ModuleName, "internal/checks/module.yaml": checks.ModuleName,
 		"internal/cli/module.yaml": cli.ModuleName, "internal/help/module.yaml": help.ModuleName,
-		"internal/hub/module.yaml": hub.ModuleName, "internal/install/module.yaml": install.ModuleName,
+		"internal/hub/module.yaml": hub.ModuleName, "internal/installed/module.yaml": installed.ModuleName,
 		"internal/io/clock/module.yaml": clock.ModuleName, "internal/io/programs/module.yaml": programs.ModuleName,
 		"internal/items/module.yaml": items.ModuleName, "internal/learn/module.yaml": learn.ModuleName,
 		"internal/log/module.yaml": selog.ModuleName, "internal/pages/module.yaml": pages.ModuleName,

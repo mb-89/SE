@@ -227,7 +227,7 @@ Each exits 1 when it finds an error or a gap.
 ## Stand-ins and fakes
 
 - `internal/app`: SE's main function. A command that is not built answers `se: not implemented: <args>`, exit 3 (C43 use 6).
-- `internal/runme`, `cmd/runme`: the program behind `RUNME` (C21): `RUNME setup` is E1 (`internal/install`), every other RUNME command goes to `se`.
+- `installer/runme`, `installer/cmd/runme`: the program behind `RUNME` (C21), in the installer's own Go module (MOD1.11): `RUNME setup` is E1 (`installer/install`), every other RUNME command goes to `se`.
 - `internal/api`: the call registry. A call that is not built answers `not implemented`.
 - `internal/io/*`: the I/O modules, each with its real module, its fake and one contract suite. The suite runs
   against the fake always, and against the real module with `SE_REAL=1`. A table case of kind `suite` names the

@@ -38,10 +38,14 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 	for dir, flags := range map[string]string{a: "", b: "-X=main.ciBuild=b"} { // two builds of one release
 		for _, p := range []string{"runme", "se", "se-hook"} {
 			args := []string{"build", "-o", filepath.Join(dir, p+exe)}
+			pkg := "se/cmd/" + p
+			if p == "runme" { // the installer is a Go module of its own (MOD1.11)
+				pkg = "se/installer/cmd/runme"
+			}
 			if flags != "" {
 				args = append(args, "-ldflags="+flags)
 			}
-			if out, err := exec.Command("go", append(args, "se/cmd/"+p)...).CombinedOutput(); err != nil {
+			if out, err := exec.Command("go", append(args, pkg)...).CombinedOutput(); err != nil {
 				t.Fatalf("go build %s: %v\n%s", p, err, out)
 			}
 		}

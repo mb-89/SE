@@ -81,6 +81,9 @@ func (i importers) Import(p string) (*types.Package, error) {
 func readCode(t *testing.T, dir, module string) *code {
 	t.Helper()
 	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,Name,Export,GoFiles,IgnoredGoFiles,Imports", "./...")
+	if _, err := os.Stat(filepath.Join(dir, "installer")); err == nil { // the installer's program calls parts of SE too (MOD1.11)
+		cmd.Args = append(cmd.Args, "./installer/...")
+	}
 	cmd.Dir, cmd.Stderr = dir, os.Stderr
 	b, err := cmd.Output()
 	if err != nil {
@@ -380,7 +383,7 @@ func (c *code) reach(parts map[string]bool) (map[string]bool, map[types.Object]b
 func (c *code) programs() map[string]bool {
 	out := map[string]bool{}
 	for _, m := range c.mains {
-		if strings.HasPrefix(m, "cmd/") {
+		if strings.HasPrefix(m, "cmd/") || strings.HasPrefix(m, "installer/cmd/") {
 			out[m+".main"] = true
 		}
 	}

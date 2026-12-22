@@ -15,6 +15,7 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
+	"se/internal/testkit/shipped"
 )
 
 // daemonWorld is a project with se built, and folders of its own for the hub, the configuration and the home, so that
@@ -49,7 +50,7 @@ func startWorld(t *testing.T) daemonWorld {
 			d.env = append(d.env, kv)
 		}
 	}
-	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home)
+	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home, shipped.Env(t))
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}

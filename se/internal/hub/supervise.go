@@ -11,8 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
+	"path"
 	"path/filepath"
+	"se/internal/resolve"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,33 +27,44 @@ import (
 	"se/internal/msg"
 )
 
-// RecordFile is the install record of the components (S3), which the installer (IN1.8) writes.
-const RecordFile = "components.json"
-
-// Component is one entry of the install record.
+// Component is one module program the hub starts: the program of an installed module (MOD1.11), or the module host.
 type Component struct {
-	Name         string   `json:"name"`
-	Version      string   `json:"version"` // the declared version, a plus and 8 hex of the program's SHA-256 (S4)
-	Program      string   `json:"program"`
-	Args         []string `json:"args,omitempty"` // the program's arguments: the module host's parts (MOD1.9.2)
-	Hub          bool     `json:"hub"`            // the hub starts it; a side tool has false (S5)
-	Names        []string `json:"names"`
-	Dependencies []string `json:"dependencies"`
-	Enabled      bool     `json:"enabled"`
+	Name    string   // the module's element
+	Version string   // the declared version, a plus and 8 hex of the program's SHA-256 (S4)
+	Program string   // the program's path
+	Args    []string // the program's arguments: the module host's parts (MOD1.9.2)
+	Hub     bool     // the hub starts it
+	Names   []string // the standard names it answers through the hub
+	Enabled bool
 }
 
-// Record is the install record components.json.
-type Record struct {
-	Components []Component `json:"components"`
-}
-
-// ReadRecord decodes an install record strictly: an unknown field is an error.
-func ReadRecord(b []byte) (Record, error) {
-	var r Record
-	if err := strictDecode(b, &r); err != nil {
-		return Record{}, fmt.Errorf("%s: %w", RecordFile, err)
+// ComponentsOf reads the installed module folders of fsys, the folder dir of the machine, and gives the program of
+// each module that has one (MOD1.11). A module without a program is no component: it is only wiring. A broken
+// manifest or a missing program file is an error that names the module.
+func ComponentsOf(fsys fs.FS, dir string) ([]Component, error) {
+	ms, err := resolve.Installed(fsys, dir)
+	if err != nil {
+		return nil, err
 	}
-	return r, nil
+	var out []Component
+	for _, m := range ms {
+		if m.Program == nil {
+			continue
+		}
+		file := path.Join(m.Element, m.Program.File)
+		b, err := fs.ReadFile(fsys, file)
+		if err != nil {
+			if b, err = fs.ReadFile(fsys, file+".exe"); err != nil {
+				return nil, refused("the module "+m.Element+" names the program "+m.Program.File+", and the folder has none",
+					"an installed module's folder holds its program", "run the installer again to repair "+m.Element)
+			}
+			file += ".exe"
+		}
+		out = append(out, Component{Name: m.Element, Version: VersionOf(m.Program.Version, b),
+			Program: filepath.Join(filepath.FromSlash(dir), filepath.FromSlash(file)), Args: m.Program.Args, Hub: true,
+			Names: m.Program.Names, Enabled: true})
+	}
+	return out, nil
 }
 
 // strictDecode decodes b into v and refuses an unknown field.
@@ -91,9 +105,13 @@ type SuperviseConfig struct {
 	Dial func(account string) (Conn, error)
 	// Grant lets token connect to account.
 	Grant func(token, account string)
-	// Read reads a workspace's own install record (S6).
-	Read   func(path string) ([]byte, error)
-	Record Record
+	// Folder reads the folder dir of installed module folders (MOD1.11): each <module>/module.yaml. The hub starts the
+	// programs of the modules that a workspace's project names, and the programs of a workspace's own builds (S6).
+	Folder func(dir string) fs.FS
+	// Installed is the folder of the machine's installed modules, ~/.se/modules (P2).
+	Installed string
+	// Always are the components the hub starts at its own start, whatever the projects name: the module host.
+	Always []Component
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
 	// Gone is called when a process of a module ended by itself, before the next one starts: what it served on the
@@ -152,8 +170,8 @@ type run struct {
 
 // wsState is one registered workspace: its account, its own module folder and the hub's connection into it.
 type wsState struct {
-	modules string
-	conn    Conn
+	key  string // the folder of its own modules and the components of its project
+	conn Conn
 }
 
 // NewSupervisor gives a supervisor that has started nothing yet.
@@ -163,7 +181,7 @@ func NewSupervisor(c SuperviseConfig) *Supervisor {
 
 // Start starts every enabled hub module of the install record, all at once, in no order (S5).
 func (s *Supervisor) Start() {
-	for _, comp := range s.c.Record.Components {
+	for _, comp := range s.c.Always {
 		if comp.Hub && comp.Enabled {
 			_, _ = s.ensure(comp)
 		}
@@ -250,9 +268,9 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		if err != nil {
 			said = "a hello the hub cannot read (" + err.Error() + ")"
 		}
-		m.refusal = refused(fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the install "+
-			"record names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
-			"a module program says the protocol of the hub and the names of its entry in "+RecordFile,
+		m.refusal = refused(fmt.Sprintf("%s %s said hello with %s; the hub speaks protocol %d and the module.yaml "+
+			"names %s", m.comp.Name, m.comp.Version, said, module.Protocol, strings.Join(want, ", ")),
+			"a module program says the protocol of the hub and the names its module.yaml gives it",
 			"run the installer again to repair "+m.comp.Name)
 		r.stopping = true
 		r.close()
@@ -347,10 +365,12 @@ func recent(ts []time.Time, now time.Time) []time.Time {
 }
 
 // Register answers the module names in workspace's account. modules is the folder of the workspace's own module
-// builds, or "" (S6): for those modules the workspace uses its own version, which the hub starts now.
-func (s *Supervisor) Register(workspace, account, modules string) error {
+// builds, or "" (S6): for those modules the workspace uses its own version, which the hub starts now. components are
+// the installed modules the workspace's project names (MOD1.11): the hub starts their programs, and the module host's.
+func (s *Supervisor) Register(workspace, account, modules string, components []string) error {
+	key := modules + "\x00" + strings.Join(components, ",")
 	s.mu.Lock()
-	if w, ok := s.wss[workspace]; ok && w.modules == modules {
+	if w, ok := s.wss[workspace]; ok && w.key == key {
 		s.mu.Unlock()
 		return nil
 	}
@@ -366,22 +386,30 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 		}
 		comps[c.Name] = c
 	}
-	for _, c := range s.c.Record.Components {
+	for _, c := range s.c.Always {
 		add(c)
 	}
-	if modules != "" {
-		b, err := s.c.Read(filepath.Join(modules, RecordFile))
+	if len(components) > 0 {
+		installed, err := ComponentsOf(s.c.Folder(s.c.Installed), s.c.Installed)
 		if err != nil {
-			return refused("the workspace's module folder "+modules+" has no "+RecordFile+": "+err.Error(),
-				"a workspace in editable mode names a folder with the install record of its own builds",
+			return err
+		}
+		for _, name := range components {
+			i := slices.IndexFunc(installed, func(c Component) bool { return c.Name == name })
+			if i < 0 {
+				continue // a module without a program is only wiring; a module not installed is the resolver's refusal
+			}
+			add(installed[i])
+		}
+	}
+	if modules != "" {
+		own, err := ComponentsOf(s.c.Folder(modules), modules)
+		if err != nil {
+			return refused("the module folders of "+modules+" do not read: "+err.Error(),
+				"a workspace in editable mode names a folder of installed module folders, as the installer writes them",
 				"build the workspace's modules into "+modules+", or register without a module folder")
 		}
-		own, err := ReadRecord(b)
-		if err != nil {
-			return refused("the record of "+modules+" is broken: "+err.Error(),
-				"an install record as the installer writes it", "build the workspace's modules again")
-		}
-		for _, c := range own.Components {
+		for _, c := range own {
 			add(c)
 		}
 	}
@@ -417,7 +445,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	}
 	s.mu.Lock()
 	old := s.wss[workspace]
-	s.wss[workspace] = &wsState{modules: modules, conn: conn}
+	s.wss[workspace] = &wsState{key: key, conn: conn}
 	s.mu.Unlock()
 	if old != nil {
 		old.conn.Close()
@@ -607,18 +635,20 @@ func workspaceClients(users []string) int {
 	return n
 }
 
-// registered reads a register ask and its reply: the workspace, its own module folder and the token given.
-func registered(ask, reply []byte) (workspace, modules, token string, ok bool) {
+// registered reads a register ask and its reply: the workspace, its own module folder, the installed modules its
+// project names and the token given.
+func registered(ask, reply []byte) (workspace, modules string, components []string, token string, ok bool) {
 	var a struct {
-		Workspace string `json:"workspace"`
-		Modules   string `json:"modules"`
+		Workspace  string   `json:"workspace"`
+		Modules    string   `json:"modules"`
+		Components []string `json:"components"`
 	}
 	var r msg.Reply
 	if json.Unmarshal(ask, &a) != nil || json.Unmarshal(reply, &r) != nil || r.Refused != nil {
-		return "", "", "", false
+		return "", "", nil, "", false
 	}
 	token, _ = r.Answer.(string)
-	return a.Workspace, a.Modules, token, token != ""
+	return a.Workspace, a.Modules, a.Components, token, token != ""
 }
 
 // The user names of the hub's connections that are no clients (S14).
@@ -627,5 +657,18 @@ const (
 	moduleUser = "mod:"    // a module's connection to its account
 )
 
-// RecordEnv sets the path of the install record (tests); else the hub reads components.json of the installed SE.
-const RecordEnv = "SE_COMPONENTS"
+// ModulesEnv sets the folder of the installed module folders (tests); else the hub reads ~/.se/modules (MOD1.11 P2).
+const ModulesEnv = "SE_MODULES"
+
+// InstalledDir gives the folder of the installed module folders of the machine (MOD1.11 P2): ModulesEnv, else
+// .se/modules in the home folder. The installer, a program outside SE, writes it.
+func InstalledDir(env map[string]string) string {
+	if d := env[ModulesEnv]; d != "" {
+		return d
+	}
+	home := env["HOME"]
+	if home == "" {
+		home = env["USERPROFILE"]
+	}
+	return filepath.Join(home, ".se", "modules")
+}

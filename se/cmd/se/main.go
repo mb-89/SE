@@ -14,7 +14,10 @@ import (
 	"syscall"
 	"time"
 
+	"se/internal/agent/bridgehead"
+	"se/internal/agent/statusbar"
 	"se/internal/app"
+	"se/internal/guard"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,7 +28,9 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/module"
+	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/tools"
@@ -108,15 +113,16 @@ func seCopy() string {
 }
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
-// a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
+// a command that uses no hub starts none; it checks the wiring of the installed modules first. With SE_HUB_OFF=1 it starts
 // and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
 func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
-		c, err := hub.Embedded()
+		dir := hub.InstalledDir(env)
+		c, err := hub.NewContracts(files.Folder(dir), dir)
 		if err != nil {
 			return nil, err
 		}
-		// the project's se.yaml may move ports (components.se.connect): the whole wiring is checked again, and
+		// the project's se.yaml may add components and move ports: the whole wiring is checked again, and
 		// any error stops the start (MOD1.2)
 		if b, err := (files.Real{Root: top}).Read(settings.ProjectFile); err == nil {
 			if c, err = c.ForProject(b); err != nil {
@@ -147,6 +153,20 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 // past it. The person's hub always takes hub.IdleStop.
 const IdleEnv = "SE_HUB_IDLE"
 
+// daemonParts gives the parts that still run in the daemon's process, each with its module: the hub runs one only
+// when its module is installed and on the component list (MOD1.11).
+func daemonParts(env map[string]string, socket *localdoor.Socket) []hub.ModulePart {
+	return []hub.ModulePart{
+		{Module: guard.Instance, Run: sentinel(env)},
+		{Module: statusbar.Instance, Run: band(env)},
+		{Module: process.ModuleName, Run: stepsPart(env)},
+		{Module: vc.ModuleName, Run: vcPart(env)},
+		{Module: items.ModuleName, Run: itemsPart(env)},
+		{Run: answersPart(env)}, // several modules: it starts each that the wiring has
+		{Module: bridgehead.Instance, Run: localDoor(env, socket)},
+	}
+}
+
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
@@ -166,14 +186,7 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	record := env[hub.RecordEnv]
-	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
-	}
+	modules := hub.InstalledDir(env)
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
@@ -182,8 +195,8 @@ func serveHub(env map[string]string) int {
 	doors.Env = env
 	doors.Left = left
 	doors.Folder = folderStamp
-	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
+	doors.ModuleHost = []string{self(), hostCommand}
+	err := hub.Serve(hubDir(env), idle, done, doors, modules, daemonParts(env, socket)...)
 	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
 		next := os.Environ()
 		if errors.Is(err, hub.ErrStuck) {
@@ -226,7 +239,7 @@ func hubDir(env map[string]string) string {
 func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Modules: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }}
 }
 

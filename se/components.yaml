@@ -1,0 +1,19 @@
+# The default entries of every project's component list (MOD1.11). A project's se.yaml adds its own under components:.
+# The hub starts a module only when this list or se.yaml names it, and only from its installed folder,
+# ~/.se/modules/<module>/. The hub and its doors (se/internal/hub, se/internal/io/) are no modules and are not here.
+components:
+  agent: {}
+  benchmark: {}
+  checks: {}
+  help: {}
+  install: {}
+  items: {}
+  learn: {}
+  log: {}
+  pages: {}
+  process: {}
+  sedoc: {}
+  settings: {}
+  shell: {}
+  vc: {}
+  work: {}
