@@ -162,7 +162,11 @@ func Home(files sio.Files, paths []string) *msg.Refusal {
 			continue
 		}
 		if from, ok := Derived(p, b); ok {
-			found = append(found, p)
+			shown := p
+			if strings.Contains(p, " ") {
+				shown = `"` + p + `"` // the remedy is a command
+			}
+			found = append(found, shown)
 			named = append(named, p+" (from "+from+")")
 		}
 	}
