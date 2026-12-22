@@ -109,6 +109,7 @@ type Outcome struct {
 	// Skips names the tests that skipped themselves, in one line; "" for none.
 	Skips  string
 	failed []skip   // the languages whose tool did not run
+	none   []string // the languages that SE has no runner for
 	built  []string // the folders of the packages that were only compiled, and build
 }
 
@@ -140,7 +141,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed []string, tree string, 
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, work: true,
 		fresh: len(ask.Names) == 0, progress: progress}, tree)
 	if len(ask.Names) == 0 {
-		o.Notes = append(o.Notes, noRunner(none)...)
+		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	}
 	return o, err
 }
@@ -160,7 +161,7 @@ func noRunner(langs []string) []cli.Note {
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
-	o.Notes = append(o.Notes, noRunner(none)...)
+	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	var skipped []skip
 	for _, l := range none {
 		off := "/se-config set rule." + NotRunRule + ".on false --project --reason <why>"
@@ -502,7 +503,7 @@ func Pending(x sio.IO, p string) []api.Finding {
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
 func Line(o Outcome) string {
 	if o.Selected == 0 {
-		return ""
+		return o.silent()
 	}
 	s := fmt.Sprintf("; %d passed", o.Passed)
 	if o.Failed > 0 {
@@ -511,7 +512,20 @@ func Line(o Outcome) string {
 	if n := o.Selected - o.Passed - o.Failed; n > 0 {
 		s += fmt.Sprintf(", %d not run", n)
 	}
-	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds())
+	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
+}
+
+// silent names the languages whose tests did not run at all: no count holds them. "" for none.
+func (o Outcome) silent() string {
+	var ls []string
+	for _, f := range o.failed {
+		ls = append(ls, f.lang)
+	}
+	ls = append(ls, o.none...)
+	if len(ls) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(ls, " and ") + " tests not run"
 }
 
 // Tell adds the notes of a run to the answer as warnings, and one warning that names the failed tests.

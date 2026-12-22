@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +34,27 @@ type kept struct {
 	last time.Time     // the last ask
 	idle time.Duration // how long the process stands with no ask; 0: keptIdle
 	rest *time.Timer   // ends a process that is idle; nil before the first ask
+	at   place         // the repository that the process reads
+}
+
+// place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
+// written. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+type place struct {
+	dir    os.FileInfo
+	config string
+}
+
+func placeOf(dir string) place {
+	p := place{}
+	p.dir, _ = os.Stat(dir)
+	if fi, err := os.Stat(filepath.Join(dir, ".git", "config")); err == nil {
+		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
+	}
+	return p
+}
+
+func (p place) same(q place) bool {
+	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
 // keptIdle is how long the kept process stands with no ask. It works in the repository, and Windows moves or removes
@@ -106,8 +129,12 @@ func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, 
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	defer k.used()
+	if now := placeOf(dir); k.cmd != nil && !k.at.same(now) {
+		_ = k.stop()
+	}
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
+			k.at = placeOf(dir)
 			if err = k.start(dir, env); err != nil {
 				return
 			}

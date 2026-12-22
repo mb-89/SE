@@ -119,6 +119,23 @@ func TestListFirstLine(t *testing.T) {
 	}
 }
 
+// An older installation: the list says what is on offer, and the command that installs it.
+func TestListNamesTheUpgrade(t *testing.T) {
+	x, _ := machine(t)
+	run(x, "", "install")
+	l, err := readLock(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.SE = "7.1.0"
+	if err := writeLock(x, l); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "upgrades: se 7.1.0 -> ") || !strings.HasSuffix(a.Result, "; RUNME setup upgrade installs them") {
+		t.Fatalf("list: %+v", a)
+	}
+}
+
 // A progress line comes once a minute of a long operation (Q15), on the progress stream.
 func TestProgress(t *testing.T) {
 	x, o := machine(t)

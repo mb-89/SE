@@ -153,9 +153,6 @@ const IdleEnv = "SE_HUB_IDLE"
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
-	if filepath.IsAbs(hubDir(env)) {
-		_ = programs.Process{}.Leave() // the daemon holds no project folder
-	}
 	b, handle, _ := programs.Process{}.Left() // what the daemon left whose place this one takes (hub.HandsOver)
 	socket := &localdoor.Socket{File: handle}
 	left := &hub.Left{}

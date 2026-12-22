@@ -54,17 +54,13 @@ func (Process) Detached(exe string, args, env []string) error {
 		return fmt.Errorf("no program at %s to start: %w", exe, err)
 	}
 	cmd := detached(exec.Command(exe, args...))
-	cmd.Env = env
+	cmd.Env, cmd.Dir = env, os.TempDir() // the folder of the caller may go away while the program runs
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	go func() { _ = cmd.Wait() }() // reaps the program (Unix) or its starter (Windows) if it ends first
 	return nil
 }
-
-// Leave makes the temp folder the working folder of this program: a daemon that keeps the folder it was started in
-// holds it, and Windows then moves and removes no project in which SE was called first.
-func (Process) Leave() error { return os.Chdir(os.TempDir()) }
 
 // ErrSessionsUnknown is LeadsSession's error where the system has no process sessions (Windows).
 var ErrSessionsUnknown = errors.New("no process sessions on this system")

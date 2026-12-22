@@ -36,7 +36,7 @@ func TestUnchangedIssueCostsNoRateReal(t *testing.T) {
 	}
 	repo := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")[0]
 	if repo == "" {
-		t.Skip("R1 needs SE_PLAN_REPOS=owner/name")
+		t.Skip("R1 needs SE_PLAN_REPOS=owner/name and a GitHub token")
 	}
 	d := realDoor(t)
 	s := &seen{rt: http.DefaultTransport}

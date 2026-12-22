@@ -38,7 +38,7 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	}
 	defer stopRetro()
 	answered := slices.Concat(nextRequests(x), cockpit, helps, retro, documentRequests(x), idRequests(x), settingRequests(x))
-	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(answered), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Caller(x.Env).Chat,
+	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(answered), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Starter(x.Env),
 		Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {
 		return cli.Fail(err.Error(), "restart the MCP server")

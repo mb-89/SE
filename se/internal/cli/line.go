@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,8 @@ type Line struct {
 	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
 	// request prints its help and "not built yet".
 	Answered func(request string) bool
+	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
+	Caller func() sio.Caller
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -46,6 +49,9 @@ const instance = ModuleName
 
 // findingsName is the findings family the status reads: every writer present (CK3.4).
 const findingsName = "findings/*"
+
+// checksName is the member of the family that holds the findings on the files; a check of the whole tree provides it.
+const checksName = "findings/checks"
 
 // Flags of the line itself, not of a manifest.
 func helpWord(w string) bool { return w == "-h" || w == "--help" }
@@ -117,7 +123,11 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
+		var caller sio.Caller
+		if l.Caller != nil {
+			caller = l.Caller()
+		}
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"), Proof: proof, Session: caller.Chat})
 		return err
 	})
 	if err != nil {
@@ -564,7 +574,11 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		s = &msg.State{Values: map[string]any{}}
 	}
 	if sel == nil {
-		fmt.Fprintln(stdout, summary(s))
+		part, err := partOf(p, s)
+		if err != nil {
+			return refuse(stderr, err)
+		}
+		fmt.Fprintln(stdout, summary(s)+part)
 	} else {
 		fs, err := readFindings(p)
 		if err != nil {
@@ -576,6 +590,20 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
+}
+
+// partOf gives what the line of se status adds when its counts of findings are not whole: no check read the whole tree
+// since the hub started, so they hold the files checked one by one. A ? says it by itself, and SE keeps no findings of a
+// foreign project.
+func partOf(p sio.HubPort, s *msg.State) (string, error) {
+	if s.Values["foreign"] != nil || at(s, "W") == "?" && at(s, "E") == "?" && at(s, "I") == "?" && at(s, "C") == "?" {
+		return "", nil
+	}
+	v, err := p.Count(findingsName)
+	if err != nil || !slices.Contains(v.Missing, checksName) {
+		return "", err
+	}
+	return " (findings of a part of the files only: se check --all checks them all)", nil
 }
 
 // summary is the line of se status: where the work is, and the seven counts.

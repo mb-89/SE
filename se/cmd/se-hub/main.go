@@ -67,9 +67,6 @@ func run(env map[string]string) int {
 	}
 	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
-	if filepath.IsAbs(dir) {
-		_ = programs.Process{}.Leave() // the daemon holds no project folder
-	}
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }, Env: env,

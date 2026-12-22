@@ -97,7 +97,8 @@ func TestSameNoteSameId(t *testing.T) {
 func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	h := learnOn(t)
 	noSession := askOf(t, climateAsk)
-	noSession.Session = ""
+	noSession.Session = "" // an agent's note names its session; a person's shell has none (TestANoteFromThePersonsShell)
+	noSession.Actor = "agent"
 	blank := askOf(t, climateAsk)
 	blank.Args["text"] = "   "
 	noText := askOf(t, climateAsk)
@@ -189,5 +190,16 @@ func TestStoreBehindOneInterface(t *testing.T) {
 	}
 	if o := open(t, h); len(o) != 1 || o[id] == nil {
 		t.Errorf("notes/open: %+v", o)
+	}
+}
+
+// A person writes a note in a shell of their own, where no agent session runs: it is kept as the shell's.
+func TestANoteFromThePersonsShell(t *testing.T) {
+	h := learnOn(t)
+	ask := askOf(t, climateAsk)
+	ask.Session, ask.Actor = "", "person"
+	h.Script(keepCall(t, ShellSession, textOf(ask)))
+	if _, err := h.Ask(AddName, ask); err != nil {
+		t.Fatal(err)
 	}
 }

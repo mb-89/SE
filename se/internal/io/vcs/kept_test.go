@@ -109,3 +109,37 @@ func TestKeptEndsWhenIdle(t *testing.T) {
 		t.Error("no kept process for a read after the rest")
 	}
 }
+
+// A person removes a project and starts it again at the same path while SE's daemon runs: the reads see the new one.
+func TestKeptFollowsARepositoryMadeAgain(t *testing.T) {
+	r := keptRepo(t)
+	show(t, r)
+	// Windows removes the folder once the idle process has ended
+	for end := time.Now().Add(3 * keptIdle); ; time.Sleep(50 * time.Millisecond) {
+		err := os.RemoveAll(r.Dir)
+		if err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(r.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", r.Dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(r.Dir, "b.md"), []byte("b\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Commit("again", nil, []string{"b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := r.Show("HEAD", "b.md"); err != nil || string(b) != "b\n" {
+		t.Errorf("show: %q %v; want the file of the new repository", b, err)
+	}
+	if fs, err := r.Files("HEAD"); err != nil || len(fs) != 1 {
+		t.Errorf("files: %v %v; want b.md", fs, err)
+	}
+}

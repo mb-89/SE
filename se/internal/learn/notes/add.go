@@ -54,6 +54,9 @@ func (s Local) Keep(n *msg.Note) (Kept, error) {
 	return Kept{Note: k, Where: "locally"}, err
 }
 
+// ShellSession is the session of a note that the person writes in a shell of their own.
+const ShellSession = "own"
+
 // Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
 type Learn struct {
 	port  sio.HubPort
@@ -131,11 +134,15 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: "the note has no text", Expectation: "a note with a text",
 			Remedy: "write the note after the command: /se:note <text>"}
 	}
-	if r.Session == "" {
+	session := r.Session
+	if session == "" && r.Actor == "person" { // the person's own shell has no session: the note is theirs all the same
+		session = ShellSession
+	}
+	if session == "" {
 		return nil, &msg.Refusal{Cause: "the note comes from no session", Expectation: "a note with its session",
 			Remedy: "send the note from a session: /se:note in the agent, or se note in a session's shell"}
 	}
-	note := &msg.Note{ID: ID(r.Session, text), Session: r.Session}
+	note := &msg.Note{ID: ID(session, text), Session: session}
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
