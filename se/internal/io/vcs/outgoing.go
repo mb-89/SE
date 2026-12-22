@@ -36,10 +36,13 @@ func (c *capped) Write(b []byte) (int, error) {
 const sentFormat = "%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f"
 
 // Outgoing: see sio.VersionControl.
-func (r *Real) Outgoing(remote, ref string, most int) ([]string, []sio.Sent, error) {
+func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	addresses, known, err := r.pushAddresses(remote)
 	if err != nil {
 		return nil, nil, err
+	}
+	if wanted != nil && !slices.ContainsFunc(addresses, wanted) {
+		return addresses, nil, nil
 	}
 	var sent []sio.Sent
 	name := strings.TrimPrefix(ref, "refs/tags/")
@@ -71,27 +74,27 @@ func (r *Real) Outgoing(remote, ref string, most int) ([]string, []sio.Sent, err
 // pushAddresses gives the addresses that git pushes to for the remote, and the remotes with one of them: what their
 // branches hold here is there. A name that is no remote is an address.
 func (r *Real) pushAddresses(remote string) (addresses, known []string, err error) {
-	urls := func(name string) []string {
-		out, err := r.git("", "remote", "get-url", "--push", "--all", name)
-		if err != nil {
-			return nil
-		}
-		return lines(out)
-	}
-	names, err := r.git("", "remote")
+	out, err := r.git("", "remote", "-v")
 	if err != nil {
 		return nil, nil, err
 	}
-	if slices.Contains(lines(names), remote) {
-		return urls(remote), []string{remote}, nil
+	at := map[string][]string{}
+	for _, l := range lines(out) {
+		name, address, _ := strings.Cut(l, "\t")
+		if address, ok := strings.CutSuffix(address, " (push)"); ok {
+			at[name] = append(at[name], address)
+		}
 	}
-	out, err := r.git("", "ls-remote", "--get-url", "--", remote)
+	if len(at[remote]) > 0 {
+		return at[remote], []string{remote}, nil
+	}
+	out, err = r.git("", "ls-remote", "--get-url", "--", remote)
 	if err != nil {
 		return nil, nil, err
 	}
 	addresses = []string{cmp.Or(strings.TrimSpace(out), remote)}
-	for _, n := range lines(names) {
-		if slices.Contains(urls(n), addresses[0]) {
+	for _, n := range slices.Sorted(maps.Keys(at)) {
+		if slices.Contains(at[n], addresses[0]) {
 			known = append(known, n)
 		}
 	}
@@ -163,13 +166,16 @@ func pathOf(s string) string {
 }
 
 // Outgoing: see sio.VersionControl. A line that is in no parent is one that the commit adds.
-func (f *Fake) Outgoing(remote, ref string, most int) ([]string, []sio.Sent, error) {
+func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	if !f.repo {
 		return nil, nil, ErrNoRepo
 	}
 	address, isRemote := f.RemoteURL(remote)
 	if !isRemote {
 		address = remote
+	}
+	if wanted != nil && !wanted(address) {
+		return []string{address}, nil, nil
 	}
 	id, err := f.resolve(ref)
 	if err != nil {

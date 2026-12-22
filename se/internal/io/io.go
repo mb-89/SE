@@ -187,7 +187,8 @@ type VersionControl interface {
 	// that no branch of the remote has here, newest first, with the lines that it adds. Of a merge these are the lines that
 	// no parent has. A name that is no remote is an address: what the remotes with that address have counts as there. A tag
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
-	Outgoing(remote, ref string, most int) (addresses []string, sent []Sent, err error)
+	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
+	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
 
 	// Branch.
 

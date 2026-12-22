@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -191,8 +192,8 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 		}
 	}
 	if made {
-		if addresses, _, _ := g.Outgoing(remote, "HEAD", 1); slices.ContainsFunc(addresses, func(a string) bool { return l.Public(private.HostOf(a)) }) {
-			return again("the line makes a commit and pushes it, and the guard cannot read a commit that is not there yet", "commit first, then push in a second call")
+		if goes, err := private.Goes(g, l, remote); err != nil || goes {
+			return cmp.Or(err, again("the line makes a commit and pushes it, and the guard cannot read a commit that is not there yet", "commit first, then push in a second call"))
 		}
 		return nil
 	}

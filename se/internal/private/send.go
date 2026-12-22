@@ -132,10 +132,7 @@ func (c Config) Where(home string) string {
 // Outgoing is Send for a push of ref to the remote with the port g: it reads the commits that the remote does not have, and the
 // texts more. For a host that is not public it reads none. most bounds the bytes that it reads (sio.ErrTooMuch); 0: all.
 func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more ...Text) error {
-	addresses, sent, err := g.Outgoing(remote, ref, most)
-	if !slices.ContainsFunc(addresses, func(a string) bool { return l.Public(HostOf(a)) }) && len(addresses) > 0 {
-		return nil
-	}
+	addresses, sent, err := g.Outgoing(remote, ref, most, l.open)
 	if err != nil {
 		return err
 	}
@@ -149,6 +146,15 @@ func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more 
 		}
 	}
 	return nil
+}
+
+// open says whether everybody may read what is at the address.
+func (l *List) open(address string) bool { return l.Public(HostOf(address)) }
+
+// Goes says whether a push to the remote with the port g goes to a public host. It reads no commit.
+func Goes(g sio.VersionControl, l *List, remote string) (bool, error) {
+	addresses, _, err := g.Outgoing(remote, "HEAD", 0, func(string) bool { return false })
+	return slices.ContainsFunc(addresses, l.open), err
 }
 
 // TextsOf gives what a commit sends: its author and the lines of its message that name a person, the rest of its message, and

@@ -99,20 +99,20 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		const want = `second; a b.md:2 "two and more"; a b.md:4 "++ four\nfive"; first; a b.md:1 "one\ntwo\nthree"`
 		for _, to := range []string{"origin", url} { // the address of a remote counts as the remote
-			at, sent, err := r.g.Outgoing(to, "HEAD", 0)
+			at, sent, err := r.g.Outgoing(to, "HEAD", 0, nil)
 			if err != nil || !slices.Equal(at, []string{url}) || added(sent) != want {
 				t.Errorf("to %s: %v %v %s; want %s to %s", to, at, err, added(sent), want, url)
 			} else if last := sent[len(sent)-1]; last.ID != first || last.Author != r.author || last.Message != "first\n\n+ a line" {
 				t.Errorf("the first commit: %+v", last)
 			}
 		}
-		if _, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0); err != nil || len(sent) != 3 {
+		if _, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0, nil); err != nil || len(sent) != 3 {
 			t.Errorf("to an unknown place: %d commits, %v; want the whole history", len(sent), err)
 		}
-		if at, _, err := r.g.Outgoing("origin", "HEAD", 10); !errors.Is(err, sio.ErrTooMuch) || len(at) != 1 {
+		if at, _, err := r.g.Outgoing("origin", "HEAD", 10, nil); !errors.Is(err, sio.ErrTooMuch) || len(at) != 1 {
 			t.Errorf("with a limit: %v %v; want ErrTooMuch and the address", at, err)
 		}
-		if _, sent, err := r.g.Outgoing("origin", "refs/tags/v1", 0); err != nil || len(sent) != 3 || sent[0].Message != "the message of v1" {
+		if _, sent, err := r.g.Outgoing("origin", "refs/tags/v1", 0, nil); err != nil || len(sent) != 3 || sent[0].Message != "the message of v1" {
 			t.Errorf("a tag: %+v %v; want its message first", sent, err)
 		}
 		if err := r.g.Push("origin", "main"); err != nil {
@@ -121,10 +121,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err := r.g.Fetch("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
-		if _, sent, err := r.g.Outgoing("origin", "main", 0); err != nil || len(sent) != 0 {
+		if _, sent, err := r.g.Outgoing("origin", "main", 0, nil); err != nil || len(sent) != 0 {
 			t.Errorf("after the push: %+v %v; want nothing", sent, err)
 		}
-		if _, _, err := r.g.Outgoing("origin", "nosuch", 0); err == nil {
+		if at, sent, err := r.g.Outgoing("origin", "nosuch", 1, func(string) bool { return false }); err != nil || len(sent) != 0 || len(at) != 1 {
+			t.Errorf("an address that nobody asks for: %v %v %v; want the address, and no commit read", at, sent, err)
+		}
+		if _, _, err := r.g.Outgoing("origin", "nosuch", 0, nil); err == nil {
 			t.Error("a ref that is not there gives no error")
 		}
 	})
@@ -149,7 +152,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, _, err := r.g.Merge("side", "join", nil); err != nil {
 			t.Fatal(err)
 		}
-		_, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0)
+		_, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0, nil)
 		if err != nil || len(sent) == 0 || sent[0].Message != "join" || len(sent[0].Adds) != 0 {
 			t.Errorf("%+v %v; want a merge that adds nothing", sent, err)
 		}
