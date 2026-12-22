@@ -42,12 +42,13 @@ type checkRun struct {
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
 // keeps it from run to run, until a file that it is read from changes (restsOn).
 type project struct {
-	mode    string // state.Mode; "" while nobody asked
-	chat    string // the chat of in
-	in      *state.Layers
-	formats map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	mods    []Module          // the elements with a manifest: a module for each folder of their code
-	built   bool              // mods is read
+	mode      string // state.Mode; "" while nobody asked
+	chat      string // the chat of in
+	in        *state.Layers
+	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker  // checks the module.yaml files that the project brings
+	mods      []Module          // the elements with a manifest: a module for each folder of their code
+	built     bool              // mods is read
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error
@@ -80,7 +81,9 @@ func newRun(x sio.IO) *checkRun {
 		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
 }
 
-func newProject() *project { return &project{formats: resolve.BuiltinTable().Formats} }
+func newProject() *project {
+	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker()}
+}
 
 // se says whether the tree is an SE project: only there findings are kept (C13).
 func (t *checkRun) se() bool {
@@ -103,7 +106,7 @@ func (t *checkRun) layers(chat string) state.Layers {
 func (t *checkRun) steps() []state.Step {
 	if !t.project.read {
 		t.project.read = true
-		t.model, _ = state.Model(t.x.Files)
+		t.model, _ = state.Model(t.x.Files, t.x.VCS)
 	}
 	return t.model
 }
@@ -308,7 +311,7 @@ func (t *checkRun) element(p string) []Module {
 	if err != nil {
 		return nil
 	}
-	m, err := resolve.Parse(p, b)
+	m, err := t.manifests.Parse(p, b)
 	if err != nil {
 		return nil
 	}

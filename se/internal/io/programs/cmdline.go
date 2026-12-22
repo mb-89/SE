@@ -70,10 +70,15 @@ func viaShell(path string) bool {
 	return strings.HasSuffix(p, ".bat") || strings.HasSuffix(p, ".cmd")
 }
 
+// noStart is the error of a program that is there and that this machine cannot start: for its caller it is not installed.
+type noStart struct{ error }
+
+func (e noStart) Unwrap() []error { return []error{e.error, sio.ErrNotInstalled} }
+
 // batchRefused is the refusal of a program that Windows would run through cmd.exe.
 func batchRefused(name, path string) error {
-	return &sio.Refused{Msg: name + " is the batch file " + path + ", which Windows runs through cmd.exe; SE runs " +
-		"no program through a shell; remedy: install the program's own .exe and put it first on the PATH"}
+	return noStart{&sio.Refused{Msg: name + " is the batch file " + path + ", which Windows runs through cmd.exe; SE runs " +
+		"no program through a shell; remedy: install the program's own .exe and put it first on the PATH"}}
 }
 
 // checkArgs refuses an argument that no system can pass: one with a NUL byte.

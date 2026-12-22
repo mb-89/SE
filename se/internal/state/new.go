@@ -106,7 +106,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
-		next + "\n" + Choice(fs) + "\nThe work stays on this machine; " + RemoteOffer)
+		next + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
 	if !here && InRepo(x.VCS) {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
 	}
@@ -128,12 +128,12 @@ func empty(f sio.Files) bool {
 }
 
 // Choice says in one sentence which process the project has, and when the larger one comes.
-func Choice(f sio.Files) string {
-	model, err := Model(f)
+func Choice(f sio.Files, g wstate.Git) string {
+	model, err := Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""
 	}
-	if process.SizeOf(f) == process.Full {
+	if process.SizeOf(f, g) == process.Full {
 		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
 	}
 	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
@@ -158,7 +158,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	if len(paths) == 1 {
 		them = "it"
 	}
-	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files))
+	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS))
 }
 
 // projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
