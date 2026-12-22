@@ -53,6 +53,7 @@ type selection struct {
 	base                         string
 	changed                      []string
 	passed                       map[Result]bool
+	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
 }
 
@@ -64,23 +65,19 @@ type ran struct {
 	tests         []Result
 	suiteOnly     []string
 	left, skipped map[string]string
+	built         []string // the folders of the packages that were only compiled, and build
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
-	r.suiteOnly, r.tests = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...)
+	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
 	maps.Copy(r.left, o.left)
 	maps.Copy(r.skipped, o.skipped)
 }
-
-// notRun is the error of a tool that did not run, with a remedy of its own.
-type notRun struct{ cause, remedy string }
-
-func (e notRun) Error() string { return e.cause }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
 // sio.ErrNotImplemented is a part not built (no answer in the fake world).
@@ -109,8 +106,10 @@ type Outcome struct {
 	Left map[string]string
 	// Output is the file with the full output of the failed tests; "" for none.
 	Output string
-	skips  string // the tests that skipped themselves, in one line; "" for none
-	failed []skip // the languages whose tool did not run
+	// Skips names the tests that skipped themselves, in one line; "" for none.
+	Skips  string
+	failed []skip   // the languages whose tool did not run
+	built  []string // the folders of the packages that were only compiled, and build
 }
 
 // skip is a language whose tests did not run, and why.
@@ -162,9 +161,6 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
 	o.Notes = append(o.Notes, noRunner(none)...)
-	if o.skips != "" {
-		o.NotRun = append(o.NotRun, o.skips)
-	}
 	var skipped []skip
 	for _, l := range none {
 		off := "/se-config set rule." + NotRunRule + ".on false --project --reason <why>"
@@ -219,17 +215,18 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil && !hasTests(x, s, l):
 			continue
 		case err != nil:
-			remedy := "RUNME setup repair"
-			if e := (notRun{}); errors.As(err, &e) {
-				remedy = e.remedy
+			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
+			if !ok {
+				remedy = "RUNME setup repair"
 			}
-			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + err.Error(), Remedy: remedy + ", then se test"})
-			o.failed = append(o.failed, skip{l, err.Error(), remedy})
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
+			o.failed = append(o.failed, skip{l, cause, remedy})
+			all.add(r) // what it ran before it stopped
 			continue
 		}
 		all.add(r)
 	}
-	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
+	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests, o.built = all.total, all.reused, all.suiteOnly, all.left, all.tests, all.built
 	o.Selected = len(o.Tests)
 	for _, t := range o.Tests {
 		switch t.Result {
@@ -241,8 +238,8 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Took = x.Clock.Now().Sub(start)
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
-	if o.skips = skipLine(all.skipped); o.skips != "" {
-		o.Notes = append(o.Notes, cli.Note{Cause: o.skips, Remedy: "give each what its reason names, then se test <test>"})
+	if o.Skips = skipLine(all.skipped); o.Skips != "" {
+		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
 	}
 	var err error
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
@@ -279,7 +276,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		case strings.HasPrefix(a, "-"):
 			return cli.Refuse("unknown option "+a, Usage)
 		default:
-			ask = Ask{Names: append(ask.Names, a)}
+			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
 	}
 	if update && len(ask.Names) == 0 {
@@ -295,8 +292,13 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	var lines []string
 	if update {
 		var renewed []string
-		if renewed, changed, err = renew(x, ask, changed); err != nil {
+		var r Outcome
+		if renewed, r, changed, err = renew(x, ask, changed); err != nil {
 			return cli.Fail("cannot renew the golden files ("+err.Error()+")", Usage)
+		}
+		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
+			return cli.Refuse(fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+				r.Read("fix them, then se test --update again"))
 		}
 		if len(renewed) == 0 {
 			return cli.Refuse("no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
@@ -310,7 +312,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, tree, progress)
 	if err == nil {
-		err = checks.Apply(x, findings(o.Tests))
+		err = keepFindings(x, o)
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
@@ -360,36 +362,84 @@ func (o Outcome) knows(name string) bool {
 	return false
 }
 
-// renew runs the Go tests of the ask with -update, which write their golden files, and gives the files whose content
-// changed and the files now changed since HEAD. The result of this run does not count: the normal run after it judges.
-func renew(x sio.IO, ask Ask, changed []string) (renewed, now []string, err error) {
+// renew runs the Go tests of the ask with -update, which write their golden files. It gives the files whose content
+// changed (also a file that is as in HEAD again), the run, and the files now changed since HEAD. The run counts only
+// when it renewed nothing: the normal run after it judges.
+func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, now []string, err error) {
 	before := map[string]string{}
 	for _, p := range changed {
 		if before[p], err = filesHash(x.Files, []string{p}); err != nil {
-			return nil, nil, err
+			return nil, o, nil, err
 		}
 	}
-	if _, err = goTests(x, selection{ask: ask, all: true, work: true, update: true, changed: changed}); err != nil {
-		return nil, nil, err
+	r, err := goTests(x, selection{ask: ask, all: true, work: true, update: true, changed: changed})
+	if err != nil {
+		return nil, o, nil, err
 	}
 	if now, err = x.VCS.Changed("HEAD"); err != nil {
-		return nil, nil, err
+		return nil, o, nil, err
 	}
-	for _, p := range now {
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, now)))) {
 		sum, err := filesHash(x.Files, []string{p})
 		if err != nil {
-			return nil, nil, err
+			return nil, o, nil, err
 		}
 		if before[p] != sum {
 			renewed = append(renewed, p)
 		}
 	}
-	return renewed, now, nil
+	o.Tests = r.tests
+	if o.Tree, err = treeOf(x, now); err == nil {
+		o.Output, err = keepOutput(x, o.Results)
+	}
+	return renewed, o, now, err
 }
 
 // TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, or a change affects it and
 // it has not run since.
 const TestRule = "tst-001"
+
+// keepFindings reports the tests of the run to E6. A close is for a whole file (findings), so the open finding of a
+// test of that file that did not run now is reported again: only its own pass closes it.
+func keepFindings(x sio.IO, o Outcome) error {
+	fs := findings(o.Tests)
+	if len(fs) == 0 && len(o.built) == 0 {
+		return nil
+	}
+	open, err := checks.Open(x)
+	if err != nil {
+		return err
+	}
+	for _, f := range open.Findings { // a package that builds again
+		if f.Rule == TestRule && f.Cause == buildName+failed && slices.Contains(o.built, path.Dir(f.Path)) {
+			fs = slices.Insert(fs, 0, api.Closed(TestRule, f.Path))
+		}
+	}
+	if len(fs) == 0 {
+		return nil
+	}
+	notRun := func(f api.Finding) bool {
+		is := func(id string) bool {
+			file, name, _ := strings.Cut(id, "::")
+			return f.Path == file && f.Cause == name+failed
+		}
+		for id, why := range o.Left {
+			if why != ReasonPassed && why != ReasonContract && is(id) {
+				return true
+			}
+		}
+		return slices.ContainsFunc(o.Tests, func(t Result) bool { return t.Result == "skip" && is(t.ID) })
+	}
+	for _, f := range open.Findings {
+		if f.Rule == TestRule && notRun(f) {
+			fs = append(fs, f)
+		}
+	}
+	return checks.Apply(x, fs)
+}
+
+// failed ends the cause of the finding of a failed test, after its name.
+const failed = " failed"
 
 // findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
 // test.
@@ -402,7 +452,7 @@ func findings(tests []Result) []api.Finding {
 	}
 	for _, t := range tests {
 		file, name, _ := strings.Cut(t.ID, "::")
-		cause := name + " failed"
+		cause := name + failed
 		switch {
 		case t.Result == "pending":
 			cause = name + " has no pass since a change it builds from"
@@ -428,7 +478,9 @@ func effectiveMode(x sio.IO) Mode {
 	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
-			v, _ = port.Read(SettingsName)
+			if got, err := port.Read(SettingsName); err == nil {
+				v = got
+			}
 		}
 	}
 	return ReadMode(v)
@@ -468,13 +520,17 @@ func Tell(a cli.Answer, o Outcome) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
-		remedy := "fix them, then se test"
-		if o.Output != "" {
-			remedy = "read " + o.Output + ", " + remedy
-		}
-		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), remedy)
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), o.Read("fix them, then se test"))
 	}
 	return a
+}
+
+// Read puts the file with the full output of the failed tests, when there is one, before the rest of a remedy.
+func (o Outcome) Read(then string) string {
+	if o.Output == "" {
+		return then
+	}
+	return "read " + o.Output + ", " + then
 }
 
 // FailedIDs gives the ids of the tests that failed.

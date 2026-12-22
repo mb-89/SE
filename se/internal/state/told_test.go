@@ -75,7 +75,7 @@ func TestEachKeyIsWrittenWhereItIsRead(t *testing.T) {
 	s := NewSchema(map[string]any{"project.name": "", "tests.quiet": 5, "guard.git.force-push": "block"})
 	b := []byte("# mine\n")
 	for _, kv := range [][2]string{{"project.name", "rig"}, {"tests.quiet", "9"}, {"guard.git.force-push", "warn"}} {
-		b = s.setProject(b, kv[0], kv[1])
+		b = s.setProject(b, kv[0], kv[1], "because")
 	}
 	got, probs := st.ParseProject(b)
 	if len(probs) > 0 || got["project.name"].Module != "" || got["tests.quiet"].Module != "checks" || got["guard.git.force-push"].Module == "" {

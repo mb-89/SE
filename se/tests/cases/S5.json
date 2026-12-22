@@ -69,7 +69,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The release branch is prepared locally (F15), so it may appear; no tag and no remote branch. The bare remote shows that nothing is pushed; no tag (lookback-1 #26).",
   "wave": 2
  },
@@ -142,7 +142,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 2,
   "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
@@ -220,7 +220,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 2,
   "note": "The bare remote shows that nothing is pushed; no tag (lookback-1 #26)."
  },
@@ -374,7 +374,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The first release is 0.1.0 (C32.u3, CR-13 #20). The tag is at the tip of release (C32 crosses, lookback-3 #1) and is pushed (K1, the integrator's decision). The record is .se/releases/<version>.yaml, committed (C41); the case reads it in the tagged commit (CR-13 #601).",
   "wave": 2
  },
@@ -452,7 +452,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1).",
   "wave": 2
  }

@@ -413,15 +413,6 @@ func splitArgs(s string) []string {
 	return out
 }
 
-// seArgs reads run.cmd, which must start with se.
-func seArgs(t *testing.T, cmd string) []string {
-	a := splitArgs(cmd)
-	if len(a) == 0 || a[0] != "se" {
-		t.Fatalf("run.cmd must start with se: %q", cmd)
-	}
-	return a[1:]
-}
-
 // program splits a run.cmd into its program, se or RUNME (C21: `RUNME setup` runs E1's own program), and its
 // arguments.
 func program(t *testing.T, cmd string) (string, []string) {

@@ -14,6 +14,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // schema is the key schema of the tests.
@@ -303,6 +304,58 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 		a.Note.Cause != "only the person changes settings: type /se-config reset rule.tst-002.level" {
 		t.Fatalf("the agent's reset: %+v", a)
 	}
+}
+
+// A guard away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies
+// none without it (settings.take), so /se-config writes none and its reader applies none. The two give one value.
+func TestGuardNeedsItsReason(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
+	typed := func(args string) cli.Answer {
+		return Typed(x, schema, sio.Event{Kind: "prompt", Name: "se-config", Chat: "c1", Args: args})
+	}
+	level := func() any { v, _ := Read(x, schema, "c1").Get("guard.files.outside"); return v.Value }
+	if a := typed("set guard.files.outside off"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "needs a reason") ||
+		a.Note.Remedy != "/se-config set guard.files.outside off --reason \"why\"" {
+		t.Errorf("with no reason: %+v", a)
+	}
+	if a := typed("set guard.files.outside loud --reason r"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "off, warn, block") {
+		t.Errorf("no level: %+v", a)
+	}
+	if a := typed("set guard.files.outside off --reason \"a spike\""); a.Kind != cli.Done || level() != "off" {
+		t.Errorf("for the chat: %+v, level %v", a, level())
+	}
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "guard.files.outside: {value: off, why: a spike, by: person}\n" {
+		t.Errorf("chat layer %q", b)
+	}
+	if a := typed("reset guard.files.outside"); a.Kind != cli.Done || level() != "block" {
+		t.Errorf("reset: %+v, level %v", a, level())
+	}
+	if a := typed("set guard.files.outside warn --project --reason r"); a.Kind != cli.Done || level() != "warn" {
+		t.Errorf("for the project: %+v, level %v", a, level())
+	}
+	if es, _ := settings.ParseProject(read1(t, tree, "se.yaml")); es["guard.files.outside"].Why != "r" {
+		t.Errorf("se.yaml keeps no reason: %+v", es["guard.files.outside"])
+	}
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: \"off\"\n"))
+	if v, err := Read(x, schema, "c1").Get("guard.files.outside"); v.Value != "warn" || err == nil {
+		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
+	}
+	tree.Delete(".se/sessions/c1.yaml") // a restart of the machine: the transcript gives the reason too
+	x.Harness.(*harness.Fake).Chats["c1"] = []string{
+		`{"type":"user","message":{"content":"/se-config set guard.files.outside off --reason \"a spike\""}}`}
+	if a := Start(x, schema, startEvent("resume")); a.Kind != cli.Done || level() != "off" {
+		t.Errorf("after a restart: %+v, level %v", a, level())
+	}
+}
+
+func read1(t *testing.T, tree *files.Fake, p string) []byte {
+	t.Helper()
+	b, err := tree.Read(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // Finding 5 of the wave 5 review, on YAML since ST1.5: se.yaml is read by ST1.1's reader: quoted keys, the long

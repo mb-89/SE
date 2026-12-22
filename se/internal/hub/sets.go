@@ -23,10 +23,12 @@ const many = 64
 
 // head is the entry of a set in groups. Counts is nil in a seed entry: no writer wrote the set yet. Open says that a
 // change of the groups began: while it stands, the counts may not fit the groups. A writer that ended in its change
-// leaves it, so a reader then counts the members.
+// leaves it, so a reader then counts the members, and the next change closes it. Whole says that a writer gave the
+// whole set, not only some groups.
 type head struct {
 	Counts map[string]int `json:"counts"`
 	Open   bool           `json:"open,omitempty"`
+	Whole  bool           `json:"whole,omitempty"`
 }
 
 // groupKey gives the key of the entry of a group: the name and a hash of the group, because a key takes fewer
@@ -50,36 +52,36 @@ func (p *port) Change(name string, groups []string, fn func([]msg.Message) ([]ms
 	if err == nil {
 		err = grouped(name, n)
 	}
-	if err == nil && len(groups) == 0 {
-		err = refused("a change of "+name+" names no group", "a change names the groups it changes",
-			"name the groups, or write the whole set")
-	}
 	if err != nil {
 		return err
 	}
-	return p.change(name, n, groups, fn, false)
+	return p.change(name, n, groups, fn)
 }
 
 // change makes the members that fn gives the members of the groups of the set name; no groups stand for the whole
-// set. A change that changes nothing writes nothing. With known, the first write of an empty set makes it known: the
-// set has no member.
-func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error),
-	known bool) error {
+// set. A change that changes nothing writes nothing.
+//
+// Several processes may change one set at once. Each writes the head only while it is as the process read it. So the
+// counts are the old ones and the difference only when no other change ran between; else the members are counted.
+func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
 	p.b.changing.Lock()
 	defer p.b.changing.Unlock()
-	was, err := p.counts(name, n)
+	for {
+		if err := p.changeOnce(name, n, groups, fn); !errors.Is(err, ErrMoved) {
+			return err
+		}
+	}
+}
+
+// changeOnce is change; it gives ErrMoved, and wrote nothing, when another process wrote the head after it was read.
+func (p *port) changeOnce(name string, n msg.Name, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	h, rev, err := p.head(name)
 	if err != nil {
 		return err
 	}
 	old, err := p.members(name, n, groups)
 	if err != nil {
 		return err
-	}
-	now := maps.Clone(was)
-	if now == nil { // the first write: one that ended early may have left groups
-		if now, err = p.tally(name, n); err != nil {
-			return err
-		}
 	}
 	ms, err := fn(flat(old))
 	if err != nil {
@@ -110,11 +112,16 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 			gone = append(gone, g)
 		}
 	}
-	if len(puts)+len(gone) == 0 && (was != nil || len(now) == 0 && !known) {
+	whole := h.Whole || len(groups) == 0
+	if len(puts)+len(gone) == 0 && !h.Open && h.Whole == whole {
 		return nil
 	}
-	if was != nil { // before the first write the seed entry says that the set is not known
-		if err := p.putHead(name, head{Counts: was, Open: true}); err != nil {
+	now := head{Counts: maps.Clone(h.Counts), Whole: whole}
+	if now.Counts == nil {
+		now.Counts = map[string]int{}
+	}
+	if len(puts)+len(gone) > 0 {
+		if rev, err = p.putHead(name, head{Counts: now.Counts, Open: true, Whole: h.Whole}, rev); err != nil {
 			return err
 		}
 	}
@@ -122,29 +129,62 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 		if _, err := p.b.values.Put(groupKey(name, g), puts[g]); err != nil {
 			return p.lost(err)
 		}
-		add(now, n, old[g], -1)
-		add(now, n, next[g], 1)
+		add(now.Counts, n, old[g], -1)
+		add(now.Counts, n, next[g], 1)
 	}
 	slices.Sort(gone)
 	for _, g := range gone {
 		if err := p.b.values.Delete(groupKey(name, g)); err != nil {
 			return p.lost(err)
 		}
-		add(now, n, old[g], -1)
+		add(now.Counts, n, old[g], -1)
 	}
-	return p.putHead(name, head{Counts: now})
+	if !h.Open { // else another change was open: it ended early, or it still writes
+		if _, err = p.putHead(name, now, rev); !errors.Is(err, ErrMoved) {
+			return err
+		}
+	}
+	return p.closeCounted(name, n, whole)
 }
 
-// putHead writes the head of the set name.
-func (p *port) putHead(name string, h head) error {
+// closeCounted writes the head of the set name with the counts of its members now, again until no other change ran
+// between.
+func (p *port) closeCounted(name string, n msg.Name, whole bool) error {
+	for {
+		h, rev, err := p.head(name)
+		if err != nil {
+			return err
+		}
+		counts, err := p.tally(name, n)
+		if err != nil {
+			return err
+		}
+		if _, err = p.putHead(name, head{Counts: counts, Whole: whole || h.Whole}, rev); !errors.Is(err, ErrMoved) {
+			return err
+		}
+	}
+}
+
+// head gives the head of the set name and its revision; one with no counts for a seed entry.
+func (p *port) head(name string) (head, uint64, error) {
+	data, rev, err := p.b.values.Get(name)
+	if err != nil && !errors.Is(err, ErrNoKey) {
+		return head{}, 0, p.lost(err)
+	}
+	return headIn(data), rev, nil
+}
+
+// putHead writes the head of the set name while it has the revision rev; else it gives ErrMoved.
+func (p *port) putHead(name string, h head, rev uint64) (uint64, error) {
 	data, err := json.Marshal(h)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := p.b.values.Put(name, data); err != nil {
-		return p.lost(err)
+	now, err := p.b.values.Swap(name, data, rev)
+	if err != nil && !errors.Is(err, ErrMoved) {
+		return 0, p.lost(err)
 	}
-	return nil
+	return now, err
 }
 
 func (p *port) Count(name string) (sio.Value, error) {
@@ -161,28 +201,29 @@ func (p *port) Count(name string) (sio.Value, error) {
 // count gives the value name with its counts and no member.
 func (p *port) count(name string, n msg.Name) (sio.Value, error) {
 	return p.each(name, func(m string) (sio.Value, error) {
-		counts, err := p.counts(m, n)
+		h, _, err := p.head(m)
 		if err != nil {
 			return sio.Value{}, err
 		}
-		if counts == nil {
+		if h.Counts == nil {
 			return p.value(m, n)
 		}
-		return sio.Value{Name: m, Counts: counts, Provided: true}, nil
+		if h.Open {
+			if h.Counts, err = p.tally(m, n); err != nil {
+				return sio.Value{}, err
+			}
+		}
+		v := p.setValue(m, h)
+		v.Counts = h.Counts
+		return v, nil
 	})
 }
 
-// counts gives the counts of the set name; nil while no writer wrote it.
-func (p *port) counts(name string, n msg.Name) (map[string]int, error) {
-	data, _, err := p.b.values.Get(name)
-	if err != nil && !errors.Is(err, ErrNoKey) {
-		return nil, p.lost(err)
-	}
-	h := headIn(data)
-	if !h.Open {
-		return h.Counts, nil
-	}
-	return p.tally(name, n)
+// setValue gives the value of the set name with the head h, with no member and no count. A set whose default is
+// unknown is known once a writer gave the whole set: some groups say nothing about the others.
+func (p *port) setValue(name string, h head) sio.Value {
+	known := h.Whole || !unknown(p.b.defaults[name])
+	return sio.Value{Name: name, Provided: known, Unknown: !known}
 }
 
 // tally counts the members of the set name.
@@ -235,8 +276,9 @@ func (p *port) members(name string, n msg.Name, groups []string) (map[string][]m
 		entries[g] = data
 	}
 	out := make(map[string][]msg.Message, len(entries))
+	check := p.b.again()
 	for _, data := range entries {
-		ms, err := decodeValue(data, n.Type)
+		ms, err := decode(data, n.Type, check)
 		if err != nil {
 			return nil, causedBy("the value "+name+": ", err)
 		}

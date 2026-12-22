@@ -31,7 +31,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		{Rule: "des-004", Path: "other/contracts.json", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
-	run := newTreeIndex(x, false)
+	run := newRun(x)
 	if _, ok, err := checkFile(x, "", "ch6/contracts.json", true, run); !ok || !errors.Is(err, sio.ErrNotFound) {
 		t.Fatalf("%v %v", ok, err)
 	}
@@ -70,7 +70,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "module: []\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		found, ok, _ := checkFile(x, "", p, true, newTreeIndex(x, false))
+		found, ok, _ := checkFile(x, "", p, true, newRun(x))
 		if !ok || len(found) != 1 || found[0].Rule != "se-002" || found[0].Severity != "error" ||
 			!strings.Contains(found[0].Cause, formatOf(resolve.BuiltinTable().Formats, p)) {
 			t.Errorf("%s: %+v", p, found)
@@ -83,7 +83,7 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "format: modules/1\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		if found, ok, _ := checkFile(x, "", p, true, newTreeIndex(x, false)); !ok || len(found) != 0 {
+		if found, ok, _ := checkFile(x, "", p, true, newRun(x)); !ok || len(found) != 0 {
 			t.Errorf("%s: %+v", p, found)
 		}
 	}
@@ -101,7 +101,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := checkFile(x, "", "ch6/contracts.json", true, newTreeIndex(x, false))
+	found, _, err := checkFile(x, "", "ch6/contracts.json", true, newRun(x))
 	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
 	}
@@ -136,7 +136,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	}
 	c := &counting{VersionControl: g}
 	x := sio.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, _, err := checkFile(x, "", "ch6/contracts.json", true, newTreeIndex(x, false)); err != nil {
+	if _, _, err := checkFile(x, "", "ch6/contracts.json", true, newRun(x)); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(strings.Join(c.calls, ","), "show") { // tst-002 lists the tree, but reads no file from Git

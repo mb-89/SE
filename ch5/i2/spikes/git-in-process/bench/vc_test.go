@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -39,6 +40,9 @@ func adapters(t *testing.T, repo string) []VC {
 }
 
 func setup(t *testing.T) (string, string) {
+	if _, err := exec.LookPath("git"); err != nil { // se test cuts git off (C9)
+		t.Skip("real git: set SE_REAL=1")
+	}
 	repo, remote, err := Setup(t.TempDir(), tiny)
 	if err != nil {
 		t.Fatal(err)

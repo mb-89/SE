@@ -12,7 +12,7 @@ import (
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
 // the old TOML registry is gone. The old commands stay here, hidden, until the packages that rebuild their elements
 // remove them: se -h does not list them, and they run only under a name that no manifest declares. se mcp serves
-// the agent tools of the manifests, not these (RG1.3). registry/old-tools.yaml says what becomes of each.
+// the agent tools of the manifests, not these (RG1.3).
 
 // oldTool is one old command: its name, what it is for with its usage, and whether se runs it.
 type oldTool struct {
@@ -23,7 +23,7 @@ type oldTool struct {
 // oldHelp gives the help line of each old command, as its TOML manifest had it: what it is for, then its usage.
 func oldHelp() map[string]string {
 	return map[string]string{
-		"bench":       "time SE's overhead per use against its limits",
+		"bench":       "time SE's overhead per use against its limits: se bench [--agent]",
 		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
 		"check":       "check files: se check <path> | --changed | --all",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
@@ -36,7 +36,6 @@ func oldHelp() map[string]string {
 		"new":         "start an SE project, or write what an SE project lacks in this repository: se new [<name>]",
 		"push":        "push the work to the dev branch (se push dev) or to the release branch (se push release)",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
-		"retro":       "run a retro over the chats since the last retro",
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",

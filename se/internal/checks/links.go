@@ -14,7 +14,7 @@ var link = regexp.MustCompile(`!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*
 
 // brokenLinks is doc-001 (C05, IF3): each link of the Markdown file p to a file of the repository that is not there.
 // A link with a scheme (https:, mailto:) or to an anchor of the same file is not read; an anchor is cut off.
-func brokenLinks(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
+func brokenLinks(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
 	var out []Finding
 	for i, l := range strings.Split(string(b), "\n") {
 		for _, m := range link.FindAllStringSubmatch(l, -1) {

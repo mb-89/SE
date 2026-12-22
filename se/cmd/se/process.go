@@ -2,12 +2,11 @@ package main
 
 import (
 	"crypto/sha256"
+	"slices"
 	"sync"
-	"time"
 
 	"se/internal/hub"
 	sio "se/internal/io"
-	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/process"
 )
@@ -17,17 +16,14 @@ import (
 // program hands it to hub.Serve; the hub names neither (DEC-U88). MOD1.12 moves it into the process module program.
 func stepsPart(env map[string]string) hub.Part {
 	return func(h hub.Host) (func(), error) {
-		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb, clock.Real{}) })
+		h.Each(func(top string, hb sio.Hub) func() { return startSteps(disk(env, top), hb) })
 		return func() {}, nil
 	}
 }
 
-// modelCheck is how often the part reads the model's files again when no items/changed names them.
-const modelCheck = time.Minute
-
 // startSteps writes the steps of the project whose files f reaches on h at once, then after each items/changed that
-// names a file of the model and each minute whose read of the model differs. It gives the stop.
-func startSteps(f sio.Files, h sio.Hub, c sio.Clock) func() {
+// names a file of the model, and when the item index starts. It gives the stop.
+func startSteps(f sio.Files, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
 	if err != nil {
 		return func() {}
@@ -54,29 +50,22 @@ func startSteps(f sio.Files, h sio.Hub, c sio.Clock) func() {
 		}
 	}
 	write(true) // before the bus is given out: a reader finds the steps at once
-	stopWatch, err := p.Watch("items/changed", func(v sio.Value) {
-		for _, m := range v.Messages {
-			if it, ok := m.(*msg.Item); ok && process.ModelFile(it.Path) {
-				write(true)
-				return
-			}
+	stop, err := p.Watch("items/changed", func(v sio.Value) {
+		if len(v.Messages) == 0 { // the index starts to follow the files: they may have changed before
+			write(false)
+			return
+		}
+		if slices.ContainsFunc(v.Messages, func(m msg.Message) bool {
+			it, ok := m.(*msg.Item)
+			return ok && process.ModelFile(it.Path)
+		}) {
+			write(true)
 		}
 	})
 	if err != nil {
-		stopWatch = func() {}
+		return func() {}
 	}
-	done := make(chan struct{})
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case <-c.After(modelCheck):
-				write(false)
-			}
-		}
-	}()
-	return func() { close(done); stopWatch() }
+	return stop
 }
 
 // modelSum is a digest of the model's files: their names and bytes.

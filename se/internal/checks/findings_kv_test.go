@@ -3,8 +3,10 @@ package checks
 import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the fake
@@ -26,7 +29,29 @@ func kvHub(t *testing.T) sio.Hub {
 	m := hub.NewFake(c)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
+	machines.Store(h, func() sio.Hub { // a bus of the daemon's own, which stays open for the test
+		b, err := hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		return b
+	})
 	return h
+}
+
+// machines gives, for each hub of kvHub, the daemon's bus on its machine.
+var machines sync.Map
+
+// withIndex gives x with a hub on which the item index of its project answers, as the daemon runs it.
+func withIndex(t *testing.T, x sio.IO) sio.IO {
+	t.Helper()
+	if x.Hub == nil {
+		x.Hub = kvHub(t)
+	}
+	own, _ := machines.Load(x.Hub)
+	itemindex.Serve(t, own.(func() sio.Hub)(), x.Files, x.VCS)
+	return x
 }
 
 // kvIO gives an SE project in memory on the hub h.
@@ -99,11 +124,61 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
+	one := Finding{Rule: "doc-001", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
+	if err := Apply(x, []Finding{one}); err != nil { // one file was checked: it says nothing about the others
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+		t.Fatalf("a push after a check of one file: %v; want a refusal, for no check of the tree ran", err)
+	}
+	if err := Resolve(x, one.Rule, one.Path); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := Whole(x, "", nil); err != nil { // a tree with no finding: only now 0 is known
 		t.Fatal(err)
 	}
 	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 0 {
 		t.Fatalf("after a check of the whole tree: %+v %v; want a known empty set", o, err)
+	}
+}
+
+// One checked file is not the tree: its finding is kept, and the rest stays unknown until a check of the whole tree.
+func TestOneCheckedFileIsNotTheTree(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+	check := func() {
+		t.Helper()
+		if _, err := Paths(x, "", []string{"docs/a.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check()
+	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
+	}
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") || !strings.Contains(a.Result, "docs/a.md") {
+		t.Errorf("se findings: %q; want ? open, with the finding", a.Result)
+	}
+	if _, err := Whole(x, "", []string{"docs/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of the whole tree: %+v %v; want the finding, known", o, err)
+	}
+
+	x, tree = kvIO(t, kvHub(t))
+	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
+	check()
+	_ = tree.Seed("docs/a.md", []byte("We use it.\n"))
+	check()
+	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
+		t.Errorf("one file checked and fixed: %q; want ? open", a.Result)
+	}
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil {
+		t.Error("a push passes, and no check of the whole tree ran")
 	}
 }
 
@@ -141,4 +216,20 @@ func TestNoFindingsFile(t *testing.T) {
 func openOf(x sio.IO) []Finding {
 	o, _ := Open(x)
 	return o.Findings
+}
+
+// In a folder with no Git repository the rules of one file still check, and the answer names the rules that need the
+// tree. An item that the tree would hold is not said to be missing.
+func TestNoRepositoryIsSaid(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	x.VCS = vcs.NewFake(tree)
+	_ = tree.Seed("n.md", []byte("---\nid: X-1\ntraces: [Y-1]\n---\n# A\n\nSee [x](nope.md).\n"))
+	res, err := Paths(x, "", []string{"n.md"})
+	if err != nil || len(res.Found) != 1 || res.Found[0].Rule != "doc-001" {
+		t.Fatalf("%+v %v; want the finding of the broken link", res.Found, err)
+	}
+	if len(res.Missed) != 1 || res.Missed[0].Error() != "not checked: the item index of an SE project is missing" ||
+		res.Missed[0].Remedy != "se new <name> starts an SE project" {
+		t.Errorf("missed: %+v; want the item index, and a remedy that helps", res.Missed)
+	}
 }

@@ -83,11 +83,11 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	head, err := x.VCS.Log("HEAD")
+	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
+	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head.ID }) {
 		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push dev")
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
@@ -187,7 +187,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
 		return cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
-			"merge "+main+" into "+work+", make the tests pass, commit, then se push dev").Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
+			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push dev")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)), ""
 	}
 	a := cli.Result(line(id, main, r, res))
 	for _, n := range run.Notes {

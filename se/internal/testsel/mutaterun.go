@@ -108,6 +108,7 @@ type mutateWorld struct {
 	dirs        map[string]string
 	deps, built map[string][]string // per package with tests
 	tests       map[string][]goTest
+	rest        map[string]string // per package with tests: the hash of the other files its tests can read
 	modules     []checks.Module
 }
 
@@ -121,22 +122,26 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		return nil, err
 	}
 	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
-		deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}}
+		deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, rest: map[string]string{}}
 	data := testdata(x, selection{changed: changed}, dirs)
+	loose, whole := treeHashes(x, changed)
 	for ip, p := range plain {
 		abs := strings.ReplaceAll(p.Dir, `\`, "/")
 		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, dirs[ip]), "/")
 		if dirs[ip] == "." {
 			w.root = abs
 		}
-		tests, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return nil, err
 		}
 		tests = slices.DeleteFunc(tests, func(t goTest) bool { return t.suiteOnly })
 		if len(tests) > 0 {
 			w.deps[ip] = goDeps(plain, mains, ip)
-			w.built[ip], w.tests[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip]), tests
+			w.built[ip], w.tests[ip], w.rest[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip]), tests, loose
+			if leaves {
+				w.rest[ip] = whole
+			}
 		}
 	}
 	return w, nil
@@ -261,7 +266,7 @@ func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Bre
 	if err != nil {
 		return mutateKept{}, err
 	}
-	sum = hash([]byte(mutateVersion + " " + ip + " " + sum))
+	sum = hash([]byte(mutateVersion + " " + ip + " " + sum + " " + w.rest[u]))
 	at := mutateDir + hash([]byte(ip + " " + u))[:16] + ".json"
 	kept := mutateKept{Inputs: sum}
 	if b, err := w.x.Files.Read(at); err == nil {

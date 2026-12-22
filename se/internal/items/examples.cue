@@ -53,6 +53,19 @@ package msg
 	}
 }
 
+#requests: "items/ids": {
+	examples: "two items with one ID": {
+		outside: "project-files": "docs/requirements/"
+		ask: {args: {ids: ["REQ-7K3MQ", "F31", "F99"]}, actor: "agent", session: "s-41"}
+		answer: fields: {known: ["F31", "REQ-7K3MQ"], twice: "REQ-7K3MQ": ["docs/requirements/a.md", "docs/requirements/b.md"]}
+	}
+	examples: "new IDs of a prefix": {
+		outside: "project-files": "docs/requirements/"
+		ask: {args: {prefix: "REQ", ids: ["REQ-7K3MQ", "REQ-9ZZZZ"]}, actor: "agent", session: "s-41"}
+		answer: fields: {known: ["REQ-7K3MQ"], twice: {}, used: ["REQ-7K3MQ"], count: 1}
+	}
+}
+
 #requests: "items/put": {
 	examples: "a field report without an issue": {
 		ask:    {source: "learn", args: {path: "docs/findings/field-report-WP-12.md", template: "finding", fields: {package: "WP-12"}, body: "the rig needs a second sensor"}, actor: "worker", session: "w-12"}

@@ -1,11 +1,8 @@
 package resolve
 
 import (
-	"fmt"
 	"slices"
 	"strings"
-
-	"se/internal/msg"
 )
 
 // Correction is one input read as another (F33): the input it is (a flag, or "" for a name), the word given and the
@@ -18,30 +15,9 @@ func (c Correction) Line() string {
 	return "se: corrected: " + strings.TrimSpace(c.Input+" "+c.From) + " -> " + c.To
 }
 
-// Correct gives the one choice that word means without doubt, and the correction when it is not word itself (RG1.4,
-// F33). A choice is a reading of word when it differs only in letter case, when it is at edit distance 1 (Distance),
-// or when word is a prefix of it with at least two letters. A reading in another letter case wins over the others.
-// Two or more readings are refused, naming each; no reading is refused, listing the choices (Q5).
-func Correct(input, word string, choices []string) (string, *Correction, error) {
-	if slices.Contains(choices, word) {
-		return word, nil, nil
-	}
-	found := Readings(word, choices)
-	what := strings.TrimSpace(input + " " + fmt.Sprintf("%q", word))
-	expect := "one of " + strings.Join(choices, ", ")
-	switch len(found) {
-	case 1:
-		return found[0], &Correction{Input: input, From: word, To: found[0]}, nil
-	case 0:
-		return "", nil, &msg.Refusal{Cause: what + " is none of the choices", Expectation: expect,
-			Remedy: "write one of the choices"}
-	}
-	return "", nil, &msg.Refusal{Cause: what + " " + Ambiguous(found), Expectation: expect + ", or a word with one certain reading",
-		Remedy: "write the one you mean in full: " + strings.Join(found, " or ")}
-}
-
-// Readings gives the choices that word may mean, by the rules of Correct: the choices in another letter case when
-// there are any, else the near ones. A choice equal to word is its only reading.
+// Readings gives the choices that word may mean (RG1.4, F33): the choices in another letter case when there are any,
+// else the near ones: those at edit distance 1 (Distance), and those that word is a prefix of with at least two
+// letters. A choice equal to word is its only reading. One reading is a correction; two or more are refused.
 func Readings(word string, choices []string) []string {
 	if slices.Contains(choices, word) {
 		return []string{word}

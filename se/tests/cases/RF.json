@@ -1594,7 +1594,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.",
   "wave": 3
  },
@@ -1664,7 +1664,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {
@@ -1768,7 +1768,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1868,7 +1868,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1946,7 +1946,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -2004,7 +2003,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {
@@ -2086,7 +2085,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "lookback-3 #32.",
   "wave": 3
  },
@@ -2243,7 +2242,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {
@@ -2987,7 +2986,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c.",
   "wave": 3
  },
@@ -3072,7 +3071,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3,
   "note": "The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project."
  },
@@ -3131,7 +3130,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {
@@ -3262,14 +3261,20 @@
    },
    {
     "file": {
+     "path": "stories/G1.md",
+     "text": "---\nid: G1\nkind: story\n---\n\nThe sum is right.\n"
+    }
+   },
+   {
+    "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "// traces: G1\npackage calc\n\nfunc Add(a, b int) int { return a + b }\n"
     }
    },
    {
     "file": {
      "path": "calc/calc_test.go",
-     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+     "text": "// traces: G1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
     }
    },
    {
@@ -3279,12 +3284,15 @@
   "run": {
    "steps": [
     {
+     "cmd": "se check --all"
+    },
+    {
      "cmd": "se test"
     },
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
      }
     },
     {
@@ -3295,7 +3303,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
@@ -3319,7 +3327,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The check of the whole tree comes first: without it the open findings are not known.",
   "wave": 3
  },
  {
@@ -5286,7 +5294,7 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
+  "todo": "se push runs again in the shell. It refuses until se check --all ran on the project (findings/checks); this case is older than that gate and has no such step.",
   "wave": 3
  },
  {

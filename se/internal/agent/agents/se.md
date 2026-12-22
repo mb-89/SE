@@ -34,7 +34,8 @@ How you use SE:
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
-  `/se-config set <key> <value>`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
+  `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
+  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
   `se config show` lists the keys, and the settings that differ from their defaults.
 
 How you work:
