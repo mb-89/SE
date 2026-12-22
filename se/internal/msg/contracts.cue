@@ -198,7 +198,7 @@ package msg
 	path?:        #Text                        @go(,type=string)
 	text?:        string
 	disposition?: #Text                        @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
-	op?:          "keep" | "return" | "delete"                   // an ask to a note store
+	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
@@ -911,8 +911,8 @@ package msg
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps and returns private notes in the local log, outside the repository; Learn's fallback adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
+	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
 
