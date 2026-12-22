@@ -144,7 +144,8 @@ type Bus struct {
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
-	answering map[string]bool // the requests this process answers
+	answering map[string]bool // the requests this bus answers; false: its responder is not on the hub yet
+	id        string          // the last part of the subjects on which only this bus answers
 }
 
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
@@ -211,7 +212,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]bool{}}, nil
+		checker: c.Checker, o: o, answering: map[string]bool{}, id: newToken()[:16]}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -591,6 +592,11 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.b.mu.Lock()
+	if p.b.answering[name] { // each session answers the same requests for itself, and another one may be stopped
+		subject += "." + p.b.id
+	}
+	p.b.mu.Unlock()
 	raw, err := p.b.conn.Request(subject, data, callWait(n, p.b.o.Wait))
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
@@ -611,26 +617,37 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	}
 	b := p.b
 	b.mu.Lock()
-	twice := b.answering[name]
-	b.answering[name] = true
+	_, twice := b.answering[name]
+	if !twice {
+		b.answering[name] = false
+	}
 	b.mu.Unlock()
 	if twice {
 		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	stop, err := b.conn.Answer(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
-	if err != nil {
+	var stops []func()
+	stop := func() {
 		b.mu.Lock()
 		delete(b.answering, name)
 		b.mu.Unlock()
-		return nil, p.lost(err)
+		for _, s := range stops {
+			s()
+		}
 	}
-	return func() {
-		stop()
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
-	}, nil
+	answer := func(data []byte) []byte { return p.respond(name, n, fn, data) }
+	for _, on := range []string{subject, subject + "." + b.id} { // for every caller, and for this bus alone
+		s, err := b.conn.Answer(on, answer)
+		if err != nil {
+			stop()
+			return nil, p.lost(err)
+		}
+		stops = append(stops, s)
+	}
+	b.mu.Lock()
+	b.answering[name] = true
+	b.mu.Unlock()
+	return stop, nil
 }
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.

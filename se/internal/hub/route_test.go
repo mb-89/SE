@@ -68,6 +68,13 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 	return r
 }
 
+// silent is the connection of a stopped process: the hub delivers to it, and nothing comes back.
+type silent struct{ Conn }
+
+func (s silent) Answer(subject string, _ func([]byte) []byte) (func(), error) {
+	return s.Conn.Answer(subject, func([]byte) []byte { return nil })
+}
+
 // The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
@@ -245,6 +252,47 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		defer mu.Unlock()
 		if calls != 1 {
 			t.Errorf("the responder ran %d times, want 1", calls)
+		}
+	})
+	t.Run("a request goes to the caller's own responder", func(t *testing.T) {
+		wait := Options{Wait: 300 * time.Millisecond}
+		stopped, x := openBus(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
+		stopped.conn = silent{stopped.conn}
+		again := func() *Bus {
+			var b *Bus
+			var err error
+			if x.static != nil {
+				b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), wait)
+			} else {
+				b, err = Open(x.m, x.c, "ws-one", embedded(t), wait)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(b.Close)
+			return b
+		}
+		chat, shell := again(), again()
+		for who, b := range map[string]*Bus{"stopped": stopped, "chat": chat, "shell": shell} {
+			if _, err := portOf(t, b, "pages").Answer("pages/open", func(msg.Message) ([]msg.Message, error) {
+				return []msg.Message{&msg.Answer{Link: who}}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := b.conn.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 8 {
+			for who, b := range map[string]*Bus{"chat": chat, "shell": shell} {
+				ms, err := portOf(t, b, "agent").Call("pages/open", &msg.Request{Kind: "pages/open", Args: map[string]any{}, Actor: "agent"})
+				if err != nil {
+					t.Fatalf("the call of the %s: %v", who, err)
+				}
+				if got := ms[0].(*msg.Answer).Link; got != who {
+					t.Fatalf("the call of the %s: the %s answered", who, got)
+				}
+			}
 		}
 	})
 	t.Run("a call with no responder is refused", func(t *testing.T) {
@@ -647,7 +695,7 @@ func (s *spyConn) Publish(subject string, data []byte) error {
 }
 
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
-// name's own subject.
+// name's own subject. The caller's own responder has that subject with the bus's id.
 func TestNoLookup(t *testing.T) {
 	c := embedded(t)
 	spy := &spyConn{Conn: NewStatic(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))).Conn()}
@@ -668,13 +716,9 @@ func TestNoLookup(t *testing.T) {
 	spy.mu.Lock()
 	defer spy.mu.Unlock()
 	want, _ := Subject("ws-one", "guard/check")
-	for _, s := range spy.sent {
-		if s != want {
-			t.Errorf("the bus sent to %s; want only %s", s, want)
-		}
-	}
-	if len(spy.sent) == 0 {
-		t.Error("the call sent nothing")
+	want += "." + b.id
+	if len(spy.sent) != 1 || spy.sent[0] != want {
+		t.Errorf("the bus sent to %v; want only %s, once", spy.sent, want)
 	}
 }
 
