@@ -167,7 +167,7 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 	case err != nil:
 		return nil, err
 	case typ != "blob":
-		return nil, fmt.Errorf("%s at %s is a %s, not a file", p, ref, typ)
+		return nil, fmt.Errorf("%s at %s is a %s, not a file: %w", p, ref, typ, sio.ErrNotFound)
 	}
 	return b, nil
 }

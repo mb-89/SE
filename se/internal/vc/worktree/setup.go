@@ -13,6 +13,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/statedir"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
@@ -177,8 +178,8 @@ func index(marker string) int {
 
 // bound says whether a variable binds a program to another project (W7); GIT_CONFIG* is a prefix.
 func bound(key string) bool {
-	return slices.Contains([]string{"VIRTUAL_ENV", "CONDA_PREFIX", "PYTHONPATH", "PYTHONHOME", "NODE_PATH", "GIT_DIR",
-		"GIT_WORK_TREE", "GIT_INDEX_FILE"}, key) || strings.HasPrefix(key, "GIT_CONFIG")
+	return slices.Contains([]string{"VIRTUAL_ENV", "CONDA_PREFIX", "PYTHONPATH", "PYTHONHOME", "NODE_PATH"}, key) ||
+		slices.Contains(vcs.Bound(), key) || strings.HasPrefix(key, "GIT_CONFIG")
 }
 
 // Environment gives the worker's environment: env without the variables that bind to another project, and with

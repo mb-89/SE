@@ -850,6 +850,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if fs, err := r.g.Files("HEAD"); err != nil || strings.Join(fs, " ") != "a.md d/b.md" {
 			t.Fatalf("files after the outside commit: %v %v", fs, err)
 		}
+		if _, err := r.g.Show("HEAD", "d"); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("a folder is no file: %v", err)
+		}
 		if _, err := r.g.Show("HEAD", "nope.md"); !errors.Is(err, sio.ErrNotFound) {
 			t.Fatalf("a missing file after reads: %v", err)
 		}
@@ -901,6 +904,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if ch, err := r.g.Changed("work"); err != nil || len(ch) != 1 || ch[0] != "m.md" {
 			t.Fatalf("merged tree: %v %v", ch, err)
 		}
+		r.write("a.md", "edited\n")
+		if ch, err := r.g.Changed("work..main"); err != nil || strings.Join(ch, " ") != "m.md w.md" {
+			t.Fatalf("two commits, the tree is edited: %v %v; want m.md w.md", ch, err)
+		}
+		r.write("a.md", "a\n")
 		base := l[slices.IndexFunc(l, func(c sio.Commit) bool { return c.Message == "base" })].ID
 		if err := r.g.FastForward("work", base); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
 			t.Fatalf("backward move: %v", err)
@@ -1115,6 +1123,9 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		if _, err := g.Files("HEAD"); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("files: %v", err)
+		}
+		if _, err := g.Head("HEAD"); !errors.Is(err, sio.ErrNotFound) { // a folder with no repository has no commit
+			t.Fatalf("head: %v", err)
 		}
 	})
 }
