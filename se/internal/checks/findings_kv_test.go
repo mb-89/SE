@@ -49,9 +49,14 @@ func withIndex(t *testing.T, x sio.IO) sio.IO {
 	if x.Hub == nil {
 		x.Hub = kvHub(t)
 	}
-	own, _ := machines.Load(x.Hub)
-	itemindex.Serve(t, own.(func() sio.Hub)(), x.Files, x.VCS)
+	itemindex.Serve(t, daemonOf(x.Hub), x.Files, x.VCS)
 	return x
+}
+
+// daemonOf gives a bus of the daemon on the machine of the hub h of kvHub.
+func daemonOf(h sio.Hub) sio.Hub {
+	own, _ := machines.Load(h)
+	return own.(func() sio.Hub)()
 }
 
 // kvIO gives an SE project in memory on the hub h.

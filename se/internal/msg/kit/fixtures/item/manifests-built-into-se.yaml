@@ -250,7 +250,7 @@
         text: the level of the finding that Vale, the prose checker, does not run
         topic: finding.prose.vale
       - kind: parameter
-        text: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        text: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         topic: checks.background
       - kind: parameter
         text: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -533,7 +533,7 @@
           - error
           - critical
       - default: "on"
-        help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+        help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
         key: checks.background
         type: text
         values:
@@ -564,6 +564,10 @@
         name:
           - findings/se
         port: out finding
+      files:
+        name:
+          - files/changed
+        port: in state
       findings:
         name:
           - findings/checks
@@ -604,10 +608,18 @@
         name:
           - programs/run
         port: call request answer
+      run-files:
+        name:
+          - checks/run
+        port: answer request item
       settings:
         name:
           - settings/effective
         port: in settings
+      since:
+        name:
+          - files/since
+        port: call request item
       start:
         name:
           - release/start
@@ -660,7 +672,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 914ee0f257e6
+  hash: d8a5914b7d0f
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -702,6 +714,10 @@
         name:
           - cfg/set
         port: call request settings
+      check:
+        name:
+          - checks/run
+        port: call request item
       cockpit:
         name:
           - pages/open
@@ -793,7 +809,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 5e1dcdd751d9
+  hash: be607becd204
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1241,6 +1257,10 @@
         name:
           - items/changed
         port: out item
+      files:
+        name:
+          - files/changed
+        port: out state
       findings:
         name:
           - findings/items
@@ -1265,13 +1285,17 @@
         name:
           - items/query
         port: answer request item
+      since:
+        name:
+          - files/since
+        port: answer request item
       vc-read:
         name:
           - vc/read
         port: call request item
     sentinel: []
     title: Items
-  hash: 0fec45339b83
+  hash: 3cb4ed5f93e8
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item

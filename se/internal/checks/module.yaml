@@ -70,7 +70,7 @@ parameters:
     type: text
     default: "on"
     values: ["off", "on"]
-    help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+    help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
   - key: tests.background
     type: text
     default: "off"
@@ -242,6 +242,9 @@ ports:
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
   verdict: {port: answer request verdict, name: checks/verdict}
+  run-files: {port: answer request item, name: checks/run}
+  files: {port: in state, name: files/changed}
+  since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
   confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}
