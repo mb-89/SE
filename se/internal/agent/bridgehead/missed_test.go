@@ -113,13 +113,16 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	}
 }
 
-// A tool call whose workspace the daemon cannot open has no guard: it passes and counts.
+// A tool call whose workspace the daemon cannot open has no guard: it passes, says so and counts.
 func TestACallWithNoWorkspaceIsCounted(t *testing.T) {
 	var told []int
-	b := Bridge{Env: idEnv(""), Missed: &Missed{Tell: func(n int) { told = append(told, n) }}, At: func(string) (Place, bool) { return Place{}, false }}
+	b := Bridge{Env: idEnv(""), Missed: &Missed{Tell: func(n int) { told = append(told, n) }}, At: func(string) (Place, bool) { return Place{Files: barWorld()}, true }}
 	for _, event := range []string{"PreToolUse", "SessionStart"} {
-		if got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"`+event+`","tool_name":"Bash","tool_input":{"command":"ls"}}`),
-			barHeaders().Get); string(got) != `{}` {
+		got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"`+event+`","tool_name":"Bash","tool_input":{"command":"ls"}}`),
+			barHeaders().Get)
+		if event == "PreToolUse" {
+			saysUnchecked(t, event, got, "does not open")
+		} else if string(got) != `{}` {
 			t.Errorf("%s: %s; want {}", event, got)
 		}
 	}

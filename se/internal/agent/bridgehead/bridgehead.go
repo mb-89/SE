@@ -86,10 +86,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	v, err := check(h, a)
 	switch {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
-		if p.Missed != nil {
-			p.Missed()
-		}
-		out = unchecked(ev.Kind, err.Error())
+		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
@@ -118,8 +115,12 @@ func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 
 // unchecked is the answer of a tool call that no rule looked at. The call passes: with a broken SE the agent must be
 // able to repair it (the person, PS3.7 S11). The daemon runs, so the band does not show the fault: this text does, to
-// the agent and to the person. A call that was not checked never looks like one that was.
-func unchecked(event, cause string) sio.Answer {
+// the agent and to the person. A call that was not checked never looks like one that was. missed counts the call; nil:
+// nobody counts.
+func unchecked(event, cause string, missed func()) sio.Answer {
+	if missed != nil {
+		missed()
+	}
 	return sio.Answer{Event: event, Notice: "SE did not check this tool call, and let it pass: " + cause,
 		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
 			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +

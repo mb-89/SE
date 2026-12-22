@@ -120,6 +120,44 @@ func (r *faultRig) until(what string, limit time.Duration, ok func() bool) {
 	}
 }
 
+// install puts a new build in the place of se, as the setup does.
+func (r *faultRig) install() {
+	r.t.Helper()
+	b, err := os.ReadFile(r.se)
+	if err == nil {
+		err = os.WriteFile(r.se+".new", b, 0o700)
+	}
+	if err == nil {
+		err = os.Rename(r.se+".new", r.se)
+	}
+	if err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// A command that works while a new build takes over ends as it does on any other day.
+func TestRealACommandOutlastsTheHandover(t *testing.T) {
+	r := newFaultRig(t)
+	for i := range 800 { // enough for the check to be at work when the hub leaves
+		text := "# Doc\n\nText with a [link](doc" + strconv.Itoa(i+1) + ".md).\n"
+		if err := os.WriteFile(filepath.Join(r.proj, "doc"+strconv.Itoa(i)+".md"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		old := r.pid()
+		r.install()
+		for n := 0; r.pid() == old || r.pid() == 0; n++ {
+			if out := r.run("check", "--all"); strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
+				t.Fatalf("check %d in the handover: %s", n, out[:min(len(out), 400)])
+			}
+			if n > 20 {
+				t.Fatal("no new daemon")
+			}
+		}
+	}
+}
+
 // kill ends the process pid as a crash does.
 func kill(t *testing.T, pid int) {
 	t.Helper()
@@ -148,16 +186,7 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	r := newFaultRig(t)
 	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj: ") })
 	old := r.pid()
-	b, err := os.ReadFile(r.se)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(r.se+".new", b, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(r.se+".new", r.se); err != nil {
-		t.Fatal(err)
-	}
+	r.install()
 	n := 0
 	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
 		if got := r.hook(); got != "deny" {

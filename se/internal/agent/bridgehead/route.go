@@ -120,8 +120,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if harness != "claude" || json.Unmarshal(body, &m) != nil || m.Hook != "PreToolUse" {
 		return pass()
 	}
-	missed()
-	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause))
+	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause, missed))
 	return httpForm(m.Hook, code, out, errs)
 }
 
@@ -149,9 +148,6 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	p, ok := b.At(m.Cwd)
 	if !ok {
-		if m.Hook == "PreToolUse" && m.Cwd != "" { // the workspace did not open: no guard judges the call
-			missed()
-		}
 		return pass()
 	}
 	if p.project() {
