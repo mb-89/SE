@@ -183,9 +183,10 @@ func serveHub(env map[string]string) int {
 	doors := hubDoors()
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
-	doors.Folder = folderStamp
+	mem := files.NewMemory()
+	doors.Folder = func(top string) string { return folderStamp(mem, top) }
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
-	keeps := remembers(files.NewMemory())
+	keeps := remembers(mem)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, keeps(sentinel(env)), keeps(band(env)), keeps(stepsPart(env)), keeps(vcPart(env)), keeps(itemsPart(env)),
 		answersPart(env), keeps(localDoor(env, socket)))
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
@@ -263,8 +264,8 @@ func hubDoors() hub.Doors {
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the
 // repository. That is the time of a file that git writes at its init or clone only: the description, or the file .git
-// of a linked worktree and of a submodule.
-func folderStamp(top string) string {
+// of a linked worktree and of a submodule. The daemon asks it all the time, so the answer opens no file that it knows.
+func folderStamp(mem *files.Memory, top string) string {
 	if programs.StampOf(top) == "" {
 		return ""
 	}
@@ -273,7 +274,7 @@ func folderStamp(top string) string {
 	if programs.StampOf(filepath.Join(git, "HEAD")) == "" { // .git is a file
 		made = programs.StampOf(git)
 	}
-	return fmt.Sprint(sio.IsProject(files.Real{Root: top}), " ", made)
+	return fmt.Sprint(sio.IsProject(files.Real{Root: top, Memory: mem}), " ", made)
 }
 
 // self gives the path of this program's file. On Linux it follows a file that is moved aside, so a program that lives on

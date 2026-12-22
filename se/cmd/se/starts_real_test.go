@@ -232,6 +232,15 @@ func TestRealProgramStarts(t *testing.T) {
 		{"an edit of it", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 2 }\n"), 0},
 		{"a new text", edit("more.md", "# More\n\nShort.\n"), 4},
 		{"an edit of the new text", edit("more.md", "# More\n\nFine.\n"), 0},
+		{"a prompt after these edits", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
+		// A test names a requirement: with the prompt SE tells what a change of the text opens. Git compares the pages.
+		{"a requirement and its test", func() int {
+			return edit("req.md", "# Requirements\n\n- R1: a day costs at most 15 euros\n")() +
+				edit("a/r_test.go", "package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestR(t *testing.T) {}\n")()
+		}, 20},
+		{"a prompt after a change of a text", event("UserPromptSubmit", "", `,"prompt":"go on"`), 20},
+		{"an edit of the test", edit("a/r_test.go", "package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestR(t *testing.T) { _ = 1 }\n"), 20},
+		{"a prompt after an edit of the test", event("UserPromptSubmit", "", `,"prompt":"go on"`), 20},
 		// The state of the project is what changed since the checkpoints: git compares the files with the commits.
 		{"before a compaction", event("PreCompact", "", `,"trigger":"auto"`), 8},
 		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 5},

@@ -431,7 +431,6 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
-	Suspects
 }
 
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
@@ -462,6 +461,15 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	out := a.Event(ev.Kind)
 	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""
 	return out
+}
+
+// Suspects tells the agent the open looks with the person's prompt (trc-002): the person changed a text by hand, and asks
+// for something else. "" for none.
+func Suspects(x sio.IO) string {
+	if state.Mode(x) != "SE" {
+		return ""
+	}
+	return checks.LookText(withCalls(x))
 }
 
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the

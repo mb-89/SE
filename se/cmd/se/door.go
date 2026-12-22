@@ -97,7 +97,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				if text, ok := app.Prompt(x, chat, prompt); ok {
 					return text, true
 				}
-				text := deskOf(top).Tell(x())
+				text := app.Suspects(x())
 				return text, text != ""
 			}
 			mu.Lock()

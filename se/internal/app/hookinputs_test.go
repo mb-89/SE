@@ -20,6 +20,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
+	"se/internal/testkit/itemindex"
 )
 
 // The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
@@ -396,16 +397,49 @@ func (p meterPort) Change(name string, groups []string, fn func([]msg.Message) (
 	})
 }
 
+// asked counts the compares of the files with an older commit: each starts programs.
+type asked struct {
+	sio.VersionControl
+	n int
+}
+
+func (g *asked) Changed(base string) ([]string, error) {
+	if base != "HEAD" {
+		g.n++
+	}
+	return g.VersionControl.Changed(base)
+}
+
 // A prompt of the person tells the agent each open look: the person changed a requirement by hand and asks for something
 // else. The agent need not run a check to see it. With no open look, no page of requirements, or no SE project, a prompt
-// adds nothing.
+// adds nothing. Git compares the files only when a text is another one than before.
 func TestPromptTellsTheSuspects(t *testing.T) {
 	x, tree := world(t, true)
-	var s Suspects
-	ask := func() string { return s.Tell(x) }
-	if got := ask(); got != "" {
-		t.Errorf("no requirement: %q", got)
+	itemindex.Serve(t, x.Hub, x.Files, x.VCS)
+	g := &asked{VersionControl: x.VCS}
+	o := withCalls(x)
+	o.VCS = g
+	p, err := x.Hub.Port(checks.ModuleName)
+	if err != nil {
+		t.Fatal(err)
 	}
+	stop, err := checks.Own(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	ask := func() string { return Suspects(x) }
+	// quiet says that a prompt gives want, and that nothing compared the files for it.
+	quiet := func(what, want string) {
+		t.Helper()
+		was := g.n
+		if got := ask(); got != want || g.n != was {
+			t.Errorf("%s: %d compares, and the text %q", what, g.n-was, got)
+		}
+	}
+	quiet("no requirement", "")
+	_ = tree.Seed("a.go", []byte("package a\n"))
+	quiet("code of no requirement", "")
 	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n- R2: no test\n"))
 	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"))
 	if _, err := x.VCS.Commit("fees", nil, []string{"."}); err != nil {
@@ -425,9 +459,12 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	if strings.Contains(got, "R2") {
 		t.Errorf("it names more than the open looks:\n%s", got)
 	}
-	m := &reads{read: map[string]int{}} // the next prompt with no change between reads the changed files only
-	if again := s.Tell(m.over(x)); again != got || m.read["tests/test_fee.py"] != 0 {
-		t.Errorf("the second prompt reads %v and tells %q", m.read, again)
+	quiet("a prompt with no change", got)
+	_ = tree.Seed("a.go", []byte("package a\n"))
+	quiet("other code while a look is open", got)
+	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 20\n"))
+	if got := ask(); got != "" { // a look was open, and the change of the test closes it
+		t.Errorf("the test follows the text: %q", got)
 	}
 	if err := x.Files.Remove("se.yaml", "settings"); err != nil {
 		t.Fatal(err)

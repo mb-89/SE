@@ -122,7 +122,7 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
 	})
 }
 

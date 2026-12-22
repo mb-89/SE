@@ -38,6 +38,7 @@ type Real struct {
 	kept  kept     // the kept process of the object reads (kept.go)
 	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
 	list  atomic.Pointer[listed]
+	told  told          // what git said of the history
 	known memo          // where the repository is, and its settings (plain.go)
 	late  bool          // git did not tell At in time where the repository is
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
@@ -347,7 +348,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	if !since.IsZero() {
 		args = append(args, "--since="+since.UTC().Format(time.RFC3339))
 	}
-	out, err := r.git("", append(args, ref, "--")...)
+	out, err := r.history(ref, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +374,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	out, err := r.git("", "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e", ref, "--")
+	out, err := r.history(ref, "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e")
 	if err != nil {
 		return nil, nil, err
 	}

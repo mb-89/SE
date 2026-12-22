@@ -30,6 +30,7 @@ type owned struct {
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
 	src   *watch.Fake
 	told  chan []string
+	git   *comparing
 	slow  atomic.Bool // each batch takes as long as an ask for every file may take
 }
 
@@ -44,18 +45,31 @@ func ownedOn(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 	t.Helper()
 	x := ruleWorld(t, fs)
 	cf := &countingFiles{Files: x.Files, reads: map[string]int{}}
-	w := &owned{t: t, reads: cf, src: src, told: make(chan []string, 4096)}
+	w := &owned{t: t, reads: cf, src: src, told: make(chan []string, 4096), git: &comparing{VersionControl: x.VCS}}
 	x.Hub = kvHub(t)
 	if src != nil {
 		itemindex.Follow(t, daemonOf(x.Hub), x.Files, x.VCS, x.Clock, src)
 	} else {
 		itemindex.Serve(t, daemonOf(x.Hub), x.Files, x.VCS)
 	}
-	x.Files = cf
+	x.Files, x.VCS = cf, w.git
 	w.x = x
 	w.start(x)
 	w.wait()
 	return w
+}
+
+// comparing counts the compares of the files with an older commit: each starts programs.
+type comparing struct {
+	sio.VersionControl
+	n atomic.Int32
+}
+
+func (g *comparing) Changed(base string) ([]string, error) {
+	if base != "HEAD" {
+		g.n.Add(1)
+	}
+	return g.VersionControl.Changed(base)
 }
 
 // start starts an owner on x.
@@ -156,6 +170,33 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		delete(w.reads.reads, lineFile)        // from where the looks begin
 		if got := w.reads.reads; len(got) != 1 || got["reqs/R7.md"] != 1 {
 			t.Errorf("the owner read %v; want the changed file, once", got)
+		}
+	}
+}
+
+// trc-002: while each text is what it was, no look can be open, so an edit of a test compares nothing with Git. A change
+// of a text does, and so does each edit until the text is settled.
+func TestOwnerComparesForAChangedText(t *testing.T) {
+	const test = "# serves: R1\ndef test_max():\n    assert fee(24) == "
+	w := newOwned(t, map[string]string{"docs/requirements.md": "- R1: a day costs at most 15 euros\n", "tests/test_fee.py": test + "15\n"})
+	for _, c := range []struct {
+		file, text string
+		compares   bool
+		look       string
+	}{
+		{"tests/test_fee.py", test + "15\n", false, ""},
+		{"docs/requirements.md", "- R1: a day costs at most 20 euros\n", true, "tests/test_fee.py"},
+		{"tests/test_fee.py", test + "20\n", true, ""},
+		{"docs/requirements.md", "- R1: a day costs at most 15 euros\n", true, ""},
+		{"tests/test_fee.py", test + "15\n", false, ""},
+	} {
+		was := w.git.n.Load()
+		w.edit(c.file, c.text)
+		if got := w.git.n.Load() != was; got != c.compares {
+			t.Errorf("%s with %q: it compares the files: %v; want %v", c.file, c.text, got, c.compares)
+		}
+		if got := LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
+			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
 	}
 }
@@ -266,7 +307,7 @@ func TestOwnerFollowsTheHistory(t *testing.T) {
 	if got := w.open(); !slices.Equal(got, []string{"ids-002 docs/a.md"}) {
 		t.Fatalf("an ID that was not taken: %v", got)
 	}
-	if _, err := w.x.VCS.(*vcs.Fake).CommitAll("a", false); err != nil {
+	if _, err := w.x.VCS.(*comparing).VersionControl.(*vcs.Fake).CommitAll("a", false); err != nil {
 		t.Fatal(err)
 	}
 	if a := Check(w.x, []string{"--all"}); !strings.HasSuffix(a.Result, "0 findings") {

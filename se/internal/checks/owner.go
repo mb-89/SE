@@ -3,6 +3,7 @@ package checks
 import (
 	"cmp"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -61,6 +62,7 @@ type Owner struct {
 	trace   *graph                       // the trace of the files; nil: a file with a node changed
 	open    []Look                       // the open looks of trace, as kept last
 	looked  string                       // the commits and the runs that open rests on
+	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
 	heard atomic.Value // the mark that files/changed told last
 	wake  chan struct{}
@@ -212,7 +214,8 @@ func (o *Owner) look() error {
 	}
 	head, _ := o.x.VCS.Head("HEAD")
 	h := &past{x: o.x}
-	at := base + " " + head.ID
+	revs := base + " " + head.ID
+	at := revs
 	if rs := h.runs(); len(rs) > 0 {
 		at += " " + rs[0].Time.String()
 	}
@@ -220,9 +223,16 @@ func (o *Owner) look() error {
 		return nil
 	}
 	g := newGraph(o.nodes())
-	open, err := looks(o.x, g)
-	if err != nil {
-		return err
+	now, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
+	texts := revs + " " + hashOf(string(now))
+	open, still := []Look(nil), true
+	if o.still != texts {
+		if open, still, err = looks(o.x, g); err != nil {
+			return err
+		}
+	}
+	if o.still = ""; still {
+		o.still = texts
 	}
 	severity := ""
 	if len(open) > 0 {
@@ -550,6 +560,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
+	open, _ := r.Args["looks"].(bool)
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -557,7 +568,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			ps = append(ps, p)
 		}
 	}
-	if len(ps) == 0 && !all && !trace {
+	if len(ps) == 0 && !all && !trace && !open {
 		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
 			Remedy: "name the files to check"}
 	}
@@ -571,7 +582,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			o.nudge()
 		}
 	}()
-	if all || trace {
+	if all || trace || open {
 		until := o.x.Clock.Now().Add(allWait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
@@ -589,6 +600,9 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 		if err := o.look(); err != nil {
 			return nil, err
+		}
+		if open {
+			return items.Record(RunName, Result{Looks: o.open})
 		}
 		ps = slices.Sorted(maps.Keys(o.files))
 	}
@@ -668,7 +682,7 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
 	for {
 		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
-		if err != nil || res.Due == 0 || args["trace"] != nil {
+		if err != nil || res.Due == 0 || args["trace"] != nil || args["looks"] != nil {
 			return res, err == nil && res.Due == 0
 		}
 	}
