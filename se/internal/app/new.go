@@ -32,6 +32,9 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 		starters = append(starters, s)
 	}
 	a := state.New(x, words, starters...)
+	if len(starters) > 0 { // the writer knows projects only: the answer names what was made
+		a.Result = strings.Replace(a.Result, "new SE project ", "new module repository ", 1)
+	}
 	if a.Kind == cli.Done {
 		_ = checks.First(withCalls(x), checks.SmallTree)
 		derived(x)

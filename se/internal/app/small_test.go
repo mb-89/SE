@@ -329,7 +329,8 @@ func TestNewMakesAModule(t *testing.T) {
 		}
 	}
 	code, out, errs := run(x, "", "new", "--module", "demo")
-	if _, err := tree.Read("demo/module.yaml"); err != nil || code != 0 || !strings.Contains(out, "module.yaml, skills/.gitkeep, first commit") {
+	if _, err := tree.Read("demo/module.yaml"); err != nil || code != 0 || !strings.HasPrefix(out, "new module repository demo in the new folder demo: ") ||
+		!strings.Contains(out, "module.yaml, skills/.gitkeep, first commit") {
 		t.Errorf("se new --module demo: %d %q %q, %v", code, out, errs, err)
 	}
 }
