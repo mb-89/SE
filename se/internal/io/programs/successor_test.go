@@ -12,9 +12,17 @@ import (
 // takerEnv makes the test binary act as a new build that takes over: it writes what it got to the file of this name.
 const takerEnv = "SE_TEST_TAKER"
 
+// newerEnv names a newer build, which takes the file of the taker as the taker starts; the taker then writes its stamp.
+const newerEnv = "SE_TEST_NEWER"
+
 // taker is the main of the new build.
 func taker() {
 	if to := os.Getenv(takerEnv); to != "" {
+		if newer := os.Getenv(newerEnv); newer != "" {
+			_ = os.Rename(newer, os.Args[0])
+			_ = os.WriteFile(to, []byte(Process{}.Stamp()), 0o600)
+			os.Exit(0)
+		}
 		left, door, ok := Process{}.Left()
 		if ok && door != nil {
 			if ln, err := net.FileListener(door); err == nil {
@@ -53,6 +61,13 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 				t.Fatalf("the successor wrote %q; want %q", got, want)
 			}
 		}
+	}
+	part := filepath.Join(dir, "part") // a file that is still written: the socket stays open for the next try
+	if err := os.WriteFile(part, []byte("a part of a program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Process{}).Successor(part, nil, os.Environ(), []byte("the values"), door); err == nil {
+		t.Error("a part of a program started")
 	}
 	knows := filepath.Join(dir, "knows")
 	if err := (Process{}).Successor(os.Args[0], nil, append(os.Environ(), takerEnv+"="+knows), []byte("the values"), door); err != nil {

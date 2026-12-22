@@ -48,7 +48,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 	d.Left = &Left{}
 	var build atomic.Value
 	build.Store("1")
-	d.Program = func() string { return build.Load().(string) }
+	d.Runs, d.Program = "1", func() string { return build.Load().(string) }
 	r, _, end := served(t, dir, time.Second, d)
 	b, err := Open(r, d.Clock, "ws-one", embedded(t), Options{Wait: time.Second})
 	if err != nil {
@@ -62,6 +62,7 @@ func TestRealValuesComeOverTwice(t *testing.T) {
 		if err := ended(t, end); !errors.Is(err, ErrReplaced) {
 			t.Fatalf("the hub ended with %v; want a handover", err)
 		}
+		d.Runs = next
 		_, _, end = served(t, dir, time.Second, d)
 	}
 	if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || !v.Provided {

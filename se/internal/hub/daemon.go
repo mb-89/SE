@@ -255,7 +255,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
+	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:

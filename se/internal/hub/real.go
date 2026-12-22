@@ -46,9 +46,12 @@ type Doors struct {
 	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
 	// HUB1.7 C9).
 	Redial func(url func() (string, error)) nats.CustomDialer
-	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
+	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
+	// first moment on.
+	Runs string
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string

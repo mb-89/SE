@@ -258,6 +258,28 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	}
 }
 
+// A program file that does not run yet, as in the middle of a copy that pauses, ends no hub for good: the hub starts the
+// file once it is whole, and with only hooks open nothing else would.
+func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
+	r := newFaultRig(t)
+	whole := r.se + ".whole" // the hub still runs this file: it must start the one with its own name
+	if err := os.Rename(r.se, whole); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.se, []byte("a part of a program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the hub leaves for the file", 10*time.Second, func() bool { return r.pid() == 0 })
+	time.Sleep(time.Second) // the first start of the file has failed
+	if r.pid() != 0 {
+		t.Error("a hub runs, and the file does not: it is not the file that an install wrote")
+	}
+	if err := os.Rename(whole, r.se); err != nil {
+		t.Fatal(err)
+	}
+	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+}
+
 // The parts of the module host answer again after its process ended.
 func TestRealTheModuleHostComesBack(t *testing.T) {
 	r := newFaultRig(t)

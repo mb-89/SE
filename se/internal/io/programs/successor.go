@@ -19,13 +19,11 @@ const successorEnv = "SE_SUCCESSOR"
 const takeWait = 3 * time.Second
 
 // Successor starts exe detached, as Detached does, to take the place of this program: exe gets left on its standard
-// input, and a handle on the socket door (nil: none), which it closes here. It gives back once exe has read left. A
-// build that does not know the handover would hold the socket and answer nobody: it is ended and started with neither.
-// On Windows, whose starter passes no handle, exe starts with neither.
+// input, and a handle on the socket door (nil: none), which it closes here. When exe does not start, door stays open for
+// another try. It gives back once exe has read left. A build that does not know the handover would hold the socket and
+// answer nobody: it is ended and started with neither. On Windows, whose starter passes no handle, exe starts with
+// neither.
 func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File) error {
-	if door != nil {
-		defer door.Close()
-	}
 	if !passesHandles {
 		return p.Detached(exe, args, env)
 	}
@@ -51,6 +49,9 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	_, _ = in.Close(), says.Close()
 	if err != nil {
 		return err
+	}
+	if door != nil {
+		defer door.Close()
 	}
 	ended := make(chan struct{})
 	go func() { defer close(ended); _ = cmd.Wait() }()
