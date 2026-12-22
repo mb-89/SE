@@ -19,6 +19,11 @@ func TestCommands(t *testing.T) {
 		{"git status; ls | head -5", false, [][]string{{"git", "status"}, {"ls"}, {"head", "-5"}}},
 		{"$x = & git push & git log &", true, [][]string{{"$x", "="}, {"git", "push"}, {"git", "log"}}},
 		{"& git push `-f; git log", true, [][]string{{"git", "push", "-f"}, {"git", "log"}}},
+		// the words are what the shell passes on: a part that expands stays as it is written
+		{"echo a$(ls 'b)' \"c)\" (d))e \"x$(ls \"y z\")\" `ls f`g", false, [][]string{{"echo", "a$(ls 'b)' \"c)\" (d))e", "x$(ls \"y z\")", "`ls f`g"}}},
+		{`git log 2>&1 --all v2>x "a\"b" 'c'd`, false, [][]string{{"git", "log", "--all", "v2", "x", `a"b`, "cd"}}},
+		{"cat<<X -n; ls\nbody\n\tX\nX\ngit push", false, [][]string{{"cat", "-n"}, {"ls"}, {"git", "push"}}},
+		{"git tag 'it''s' \"a \"\"b`$c\"", true, [][]string{{"git", "tag", "it's", `a "b$c`}}},
 	} {
 		got, err := Commands(c.line, c.pwsh)
 		if err != nil || !reflect.DeepEqual(got, c.want) {

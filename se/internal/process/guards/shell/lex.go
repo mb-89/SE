@@ -138,6 +138,9 @@ func lex(s string, ps bool) (line, error) {
 			for i+1 < len(rs) && strings.ContainsRune("<>&|", rs[i+1]) {
 				i++
 			}
+			for dup := rs[i] == '&'; dup && i+1 < len(rs) && rs[i+1] >= '0' && rs[i+1] <= '9'; {
+				i++ // the stream number of `>&1` is no word
+			}
 		case ps && r == '&' && !(i+1 < len(rs) && rs[i+1] == '&'):
 			flush()                            // after a command: it runs in the background
 			cur = append(cur, word{text: "&"}) // before one: the call operator
