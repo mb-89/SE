@@ -1,0 +1,29 @@
+{
+  "id": "GP-5",
+  "title": "Chapter 5",
+  "bottom_line": "One item is open, so the gate waits.",
+  "overview": "The chapter chose the store of the records.",
+  "step": "5.7",
+  "passes_when": [
+    {
+      "item": "Each choice has a record.",
+      "met": "yes",
+      "output": "DR-1"
+    },
+    {
+      "item": "Each part fits its budget.",
+      "met": "no",
+      "missing": "The page takes 5 s too long."
+    }
+  ],
+  "start_reading": "DR-1, then AL1",
+  "stays_open": [
+    {
+      "point": "The page is too slow.",
+      "options": [
+        "draw less",
+        "give it more time"
+      ]
+    }
+  ]
+}

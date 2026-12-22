@@ -1,0 +1,17 @@
+[
+  {"fault": "a step that prepares no gate",
+   "patch": [{"op": "replace", "path": "/step", "value": "5.1"}],
+   "errors": [{"path": "/step", "rule": "doc.value", "says": ""}]},
+  {"fault": "no items",
+   "patch": [{"op": "remove", "path": "/passes_when"}],
+   "errors": [{"path": "/passes_when", "rule": "doc.missing", "says": ""}]},
+  {"fault": "met, but by what",
+   "patch": [{"op": "remove", "path": "/passes_when/0/output"}],
+   "errors": [{"path": "/passes_when", "rule": "doc.rule", "says": "names its output"}]},
+  {"fault": "not met, and no word on it",
+   "patch": [{"op": "remove", "path": "/passes_when/1/missing"}],
+   "errors": [{"path": "/passes_when", "rule": "doc.rule", "says": "what is missing"}]},
+  {"fault": "nowhere to start",
+   "patch": [{"op": "remove", "path": "/start_reading"}],
+   "errors": [{"path": "/start_reading", "rule": "doc.missing", "says": ""}]}
+]

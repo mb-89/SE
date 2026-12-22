@@ -13,6 +13,7 @@ se-std/step/decision-record@1.0.0: 554239e48fbb027d
 se-std/step/delta@1.0.0: e403936f4ba38c7a
 se-std/step/element-structure@1.0.0: 6748cc16b25db612
 se-std/step/function-structure@1.0.0: 227eac067d579a68
+se-std/step/gate-preparation@1.0.0: a92515026ca72613
 se-std/step/integration-tests@1.0.0: b4c6b9ff79b84013
 se-std/step/morphological-box@1.0.0: 32c4452ea7cab38d
 se-std/step/option-search@1.0.0: 77fcb4aeba58577f
