@@ -2217,9 +2217,13 @@
         name:
           - doc/trust
         port: answer request answer
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
     sentinel: []
     title: Documents
-  hash: 9701660e5677
+  hash: 1a66f9766ab1
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
