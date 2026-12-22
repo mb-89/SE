@@ -12,14 +12,8 @@ import (
 	"se/internal/resolve"
 )
 
-// moved are the folders whose errors all have their IDs, from se/. Each move card of ER1 adds its own.
-func moved() []string {
-	return []string{"internal/hub", "internal/agent", "internal/mcp", "internal/io", "internal/module", "internal/tools", "cmd/se-hook", "cmd/se-hub",
-		"internal/settings", "internal/resolve", "internal/learn/notes", "internal/log"}
-}
-
-// ER1.2 and ER1.3, new 6.5 sentence: err.shape gives no finding for the folders of moved. That se help shows each declared ID
-// is TestHelpShowsAnError.
+// ER1.2 to ER1.5, new 6.5 sentence: err.shape gives no finding for the whole code of SE. That se help shows each declared ID is
+// TestHelpShowsAnError.
 func TestErrorsHaveTheirShape(t *testing.T) {
 	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
@@ -44,8 +38,11 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 		return "", false
 	}
 	n := 0
-	for _, root := range moved() {
+	for _, root := range []string{"internal", "cmd", "process", "std", "tools", "tests"} {
 		err := filepath.WalkDir(filepath.Join(top, filepath.FromSlash(root)), func(p string, d fs.DirEntry, err error) error {
+			if d != nil && d.IsDir() && d.Name() == "testdata" {
+				return fs.SkipDir
+			}
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
 			}

@@ -37,9 +37,6 @@ type checkRun struct {
 	idRead  bool
 	missed  []Missed // the rules that could not do their work on the file in work
 	broken  error    // an input that is there and cannot be read: the run gives no answer
-	// was is the project at the last push, for err.shape, once pastRead says so
-	was      *checkRun
-	pastRead bool
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -54,8 +51,6 @@ type project struct {
 	errs      map[string]bool             // the IDs of the errors that the manifests declare, read with mods
 	built     bool                        // mods and errs are read
 	facts     map[string]map[string]facts // what err.shape asked of the Go files: folder -> file -> its facts
-	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt
-	pushed, pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
 	mods0    []Module
 	modsErr  error

@@ -825,7 +825,7 @@
       - kind: rule
         see:
           - release
-        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why. A line that was so at the last push is a warning; a new or changed one is an error and stops the push.
+        text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. Declare the ID under errors in the module.yaml of the module, and give the line the ID and a remedy. Where no remedy exists, write none and why.
         topic: err.shape
       - kind: rule
         see:
@@ -1111,7 +1111,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 289e7c04cb04
+  hash: 2335f41e3d60
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -3622,6 +3622,49 @@
         reserved:
           - module: '*'
     element: sedoc
+    errors:
+      - description: The document does not say everything that its form asks for, or says it in a wrong way.
+        id: doc.refused
+        remedy: correct each field that the line names
+      - description: SE cannot use the form that the document names.
+        id: doc.template
+        remedy: check the name and the version of the form as the line says
+      - description: A form of your own contradicts the form that it builds on. It may only ask for more.
+        id: doc.template.conflict
+        remedy: correct the rule that the line names, or give your form its own name
+      - description: A module of the project brings code of its own, and nobody said yet that you trust it.
+        id: doc.code.untrusted
+        remedy: read the code; if you trust it, run the command that the line gives
+      - description: You trust a version of a module that the project does not use.
+        id: doc.trust
+        remedy: trust the version that the line names
+      - description: A part of the request for the document is missing or cannot be read.
+        id: doc.args
+        remedy: correct what the line names
+      - description: A document has to be a .md file inside the project, and a page made from it another file beside it.
+        id: doc.path
+        remedy: give a path that fits
+      - description: There is a document at this path already, and SE does not write over it.
+        id: doc.exists
+        remedy: choose another path, or change the document that is there
+      - description: The project has no document at this path.
+        id: doc.missing-home
+        remedy: check the path, or make the document first
+      - description: The change does not fit the document, so nothing changed.
+        id: doc.patch
+        remedy: read the document again and make the change to the text that is there now
+      - description: The file is not a page that SE made from a document.
+        id: doc.page
+        remedy: make the page again from its document
+      - description: Changes on this kind of page cannot come back into the document.
+        id: doc.pull.pushonly
+        remedy: change the document itself, then make the page again
+      - description: SE makes pages as html or as markdown, and you asked for something else.
+        id: doc.adapter
+        remedy: choose html or markdown
+      - description: SE cannot write the document or its history.
+        id: doc.write
+        remedy: check that the disk has room and that you may write in the folder
     help:
       - kind: command
         text: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it. A template of the form front-matter, such as se-std/item/card, has its fields as the front matter of the file, as a work item has them.
@@ -3638,6 +3681,48 @@
       - kind: command
         text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
+      - kind: error
+        text: 'The document does not say everything that its form asks for, or says it in a wrong way. Remedy: correct each field that the line names.'
+        topic: doc.refused
+      - kind: error
+        text: 'SE cannot use the form that the document names. Remedy: check the name and the version of the form as the line says.'
+        topic: doc.template
+      - kind: error
+        text: 'A form of your own contradicts the form that it builds on. It may only ask for more. Remedy: correct the rule that the line names, or give your form its own name.'
+        topic: doc.template.conflict
+      - kind: error
+        text: 'A module of the project brings code of its own, and nobody said yet that you trust it. Remedy: read the code; if you trust it, run the command that the line gives.'
+        topic: doc.code.untrusted
+      - kind: error
+        text: 'You trust a version of a module that the project does not use. Remedy: trust the version that the line names.'
+        topic: doc.trust
+      - kind: error
+        text: 'A part of the request for the document is missing or cannot be read. Remedy: correct what the line names.'
+        topic: doc.args
+      - kind: error
+        text: 'A document has to be a .md file inside the project, and a page made from it another file beside it. Remedy: give a path that fits.'
+        topic: doc.path
+      - kind: error
+        text: 'There is a document at this path already, and SE does not write over it. Remedy: choose another path, or change the document that is there.'
+        topic: doc.exists
+      - kind: error
+        text: 'The project has no document at this path. Remedy: check the path, or make the document first.'
+        topic: doc.missing-home
+      - kind: error
+        text: 'The change does not fit the document, so nothing changed. Remedy: read the document again and make the change to the text that is there now.'
+        topic: doc.patch
+      - kind: error
+        text: 'The file is not a page that SE made from a document. Remedy: make the page again from its document.'
+        topic: doc.page
+      - kind: error
+        text: 'Changes on this kind of page cannot come back into the document. Remedy: change the document itself, then make the page again.'
+        topic: doc.pull.pushonly
+      - kind: error
+        text: 'SE makes pages as html or as markdown, and you asked for something else. Remedy: choose html or markdown.'
+        topic: doc.adapter
+      - kind: error
+        text: 'SE cannot write the document or its history. Remedy: check that the disk has room and that you may write in the folder.'
+        topic: doc.write
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -3671,7 +3756,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 43235ec092fb
+  hash: 2d6066706f90
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -4219,7 +4304,7 @@
       - description: The commit does not hold this file.
         id: vc.path.unknown
         remedy: check the path of the file and the commit
-      - description: The first part of an ID must be 2 to 10 capital letters or digits, such as REQ.
+      - description: The first part of an ID is 1 to 4 letters, such as REQ or D.
         id: vc.id.prefix
         remedy: write the prefix in that form
       - description: SE gives a limited number of new IDs at once.
@@ -4260,7 +4345,7 @@
         remedy: choose another name
       - description: The repository on GitHub is there, but the one on this machine failed.
         id: vc.create.local-failed
-        remedy: clone the repository from GitHub with git clone
+        remedy: delete the repository on GitHub, or run se new again in an empty folder with another name
       - description: A line of your list of private words is no pattern that SE can read.
         id: private.list
         remedy: correct the line that the message names
@@ -4308,7 +4393,7 @@
         text: 'The commit does not hold this file. Remedy: check the path of the file and the commit.'
         topic: vc.path.unknown
       - kind: error
-        text: 'The first part of an ID must be 2 to 10 capital letters or digits, such as REQ. Remedy: write the prefix in that form.'
+        text: 'The first part of an ID is 1 to 4 letters, such as REQ or D. Remedy: write the prefix in that form.'
         topic: vc.id.prefix
       - kind: error
         text: 'SE gives a limited number of new IDs at once. Remedy: ask for a number that the line allows.'
@@ -4347,7 +4432,7 @@
         text: 'GitHub does not take the name of the repository. You may have one with this name. Remedy: choose another name.'
         topic: vc.create.name-taken
       - kind: error
-        text: 'The repository on GitHub is there, but the one on this machine failed. Remedy: clone the repository from GitHub with git clone.'
+        text: 'The repository on GitHub is there, but the one on this machine failed. Remedy: delete the repository on GitHub, or run se new again in an empty folder with another name.'
         topic: vc.create.local-failed
       - kind: error
         text: 'A line of your list of private words is no pattern that SE can read. Remedy: correct the line that the message names.'
@@ -4415,7 +4500,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: ad0c75590b2e
+  hash: eaffa58b3380
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item

@@ -190,7 +190,6 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	cs = slices.DeleteFunc(cs, func(c sio.Commit) bool { return strings.HasPrefix(c.Trailers.Get(state.LookLine), state.HereFor) })
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
 		if v := first.Trailers.Get(state.LookLine); v != state.Here {
@@ -226,25 +225,6 @@ func settled(x sio.IO) (string, error) {
 		base = line
 	}
 	return base, err
-}
-
-// settledFor gives the commit from which one rule asks more than of the code before it: the last push, or the line of that
-// rule where it is newer, the oldest one (state.HereFor). "" with no commit.
-func settledFor(g sio.VersionControl, rule string) (string, error) {
-	base, err := lastPush(g)
-	if err != nil || base == "" {
-		return "", err
-	}
-	cs, _, err := g.Trailed(base+"..HEAD", state.LookLine)
-	if err != nil {
-		return "", err
-	}
-	for _, c := range slices.Backward(cs) {
-		if c.Trailers.Get(state.LookLine) == state.HereFor+rule {
-			return c.ID, nil
-		}
-	}
-	return base, nil
 }
 
 // had says whether the project was an SE project at the commit.

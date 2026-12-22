@@ -47,7 +47,6 @@ func TestErrorWithoutID(t *testing.T) {
 	const head = "package plant\n\nimport (\n\t\"se/internal/cli\"\n\tm \"se/internal/msg\"\n\t\"se/internal/hub\"\n)\n\n"
 	for name, c := range map[string]struct{ code, want string }{
 		"an empty ID":               {`var a = cli.Refuse("", "c", "r")`, "no ID"},
-		"before the ID came first":  {`var a = cli.Refuse("c", "r")`, "no ID"},
 		"a failure":                 {`var a = cli.Fail("", "c", "")`, "no ID, no remedy"},
 		"all at once without an ID": {`var a = cli.RefuseAll("", "stop", "r", nil)`, "no ID"},
 		"no field ID":               {`var a = m.Refusal{Cause: "c", Remedy: "r"}`, "no ID"},

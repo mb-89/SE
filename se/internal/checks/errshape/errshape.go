@@ -19,16 +19,14 @@ const (
 	cliPath = "se/internal/cli"
 )
 
-// Place is one place of a file that makes an error out of the shape: its line, its code in one line, and what it lacks.
+// Place is one place of a file that makes an error out of the shape: its line, and what it lacks.
 type Place struct {
 	Line   int
-	Code   string
 	Misses []string
 }
 
 // source is the parsed file and what tells its error places.
 type source struct {
-	src     []byte
 	fset    *token.FileSet
 	imports map[string]string // the local name of an import -> its path
 	in      string            // msgPath or cliPath in a file of that package, else ""
@@ -50,7 +48,7 @@ type Door struct{ ID, Remedy int }
 
 // parse reads the Go file p; nil where it does not parse, or where it names neither package and must be of no use.
 func parse(p string, src []byte, of Project, must bool) (*source, *ast.File) {
-	s := &source{src: src, fset: token.NewFileSet(), imports: map[string]string{}, Project: of}
+	s := &source{fset: token.NewFileSet(), imports: map[string]string{}, Project: of}
 	for _, own := range []string{msgPath, cliPath} {
 		if strings.HasSuffix("/"+path.Dir(p), strings.TrimPrefix(own, "se")) {
 			s.in = own
@@ -211,8 +209,6 @@ func Find(p string, src []byte, of Project) []Place {
 					remedy = n.Args[d.Remedy]
 				}
 				s.place(n, n.Args[d.ID], remedy)
-			} else if len(n.Args) == 2 && (s.is(n.Fun, cliPath, "Refuse") || s.is(n.Fun, cliPath, "Fail")) {
-				s.place(n, nil, n.Args[1]) // as the code was before the ID came first: the cause and the remedy
 			}
 		}
 		return true
@@ -269,14 +265,7 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 		}
 	}
 	if len(misses) > 0 {
-		code := func(from, to token.Pos) string {
-			return string(s.src[s.fset.Position(from).Offset:s.fset.Position(to).Offset])
-		}
-		text := code(n.Pos(), n.End())
-		if c, ok := n.(*ast.CallExpr); ok && len(c.Args) == 3 && misses[0] == "no ID" { // an empty ID is as good as none
-			text = code(n.Pos(), c.Args[0].Pos()) + code(c.Args[1].Pos(), n.End())
-		}
-		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Code: strings.Join(strings.Fields(text), " "), Misses: misses})
+		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Misses: misses})
 	}
 }
 
