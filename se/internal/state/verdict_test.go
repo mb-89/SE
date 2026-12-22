@@ -79,6 +79,26 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 	stands(t, x, "a report that says passed", wstate.GateOpen, "gate-1", "waits for the verdict of the person; the reviewer proposes: passed")
 }
 
+// F61.a: the person judges only what the preparation handed over. With no preparation, or one that a change of the chapter
+// overtook, the gate takes no verdict, and SE says which step comes first.
+func TestNoVerdictBeforeThePreparation(t *testing.T) {
+	for name, spoil := range map[string]func(x sio.IO, tree *files.Fake){
+		"a change after the report": func(x sio.IO, tree *files.Fake) { end(t, x, tree, "1.1", "ch1/a/a.md", "another text") },
+		"a change that is not committed": func(x sio.IO, tree *files.Fake) {
+			_ = tree.Seed("ch1/gate-prep/p.md", []byte("handed over in other words"))
+		},
+	} {
+		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
+		spoil(x, tree)
+		if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1.2 is not done") {
+			t.Errorf("%s: %+v", name, a)
+		}
+		if st, err := ReadStatus(x); err != nil || len(st.Judge) != 0 || st.Waits["gate-1"] != "1.2 is not done" {
+			t.Errorf("%s: %v waits %q; %v", name, st.Judge, st.Waits["gate-1"], err)
+		}
+	}
+}
+
 // F61.d: each of the three verdicts to its end, with the second gate after a failed one.
 func TestThreeVerdicts(t *testing.T) {
 	x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
