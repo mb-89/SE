@@ -1,0 +1,84 @@
+---
+id: PS5.1
+template: work-item
+group: PS5
+in: ["PS1.1"]
+kind: feature
+element: Process
+serves: ["F61.a", "F61.b", "F61.c"]
+where: ["se/process/gates/"]
+guidance: [work agent, RULES.md]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 240
+---
+# PS5.1 Gate steps
+
+## Overview
+
+Models gate preparation, the fresh reviewer and the review rounds. Delivers the gate steps, under the name `steps/gates`.
+
+Source: `ch6/i2/packages.yaml` on `claude/happy-tesla-va0d5i-night`.
+
+Outcome: a gate runs as modelled steps: preparation, a fresh reviewer, review rounds.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Model the gate steps from preparation to review rounds." |
+| O2 | Which checks show it is done? | yes | | a test per facet on a sample chapter for gate preparation, the fresh reviewer and the review rounds, where the reviewer gets only the exported chapter and the method (F61.a, F61.b, F61.c) |
+| O3 | Do the run flags follow the criteria? | yes | | Design and implementation run in an API session: no interface the person shapes is named. Neither is trivial: a new feature with three parts and no design yet. |
+
+Bottom line: model gate preparation, the fresh reviewer and the review rounds as gate steps.
+
+## Design
+
+The package adds two step definitions in CUE and one Go call. It moves the gate states to the Work queue, as WQ1.1 did for the step states.
+
+**The definitions** (`se/process/gates/gates.cue`, package `model`, embedded like `chapters/`):
+
+- `#GatePrep`: kind `step`, parameter `chapter` (int), tags `gate-prep` and `chapter-<n>`. It owns `ch<n>/gate-prep/`, which holds the Passes-when list with a link to the evidence of each item. Its inputs are every other step of the chapter.
+- `#Gate`: kind `gate`, parameters `chapter` (int) and `rounds` (list of round names, default the eight rounds of the method). Tags `gate`, `review` and `chapter-<n>`. Its one input is the chapter's gate preparation. It owns only `ch<n>/gate/`, the folder of its report.
+- Uses: `1.10`, `2.4`, `3.5`, `4.5` (`#GatePrep`) and `gate-1` to `gate-4` (`#Gate`), in `ch1.cue` to `ch4.cue`. The ids follow the board and the contract examples ("gate-6"). Each Passes-when list of PS1.3's handover goes into the step model of its gate preparation.
+- `#StepDef` gets one optional field, `chapter: int`. The loader fills it from the `chapter-<n>` tag, so the checks below know a step's chapter.
+
+**The method** (`se/process/guidance/gates/`): one guidance note per round, from the Methods page: 1 understandable and in form, 2 verify, 3 validate, 4 goals and traces, 5 red team, 6 steelman the opposite, 7 rating, 8 verdict (whether the gate can go to the person). Notes are tagged `review`, so PS1.2's resolution gives them to every gate. A note `gate-prep.md` (tag `gate-prep`) holds the five steps of the preparation's step model.
+
+**The checks**, at load, as findings with rule `process.model` and error severity:
+
+- F61.a: every step of chapter n is a transitive input of its gate preparation, and nothing but the gate takes the gate preparation as input. A chapter with no gate preparation, or a gate with an input other than its preparation, is an error.
+- F61.c: a gate owns only `ch<n>/gate/`. A gate use that owns another path is an error.
+
+**The fresh reviewer** (F61.b): a Go call `process.Brief(r *Resolution, gate string) (Brief, error)` in `se/internal/process/brief.go`. `Brief` holds `Gate`, `Paths` (the owned paths of the chapter's steps, the gate preparation included), `Method` (the gate's resolved notes, round notes first, in round order) and `Report` (the gate's owned folder). The caller reads the files at the gate preparation's checkpoint, so the reviewer sees the exported chapter as it was handed in. The brief holds nothing else: no chat, no notes, no paths of other chapters. Whoever starts the reviewer session (the agent binding, `session/start`) passes only the brief.
+
+**The rounds** (F61.c): the gate's report has the template `gate-report`, with one section per round of `rounds` and a bottom line. PS2.2's output check refuses a finished gate whose report lacks a round. The review changes nothing: a gate checkpoint that touches a chapter path makes that step's output newer than its checkpoint. WQ1.1's rule W2 then makes that step out of date, its gate preparation not green, and the gate not ready. No new code does this; a test proves it.
+
+**The gate states** (DEC W8 of WQ1.1: the Work queue owns the states): `steps/gates` keeps only the static gate. The Work queue derives each gate's state at each read: `not ready` while its preparation is not green, else `open`. PS5.2 adds `passed`, from the bless of the issue of the gate. `work/state` carries them in a new map `values.gates`. The process view (PG8) reads them there.
+
+**The install**: `process.Installed()` loads `chapters/` and `gates/` instead of `installed/steps.cue`, and the five old steps go (DEC-U52). The five old steps are chapter 6 steps, so the switch waits for chapters 5 to 8 (PS1.4). The build does the switch if PS1.4 has merged; else PS1.4 does it, and the report names that finding for PS1.4. Gates 5 to 7 then use `#Gate` and `#GatePrep` as they are.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | CUE `#GatePrep`, `#Gate` and `#StepDef.chapter` in `se/process/model/step.cue` and `se/process/gates/gates.cue`; Go call `process.Brief` with type `Brief`; hub value `steps/gates` (Process writes it); hub value `work/state` with `values.gates` (Work queue writes it); guidance notes `se/process/guidance/gates/*.md`; template `gate-report`; finding rule `process.model`. No CLI command, NATS subject, MCP tool or HTTP route is added. |
+| D2 | Does it change a contract? | yes | | Small change, as DEC-U75 allowed for WQ1.1, made in `se/internal/msg/contracts.cue` with fixtures and cases: `steps/gates` holds each gate with `chapter`, `inputs`, `owns`, `rounds` and no `state`; its default fixture and examples follow. `work/state` gets optional `values.gates`: gate id to `not ready`, `open` or `passed`. The request `gate/verdict` goes (#2516). `#Step` loses its gate-only `state`. |
+| D3 | Which traps could sink the implementation? | yes | | 1. Two owners of a gate state: `Resolution.Steps(gates)` still takes states; the build removes the parameter, and Work alone derives them. 2. A chapter-6 hole: removing the old five steps before PS1.4 leaves no chapter 6; the install rule above prevents it. 3. Cycles: a gate preparation whose inputs include the gate; the F61.a check refuses it, and CUE's input check (PS1.3 C9) catches unknown ids. 4. Changed `#Gate` defaults make every gate out of date (WQ1.1 W3); that is wanted (F43), and the test expects it. 5. A brief that leaks: the test lists the brief's paths and fails on any path outside the chapter. |
+| D4 | Will the implementation be trivial? | no | | New: two definitions, the eight round notes, the report template, two load checks, `process.Brief`, the gate state derivation and the contract change. Nothing is a spike: each part reuses PS1.1 to PS1.3, PS2.2 and WQ1.1. |
+| D5 | Can the implementation run in an API session? | yes | | Nothing from the person. The round texts are taken from the Methods page and the Gate 6 report, not written new. |
+| D7 | Does the module state only things about itself? | yes | | Process states the static gates (`steps/gates`), the brief and the load findings about its own model. The Work queue states the gate states (`work/state`, collected by the process view and `se status`). The output check of a gate report is PS2.2's. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+
+Bottom line: gates are two CUE definitions with the method as guidance, a brief that holds only the chapter and the method, and gate states in the Work queue.
+
+## Versions
+
+| Version | Date | By | Model | Change |
+| --- | --- | --- | --- | --- |
+| v1 | 2026-12-20 | Sweep |  | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix |  | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Runner | opus | Design: gate definitions, method notes, brief, load checks, gate states in the Work queue. |
+| v4 | 2026-12-22 | Session |  | Fix: a gate passes by the bless of its issue (#2516). No verdict, no request `gate/verdict` and no state `failed`. |

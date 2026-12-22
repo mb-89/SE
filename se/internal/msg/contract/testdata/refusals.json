@@ -7992,8 +7992,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8036,8 +8036,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8080,8 +8080,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"zzz\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8448,8 +8448,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"green\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },

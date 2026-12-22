@@ -1,0 +1,169 @@
+---
+id: PS5.4
+template: work-item
+template_version: 2
+group: PS5
+kind: feature
+element: Process
+serves: ["F61.f", "F37.e"]
+blocked_by: ["#2515", "#2516", "#2517", "#2527"]
+in: ["PS5.1", "PS5.2", "PS5.3", "CK2.5"]
+where: ["se/internal/state/review.go (new)", "se/internal/state/change.go", "se/internal/state/checkpoint.go", "se/internal/app/target.go", "se/internal/work/state/holds.go", "se/internal/process/gates.go", "se/internal/work/next.go", "se/process/guidance/gates/", "se/process/pins.cue", "stories/story-03.2-feed-forward-a-late-idea.md"]
+refs: ["ch6/i2/packages.yaml", "stories/story-03.2-feed-forward-a-late-idea.md", "use-cases/UC11", "#2516: the issue of a gate", "#2527: what a change touches", "#2528: when a late idea enters", "#2515: the fresh reviewer"]
+guidance: [work agent, Go code]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 120
+---
+
+# PS5.4 Delta reviews
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: O3 evidence written as Met and Missing. |
+| v4 | 2026-12-21 | Design | | Overview rewritten, Design added with rows D1 to D5 and D7 and a bottom line, O3 flagged pending Q1. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | Only the gates of the process are meant; what a change touches decides the size of the review, and what is left is to do that review. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoKXPHPpG5f2M1nJrWD | The base is the last review, so a repair before the bless is a small review too. No verdict is written a second time. |
+
+## Overview
+
+Goal: a late change costs a small review, not a whole one.
+
+You blessed a gate, and later something changes in a chapter behind it. The gate must look at that again. Without this
+issue the whole chapter is reviewed a second time, even for one word.
+
+What changes: SE compares the chapter with the text of the last review. That is the text you blessed, or the one that the reviewer read
+while you have not blessed it yet. So a repair after a review, and a gate that you sent back, need only a small review too. What
+the change touches decides the review:
+
+- **Checks only.** It touches no requirement, interface, budget or decision. SE runs its checks. When they find nothing,
+  your bless stands, and nobody reviews.
+- **Only the change.** It touches one of these four. A fresh reviewer reads only what changed since the last review.
+- **The whole chapter again.** It overturns a decision of that gate. The same holds for a gate
+  that was never reviewed, and for one whose reviewer said "failed".
+
+Each gate that the change reaches is looked at by itself. It is compared with its own last review. A gate whose
+chapter did not change keeps your bless. A new layout of the same words is no change.
+
+Story 3.2 still says that a small review at each gate is parked. The requirement asks for it. So this issue builds it, and
+takes the word "parked" out of the story.
+
+What you will see:
+
+- `/se:next` names the size and the reason, for example: "gate-3: review of the change only, F12 changed since
+  the last review".
+- After "checks only" SE says: "gate-6: no new review, no requirement, interface, budget or decision was touched".
+- In the other two cases the gate comes to you as a new issue (#2516). The report has a part on the change alone, so it is short.
+
+There is no new page and no new command.
+`se change gates` still tells you before you start what a change will cost.
+
+This is about the gates of the process. How an issue on GitHub is accepted belongs to the flow tool.
+
+Outcome: a late change gets a delta review at each gate it crosses.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Review a late change only for what it changed." |
+| O2 | Which checks show it is done? | yes | | F61.f: `TestLateChangeIsReviewedAtEachGate`, a change in chapter 3 of a sample project is reviewed at gate 3 and at each later gate it reaches, each against its own last review. F37.e: `TestSizeOfAReview`, one case each for checks only (a new layout too), the change only and the whole chapter, plus the gate never reviewed. F37.e: `TestChecksOnlyLetsTheBlessStand`, and with a finding the gate stays open. F61.f: `TestBriefHoldsOnlyTheChange`, a file that did not change is not in the reviewer's text. The agent cases `S3.2.r4`, `S3.2.r4b` and `UC11.f2` stay green (F37.e). |
+| O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session. Neither is trivial: a wrong size would let a change pass unseen. |
+
+Bottom line: SE measures each late change against the text of the last review, and the review is as big as what the change touches.
+
+## Design
+
+**What exists.** `se change gates <CR>` names the review of each later gate. `gateLines` in
+`se/internal/state/change.go` decides it: whole review when a decision of the gate changes, a delta review when a
+requirement, interface, budget or decision is touched, else the tools only. The cases `S3.2.r4`, `S3.2.r4b` and
+`UC11.f2` in `se/tests/cases` show it. It is a forecast from the file of a change request. Nobody does the review, and a
+change with no change request gets none. #2527 puts the reading of the trace below it onto the one graph.
+
+**1. One rule.** The choice inside `gateLines` becomes a function of its own, and nothing else decides a size:
+
+`sizeOf(gate Step, changed, touched []Item) (size, why string)`, in the new `se/internal/state/review.go`.
+
+1. The gate has no report yet, or its report says "failed": `full`.
+2. A changed item is a decision, and it names this gate or stands in the chapter that this gate closes: `full`.
+3. An item that changed, or that rests on one, is a requirement, an interface, a budget or a decision: `delta`.
+4. Else: `tools`.
+
+`gateLines` calls it with the items of the change request, without rule 1, and keeps its words.
+
+**2. The text of the last review.** `Base(gate)` is the newest commit with `SE-Step` of the gate: the end of its report, or the merge
+that brought it in blessed (#2516). Each gate has its own. A commit that says only that the checks were enough is no base.
+
+**3. What changed since.** At the end of a gate preparation, when the gate has a base:
+
+- the files: `x.VCS.Changed(base)`, cut to the paths that `BriefOf` gives for this gate;
+- the items: `items.Definitions` of each such file, once from the base (`x.VCS.Show`) and once now. It does not know the
+  items that only a step asks for, such as `D1` of step 5.4. Those come from the hold of the step (`itemIDs` and `item` in
+  `holds.go`). A new, a changed and a removed text all count as changed. Spaces and line ends do not count;
+- the steps 5.6 (budgets) and 6.3 (contracts) ask for sections and not for items. A changed text there counts as one item
+  of that kind, named by its file;
+- what rests on them: the reach of #2527. For a removed item the links of the old text count.
+
+When none of the chapter's files changed, the gate never lost its bless. A change that stops in an earlier chapter
+does not reach it.
+
+**4. What follows.** After `CommitStep` for the preparation, `target` in `se/internal/app/target.go` goes on with one of
+three. It stands there because `checks` uses the package `state`, so `state` cannot call the checks.
+
+- `tools`: SE runs the checks on the changed files (`checks.Paths`) and the test command, when a step of the chapter has
+  one. With no error, `Late.Carry` writes a commit for the gate with the line `SE-Review: checks only, ...`. What was said of the gate before counts on: a bless stays a bless, and without one the gate waits for it. With an error the gate stays
+  open, and the answer names the errors.
+- `delta`: the gate is open. The text for the reviewer is cut.
+- `full`: the gate is open, and everything is as in the first review.
+
+The size is not stored. `Read` of the states is asked often, so the size is worked out only for `/se:next` and for the
+reviewer, and only for a gate that is open and has a base.
+
+**5. The reviewer's text.** `Brief` in `se/internal/process/gates.go` gets `Since` (the base) and `Changed`: each
+changed item or section, with its old and its new text. For `delta` its `Paths` hold only the changed files and the last
+report. #2515 builds the step that gives a `Brief` to the fresh reviewer; it passes the two fields on.
+
+**6. The report.** The report of the last review stays as it is. The reviewer adds a part "Change since <commit>", with
+the findings on the change alone, and writes the line `Verdict:` anew. The seven rounds are there already,
+so `Missing` in `holds.go` needs no second list of sections. The end of the gate step is refused while the part for this
+base is missing. Then the gate comes to you as an issue (#2516).
+
+A new note `se/process/guidance/gates/delta.md` tells the reviewer: read only the change, ask what it breaks in the rest,
+and ask for the whole review when the change overturns a decision of the gate.
+
+**7. A repair after "passed with fixes"** is measured like every change, against the report that asked for it. So the reviewer reads
+only the repair.
+
+**Tests** stand in `se/internal/state/review_test.go` (new), on a sample project with three chapters and the fake Git.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | New: `sizeOf` and `Base` in `se/internal/state/review.go`, the fields `Since` and `Changed` of `Brief`. New too: `Late.Carry` and the line `SE-Review`. Used: `items.Definitions`, `checks.Paths`, `VersionControl.Show` and `Changed`. |
+| D2 | Does it change a contract? | no | | The size stands in the text of `next/get`. No message gets a field. |
+| D3 | Which traps could sink the implementation? | yes | | 1. A squash, a rebase or a shallow clone loses the base: then the size is `full`, never `tools`. 2. The report of the gate is itself a file that changes: it is not among the paths of the brief, and must not count. 3. The folder of the preparation always changes, for its text is written anew: it holds no item, so it must not make a `delta` by itself. 4. A kind can be missing: a row of a plain table has none (`Requirement.Kind`). For an item with no kind the step that holds it decides: 5.4 holds decisions, 5.6 budgets, 6.3 interfaces. With neither, it counts as touched, so the review is never too small. A test changes one line in each of the three steps and wants no `tools`. 5. Two changes on one day: the base is the last review, so both are in one. 6. The checks of a chapter with tests take time: they run only for `tools`. 7. `gateLines` has golden texts in `se/internal/state/change_test.go`; they stay. |
+| D4 | Will the implementation be trivial? | no | | A comparison of two texts, one shared rule and three ways to go on. |
+| D5 | Can the implementation run in an API session? | yes | | Go code and the fake Git. |
+| D7 | Does the module state only things about itself? | yes | | Process states the size for its own gates. The trace says what is touched, and it knows nothing of gates. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The list of the requirement decides: requirement, interface, budget, decision | The old list of "blessed parts" of an issue | F37.e names these four. The old list was about issues, and the flow tool has them now. |
+| CH2 | Measured from the text of the last review | From the file of a change request, or only from the text that you blessed | A change that nobody announced gets its review too. A repair before your bless gets a small one. |
+| CH3 | A decision of the gate brings the whole review | Any touched requirement, as in the old design | F37.e says so, and `se change gates` does it today. |
+| CH4 | After "checks only" your bless stands | Asking you again | Nobody has anything to judge. The commit says the reason. |
+| CH5 | Every gate the change reaches is measured | Only the next gate | Story 3.2 marks this as parked, but F37.e and F61.f ask for each gate. The mark in the story goes with this issue. |
+| CH6 | A gate whose chapter did not change is not opened | A small review there too | There is no text to read. What rests on the change is on the list of things to look at again, and that stops a push. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Shall SE's process take over the steps of chapters 5 to 7 and the gates with a fresh reviewer? | Without a fresh reviewer there is no review to make smaller. This is question 1 of the list, the same for all gate issues. | decision | How you work is yours to say: yes (recommended), or no, and then only the forecast of `se change gates` stays | Yes, after you have read one step. This design is for that answer. | |
+
+Bottom line: one rule sizes the review, the last review is the base, and only what changed goes to the reviewer.

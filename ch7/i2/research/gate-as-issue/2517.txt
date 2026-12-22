@@ -1,0 +1,139 @@
+---
+id: PS5.3
+template: work-item
+template_version: 2
+group: PS5
+kind: feature
+element: Process
+serves: ["F61.g", "F61.e", "F53.d"]
+blocked_by: ["#2515", "#2516", "#2816"]
+in: ["PS5.1", "PS5.2", "PS2.12"]
+where: ["se/internal/app/gateprep.go (new)", "se/internal/app/handin.go (new with #2516)", "se/internal/app/target.go", "se/internal/learn/notes/collect.go", "se/internal/learn/notes/report.go", "se/internal/learn/part.go", "se/process/guidance/gates/gate-prep.md", "se/process/pins.cue", "se/cmd/se/testdata/unreached.yaml"]
+refs: ["ch6/i2/packages.yaml", "stories/story-03.2-feed-forward-a-late-idea.md", "#2662: keeps the open notes; this issue starts its collector", "#2816: one shape for every open point", "#2516: the issue of a gate", "#2526: only you put an item into the backlog, and it takes its branch along"]
+guidance: [work agent, Go code]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 120
+---
+
+# PS5.3 Notes before a gate
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: O2's tests tied to the facets the issue serves; the label "New 6.5 sentence" removed. |
+| v4 | 2026-12-22 | Design | | Design written: API, rules, tests, questions D1 to D5 and D7, open points OP1 and OP2; Overview updated. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | The check now stands at the end of the gate preparation, and the notes for later chapters and the question per backlogged item are in. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoKXPHPpG5f2M1nJrWD | The backlog is asked for in the issue of the gate. The file with your answers and its template are gone. |
+
+## Overview
+
+Goal: nothing that somebody noted gets lost at a gate.
+
+A gate stands at the end of a chapter. Its last step before the review is the gate preparation: the agent cleans the
+chapter and hands it over. While the work ran, you and the agents left notes. Some of them nobody has looked at yet.
+
+What changes, at three moments:
+
+- **Before the review.** The gate preparation cannot end while a note is open. Each note gets one answer: done, dropped,
+  put into the backlog, a lesson learned, or an open question. Only the open questions go to the reviewer. They do not
+  stop the review. Before the gate passes, each one must say where it goes.
+- **For later chapters.** A review often finds something that belongs to a later chapter. When that chapter gets its own
+  gate, its preparation must list each such point and say what became of it.
+- **In the issue of the gate.** The issue lists each item in the backlog with its reason, and asks per item: does it stay, or
+  shall it go into the work? The proposal is that it stays.
+
+What you will see:
+
+- The agent works through the notes with you before a gate. SE names every open one at once, not one after the other.
+- In the issue of the gate (#2516) you say per backlogged item that it stays: bless its line. If you want one in the work, say so
+  in the bless with changes. The agent takes the mark off on the branch, and you see the gate once more.
+
+A note that comes in after the preparation belongs to the next gate or to the retro.
+
+Outcome: a gate opens only when every open note has its answer.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Settle every note before a gate opens." |
+| O2 | Which checks show it is done? | yes | | F61.g: `TestOpenNotesBlockTheGate`, the end of the preparation is refused and names each open note at once; a blank answer counts as none. An open question must stand in the handover and in the report, with a place to go, or the gate does not end. F61.e: `TestPointsForALaterChapter`, a point from gate 5 for chapter 6 must stand in the preparation of gate 6 with its state; one for chapter 7 is not asked for. F53.d: `TestTheIssueOfAGate`, the item stands in the issue with its reason and both answers. |
+| O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session: the questions are agreed in stories 3.2 and 12, and nothing needs you while they are built. Neither is trivial: a step can be refused, and you see new questions. |
+
+Bottom line: notes are settled before the review, points for a later chapter come back there, and the issue of the gate asks for the backlog.
+
+## Design
+
+**What exists.** `Collector.Collect` in `se/internal/learn/notes/collect.go` answers `notes/collect`. The first ask
+drafts `docs/retro/notes-<at>.md` with one entry per open note. The next one checks it, files it and deletes the notes.
+`CheckWith` in `report.go` names each entry that lacks something, all at once; a blank answer counts as none. The table
+`Dispositions()` has the answers. `TestOpenNoteCollectedByNextGate` covers it. No program starts this collector, and
+nothing calls it at a gate.
+
+**The moment.** Nothing opens a gate. Its state is derived: it is open when its preparation is green. So the check stands at the
+end of the preparation. While the preparation is refused, the gate stays "not ready".
+
+**1. Notes (F61.g).** `prepared` in `se/internal/app/gateprep.go` compares the open notes with the report of the notes,
+`docs/gates/notes-6.9.md`. A note without an entry gets an empty one, and the end is refused with the names of all. A report that
+is not complete is refused with each cause. The report goes into the commit of the preparation; the notes are deleted after it.
+An agent sees the names of the notes and not their texts.
+
+Each open question must stand in the section "Handover" of the preparation, and then in the report of the gate, in the table
+"Open points" with a place to go (#2816). `unsettled` refuses the end of the gate until then.
+
+**2. Points for later chapters (F61.e).** #2816 gives each gate report the section "Open points", where a point can go to
+`chapter 6`. The notes report can say the same. `forChapter(n)` reads the reports of the earlier gates and the notes
+reports, and gives each point that goes to chapter n, named by its gate: "gate-5 OP2".
+
+The preparation lists them in a section "Points from earlier chapters": each such ID with its state, `done`, `dropped` or
+`open`, and where one sees it. The end of the preparation is refused while an ID is missing, and names them all with the
+section. With no such point nothing is asked. So the section is checked here and is not in `#GatePrep`. The reviewer reads this section, because the preparation is part of the text that
+`BriefOf` in `se/internal/process/gates.go` gives. A point that is still `open` is an open point of this gate.
+
+**3. The backlog (F53.d).** `issueOf` in `se/internal/app/handin.go` writes one open point per backlogged item into the text of the
+issue: its ID, its title, its file and its reason, with the question "`it stays` or `into the work`". Without a reason it says
+"no reason given". Each gate asks anew, for each gate has its own issue.
+
+Your answer needs no record of its own. "It stays" changes nothing. "Into the work" is a change of a file on the branch of the
+gate, and it counts with the merge. So the file `docs/review/gate-6.md`, its template and the line "work on:" of `/se:next` are
+not needed.
+
+**4. The collector runs.** The finished build of #2662 keeps the open notes and does not start the collector. So this issue
+does: `Starter` in `se/internal/learn/part.go` calls `NewCollector(...).Serve()`. The lines for the collector,
+`notes/collect` and `notes/list` leave `unreached.yaml`.
+
+**5. The guidance.** `gate-prep.md` gets two lines: settle the notes with the person, and list the points of earlier
+chapters. The pins in `se/process/pins.cue` are written anew.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | New: `prepared`, `earlier` and `unsettled` in `se/internal/app/gateprep.go`; the rows for the backlog in `issueOf` of #2516. Used: the reader of the notes, `Points` and `Settled` of #2816. |
+| D2 | Does it change a contract? | no | | `notes/collect` is in the contract. |
+| D3 | Which traps could sink the implementation? | yes | | 1. The collector remembers its drafts only in memory (`drafted`). After a restart it would write a new draft over a filled report: it must look for the file first. 2. A second preparation, after a failed gate, has the same `at`. Its new notes join the filed report as further entries; the old entries stay. `CheckWith` calls an entry with no open note a fault today: one that was filed before is none. 3. The notes are deleted when they are filed. File them last, after every other check of the step passed, or a refusal loses them. 4. `Step` in `se/internal/state/model.go` has no tags, only `Gate`: it needs the mark of a preparation. 5. `se 6.9` runs with the hub off too: then no note can be read. The step says so and is refused, for "no notes" would be a guess. The remedy names how to switch the hub on. 6. Another session may add a note during the check: the collector checks against the notes open at that moment and refuses once more. 7. The reviewer must not get a backlogged branch: #2526 cuts it; this list goes to the person, not to the reviewer. |
+| D4 | Will the implementation be trivial? | no | | Checks at the end of two steps, and rows in the issue of the gate. |
+| D5 | Can the implementation run in an API session? | yes | | Fake hub, fake Git and fake terminal. |
+| D7 | Does the module state only things about itself? | yes | | Learn keeps the notes and their report. Process asks for them at its own step and states only what its gate needs. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The check stands at the end of the preparation | At a call that opens the gate | No such call exists. The gate opens by itself when the preparation is done. |
+| CH2 | The collector of the notes does the check | A second check of its own, as in the old design | It names all open notes at once and is tested. |
+| CH3 | Points for a later chapter are rows of the open points table | A new list in the report | #2816 has the place "a later chapter" already. |
+| CH4 | A note belongs to the next gate that comes | A gate named in each note | A note has no gate, and nobody would fill it in. |
+| CH5 | The issue of the gate asks for the backlog | A file of its own with your answers | You answer there anyway, and what you want in the work is a change of a file. |
+| CH6 | OP1: The type of an open point is `#OpenPoint` of #2816. | A type of this issue, fitted to the names of #2515. | #2816 makes the one type for all open points, with `Settled()`, and this issue waits for it. #2515 has no type of its own. |
+| CH7 | OP2: No type for a note is needed here. | A type `GateNote` beside the one of the notes. | The collector of the notes has them already, and its table `Dispositions()` holds the answers. A note has no gate: it belongs to the next one that comes. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP3 | Shall SE's process take over the steps of chapters 5 to 7 and the gates with a fresh reviewer? | Without the gates there is no preparation at which notes are settled. This is question 1 of the list, the same for all gate issues. | decision | How you work is yours to say: yes (recommended), or no, and then notes are settled only at the retro | Yes, after you have read one step. This design is for that answer. | |
+
+Bottom line: the end of the gate preparation settles the notes and asks for the points of earlier chapters, and the issue of the gate asks for the backlog.

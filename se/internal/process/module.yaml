@@ -237,7 +237,6 @@ ports:
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   guard: {port: answer action verdict, name: guard/check}
-  judge: {port: call action verdict, name: guard/check}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
   checks: {port: call request verdict, name: checks/verdict}

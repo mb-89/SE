@@ -1,0 +1,132 @@
+---
+id: PS5.2
+template: work-item
+template_version: 2
+group: PS5
+kind: feature
+element: Process
+serves: ["F61.d", "Q9.b", "F4.b"]
+blocked_by: ["#2515", "#2816"]
+in: ["PS5.1", "PS2.12"]
+where: ["se/internal/work/state/verdict.go", "se/internal/work/state/state.go", "se/internal/app/handin.go (new)", "se/internal/app/target.go", "se/internal/msg/contracts.cue", "se/internal/guard/rung.go", "se/process/guidance/gates/round-8-verdict.md"]
+refs: ["ch6/i2/packages.yaml", "#2515: the gates and their fresh reviewer", "#2517: what must be settled before a gate", "#2518: a change after a review", "mb-89/se-flow, branch work/step-issue: the form step and the lines in the merge"]
+guidance: [work agent, Go code]
+design_api: true
+design_trivial: false
+implementation_api: true
+implementation_trivial: false
+estimate_min: 60
+---
+
+# PS5.2 Gate verdict
+
+## Versions
+
+| Version | Date | Event | By | What changed |
+|---|---|---|---|---|
+| v1 | 2026-12-20 | Sweep | | Moved into the work item template (RUN3). |
+| v2 | 2026-12-21 | Fix | | O2 ties each check to its 6.5 verification sentence, or writes a new one. |
+| v3 | 2026-12-21 | Fix | | TR1 back-fill: O2's tests tied to the facets the issue serves; the label "New 6.5 sentence" removed. |
+| v4 | 2026-12-21 | Design | | Design written: reserved act `gate/verdict`, record with who and when, tests T1 to T5; no open points. |
+| v5 | 2026-12-22 | Design | session:session_01HPuFoJJtg1f3XuzLBcnzPz | A gate passes by your recorded verdict and no longer by a line in the report; "passed with fixes" and a second gate after a "failed" are in. |
+| v6 | 2026-12-22 | Design | session:session_01HPuFoKXPHPpG5f2M1nJrWD | A gate is an issue like every other: the bless passes it, and the merge brings it into the project. The verdict of its own is gone. |
+
+## Overview
+
+Goal: a gate passes when you bless it, in the same way and at the same place as everything else.
+
+A gate stands at the end of a chapter of the process. A fresh reviewer reads the chapter and writes a report. Whether the
+chapter is good enough is yours to say.
+
+A gate is an issue with less in it:
+
+- The agents write the preparation, the report and the repairs as files on a branch. Then they hand in one issue with the
+  result, and it waits in the cockpit like every other.
+- **Bless:** the gate is passed. The flow tool merges the branch.
+- **Bless with changes:** the agent makes your changes and hands the gate in again. You bless the new result.
+- **Send back:** the gate is not passed. The agent repairs the chapter with your words, and a new review follows.
+
+What you will see:
+
+- The issue says what the reviewer found, where the report is, and where each open point goes.
+- `/se:next` says "gate-6: waits for the bless of its issue".
+- You see a gate only when its reviewer says "passed". What he finds before is repaired first, without you.
+- You can do all this from your phone.
+
+There is no verdict in a terminal, no page of its own and no question in the chat.
+
+One limit, said plainly: an agent that holds your GitHub token could bless as you. This is so for every issue. It is a rule of
+the flow, and no proof that it was you.
+
+Outcome: a gate passes only by the bless of its issue, with who and when.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| O1 | Is it one thing? | yes | | "Let a gate pass only by the bless of its issue." |
+| O2 | Which checks show it is done? | yes | | F61.d: `TestALineInTheReportPassesNoGate`, the line of a report and the bless of another step pass no gate; the bless of its issue does. F61.d: `TestAgentWritesNoBlessByHand`, an agent that writes the lines into a commit is refused. F61.d: `TestTheIssueOfAGate`, the text has what you decide on, and the flow tool accepts it. Q9.b: `TestBlessIn`, who, when and which issue. F61.a: `TestAChangeOpensTheGateAgain`. The verdict part of IT37 (Q9.b). |
+| O3 | Do the run flags follow the criteria? | yes | | Design and Implementation run in an API session: nothing needs you while it is built. Neither is trivial: it decides what passes a gate. |
+
+Bottom line: a gate is an issue; your bless passes it, and the merge brings the bless into the project.
+
+## Design
+
+A spike of this design is on the branch `work/gate-issue` of SE and on `work/step-issue` of se-flow. Both are unblessed.
+
+**1. The form.** The flow tool gets a small form for any step of the process, not for gates alone: the template `step`. It has
+one chapter, "Result", and no design phase. `new step <file>` makes the issue together with its result: the work is on the
+branch `work/<id>` already, so the issue waits for you at once, with its pull request. Bless, send back and merge are the acts
+that the tool has today.
+
+**2. The way back.** The message of the merge names who blessed it, in lines that Git reads:
+
+- `SE-Issue: mb-89/SE#2516`
+- `SE-Blessed: <GitHub name> <time>`
+- `SE-Step: gate-6`
+
+The first two stand in the merge of every issue that you blessed. What the flow let in by its own rule has none. SE reads the
+history that it reads anyway for `SE-Step`, so it asks GitHub nothing and starts no more Git.
+
+**3. The state** (`judge` in `se/internal/work/state/verdict.go`). A gate is passed when such a merge is newer than the last
+end of its preparation and of its report. A later change of the chapter opens it again, as today. A gate is "not ready", "open"
+or "passed". "Failed" is no state any more: a gate that you sent back is not merged, and its issue says why.
+
+**4. The report.** The line `Verdict:` says what the reviewer thinks. With "passed" the gate is ready for you. With "passed with
+fixes" or "failed" the agents repair the chapter and end the preparation again. The next review reads only what changed, or
+the whole chapter after "failed" (#2518).
+
+**5. The text of the issue** (`se/internal/app/handin.go`). `se gate-6` ends the gate, writes the text into
+`.se/issues/gate-6.md` and says how to hand it in. The text comes from the report: one row for the result, a choice for each
+open point with the place where it goes, and a question for each backlogged item (#2517).
+
+**6. What goes.** The question y or N of `se gate-6`; the request `gate/verdict`, its answer in the daemon and its two ports; its
+place among the reserved acts; the lines `SE-Verdict`, `SE-Fix`, `SE-Verdict-Of` and `SE-Backlog`; the commit of a verdict and
+the check that each fix is named; the line "work on:" of `/se:next`; the value `failed` of a gate; `vc.PushGate`, which nobody
+calls any more. The buttons that #2568 planned for a gate go too.
+
+| ID | Question | Met | ! | Evidence |
+|---|---|---|---|---|
+| D1 | Are all interfaces named? | yes | | The template `step` and `new step` of se-flow; the lines `SE-Issue`, `SE-Blessed` and `SE-Step` in the message of a merge; `BlessIn`, `States.Blessed` and `States.HandIn` in `se/internal/work/state`; the file `.se/issues/<gate>.md`. |
+| D2 | Does it change a contract? | yes | | `gate/verdict` goes, and the state `failed` of a gate goes. Nothing comes. |
+| D3 | Which traps could sink the implementation? | yes | | 1. A squash drops the end of the gate, `SE-Step` with `SE-Inputs`, from the history. Then SE asks for the gate again. So the project merges with merge commits, as SE's does. 2. On a branch, a forged line would count until the merge. An agent's commit with that line is refused by the guard, but a script gets by. Only what the flow tool merges reaches `main`. 3. A gate that opens a second time needs a new issue, and so a new ID, such as `gate-6.2`: the text names the step in a line of its own. 4. The merge of another step must bless nothing here: `TestALineInTheReportPassesNoGate`. |
+| D4 | Will the implementation be trivial? | no | | It changes what passes a gate, and it needs a new form in the flow tool. |
+| D5 | Can the implementation run in an API session? | yes | | Fake Git, fake clock, and one walk with the real programs in a sandbox. |
+| D7 | Does the module state only things about itself? | yes | | The flow tool states who blessed. The Work queue derives the state of the gate from it. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+|---|---|---|---|
+| CH1 | The bless comes back with the merge | SE asks GitHub | SE asks GitHub nothing. Git has the history already. |
+| CH2 | One form for any step | A form for gates | Every step of the process will go through the issues. |
+| CH3 | A bless with changes needs a second bless, for the changed result | The gate counts as passed at once | The flow tool works so for every issue. The earlier design had no second look after "passed with fixes". |
+| CH4 | You see a gate only when its reviewer says "passed" | You see a gate that its reviewer failed | There is nothing to bless yet. What the reviewer found stands in the report. |
+| CH5 | `se gate-6` writes the text of the issue | The agent writes it | The text cannot leave out a point of the report. |
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+|---|---|---|---|---|---|---|
+| OP1 | Shall SE's process take over the steps of chapters 5 to 7 and the gates with a fresh reviewer? | Without the gates there is nothing to bless. This is question 1 of the list, the same for all gate issues. | decision | How you work is yours to say: yes (recommended), or no, and this issue closes with the gates | Yes, after you have read one step. This design is for that answer. | |
+| OP2 | What passes a gate in a project without GitHub? | Nothing merges with the lines there, so no gate passes. | decision | It is your act: a y in your own terminal that writes the same lines, or no gates without GitHub | A y in your own terminal, built when the first such project needs it. It is the same question as for a release. | |
+
+Bottom line: the bless of the issue is the verdict, the merge carries it into Git, and everything that SE had of its own for it goes.

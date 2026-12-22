@@ -12,7 +12,7 @@ import (
 func TestBlessIn(t *testing.T) {
 	at := time.Date(2026, 12, 22, 21, 8, 0, 0, time.UTC)
 	c := sio.Commit{ID: "c1", Date: at.Add(time.Hour), Trailers: sio.Trailers{{Key: TrailerIssue, Value: "o/r#7"}, {Key: TrailerBlessed, Value: "kim 2026-12-22T21:08:00Z"}}}
-	if b, ok := BlessIn(c); !ok || b.By != "kim" || b.Issue != "o/r#7" || !b.At.Equal(at) || b.Commit != "c1" || b.Line() != "blessed by kim on o/r#7" {
+	if b, ok := BlessIn(c); !ok || b.By != "kim" || b.Issue != "o/r#7" || !b.At.Equal(at) || b.Commit != "c1" {
 		t.Errorf("%+v, %v", b, ok)
 	}
 	c.Trailers = sio.Trailers{{Key: TrailerBlessed, Value: "k"}}

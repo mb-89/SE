@@ -40,14 +40,6 @@ type Bless struct {
 	At        time.Time
 }
 
-// Line gives the bless in words: "blessed by kim on o/r#7".
-func (b Bless) Line() string {
-	if b.Issue == "" {
-		return "blessed by " + b.By
-	}
-	return "blessed by " + b.By + " on " + b.Issue
-}
-
 // BlessIn gives the bless that the commit c records; false for none.
 func BlessIn(c sio.Commit) (Bless, bool) {
 	by, at, _ := strings.Cut(strings.TrimSpace(c.Trailers.Get(TrailerBlessed)), " ")
