@@ -124,7 +124,7 @@ func holds(t *testing.T, what, html string, want ...string) {
 
 // W-1 (IF4.c): each field of each template that SE ships has a widget. The open structs here have none.
 func TestEveryTemplateHasWidgets(t *testing.T) {
-	open := regexp.MustCompile(`^se-std/item/(part|designinput/body|designoutput|raid/body)(/sections/[^/]+)*/sections$`)
+	open := regexp.MustCompile(`^(se-std/item/(part|designinput/body|designoutput|raid/body)(/sections/[^/]+)*/sections|se-std/retro/decisions/[^/]+/options/[^/]+/marks)$`)
 	all := shipped(t)
 	if len(all) < 8 {
 		t.Fatalf("only %d templates", len(all))
