@@ -1209,6 +1209,15 @@
         text: Every item has the fields that its template requires. Add the field that the finding names.
         topic: items.field-missing
       - kind: rule
+        text: An item stays on the version of its template that it started with, also when the template changes. To move it, write the version that the finding names into the field template.
+        topic: items.template-old
+      - kind: rule
+        text: SE has the version of the template that an item names, in SE or in the folder .se/frozen, so that it can check the item. Write the version that the finding names into the field template.
+        topic: items.template-version-missing
+      - kind: rule
+        text: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed. Restore the folder from Git.
+        topic: templates.frozen-edited
+      - kind: rule
         text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.
         topic: values.missing
       - kind: rule
@@ -1279,7 +1288,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: 6066aa749bb4
+  hash: c9e36ba26a90
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -2170,6 +2179,8 @@
     outside:
       se-documents:
         what: 'the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)'
+    owns:
+      - path: .se/frozen/
     parameters: []
     part: true
     ports:
@@ -2195,7 +2206,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 3db012e912f7
+  hash: 43235ec092fb
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
