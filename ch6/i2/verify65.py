@@ -207,6 +207,8 @@ def items_of(work, files, work_path='board-export/work.md'):
         out[front['id']] = _item(kind, front['title'], says.group(1) if says else '', front.get('traces') or [], path)
     for m in re.finditer(r'^\*\*([^*\n]+)\*\*\n(Need: .*\nSE: .*\nMeasure: .*)$', work, re.M):
         out[m.group(1)] = _item(LEVELS[3], '', m.group(2), [], work_path)
+    if QUALITY in out:
+        out[QUALITY]['implied'] = True
     for x in out.values():
         if 'quality' in x and QUALITY in out and QUALITY not in x['up']:
             x['up'].append(QUALITY)
@@ -226,8 +228,8 @@ def items_of(work, files, work_path='board-export/work.md'):
 
 EVERY = 'every'   # the word of a From cell that names no item
 # The value proposition that every quality requirement serves, where the project has it, after the one its From cell
-# names. Above the requirements
-# nobody knows a concrete quality, so no story can name it for them: which quality it is stands in the item (`quality`).
+# names. Above the requirements nobody knows a concrete quality, so a story leads to it without naming it (`implied`):
+# which quality it is stands in the item of the requirement (`quality`).
 QUALITY = 'Quality'
 
 

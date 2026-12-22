@@ -168,6 +168,7 @@ class Chain(unittest.TestCase):
             'Q2': (['UC1', 'S1', 'Fast'], ['UC1', 'Fast', 'Quality'], 'Flexibility: adaptability and installability'),
             'F1': ([None, None, None], [], None)})
         self.assertEqual(verify65.lost(items), [], 'no story can name a quality')
+        self.assertEqual([i for i in items if items[i].get('implied')], ['Quality'])
         self.assertEqual(verify65.items_of(value.format('Fast') + rows, {'u': uc, 's': story})[0]['Q1']['way'][2], 'Fast', 'a project without this value proposition')
         _items, errors = verify65.items_of(rows.replace('Security: integrity', 'Constraint'), {'u': uc, 's': story})
         self.assertEqual(errors[0].split(',')[0], 'Q1: names no ISO quality')
