@@ -72,7 +72,8 @@ func run(env map[string]string) int {
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
-		Runs: runs, Program: func() string { return programs.StampOf(start) }, Env: env,
+		Runs: runs, Program: func() string { return programs.StampOf(start) },
+		Gone: func() bool { return files.Gone(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
 	err := hub.Serve(dir, idle, done, doors, record)
 	if hub.HandsOver(err) { // the next hub takes over (HUB1.10)

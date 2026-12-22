@@ -128,6 +128,9 @@ type Options struct {
 	// Fault hears of each responder and watcher of this bus that panics or is stuck. nil: nobody watches them; a
 	// panic of a responder is still a refusal of its ask.
 	Fault func(Fault)
+	// Until is when a caller that must answer soon, a hook, waits no longer for a hub that starts. Zero: it waits as
+	// long as a start may take.
+	Until time.Time
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -169,7 +172,7 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 		return nil, err
 	}
 	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top)
+		conn, b.token, err = startAt(m, clock, workspace, "", top, o.Until)
 		return conn, err
 	})
 	if err != nil {
@@ -939,7 +942,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env) })
+	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env, o.Until) })
 	if err != nil {
 		return nil, err
 	}

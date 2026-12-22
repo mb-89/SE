@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"se/internal/app"
 	"se/internal/guard"
 	"se/internal/hub"
@@ -58,7 +60,7 @@ func byHand(env map[string]string, top, rule, match string) string {
 		return ""
 	}
 	var opened []*vcs.Real
-	why := testsel.ByHand(modules(top, env, &opened, nil), match)
+	why := testsel.ByHand(modules(top, env, &opened, nil, time.Time{}), match)
 	for _, g := range opened {
 		_ = g.Close()
 	}

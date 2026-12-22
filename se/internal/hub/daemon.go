@@ -32,7 +32,6 @@ const hostVersion = "1.0.0"
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
-	ZZ("serve")
 	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
@@ -57,7 +56,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	defer unlock()
-	ZZ("lock")
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
 	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
@@ -118,14 +116,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	handed, known := false, false // known: something tells which sessions are open
-	var reopen []string           // what the hub before this one had open
+	known := false      // known: something tells which sessions are open
+	var reopen []string // what the hub before this one had open
 	if d.Left != nil {
 		d.Left.take(values)
 		known = d.Left.Handed || d.Left.Sessions != nil
 		ph.sessions.take(d.Left.Sessions)
 		reopen = d.Left.Open
-		handed, *d.Left = d.Left.Handed, Left{}
+		*d.Left = Left{}
 	}
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
@@ -210,7 +208,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
-	defer ZZ("standing-gone")
 	defer func() { // remove the standing file only while it is still this hub's
 		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
@@ -266,14 +263,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if err := files.Write(standingFile, mustJSON(me), owner); err != nil {
 		return err
 	}
-	ZZ("standing")
-	if handed { // the last daemon took the claim for this one
-		m.Release()
-	}
+	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
-	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
+	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
 	for {
 		select {
 		case <-done:

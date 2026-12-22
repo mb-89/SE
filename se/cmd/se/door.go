@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
@@ -69,7 +70,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 					open := func() (sio.IO, func()) {
-						x := modules(top, env, &opened, nil)
+						x := modules(top, env, &opened, nil, time.Time{})
 						x.Hub = hb
 						return x, func() {
 							for _, g := range opened {

@@ -39,12 +39,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := environ()
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(serveHub(env))
 	}
@@ -52,17 +47,40 @@ func main() {
 		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
-	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
+	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{}), hookEnd(os.Args[1:], clock.Real{}.Now())))
 	for _, g := range opened {
 		_ = g.Close()
 	}
 	os.Exit(code)
 }
 
+// environ gives the environment of this process.
+func environ() map[string]string {
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
+}
+
+// hookEnd gives when the hook of the agent that args name waits no longer for a hub that starts: one time for all its
+// calls. Zero for every other command, which waits as long as a start may take.
+func hookEnd(args []string, now time.Time) time.Time {
+	if len(args) < 2 || args[0] != "hook" {
+		return time.Time{}
+	}
+	if args[1] == "SessionStart" { // it may be the first call of the day
+		return now.Add(localdoor.StartWait)
+	}
+	return now.Add(localdoor.HookWait)
+}
+
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, until time.Time) sio.IO {
 	top := vcs.Top(dir)
 	home := env["HOME"]
 	if home == "" {
@@ -73,7 +91,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc := &vcs.Real{Dir: top, Local: owned.Local}
 	*opened = append(*opened, vc)
-	h := seHub(env, top, static)
+	h := seHub(env, top, static, until)
 	return sio.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}},
@@ -89,7 +107,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened, static) },
+		At:       func(d string) sio.IO { return modules(d, env, opened, static, until) },
 		Copy:     copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
@@ -110,8 +128,8 @@ func seCopy() string {
 
 // seHub is the machine's hub for the project at top (HUB1.2). It connects at the first port an element opens, so
 // a command that uses no hub starts none; it loads the wiring built into se first. With SE_HUB_OFF=1 it starts
-// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3).
-func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
+// and joins no hub: the bus runs on static, the one static router of the process (HUB1.3). until is hub.Options.Until.
+func seHub(env map[string]string, top string, static *hub.Static, until time.Time) *hub.Lazy {
 	return hub.NewLazy(func() (*hub.Bus, error) {
 		c, err := hub.Embedded()
 		if err != nil {
@@ -140,7 +158,7 @@ func seHub(env map[string]string, top string, static *hub.Static) *hub.Lazy {
 		if err != nil {
 			return nil, err
 		}
-		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{})
+		return hub.OpenSE(m, clock.Real{}, env, top, c, hub.Options{Until: until})
 	})
 }
 
@@ -184,7 +202,6 @@ func serveHub(env map[string]string) int {
 	doors.Folder = folderStamp
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
-	hub.ZZ(strings.ReplaceAll(fmt.Sprintf("ended:%v", err), " ", "_"))
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -192,9 +209,7 @@ func serveHub(env map[string]string) int {
 		}
 		b, _ := json.Marshal(left)
 		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
-			hub.ZZ(fmt.Sprint("try", try))
 			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
-			hub.ZZ(strings.ReplaceAll(fmt.Sprintf("tried%d:%v", try, err), " ", "_"))
 			if err == nil {
 				return 0
 			}
@@ -206,7 +221,6 @@ func serveHub(env map[string]string) int {
 				}
 				fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
 			}
-			hub.ZZ("givesup")
 			hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
 			return 1
 		}
@@ -223,8 +237,7 @@ func serveHub(env map[string]string) int {
 
 // reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
 // no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
-// their values again. A client that starts one at the same moment is no matter: one hub gets
-// the lock.
+// their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
 func reviveHub(start string) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
@@ -244,7 +257,7 @@ func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: programs.Modules{}, Redial: programs.Redial,
-		Program: func() string { return programs.StampOf(start) }}
+		Program: func() string { return programs.StampOf(start) }, Gone: func() bool { return files.Gone(start) }}
 }
 
 // folderStamp is hub.Doors.Folder: it holds whether the folder top is an SE project, and the time at which git made the

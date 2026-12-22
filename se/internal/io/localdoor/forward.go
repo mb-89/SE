@@ -35,9 +35,12 @@ type World struct {
 	Clock      sio.Clock
 }
 
-// StartWait is how long a SessionStart waits for the hub that it started: as long as a start may take (hub.startWait;
-// a test of the hub compares the two). The harness gives this hook more time than that.
-const StartWait = 10 * time.Second
+// StartWait is how long a SessionStart waits for the hub that it started. Nearly each hub stands by then. On a busy
+// machine one takes longer (hub.startWait), but the person waits for this hook: it says NoAnswer, and the hub comes.
+const StartWait = 4 * time.Second
+
+// HookWait is how long each other hook waits for a hub that starts.
+const HookWait = wait
 
 // pause is the time between two posts of a SessionStart that waits.
 const pause = 50 * time.Millisecond

@@ -11,9 +11,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/hub"
 	"se/internal/io/clock"
+	"se/internal/io/localdoor"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 	"se/internal/state"
@@ -42,7 +44,7 @@ func TestSubfolder(t *testing.T) {
 	}
 	for dir, want := range map[string]string{top: "SE", sub: "SE", other: "foreign", marked: "foreign"} {
 		var opened []*vcs.Real
-		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{})).At(dir)
+		x := modules(other, nil, &opened, hub.NewStatic(clock.Real{}), time.Time{}).At(dir)
 		defer closeAll(opened)
 		if m := state.Mode(x); m != want {
 			t.Errorf("%s: %s", dir, m)
@@ -136,7 +138,7 @@ func closeAll(gs []*vcs.Real) {
 func TestHubOffStartsNoHub(t *testing.T) {
 	dir, run := t.TempDir(), t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}), time.Time{})
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	y := x.At(dir)
@@ -157,5 +159,24 @@ func TestHubOffStartsNoHub(t *testing.T) {
 	}
 	if files, _ := os.ReadDir(run); len(files) != 0 {
 		t.Errorf("the hub's runtime folder has %d files with the hub off", len(files))
+	}
+}
+
+// Each hook of the agent has its own short time, however long a hub takes to start; a command waits for the hub.
+func TestAHookHasItsOwnTime(t *testing.T) {
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	for _, x := range []struct {
+		args string
+		end  time.Time
+	}{
+		{"hook SessionStart", now.Add(localdoor.StartWait)},
+		{"hook PostToolUse", now.Add(localdoor.HookWait)},
+		{"hook SessionEnd", now.Add(localdoor.HookWait)},
+		{"status", time.Time{}},
+		{"", time.Time{}},
+	} {
+		if end := hookEnd(strings.Fields(x.args), now); !end.Equal(x.end) {
+			t.Errorf("se %s waits until %v, want %v", x.args, end, x.end)
+		}
 	}
 }

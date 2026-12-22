@@ -66,11 +66,24 @@ func TestClaimHeldWaits(t *testing.T) {
 	})
 }
 
-// se-hook starts the hub with no hub client, so it has a wait of its own: a shorter one would tell the agent that no SE
-// checks its calls, a moment before the hub stands and checks them.
-func TestTheHookWaitsAsLongAsAStart(t *testing.T) {
-	if localdoor.StartWait < startWait {
-		t.Errorf("se-hook waits %v for a hub that may take %v", localdoor.StartWait, startWait)
+// A hook gives up at its own time over all its calls, also when the hub takes longer. The hub that it started may still
+// come: the claim stays, and the calls after it start no other one.
+func TestAHookGivesUpAtItsOwnTime(t *testing.T) {
+	f, c := fakeMachine()
+	f.Silent = true
+	begin := c.Now()
+	until := begin.Add(localdoor.HookWait)
+	for range 3 {
+		var r *msg.Refusal
+		if _, _, err := startAt(f, c, "ws-one", "", "", until); !errors.As(err, &r) || r.Remedy == "" {
+			t.Fatalf("want a refusal, got %v", err)
+		}
+	}
+	if waited := c.Now().Sub(begin); waited > localdoor.HookWait+10*time.Millisecond {
+		t.Errorf("three calls of a hook waited %v, want %v", waited, localdoor.HookWait)
+	}
+	if ok, _ := f.Claim(); ok || f.Spawns() != 1 {
+		t.Errorf("%d spawns, and the claim is free: %v; want one, and the claim kept for the hub that comes", f.Spawns(), ok)
 	}
 }
 

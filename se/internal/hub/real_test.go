@@ -44,7 +44,7 @@ func TestRealHubOutlivesItsStarter(t *testing.T) {
 	if token == "" {
 		t.Fatalf("the starter gave no token:\n%s", out)
 	}
-	conn, err := Join(r, x.c, map[string]string{TokenEnv: token})
+	conn, err := Join(r, x.c, map[string]string{TokenEnv: token}, time.Time{})
 	if err != nil {
 		t.Fatalf("Join after the starter ended: %v", err)
 	}

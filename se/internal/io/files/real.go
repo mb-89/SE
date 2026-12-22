@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -192,6 +193,17 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 		_ = os.Remove(f)
 	}
 	return err
+}
+
+// Gone says whether the file at full was removed. While Replace puts another one there, it is away too for a moment on
+// Windows, but its next content waits beside it. A file that cannot be read is there.
+func Gone(full string) bool {
+	names, _ := os.ReadDir(filepath.Dir(full)) // before the look at the file: a file that comes between the two is there
+	next := slices.ContainsFunc(names, func(e fs.DirEntry) bool {
+		return IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+tempMark)
+	})
+	_, err := os.Stat(full)
+	return errors.Is(err, os.ErrNotExist) && !next
 }
 
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
