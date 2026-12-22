@@ -452,6 +452,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)

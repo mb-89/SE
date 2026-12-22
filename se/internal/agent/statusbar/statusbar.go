@@ -43,6 +43,7 @@ type Feed struct {
 	Version string         `json:"version,omitempty"` // the full SE version
 	Update  bool           `json:"update,omitempty"`  // a newer SE is out: the band shows *
 	Counts  map[string]int `json:"counts"`            // the known counts, by letter
+	Part    bool           `json:"part,omitempty"`    // the findings are not of the whole tree with every rule: the band shows + after them
 	Step    string         `json:"step,omitempty"`    // the state text of line 2
 	Beat    int64          `json:"beat,omitempty"`    // the daemon's time of the write, Unix ms (AB5.4)
 }
@@ -92,6 +93,7 @@ func Render(state, record sio.Value) (Feed, error) {
 			f.Counts[k] = n
 		}
 	}
+	_, f.Part = s.Values["part"]
 	if step, ok := s.Values["step"]; ok {
 		f.Step = fmt.Sprint(step)
 	} else if allGreen(s.Values["steps"]) {

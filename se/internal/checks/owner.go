@@ -158,7 +158,11 @@ func (o *Owner) step() (more bool, err error) {
 	if len(batch) > 0 {
 		err = o.check(batch)
 	} else if o.whole && len(o.bad) == 0 {
-		if err = keepAll(o.x, nil, true); err == nil {
+		var res Result
+		for _, p := range slices.Sorted(maps.Keys(o.files)) {
+			res.add(o.files[p].res)
+		}
+		if err = keepAll(o.x, []keptFile{res.left()}, true); err == nil {
 			o.whole = false
 		}
 	}

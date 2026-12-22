@@ -156,11 +156,15 @@ func (m *Module) refresh(derive bool) error {
 		}
 	}
 	w.Project = m.project()
+	var err error
+	if w.Part, err = state.Part(m.Port, m.counts); err != nil {
+		return err
+	}
 	if m.last != nil {
 		st := *m.last
 		w.States = func() (state.States, error) { return st, nil }
 	}
-	_, err := w.Write()
+	_, err = w.Write()
 	return err
 }
 

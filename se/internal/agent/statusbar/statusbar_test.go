@@ -256,3 +256,14 @@ func TestEveryStepGreen(t *testing.T) {
 		t.Errorf("a step is not known: feed %+v, %v", f, err)
 	}
 }
+
+// The band shows one sign when the counts of the findings are not whole.
+func TestPartOnTheBand(t *testing.T) {
+	for want, vs := range map[bool]map[string]any{true: {"W": 3, "part": "2 rules not checked"}, false: {"W": 3}} {
+		h := fakehub.New(t, Instance)
+		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
+		if f, err := feed(t, h); err != nil || f.Part != want {
+			t.Errorf("%v: part %v %v; want %v", vs, f.Part, err, want)
+		}
+	}
+}

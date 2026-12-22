@@ -345,6 +345,39 @@ func TestOwnerKnowsTheTree(t *testing.T) {
 	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "mod-001, tst-003 not checked: modules.yaml is missing") {
 		t.Errorf("se check --all: %+v; want the rules that have no modules.yaml", a)
 	}
+	open := func() string {
+		head, _, _ := strings.Cut(Findings(w.x, []string{"--open"}).Result+"\n", "\n")
+		return head
+	}
+	if got := open(); got != "0 open, 2 rules not checked" {
+		t.Errorf("se findings --open: %q", got)
+	}
+	if got := Findings(w.x, []string{"--open"}).Result; !strings.Contains(got, "\nmod-001 not checked: modules.yaml is missing; remedy: ") {
+		t.Errorf("se findings --open names no rule: %q", got)
+	}
+}
+
+// With no owner the command checks the tree itself, and leaves the same notes. A tree that every rule checks has none.
+func TestWholeCheckNotesTheRulesItLeftOut(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/a.md": "# A\n", "a/a.go": "package a // traces: s\n"})
+	left := func() int {
+		t.Helper()
+		if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
+			t.Fatalf("%+v", a)
+		}
+		o, err := Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(o.Left)
+	}
+	if n := left(); n != 2 {
+		t.Errorf("no modules.yaml: %d rules left out; want 2", n)
+	}
+	_ = x.Files.(*files.Fake).Seed("modules.yaml", []byte("format: modules/1\nmodule: []\n"))
+	if n := left(); n != 0 {
+		t.Errorf("with modules.yaml: %d rules left out; want none", n)
+	}
 }
 
 // IT1.6: an index that cannot follow the files reads the changed ones at each ask, and gives a new mark each time. The
