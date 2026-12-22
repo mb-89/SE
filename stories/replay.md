@@ -30,11 +30,13 @@ stories. A stakeholder never gets the column "SE does" or the section "Usage": t
 - **SE** is the installed program in a clean home. The session is the real agent, headless.
 - **The judge** is another agent. It never sees the talk: it gets the screens, the state of the projects, and the
   story's column "SE does". For each row it says met, not met or not reached, and quotes its evidence. A quote that
-  stands nowhere on the screens or in the project counts as no evidence.
+  stands nowhere on the screens or in the project counts as no evidence. It is asked twice: where its answers differ, the
+  row is "unclear", never "met".
+- **Rules** decide a row where words on the screen can (`rules` in `path.json`). There the judge has no say.
 - **Hard checks** come first and cost nothing: SE is installed, the tool's steps are green, the push arrived, no file of
   SE is left.
 
-A story passes when the person says "done", its hard check holds, and no row is "not met".
+A story passes when the person says "done", its hard check holds, and no row is "not met". With an "unclear" row, the story is unclear.
 
 ## 4. The two runs
 
@@ -60,5 +62,5 @@ never on a person's own.
 
 - The questions of Claude Code before a command: the session may run each one.
 - The drawn status bar: the screen has its text, as SE's module gives it.
-- The judge is an agent too: on the same evidence it once said "met" and once "not met". So a person reads each "not met".
+- The judge is an agent too. A person reads each "not met" and each "unclear".
 - One run is one sample. A story that fails once is looked at by a person before it counts as a fault of SE.

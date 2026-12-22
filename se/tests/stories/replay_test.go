@@ -21,7 +21,18 @@ import (
 // costs model calls, so it belongs to the release tier.
 
 // leg is one story of the path (path.json): Has is what the person has in hand, Prepare what others made before.
-type leg struct{ Story, Prepare, Has string }
+// Rules decide the rows that need no judge.
+type leg struct {
+	Story, Prepare, Has string
+	Rules               []rule
+}
+
+// rule decides one row by the words on the screens: each pattern of Has must stand there, and none of Not.
+type rule struct {
+	Row int
+	Has []string
+	Not []string
+}
 
 // act is one act of the person.
 type personAct struct{ Shell, Say, Done, Stuck string }
@@ -50,7 +61,6 @@ type replay struct {
 const (
 	maxActs    = 14
 	screenSize = 6000      // the last characters of an output that a person reads
-	barLooks   = 35        // of 200 ms each: the daemon's beat of 5 s and the bar's look every 2 s
 	walkTime   = time.Hour // the table comes at the end, so a run that the test's time limit cuts off gives none
 )
 
@@ -70,6 +80,24 @@ func TestReplayTheLearningPath(t *testing.T) {
 		t.Fatal("the test's time limit may cut the replay off, and its table with it: set GOFLAGS=-timeout=90m")
 	}
 	r := &replay{t: t, m: m, model: os.Getenv("SE_REAL_MODEL"), people: os.Getenv("SE_REPLAY_PEOPLE"), limit: limit, apart: t.TempDir()}
+	legs := path(t)
+	r.home()
+	table := []string{"| Story | Passed | Rows met | Not met | Unclear | Where it got stuck | Acts | Dollars |", "|---|---|---|---|---|---|---|---|"}
+	for _, l := range legs {
+		if r.spent >= r.limit {
+			table = append(table, fmt.Sprintf("| %s | not run |  |  |  | the ceiling of %.0f dollars |  |  |", l.Story, r.limit))
+			continue
+		}
+		table = append(table, r.walk(l))
+	}
+	out := strings.Join(table, "\n") + fmt.Sprintf("\n\n%.2f dollars in all\n", r.spent)
+	t.Log("\n" + out)
+	r.keep("table.md", out)
+}
+
+// path gives the stories in the order of path.json.
+func path(t *testing.T) []leg {
+	t.Helper()
 	var legs []leg
 	b, err := os.ReadFile("path.json")
 	if err == nil {
@@ -78,18 +106,7 @@ func TestReplayTheLearningPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.home()
-	table := []string{"| Story | Passed | Rows met | Not met | Where it got stuck | Acts | Dollars |", "|---|---|---|---|---|---|---|"}
-	for _, l := range legs {
-		if r.spent >= r.limit {
-			table = append(table, fmt.Sprintf("| %s | not run |  |  | the ceiling of %.0f dollars |  |  |", l.Story, r.limit))
-			continue
-		}
-		table = append(table, r.walk(l))
-	}
-	out := strings.Join(table, "\n") + fmt.Sprintf("\n\n%.2f dollars in all\n", r.spent)
-	t.Log("\n" + out)
-	r.keep("table.md", out)
+	return legs
 }
 
 // keep writes what a person reads after the run.
@@ -186,14 +203,16 @@ You see only what the screen shows. Give exactly one act as a JSON object and no
 	}
 	state := r.state()
 	fault := r.hard(l.Story, at)
-	vs := r.judge(l.Story, rows, state)
-	met, notMet := 0, []string{}
+	vs := r.judge(l, rows, state)
+	met, notMet, open := 0, []string{}, []string{}
 	for _, v := range vs {
 		switch v.Verdict {
 		case "met":
 			met++
 		case "not met":
 			notMet = append(notMet, strconv.Itoa(v.Row))
+		case "unclear":
+			open = append(open, strconv.Itoa(v.Row))
 		}
 	}
 	why := stuck
@@ -202,8 +221,14 @@ You see only what the screen shows. Give exactly one act as a JSON object and no
 	}
 	js, _ := json.MarshalIndent(vs, "", " ")
 	r.keep(l.Story+".txt", strings.Join(log, "\n\n")+"\n\nSTATE\n"+state+"\n\nHARD CHECK "+fault+"\n\nJUDGE "+string(js)+"\n")
-	ok := map[bool]string{true: "yes", false: "no"}[passed && fault == "" && len(notMet) == 0]
-	return fmt.Sprintf("| %s | %s | %d of %d | %s | %s | %d | %.2f |", l.Story, ok, met, len(rows), strings.Join(notMet, ", "),
+	ok := "yes"
+	switch {
+	case !passed || fault != "" || len(notMet) > 0:
+		ok = "no"
+	case len(open) > 0:
+		ok = "unclear"
+	}
+	return fmt.Sprintf("| %s | %s | %d of %d | %s | %s | %s | %d | %.2f |", l.Story, ok, met, len(rows), strings.Join(notMet, ", "), strings.Join(open, ", "),
 		strings.ReplaceAll(strings.ReplaceAll(why, "\n", " "), "|", "/"), acts, r.spent-before)
 }
 
@@ -348,14 +373,10 @@ func (r *replay) bar() string {
 		Counts        map[string]int
 	}
 	feed := filepath.Join(r.session.dir, ".se", "status.json")
-	for range barLooks {
-		_, own := os.Stat(filepath.Join(r.session.dir, "se.yaml"))
-		if _, err := os.Stat(feed); own == nil || err != nil {
-			break // else se.yaml just went: the bar follows with the next beat, and a person sees that one
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
 	b, err := os.ReadFile(feed)
+	if _, own := os.Stat(filepath.Join(r.session.dir, "se.yaml")); own != nil {
+		b = nil // the feed of a project that left SE is old, and the bar does not show it
+	}
 	if err != nil || json.Unmarshal(b, &f) != nil {
 		state := "no project here yet: say what you want to build"
 		_, git := os.Stat(filepath.Join(r.session.dir, ".git"))
@@ -514,8 +535,9 @@ func (r *replay) hard(story, remote string) string {
 	return ""
 }
 
-// judge holds the rows of the story against the screens and the projects. It never sees what the person said.
-func (r *replay) judge(story string, rows [][2]string, state string) []verdict {
+// judge holds the rows of the story against the screens and the projects. It never sees what the person said. A rule
+// decides where one can. For the other rows the judge is asked twice, and where its answers differ the row is unclear.
+func (r *replay) judge(l leg, rows [][2]string, state string) []verdict {
 	if len(r.screens) == 0 {
 		return nil
 	}
@@ -524,12 +546,61 @@ func (r *replay) judge(story string, rows [][2]string, state string) []verdict {
 	for i, x := range rows {
 		fmt.Fprintf(&ask, "Row %d. When the person does: %s\nSE does: %s\n\n", i+1, x[0], x[1])
 	}
+	var first []verdict
+	if len(l.Rules) < len(rows) {
+		first = r.verdicts(l.Story, ask.String(), seen, state)
+		first = agreed(first, r.verdicts(l.Story, ask.String(), seen, state))
+	}
+	return ruled(l.Rules, first, seen)
+}
+
+// agreed gives what two answers of the judge say together: a row where they differ is unclear, never met.
+func agreed(a, b []verdict) []verdict {
+	var out []verdict
+	for _, v := range a {
+		i := slices.IndexFunc(b, func(w verdict) bool { return w.Row == v.Row })
+		if i < 0 || b[i].Verdict != v.Verdict {
+			v.Verdict = "unclear"
+		}
+		out = append(out, v)
+	}
+	for _, w := range b {
+		if !slices.ContainsFunc(a, func(v verdict) bool { return v.Row == w.Row }) {
+			w.Verdict = "unclear"
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// ruled gives the verdicts vs with those of the rules in their place.
+func ruled(rules []rule, vs []verdict, seen string) []verdict {
+	for _, u := range rules {
+		v := verdict{Row: u.Row, Verdict: "met", Evidence: "rule"}
+		for _, p := range u.Has {
+			if at := regexp.MustCompile(p).FindString(seen); at == "" {
+				v = verdict{Row: u.Row, Verdict: "not met", Evidence: "rule: nowhere " + p}
+			}
+		}
+		for _, p := range u.Not {
+			if at := regexp.MustCompile(p).FindString(seen); at != "" {
+				v = verdict{Row: u.Row, Verdict: "not met", Evidence: "rule: " + tail(at)}
+			}
+		}
+		vs = append(slices.DeleteFunc(vs, func(w verdict) bool { return w.Row == u.Row }), v)
+	}
+	slices.SortFunc(vs, func(a, b verdict) int { return a.Row - b.Row })
+	return vs
+}
+
+// verdicts asks the judge once.
+func (r *replay) verdicts(story, rows, seen, state string) []verdict {
 	system := `You judge a program, SE, against one story. For each row say whether the evidence shows that SE does it: "met", "not
 met" (the person did it, and SE did not do its part, or did something against it), or "not reached" (the person did not do it,
 or the evidence cannot show it). Copy the evidence word by word from the screens or the projects, one short piece of one line.
 The screens are of a session with no drawn window: the text of the status bar stands in a line [status bar].
 Answer with a JSON list and nothing else: [{"row": 1, "verdict": "met", "evidence": "..."}]`
-	reply := r.ask(system, "The story: "+story+"\n\n"+ask.String()+"THE SCREENS\n"+seen+"\n\nTHE PROJECTS\n"+state, nil)
+	reply := r.ask(system, "The story: "+story+"\n\n"+rows+"THE SCREENS\n"+seen+"\n\nTHE PROJECTS\n"+state, nil)
 	var vs []verdict
 	if err := json.Unmarshal([]byte(object(reply)), &vs); err != nil {
 		r.t.Errorf("%s: the judge gave no list: %s", story, reply)
@@ -548,6 +619,50 @@ var blanks = regexp.MustCompile(`\s+`)
 
 // plain gives a text with one blank for each run of blanks.
 func plain(s string) string { return strings.TrimSpace(blanks.ReplaceAllString(s, " ")) }
+
+// A row that the judge sees in two ways is unclear, and a rule stands above the judge.
+func TestTheVerdictOfARow(t *testing.T) {
+	a := []verdict{{1, "met", "x"}, {2, "met", "x"}, {3, "not met", "x"}, {4, "met", "x"}}
+	b := []verdict{{1, "met", "y"}, {2, "not met", "y"}, {3, "not met", "y"}, {5, "met", "y"}}
+	says := func(vs []verdict) string {
+		var out []string
+		for _, v := range vs {
+			out = append(out, fmt.Sprint(v.Row, " ", v.Verdict))
+		}
+		return strings.Join(out, ", ")
+	}
+	if got, want := says(agreed(a, b)), "1 met, 2 unclear, 3 not met, 4 unclear, 5 unclear"; got != want {
+		t.Errorf("%s; want %s", got, want)
+	}
+	rules := []rule{{Row: 2, Has: []string{`I am SE`}}, {Row: 1, Has: []string{`I am SE`}, Not: []string{`old state`}}}
+	if got, want := says(ruled(rules, agreed(a, b), "I am SE")), "1 met, 2 met, 3 not met, 4 unclear, 5 unclear"; got != want {
+		t.Errorf("%s; want %s", got, want)
+	}
+	if got, want := says(ruled(rules, nil, "old state")), "1 not met, 2 not met"; got != want {
+		t.Errorf("%s; want %s", got, want)
+	}
+}
+
+// Each rule of the path names a row of its story, and its patterns can be read.
+func TestTheRulesFitTheStories(t *testing.T) {
+	for _, l := range path(t) {
+		text, err := os.ReadFile(filepath.Join("..", "..", "..", "stories", l.Story+".md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rows := told(string(text))
+		for _, u := range l.Rules {
+			if u.Row < 1 || u.Row > len(rows) || len(u.Has)+len(u.Not) == 0 {
+				t.Errorf("%s: a rule for row %d of %d", l.Story, u.Row, len(rows))
+			}
+			for _, p := range append(u.Has, u.Not...) {
+				if _, err := regexp.Compile(p); err != nil {
+					t.Errorf("%s, row %d: %v", l.Story, u.Row, err)
+				}
+			}
+		}
+	}
+}
 
 func TestAnActIsRead(t *testing.T) {
 	for reply, want := range map[string]string{`{"say": "yes"}`: `{"say": "yes"}`, "```json\n{\"done\": \"a } b\"}\n```": `{"done": "a } b"}`,

@@ -315,3 +315,15 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 		t.Errorf("%d links in %d documents; want one for each document and one between them", links, len(docs))
 	}
 }
+
+// The first replay met it: a person asks help while no hub runs. The command starts one and answers.
+func TestHelpAnswersWithNoHub(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	if m.stopHub(); m.stopHub() {
+		t.Fatal("a hub still runs")
+	}
+	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+		t.Errorf("se help with no hub: %d %s", code, out)
+	}
+}

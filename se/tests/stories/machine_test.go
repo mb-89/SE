@@ -122,12 +122,19 @@ func (m *Machine) build(t testing.TB, pkg, out string) {
 	}
 }
 
-// stop ends the hub of the machine and removes the home.
-func (m *Machine) stop(t testing.TB) {
+// stopHub ends the hub of the machine, and says whether one ran.
+func (m *Machine) stopHub() bool {
 	r := hub.Real{Dir: filepath.Join(m.Home, "run", "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
-	if st, err := r.Standing(); err == nil {
+	st, err := r.Standing()
+	if err == nil {
 		kit.StopHub(st.Pid)
 	}
+	return err == nil
+}
+
+// stop ends the hub of the machine and removes the home.
+func (m *Machine) stop(t testing.TB) {
+	m.stopHub()
 	_ = os.RemoveAll(filepath.Join(m.Home, ".se"))
 	for i := 0; ; i++ {
 		err := os.RemoveAll(m.Home)
