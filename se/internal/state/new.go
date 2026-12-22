@@ -101,8 +101,8 @@ func marked(old []byte, name string) ([]byte, error) {
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	v, err := yaml.Marshal(map[string]map[string]string{"project": {"name": name}})
-	return []byte(text + string(v)), err
+	v, err := yaml.Marshal(name)
+	return []byte(text + "project:\n  name: " + string(v)), err
 }
 
 // missing writes what the project name in f lacks: the key project: of se.yaml, the .gitignore with the machine-local
