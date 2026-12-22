@@ -194,7 +194,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
 	if err != nil {
 		return "", err
 	}

@@ -231,18 +231,25 @@ type failing struct {
 
 var errBroken = errors.New("no answer")
 
-func (f failing) Log(ref string) ([]sio.Commit, error) {
-	if f.op == "log" {
-		return nil, errBroken
+func (f failing) Head(ref string) (sio.Commit, error) {
+	if f.op == "head" {
+		return sio.Commit{}, errBroken
 	}
-	return f.Git.Log(ref)
+	return f.Git.Head(ref)
 }
 
-func (f failing) Show(ref, path string) ([]byte, error) {
-	if f.op == "show" {
+func (f failing) Trailed(ref, key string) ([]sio.Commit, []string, error) {
+	if f.op == "trailed" {
+		return nil, nil, errBroken
+	}
+	return f.Git.Trailed(ref, key)
+}
+
+func (f failing) Files(ref string) ([]string, error) {
+	if f.op == "files" {
 		return nil, errBroken
 	}
-	return f.Git.Show(ref, path)
+	return f.Git.Files(ref)
 }
 
 func (f failing) Changed(base string) ([]string, error) {
@@ -258,7 +265,7 @@ func TestAFailedReadGivesNoStates(t *testing.T) {
 	for _, s := range r.steps {
 		r.checkpoint(s.ID, "# "+s.ID+"\n")
 	}
-	for _, op := range []string{"log", "show", "changed"} {
+	for _, op := range []string{"head", "trailed", "files", "changed"} {
 		st, err := Read(r.steps, failing{r.g, op}, r.tree)
 		if !errors.Is(err, errBroken) || len(st.Green) > 0 {
 			t.Errorf("%s fails: green %v, error %v; want no green step and the error", op, st.Green, err)

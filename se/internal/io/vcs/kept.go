@@ -203,7 +203,7 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the trees of ref through the kept process; a submodule is listed as a
+// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
@@ -244,7 +244,20 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	err := walk(ref+"^{tree}", "")
+	tree, prefix := ref+"^{tree}", ""
+	if _, p, ok := strings.Cut(ref, ":"); ok {
+		_, typ, _, err := r.ask("info", ref)
+		switch {
+		case errors.Is(err, errMissing):
+			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+		case err != nil:
+			return nil, err
+		case typ == "blob":
+			return []string{p}, nil
+		}
+		tree, prefix = ref, p+"/"
+	}
+	err := walk(tree, prefix)
 	sort.Strings(out)
 	return out, err
 }

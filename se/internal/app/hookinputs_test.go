@@ -50,7 +50,6 @@ func samples() []sample {
 		return sample{"SessionStart", source, map[string]any{"source": source}, grows}
 	}
 	gone := "with no chat file the settings come back from the person's own commands"
-	lost := "the agent lost its context: the state of the steps comes from the trailers of the history"
 	restate := "the restate rule picks the worst findings from the whole set"
 	return []sample{
 		tool("PreToolUse", "Bash", map[string]any{"command": "for i in 1 2; do ls; done"}, nil),
@@ -64,13 +63,13 @@ func samples() []sample {
 		start("startup", nil),
 		start("resume", map[string]string{value(checks.FindingsName): restate,
 			transcript: gone}),
-		start("compact", map[string]string{value(checks.FindingsName): restate, history: lost}),
-		start("clear", map[string]string{history: lost}),
+		start("compact", map[string]string{value(checks.FindingsName): restate}),
+		start("clear", nil),
 		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, nil},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
-		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, map[string]string{history: lost}},
-		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, map[string]string{history: lost}},
+		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
+		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
 		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
 	}
 }
@@ -340,6 +339,12 @@ func (g meterVCS) Log(ref string) ([]sio.Commit, error) {
 	log, err := g.VersionControl.Log(ref)
 	g.m.add(history, len(log))
 	return log, err
+}
+
+func (g meterVCS) Trailed(ref, key string) ([]sio.Commit, []string, error) {
+	cs, from, err := g.VersionControl.Trailed(ref, key)
+	g.m.add(history, len(cs))
+	return cs, from, err
 }
 
 type meterHarness struct {
