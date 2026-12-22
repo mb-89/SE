@@ -74,9 +74,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
-	if err := o.Follow(); err != nil {
-		return stop, err
-	}
+	_ = o.Follow() // a failed write is tried again at the next look
 	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
@@ -110,7 +108,7 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			case <-done:
 				return
 			case <-c.After(Pace):
-				_ = o.Follow() // a failed write is tried again at the next look
+				_ = o.Follow()
 			}
 		}
 	}()
@@ -171,7 +169,10 @@ func (o *Service) files() []file {
 		return nil
 	}
 	out := []file{f}
-	names, _ := o.Files.List(chats) // no folder: no chat has a setting
+	names, err := o.Files.List(chats)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) { // no folder: no chat has a setting
+		out = append(out, file{path: chats, err: err})
+	}
 	slices.Sort(names)
 	for _, n := range names {
 		if chat, ok := strings.CutSuffix(n, ".yaml"); ok {
@@ -240,7 +241,10 @@ func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
 	out, probs := l.in("")
 	probs = append(slices.Clone(l.probs), probs...)
 	for _, chat := range sorted(l.chats) {
-		ss, more := l.in(chat)
+		ss, more := Resolve(l.params, nil, l.chats[chat])
+		for _, p := range more {
+			p.Cause = ChatFile(chat) + ": " + p.Cause
+		}
 		probs = append(probs, more...)
 		for _, s := range ss {
 			if s.Source == FromSession {

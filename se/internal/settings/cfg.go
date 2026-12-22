@@ -148,7 +148,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			Remedy:      "type se cfg set ... --project in the shell, or use the cockpit's settings view"}
 	case r.Actor != "person":
 		return nil, &msg.Refusal{Cause: "only the person changes settings (C39)", Expectation: "a set that the person typed",
-			Remedy: fmt.Sprintf("ask the person to type /se:cfg set %s %v in this chat, or se cfg set with --project in the shell", key, r.Args["value"])}
+			Remedy: fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"])}
 	case !project && file == "":
 		return nil, &msg.Refusal{Cause: "the shell has no chat; give --project", Expectation: "a chat setting comes from a chat",
 			Remedy: "give --project, or type the command in the chat"}
@@ -204,9 +204,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if err := values[i].Encode(v); err != nil {
 			return nil, err
 		}
-		if why != "" {
-			values[i] = long(values[i], why)
-		}
+		values[i] = long(values[i], why)
 	}
 	if project {
 		file = ProjectFile
@@ -260,14 +258,16 @@ func typed(p Param, v any) any {
 	return out
 }
 
-// long gives the long form of a value: {value, why, by}.
+// long gives the long form of a value, {value, why, by}: a set replaces the reason of the value before it too.
 func long(v *yaml.Node, why string) *yaml.Node {
 	n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle}
 	for _, f := range []struct {
 		k string
 		v *yaml.Node
 	}{{"value", v}, {"why", scalarNode(why)}, {"by", scalarNode("person")}} {
-		n.Content = append(n.Content, scalarNode(f.k), f.v)
+		if f.v.Value != "" || f.k == "value" {
+			n.Content = append(n.Content, scalarNode(f.k), f.v)
+		}
 	}
 	return n
 }
