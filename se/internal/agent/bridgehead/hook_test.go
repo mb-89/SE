@@ -313,6 +313,16 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	if told != 2 {
 		t.Errorf("%d calls counted; want the two tool calls", told)
 	}
+	// Silence would look like an edit with no finding, and like a session that SE knows.
+	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": ""} {
+		m := answerOf(t, event, stuck.Route("claude", []byte(`{"session_id":"s-1","tool_name":"Edit","hook_event_name":"`+event+`"}`), noHeader))
+		person, _ := m["systemMessage"].(string)
+		spec, _ := m["hookSpecificOutput"].(map[string]any)
+		agent, _ := spec["additionalContext"].(string)
+		if !strings.Contains(person, "did not finish") || !strings.Contains(person, "no answer within") || !strings.Contains(agent, want) || (agent == "") != (want == "") {
+			t.Errorf("%s: %v; want both to know that SE did not finish", event, m)
+		}
+	}
 }
 
 func noHeader(string) string { return "" }

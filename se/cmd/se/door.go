@@ -17,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
 	"se/internal/io/osdoor"
+	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -46,7 +47,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			return app.Foreign(sio.IO{Files: disk(env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -58,12 +59,17 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				return p, true
 			}
 			if !seen {
-				top = vcs.Top(cwd)
-				mu.Lock()
-				tops[cwd] = top
-				mu.Unlock()
+				at := vcs.At(cwd)
+				if top, seen = at.Dir, at.Known(); seen {
+					mu.Lock()
+					tops[cwd] = top
+					mu.Unlock()
+				}
 			}
-			hb, ok := h.Workspace(top)
+			var hb sio.Hub
+			if seen { // else git did not say in time which workspace it is, and the next event asks again
+				hb, ok = h.Workspace(top)
+			}
 			if !ok && top == "" {
 				return bridgehead.Place{}, false
 			}
@@ -78,6 +84,9 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 				Work: func(ev sio.Event, env map[string]string) sio.Answer {
 					y := x()
 					y.Env, y.Dir = env, ev.Cwd
+					if path := env["PATH"]; path != "" { // the session's: the daemon may be older than a program it needs
+						y.Programs = y.Programs.(programs.Real).On(path)
+					}
 					return deskOf(top).Answer(y, ev)
 				}}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked

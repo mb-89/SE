@@ -4,8 +4,11 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/items"
@@ -59,7 +62,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 		}
 		before := starts
 		moved = also
-		kept.Pending(x, file)
+		pending(kept, x, file)
 		if starts-before != starting {
 			t.Errorf("%s: %d starts of go; want %d", what, starts-before, starting)
 		}
@@ -72,7 +75,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("an edit in a function", "a/a.go", "package a\n\nfunc F() { _ = 1 }\n", 0)
 	edit("an edit of a test", "a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n", 0)
 	edit("an edit of an external test", "b/b_test.go", "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { _ = 1 }\n", 0)
-	if ids := kept.Pending(x, "b/b_test.go"); len(ids) != 1 || ids[0].Path != "b/b_test.go" {
+	if ids := pending(kept, x, "b/b_test.go"); len(ids) != 1 || ids[0].Path != "b/b_test.go" {
 		t.Errorf("the tests with no pass: %+v; want TestB, as with a new answer of go", ids)
 	}
 	edit("a new import", "a/a.go", "package a\n\nimport \"m/c\"\n\nfunc F() { c.C() }\n", 1)
@@ -90,4 +93,67 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	if !slices.Contains(goListArgs(), "-buildvcs=false") {
 		t.Error("go list asks git for the state of the repository, which nothing here reads")
 	}
+}
+
+// A go list that never ends costs the hook that started it: the next edit starts another one, once the hook of the first
+// has ended, and gets its findings.
+func TestAGoListThatHangsCostsOneHook(t *testing.T) {
+	x, _, _, c := goWorld(t)
+	p := programs.NewFake()
+	x.Programs = p
+	hang, hangs := make(chan bool), make(chan bool)
+	var starts atomic.Int32
+	p.TeachProgram("go", func([]string, string) sio.Result {
+		if starts.Add(1) == 1 {
+			close(hangs)
+			<-hang
+		}
+		return sio.Result{Stdout: goList}
+	})
+	kept, first := new(Kept), make(chan bool)
+	go func() { defer close(first); pending(kept, x, "b/b.go") }()
+	<-hangs
+	next := make(chan int, 1)
+	go func() { next <- len(pending(kept, x, "b/b.go")) }()
+	select {
+	case n := <-next:
+		t.Errorf("two starts of go at once (%d findings)", n)
+	case <-time.After(50 * time.Millisecond):
+	}
+	c.Advance(ListTurn)
+	select {
+	case n := <-next:
+		if n != 1 {
+			t.Errorf("the next edit has %d findings; want TestB, which has no pass", n)
+		}
+	case <-time.After(10 * time.Second): // hang safety
+		t.Error("the next edit waits for the go that hangs")
+	}
+	close(hang)
+	<-first
+}
+
+// With no go to start, the hook says that it did not look; a tree that go cannot list, as in the middle of an edit, is
+// no reason to speak.
+func TestAnEditWithNoGoSaysSo(t *testing.T) {
+	x, _, _, _ := goWorld(t)
+	p := programs.NewFake()
+	x.Programs = p
+	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "a.go:1: expected package"} })
+	if found, line := new(Kept).AfterChange(x, "", "a/a.go"); len(found) != 0 || line != "" {
+		t.Errorf("a tree that go cannot list: %v, %q; want nothing", found, line)
+	}
+	p.Missing("go")
+	if _, line := new(Kept).AfterChange(x, "", "a/a.go"); !strings.Contains(line, "a/a.go") || !strings.Contains(line, "go is not installed; remedy: ") {
+		t.Errorf("no go: %q; want a warning with a remedy", line)
+	}
+	if _, line := new(Kept).AfterChange(x, "", "a.md"); line != "" {
+		t.Errorf("a text: %q; want nothing", line)
+	}
+}
+
+// pending gives the findings of k for the changed file p.
+func pending(k *Kept, x sio.IO, p string) []api.Finding {
+	found, _ := k.pending(x, p)
+	return found
 }

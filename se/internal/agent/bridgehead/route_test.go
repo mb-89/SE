@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -223,16 +224,16 @@ func TestRouteTellsTheSessions(t *testing.T) {
 func TestTheWorkOfTheElements(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	daemon := idEnv("")
-	daemon["PATH"], daemon["AI_AGENT"], daemon["CLAUDE_ENV_FILE"] = "/daemon", "old", "/old"
+	daemon["Path"], daemon["AI_AGENT"], daemon["CLAUDE_ENV_FILE"] = "/daemon", "old", "/old" // Windows writes Path
 	var got map[string]string
-	b := Bridge{Env: daemon, At: func(string) (Place, bool) {
+	b := Bridge{Env: daemon, Paths: new(sync.Map), At: func(string) (Place, bool) {
 		return Place{Hub: h.Hub(), Files: barWorld(), Work: func(ev sio.Event, env map[string]string) sio.Answer {
 			got = env
 			return sio.Answer{Event: ev.Kind, Context: "work " + ev.Kind, Notice: "to the person"}
 		}}, true
 	}}
 	hd := http.Header{}
-	hd.Set(localdoor.PathHeader, "/session")
+	hd.Set(localdoor.PathHeader, "/Jos%C3%A9")
 	hd.Set(localdoor.AgentHeader, "new")
 	context := func(event, more string) string {
 		a := answerOf(t, event, b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/w","hook_event_name":"`+event+`"`+more+`}`), hd.Get))
@@ -246,11 +247,16 @@ func TestTheWorkOfTheElements(t *testing.T) {
 	if text := context("SessionStart", `,"source":"startup"`); !strings.HasPrefix(text, "work session-start\n") || !strings.Contains(text, "SE") {
 		t.Errorf("a start says %q; want the work of the elements, then the identity", text)
 	}
-	if got["PATH"] != "/session" || got["AI_AGENT"] != "new" || got["CLAUDE_ENV_FILE"] != "" {
+	if got["PATH"] != "/Jos\u00e9" || got["Path"] != "" || got["AI_AGENT"] != "new" || got["CLAUDE_ENV_FILE"] != "" {
 		t.Errorf("the start's environment: %v; want the session's", got)
 	}
 	hd.Del(localdoor.PathHeader)
-	if text := context("PostToolUse", `,"tool_name":"Edit","tool_input":{"file_path":"a.md"}`); text != "work post-tool" || got["PATH"] != "/daemon" {
-		t.Errorf("an edit says %q with the PATH %q; want the work alone, with the daemon's PATH", text, got["PATH"])
+	const edit = `,"tool_name":"Edit","tool_input":{"file_path":"a.md"}`
+	if text := context("PostToolUse", edit); text != "work post-tool" || got["PATH"] != "/Jos\u00e9" {
+		t.Errorf("an edit says %q with the PATH %q; want the work alone, with the PATH that the start brought", text, got["PATH"])
+	}
+	context("SessionEnd", "")
+	if context("PostToolUse", edit); got["PATH"] != "" || got["Path"] != "/daemon" {
+		t.Errorf("an edit of a session whose start this daemon did not see: %v; want the daemon's PATH", got)
 	}
 }

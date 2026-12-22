@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,6 +35,17 @@ func spawn(env []string) func() error {
 	}
 }
 
+// direct answers an event with the se program beside se-hook, where no daemon can.
+func direct(in []byte) string {
+	exe, err := beside("se")
+	if err != nil {
+		return ""
+	}
+	var out strings.Builder
+	_, _ = programs.Real{Tools: filepath.Dir(exe)}.Tool(exe, []string{"hook", localdoor.Event(in)}, bytes.NewReader(in), &out, os.Stderr)
+	return out.String()
+}
+
 // shell puts the folder of se on the PATH of the agent's shell.
 func shell(env map[string]string) func() error {
 	return func() error {
@@ -59,5 +71,5 @@ func main() {
 			env[k] = v
 		}
 	}
-	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), shell(env)), in))
+	os.Stdout.WriteString(localdoor.Forward(localdoor.RealWorld(dialect, env, spawn(os.Environ()), direct, shell(env)), in))
 }

@@ -40,7 +40,9 @@ var errAsk = errors.New("ask git")
 // At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none.
 func At(dir string) *Real {
 	r := &Real{Dir: dir}
-	if h, err := r.where(); err == nil && h.top != "" {
+	h, err := r.where()
+	r.late = errors.Is(err, ErrLate)
+	if err == nil && h.top != "" {
 		r.Dir, r.known.home.at = h.top, h.tree
 	}
 	return r

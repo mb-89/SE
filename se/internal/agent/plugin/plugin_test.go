@@ -133,7 +133,7 @@ func TestTheHookTable(t *testing.T) {
 					have = append(have, r.Matcher+"|command "+h.Command)
 				case "http":
 					have = append(have, r.Matcher+"|http "+h.URL)
-					wait := map[string]int{"SessionEnd": 1, "PostToolUse": 30, "PreCompact": 30}[ev]
+					wait := map[string]int{"SessionEnd": 1, "PostToolUse": 12, "PreCompact": 10}[ev]
 					wait = cmp.Or(wait, 2)
 					if h.Timeout != wait || h.Headers["Authorization"] != "Bearer "+token ||
 						h.Headers["X-SE-Role"] != "$SE_ROLE" || h.Headers["X-SE-Package"] != "$SE_PACKAGE" ||

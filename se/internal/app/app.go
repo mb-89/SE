@@ -12,7 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"se/internal/api"
@@ -24,6 +24,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/land"
 	"se/internal/learn"
+	"se/internal/module"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -422,12 +423,16 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 
 // Desk answers the hook events of one project in the daemon, as `se hook` does in a process of its own: a session that
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
-// end before it writes, so these events go one after the other.
+// end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
-	mu    sync.Mutex
-	noted bool // this daemon wrote the handover for the next start
+	turn  module.Turn
+	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
 }
+
+// deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
+// never ends costs one hook.
+const deskTurn = 12 * time.Second
 
 // Answer answers ev on the modules x of its project. The harness takes a text for the agent only at the start of a
 // session and after a tool call; at the other events the warnings go to the person.
@@ -436,21 +441,19 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	if ev.Kind == "post-tool" {
 		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
+	defer d.turn.Take(x.Clock, deskTurn)()
 	if ev.Kind == "session-start" {
-		if src := state.Source(ev); (src == "compact" || src == "clear") && !d.noted {
+		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		d.noted = false
 		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
 	}
-	d.noted = true
 	a := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind)
+	d.noted.Store(a.Kind == cli.Done)
 	a.Result = ""
 	out := a.Event(ev.Kind)
 	out.Notice, out.Context = strings.Trim(out.Notice+"\n"+out.Context, "\n"), ""

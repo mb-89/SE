@@ -92,6 +92,9 @@ func (k *kept) used() {
 	k.rest = time.AfterFunc(idle, end)
 }
 
+// stopWait is how long the kept process may take to end once its input is closed.
+const stopWait = 5 * time.Second
+
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
@@ -114,7 +117,7 @@ func (k *kept) start(r *Real) error {
 		return err
 	}
 	k.errs = &bytes.Buffer{}
-	c.Stderr = k.errs
+	c.Stderr, c.WaitDelay = k.errs, time.Second
 	if err := c.Start(); err != nil {
 		return err
 	}
@@ -122,11 +125,12 @@ func (k *kept) start(r *Real) error {
 	return nil
 }
 
-// stop closes the process's input and waits for it to end. A crash leaves no lock: cat-file takes none (SP10).
+// stop closes the process's input and waits for it to end, or ends it. A crash leaves no lock: cat-file takes none (SP10).
 func (k *kept) stop() error {
 	if k.cmd == nil {
 		return nil
 	}
+	defer within(stopWait, k.cmd)()
 	_ = k.in.Close()
 	err := k.cmd.Wait()
 	k.cmd, k.in, k.out = nil, nil, nil
@@ -138,7 +142,8 @@ func (k *kept) stop() error {
 }
 
 // ask sends one command and reads its answer: the header, and with "contents" the object. A broken pipe restarts
-// the process once and asks again. Where git names no repository, the error is git's.
+// the process once and asks again. Where git names no repository, the error is git's. A process that does not answer in
+// time is ended, so that the next ask gets a new one.
 func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -153,7 +158,12 @@ func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err 
 				return
 			}
 		}
+		late := within(r.limitOf("cat-file"), k.cmd)
 		id, typ, body, err = k.once(verb, obj)
+		if late() {
+			_ = k.stop()
+			return "", "", nil, fmt.Errorf("git cat-file: %w", ErrLate)
+		}
 		if err == nil || errors.Is(err, errMissing) || errors.Is(err, errAnswer) {
 			return
 		}

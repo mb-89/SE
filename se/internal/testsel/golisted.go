@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/module"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -22,9 +24,14 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	mu sync.Mutex
-	by map[string]listing // by the folder of the module
+	turn module.Turn        // go starts for one edit at a time
+	mu   sync.Mutex         // held for a moment only
+	by   map[string]listing // by the folder of the module
 }
+
+// ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
+// go that never ends then costs one hook.
+const ListTurn = 12 * time.Second
 
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
@@ -36,20 +43,25 @@ type listing struct {
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
 func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+	defer k.turn.Take(x.Clock, ListTurn)()
 	k.mu.Lock()
-	defer k.mu.Unlock()
 	l, ok := k.by[m]
+	k.mu.Unlock()
 	c, err := since(x, l.mark)
 	if err != nil { // no index tells what changed
 		return goPackages(x, m)
 	}
 	if !ok || c.New || c.All || !l.holds(x, slices.Concat(c.Paths, edited)) {
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
+			k.mu.Lock()
 			delete(k.by, m)
+			k.mu.Unlock()
 			return nil, nil, nil, err
 		}
 	}
 	l.mark = c.Mark
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	if k.by == nil {
 		k.by = map[string]listing{}
 	}

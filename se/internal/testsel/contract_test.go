@@ -173,7 +173,7 @@ func TestFailedSuiteTestOpensUsers(t *testing.T) {
 func TestPendingSkipsClosedUser(t *testing.T) {
 	x, runs := keptSuitePass(t, map[string]bool{})
 	n := len(*runs)
-	if f := new(Kept).Pending(x, "c/c.go"); len(f) != 0 || len(*runs) != n {
+	if f := pending(new(Kept), x, "c/c.go"); len(f) != 0 || len(*runs) != n {
 		t.Fatalf("%+v %q", f, (*runs)[n:])
 	}
 }

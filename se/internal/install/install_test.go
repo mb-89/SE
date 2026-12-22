@@ -204,8 +204,7 @@ func TestWindowsProgramNames(t *testing.T) {
 	}
 	b, _ := x.Files.Read(claudePlugin + ".claude-plugin/plugin.json")
 	h, _ := x.Files.Read(claudePlugin + "hooks/hooks.json")
-	if !strings.Contains(string(b), `"/h/.se/bin/se.exe"`) || !strings.Contains(string(h), "/h/.se/bin/se.exe hook") ||
-		!strings.Contains(string(h), "/h/.se/bin/se-hook.exe --harness") {
+	if !strings.Contains(string(b), `"/h/.se/bin/se.exe"`) || !strings.Contains(string(h), "/h/.se/bin/se-hook.exe --harness") {
 		t.Errorf("the plugin names the programs without .exe:\n%s\n%s", b, h)
 	}
 }

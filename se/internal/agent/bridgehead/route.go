@@ -68,6 +68,9 @@ type Bridge struct {
 	Session func(id string, open bool)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
+	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
+	// programs. nil: an edit has the daemon's.
+	Paths *sync.Map
 }
 
 // pass gives the default answer: the call goes on.
@@ -106,11 +109,35 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		cause = r.broke.Error()
 	case <-late:
 	}
-	if harness != "claude" || event != "PreToolUse" {
+	if harness != "claude" {
 		return pass()
 	}
-	code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", cause, missed))
+	a := unfinished(event, cause)
+	if event == "PreToolUse" {
+		a = unchecked("pre-tool", cause, missed)
+	}
+	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
+// finding, and like a session that SE knows. At any other event nobody misses the work: no answer.
+func unfinished(event, cause string) sio.Answer {
+	a := sio.Answer{Notice: "SE did not finish its work for the hook " + event + ": " + cause}
+	switch event {
+	case "PostToolUse":
+		a.Event = "post-tool"
+		a.Context = "[SE] not checked yet: SE did not finish the check of this edit (" + cause + "), so that it names no " +
+			"finding does not mean that there is none; remedy: later, run se check on the file"
+	case "SessionStart":
+		a.Event = "session-start"
+		a.Context = "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step"
+	case "PreCompact":
+		a.Event = "pre-compact"
+	default:
+		return sio.Answer{}
+	}
+	return a
 }
 
 // route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
@@ -147,7 +174,17 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			delete(env, v)
 		}
 		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
-			env[v] = s
+			set(env, v, localdoor.Unescape(s))
+		}
+	}
+	if b.Paths != nil {
+		if path := header(localdoor.PathHeader); path != "" {
+			b.Paths.Store(m.Session, localdoor.Unescape(path))
+		} else if path, ok := b.Paths.Load(m.Session); ok {
+			set(env, "PATH", path.(string))
+		}
+		if m.Hook == "SessionEnd" {
+			b.Paths.Delete(m.Session)
 		}
 	}
 	if p.project() {
@@ -165,6 +202,12 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	return httpForm(m.Hook, code, out, errs)
+}
+
+// set gives the variable name of env the value, in place of one that differs by its case: Windows writes Path.
+func set(env map[string]string, name, value string) {
+	maps.DeleteFunc(env, func(k, _ string) bool { return strings.EqualFold(k, name) })
+	env[name] = value
 }
 
 // httpForm gives the HTTP answer of a command answer (exit code, standard output, standard error): a refusal (exit

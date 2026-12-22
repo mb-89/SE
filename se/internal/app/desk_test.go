@@ -3,9 +3,12 @@ package app
 import (
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 )
 
 // noWrite is a project whose disk takes no handover.
@@ -46,4 +49,55 @@ func TestDeskKeepsTheHandover(t *testing.T) {
 	if a := d.Answer(x, sio.Event{Kind: "pre-compact", Dialect: "claude", Chat: "c1"}); a.Context != "" || !strings.Contains(a.Notice, "the disk is full") {
 		t.Errorf("a disk that takes no note: %+v; want a notice for the person", a)
 	}
+}
+
+// hangs is a git whose first read of the newest commit does not end before end is closed.
+type hangs struct {
+	sio.VersionControl
+	first      *atomic.Bool
+	began, end chan bool
+}
+
+func (h hangs) Head(ref string) (sio.Commit, error) {
+	if h.first.CompareAndSwap(false, true) {
+		close(h.began)
+		<-h.end
+	}
+	return h.VersionControl.Head(ref)
+}
+
+// A program that never ends costs the hook that started it: the start after a compaction that hangs waits no longer than
+// that hook, and writes the handover itself.
+func TestDeskGoesOnPastAnEventThatHangs(t *testing.T) {
+	const note = ".se/handover.md"
+	x, tree := world(t, true)
+	_ = tree.Seed(note, []byte("---\nformat: handover/1\n---\n\nan old note\n"))
+	h := hangs{x.VCS, new(atomic.Bool), make(chan bool), make(chan bool)}
+	x.VCS = h
+	var d Desk
+	first, next := make(chan bool), make(chan sio.Answer, 1)
+	go func() {
+		defer close(first)
+		d.Answer(x, sio.Event{Kind: "pre-compact", Dialect: "claude", Chat: "c1"})
+	}()
+	<-h.began
+	go func() {
+		next <- d.Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"compact"}`)})
+	}()
+	select {
+	case a := <-next:
+		t.Errorf("the start does not wait for the event before it: %+v", a)
+	case <-time.After(50 * time.Millisecond):
+	}
+	x.Clock.(*clock.Fake).Advance(deskTurn)
+	select {
+	case a := <-next:
+		if strings.Contains(read(tree, note), "an old note") || !strings.Contains(a.Context, "next: ") {
+			t.Errorf("the start says %+v, with the note %q; want the state and a new note", a, read(tree, note))
+		}
+	case <-time.After(10 * time.Second): // hang safety
+		t.Error("the start waits for the program that hangs")
+	}
+	close(h.end)
+	<-first
 }

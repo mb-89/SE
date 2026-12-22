@@ -462,7 +462,11 @@ func findings(tests []Result) []api.Finding {
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
 func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
-	found := k.Pending(x, p)
+	found, err := k.pending(x, p)
+	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
+		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
+			"; when go is there: start a new session, which gives SE its PATH)"
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -479,17 +483,17 @@ func effectiveMode(x sio.IO) Mode {
 	return ReadMode(v)
 }
 
-// Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project or when go does not run.
-func (k *Kept) Pending(x sio.IO, p string) []api.Finding {
+// pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
-		return nil
+		return nil, nil
 	}
 	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" })
+	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

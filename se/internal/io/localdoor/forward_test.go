@@ -3,6 +3,7 @@ package localdoor
 import (
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,9 @@ type rig struct {
 	posts   int
 	clock   *clock.Fake
 	slow    time.Duration // how long a post waits for its answer
+	hangs   bool          // the hub takes the connection and does not answer
+	direct  string        // the answer of a program of its own
+	directs []string      // the events that it got
 	upAt    time.Duration // when the daemon answers, from the first post on (0: never)
 	first   time.Time
 }
@@ -46,33 +50,39 @@ func (r *rig) post(url string, hdr http.Header, body []byte) ([]byte, error) {
 	return r.answer, r.err
 }
 
+func (r *rig) alive(string) error {
+	if r.hangs {
+		r.clock.Sleep(aliveWait)
+		return os.ErrDeadlineExceeded
+	}
+	return nil
+}
+
 func (r *rig) run(harness, in string, env map[string]string) string {
 	r.clock = clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
-	return Forward(World{Harness: harness, Env: env, GOOS: "linux", Home: "/h", Read: r.read, Post: r.post,
-		Spawn: func() error { r.spawned++; return nil }, Shell: func() error { r.shells++; return nil }, Clock: r.clock}, []byte(in))
+	return Forward(World{Harness: harness, Env: env, GOOS: "linux", Home: "/h", Read: r.read, Post: r.post, Alive: r.alive,
+		Direct: func(in []byte) string { r.directs = append(r.directs, Event(in)); return r.direct },
+		Spawn:  func() error { r.spawned++; return nil }, Shell: func() error { r.shells++; return nil }, Clock: r.clock}, []byte(in))
 }
 
 const startEv = `{"session_id":"s-1","cwd":"/w","hook_event_name":"SessionStart","source":"startup"}`
 const preToolEv = `{"session_id":"s-1","cwd":"/w","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`
 
-// H-1 (card): with no hook.json, a refused connection or no answer, every call passes: no output; a SessionStart
-// with no answer and a hook.json starts the hub, and only it.
+// H-1 (card): with no hook.json, a refused connection or no answer, every call passes: no output and no start.
 func TestNoDaemonPasses(t *testing.T) {
 	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
 	for _, c := range []struct {
-		what    string
-		r       *rig
-		in      string
-		spawned int
+		what string
+		r    *rig
+		in   string
 	}{
-		{"no hook.json, PreToolUse", &rig{}, preToolEv, 0},
-		{"no hook.json, SessionStart", &rig{}, startEv, 0},
-		{"refused, PreToolUse", &rig{config: cfg, err: errors.New("connect: connection refused")}, preToolEv, 0},
-		{"an empty pass", &rig{config: cfg, answer: []byte(`{}`)}, preToolEv, 0},
-		{"a broken hook.json", &rig{config: []byte(`{`)}, preToolEv, 0},
+		{"no hook.json, PreToolUse", &rig{}, preToolEv},
+		{"refused, PreToolUse", &rig{config: cfg, err: errors.New("connect: connection refused")}, preToolEv},
+		{"an empty pass", &rig{config: cfg, answer: []byte(`{}`)}, preToolEv},
+		{"a broken hook.json", &rig{config: []byte(`{`)}, preToolEv},
 	} {
-		if out := c.r.run("claude", c.in, nil); out != "" || c.r.spawned != c.spawned {
-			t.Errorf("%s: stdout %q, %d hub starts; want no output and %d", c.what, out, c.r.spawned, c.spawned)
+		if out := c.r.run("claude", c.in, nil); out != "" || c.r.spawned+len(c.r.directs) != 0 {
+			t.Errorf("%s: stdout %q, %d hub starts, %d programs; want nothing", c.what, out, c.r.spawned, len(c.r.directs))
 		}
 	}
 }
@@ -111,16 +121,68 @@ func TestStartWaitsForTheHub(t *testing.T) {
 		t.Errorf("stdout %q, %d hub starts; want the answer and 1 start", out, r.spawned)
 	}
 	r = &rig{config: r.config, err: errors.New("connect: connection refused")}
-	if out := r.run("claude", startEv, map[string]string{"SE_HUB_OFF": "1"}); out != "" || r.spawned != 0 || r.posts != 1 {
-		t.Errorf("hub off: stdout %q, %d starts, %d posts; want none, no start, one post", out, r.spawned, r.posts)
-	}
-	r = &rig{config: r.config, err: errors.New("connect: connection refused")}
 	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.clock.Now().Sub(r.first) != StartWait {
 		t.Errorf("a hub that never answers: stdout %q after %v; want the notice (PS3.7) after %v", out, r.clock.Now().Sub(r.first), StartWait)
 	}
-	r = &rig{config: r.config, err: errors.New("no answer"), slow: Wait("SessionStart")}
-	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.posts != 2 {
-		t.Errorf("a hub that takes each post: stdout %q after %d posts; want the notice after 2, for the second took more than the wait", out, r.posts)
+}
+
+// A hub that hangs still takes the connection, and another one could not start beside it: the start says so after a short
+// ask, and not after the time that a slow answer may take. An answer that does not come is not asked for again.
+func TestAHubThatHangsCostsTheStartAMoment(t *testing.T) {
+	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
+	r := &rig{config: cfg, hangs: true}
+	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.spawned+r.posts != 0 {
+		t.Errorf("a hub that hangs: stdout %q, %d starts, %d posts; want the notice only", out, r.spawned, r.posts)
+	}
+	r = &rig{config: cfg, err: os.ErrDeadlineExceeded}
+	if out := r.run("claude", startEv, nil); !strings.Contains(out, NoAnswer) || r.spawned != 0 || r.posts != 1 {
+		t.Errorf("an answer that does not come: stdout %q, %d starts, %d posts; want the notice after one post", out, r.spawned, r.posts)
+	}
+}
+
+// Where no daemon can come, a program of its own answers the start of a session: the hub is off, or there is no
+// hook.json, which the person has to know. Any other event starts nothing (TestNoDaemonPasses).
+func TestAStartWithNoDaemonIsAnswered(t *testing.T) {
+	cfg := Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()
+	r := &rig{config: cfg, err: errors.New("connect: connection refused"), direct: "the state\n"}
+	if out := r.run("claude", startEv, map[string]string{"SE_HUB_OFF": "1"}); out != "the state\n" || r.spawned != 0 || r.posts != 1 {
+		t.Errorf("hub off: stdout %q, %d starts, %d posts; want the state, no start, one post", out, r.spawned, r.posts)
+	}
+	for direct, want := range map[string]string{
+		"the state\n": `{"hookSpecificOutput":{"additionalContext":"the state\n` + NoDoor + `","hookEventName":"SessionStart"}}`,
+		`{"systemMessage":"m","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"the state"}}`: `{"hookSpecificOutput":{"additionalContext":"the state\n` +
+			NoDoor + `","hookEventName":"SessionStart"},"systemMessage":"m"}`,
+		"": `{"hookSpecificOutput":{"additionalContext":"` + NoDoor + `","hookEventName":"SessionStart"}}`,
+	} {
+		r := &rig{direct: direct}
+		if out := r.run("claude", startEv, nil); out != want+"\n" || r.spawned != 0 {
+			t.Errorf("no hook.json, with the answer %q: stdout %q, %d starts; want %s", direct, out, r.spawned, want)
+		}
+	}
+	for source, want := range map[string]string{"startup": "SessionStart", "compact": "PreCompact SessionStart", "clear": "PreCompact SessionStart"} {
+		r := &rig{} // the event before this start, which writes the handover, reached nobody
+		if r.run("claude", strings.Replace(startEv, "startup", source, 1), nil); strings.Join(r.directs, " ") != want {
+			t.Errorf("a start after %s: the events %v; want %s", source, r.directs, want)
+		}
+	}
+	r = &rig{err: errors.New("connect: connection refused")} // a daemon of its own folder writes the file
+	if r.run("claude", startEv, map[string]string{HubDirEnv: "/run/t"}); r.spawned != 1 {
+		t.Errorf("no hook.json yet in the folder of a development SE: %d starts; want 1", r.spawned)
+	}
+}
+
+// A header holds plain ASCII only: a folder with another letter in its name still reaches the daemon, and a value of the
+// harness, which escapes nothing, stays as it is.
+func TestAHeaderCarriesAnyValue(t *testing.T) {
+	const path = "/home/Jos\u00e9/50%/bin:/bin\n"
+	r := &rig{config: Config{Port: 27190, Token: strings.Repeat("ab", 32)}.Bytes()}
+	r.run("claude", startEv, map[string]string{"PATH": path})
+	got := r.hdr.Get(PathHeader)
+	if strings.ContainsFunc(got, func(c rune) bool { return c < ' ' || c > '~' }) || Unescape(got) != path {
+		t.Errorf("the header %q gives %q; want plain ASCII that gives %q", got, Unescape(got), path)
+	}
+	if v := Unescape("100%"); v != "100%" {
+		t.Errorf("a value that is not escaped: %q", v)
 	}
 }
 

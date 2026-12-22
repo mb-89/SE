@@ -52,6 +52,39 @@ type Real struct {
 	Hub func() map[string]string
 }
 
+// On gives r with the PATH path: its programs are found on it, and get it.
+func (r Real) On(path string) Real {
+	if r.Env == nil {
+		r.Env = os.Environ()
+	}
+	r.Env = append(slices.DeleteFunc(slices.Clone(r.Env), isPath), "PATH="+path)
+	return r
+}
+
+// isPath says whether kv is the PATH of an environment: Windows writes the name as Path too.
+func isPath(kv string) bool {
+	k, _, _ := strings.Cut(kv, "=")
+	return strings.EqualFold(k, "PATH")
+}
+
+// look finds the program name on the PATH of Env, else on that of this process. It takes no relative folder.
+func (r Real) look(name string) (string, error) {
+	i := slices.IndexFunc(r.Env, isPath)
+	if i < 0 {
+		return exec.LookPath(name)
+	}
+	_, path, _ := strings.Cut(r.Env[i], "=")
+	for _, d := range filepath.SplitList(path) {
+		if !filepath.IsAbs(d) {
+			continue
+		}
+		if p, err := exec.LookPath(filepath.Join(d, name)); err == nil {
+			return p, nil
+		}
+	}
+	return "", exec.ErrNotFound
+}
+
 func (r Real) Run(name string, args []string, stdin string) (sio.Result, error) {
 	return r.run(name, args, stdin, nil)
 }
@@ -62,7 +95,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err := onList(r.list(), name); err != nil {
 		return 0, err
 	}
-	p, err := exec.LookPath(name)
+	p, err := r.look(name)
 	if err != nil {
 		return 0, missing(name)
 	}
@@ -160,7 +193,7 @@ const noRoute = "http://127.0.0.1:9"
 // Sealed runs the program with a PATH that holds only the program itself (no git), every proxy variable set to
 // noRoute and cgo off (C9). Programs that open sockets without a proxy are not cut off: the sandbox is the guard.
 func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	p, err := exec.LookPath(name)
+	p, err := r.look(name)
 	if err != nil || onList(r.list(), name) != nil {
 		return r.Run(name, args, stdin) // the same refusal or missing program as Run
 	}
@@ -242,7 +275,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err := onList(r.list(), name); err != nil {
 		return sio.Result{}, err
 	}
-	p, err := exec.LookPath(name)
+	p, err := r.look(name)
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}

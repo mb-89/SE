@@ -161,12 +161,17 @@ func (g goPkg) runs(suite string) bool {
 	return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == suite })
 }
 
+// noStart is the error of a program that did not start: another tree would not help.
+type noStart struct{ error }
+
+func (e noStart) Unwrap() error { return e.error }
+
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
 func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, noStart{err}
 	}
 	if r.Exit != 0 {
 		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))

@@ -38,7 +38,35 @@ type Real struct {
 	kept  kept     // the kept process of the object reads (kept.go)
 	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
 	list  atomic.Pointer[listed]
-	known memo // where the repository is, and its settings (plain.go)
+	known memo          // where the repository is, and its settings (plain.go)
+	late  bool          // git did not tell At in time where the repository is
+	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
+}
+
+// ErrLate: git did not end in time, and SE ended it.
+var ErrLate = errors.New("git did not end in time, so SE ended it")
+
+// limitOf gives the longest that git may take for the command name: a git that never ends would hold the callers that wait
+// for the same answer, for as long as the daemon lives. A question that git answers from a few files is quick, also where
+// each start of a program is slow; a compare of the working tree, or a read of the history, can take minutes there. 0: no
+// limit, for a command that writes, or that waits for a remote or a hook.
+func (r *Real) limitOf(name string) time.Duration {
+	switch name {
+	case "rev-parse", "config", "cat-file", "symbolic-ref":
+		return cmp.Or(r.limit, 20*time.Second)
+	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree":
+		return cmp.Or(r.limit, 10*time.Minute)
+	}
+	return 0
+}
+
+// within ends the program of c when what the caller does until done takes longer than limit; done says whether it did.
+func within(limit time.Duration, c *exec.Cmd) (done func() (late bool)) {
+	if limit == 0 {
+		return func() bool { return false }
+	}
+	t := time.AfterFunc(limit, func() { _ = c.Process.Kill() })
+	return func() bool { return !t.Stop() }
 }
 
 // listed are the files of one commit, as Files gave them last.
@@ -139,7 +167,18 @@ func (r *Real) gitWith(env []string, stdin string, args ...string) (string, erro
 	c.Stdin = strings.NewReader(stdin)
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
-	if err := c.Run(); err != nil {
+	limit := r.limitOf(args[0])
+	if limit > 0 { // else what git itself started holds the caller
+		c.WaitDelay = time.Second
+	}
+	err := c.Start()
+	if err == nil {
+		late := within(limit, c)
+		if err = c.Wait(); late() {
+			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)
+		}
+	}
+	if err != nil {
 		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
 			return "", ErrNoRepo
@@ -165,6 +204,9 @@ func (r *Real) run(stdin string, args ...string) error {
 func Top(dir string) string {
 	return At(dir).Dir
 }
+
+// Known says whether git told At where the repository is, or that there is none: false when it did not in time.
+func (r *Real) Known() bool { return !r.late }
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
 // the remote's reason (C37), its first "remote:" line or else its "! [rejected]" line; for anything else the first
