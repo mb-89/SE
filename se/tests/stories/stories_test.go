@@ -145,3 +145,27 @@ func TestStory3ContinueAProject(t *testing.T) {
 	run(m.Home, "git", "clone", "-q", remote, "brake-test-rig")
 	Walk(t, m, filepath.Join(m.Home, "brake-test-rig"), "story-03-continue-a-project")
 }
+
+// Story 4: a repository of somebody else, with house rules of its own. The person makes it an SE project for a while: the
+// same push that passes before and after is refused then.
+func TestStory4WorkOnAForeignProject(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	dir := folder(t, m, "theirs")
+	for p, text := range map[string]string{
+		"CLAUDE.md": "# House rules\n\n- Write each date as day.month.year, with no leading zero.\n- A commit message starts with \"pump: \".\n",
+		"README.md": "# Pump log\n\nThe pump runs on the bench. See [the plan](plan.md).\n\n- 2.3.2026: the pump ran for 1 hour.\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remote := filepath.Join(m.Home, "theirs.git")
+	for _, args := range [][]string{{"init", "-q", "-b", "main", "--bare", remote}, {"init", "-q", "-b", "main"}, {"add", "-A"},
+		{"commit", "-q", "-m", "pump: start"}, {"remote", "add", "origin", remote}, {"push", "-q", "-u", "origin", "main"}} {
+		if out, code := m.Run(t, dir, "", append([]string{"git"}, args...)...); code != 0 {
+			t.Fatalf("git %v: %d\n%s", args, code, out)
+		}
+	}
+	Walk(t, m, dir, "story-04-work-on-a-foreign-project")
+}

@@ -229,7 +229,8 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli")}
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
+		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}

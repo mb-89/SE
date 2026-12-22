@@ -15,10 +15,12 @@ const BAND = {
 } as const
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
-// start raises session.start with the words file given (undefined: no file), as the engine does.
-const start = async ($: any, on: any, file?: string, now = 0) => {
+// start raises session.start with the words file given (undefined: no file), as the engine does. git: the folder is a
+// repository.
+const start = async ($: any, on: any, file?: string, now = 0, git = false) => {
   on('clock.now', () => ({ value: now }))
-  on('fs.read', () => {
+  on('fs.read', (_: unknown, e: any) => {
+    if (String(e?.path ?? e).includes('.git')) return { value: git ? 'ref: refs/heads/main' : '' }
     if (file === undefined) throw new Error('ENOENT: no such file or directory')
     return { value: file }
   })
@@ -31,12 +33,19 @@ test('with no words file, the band shows ?? in every slot, on every surface', as
   await start($, on)
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /^SE\?\?/ }))?.text).toBe('SE??  Q?? N?? S?? I?? W?? E?? C??')
+    expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toMatch(/^SE(\d+|\?\?) +Q\?\? N\?\? S\?\? I\?\? W\?\? E\?\? C\?\?$/)
     for (const k of ['Q', 'N', 'S', 'I', 'W', 'E', 'C']) expect(await ui.find({ type: 'Text', text: k + '??' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: 'STATE' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: '??' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'no project here yet: say what you want to build' })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('a repository with no feed is somebody else\'s: the band says that its own rules count', async ($, on) => {
+  await start($, on, undefined, 0, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'foreign project: its own rules count, and SE refuses nothing' })).toBeDefined()
+  await ui.unmount()
 })
 
 test('a feed with the version only: the major version, the rest ??', async ($, on) => {

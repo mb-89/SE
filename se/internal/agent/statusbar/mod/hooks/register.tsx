@@ -5,7 +5,7 @@
 // It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
 // from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
 // C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
-// count, and that no project is here yet. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
+// count, and that no project is here yet; in a repository, that its own rules count. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
@@ -14,7 +14,9 @@ import type { Status } from '../types'
 const FILE = '.se/status.json'
 const VERSION = '' // the plugin's generator writes SE's version here
 const NO_PROJECT = 'no project here yet: say what you want to build'
+const THEIRS = 'foreign project: its own rules count, and SE refuses nothing'
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
+const theirs = atom({ plugin: 'se', key: 'theirs' } as const, false) // a repository with no feed of SE
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
@@ -65,6 +67,11 @@ export const register: Register = on => {
     const load = async () => {
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
+      let git = false
+      for (const f of ['.git/HEAD', '.git']) { // a linked working tree has a file .git
+        if (!raw && !git) try { git = Boolean(await $.fs.read(f)) } catch { git = false }
+      }
+      if (git !== (await read($, theirs))) await update($, theirs, () => git)
       const s = parse(raw)
       const isDown = down(s, await $.clock.now())
       if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
@@ -82,6 +89,7 @@ export const register: Register = on => {
     const s = await read($, status)
     const open = await read($, isOpen)
     const isDown = await read($, hubDown)
+    const foreign = await read($, theirs)
     const { Box, Text, Button } = $.ui.resolve(e) as any
 
     // One count: its letter and two digits, grey at 0 or unknown, else plain or its colour.
@@ -93,7 +101,7 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : noProject(s) ? NO_PROJECT : s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : noProject(s) ? (foreign ? THEIRS : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (

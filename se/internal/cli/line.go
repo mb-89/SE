@@ -39,6 +39,8 @@ type Line struct {
 	Terminal func(io.Reader) bool
 	// ReadFile reads the file of a word @<path> (RG1.7). nil: no file can be read.
 	ReadFile func(path string) ([]byte, error)
+	// Theirs says whether the call stands in a repository of somebody else (state.Theirs). nil: it does not.
+	Theirs func() bool
 	// Side runs a side tool (TL1.1): the command tool <name> [words] runs the tool name with the words after it and
 	// gives its exit code. An error that is sio.ErrNotImplemented is "not built yet". nil: this run has no launcher.
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
@@ -606,7 +608,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		return refuse(stderr, err)
 	}
 	if sel == nil {
-		fmt.Fprintln(stdout, summary(s))
+		fmt.Fprintln(stdout, summary(s, l.Theirs != nil && l.Theirs()))
 	} else {
 		fs, err := readFindings(p)
 		if err != nil {
@@ -621,7 +623,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 }
 
 // summary is the line of se status: where the work is, and the seven counts.
-func summary(s *msg.State) string {
+func summary(s *msg.State, theirs bool) string {
 	var cs []string
 	for _, k := range kinds() {
 		cs = append(cs, k.letter+" "+at(s, k.letter))
@@ -633,7 +635,10 @@ func summary(s *msg.State) string {
 			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
 	}
-	if _, ok := s.Values["foreign"]; ok {
+	if name, ok := s.Values["foreign"]; ok {
+		if theirs {
+			return fmt.Sprintf("foreign project %v: its own rules count, and SE refuses nothing; se check --all gives advice: %s", name, out)
+		}
 		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
 	}
 	if len(where) > 0 {

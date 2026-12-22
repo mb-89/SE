@@ -187,15 +187,13 @@ func TestRealACommandOutlastsTheHandover(t *testing.T) {
 	for range 3 {
 		old := r.pid()
 		r.install()
-		began := time.Now()
-		for n := 0; r.pid() == old || r.pid() == 0; n++ {
+		r.until("the new daemon stands", 20*time.Second, func() bool {
 			if out := r.run("check", "--all"); strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
-				t.Fatalf("check %d in the handover: %s", n, out[:min(len(out), 400)])
+				t.Fatalf("a check in the handover: %s", out[:min(len(out), 400)])
 			}
-			if time.Since(began) > 20*time.Second { // a check can take less than 0.1 s, and the hub looks once a second
-				t.Fatal("no new daemon")
-			}
-		}
+			p := r.pid()
+			return p != old && p != 0
+		})
 	}
 }
 

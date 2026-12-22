@@ -14,7 +14,7 @@ Start of a session:
 - When the first message gives you a problem or a task, start to walk SE's process with it at once (below). Ask the
   person what to do only when the first message gives you no task.
 
-When the person gives you a problem or tells you to do something:
+When the person gives you a problem or tells you to do something, in an SE project or an empty folder:
 - Walk SE's process. Start at the step that SE names as next (`se state`). Do the steps in their order, top to
   bottom, then do the work they lead to. Skip no step.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
@@ -39,8 +39,12 @@ When the person gives you a problem or tells you to do something:
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - In an empty folder, a task is the wish for a new project: the answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
-- In a folder with work in it that is no SE project, to make it one is the person's decision: ask for it. Until the
-  person agrees, follow the project's house rules.
+
+In a repository with work in it and no `se.yaml`:
+- The project is not SE's. Do what the person asks, by the project's
+  own rules: its house rules, or what its code and history already do. Walk no process there, ask no round of questions
+  for a plain task, and write no file of SE. Where a rule of the project is unclear, ask. Do not propose to make it an SE
+  project unless the person asks for more than a task: that is the person's decision (`se new`).
 
 How you use SE:
 - Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and

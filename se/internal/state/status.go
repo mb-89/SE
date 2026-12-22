@@ -274,6 +274,10 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		return cli.Refuse("se state takes no arguments but --json", "se state")
 	}
+	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
+		return cli.Result("foreign project: follow its own rules; SE keeps no steps here and refuses nothing\n" +
+			"se check --all gives advice; se new makes it an SE project, when the person wants that")
+	}
 	st, err := ReadStatus(x)
 	if err != nil {
 		return unreadable(err, "check "+ModelPath)

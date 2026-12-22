@@ -72,3 +72,19 @@ func TestNewInsideARepository(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// In a repository of somebody else se state names no next step: it would steer the agent away from the project's own
+// rules (F13). An empty folder is a place for a new project: there the first step shows.
+func TestStateInSomebodyElsesProject(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	tree.Delete("se.yaml")
+	if a := State(x, nil, nil); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "foreign project: ") || strings.Contains(a.Result, "next: ") {
+		t.Errorf("%+v", a)
+	}
+	empty := files.NewFake(files.Rules{})
+	g := vcs.NewFake(empty)
+	g.Init("main")
+	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
+		t.Errorf("an empty folder: %+v", a)
+	}
+}

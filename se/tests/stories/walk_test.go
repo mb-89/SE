@@ -85,7 +85,7 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 		}
 	}
 	switch {
-	case slices.ContainsFunc(turns, func(x Turn) bool { return x.Run != "" }):
+	case !slices.ContainsFunc(turns, func(x Turn) bool { return x.Run == "" }):
 		a = &commands{}
 	case m.Real:
 		a = &real{m: m, dir: dir}
@@ -102,6 +102,10 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 				c.session(t, m, dir, i+1)
 			} else {
 				c.run(t, m, dir, i+1, turn.Run)
+			}
+		} else if turn.Run != "" { // between two turns of the agent the person works in a shell
+			if out, code := m.Run(t, dir, "", "sh", "-c", turn.Run); code != 0 {
+				t.Fatalf("%s: %d\n%s", turn.Run, code, out)
 			}
 		} else {
 			a.Say(t, i+1, turn.Person)
