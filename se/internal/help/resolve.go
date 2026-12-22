@@ -34,7 +34,8 @@ func label(source string) string {
 	return source
 }
 
-// SettingsOf gives the settings of a value of settings/effective as a reader gets it. Help keeps no copy (DEC-U46).
+// SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
+// ask names no chat, so a chat's own value is left out.
 func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 	var out []*msg.Settings
 	for _, m := range v.Messages {
@@ -44,7 +45,9 @@ func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 				msg.NameOf(m)), Expectation: SettingsName + " holds settings messages",
 				Remedy: "check the writer of " + SettingsName}
 		}
-		out = append(out, s)
+		if s.Session == "" {
+			out = append(out, s)
+		}
 	}
 	return out, nil
 }
@@ -110,8 +113,11 @@ func names(ss []*msg.Settings, ts *templates.Set) ([]string, map[string]bool) {
 	return keys, firsts
 }
 
-// closest answers an unknown key or field, what, with the closest names.
+// closest answers an unknown key or field, what, with the closest names, if any is close.
 func closest(what string, near []string) *msg.Answer {
+	if len(near) == 0 {
+		return &msg.Answer{Text: "no " + what + ", and no name is close to it"}
+	}
 	return &msg.Answer{Lines: near,
 		Text: "no " + what + "; the closest follow (se help <name> resolves one)"}
 }

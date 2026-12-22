@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // The prose rules of E6 (F32, CR-13 #829): SE checks its two rules a tool can decide itself, in simple technical
@@ -26,14 +28,23 @@ func commonWords() []struct{ re, use string } {
 }
 
 var (
-	proseToken  = regexp.MustCompile(`\w+|[.!?]+(\s|$)`) // a word, or the end of a sentence
-	codeFence   = regexp.MustCompile("^\\s*(```|~~~)")
+	// proseToken is a word or the end of a sentence. A hyphenated word, a name with an apostrophe and an identifier
+	// (F51.a, se/internal) are one word each, as ASD-STE100 counts them (rules 8.6 and 8.7). The end of a sentence
+	// may stand before a closing mark: "(It ran.)", "**Want.**".
+	proseToken = regexp.MustCompile("\\w+(?:['’./_-]+\\w+)*" + `|[.!?]+[*_"'”’)\]]*(\s|$)`)
+	// codeFence begins a code block, also in a quote or a list item. Marks that close on their line are a code span.
+	codeFence   = regexp.MustCompile("^(?:[\\s>]|[-*+]\\s|\\d+[.)]\\s)*(?:(`{3,})[^`]*|(~{3,}).*)$")
 	listItem    = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
 	headingLine = regexp.MustCompile(`^\s*#{1,6}\s+`)
 	quoteMark   = regexp.MustCompile(`^\s*>\s?`)
 	tableRow    = regexp.MustCompile(`^\s*\|`)
-	codeSpan    = regexp.MustCompile("`[^`]*`")
+	codeSpan    = regexp.MustCompile("```.+?```|``.+?``|`[^`]*`")
 	linkTarget  = regexp.MustCompile(`\]\([^)]*\)`)
+	lineBreak   = regexp.MustCompile(`(?i)<br\s*/?>`)
+	idList      = regexp.MustCompile(`(?:[A-Z]+-?)?\d[\w.]*(?:\s*,\s*(?:[A-Z]+-?)?\d[\w.]*)+`) // F7.a, F7.b, Q5
+	// quotedText is a quote, also over the lines of a paragraph: its first mark stands before a word and its last one
+	// after a word, so an inch mark (5" wide) and a mark that stands alone quote nothing. A cell or a list item ends it.
+	quotedText = regexp.MustCompile(`(?m)(^|[\s(\[*_/-])("[^\s"|](?:[^"\n|]*(?:\n[ \t]*(?:[^\s"|*+#>\d-]|\d+[^\s"|\d.)])[^"\n|]*)*[^\s"|])?"|“[^”\n|]+”)`)
 )
 
 type listWord struct {
@@ -54,27 +65,43 @@ func blank(re *regexp.Regexp, s string) string {
 	return re.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 }
 
-// proseLines gives the lines of a Markdown text that are prose, with code spans and link targets blanked; a line
-// that is no prose (front matter, a fenced code block) is "" and ok false.
-func proseLines(b []byte) (lines []string, ok []bool) {
+// codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
+// front one of the front matter, is "" and ok false.
+func codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
-	inFence, inFront := false, len(lines) > 0 && strings.TrimSpace(lines[0]) == "---"
+	fence, inFront := "", front && strings.TrimSpace(lines[0]) == "---" // the marks that began the code block
 	for i, l := range lines {
 		switch {
 		case inFront:
 			inFront = i == 0 || strings.TrimSpace(l) != "---"
 			lines[i] = ""
+		case fence != "":
+			if end := strings.Trim(l, "> \t"); strings.HasPrefix(end, fence) && strings.Trim(end, fence[:1]) == "" {
+				fence = ""
+			}
+			lines[i] = ""
 		case codeFence.MatchString(l):
-			inFence = !inFence
-			lines[i] = ""
-		case inFence:
-			lines[i] = ""
+			m := codeFence.FindStringSubmatch(l)
+			fence, lines[i] = m[1]+m[2], ""
 		default:
-			lines[i], ok[i] = blank(linkTarget, blank(codeSpan, l)), true
+			lines[i], ok[i] = blank(codeSpan, l), true
 		}
 	}
 	return lines, ok
+}
+
+// oneWord gives s as one word, with its line breaks and an end mark before a closing mark, which ends the sentence.
+func oneWord(s string) string {
+	_, last := utf8.DecodeLastRuneInString(s)
+	body := []byte(s[:len(s)-last])
+	for i, c := range body {
+		if c != '\n' && (i < len(body)-1 || !strings.ContainsRune(".!?", rune(c))) {
+			body[i] = ' '
+		}
+	}
+	body[0] = 'q'
+	return string(body) + s[len(s)-last:]
 }
 
 // at is a finding with its column, for the order of the findings.
@@ -87,9 +114,11 @@ type at struct {
 // line where it starts), and each word of SE's list. Code is not prose. The findings have no rule and no severity
 // (the level in force sets it).
 func Prose(b []byte) []Finding {
-	lines, ok := proseLines(b)
+	lines, ok := codeless(b, true)
 	var found []at
 	for i, l := range lines {
+		l = blank(linkTarget, l)
+		lines[i] = l
 		for _, w := range compileWords() {
 			for _, m := range w.re.FindAllStringIndex(l, -1) {
 				match := l[m[0]:m[1]]
@@ -115,18 +144,38 @@ func Prose(b []byte) []Finding {
 
 // sentences gives a finding for each sentence of more than maxWords words. A sentence ends at ".", "!" or "?"
 // before a space or the end of a line, and at the end of its block: a blank line, a line that is no prose, a
-// heading, the start of a list item, a table row, or a table cell.
+// heading, the start of a list item, a table row, a table cell, or a <br>.
 func sentences(lines []string, ok []bool) []at {
 	var out []at
-	n, line, col := 0, 0, 0
+	n, line, col, quote := 0, 0, 0, ""
 	end := func() {
+		if n == 1 && quote != "" { // the quote is the whole sentence, so the page itself says it: its own words count
+			in := strings.Split(quote, "\n")
+			for _, f := range sentences(in, slices.Repeat([]bool{true}, len(in))) {
+				f.Line += line - 1
+				out = append(out, f)
+			}
+		}
 		if n > maxWords {
 			out = append(out, at{Finding{Line: line, Cause: "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100).",
 				Remedy: "split this sentence into shorter ones"}, col})
 		}
-		n = 0
+		n, quote = 0, ""
 	}
-	for i, l := range lines {
+	// quoted words are another's, so nobody can split them, and a list of ids is no sentence: one word each
+	text, quotes := []byte(strings.Join(lines, "\n")), map[int]string{}
+	for _, m := range quotedText.FindAllSubmatchIndex(text, -1) {
+		q := string(text[m[4]:m[5]])
+		copy(text[m[4]:], oneWord(q))
+		q = strings.Trim(q, `"“”`)
+		if r, _ := utf8.DecodeRuneInString(q); unicode.IsUpper(r) { // with a small letter it goes on with another's words
+			quotes[m[4]] = q
+		}
+	}
+	next := 0
+	for i, l := range strings.Split(idList.ReplaceAllStringFunc(string(text), oneWord), "\n") {
+		from := next
+		next += len(l) + 1
 		head := headingLine.MatchString(l) || tableRow.MatchString(l) // a block of its own
 		if !ok[i] || strings.TrimSpace(l) == "" || head || listItem.MatchString(l) {
 			end()
@@ -140,13 +189,17 @@ func sentences(lines []string, ok []bool) []at {
 		if tableRow.MatchString(l) {
 			l = strings.ReplaceAll(l, "|", ".") // each cell ends a sentence
 		}
+		l = lineBreak.ReplaceAllString(l, ".   ")
 		for _, m := range proseToken.FindAllStringIndex(l, -1) {
 			if t := l[m[0]:m[1]]; strings.ContainsAny(t[:1], ".!?") {
 				end()
 				continue
 			}
 			if n == 0 {
-				line, col = i+1, m[0]
+				line, col, quote = i+1, m[0], quotes[from+m[0]]
+				if quoteMark.MatchString(lines[i]) {
+					quote = "" // a block of another's words
+				}
 			}
 			n++
 		}

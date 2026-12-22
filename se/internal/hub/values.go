@@ -13,6 +13,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -22,6 +23,12 @@ type Bucket interface {
 	Get(key string) (data []byte, revision uint64, err error)
 	// Put writes the entry of key and gives its revision.
 	Put(key string, data []byte) (revision uint64, err error)
+	// Swap is Put while the entry of key still has the revision rev; ErrMoved when another write came first.
+	Swap(key string, data []byte, rev uint64) (revision uint64, err error)
+	// Under gives the entries whose key is key, a dot and one more part.
+	Under(key string) (map[string][]byte, error)
+	// All gives every entry of the bucket.
+	All() (map[string][]byte, error)
 	// Delete removes key.
 	Delete(key string) error
 	// Keys gives the keys the bucket holds.
@@ -33,18 +40,32 @@ type Bucket interface {
 // ErrNoKey is the error of Bucket.Get for a key the bucket does not hold.
 var ErrNoKey = errors.New("the bucket holds no such key")
 
-// seedKey holds the hash of the defaults the bucket was seeded with. A standard name never starts with _.
-const seedKey = "_seed"
+// ErrMoved is the error of Bucket.Swap when the entry has another revision.
+var ErrMoved = errors.New("another writer wrote the key")
+
+// seedKey holds the seed of the bucket: the hash of the defaults it was seeded with, then the hash of the contracts of
+// each bus that opened it, or mixed for several builds. A standard name never starts with _.
+const (
+	seedKey = "_seed"
+	mixed   = "mixed"
+)
 
 // BucketName gives the name of the value bucket of workspace (V3): the workspace keeps buckets apart also where
 // there are no accounts (the static router).
 func BucketName(workspace string) string { return "values_" + workspace }
 
-// seedHash gives the hash of the defaults: a changed contracts.json gives another hash (V5, V6).
-func seedHash(defaults map[string]json.RawMessage) string {
+// seedOf gives the seed of a bucket for the defaults: changed defaults give another hash (V5, V6).
+func seedOf(defaults map[string]json.RawMessage, contracts string) string {
 	b, _ := json.Marshal(defaults) // map keys are sorted
 	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:]) + " " + contracts
+}
+
+// sameDefaults says whether two seeds are of the same defaults.
+func sameDefaults(a, b string) bool {
+	x, _, _ := strings.Cut(a, " ")
+	y, _, _ := strings.Cut(b, " ")
+	return x == y
 }
 
 // defaultEntry gives the seed entry of a value: {"default": <its default in contracts.json>}.
@@ -62,13 +83,25 @@ func written(data []byte) bool {
 	return len(t) > 0 && t[0] == '['
 }
 
-// seed fills the bucket with the defaults (V5). When _seed holds the hash of these defaults, it does nothing. Else
-// it puts every default, also over a written value (V6), deletes the keys that are no value, and writes _seed last.
-func seed(bk Bucket, defaults map[string]json.RawMessage) error {
-	hash := seedHash(defaults)
-	if got, _, err := bk.Get(seedKey); err == nil && string(got) == hash {
+// seed fills the bucket with the defaults (V5). When it was seeded with the same defaults, it keeps each value: another
+// build may use the same bucket, and only the seed then says so. Else it puts every default, also over a written value
+// (V6), deletes the keys that are no value, and writes the seed last.
+func seed(bk Bucket, contracts string, defaults map[string]json.RawMessage) error {
+	b, _, err := bk.Get(seedKey)
+	if err != nil && !errors.Is(err, ErrNoKey) {
+		return err
+	}
+	was, now := string(b), seedOf(defaults, contracts)
+	if was == now {
 		return nil
-	} else if err != nil && !errors.Is(err, ErrNoKey) {
+	}
+	if was != "" {
+		now = seedOf(defaults, mixed)
+	}
+	if sameDefaults(was, now) {
+		if was != now {
+			_, err = bk.Put(seedKey, []byte(now))
+		}
 		return err
 	}
 	for _, name := range slices.Sorted(maps.Keys(defaults)) {
@@ -87,7 +120,7 @@ func seed(bk Bucket, defaults map[string]json.RawMessage) error {
 			}
 		}
 	}
-	_, err = bk.Put(seedKey, []byte(hash))
+	_, err = bk.Put(seedKey, []byte(now))
 	return err
 }
 
@@ -144,11 +177,22 @@ func (v memView) Get(key string) ([]byte, uint64, error) {
 	return slices.Clone(e.data), e.rev, nil
 }
 
-func (v memView) Put(key string, data []byte) (uint64, error) {
+func (v memView) Put(key string, data []byte) (uint64, error) { return v.put(key, data, nil) }
+
+func (v memView) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	return v.put(key, data, &rev)
+}
+
+// put writes the entry of key; with was, only while the entry has that revision.
+func (v memView) put(key string, data []byte, was *uint64) (uint64, error) {
 	if err := v.open(); err != nil {
 		return 0, err
 	}
 	v.b.mu.Lock()
+	if was != nil && v.b.entries[key].rev != *was {
+		v.b.mu.Unlock()
+		return 0, ErrMoved
+	}
 	v.b.rev++
 	rev := v.b.rev
 	v.b.entries[key] = memEntry{data: slices.Clone(data), rev: rev}
@@ -182,6 +226,34 @@ func (v memView) Keys() ([]string, error) {
 	}
 	slices.Sort(keys)
 	return keys, nil
+}
+
+func (v memView) Under(key string) (map[string][]byte, error) {
+	if err := v.open(); err != nil {
+		return nil, err
+	}
+	v.b.mu.Lock()
+	defer v.b.mu.Unlock()
+	out := map[string][]byte{}
+	for k, e := range v.b.entries {
+		if strings.HasPrefix(k, key+".") {
+			out[k] = slices.Clone(e.data)
+		}
+	}
+	return out, nil
+}
+
+func (v memView) All() (map[string][]byte, error) {
+	if err := v.open(); err != nil {
+		return nil, err
+	}
+	v.b.mu.Lock()
+	defer v.b.mu.Unlock()
+	out := map[string][]byte{}
+	for k, e := range v.b.entries {
+		out[k] = slices.Clone(e.data)
+	}
+	return out, nil
 }
 
 func (v memView) Watch(key string, fn func([]byte)) (func(), error) {

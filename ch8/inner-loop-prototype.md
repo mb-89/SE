@@ -3,11 +3,11 @@
 Status: discussion, not decided by a gate. Input for the requirements and design chapters.
 
 The inner loop takes one work item from design to landed work, with two blessings by the person. Prior art is a
-local-only system the person used on another project: a plan tool over a plan file, a small local server for the
+local-only system the person used on another project. It has a plan tool over a plan file, a small local server for the
 person's reviews, a dispatcher chat, and workers in worktrees. It worked well. This note takes its flow and makes
 it run in the cloud, while a fully local run keeps working.
 
-![One flow, adapters only at the doors](inner-loop-flow.png)
+![One flow, adapters only at the doors](https://github.com/mb-89/SE/blob/543b5fc2/ch8/inner-loop-flow.png)
 
 ## Decisions so far (the person)
 
@@ -17,7 +17,7 @@ it run in the cloud, while a fully local run keeps working.
   per iteration. The plan is the source; an issue is never read back as the source.
 - **One work item, one PR, two blessings.** The person blesses the design input, then accepts the output.
 - **`se tick` decides; the integrator acts.** `se tick` is deterministic and uses no LLM. It reads the plan and the
-  new events, writes the status, and returns a list of actions: start a design agent, start a worker, ask the
+  new events and writes the status. Then it returns a list of actions: start a design agent, start a worker, ask the
   person, land. The integrator session carries out the actions and starts design agents and workers as its
   sub-sessions. Only an agent can start a sub-session, so the integrator owns the loop.
 - **What wakes the integrator:** a worker's DONE, the person, or a timer. No session is started by GitHub.
@@ -61,7 +61,7 @@ it run in the cloud, while a fully local run keeps working.
 Inner loop first and on its own, with hooks for the outer loop. Then the outer loop. Then GitHub as transport.
 Each stage is tested before the next starts.
 
-![Build plan](inner-loop-build-plan.png)
+![Build plan](https://github.com/mb-89/SE/blob/543b5fc2/ch8/inner-loop-build-plan.png)
 
 1. **Contracts.** The work item template, item states and events, tick's action list, the transport and harness
    interfaces. Builds on `se/internal/state`, `se/internal/api`, `delegate.Order` (C20). Test: unit tests on the
@@ -74,7 +74,7 @@ Each stage is tested before the next starts.
    failure, then passes. The retro (`se/internal/learn`) reads the field report.
 4. **Outer loop in the cloud.** The integrator calls tick, starts sub-sessions and lands. The cockpit artifact
    carries bless and accept. Test: first against the fake harness, then one real item end to end in the sandbox.
-5. **Two fronts.** The design wave for the next items runs while the build wave runs; the review queue and the
+5. **Two fronts.** The design wave for the next items runs while the build wave runs. The review queue and the
    work buffer are topped up to their targets; the worker cap holds. Test: a dry scenario first, then three small
    real items.
 6. **GitHub transport.** Issue per item as a projection, one PR per item; bless approves the design commit, accept

@@ -46,19 +46,28 @@ type Doors struct {
 	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
 	// HUB1.7 C9).
 	Redial func(url func() (string, error)) nats.CustomDialer
-	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
+	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
+	// first moment on.
+	Runs string
+	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
+	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
+	Folder func(top string) string
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
+	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
+	// nil: the daemon takes and leaves nothing.
+	Left *Left
 }
 
-// files gives the files module of the runtime folder dir; the hub owns its three files.
+// files gives the files module of the runtime folder dir; the hub owns its files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
+	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner,
 		jsFolder + "/": owner})
 }
 
@@ -88,8 +97,9 @@ const (
 	owner        = ModuleName
 	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
-	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
-	// private to the user. Emptying the store folder removes it again.
+	// folderMark is a file that the first hub makes, so the files door makes the runtime folder, private to the user.
+	folderMark = "hub.folder"
+	// jsMark is the same for the store folder, by the hub that has the lock. Emptying the folder removes it again.
 	jsMark = jsFolder + "/.made"
 )
 
@@ -105,16 +115,20 @@ func (r Real) Standing() (Standing, error) {
 
 // Claim takes the claim file, whose one line is the claimer's time by the clock and a new token. A claim older
 // than claimStale is left behind: it is removed and taken again.
-func (r Real) Claim() (bool, error) {
+func (r Real) Claim() (bool, error) { return r.claim("") }
+
+// handMark ends the line of the claim that a hub takes for the one that it leaves its place to.
+const handMark = " handover"
+
+func (r Real) claim(mark string) (bool, error) {
 	f := r.files(r.Dir)
-	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken()
+	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken() + mark
 	for range 2 {
 		got, err := f.Head(claimFile, mine, owner)
 		if err != nil || got == mine {
 			return err == nil, err
 		}
-		at, _, _ := strings.Cut(got, " ")
-		if n, err := strconv.ParseInt(at, 10, 64); err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale {
+		if r.fresh(got) {
 			return false, nil
 		}
 		if err := f.Remove(claimFile, owner); err != nil {
@@ -122,6 +136,20 @@ func (r Real) Claim() (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// fresh says whether the claim with this line still counts.
+func (r Real) fresh(line string) bool {
+	at, _, _ := strings.Cut(line, " ")
+	n, err := strconv.ParseInt(at, 10, 64)
+	return err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale
+}
+
+// handing says whether a hub has left its place to another one that does not stand yet.
+func (r Real) handing() bool {
+	b, err := r.files(r.Dir).Read(claimFile)
+	line := strings.TrimSpace(string(b))
+	return err == nil && strings.HasSuffix(line, handMark) && r.fresh(line)
 }
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }
@@ -193,24 +221,34 @@ func (c natsConn) onReconnect(fn func()) {
 	}
 }
 
-func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
+func (c natsConn) Publish(subject string, data []byte) error {
+	return closed(c.nc.Publish(subject, data))
+}
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
+	return c.subscribe(subject, "", fn, false)
 }
 
-// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
+// answerers is the queue group of the responders: the hub gives each request to one member.
+const answerers = "answer"
+
+func (c natsConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, false)
 }
 
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
+// answerEach is Answer with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) answerEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, true)
+}
+
+// subscribe gives fn the messages on subject; the members of a queue group that is not "" share them.
+func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each bool) (func(), error) {
 	answer := func(m *nats.Msg) {
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
 	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+	s, err := c.nc.QueueSubscribe(subject, group, func(m *nats.Msg) {
 		if each {
 			go answer(m)
 		} else {
@@ -218,15 +256,21 @@ func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (
 		}
 	})
 	if err != nil {
-		return nil, err
+		return nil, closed(err)
 	}
 	return func() { _ = s.Unsubscribe() }, nil
 }
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	if c.nc.IsClosed() {
+		return nil, ErrClosed
+	}
 	m, err := c.nc.Request(subject, data, timeout)
 	if errors.Is(err, nats.ErrNoResponders) {
 		return nil, ErrNoResponders
+	}
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return nil, errCut
 	}
 	if err != nil {
 		return nil, err
@@ -234,7 +278,15 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 	return m.Data, nil
 }
 
-func (c natsConn) Flush() error { return c.nc.Flush() }
+func (c natsConn) Flush() error { return closed(c.nc.Flush()) }
+
+// closed gives err as ErrClosed when it says that the connection ended.
+func closed(err error) error {
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return ErrClosed
+	}
+	return err
+}
 
 func (c natsConn) Close() { c.nc.Close() }
 
@@ -253,7 +305,7 @@ func (c natsConn) Bucket(name string) (Bucket, error) {
 			Storage: jetstream.MemoryStorage})
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the value bucket %s: %w", name, err)
+		return nil, fmt.Errorf("the value bucket %s: %w", name, closed(err))
 	}
 	return jsBucket{kv}, nil
 }
@@ -274,7 +326,7 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 		return nil, 0, ErrNoKey
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, closed(err)
 	}
 	return e.Value(), e.Revision(), nil
 }
@@ -282,13 +334,24 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 func (b jsBucket) Put(key string, data []byte) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Put(c, key, data)
+	rev, err := b.kv.Put(c, key, data)
+	return rev, closed(err)
+}
+
+func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	got, err := b.kv.Update(c, key, data, rev)
+	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
+		return 0, ErrMoved
+	}
+	return got, closed(err)
 }
 
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Purge(c, key)
+	return closed(b.kv.Purge(c, key))
 }
 
 func (b jsBucket) Keys() ([]string, error) {
@@ -298,7 +361,38 @@ func (b jsBucket) Keys() ([]string, error) {
 	if errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, nil
 	}
-	return keys, err
+	return keys, closed(err)
+}
+
+// Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
+func (b jsBucket) Under(key string) (map[string][]byte, error) { return b.entries(key + ".*") }
+
+func (b jsBucket) All() (map[string][]byte, error) { return b.entries(">") }
+
+// entries reads the entries whose key matches pattern.
+func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
+	c, cancel := ctx()
+	defer cancel()
+	w, err := b.kv.Watch(c, pattern, jetstream.IgnoreDeletes())
+	if err != nil {
+		return nil, closed(err)
+	}
+	defer func() { _ = w.Stop() }()
+	out := map[string][]byte{}
+	for {
+		select {
+		case e, ok := <-w.Updates():
+			if !ok { // the connection closed: what came so far is a part of the set
+				return nil, fmt.Errorf("the entries of %s were read in part: %w", pattern, ErrClosed)
+			}
+			if e == nil { // each entry of the start was given
+				return out, nil
+			}
+			out[e.Key()] = e.Value()
+		case <-c.Done():
+			return nil, c.Err()
+		}
+	}
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
@@ -313,12 +407,12 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 		start = e.Revision()
 	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	w, err := b.kv.Watch(c, key)
 	if err != nil {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	go func() {
 		for e := range w.Updates() {

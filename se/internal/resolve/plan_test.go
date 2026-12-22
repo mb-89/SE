@@ -2,6 +2,7 @@ package resolve_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/golden"
 )
 
 // dump gives the wiring as text lines: each port with its direction, types, relies and names; each name with its
@@ -55,10 +57,10 @@ func followers(line string) string {
 }
 
 // T9 of MOD1.2: the plan of the built-in modules with an empty se.yaml is the wiring of wiring.yaml before the
-// move (testdata/wiring.golden.json, written from it with SE_WRITE_WIRING=1 before it went).
+// move (testdata/wiring.golden.json, first written from it before it went).
 func TestBuiltinPlanEqualsWiring(t *testing.T) {
 	got := dump(fakehub.Contracts(t).Plan())
-	if os.Getenv("SE_WRITE_WIRING") == "1" {
+	if golden.Renew() {
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/wiring.golden.json", append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -73,11 +75,11 @@ func TestBuiltinPlanEqualsWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(got) != len(want) {
-		t.Errorf("%d lines, want %d", len(got), len(want))
+		t.Errorf("%d lines, want %d; remedy: %s", len(got), len(want), golden.Remedy(t))
 	}
 	for i := range min(len(got), len(want)) {
 		if followers(got[i]) != followers(want[i]) {
-			t.Errorf("line %d:\n got  %s\n want %s", i+1, got[i], want[i])
+			t.Errorf("line %d; remedy: %s\n got  %s\n want %s", i+1, golden.Remedy(t), got[i], want[i])
 		}
 	}
 }
@@ -237,5 +239,14 @@ func TestReloadKeepsOld(t *testing.T) {
 	good := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/other\n      show.last: echo/other\n")
 	if got, errs = resolve.Reload(old, good, tinyNames(), ms); got == old || len(errs) > 0 {
 		t.Errorf("a good reload: new plan %v, errors %v", got != old, errs)
+	}
+}
+
+// A person who makes an error in se.yaml reads which line has it: the answer of a command shows the first line of a cause.
+func TestReadProjectNamesTheLine(t *testing.T) {
+	_, err := resolve.ReadProject([]byte("some plain words\n"))
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.Cause != "se.yaml does not read: line 1: the str `some pl...` does not fit here" {
+		t.Errorf("%v; want the line and the text", err)
 	}
 }

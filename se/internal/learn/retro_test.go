@@ -1,196 +1,454 @@
 package learn
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
 
-// E9 behaviour 6: a retro is due when the pushes to dev reach the next multiple of learn.retro_every after the
-// retros.
-func TestRetroDue(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+var nine = time.Date(2026, 1, 8, 9, 0, 0, 0, time.UTC)
+
+// retroWorld is a project in memory with one commit, at nine o'clock.
+func retroWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *harness.Fake, *clock.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/root"})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	for i, msg := range []string{"start", "push a\n\nSE-Push-Dev: 1", "push b\n\nSE-Push-Dev: 2"} {
-		_ = tree.Seed("notes/"+string(rune('a'+i))+".md", []byte("x\n"))
-		if _, err := g.CommitAll(msg, false); err != nil {
+	c := clock.NewFake(nine)
+	g.Clock = c
+	_ = tree.Seed("a.md", []byte("a\n"))
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	h, p := harness.NewFake(nil), programs.NewFake()
+	p.Missing("copilot")
+	p.Missing("obs-document")
+	return sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Programs: p, Clock: c}, tree, g, h, c
+}
+
+func mustRetro(t *testing.T, x sio.IO, ask Ask) Retro {
+	t.Helper()
+	r, err := RunRetro(x, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// says whether one entry of ms holds every word.
+func names(ms []retro.Missing, words ...string) bool {
+	return slices.ContainsFunc(ms, func(m retro.Missing) bool {
+		for _, w := range words {
+			if !strings.Contains(m.What+" "+m.Why+" "+m.Remedy, w) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// F57.h, F22.e: a retro writes only its report in the local store: no tracked file changes, no commit is made and no
+// branch goes.
+func TestRetroChangesNothing(t *testing.T) {
+	x, tree, g, h, _ := retroWorld(t)
+	_ = g.CheckoutNew("done")
+	_ = g.Checkout("main")
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	before, _ := g.Head("HEAD")
+	r := mustRetro(t, x, Ask{Overhaul: true})
+	if r.Dir != ".se/retros/retro-1" || r.Page != "" || !strings.Contains(r.Text, "obs-document is not installed here") {
+		t.Errorf("%+v", r)
+	}
+	if b, err := tree.Read(r.Dir + "/manifest.md"); err != nil || !strings.Contains(string(b), "SE: Overhaul #1") {
+		t.Errorf("the report: %q %v", b, err)
+	}
+	if ps, err := g.Changed("HEAD"); err != nil || len(ps) != 0 {
+		t.Errorf("Git sees changes: %v %v", ps, err)
+	}
+	after, _ := g.Head("HEAD")
+	if bs, _ := g.Branches(); after.ID != before.ID || !slices.Equal(bs, []string{"done", "main"}) {
+		t.Errorf("the head went from %s to %s, the branches are %v", before.ID, after.ID, bs)
+	}
+	if !slices.Equal(r.Report.Leftover, []string{"done"}) {
+		t.Errorf("the leftover branch is not named: %v", r.Report.Leftover)
+	}
+}
+
+// F22.b, F22.h: the second retro finds the first one in the store and reads only what came after it. A log that is
+// gone is named.
+func TestRetroReadsFromTheLastOne(t *testing.T) {
+	x, _, _, h, c := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	mustRetro(t, x, Ask{})
+	c.Advance(2 * time.Hour)
+	if _, err := Log(x, "hook", "session start", "ok", "transcript=/h/projects/p/gone.jsonl"); err != nil {
+		t.Fatal(err)
+	}
+	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-01-08T10:00:00Z"}`}
+	r := mustRetro(t, x, Ask{}).Report
+	if r.Number != 2 || !r.Since.Equal(nine) || len(r.Chats) != 1 || r.Chats[0].ID != "c2" {
+		t.Errorf("number %d, since %s, chats %+v", r.Number, r.Since, r.Chats)
+	}
+	if !names(r.Missing, "the log of session gone") {
+		t.Errorf("the missing log is not named: %+v", r.Missing)
+	}
+	h.Chats = map[string][]string{}
+	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "a session log since the last retro", "no session log") {
+		t.Errorf("no log at all: %+v", r.Missing)
+	}
+}
+
+// F22.g, F25, F15: every third retro is an overhaul, and the count starts again after one; so is a retro that is asked
+// for one, and the first after a failed suite-only test.
+func TestOverhaulIsDue(t *testing.T) {
+	x, _, _, _, c := retroWorld(t)
+	var got []bool
+	for range 7 {
+		got = append(got, mustRetro(t, x, Ask{}).Report.Overhaul != nil)
+		c.Advance(time.Hour)
+	}
+	if want := []bool{false, false, true, false, false, true, false}; !slices.Equal(got, want) {
+		t.Errorf("overhauls %v; want %v", got, want)
+	}
+	if o := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul; o == nil || o.Why != "it was asked for" {
+		t.Errorf("asked for: %+v", o)
+	}
+	c.Advance(time.Hour)
+	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+		t.Fatal(err)
+	}
+	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {
+		t.Errorf("after the failed test: %+v", o)
+	}
+}
+
+// A record that cannot be read is named, its number stays taken, and the retro works from the rest.
+func TestRetroRecordUnreadable(t *testing.T) {
+	x, tree, _, _, _ := retroWorld(t)
+	mustRetro(t, x, Ask{})
+	_ = tree.Seed(".se/retros/retro-7/retro.yaml", []byte("at: [\n"))
+	r := mustRetro(t, x, Ask{}).Report
+	if r.Number != 8 || !r.Since.Equal(nine) || !names(r.Missing, "retro-7/retro.yaml") {
+		t.Errorf("number %d, since %s, missing %+v", r.Number, r.Since, r.Missing)
+	}
+}
+
+// E9 behaviour 6: a retro is due when learn.retro_every pushes to dev came after the last retro.
+func TestRetroDue(t *testing.T) {
+	x, tree, g, _, c := retroWorld(t)
+	push := func(n string) {
+		c.Advance(time.Hour)
+		_ = tree.Seed("notes/"+n+".md", []byte("x\n"))
+		if _, err := g.CommitAll("push "+n+"\n\nSE-Push-Dev: "+n, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	x := sio.IO{Files: tree, VCS: g}
+	push("1")
+	push("2")
 	for every, want := range map[int]bool{2: true, 1: true, 3: false, 0: false} {
-		if due, err := RetroDue(x, every); due != want || err != nil {
+		if due, err := (&Pushes{}).RetroDue(x, every); due != want || err != nil {
 			t.Errorf("every %d: %v %v", every, due, err)
 		}
 	}
-	_ = tree.Seed(retrosDir+"/0001-retro.md", []byte("x\n"))
-	if due, _ := RetroDue(x, 2); due {
-		t.Error("due after one retro at 2 pushes")
+	mustRetro(t, x, Ask{})
+	if due, _ := (&Pushes{}).RetroDue(x, 1); due {
+		t.Error("due right after a retro")
+	}
+	var kept Pushes
+	for i, want := range []bool{false, false, true} {
+		if i == 2 {
+			push("3")
+		}
+		logs := &logCount{VersionControl: g}
+		x.VCS = logs
+		if due, _ := kept.RetroDue(x, 1); due != want {
+			t.Errorf("ask %d: due %v; want %v", i, due, want)
+		}
+		if logs.n != (i+1)%2 { // the first ask and the one after a commit
+			t.Errorf("ask %d read the log %d times", i, logs.n)
+		}
 	}
 }
 
-// Finding 7 of the wave 2 review (C31, C39, CR-6 E9): the person's retro reads every chat of the project since the
-// last retro, not the caller's chat; with none since then it is refused with the harness's answer.
-func TestRetroReadsEveryChatSinceTheLastRetro(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	g.Clock = clock.NewFake(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC))
-	_ = tree.Seed(retrosDir+"/0001-retro.md", []byte("x\n"))
-	if _, err := g.CommitAll("retro 1", false); err != nil {
-		t.Fatal(err)
-	}
-	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Programs: programs.NewFake(), Clock: g.Clock}
-	h.Chats["old"] = []string{`{"type":"user","timestamp":"2026-11-30T10:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 0 chats") ||
-		!strings.Contains(a.Warnings[0].Cause, "no session log") { // UC9 f1: the retro names the missing log and works from the rest
-		t.Fatalf("only a chat before the last retro: %+v", a)
-	}
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z"}`}
-	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{})
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "\nread 2 chats, 2 transcript entries since the last retro (2026-12-01") {
-		t.Fatalf("two chats since the last retro, no chat of the caller: %+v", a)
-	}
-	if !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
-		return strings.Contains(n.Cause, "the retro does not do these parts yet") && n.Remedy == "do the parts you need by hand"
-	}) {
-		t.Errorf("the rest of the retro: %+v", a.Warnings)
-	}
+// logCount counts the reads of a log.
+type logCount struct {
+	sio.VersionControl
+	n int
 }
 
-// E9 behaviour 7 (C31, C39 error 2): with Copilot as the harness, a retro with no OpenTelemetry file export is
-// refused with the harness's answer, which names the setting; reading an export is not built.
-func TestRetroCopilotExport(t *testing.T) {
-	h := harness.NewFake(nil)
-	x := sio.IO{Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
-	if a := Retro(x, []string{"copilot"}, 20, nil, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "OpenTelemetry") {
-		t.Fatalf("no export file: %+v", a)
-	}
-	h.Exports["/tmp/otel.jsonl"] = true
-	if a := Retro(x, []string{"copilot"}, 20, nil, cli.Term{}); a.Kind != cli.NotBuilt {
-		t.Fatalf("an export file: %+v", a)
-	}
+func (l *logCount) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
+	l.n++
+	return l.VersionControl.LogSince(ref, since)
 }
 
-// Finding 17 of the wave 4 review (C31): with Claude Code and Copilot both found, the retro reads Claude Code's
-// chats and says why Copilot's are left out: no export (the harness module's answer names the setting), or an
-// export SE does not read yet.
-func TestRetroNamesCopilotLeftOut(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	h := harness.NewFake(nil)
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{"COPILOT_OTEL_FILE_EXPORTER_PATH": "/tmp/otel.jsonl"}}
-	a := Retro(x, []string{"claude", "copilot"}, 20, nil, cli.Term{})
-	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
-		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry")
-	}) {
-		t.Fatalf("no export: %+v", a)
-	}
-	h.Exports["/tmp/otel.jsonl"] = true
-	a = Retro(x, []string{"claude", "copilot"}, 20, nil, cli.Term{})
-	if a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool {
-		return strings.Contains(n.Cause, "Copilot chats left out") && strings.Contains(n.Cause, "OpenTelemetry") &&
-			n.Remedy == "review Copilot's chats by hand"
-	}) {
-		t.Fatalf("an export: %+v", a)
-	}
-}
-
-// Finding 15 of the wave 4 review (C25 use 4, CR-8 H4): a new chat's session start logs the harness version
-// "unknown"; the retro reads the versions from the transcripts.
-func TestRetroReadsTheHarnessVersions(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	h := harness.NewFake(nil)
-	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}}
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z","version":"2.1.3"}`}
-	h.Chats["c2"] = []string{`{"type":"user","timestamp":"2026-12-08T11:00:00Z","version":"2.1.4"}`}
-	h.Chats["c3"] = []string{`{"type":"user","timestamp":"2026-12-08T12:00:00Z"}`}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); a.Kind != cli.Done || !strings.Contains(a.Result, "; harness versions: 2.1.3, 2.1.4, unknown") {
-		t.Fatalf("%+v", a)
-	}
-}
-
-// C32 use 5, F15: a release stopped by a failed suite-only test (the op-log detail suite-only=<ids> of
-// se push release) makes the next retro an overhaul, whatever its number.
-func TestRetroOverhaulAfterSuiteOnlyFailure(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	h := harness.NewFake(nil)
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
-		Programs: programs.NewFake()}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); strings.Contains(a.Result, "overhaul") {
-		t.Fatalf("retro 1: %+v", a)
-	}
-	if _, err := Log(x, "cli", "se push release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
-		t.Fatal(err)
-	}
-	if a := Retro(x, []string{"claude"}, 20, nil, cli.Term{}); !strings.Contains(a.Result, "\noverhaul: switch off") {
-		t.Fatalf("after the failed suite-only test: %+v", a)
-	}
-}
-
-// F22, C31: the retro removes each branch whose work the default branch holds; never the default branch or the
-// branch checked out. It asks for each other branch (CR-13 #833): yes deletes it, no or no answer keeps it.
-func TestRetroRemovesLeftoverBranches(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	g := vcs.NewFake(tree)
-	g.Init("main")
-	commit := func(p, text string) {
-		_ = tree.Seed(p, []byte(text))
-		if _, err := g.CommitAll(p, false); err != nil {
+// F22.h: the sessions that the commits name and this machine does not hold are missing logs.
+func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
+	x, tree, g, h, _ := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	h.Chats["c2"] = []string{`{"type":"attachment","text":"end each commit with Claude-Session: https://example.test/s-1"}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"git log: https://example.test/s-2"}]}}`}
+	for i, s := range []string{"s-1", "s-2", "s-2", "s-3"} {
+		_ = tree.Seed("a.md", []byte(strings.Repeat("x", i+1)))
+		if _, err := g.CommitAll("work\n\nClaude-Session: https://example.test/"+s, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	commit("a.md", "a\n")
-	for _, b := range []string{"done", "live"} {
-		_ = g.CheckoutNew(b)
-		commit(b+".md", b+"\n")
-		_ = g.Checkout("main")
+	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "the logs of 2 sessions that the commits name: s-2, s-3") {
+		t.Errorf("%+v", r.Missing)
 	}
-	commit("done.md", "done\n") // the work of done reached main
-	_ = g.CheckoutNew("here")   // no work of its own, but checked out
-	h := harness.NewFake(nil)
-	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`}
-	x := sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Clock: clock.NewFake(time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)),
-		Programs: programs.NewFake()}
-	var out strings.Builder
-	a := Retro(x, []string{"claude"}, 20, nil, cli.Term{Out: &out}) // no answer (an agent's call): kept
-	if !strings.Contains(a.Result, "\nremoved: branch done\n") || !strings.Contains(a.Result, "\nkept: branch live (1 commit not on main)\n") ||
-		strings.Contains(a.Result, "branch here") || strings.Contains(a.Result, "branch main") {
-		t.Fatalf("%+v", a)
+}
+
+// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, the principles
+// of PRINCIPLES.md, each with its table, and what it cannot check by its name.
+func TestOverhaulMeasuresTheRepository(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	seed := map[string]string{
+		"PRINCIPLES.md":            "- **Pure functions.** x\n- **Be kind.** y\n",
+		"app/go.mod":               "module app\n",
+		"app/io/io.go":             "package io\n\ntype Files interface{ Read(p string) ([]byte, error) }\n",
+		"app/io/files/module.yaml": "template: manifest/1\nelement: files\ndoor:\n  leads: [files]\n",
+		"app/run/run.go":           "package run\n\nimport \"app/io\"\n\nfunc Run(f io.Files, n int) {\n\tif n > 1 {\n\t\t_, _ = f.Read(\"a\")\n\t}\n}\n",
+		"app/legacy/x.go":          "package legacy\n",
 	}
-	if !strings.Contains(out.String(), "branch live: 1 commit not on main, last commit 2026-") ||
-		!strings.Contains(out.String(), "Delete branch live? [y/N]") {
-		t.Fatalf("asked %q", out.String())
+	for i := range 5 {
+		for p, b := range seed {
+			_ = tree.Seed(p, []byte(b))
+		}
+		_ = tree.Seed("app/io/io.go", []byte(seed["app/io/io.go"]+strings.Repeat("\n", i)))
+		if _, err := g.CommitAll("AB"+string(rune('1'+i))+" change", false); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if bs, _ := g.Branches(); !slices.Equal(bs, []string{"here", "live", "main"}) {
-		t.Fatalf("branches %v", bs)
+	x.Programs.(*programs.Fake).TeachProgram("go", func(args []string, _ string) sio.Result {
+		if !slices.Equal(args[:3], []string{"-C", "app", "list"}) {
+			return sio.Result{Exit: 1, Stderr: "wrong call " + strings.Join(args, " ")}
+		}
+		dir := func(d string) string { return "/repo/app/" + d }
+		return sio.Result{Stdout: `{"ImportPath":"fmt","Dir":"/usr/fmt","Standard":true}
+{"ImportPath":"app/io","Dir":"` + dir("io") + `","GoFiles":["io.go"]}
+{"ImportPath":"app/run","Dir":"` + dir("run") + `","GoFiles":["run.go"],"Deps":["app/io","fmt"]}`}
+	})
+	x.Files = relFiles{tree}
+	r := mustRetro(t, x, Ask{Overhaul: true}).Report
+	o := r.Overhaul
+	if i := slices.IndexFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Central }); i < 0 || o.Hotspots[i].File != "app/io/io.go" || o.Hotspots[i].Reach != 1 {
+		t.Errorf("the hotspots: %+v; not checked: %+v", o.Hotspots, r.NotChecked)
 	}
-	// CR-13 #833: yes deletes a branch with work the default branch does not hold.
-	a = Retro(x, []string{"claude"}, 20, nil, cli.Term{In: strings.NewReader("y\n"), Out: &out})
-	if !strings.Contains(a.Result, "\nremoved: branch live (1 commit not on main)\n") {
-		t.Fatalf("%+v", a)
+	if !slices.ContainsFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Old && h.File == "app/legacy/x.go" }) {
+		t.Errorf("the old name is not found: %+v", o.Hotspots)
 	}
-	if bs, _ := g.Branches(); !slices.Equal(bs, []string{"here", "main"}) {
-		t.Fatalf("branches %v", bs)
+	if len(o.Principles) != 2 || len(o.Principles[0].Rows) != 1 || o.Principles[0].Rows[0].Place != "app/run/run.go:5" || o.Principles[1].Unchecked == "" {
+		t.Errorf("the principles: %+v", o.Principles)
+	}
+	if !names(r.NotChecked, "the full test suite") {
+		t.Errorf("not checked: %+v", r.NotChecked)
+	}
+}
+
+// relFiles gives the absolute paths of the fake Go tool as paths of the repository, as the real files door does.
+type relFiles struct{ sio.Files }
+
+func (f relFiles) Rel(p string) (string, error) {
+	if r, ok := strings.CutPrefix(p, "/repo/"); ok {
+		return r, nil
+	}
+	return "", errors.New("outside")
+}
+
+// A shallow clone holds a part of the history, so the churn is not whole: the version control door says it, also in a
+// linked worktree.
+func TestOverhaulInAShallowClone(t *testing.T) {
+	x, _, g, _, _ := retroWorld(t)
+	for _, on := range []bool{false, true} {
+		g.SetShallow(on)
+		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
+			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
+		}
+	}
+}
+
+// When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.
+func TestOverhaulWithoutTheGoTool(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	_ = tree.Seed("app/go.mod", []byte("module app\n"))
+	_ = tree.Seed("app/old.go", []byte("package app\n"))
+	if _, err := g.CommitAll("two", false); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "no network\nmore"} })
+	r := mustRetro(t, x, Ask{Overhaul: true}).Report
+	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") || !names(r.NotChecked, "the design principles", "no PRINCIPLES.md") {
+		t.Errorf("not checked: %+v", r.NotChecked)
+	}
+	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
+		t.Errorf("%+v", r.Overhaul.Hotspots)
+	}
+}
+
+// Where obs is installed, it builds the page; a failure is told with the way to do it by hand.
+func TestRetroBuildsThePage(t *testing.T) {
+	x, _, _, _, _ := retroWorld(t)
+	p := programs.NewFake()
+	p.Missing("copilot")
+	var ran []string
+	exit := 0
+	for _, name := range []string{"obs-document", "obs-html"} {
+		p.TeachProgram(name, func(args []string, _ string) sio.Result {
+			ran = append(ran, name+" "+strings.Join(args, " "))
+			return sio.Result{Exit: exit, Stderr: "usage: x\nbroken vault\n"}
+		})
+	}
+	x.Programs = p
+	r := mustRetro(t, x, Ask{})
+	want := []string{"obs-document --source .se/retros/retro-1/manifest.md --document .se/retros/retro-1/document.json",
+		"obs-html .se/retros/retro-1/document.json .se/retros/retro-1/report.html"}
+	if r.Page != ".se/retros/retro-1/report.html" || !slices.Equal(ran, want) {
+		t.Errorf("page %q, ran %q", r.Page, ran)
+	}
+	exit = 1
+	if r := mustRetro(t, x, Ask{}); r.Page != "" || !strings.Contains(r.Text, "obs-document failed: broken vault") {
+		t.Errorf("a failure: %+v", r)
+	}
+}
+
+// The report names no home folder and no private term: obs refuses a page with the first, and the page may be sent on.
+func TestRetroHidesTheHomeFolder(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	x.Home = "/root"
+	_ = tree.Seed("/root/.se/private.local", []byte("secretproject\n"))
+	call := func(id, cmd, at string) string {
+		return `{"type":"assistant","timestamp":"2026-01-08T08:0` + at + `:00Z","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"Bash","input":{"command":"` + cmd + `"}}]}}`
+	}
+	h.Chats["c1"] = []string{call("a", "make /root/x secretproject", "0"),
+		`{"type":"user","timestamp":"2026-01-08T08:01:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true,"content":"PreToolUse:Bash hook error: a.b: /root/.config is outside, /rooted is not"}]}}`}
+	r := mustRetro(t, x, Ask{})
+	names, err := tree.List(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		b, _ := tree.Read(r.Dir + "/" + n)
+		if s := strings.ReplaceAll(string(b), "/rooted", ""); strings.Contains(s, "/root") || strings.Contains(s, "secretproject") {
+			t.Errorf("%s holds the home folder or a private term:\n%s", n, b)
+		}
+	}
+	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "~/.config is outside, /rooted is not") {
+		t.Errorf("the guard's words:\n%s", b)
+	}
+	// The setting private.list names another list.
+	_ = tree.Seed("/root/mine", []byte("rooted\n"))
+	x.Calls = sio.Calls{"E2.setting": func(_ sio.IO, args json.RawMessage) (any, error) {
+		if strings.Contains(string(args), `"private.list"`) {
+			return map[string]any{"value": "~/mine", "scope": "person"}, nil
+		}
+		return map[string]any{}, nil
+	}}
+	for i, l := range h.Chats["c1"] { // work after the first retro
+		h.Chats["c1"][i] = strings.Replace(l, "T08:", "T10:", 1)
+	}
+	r = mustRetro(t, x, Ask{})
+	if b, _ := tree.Read(r.Dir + "/guards.md"); !strings.Contains(string(b), "/<private-term> is not") {
+		t.Errorf("the person's list of the setting is not read:\n%s", b)
+	}
+}
+
+// Q8: no secret and no name of a person reaches the report from a shell line or from what a guard said, also where the
+// report cuts the text.
+func TestRetroHidesSecretsBeforeItCuts(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	x.Home = "/root"
+	tail := []string{" https://code.test -H 'Authorization: Bearer ghp_" + strings.Repeat("a1", 18) + "'", " alice.smithson@mailbox.test",
+		" /mnt/c/Users/alice.smithson/x", " ~/.claude/projects/-home-jroe-rig/x.jsonl", " /home/jroe/x", " ~/.claude/projects/-root-rig/x.jsonl"}
+	var lines []string
+	n := 0
+	for _, end := range tail {
+		for pad := 40; pad < 125; pad += 3 { // the cuts fall at every place of the tail
+			cmd := "curl " + strings.Repeat("x", pad) + end
+			for range 3 {
+				n++
+				at := fmt.Sprintf(`"timestamp":"2026-01-08T08:%02d:%02d.%03dZ"`, n/60%60, n%60, n%1000)
+				lines = append(lines, fmt.Sprintf(`{"type":"assistant",%s,"message":{"content":[{"type":"tool_use","id":"i%d","name":"Bash","input":{"command":%q}}]}}`, at, n, cmd),
+					fmt.Sprintf(`{"type":"user",%s,"message":{"content":[{"type":"tool_result","tool_use_id":"i%d","is_error":true,"content":%q}]}}`, at, n,
+						map[bool]string{true: "exit 1", false: "PreToolUse:Bash hook error: " + cmd}[n%3 != 0]))
+			}
+		}
+	}
+	h.Chats["c1"] = lines
+	if _, err := Log(x, "cli", "se "+strings.Repeat("y", 45)+" alice.smithson@mailbox.test", "refused"); err != nil {
+		t.Fatal(err)
+	}
+	r := mustRetro(t, x, Ask{})
+	names, err := tree.List(r.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := tree.List(r.Dir + "/rows")
+	for i := range rows {
+		rows[i] = "rows/" + rows[i]
+	}
+	if len(rows) == 0 {
+		t.Error("no table was cut")
+	}
+	for _, n := range append(names, rows...) {
+		b, _ := tree.Read(r.Dir + "/" + n)
+		for _, l := range strings.Split(string(b)+r.Text, "\n") {
+			if m := regexp.MustCompile(`ghp_|a1a1|alice|smiths|jroe|root`).FindString(l); m != "" {
+				t.Errorf("%s holds %q: %.200s", n, m, l)
+				break
+			}
+		}
+	}
+}
+
+// F22.a: the work of a session's subagents is read, and it is named apart. The call that waited for it owns no time.
+func TestRetroReadsSubagents(t *testing.T) {
+	x, tree, _, h, _ := retroWorld(t)
+	use := func(id, name string, from, to string) []string {
+		return []string{`{"type":"assistant","timestamp":"2026-01-08T08:` + from + `Z","message":{"content":[{"type":"tool_use","id":"` + id + `","name":"` + name + `","input":{"command":"make all"}}]}}`,
+			`{"type":"user","timestamp":"2026-01-08T08:` + to + `Z","message":{"content":[{"type":"tool_result","tool_use_id":"` + id + `","content":"ok"}]}}`}
+	}
+	h.Chats["c1"] = use("a", "Agent", "00:00", "10:00")
+	h.Chats["c1/agent-7"] = use("b", "Bash", "01:00", "09:00")
+	r := mustRetro(t, x, Ask{}).Report
+	shares, _ := retro.Shares(r.Chats)
+	if len(r.Chats) != 2 || len(shares) == 0 || shares[0].What != "make all" || shares[0].Part < 0.99 {
+		t.Errorf("%d chats, shares %+v", len(r.Chats), shares)
+	}
+	if b, _ := tree.Read(".se/retros/retro-1/sessions.md"); !strings.Contains(string(b), "1 session log, 1 log of a subagent") {
+		t.Errorf("%s", b)
+	}
+}
+
+// F22.a: a forked session holds the entries of the first one, too. They count once, for the first one.
+func TestRetroCountsACopiedEntryOnce(t *testing.T) {
+	x, _, _, h, _ := retroWorld(t)
+	entry := func(uuid, tool, at, more string) string {
+		return `{"type":"assistant","uuid":"` + uuid + `","timestamp":"2026-01-08T08:0` + at + `:00Z"` + more + `,"message":{"content":[{"type":"tool_use","id":"` + tool + `","name":"Bash","input":{"command":"make all"}}]}}`
+	}
+	from := `,"forkedFrom":{"sessionId":"z1","messageUuid":"u1"}`
+	h.Chats["z1"] = []string{entry("u1", "t1", "0", ""), entry("u2", "t2", "1", "")}
+	h.Chats["a1"] = []string{entry("u1", "t1", "0", from), entry("u8", "t2", "1", ""), entry("u3", "t3", "2", "")}
+	h.Chats["b1"] = []string{entry("u9", "t9", "0", from)}
+	got := map[string]int{}
+	for _, c := range mustRetro(t, x, Ask{}).Report.Chats {
+		got[c.ID] = len(c.Calls)
+	}
+	if want := map[string]int{"z1": 2, "a1": 1}; !maps.Equal(got, want) {
+		t.Errorf("calls %v; want %v", got, want)
 	}
 }

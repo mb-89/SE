@@ -19,15 +19,16 @@ import (
 // The hub's fixed names and times.
 const (
 	// DirEnv sets the runtime folder (tests, and a person who wants it elsewhere).
-	DirEnv = "SE_HUB_DIR"
+	DirEnv = sio.HubDirEnv
 	// adminAccount is the account of the hub's admin token, where hub.register is answered.
 	adminAccount = "SE_HUB_ADMIN"
 	// registerSubject is the request that gives a workspace its token.
 	registerSubject = "hub.register"
 	// claimStale is the age after which a start claim counts as left behind.
 	claimStale = 5 * time.Second
-	// startWait is how long a start waits for a hub that answers.
-	startWait = 2 * time.Second
+	// startWait is how long a start waits for a hub that answers. The first start of a new program can take over 2 s on
+	// Windows, which reads the whole file first. It stays below claimStale: else a slow start counts as left behind.
+	startWait = 4 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
 	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
@@ -35,7 +36,11 @@ const (
 )
 
 // TokenEnv is the variable that carries the workspace token to the programs se starts (HUB1 D3).
-const TokenEnv = "SE_WORKSPACE_TOKEN"
+const TokenEnv = sio.HubTokenEnv
+
+// ClientEnv are the variables of the one client that starts the daemon. The daemon serves every workspace, so it drops
+// them: a program that it starts would act in that client's workspace.
+func ClientEnv() []string { return []string{TokenEnv, WorkspaceEnv} }
 
 // Standing is the standing file hub.json: where the hub listens, its process and its admin token.
 type Standing struct {
@@ -49,6 +54,9 @@ type Conn interface {
 	Publish(subject string, data []byte) error
 	// Subscribe calls fn with each message on subject. A request gets fn's result as its answer when it is not nil.
 	Subscribe(subject string, fn func(data []byte) []byte) (stop func(), err error)
+	// Answer is Subscribe for a responder: of all responders of a subject, in this process and in others, one gets
+	// each request. So a request is done once, however many sessions are open.
+	Answer(subject string, fn func(data []byte) []byte) (stop func(), err error)
 	Request(subject string, data []byte, timeout time.Duration) ([]byte, error)
 	Flush() error
 	Close()
@@ -192,7 +200,7 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 		}
 		if !c.Now().Before(end) {
 			return st, nil, refused("no hub answered within "+startWait.String(),
-				"the first se call of the machine starts the hub daemon, which answers in a few milliseconds",
+				"the first se call of the machine starts the hub daemon, which answers in a moment",
 				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		c.Sleep(poll)

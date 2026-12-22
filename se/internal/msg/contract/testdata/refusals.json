@@ -3075,8 +3075,8 @@
     },
     "refusal": {
       "cause": "the note message breaks its type: field \"op\" is \"\"",
-      "expectation": "op: one of [\"keep\" \"return\" \"delete\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of note so that op is one of [\"keep\" \"return\" \"delete\"]",
+      "expectation": "op: one of [\"keep\" \"return\" \"delete\" \"list\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of note so that op is one of [\"keep\" \"return\" \"delete\" \"list\"]",
       "link": "se/internal/msg/contracts.cue"
     },
     "changed": "stricter: check.go let this pass; CUE refuses it (an optional text that is empty, an optional list that is null, or a regular field that is missing)"
@@ -3098,8 +3098,8 @@
     },
     "refusal": {
       "cause": "the note message breaks its type: field \"op\" is \"zzz\"",
-      "expectation": "op: one of [\"keep\" \"return\" \"delete\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of note so that op is one of [\"keep\" \"return\" \"delete\"]",
+      "expectation": "op: one of [\"keep\" \"return\" \"delete\" \"list\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of note so that op is one of [\"keep\" \"return\" \"delete\" \"list\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -6134,8 +6134,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -6153,8 +6153,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -6172,8 +6172,8 @@
     },
     "refusal": {
       "cause": "the state message breaks its type: field \"kind\" is \"zzz\"",
-      "expectation": "kind: one of [\"status\" \"release\" \"clock\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\"]",
+      "expectation": "kind: one of [\"status\" \"release\" \"clock\" \"files\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of state so that kind is one of [\"status\" \"release\" \"clock\" \"files\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },

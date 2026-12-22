@@ -41,6 +41,8 @@ const down = (s: Status, now: number) => typeof s.beat === 'number' && now - s.b
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
 const newer = (s: Status) => s.update === true
+const NO_PROJECT = 'no project here yet: say what you want to build'
+const noProject = (s: Status) => Object.keys(s).length === 0 // a folder that is no SE project has no feed
 const major = (s: Status) => (s.version && /^\d+/.test(s.version) ? s.version.split('.')[0] : '??')
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
 const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
@@ -89,7 +91,7 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : noProject(s) ? NO_PROJECT : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
@@ -107,7 +109,7 @@ export const register: Register = on => {
       <Box key="se-band" mono flexDirection="column">
         <Box flexDirection="row">
           <Box flexGrow={1}>
-            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}</Text>
+            <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
           <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
         </Box>

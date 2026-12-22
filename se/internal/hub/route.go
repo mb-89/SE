@@ -22,6 +22,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/resolve"
@@ -124,6 +125,9 @@ type Options struct {
 	// Static is the router of this process, which OpenSE uses with the hub off (HUB1.3); nil gives a router of the
 	// bus's own.
 	Static *Static
+	// Fault hears of each responder and watcher of this bus that panics or is stuck. nil: nobody watches them; a
+	// panic of a responder is still a refusal of its ask.
+	Fault func(Fault)
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -140,10 +144,16 @@ type Bus struct {
 	checker   *contract.Checker // checks each message the bus receives
 	o         Options
 
-	values Bucket // the workspace's values (HUB1.5)
+	values   Bucket     // the workspace's values (HUB1.5)
+	seed     string     // the seed of a bucket that only this build opened
+	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
-	answering map[string]bool // the requests this process answers
+	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
+	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
+	working   int                            // the asks that the responders have now
+	closing   sync.Once
+	gone      chan struct{} // closed when the bus is
 }
 
 // Open loads the wiring of c and refuses to start on a fault (a *msg.WiringRefused). Then it starts or joins the
@@ -158,11 +168,14 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, token, err := startAt(m, clock, workspace, "", top)
+	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top)
+		return conn, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	b.token = token
+	conn.fill = b.fill
 	return b.connect(conn)
 }
 
@@ -210,14 +223,15 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]bool{}}, nil
+		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func (b *Bus) connect(conn Conn) (*Bus, error) {
 	bk, err := conn.Bucket(BucketName(b.workspace))
 	if err == nil {
-		err = seed(bk, b.defaults)
+		b.seed = seedOf(b.defaults, b.checker.Hash())
+		err = b.fill(bk)
 	}
 	if err != nil {
 		conn.Close()
@@ -226,6 +240,20 @@ func (b *Bus) connect(conn Conn) (*Bus, error) {
 	}
 	b.conn, b.values = conn, bk
 	return b, nil
+}
+
+// fill fills the bucket bk with the defaults of b (seed).
+func (b *Bus) fill(bk Bucket) error { return seed(bk, b.checker.Hash(), b.defaults) }
+
+// onReset calls fn each time a build with other defaults resets the values (seed), until the bus closes.
+func (b *Bus) onReset(fn func()) {
+	last := b.seed
+	_, _ = b.values.Watch(seedKey, func(data []byte) {
+		reset := !sameDefaults(last, string(data))
+		if last = string(data); reset {
+			fn()
+		}
+	})
 }
 
 // Wiring gives the loaded wiring.
@@ -250,7 +278,10 @@ func (b *Bus) Raw(name string, data []byte) ([]byte, error) {
 }
 
 // Close ends the bus's connection. The values it wrote stay in the hub (HUB1.5).
-func (b *Bus) Close() { b.conn.Close() }
+func (b *Bus) Close() {
+	b.closing.Do(func() { close(b.gone) })
+	b.conn.Close()
+}
 
 // Port gives the port of instance, a module of the plan.
 func (b *Bus) Port(instance string) (sio.HubPort, error) {
@@ -368,18 +399,12 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
-	data, err := p.list(name, n.Type, ms, false, false)
-	if err != nil {
-		return err
+	if n.Group != "" {
+		return p.change(name, n, nil, func([]msg.Message) ([]msg.Message, error) { return ms, nil })
 	}
-	// a value is checked by its writer before it goes into the bucket: a bad value would stay there and fail every
-	// read (MSG1.4)
-	for _, m := range ms {
-		if e, _ := msg.Encode(m); e != nil {
-			if err := p.b.checker.Check(e); err != nil {
-				return err
-			}
-		}
+	data, err := p.entry(name, n, p.records(name, n.Type), ms)
+	if data == nil || err != nil {
+		return err
 	}
 	if _, err := p.b.values.Put(name, data); err != nil {
 		return p.lost(err)
@@ -387,28 +412,104 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	return nil
 }
 
-func (p *port) Read(name string) (sio.Value, error) {
+// entry gives the entry of ms on name, or nil when it is equal to old, the entry's records now (nil: no write yet).
+// An equal write is not published: it would wake each watcher for nothing. A value whose writes are events is
+// published each time.
+//
+// A value is checked by its writer, and only here: a bad value would stay in the bucket, and no reader checks it
+// (MSG1.4). A record of old was checked when it was written, so a change of one record in a set costs one check.
+func (p *port) entry(name string, n msg.Name, old, ms []msg.Message) ([]byte, error) {
+	data, err := p.list(name, n.Type, ms, false, false)
+	if err != nil {
+		return nil, err
+	}
+	was := make([]string, len(old))
+	checked := make(map[string]bool, len(old))
+	for i, m := range old {
+		was[i] = p.content(m)
+		checked[was[i]] = true
+	}
+	now := make([]string, len(ms))
+	for i, m := range ms {
+		now[i] = p.content(m)
+		if checked[now[i]] {
+			continue
+		}
+		e, err := msg.Encode(m)
+		if err == nil {
+			err = p.b.checker.Check(e)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if old != nil && !n.Event && slices.Equal(was, now) {
+		return nil, nil
+	}
+	return data, nil
+}
+
+// records gives the records that the bucket holds for name; nil when no writer wrote it.
+func (p *port) records(name, typ string) []msg.Message {
+	data, _, err := p.b.values.Get(name)
+	if err != nil || !written(data) {
+		return nil
+	}
+	ms, err := decode(data, typ, p.b.again())
+	if err != nil {
+		return nil // nothing is known as checked: the writer checks every record
+	}
+	return ms
+}
+
+// content gives m as JSON without the parts of its stamp that each write sets anew.
+func (p *port) content(m msg.Message) string {
+	s := msg.StampOf(m)
+	bare := s
+	always, _ := p.b.checker.Keeps(msg.NameOf(m))
+	if !slices.Contains(always, "at") {
+		bare.At = ""
+	}
+	if !slices.Contains(always, "source") {
+		bare.Source = ""
+	}
+	msg.SetStamp(m, bare)
+	b, _ := json.Marshal(m)
+	msg.SetStamp(m, s)
+	return string(b)
+}
+
+func (p *port) Read(name string, groups ...string) (sio.Value, error) {
 	n, _, err := p.role(name, msg.KindValue, false)
+	if err == nil && len(groups) > 0 {
+		err = grouped(name, n)
+	}
 	if err != nil {
 		return sio.Value{}, err
 	}
-	if msg.IsFamily(name) {
-		return p.family(name, n)
-	}
-	return p.value(name, n)
+	return p.each(name, func(m string) (sio.Value, error) { return p.value(m, n, groups...) })
 }
 
-// family gives the value of a family: the messages of each member that has a writer, in name order (MOD1 D13).
+// each gives one(name), or for a family the value of all its members that have a writer, in name order (MOD1 D13).
 // It is provided when a member is provided, and unknown when none is provided and a member is unknown.
-func (p *port) family(name string, n msg.Name) (sio.Value, error) {
-	out := sio.Value{Name: name}
+func (p *port) each(name string, one func(member string) (sio.Value, error)) (sio.Value, error) {
+	if !msg.IsFamily(name) {
+		return one(name)
+	}
+	out := sio.Value{Name: name, Counts: map[string]int{}}
 	unknown := false
 	for _, m := range p.b.wiring.Members(name) {
-		v, err := p.value(m, n)
+		v, err := one(m)
 		if err != nil {
 			return sio.Value{}, err
 		}
 		out.Messages = append(out.Messages, v.Messages...)
+		for k, c := range v.Counts {
+			out.Counts[k] += c
+		}
+		if !v.Provided {
+			out.Missing = append(out.Missing, m)
+		}
 		out.Provided = out.Provided || v.Provided
 		unknown = unknown || v.Unknown
 	}
@@ -417,7 +518,7 @@ func (p *port) family(name string, n msg.Name) (sio.Value, error) {
 }
 
 // value gives the value of name from the bucket: the last write, or the default, not provided.
-func (p *port) value(name string, n msg.Name) (sio.Value, error) {
+func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, ErrNoKey) {
 		return sio.Value{}, refused("the hub's bucket holds no entry of "+name,
@@ -426,6 +527,15 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 	}
 	if err != nil {
 		return sio.Value{}, p.lost(err)
+	}
+	if h := headIn(data); n.Group != "" && h.Counts != nil {
+		ms, err := p.members(name, n, groups)
+		if err != nil {
+			return sio.Value{}, err
+		}
+		v := p.setValue(name, h)
+		v.Messages = flat(ms)
+		return v, nil
 	}
 	if !written(data) {
 		var e struct {
@@ -437,7 +547,7 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
 	}
-	ms, err := p.b.decodeList(data, n.Type)
+	ms, err := decode(data, n.Type, p.b.again())
 	if err != nil {
 		return sio.Value{}, causedBy("the value "+name+": ", err)
 	}
@@ -449,14 +559,15 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if msg.IsFamily(name) {
-		return p.watchFamily(name, n, fn)
+	if n.Group != "" {
+		return p.watchCounts(name, n, fn)
 	}
+	fn = p.b.watched(name, n, fn)
 	stop, err := p.b.values.Watch(name, func(data []byte) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
-		if ms, err := p.b.decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
+		if ms, err := decode(data, n.Type, p.b.again()); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
@@ -466,20 +577,29 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	return stop, nil
 }
 
-// watchFamily calls fn with the family's value after each write of a member.
-func (p *port) watchFamily(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+// watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
+// a write of a member (MOD1 D13). It reads no member of the set.
+func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+	fn = p.b.watched(name, n, fn)
+	sets := []string{name}
+	if msg.IsFamily(name) {
+		sets = p.b.wiring.Members(name)
+	}
 	var stops []func()
 	stopAll := func() {
 		for _, s := range stops {
 			s()
 		}
 	}
-	for _, m := range p.b.wiring.Members(name) {
+	var mu sync.Mutex // each member has a watch of its own: without it, fn could get older counts last
+	for _, m := range sets {
 		stop, err := p.b.values.Watch(m, func(data []byte) {
-			if !written(data) {
-				return // a reset to the default is no write (V7)
+			if h := headIn(data); h.Counts == nil || h.Open {
+				return // a reset to the default is no write (V7); an open head has its write to come
 			}
-			if v, err := p.family(name, n); err == nil {
+			mu.Lock()
+			defer mu.Unlock()
+			if v, err := p.count(name, n); err == nil {
 				fn(v)
 			}
 		})
@@ -492,6 +612,10 @@ func (p *port) watchFamily(name string, n msg.Name, fn func(sio.Value)) (func(),
 	return stopAll, nil
 }
 
+// callWait gives how long a call of the request n waits for its answer: its own wait of contracts.cue when that is
+// longer than the bus's wait.
+func callWait(n msg.Name, bus time.Duration) time.Duration { return max(n.Wait, bus) }
+
 func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	n, subject, err := p.role(name, msg.KindRequest, false)
 	if err != nil {
@@ -501,17 +625,41 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := p.b.conn.Request(subject, data, p.b.o.Wait)
+	p.b.mu.Lock()
+	own := p.b.answering[name]
+	p.b.mu.Unlock()
+	limit := callWait(n, p.b.o.Wait)
+	var raw []byte
+	if own == nil {
+		raw, err = p.b.conn.Request(subject, data, limit)
+	} else { // each session answers for itself: the end of the hub cuts nothing
+		raw, err = p.b.askSelf(own, data, limit)
+	}
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
-		cause := "no responder answers " + name
-		if !errors.Is(err, ErrNoResponders) {
-			cause = "the responder of " + name + " did not answer: " + err.Error()
+		cause, first := "no responder answers "+name, ""
+		if !errors.Is(err, ErrNoResponders) { // the responder has the request and does not see that the caller left
+			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
+			first = "look whether the change is there; if not, "
 		}
 		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
-			"run the command again; if it fails again, check that "+lead.Instance+" runs")
+			first+"run the command again; if it fails again, check that "+lead.Instance+" runs")
 	}
 	return p.b.reply(name, n.Answers, raw)
+}
+
+// askSelf asks the responder own of this bus. The end of the bus ends the wait, as it does for an ask over the hub.
+func (b *Bus) askSelf(own func([]byte) []byte, data []byte, limit time.Duration) ([]byte, error) {
+	answer := make(chan []byte, 1)
+	go func() { answer <- own(data) }()
+	select {
+	case raw := <-answer:
+		return raw, nil
+	case <-b.gone:
+		return nil, errCut
+	case <-clock.Real{}.After(limit):
+		return nil, errors.New("no answer within " + limit.String())
+	}
 }
 
 func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, error)) (func(), error) {
@@ -521,26 +669,39 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	}
 	b := p.b
 	b.mu.Lock()
-	twice := b.answering[name]
-	b.answering[name] = true
+	_, twice := b.answering[name]
+	if !twice {
+		b.answering[name] = nil
+	}
 	b.mu.Unlock()
 	if twice {
 		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	stop, err := b.conn.Subscribe(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
+	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do
+	answer := func(outside bool) func([]byte) []byte {
+		return func(data []byte) []byte {
+			if !b.begin(outside) {
+				return leavesReply()
+			}
+			defer b.end()
+			if !outside {
+				one.Lock()
+				defer one.Unlock()
+			}
+			return p.respond(name, n, fn, data)
+		}
+	}
+	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
+	stop, err := b.conn.Answer(subject, answer(true))
 	if err != nil {
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
+		forget()
 		return nil, p.lost(err)
 	}
-	return func() {
-		stop()
-		b.mu.Lock()
-		delete(b.answering, name)
-		b.mu.Unlock()
-	}, nil
+	b.mu.Lock()
+	b.answering[name] = answer(false)
+	b.mu.Unlock()
+	return func() { forget(); stop() }, nil
 }
 
 // respond reads an ask strictly, runs fn and gives the reply (#Reply): the answer, or the refusal.
@@ -552,7 +713,11 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	if err := p.b.checker.Check(data); err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
-	out, err := fn(ask)
+	var out []msg.Message
+	var err error
+	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
+		err = broke
+	}
 	if err != nil {
 		return refusedReply(asRefusal(err, name, p.instance))
 	}
@@ -576,8 +741,7 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 	if err := json.Unmarshal(raw, &shape); err != nil || len(shape) == 0 {
 		return v, nil // #Empty, or no default
 	}
-	if u, ok := shape["unknown"]; ok && len(shape) == 1 {
-		v.Unknown = string(u) == "true"
+	if v.Unknown = unknown(raw); v.Unknown {
 		return v, nil
 	}
 	if f, ok := shape["fixture"]; ok && len(shape) == 1 {
@@ -597,6 +761,12 @@ func (b *Bus) defaultValue(name, typ string, raw json.RawMessage) (sio.Value, er
 	}
 	v.Messages = []msg.Message{m}
 	return v, nil
+}
+
+// unknown says whether the default raw of a value is #Unknown.
+func unknown(raw json.RawMessage) bool {
+	var u map[string]bool
+	return json.Unmarshal(raw, &u) == nil && len(u) == 1 && u["unknown"]
 }
 
 // reply reads a reply (#Reply) on name whose answer has type typ: one message or a list.
@@ -631,8 +801,22 @@ func causedBy(where string, err error) error {
 }
 
 // decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
-// contracts.
+// contracts: it reads what another party sent.
 func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
+	return decode(data, typ, b.checker.Check)
+}
+
+// again gives the check of a value that was read from the bucket. Its writer checked it, so it is checked again only
+// when a bus with other contracts opened the bucket too. Call it after the read: a writer opens the bucket first.
+func (b *Bus) again() func([]byte) error {
+	if seed, _, err := b.values.Get(seedKey); err == nil && string(seed) != b.seed {
+		return b.checker.Check
+	}
+	return func([]byte) error { return nil }
+}
+
+// decode reads one message or a JSON list of messages of type typ, strictly, and gives each to check.
+func decode(data []byte, typ string, check func([]byte) error) ([]msg.Message, error) {
 	var parts []json.RawMessage
 	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
 		if err := json.Unmarshal(t, &parts); err != nil {
@@ -647,7 +831,7 @@ func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
 		if err := msg.DecodeInto(p, m); err != nil {
 			return nil, err
 		}
-		if err := b.checker.Check(p); err != nil {
+		if err := check(p); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -725,7 +909,7 @@ func (l *Lazy) ChildEnv() map[string]string {
 
 // WorkspaceEnv carries the workspace name to the programs se starts, beside its token (TokenEnv): a worker in
 // another folder then still uses the subjects of its workspace.
-const WorkspaceEnv = "SE_WORKSPACE"
+const WorkspaceEnv = sio.HubWorkspaceEnv
 
 // OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
 // bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the
@@ -755,10 +939,11 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := Join(m, clock, env)
+	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env) })
 	if err != nil {
 		return nil, err
 	}
+	conn.fill = b.fill
 	b.token = env[TokenEnv]
 	return b.connect(conn)
 }

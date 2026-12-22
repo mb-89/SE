@@ -1,0 +1,303 @@
+package settings
+
+// This file is the owner of settings/effective: the one writer of it in a running SE. It keeps nothing of its own: the
+// project layer is se.yaml and the chat layers are the files of .se/sessions/, so a hand edit, a set and a new daemon
+// all give the same answer.
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/resolve"
+)
+
+// FindingsName is the member of the findings family that holds the settings which are not in force.
+const FindingsName = "findings/settings"
+
+// RuleNotInForce is the rule of a value in a settings file that SE does not apply.
+const RuleNotInForce = "settings.not-in-force"
+
+// The values the parameters come from.
+const (
+	manifestsName = "registry/manifests"
+	installName   = "install/record"
+)
+
+// Pace is how often the owner looks at the settings files. The sentinel does not wait for it: it calls Follow.
+const Pace = time.Second
+
+// chats is the folder of the chat layers: <chat>.yaml.
+const chats = ".se/sessions/"
+
+// ChatFile is the file of the chat layer, or "" when the chat names no file.
+func ChatFile(chat string) string {
+	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
+		return ""
+	}
+	return chats + chat + ".yaml"
+}
+
+// Service is the owner: it writes settings/effective of one workspace and answers cfg/get and cfg/set there.
+type Service struct {
+	Port  sio.HubPort
+	Files sio.Files
+	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
+	Elsewhere func(key string) bool
+
+	mu   sync.Mutex
+	last string // the files of the last write; "" writes at the next look
+
+	once   sync.Once // the manifests built into se (builtin)
+	own    []*msg.Item
+	ownErr error
+}
+
+// layers are the settings of the workspace as its files hold them now.
+type layers struct {
+	params  []Param
+	project map[string]Entry
+	chats   map[string][]Override
+	probs   []*msg.Refusal
+}
+
+// Serve writes the value, answers cfg/get and cfg/set, and follows the files on the clock c until stop.
+func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
+	var stops []func()
+	done := make(chan struct{})
+	stop = func() {
+		close(done)
+		for _, s := range stops {
+			s()
+		}
+	}
+	_ = o.Follow() // a failed write is tried again at the next look
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set} {
+		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+			r, ok := ask.(*msg.Request)
+			if !ok {
+				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message", Remedy: "send a request"}
+			}
+			return fn(r)
+		})
+		if err != nil {
+			stop()
+			return func() {}, err
+		}
+		stops = append(stops, s)
+	}
+	for _, name := range []string{manifestsName, installName} { // a component adds or takes away parameters
+		s, err := o.Port.Watch(name, func(sio.Value) {
+			o.mu.Lock()
+			o.last = ""
+			o.mu.Unlock()
+			_ = o.Follow()
+		})
+		if err != nil {
+			stop()
+			return func() {}, err
+		}
+		stops = append(stops, s)
+	}
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case <-c.After(Pace):
+				_ = o.Follow()
+			}
+		}
+	}()
+	return stop, nil
+}
+
+// Follow writes settings/effective again when a settings file changed since the last write. A reader that calls it
+// first gets each setting as the person last made it.
+func (o *Service) Follow() error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	files := o.files()
+	sum := sha256.New()
+	for _, f := range files {
+		sum.Write([]byte(f.path + "\x00" + string(f.data) + "\x00"))
+		if f.err != nil {
+			sum.Write([]byte(f.err.Error()))
+		}
+	}
+	now := hex.EncodeToString(sum.Sum(nil))
+	if now == o.last {
+		return nil
+	}
+	l, err := o.layers(files)
+	if err != nil {
+		return err
+	}
+	ss, probs := l.effective()
+	ms := make([]msg.Message, len(ss))
+	for i, s := range ss {
+		ms[i] = s
+	}
+	if err := o.Port.Write(Name, ms...); err != nil {
+		return err
+	}
+	if err := o.Port.Write(FindingsName, notInForce(probs)...); err != nil {
+		return err
+	}
+	o.last = now
+	return nil
+}
+
+// file is a settings file as it is on disk; err is set when it is there and cannot be read.
+type file struct {
+	path, chat string
+	data       []byte
+	err        error
+}
+
+// files reads se.yaml, then each chat layer. A folder with no se.yaml is no SE project: it has no settings files (C13).
+func (o *Service) files() []file {
+	read := func(p, chat string) (file, bool) {
+		b, err := o.Files.Read(p)
+		return file{p, chat, b, err}, !errors.Is(err, sio.ErrNotFound)
+	}
+	f, ok := read(ProjectFile, "")
+	if !ok {
+		return nil
+	}
+	out := []file{f}
+	names, err := o.Files.List(chats)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) { // no folder: no chat has a setting
+		out = append(out, file{path: chats, err: err})
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		if chat, ok := strings.CutSuffix(n, ".yaml"); ok {
+			if f, ok := read(chats+n, chat); ok {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// builtin gives the manifests built into se. They do not change, and a call of the sentinel waits for the owner's read:
+// so it loads them once.
+func (o *Service) builtin() ([]*msg.Item, error) {
+	o.once.Do(func() { o.own, o.ownErr = resolve.Value(resolve.Builtin()) })
+	return o.own, o.ownErr
+}
+
+// layers reads the registered parameters and the values of the files.
+func (o *Service) layers(files []file) (layers, error) {
+	l := layers{project: map[string]Entry{}, chats: map[string][]Override{}}
+	manifests, err := o.Port.Read(manifestsName)
+	if err != nil {
+		return l, err
+	}
+	if !manifests.Provided { // no component adds a manifest: SE's own hold every parameter
+		items, err := o.builtin()
+		if err != nil {
+			return l, err
+		}
+		manifests.Messages = nil
+		for _, it := range items {
+			manifests.Messages = append(manifests.Messages, it)
+		}
+	}
+	install, err := o.Port.Read(installName)
+	if err != nil {
+		return l, err
+	}
+	if l.params, err = Params(manifests, install); err != nil {
+		return l, err
+	}
+	for _, f := range files {
+		if f.err != nil {
+			l.probs = append(l.probs, &msg.Refusal{Cause: f.path + " cannot be read: " + f.err.Error(),
+				Expectation: f.path + " is readable", Remedy: "check the file's rights; until then the layer below applies"})
+			continue
+		}
+		es, probs := parse(f.path, f.data)
+		l.probs = append(l.probs, probs...)
+		for k, e := range es {
+			if o.Elsewhere != nil && o.Elsewhere(k) && !slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == k }) {
+				continue
+			}
+			if f.chat == "" {
+				l.project[k] = e
+			} else {
+				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why})
+			}
+		}
+	}
+	return l, nil
+}
+
+// in gives the settings in force in the chat; "" is the project with no chat.
+func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
+	return Resolve(l.params, l.project, l.chats[chat])
+}
+
+// effective gives settings/effective and the values that are not in force: the settings of the project, then the values
+// of each chat, with their session.
+func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
+	out, probs := l.in("")
+	probs = append(slices.Clone(l.probs), probs...)
+	for _, chat := range sorted(l.chats) {
+		ss, more := Resolve(l.params, nil, l.chats[chat])
+		for _, p := range more {
+			p.Cause = ChatFile(chat) + ": " + p.Cause
+		}
+		probs = append(probs, more...)
+		for _, s := range ss {
+			if s.Source == FromSession {
+				s.Session = chat
+				out = append(out, s)
+			}
+		}
+	}
+	return out, probs
+}
+
+// InForce gives the settings of a value of settings/effective that are in force in the chat, by key; "" is the project
+// with no chat. A message of another type is refused with Q5.
+func InForce(v sio.Value, chat string) (map[string]*msg.Settings, error) {
+	out := map[string]*msg.Settings{}
+	for _, m := range v.Messages {
+		s, ok := m.(*msg.Settings)
+		if !ok {
+			return nil, &msg.Refusal{Cause: Name + " holds a " + msg.NameOf(m) + ", not a settings message",
+				Expectation: Name + " holds settings", Remedy: "fix the writer of " + Name}
+		}
+		if s.Session == "" || s.Session == chat { // a chat's own values come after the project's
+			out[s.Key] = s
+		}
+	}
+	return out, nil
+}
+
+// notInForce gives one finding per value that SE does not apply: a setting is there, and it has no effect.
+func notInForce(probs []*msg.Refusal) []msg.Message {
+	out := []msg.Message{}
+	seen := map[string]bool{}
+	for _, p := range probs {
+		sum := sha256.Sum256([]byte(p.Cause))
+		id := RuleNotInForce + "@" + ProjectFile + "#" + hex.EncodeToString(sum[:4])
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: id, Rule: RuleNotInForce,
+			Severity: "warning", Path: ProjectFile, Cause: p.Cause, Expectation: p.Expectation,
+			Remedy: cmp.Or(p.Remedy, "fix "+ProjectFile), Link: "se help " + RuleNotInForce})
+	}
+	return out
+}

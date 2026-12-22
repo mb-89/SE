@@ -17,6 +17,7 @@ import (
 	"se/internal/pages/frame"
 	"se/internal/pages/review"
 	"se/internal/pages/review/comments"
+	"se/internal/testkit/real"
 )
 
 // The real suite (SE_REAL=1) meets obs, obs-html, Node and Chromium. It needs obs-html of the branch
@@ -24,23 +25,9 @@ import (
 // with the pre-installed Playwright and its Chromium (PG3.2 C9). browser.cjs drives the page; Go makes the snapshot
 // before and reads the saved files after.
 
-const install = `uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs; ` +
-	`check out obs-html-style-generic on claude/se-ui-provisional and set SE_OBS_STYLE to it; Node with Playwright`
-
 func needReal(t *testing.T) string {
 	t.Helper()
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	for _, p := range []string{"obs-document", "obs-html", "node"} {
-		if _, err := exec.LookPath(p); err != nil {
-			t.Fatalf("%s is not installed; remedy: %s", p, install)
-		}
-	}
-	style := os.Getenv("SE_OBS_STYLE")
-	if style == "" {
-		t.Fatalf("SE_OBS_STYLE is not set; remedy: %s", install)
-	}
+	style := real.Obs(t, "node")
 	return style
 }
 
@@ -269,11 +256,11 @@ func TestRealSchemaCopyIsObs(t *testing.T) {
 	needReal(t)
 	dir, err := exec.Command("uv", "tool", "dir").Output()
 	if err != nil {
-		t.Fatalf("uv tool dir: %v; remedy: %s", err, install)
+		t.Fatalf("uv tool dir: %v", err)
 	}
 	found, _ := filepath.Glob(filepath.Join(strings.TrimSpace(string(dir)), "obs-html", "lib", "python*", "site-packages", "obs", "comments.schema.json"))
 	if len(found) != 1 {
-		t.Fatalf("obs's comments.schema.json is not found in the obs-html tool (%d found); remedy: %s", len(found), install)
+		t.Fatalf("obs's comments.schema.json is not found in the obs-html tool (%d found)", len(found))
 	}
 	theirs, err := os.ReadFile(found[0])
 	if err != nil {

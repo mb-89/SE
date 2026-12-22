@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
@@ -50,8 +51,12 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot commit in "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", ")+" in "+name)
 	}
-	return cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+	a := cli.Result("new SE project " + name + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		"; next: cd " + name)
+	if InRepo(x.VCS) {
+		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
+	}
+	return a
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
@@ -78,7 +83,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 func missing(f sio.Files, starters []Starter) ([]string, error) {
 	var paths []string
 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
-		if err := f.Write(projectFile, nil, owner); err != nil {
+		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
 			return nil, err
 		}
 		paths = append(paths, projectFile)

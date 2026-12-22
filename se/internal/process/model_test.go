@@ -218,25 +218,16 @@ func generated(n int) fstest.MapFS {
 	return fstest.MapFS{"gen.cue": {Data: []byte(b.String())}}
 }
 
-// M-8: two loads of the same files, the second after a restart (a new cache), give equal uses and hashes; files
-// of a second workspace give their own uses, not the cached ones (DEC-U46).
+// M-8: two loads of the same files give equal uses and hashes; files of a second workspace give their own (DEC-U46).
 func TestSameUsesAfterRestart(t *testing.T) {
-	c := NewCache(1)
-	m1, _ := c.Load(process(nil))
-	if cached, _ := c.Load(process(nil)); cached != m1 {
-		t.Errorf("the same files loaded again, want the cached model")
-	}
-	m2, _ := NewCache(1).Load(process(nil)) // a restart: the cache is gone
-	if m2 == m1 || !reflect.DeepEqual(m1.Uses(), m2.Uses()) {
+	m1, _ := Load(process(nil))
+	m2, _ := Load(process(nil))
+	if !reflect.DeepEqual(m1.Uses(), m2.Uses()) {
 		t.Errorf("uses differ after a restart")
 	}
-	other, _ := c.Load(generated(1))
+	other, _ := Load(generated(1))
 	if ids := len(other.Uses()); ids != 2 || other.Uses()[0].ID != "a/0" {
 		t.Errorf("second workspace gave %d uses: %+v", ids, other.Uses())
-	}
-	again, _ := c.Load(process(nil))
-	if !reflect.DeepEqual(m1.Uses(), again.Uses()) {
-		t.Errorf("the first workspace changed after the second loaded")
 	}
 }
 

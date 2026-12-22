@@ -5,7 +5,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -49,6 +48,10 @@ func cutEnv(kv string) (string, string, bool) {
 
 // run serves the hub with no module part and gives the exit code.
 func run(env map[string]string) int {
+	runs := programs.Process{}.Stamp() // first: a new install can take the file at any time
+	for _, k := range hub.ClientEnv() {
+		osdoor.Real{}.Forget(k)
+	}
 	done := make(chan struct{})
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -69,12 +72,12 @@ func run(env map[string]string) int {
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
-		Program: func() string { return programs.StampOf(start) }, Env: env,
+		Runs: runs, Program: func() string { return programs.StampOf(start) }, Env: env,
 		ModuleHost: append([]string{hostProgram(start), "modules"}, resolve.BuiltinTable().Parts...)}
 	err := hub.Serve(dir, idle, done, doors, record)
-	if errors.Is(err, hub.ErrReplaced) { // a new install: the new build takes over (HUB1.10)
+	if hub.HandsOver(err) { // the next hub takes over (HUB1.10)
 		if err := (programs.Process{}).Detached(start, nil, os.Environ()); err != nil {
-			fmt.Fprintln(os.Stderr, "se-hub: the new build did not start:", err)
+			fmt.Fprintln(os.Stderr, "se-hub: the next hub did not start:", err)
 			return 1
 		}
 		return 0

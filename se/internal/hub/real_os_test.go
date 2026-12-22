@@ -33,7 +33,7 @@ func TestRealDaemonLeadsItsOwnSession(t *testing.T) {
 func TestRealFilesArePrivate(t *testing.T) {
 	x := realMachine(t)
 	if !files.ModesHold {
-		t.Skip("file modes do not guard files on this system")
+		t.Skip("SE sets no access list on Windows: the hub's folder is private as a part of the user's own %LOCALAPPDATA%")
 	}
 	conn, _, err := Start(x.m, x.c, "ws-one")
 	if err != nil {

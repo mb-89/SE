@@ -1,7 +1,6 @@
 package state
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,13 +42,14 @@ func NewSchema(parts ...map[string]any) Schema {
 	return s
 }
 
-// choices are the values of a string key, by the last part of the key.
+// choices are the values of a string key: the levels of a guard, else by the last part of the key.
 func choices(key string) []string {
+	if settings.IsGuard(key) {
+		return resolve.Levels()
+	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
 		return []string{"info", "warning", "error"}
-	case "manual":
-		return []string{"allow", "refuse"}
 	}
 	return nil
 }
@@ -65,9 +65,8 @@ type Layers struct {
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
 	in := Layers{schema: schema}
-	if chatPath(chat) != "" {
-		l, err := chatLayer(x, schema, chat)
-		in.add(l, err)
+	if p := settings.ChatFile(chat); p != "" {
+		in.add(read(x, "chat", p))
 	}
 	in.add(read(x, "project", projectFile))
 	return in
@@ -97,7 +96,7 @@ func (s Layers) Get(key string) (Value, error) {
 	errs := slices.Clone(s.errs)
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
-			v, err := s.schema.parse(key, text)
+			v, err := s.schema.value(key, text, l.whys[key])
 			if err == nil {
 				return Value{v, l.scope}, errors.Join(errs...)
 			}
@@ -150,17 +149,27 @@ func (s Schema) parse(key, text string) (any, error) {
 	return text, nil
 }
 
+// value is parse for a value of a layer with its reason why: a guard away from its default needs one, as the owner of
+// settings/effective says.
+func (s Schema) value(key, text, why string) (any, error) {
+	v, err := s.parse(key, text)
+	if err == nil && settings.NeedsReason(key, v, s[key], why) {
+		return nil, fmt.Errorf("the guard %s is %s with no reason, so the layer below applies", key, text)
+	}
+	return v, err
+}
+
 func (s Schema) unknown(key string) error {
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 
 // nearest is the remedy of an unknown key with the value text (C43, F33): the whole command when one reading is
 // certain (one closest key, which takes the value), else the closest keys.
-func (s Schema) nearest(key, text string) string {
+func (s Schema) nearest(command, key, text string) string {
 	near := s.closest(key)
 	if len(near) == 1 {
 		if _, err := s.parse(near[0], text); err == nil {
-			return "/se-config set " + near[0] + " " + text
+			return command + " set " + near[0] + " " + text
 		}
 	}
 	return "use " + strings.Join(near, " or ")
@@ -191,25 +200,17 @@ func (s Schema) closest(name string) []string {
 	return slices.Compact(near)
 }
 
-// layer is one settings file: the value text of each key it holds, and its bytes.
+// layer is one settings file: the value text of each key it holds, the reasons of the long forms, and its bytes.
 type layer struct {
 	scope, path string
-	keys        map[string]string
+	keys, whys  map[string]string
 	data        []byte
-}
-
-// chatPath is the file of the chat layer, or "" when the chat names no file.
-func chatPath(chat string) string {
-	if chat == "" || chat == "." || chat == ".." || strings.ContainsAny(chat, `/\`) {
-		return ""
-	}
-	return ".se/sessions/" + chat + ".yaml"
 }
 
 // read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8). A
 // layer that is no settings YAML has no keys, and the error says why.
 func read(x sio.IO, scope, p string) (layer, error) {
-	l := layer{scope: scope, path: p, keys: map[string]string{}}
+	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
 		return l, nil
@@ -221,44 +222,66 @@ func read(x sio.IO, scope, p string) (layer, error) {
 	if err != nil {
 		return l, notYAML{p, err.Error()}
 	}
+	entries, _ := settings.ParseProject(b)
+	mods := map[string]string{}
 	if scope == "project" { // a module's key at the top of se.yaml does not apply (MOD1.13, settings.key.moved)
-		entries, _ := settings.ParseProject(b)
-		mods := keyModules()
-		for k, e := range entries {
-			if e.Module == "" && mods[k] != "" {
-				delete(keys, k)
-			}
+		mods = keyModules()
+	}
+	for k, e := range entries {
+		l.whys[k] = e.Why
+		if e.Module == "" && mods[k] != "" {
+			delete(keys, k)
 		}
 	}
 	l.keys = keys
 	return l, nil
 }
 
-// chatLayer reads the chat layer. With no chat file (gone after a restart of the machine) it is rebuilt from the
-// chat's own /se-config commands in its transcript (C04 error 4, A14): the person's typed set and reset, in order;
-// a command that was refused then changes nothing now. The file is written at the next set.
-func chatLayer(x sio.IO, schema Schema, chat string) (layer, error) {
-	l, err := read(x, "chat", chatPath(chat))
+// restore writes a chat file that is gone (a restart of the machine) from the chat's own /se-config commands in its
+// transcript (C04 error 4, A14): the person's typed set and reset, in order; a command that was refused then changes
+// nothing now. A transcript is long, so a resumed session and se config restore; each other read takes the file alone.
+func restore(x sio.IO, schema Schema, chat string) error {
+	p := settings.ChatFile(chat)
+	if p == "" || Mode(x) != "SE" {
+		return nil
+	}
+	l, err := read(x, "chat", p)
 	if l.data != nil || err != nil {
-		return l, err
+		return nil // a file SE cannot read stays: its reader says so
 	}
 	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
 	for _, e := range entries {
+		if !strings.Contains(e, "/se-config") { // most entries: to parse them all takes longer than a hook waits
+			continue
+		}
 		args, ok := typedConfig(e)
 		switch {
-		case !ok:
-		case len(args) == 3 && args[0] == "set":
-			if v, err := schema.parse(args[1], args[2]); err == nil {
-				l.keys[args[1]] = fmt.Sprint(v)
+		case !ok || len(args) == 0:
+		case args[0] == "set":
+			words, project, why := setArgs(args[1:])
+			if len(words) != 2 || project {
+				continue
+			}
+			if v, err := schema.value(words[0], words[1], why); err == nil {
+				l.keys[words[0]], l.whys[words[0]] = fmt.Sprint(v), why
 			}
 		case len(args) == 2 && args[0] == "reset":
 			delete(l.keys, args[1])
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		l.data = schema.set(l.data, k, l.keys[k])
+		l.data = schema.set(l.data, k, l.keys[k], l.whys[k])
 	}
-	return l, nil
+	if l.data == nil {
+		return nil
+	}
+	return x.Files.Write(p, l.data, settings.ModuleName)
+}
+
+// TypedLine gives the arguments of the /se-config command that text is.
+func TypedLine(text string) (args string, ok bool) {
+	name, args, _ := strings.Cut(text, " ")
+	return args, name == "/se-config"
 }
 
 // typedConfig gives the words of a /se-config command the person typed, from a transcript entry (Claude Code: a
@@ -274,7 +297,7 @@ func typedConfig(entry string) ([]string, bool) {
 		return nil, false
 	}
 	text, _ := e.Message.Content.(string)
-	if args, ok := strings.CutPrefix(text, "/se-config "); ok {
+	if args, ok := TypedLine(text); ok {
 		return cli.Fields(args), true
 	}
 	if _, rest, ok := strings.Cut(text, "<command-name>/se-config</command-name>"); ok {
@@ -344,71 +367,24 @@ func (s Schema) scalar(key, text string) *yaml.Node {
 	return n
 }
 
-// set gives the settings file b with key set to text. The key's value changes where it is, nested or dotted, and
-// the comments and the layout stay. A new key goes at the end of the deepest map its key starts with, with the
-// rest of its key dotted.
-func (s Schema) set(b []byte, key, text string) []byte {
-	doc, top := tree(b)
-	s.put(top, key, text)
-	return encode(doc)
+// node gives the YAML node of the value text of key: a guard's in its long form, with the reason why.
+func (s Schema) node(key, text, why string) *yaml.Node {
+	n := s.scalar(key, text)
+	if settings.IsGuard(key) && why != "" {
+		n = settings.Long(n, why)
+	}
+	return n
 }
 
-// setProject is set for se.yaml (MOD1.13): a module's key goes under components.se.config.<module>, and a copy
-// of it at the top of the file goes away; a key of the core, or one no module declares, stays at the top. The
-// copy is found as unset finds it: it never sits under components, whose keys are no settings.
-func (s Schema) setProject(b []byte, key, text string) []byte {
-	mod := keyModules()[key]
-	if mod == "" {
-		return s.set(b, key, text)
-	}
-	doc, top := tree(b)
-	if m, _, i := find(top, key); i >= 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
-	}
-	s.put(child(top, "components", "se", "config", mod), key, text)
-	return encode(doc)
+// set gives the settings file b with key set to text, at the top of the file.
+func (s Schema) set(b []byte, key, text, why string) []byte {
+	return settings.SetKey(b, "", key, s.node(key, text, why))
 }
 
-// put sets key to text in the map top, as set says.
-func (s Schema) put(top *yaml.Node, key, text string) {
-	m, rest, i := find(top, key)
-	switch {
-	case i >= 0 && m.Content[i+1].Kind == yaml.MappingNode: // the long form {value, why, by}
-		v := m.Content[i+1]
-		if j := index(v, "value"); j >= 0 {
-			v.Content[j+1] = keep(v.Content[j+1], s.scalar(key, text))
-		}
-	case i >= 0:
-		m.Content[i+1] = keep(m.Content[i+1], s.scalar(key, text))
-	default:
-		m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: rest}, s.scalar(key, text))
-	}
-}
-
-// index gives the index of the key k in the map m, or -1.
-func index(m *yaml.Node, k string) int {
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == k {
-			return i
-		}
-	}
-	return -1
-}
-
-// child gives the map at the path of keys under m; a missing map on the path, or a value that is no map, is made.
-func child(m *yaml.Node, path ...string) *yaml.Node {
-	for _, k := range path {
-		i := index(m, k)
-		if i < 0 {
-			i = len(m.Content)
-			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, nil)
-		}
-		if n := m.Content[i+1]; n == nil || n.Kind != yaml.MappingNode {
-			m.Content[i+1] = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-		}
-		m = m.Content[i+1]
-	}
-	return m
+// setProject is set for se.yaml (MOD1.13): a module's key goes under its module; a key of the core, or one no module
+// declares, stays at the top.
+func (s Schema) setProject(b []byte, key, text, why string) []byte {
+	return settings.SetKey(b, keyModules()[key], key, s.node(key, text, why))
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its
@@ -429,77 +405,13 @@ func keyModules() map[string]string {
 	return out
 }
 
-// unset gives the settings file b without key; the rest of the file stays as it is.
-func (s Schema) unset(b []byte, key string) []byte {
-	doc, top := tree(b)
-	if m, _, i := find(top, key); i >= 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
-	}
-	return encode(doc)
-}
-
-// keep gives the new value node n with the comments of the old node.
-func keep(old, n *yaml.Node) *yaml.Node {
-	n.HeadComment, n.LineComment, n.FootComment = old.HeadComment, old.LineComment, old.FootComment
-	return n
-}
-
-// tree gives the document of a settings file and its top map; an empty file or one that is no map gives an empty
-// map.
-func tree(b []byte) (doc, top *yaml.Node) {
-	doc = &yaml.Node{}
-	if yaml.Unmarshal(b, doc) != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 ||
-		doc.Content[0].Kind != yaml.MappingNode {
-		top = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-		return &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{top}}, top
-	}
-	return doc, doc.Content[0]
-}
-
-// find looks for key in the map m, nested or dotted at any depth (as ST1.1 reads it). It gives the map that holds
-// the key and the key's index there, or the deepest map the key starts with, the rest of the key and -1. A map
-// with the field value is the long form of a value {value, why, by}, not a map of keys.
-func find(m *yaml.Node, key string) (*yaml.Node, string, int) {
-	if i := index(m, key); i >= 0 {
-		return m, key, i
-	}
-	deepest, rest := m, key
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		k, v := m.Content[i].Value, m.Content[i+1]
-		if !strings.HasPrefix(key, k+".") || v.Kind != yaml.MappingNode || index(v, "value") >= 0 {
-			continue
-		}
-		mm, r, j := find(v, strings.TrimPrefix(key, k+"."))
-		if j >= 0 {
-			return mm, r, j
-		}
-		if deepest == m {
-			deepest, rest = mm, r
-		}
-	}
-	return deepest, rest, -1
-}
-
-// encode writes the document with an indent of two; an empty map is an empty file.
-func encode(doc *yaml.Node) []byte {
-	if len(doc.Content[0].Content) == 0 && doc.Content[0].HeadComment == "" && doc.HeadComment == "" {
-		return nil
-	}
-	var b bytes.Buffer
-	e := yaml.NewEncoder(&b)
-	e.SetIndent(2)
-	_ = e.Encode(doc)
-	_ = e.Close()
-	return b.Bytes()
-}
-
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
 // names them in its merge commit (C18, F11). It gives the findings of the read for the push to report.
 func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, []api.Finding, error) {
-	if chatPath(chat) == "" {
+	if settings.ChatFile(chat) == "" {
 		return nil, nil, nil
 	}
-	l, err := chatLayer(x, schema, chat)
+	l, err := read(x, "chat", settings.ChatFile(chat))
 	if err != nil {
 		return nil, nil, err
 	}

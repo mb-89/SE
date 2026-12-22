@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/localdoor"
 	"se/internal/msg"
 )
 
@@ -65,14 +66,22 @@ func TestClaimHeldWaits(t *testing.T) {
 	})
 }
 
+// se-hook starts the hub with no hub client, so it has a wait of its own: a shorter one would tell the agent that no SE
+// checks its calls, a moment before the hub stands and checks them.
+func TestTheHookWaitsAsLongAsAStart(t *testing.T) {
+	if localdoor.StartWait < startWait {
+		t.Errorf("se-hook waits %v for a hub that may take %v", localdoor.StartWait, startWait)
+	}
+}
+
 func TestStartGivesUp(t *testing.T) {
 	f, c := fakeMachine()
 	f.Silent = true
 	start := c.Now()
 	_, _, err := Start(f, c, "ws-one")
 	var r *msg.Refusal
-	if !errors.As(err, &r) || !strings.Contains(r.Cause, "2s") || r.Remedy == "" {
-		t.Fatalf("want a refusal that names the 2 s wait, got %v", err)
+	if !errors.As(err, &r) || !strings.Contains(r.Cause, startWait.String()) || r.Remedy == "" {
+		t.Fatalf("want a refusal that names the wait, got %v", err)
 	}
 	if waited := c.Now().Sub(start); waited < startWait || waited > startWait+10*time.Millisecond {
 		t.Errorf("waited %v, want %v", waited, startWait)

@@ -3,7 +3,6 @@ package programs
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,8 +29,15 @@ func (p Process) Installed() (string, error) {
 
 func (Process) Pid() int { return os.Getpid() }
 
-// Stamp gives the stamp of this program's file (StampOf).
+// runningFile is the file that this program runs from, also when another build has taken its name since (Linux).
+const runningFile = "/proc/self/exe"
+
+// Stamp gives the stamp of the build that this program runs (StampOf). Where the system does not say which file runs, it
+// is the stamp of the file with the program's name: a program takes it as its first act.
 func (p Process) Stamp() string {
+	if s := StampOf(runningFile); s != "" {
+		return s
+	}
 	exe, err := p.Exe()
 	if err != nil {
 		return ""
@@ -54,7 +60,7 @@ func (Process) Detached(exe string, args, env []string) error {
 		return fmt.Errorf("no program at %s to start: %w", exe, err)
 	}
 	cmd := detached(exec.Command(exe, args...))
-	cmd.Env = env
+	cmd.Env, cmd.Dir = env, os.TempDir() // the folder of the caller may go away while the program runs
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -64,12 +70,3 @@ func (Process) Detached(exe string, args, env []string) error {
 
 // ErrSessionsUnknown is LeadsSession's error where the system has no process sessions (Windows).
 var ErrSessionsUnknown = errors.New("no process sessions on this system")
-
-// Sibling runs the program exe, which SE installed beside this one (se beside se-hook), with args and the streams,
-// and waits: the shell guard's hook (CI1.3). A program that ends with a code gives that code; one that cannot
-// start gives the error.
-func (Process) Sibling(exe string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	c := exec.Command(exe, args...)
-	c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
-	return exitOf(c.Run())
-}

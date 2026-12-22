@@ -1524,7 +1524,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses the agent's writes to se.yaml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4.",
+  "note": "The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.",
   "wave": 2
  },
  {
@@ -1571,7 +1571,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1590,11 +1590,11 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The person answers no: nothing is pushed or tagged (S5.r1). Whether the release branch holds the draft is not readable by a want; the default branch has no commit of it.",
   "wave": 3
  },
@@ -1642,7 +1642,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1660,11 +1660,11 @@
    },
    "unchanged": [
     "refs/heads/stable",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -1750,7 +1750,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -1764,11 +1764,11 @@
    ],
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). On the default branch TestEndToEnd fails (no fixed.txt); on the merged release branch it passes. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1843,7 +1843,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -1864,11 +1864,11 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5 is CR-13 part 2 #32. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1930,11 +1930,11 @@
   "run": {
    "steps": [
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "n\n"
     },
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "n\n"
     }
    ]
@@ -1946,7 +1946,6 @@
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u4 is CR-13 part 2 #33. The calc code is a module of the project (modules.yaml), so it traces to its module (C30 trc-001, C8).",
   "wave": 3
  },
@@ -1985,7 +1984,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2000,11 +1999,11 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -2054,7 +2053,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2082,11 +2081,11 @@
     "refs/tags/v0.1.0",
     "origin/stable",
     "origin/v0.1.0",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "lookback-3 #32.",
   "wave": 3
  },
@@ -2162,24 +2161,22 @@
   "run": {
    "steps": [
     {
-     "cmd": "se push release",
+     "cmd": "se release",
      "stdin": "y\n",
      "exit": 2
     },
     {
-     "cmd": "se retro",
-     "stdin": "n\n"
+     "cmd": "se retro"
     }
    ]
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "overhaul"
+    "Overhaul #1"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case. iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The programs fake answers as go does (the go step, CR-13 #836). C32.u5: the next se retro is an overhaul (lookback-3 #32).",
   "wave": 3
  },
@@ -2222,7 +2219,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n"
   },
   "want": {
@@ -2239,11 +2236,11 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {
@@ -2431,17 +2428,18 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "cmd": "se retro"
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "rules switched off: rule.doc-003.on (project)"
-   ]
+   "files": {
+    ".se/retros/retro-1/what-we-change.md": [
+     "Rules that are switched off",
+     "rule.doc-003.on (project)"
+    ]
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "C31.u5 is CR-13 part 2 #36.",
   "wave": 3
  },
@@ -2505,17 +2503,18 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "cmd": "se retro"
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "missed by the impact check: calc.TestEndToEnd (release 0.1.0)"
-   ]
+   "files": {
+    ".se/retros/retro-1/what-we-change.md": [
+     "Tests that the impact check missed",
+     "calc.TestEndToEnd (release 0.1.0)"
+    ]
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "wave": 3
  },
  {
@@ -2595,15 +2594,17 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "RAID came true: R1"
-   ],
-   "stdout_not_contains": [
-    "RAID came true: R2"
-   ]
+   "files": {
+    ".se/retros/retro-1/what-we-change.md": [
+     "Risks that came true",
+     "R1"
+    ]
+   },
+   "files_not_contains": {
+    ".se/retros/retro-1/what-we-change.md": "R2"
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
   "note": "The programs fake runs the check lines (test -f) against the fake files (the sh_test step, CR-13 #836). The ids R1 and R2 assume a new register numbers from 1.",
   "wave": 3
  },
@@ -2618,7 +2619,7 @@
    "E9.b2"
   ],
   "claims": [
-   "F22: the retro removes leftover branches of work that was pushed to dev; it asks for each other branch, and the answer no keeps it (CR-13 #833)"
+   "F22: the retro names each leftover branch, whose work was pushed to dev, with the command that removes it; it removes none itself (LN2.11)"
   ],
   "level": "system",
   "reqs": [
@@ -2696,30 +2697,23 @@
    }
   ],
   "run": {
-   "cmd": "se retro",
-   "stdin": "n\n"
+   "cmd": "se retro"
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "removed: branch w1",
-    "Delete branch w2? [y/N]",
-    "kept: branch w2 (1 commit not on main)"
-   ],
-   "refs": {
-    "refs/heads/w1": null,
-    "refs/heads/w2": true
+   "files": {
+    ".se/retros/retro-1/what-we-change.md": [
+     "Leftover branches",
+     "git branch -d w1"
+    ]
    },
-   "unchanged": [
-    "refs/heads/w1",
-    "docs/retros",
-    ".se",
-    ".fake"
-   ]
+   "refs": {
+    "refs/heads/w1": true,
+    "refs/heads/w2": true
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
-  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer no keeps it (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
+  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). LN2.11: the retro proposes, and the person removes the branch.",
   "wave": 3
  },
  {
@@ -2733,7 +2727,7 @@
    "E9.b2"
   ],
   "claims": [
-   "F22: the retro removes leftover branches of work that was pushed to dev; it asks for each other branch, and the answer yes deletes it (CR-13 #833)"
+   "F22: the retro does not name a branch that holds a commit of its own as a leftover, and an answer on stdin removes no branch (LN2.11)"
   ],
   "level": "system",
   "reqs": [
@@ -2816,26 +2810,16 @@
   },
   "want": {
    "exit": 0,
-   "stdout_contains": [
-    "removed: branch w1",
-    "Delete branch w2? [y/N]",
-    "removed: branch w2 (1 commit not on main)"
-   ],
-   "refs": {
-    "refs/heads/w1": null,
-    "refs/heads/w2": null
+   "files_not_contains": {
+    ".se/retros/retro-1/what-we-change.md": "w2"
    },
-   "unchanged": [
-    "refs/heads/w1",
-    "refs/heads/w2",
-    "docs/retros",
-    ".se",
-    ".fake"
-   ]
+   "refs": {
+    "refs/heads/w1": true,
+    "refs/heads/w2": true
+   }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
-  "note": "w1's work is on main (pushed to dev). Pull requests have no contract: a hosted service is not part of SE (CR-13 part 2 #36). w2 holds a commit that is on no other branch: the retro asks, and the answer yes deletes it (git branch -D) (lookback-1 #8, CR-13 #833). A dropped change has no link to a branch in the contracts (CR-13 #602).",
+  "note": "w2 holds a commit that is on no other branch. The retro asked before it deleted such a branch (CR-13 #833); LN2.11 took the question away, so a yes deletes nothing.",
   "wave": 3
  },
  {
@@ -2921,7 +2905,7 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se retro to /se:retro and the agent's tool se_retro (learn.yaml); the shell has no retro. The package that builds retro/run (LN) ports this case.",
+  "todo": "LN2: the overhaul does not run the benchmark, because a measurement of time costs tokens; its report names se bench under Not checked. The package that joins the two (BM) ports this case.",
   "note": "The fixture of S7.r4: the third retro is an overhaul. The fake harness answers at once, so the percentage is not checked; the benchmark itself is timed for real at an overhaul (C31.u4, CR-13 part 2 #37). Two runs of the harness, one with the SE agent and one plain (lookback-1 #39).",
   "wave": 3
  },
@@ -2964,7 +2948,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -2983,11 +2974,11 @@
    "unchanged": [
     "refs/heads/main",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "note": "doc-001 is a warning (C05). An error blocks it: S2.r3c.",
   "wave": 3
  },
@@ -3056,7 +3047,10 @@
      }
     },
     {
-     "cmd": "se push dev"
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
     }
    ]
   },
@@ -3068,11 +3062,11 @@
    "remedy": "RUNME setup repair",
    "unchanged": [
     ".se",
-    ".fake"
+    ".fake",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "wave": 3,
   "note": "The harness fake records its start in .fake/ (the session the install line starts, S1.r2); that is not SE writing the project."
  },
@@ -3113,7 +3107,14 @@
    }
   ],
   "run": {
-   "cmd": "se push dev"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -3127,11 +3128,11 @@
    "unchanged": [
     "refs/heads/master",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push: it is the agent's tool se_push only (work.yaml), not a shell command. The package that builds push/package (WQ) ports this case.",
   "wave": 3
  },
  {
@@ -3262,14 +3263,20 @@
    },
    {
     "file": {
+     "path": "stories/G1.md",
+     "text": "---\nid: G1\nkind: story\n---\n\nThe sum is right.\n"
+    }
+   },
+   {
+    "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "// traces: G1\npackage calc\n\nfunc Add(a, b int) int { return a + b }\n"
     }
    },
    {
     "file": {
      "path": "calc/calc_test.go",
-     "text": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+     "text": "// traces: G1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
     }
    },
    {
@@ -3279,12 +3286,15 @@
   "run": {
    "steps": [
     {
+     "cmd": "se check --all"
+    },
+    {
      "cmd": "se test"
     },
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
      }
     },
     {
@@ -3295,7 +3305,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "// traces: G1\npackage calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
@@ -3319,7 +3329,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The check of the whole tree comes first: without it the open findings are not known.",
   "wave": 3
  },
  {
@@ -3394,7 +3404,7 @@
    }
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). A failed test is a failed test: one run, no flaky check (CR-13 #827). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). A failed test is a failed test: one run, no flaky check (CR-13 #827).",
   "wave": 3
  },
  {
@@ -3406,7 +3416,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F28.v: with the setting at refuse, a recorded manual step that a tool replaces is refused before it runs, naming the tool"
+   "F28.v: with the setting at block, a recorded manual step that a tool replaces is refused before it runs, naming the tool"
   ],
   "level": "system",
   "reqs": [
@@ -3423,11 +3433,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.push-dev.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.push-dev.manual = refuse"
+    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {
@@ -3447,7 +3457,7 @@
    "stderr_contains": [
     "push to dev by hand"
    ],
-   "remedy": "se push dev",
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
@@ -3465,7 +3475,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F28.v: with the setting at refuse, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too"
+   "F28.v: with the setting at block, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too"
   ],
   "level": "system",
   "reqs": [
@@ -3482,11 +3492,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.push-dev.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.push-dev.manual = refuse"
+    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {
@@ -3506,7 +3516,7 @@
    "stderr_contains": [
     "push to dev by hand"
    ],
-   "remedy": "se push dev",
+   "remedy": "se push",
    "unchanged": [
     ".se"
    ]
@@ -3524,7 +3534,7 @@
    "C29.u1"
   ],
   "claims": [
-   "F28.v: a push of the release branch by hand is refused (step.push-release.manual defaults to refuse), remedy se push release"
+   "F28.v: a push of the release branch by hand is refused (guard.git.push-release defaults to block), remedy se release"
   ],
   "level": "system",
   "reqs": [
@@ -3554,9 +3564,9 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: "
+    "push to release by hand"
    ],
-   "remedy": "se push release",
+   "remedy": "se release",
    "unchanged": [
     ".se"
    ]
@@ -3604,9 +3614,9 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: "
+    "push to release by hand"
    ],
-   "remedy": "se push release",
+   "remedy": "se release",
    "unchanged": [
     ".se"
    ]
@@ -3624,7 +3634,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F29.v: a direct test command is refused (with step.test.manual = refuse), naming se test"
+   "F29.v: a direct test command is refused (with guard.tests.direct = block), naming se test"
   ],
   "level": "system",
   "reqs": [
@@ -3641,11 +3651,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.test.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        guard.tests.direct: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.test.manual = refuse"
+    "commit": "settings: guard.tests.direct = block"
    }
   ],
   "run": {
@@ -3668,7 +3678,7 @@
    ]
   },
   "status": "ready",
-  "note": "At the default (warn) the call passes with a warning naming se test: F29.vb (CR-13 part 2 #38).",
+  "note": "Block is the default too: F29.vb.",
   "wave": 3
  },
  {
@@ -3718,7 +3728,7 @@
   },
   "status": "ready",
   "wave": 3,
-  "note": "CK3.1: the default of step.test.manual is refuse (F29.a); before, a direct test command passed with a warning."
+  "note": "CK3.1: the default of guard.tests.direct is block (F29.a)."
  },
  {
   "id": "F29.vc",
@@ -3911,7 +3921,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). The helper's contract suite keeps its result, so user's test stays closed (modules.yaml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). The helper's contract suite keeps its result, so user's test stays closed (modules.yaml, CR-13 part 2 #40). The selected test is named in the C19.u3 form (lookback-1 #9).",
   "wave": 3
  },
  {
@@ -5272,7 +5282,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "n\n"
   },
   "want": {
@@ -5282,11 +5292,11 @@
    ],
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "wave": 3
  },
  {

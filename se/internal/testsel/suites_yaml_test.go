@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"strings"
 	"testing"
 
 	sio "se/internal/io"
@@ -10,7 +11,7 @@ import (
 )
 
 // T5 (ST1.9 D5): the hash of an I/O module's last real pass is in .se/io-suites.yaml; another hash is stale, the
-// same is not, a file that does not read is not.
+// same is not, a file that does not read is an error.
 func TestIOStaleYAML(t *testing.T) {
 	if ioSuitesPath != ".se/io-suites.yaml" {
 		t.Fatalf("path %s", ioSuitesPath)
@@ -30,8 +31,9 @@ func TestIOStaleYAML(t *testing.T) {
 		"format: io-suites/1\nsuite: [\n": false,
 	} {
 		_ = tree.Seed(ioSuitesPath, []byte(text))
-		if IOStale(x, "gitio", "gitio") != stale {
-			t.Errorf("%q: stale is not %v", text, stale)
+		got, err := IOStale(x, "gitio", "gitio")
+		if got != stale || (err != nil) != strings.HasSuffix(text, "[\n") {
+			t.Errorf("%q: stale %v, %v; want %v", text, got, err, stale)
 		}
 	}
 }

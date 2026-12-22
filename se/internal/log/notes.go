@@ -3,6 +3,7 @@ package log
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	sio "se/internal/io"
@@ -12,6 +13,9 @@ import (
 // NotesName is the request notes.go answers.
 const NotesName = "notes/local"
 
+// NoNote stands for the id and the session of an ask that names no note: a list.
+const NoNote = "*"
+
 // NoteStore is the door of the local notes: whole private files in one folder of the user's state folder, outside
 // the repository (se/internal/io/statedir on logfile.NotesDir). Read and Delete of a missing file give
 // sio.ErrNotFound.
@@ -19,6 +23,8 @@ type NoteStore interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
 	Delete(name string) error
+	// List gives the names of the files, sorted.
+	List() ([]string, error)
 }
 
 // noteFile is the file of the note id: <id>.json.
@@ -38,12 +44,17 @@ func (n *Notes) Serve(p sio.HubPort) (stop func(), err error) { return p.Answer(
 
 // Local answers one ask of notes/local. keep stores the note and answers it without its text; the same note again
 // is answered again, another note under its id is refused (N4, N5). return gives the whole note. delete removes it
-// and answers its id and session, also when it is gone already (N6).
+// and answers its id and session, also when it is gone already (N6). list gives each kept note without its text (LN1.6).
 func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 	if err := checkAsk(NotesName, "note", "a note message", ask); err != nil {
 		return nil, err
 	}
 	a := ask.(*msg.Note)
+	if a.Op == "list" {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		return n.list()
+	}
 	if err := noteID(a.ID); err != nil {
 		return nil, err
 	}
@@ -65,7 +76,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Note{ID: a.ID, Session: a.Session}}, nil
 	}
 	return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/local got the op %q", a.Op),
-		Expectation: "op keep, return or delete", Remedy: "send the note with its op"}
+		Expectation: "op keep, return, delete or list", Remedy: "send the note with its op"}
 }
 
 // keep stores the note a (N4).
@@ -94,6 +105,28 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	}
 	return []msg.Message{&msg.Note{ID: note.ID, Session: note.Session, Step: note.Step, Path: note.Path,
 		Disposition: note.Disposition}}, nil
+}
+
+// list gives each kept note without its text, by id. A file that does not read counts too, with no session known: the
+// person's note is there, and return says what is wrong with it.
+func (n *Notes) list() ([]msg.Message, error) {
+	names, err := n.store.List()
+	if err != nil {
+		return nil, storeRefusal(NoNote, err)
+	}
+	var out []msg.Message
+	for _, name := range names {
+		id, ok := strings.CutSuffix(name, noteFile(""))
+		if !ok || noteID(id) != nil {
+			continue
+		}
+		kept, err := n.load(id)
+		if err != nil || kept == nil {
+			kept = &msg.Note{Session: NoNote}
+		}
+		out = append(out, &msg.Note{ID: id, Session: kept.Session, Step: kept.Step, Path: kept.Path})
+	}
+	return out, nil
 }
 
 // get reads the kept note id. A missing note is refused with Q5.

@@ -8,8 +8,8 @@ where: [se/internal/testsel/select.go]
 ---
 # CK3.1 Affected tests only
 
-Bottom line: a test runs only when the caller asks for it AND the change touches it, and then only when the tool's
-own filter keeps it. A direct test command of the agent is refused and names `se test`.
+Bottom line: a test runs only when the caller asks for it AND the change touches it. Even then it runs only when
+the tool's own filter keeps it. A direct test command of the agent is refused and names `se test`.
 
 For the person:
 
@@ -17,8 +17,8 @@ For the person:
   refused and names `se test` instead.
 - Selection is always the AND of two sets: what the caller asks for, and what the change touches. "All" asked
   runs only the touched tests. A named test that the change does not touch does not run.
-- Below that, the tool's own filter can take tests out: suite-only tests, a test that passed before on the same
-  inputs, and a user of a module whose contract tests still pass (the ripple stops there, DEC-8g).
+- Below that, the tool's own filter can take tests out. These are suite-only tests and a test that passed before on the
+  same inputs. It can also take out a user of a module whose contract tests still pass (the ripple stops there, DEC-8g).
 - Example: a change touches `items` and its user `work`; `log` is not touched. `se test` (all) runs the
   `items` tests with its contract tests. `work` passed before and uses `items` only through that contract, which
   still passes: the filter stops it. `se test internal/log` runs nothing: `log` is not touched.
@@ -39,7 +39,7 @@ The person blessed the design input with these changes:
 
 | Way | Who calls | Through what | Request | Answer |
 |---|---|---|---|---|
-| Run tests | person, agent | CLI `se test [--all \| <name>...]`; a name is a test id `<file>::<Test>`, a test file or a folder | the arguments | `cli.Answer`: a head line `<n> selected of <m> (asked: <all or names>; touched by <k> changed files)`, one line `<id>: pass\|fail` per test that ran, one line per reason a test did not run with the count, warnings for failed tests and notes. Results go to `.se/results/<tree>.json` (`Results`), findings `tst-001` through `checks.Apply` |
+| Run tests | person, agent | CLI `se test [--all \| <name>...]`; a name is a test id `<file>::<Test>`, a test file or a folder | the arguments | `cli.Answer`: a head line `<n> selected of <m> (asked: <all or names>; touched by <k> changed files)`. Then one line `<id>: pass\|fail` per test that ran, and one line per reason a test did not run with the count. Then warnings for failed tests and notes. Results go to `.se/results/<tree>.json` (`Results`), findings `tst-001` through `checks.Apply` |
 | Direct test command | agent | its shell tool, through the PreToolUse hook (`se hook`) and the guard | the shell line, for example `go test ./...` | a refusal with cause "a test run outside SE's test tool" and remedy `se test` (entry `go test`, `pytest` or `npx jest` of the programs list, setting `step.test.manual`) |
 | Run a program | this package (instance `checks`) | hub request `programs/run`, through `ViaHub` | `msg.Request` with `args: {program: "go", args: [...]}` | `msg.Answer` with `text`: the program's output |
 | Select in code | CK5.2 (release suite), the CLI | Go functions `testsel.SelectAsk(x, ask, base, changed, tree)`, `testsel.Select(x, base, changed, tree)` (the ask "all") and `testsel.All(x, files, tree)` | the ask, the change base, the changed files | `Outcome`: the results, and per test not run, its reason |
@@ -54,7 +54,7 @@ The person blessed the design input with these changes:
 | S3 | "Touched" needs proof: a test is touched when a changed file is among the files its package builds from. A changed file that no package builds from (a doc, a fixture outside `testdata`) touches no Go test. A file whose reach is unclear (a `go.mod` change) touches all tests of its module. | F29.b: in doubt, not touched; but a module-wide input reaches all. | Treat every unclear change as reaching nothing: a `go.mod` change would run no tests. |
 | S4 | Reuse: a test whose inputs hash equals that of its last pass is not run (old `Reused`). The results are kept per tree (old `results.go`). | F15, old behaviour. | Rely on Go's cache alone: SE could not report the reuse. |
 | S5 | A language with no selector runs all tests of each affected module and says so in one note. | DEC25 (CR-18). This answers GN5-1/GN5-4 for this package. | Scope Q2 to Go only: other suites would go untested. |
-| S6 | The direct test command: three entries in the block list of PS3.1's format, `se/process/guards/programs.yaml`, guard `tests.direct`, matches `go test`, `pytest`, `npx jest`, cause "a test run outside SE's test tool", remedy "se test". The guard is registered in the Checks manifest. It takes effect when PS3.1's responder runs. | Old SE's `programs.toml` entries (`step.test.manual`), ported to a refusal; F29.a. | A check inside `se test`: it cannot see a direct command. |
+| S6 | The direct test command: three entries in the block list of PS3.1's format, `se/process/guards/programs.yaml`, guard `tests.direct`, matches `go test`, `pytest`, `npx jest`. The cause is "a test run outside SE's test tool" and the remedy is "se test". The guard is registered in the Checks manifest. It takes effect when PS3.1's responder runs. | Old SE's `programs.toml` entries (`step.test.manual`), ported to a refusal; F29.a. | A check inside `se test`: it cannot see a direct command. |
 | S7 | `se test` (old command) keeps its words; its body calls the new `Select`. | No special treatment of single commands; the old tests of `se test` stay green. | A new command name. |
 | S8 | The ripple stops at a passing contract: the contract suite of a module (`modules.toml`) runs before its users. While it passes, a user's inputs hold the suite's file in place of the module's code. A user with a pass for these inputs does not run; the reason is "stopped at a passing contract". | DEC-8g; the person wants it now. Old SE's `goReady` and `goInputs` already do this for `--all`. | A separate contract layer: the inputs hash already carries it. |
 | S9 | The rule is the AND of two sets: the caller's ask (all, or named tests, files or folders) and the touched set. `--all` is the ask "all", not "every test". | Bless change 2. | `--all` runs every test (old behaviour). |
@@ -81,7 +81,7 @@ Element (`se/internal/testsel/affected_test.go`, programs fake with a recorded `
 - S-5 `TestPassedOnSameInputsReused`.
 - S-6 `TestLanguageWithoutSelectorRunsModule`.
 - S-3b `TestEmbeddedAndTestdataTouch`: a changed embedded file or `testdata` file touches its package's tests.
-- S-7 `TestAskAndTouched`: a named test that is not touched does not run; a touched test that is not named does
+- S-7 `TestAskAndTouched`: a named test that is not touched does not run. A touched test that is not named does
   not run; "all" runs only the touched ones.
 - S-8 `TestRippleStopsAtPassingContract`: a change in a module whose contract suite passes runs the suite, not the
   user with a pass; a failing suite runs the user.
@@ -90,7 +90,7 @@ Element (`se/internal/testsel/affected_test.go`, programs fake with a recorded `
 
 ## Red
 
-The tests ran first against stubs: `Wants` and `Choose` gave nothing, `SelectAsk` gave "not implemented",
+The tests ran first against stubs: `Wants` and `Choose` gave nothing and `SelectAsk` gave "not implemented".
 `ViaHub` gave the door back, the guard default stayed "allow", and the PS3.1 list did not exist.
 
 - S-1 `TestOneFileChangeRunsSmallSubset`: `{... Selected:0 ...} not implemented []`.
@@ -127,7 +127,7 @@ For the person:
 
 - `se/internal/testsel/select.go`: `Ask` (all, or test ids, files, folders), `Choose` (the rule), `SelectAsk`,
   the reasons, and `ViaHub` (the programs door over `programs/run`).
-- `se/internal/testsel/golang.go`: the Go adapter applies `Choose` per package; touched now also covers embedded
+- `se/internal/testsel/golang.go`: the Go adapter applies `Choose` per package. Touched now also covers embedded
   files and `testdata` files; the inputs hash includes them; the contract reason comes from the hash.
 - `se/internal/testsel/tools.go`: the ask's names narrow pytest and Jest.
 - `se/internal/testsel/testsel.go`: `se test [--all | <name>...]`; work runs skip a pass on the same inputs
@@ -140,7 +140,7 @@ For the person:
 ### How it differs from the design input
 
 - S5 (a language with no selector runs all tests of its module) is not built. Every language with a runner has a
-  selector today (Go, pytest-testmon, Jest). A language with no runner cannot run its tests at all; it keeps the
+  selector today (Go, pytest-testmon, Jest). A language with no runner cannot run its tests at all. It keeps the
   old note "no selector for <language>: its tests run in the release suite". S-6 is not written.
 - S2: `se test` still runs programs through the `sio.Programs` door. No process serves `programs/run` yet (PR1's
   `Runner.Serve` is not started in `main`), so a call through the hub would find no responder. `ViaHub` is built
@@ -151,9 +151,9 @@ For the person:
 - pytest and Jest: their own selection (testmon, `--changedSince`) is the touched set. The ask's names go to them
   as arguments (a folder to both; a file or test id to its language's runner). An ask that names nothing of a
   language does not start its runner. The reasons per test exist only for Go.
-- Old tests changed by the bless changes: `TestGoAll`, `TestProgress`, `TestGoSelect` (one more answer line),
-  `TestRealGoAdapter` (a change first), `TestDoorLogsModuleAndEntry` (refused, not warned), and the cases C6.v,
-  C9.v, F27.vc, F29.vb, F29.vd, Q15.v.
+- Old tests changed by the bless changes: `TestGoAll`, `TestProgress`, `TestGoSelect` (one more answer line).
+  The bless changes also changed `TestRealGoAdapter` (a change first), `TestDoorLogsModuleAndEntry` (refused, not warned), and
+  the cases C6.v, C9.v, F27.vc, F29.vb, F29.vd, Q15.v.
 
 ### Findings for later packages
 
@@ -165,6 +165,6 @@ For the person:
 - `ViaHub` sends `actor: agent` for every run. The caller's actor does not reach it.
 - CK3.2: the contract stop is built here (S8). CK3.2's card ("a helper change with unchanged contract results
   leaves its users closed") is met by S-8; CK3.2 can be closed or re-scoped.
-- CK5.2: the release suite (`All`) is the AND with "everything touched" (no change base), so it still runs every
+- CK5.2: the release suite (`All`) is the AND with "everything touched" (no change base). So it still runs every
   test without a pass on its inputs (F29.b).
 - PS3.1: read `se/process/guards/programs.yaml` (blocklist/2) and drop the `programs.toml` entries.

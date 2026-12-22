@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -68,6 +69,13 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 	return r
 }
 
+// silent is the connection of a stopped process: the hub delivers to it, and nothing comes back.
+type silent struct{ Conn }
+
+func (s silent) Answer(subject string, _ func([]byte) []byte) (func(), error) {
+	return s.Conn.Answer(subject, func([]byte) []byte { return nil })
+}
+
 // The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
 func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	// T4 of MOD1.4 (the card): a reader of findings/* gets each writer present; a watch sees each member's write.
@@ -79,7 +87,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		stop, err := agent.Watch("findings/*", func(v sio.Value) {
 			mu.Lock()
 			defer mu.Unlock()
-			seen = append(seen, len(v.Messages))
+			seen = append(seen, v.Counts["info"]+v.Counts["warning"]+v.Counts["error"]+v.Counts["critical"])
 		})
 		if err != nil {
 			t.Fatalf("Watch: %v", err)
@@ -190,8 +198,10 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		defer stop()
 		work := portOf(t, b, "work")
-		for range 2 {
-			if err := work.Write("work/state", one(t, "state/se-status.yaml")); err != nil {
+		for i := range 2 {
+			s := one(t, "state/se-status.yaml").(*msg.State)
+			s.Values["W"] = i
+			if err := work.Write("work/state", s); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -243,6 +253,47 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		defer mu.Unlock()
 		if calls != 1 {
 			t.Errorf("the responder ran %d times, want 1", calls)
+		}
+	})
+	t.Run("a request goes to the caller's own responder", func(t *testing.T) {
+		wait := Options{Wait: 300 * time.Millisecond}
+		stopped, x := openBus(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
+		stopped.conn = silent{stopped.conn}
+		again := func() *Bus {
+			var b *Bus
+			var err error
+			if x.static != nil {
+				b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), wait)
+			} else {
+				b, err = Open(x.m, x.c, "ws-one", embedded(t), wait)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(b.Close)
+			return b
+		}
+		chat, shell := again(), again()
+		for who, b := range map[string]*Bus{"stopped": stopped, "chat": chat, "shell": shell} {
+			if _, err := portOf(t, b, "pages").Answer("pages/open", func(msg.Message) ([]msg.Message, error) {
+				return []msg.Message{&msg.Answer{Link: who}}, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := b.conn.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 8 {
+			for who, b := range map[string]*Bus{"chat": chat, "shell": shell} {
+				ms, err := portOf(t, b, "agent").Call("pages/open", &msg.Request{Kind: "pages/open", Args: map[string]any{}, Actor: "agent"})
+				if err != nil {
+					t.Fatalf("the call of the %s: %v", who, err)
+				}
+				if got := ms[0].(*msg.Answer).Link; got != who {
+					t.Fatalf("the call of the %s: the %s answered", who, got)
+				}
+			}
 		}
 	})
 	t.Run("a call with no responder is refused", func(t *testing.T) {
@@ -645,14 +696,18 @@ func (s *spyConn) Publish(subject string, data []byte) error {
 }
 
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the
-// name's own subject.
+// name's own subject. A responder of the caller's own process is asked with no message at all.
 func TestNoLookup(t *testing.T) {
 	c := embedded(t)
 	spy := &spyConn{Conn: NewStatic(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC))).Conn()}
-	b, err := NewBus(spy, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
-	if err != nil {
-		t.Fatal(err)
+	opens := func(conn Conn) *Bus {
+		b, err := NewBus(conn, clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)), "ws-one", c, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
+	b := opens(spy)
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 		return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
 	})
@@ -660,19 +715,24 @@ func TestNoLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if _, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
-		t.Fatal(err)
+	router := spy.Conn.(*memConn).r
+	router.mu.Lock()
+	other := &spyConn{Conn: router.conn("")}
+	router.mu.Unlock()
+	for _, caller := range []*Bus{b, opens(other)} {
+		if _, err := portOf(t, caller, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml")); err != nil {
+			t.Fatal(err)
+		}
 	}
+	if len(spy.sent) != 0 {
+		t.Errorf("the bus sent to %v; its own responder needs no message", spy.sent)
+	}
+	spy = other
 	spy.mu.Lock()
 	defer spy.mu.Unlock()
 	want, _ := Subject("ws-one", "guard/check")
-	for _, s := range spy.sent {
-		if s != want {
-			t.Errorf("the bus sent to %s; want only %s", s, want)
-		}
-	}
-	if len(spy.sent) == 0 {
-		t.Error("the call sent nothing")
+	if len(spy.sent) != 1 || spy.sent[0] != want {
+		t.Errorf("the bus sent to %v; want only %s, once", spy.sent, want)
 	}
 }
 
@@ -692,4 +752,70 @@ func TestRouteNamesNoType(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// waitConn records how long each request may wait.
+type waitConn struct {
+	Conn
+	waits map[string]time.Duration
+}
+
+func (c waitConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	c.waits[subject] = timeout
+	return c.Conn.Request(subject, data, timeout)
+}
+
+// The wait that contracts.cue declares for a request holds on each way it takes: the module host asks the hub, and the
+// hub asks a responder in the module host.
+func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
+	b, _ := openBus(t, func(t *testing.T) machine {
+		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.clock, kill: f.Kill}
+	}, Options{})
+	waits := map[string]time.Duration{}
+	hb, stop, err := forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	learn, _ := hb.Port("learn")
+	stopAnswer, err := learn.Answer("retro/run", func(msg.Message) ([]msg.Message, error) {
+		return []msg.Message{&msg.Answer{Text: "the report"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stopAnswer()
+	agent, _ := hb.Port("agent")
+	if _, err := agent.Call("retro/run", &msg.Request{Kind: "retro/run", Args: map[string]any{}, Actor: "person", Proof: "shell prompt"}); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	for subject, got := range waits {
+		call, ask := subject == module.OpSubject(module.OpCall, Workspace("/work/test")), strings.HasPrefix(subject, module.AskSubject(""))
+		if call || ask {
+			asked++
+			if got < 10*time.Minute {
+				t.Errorf("%s waits %s; want the 10 minutes of retro/run", subject, got)
+			}
+		} else if got > module.HostWait {
+			t.Errorf("%s waits %s; want at most %s: it is no call", subject, got, module.HostWait)
+		}
+	}
+	if asked != 2 {
+		t.Errorf("the request took %d of the 2 ways: %v", asked, waits)
+	}
+}
+
+// A request that declares its own wait in contracts.cue is waited for that long; any other for the bus's wait.
+func TestARequestDeclaresItsWait(t *testing.T) {
+	names, err := embedded(t).Checker.Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]time.Duration{"retro/run": 10 * time.Minute, "notes/add": 5 * time.Second} {
+		if got := callWait(names[name], wait); got != want {
+			t.Errorf("%s waits %s; want %s", name, got, want)
+		}
+	}
 }

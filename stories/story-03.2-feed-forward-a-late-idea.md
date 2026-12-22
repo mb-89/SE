@@ -7,7 +7,8 @@ title: "feed forward a late idea"
 # Story 3.2: feed forward a late idea
 
 **Want**
-As a user, I want to bring in an idea that belongs to an earlier chapter while I work on a later one, so that it reaches the work without a new iteration.
+
+As a user, I want to bring in an idea that belongs to an earlier chapter while I work on a later one. The goal is that it reaches the work without a new iteration.
 
 | You do | SE does |
 |---|---|

@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	wstate "se/internal/work/state"
 )
 
 // Instance is the element instance of the band in the wiring.
@@ -43,6 +44,7 @@ type Feed struct {
 	Version string         `json:"version,omitempty"` // the full SE version
 	Update  bool           `json:"update,omitempty"`  // a newer SE is out: the band shows *
 	Counts  map[string]int `json:"counts"`            // the known counts, by letter
+	Part    bool           `json:"part,omitempty"`    // the findings are not of the whole tree with every rule: the band shows + after them
 	Step    string         `json:"step,omitempty"`    // the state text of line 2
 	Beat    int64          `json:"beat,omitempty"`    // the daemon's time of the write, Unix ms (AB5.4)
 }
@@ -92,13 +94,38 @@ func Render(state, record sio.Value) (Feed, error) {
 			f.Counts[k] = n
 		}
 	}
+	_, f.Part = s.Values["part"]
 	if step, ok := s.Values["step"]; ok {
 		f.Step = fmt.Sprint(step)
+	} else if allGreen(s.Values["steps"]) {
+		f.Step = "every step is green"
 	}
 	if old := texts(s.Values["out_of_date"]); len(old) > 0 {
 		f.Step = strings.TrimPrefix(f.Step+"; out of date: "+strings.Join(old, ", "), "; ")
 	}
 	return f, nil
+}
+
+// allGreen says whether v, the state of each step, has steps and each is green. The value is read as JSON gives it, or
+// as its writer made it.
+func allGreen(v any) bool {
+	switch m := v.(type) {
+	case map[string]string:
+		for _, s := range m {
+			if s != "green" {
+				return false
+			}
+		}
+		return len(m) > 0
+	case map[string]any:
+		for _, s := range m {
+			if s != "green" {
+				return false
+			}
+		}
+		return len(m) > 0
+	}
+	return false
 }
 
 // Notes are what the band shows beside the values (AB5.7): a newer SE is out, and a retro is due. The daemon's part
@@ -131,6 +158,11 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	} else {
 		if state, err = p.Read(StateName); err != nil {
 			errs = append(errs, err)
+		}
+		for _, m := range state.Messages {
+			if s, ok := m.(*msg.State); ok {
+				errs = append(errs, wstate.Critical(p, s))
+			}
 		}
 		if record, err = p.Read(RecordName); err != nil {
 			errs = append(errs, err)

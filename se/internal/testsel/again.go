@@ -1,0 +1,131 @@
+package testsel
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	"se/internal/api"
+	"se/internal/checks"
+	sio "se/internal/io"
+)
+
+// openIDs gives the ids of the tests with an open finding tst-001: a test that failed, or that has no pass since a
+// change.
+func openIDs(open []checks.Finding) []string {
+	var out []string
+	for _, f := range open {
+		if f.Rule == TestRule {
+			out = append(out, idOf(f))
+		}
+	}
+	return out
+}
+
+// idOf gives the id of the test, or of the build, that the finding tst-001 is about: the reverse of findings.
+func idOf(f api.Finding) string {
+	return f.Path + "::" + strings.TrimSuffix(strings.TrimSuffix(f.Cause, noPass), failed)
+}
+
+// again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
+// remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
+// run has no suite-only test.
+func (r *ran) again(x sio.IO, s selection, lang string) error {
+	var names []string
+	for _, id := range s.open {
+		file, _, _ := strings.Cut(id, "::")
+		if _, err := x.Files.Read(file); err != nil || language(file) != lang || r.has(id) || settled(r.left[id]) {
+			continue
+		}
+		if lang != "go" { // pytest stops at a name that is gone, and Jest takes files
+			id = file
+		}
+		names = append(names, id)
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	s.ask, s.all, s.fresh, s.reuse = Ask{Names: names}, true, false, false
+	o, err := adapters()[lang](x, s)
+	if err != nil {
+		return err
+	}
+	o.tests = slices.DeleteFunc(o.tests, func(t Result) bool { return r.has(t.ID) })
+	o.left, o.suiteOnly = pick(o.left, names), nil
+	o.total = max(o.total-r.total, 0) // both know the same tests
+	r.add(o)
+	for _, t := range o.tests {
+		delete(r.left, t.ID)
+	}
+	r.asked = append(r.asked, names...)
+	return nil
+}
+
+// pick gives the entries of m with the keys.
+func pick(m map[string]string, keys []string) map[string]string {
+	out := map[string]string{}
+	for _, k := range keys {
+		if v, ok := m[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func (r ran) has(id string) bool {
+	return slices.ContainsFunc(r.tests, func(t Result) bool { return t.ID == id })
+}
+
+// settled says whether a test that did not run for the reason has no open failure: it holds a pass, or the release
+// suite judges it.
+func settled(reason string) bool {
+	return reason == ReasonPassed || reason == ReasonContract || reason == ReasonSuiteOnly
+}
+
+// keepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
+// nothing of is reported again.
+func keepFindings(x sio.IO, o Outcome) error {
+	open, err := checks.Open(x)
+	if err != nil {
+		return err
+	}
+	result, met := map[string]string{}, map[string]bool{} // of each test that ran, and each file that the run read
+	for _, t := range o.Tests {
+		file, _, _ := strings.Cut(t.ID, "::")
+		result[t.ID], met[file] = t.Result, true
+	}
+	for id := range o.Left {
+		file, _, _ := strings.Cut(id, "::")
+		met[file] = true
+	}
+	for _, id := range o.asked {
+		file, _, _ := strings.Cut(id, "::")
+		met[file] = true
+	}
+	stays := func(f api.Finding) bool {
+		id := idOf(f)
+		if strings.HasSuffix(id, "::"+buildName) && slices.Contains(o.built, path.Dir(f.Path)) {
+			return false
+		}
+		if r := result[id]; r != "" {
+			return r == "skip"
+		}
+		if why := o.Left[id]; why != "" {
+			return !settled(why)
+		}
+		_, err := x.Files.Read(f.Path)
+		return err == nil && !met[f.Path] // else the test is gone
+	}
+	var closed, kept []api.Finding
+	for _, f := range open.Findings {
+		if f.Rule != TestRule {
+			continue
+		}
+		if stays(f) {
+			kept = append(kept, f)
+		} else {
+			closed = append(closed, api.Closed(TestRule, f.Path))
+		}
+	}
+	return checks.Apply(x, slices.Concat(closed, findings(o.Tests), kept))
+}

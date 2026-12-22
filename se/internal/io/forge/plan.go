@@ -43,8 +43,9 @@ type Real struct {
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
-	mu    sync.Mutex
-	pages map[string]page // url -> the last 200 of that url
+	listing sync.Mutex // one list at a time: the second one finds the pages of the first
+	mu      sync.Mutex
+	pages   map[string]page // url -> the last 200 of that url
 }
 
 // page is a list page with its ETag.
@@ -54,10 +55,8 @@ type page struct {
 	next string
 }
 
-// New gives the door with the token of env: GH_TOKEN, else GITHUB_TOKEN. No token is a refusal.
-func New(env map[string]string, now func() time.Time) (*Real, error) {
-	return NewFrom(env, nil, now)
-}
+// requestWait ends a request that gets no answer: a hanging one would keep its caller, and its data, waiting for good.
+const requestWait = 30 * time.Second
 
 // NewFrom gives the door with the first token it finds: GH_TOKEN, else GITHUB_TOKEN, else the login of gh (gh auth
 // token) through the programs door p, when p is not nil (MS1.6). No token is the refusal NoToken. The token stays in
@@ -72,7 +71,7 @@ func NewFrom(env map[string]string, p sio.Programs, now func() time.Time) (*Real
 	if t == "" {
 		return nil, NoToken(p != nil)
 	}
-	return &Real{Base: API, Token: t, Client: http.DefaultClient, Now: now}, nil
+	return &Real{Base: API, Token: t, Client: &http.Client{Timeout: requestWait}, Now: now}, nil
 }
 
 // NoTokenID is the ID of the refusal, and of the finding, that SE found no GitHub token (MS1.6).
@@ -110,12 +109,13 @@ type ghIssue struct {
 	RepositoryURL string          `json:"repository_url"`
 	Dependencies  struct {
 		TotalBlockedBy int `json:"total_blocked_by"`
+		BlockedBy      int `json:"blocked_by"`
 	} `json:"issue_dependencies_summary"`
 }
 
 func (g ghIssue) issue(repo string) issues.Issue {
 	i := issues.Issue{Repo: repo, Number: g.Number, ID: g.ID, Title: g.Title, State: g.State, Comments: g.Comments,
-		BlockedBy: g.Dependencies.TotalBlockedBy}
+		BlockedBy: g.Dependencies.TotalBlockedBy, OpenBlockers: g.Dependencies.BlockedBy}
 	if g.Body != nil {
 		i.Body = *g.Body
 	}
@@ -217,6 +217,8 @@ var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 // list reads all pages from u on (one page when the answer links no next page), each with the ETag of its
 // last 200.
 func (d *Real) list(u string) ([][]byte, error) {
+	d.listing.Lock()
+	defer d.listing.Unlock()
 	var out [][]byte
 	for u != "" {
 		d.mu.Lock()
@@ -316,15 +318,6 @@ func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, e
 
 func (d *Real) AddLabels(repo string, number int, labels []string) error {
 	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels", number)), map[string]any{"labels": labels}, "")
-	return err
-}
-
-// RemoveLabel sends DELETE .../labels/{name} (MSG1.6 D5). A 404 is ErrNotFound: no issue, or no such label on it.
-func (d *Real) RemoveLabel(repo string, number int, label string) error {
-	_, _, status, err := d.do(http.MethodDelete, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels/%s", number, url.PathEscape(label))), nil, "")
-	if status == http.StatusNotFound {
-		return fmt.Errorf("%s#%d label %s: %w", repo, number, label, issues.ErrNotFound)
-	}
 	return err
 }
 

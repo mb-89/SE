@@ -10,7 +10,7 @@ Preliminary. Each package names the earlier code it reuses, so nothing good gets
 - **seold**: mb-89/SE main components/
 - **pilot**: mb-89/SE fix/pilot-breakages
 
-The separate component repo that old `main` calls kern (git, GitHub and MCP doors) is not reachable from here; its parts are judged only through what calls them.
+The separate component repo that old `main` calls kern (git, GitHub and MCP doors) is not reachable from here. Its parts are judged only through what calls them.
 
 ## Lessons the earlier versions paid for
 
@@ -23,7 +23,7 @@ The separate component repo that old `main` calls kern (git, GitHub and MCP door
 
 The 5.x pick stands until the person decides; each design input repeats its point.
 
-- **SP1** Embedded NATS hub, one per machine: quack5 runs one bus per project tree; our pick is one hub per machine with an account per project. (quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol")
+- **SP1** Embedded NATS hub, one per machine: quack5 runs one bus per project tree. Our pick is one hub per machine with an account per project. (quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol")
 - **SP2** CUE for the process model and the templates: quack5 writes schemas in YAML; our pick is CUE. The spike compares CUE with quack5's schema reader on the same three templates. (quack5 spec/design_output/schema.md, spec/schemas/*.schema.yaml, src/projection)
 - **SP4** GitHub issues as the plan: Our pick keeps the plan in issues. The spike reads both and measures traffic and staleness against tickets on main. (quack5 spec/design_input/the-cloud-runs-itself.md, src/ticket, src/pull)
 - **HUB1** The hub in the se daemon: Lift from per-tree to per-machine with an account per workspace, if SP1 confirms. (quack5 src/index (bus, leases, beat), src/watcher)
@@ -54,7 +54,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 - **quack5 src/modules/git (door_refs.go AddWorktree, RemoveWorktree; fake_remote.go).** The worktree door and its fake. Adds the readiness check (dependencies, hooks, identity, nothing inherited).
 
 ### SP1 Embedded NATS hub, one per machine
-- **quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol".** The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe. **Open point:** quack5 runs one bus per project tree; our pick is one hub per machine with an account per project.
+- **quack5 src/index (bus.go), spec/design_output/model.md "the inner protocol".** The spike becomes a reuse check. quack5 already runs embedded NATS on loopback TCP, finds it through a standing file with port and token, stamps typed messages and chunks large values. Measure that code, do not write a new probe. **Open point:** quack5 runs one bus per project tree. Our pick is one hub per machine with an account per project.
 
 ### SP2 CUE for the process model and the templates
 - **quack5 spec/design_output/schema.md, spec/schemas/*.schema.yaml, src/projection.** Schemas over Markdown notes with front matter and chapters, a grammar layer for paragraphs, one checker for every front. **Open point:** quack5 writes schemas in YAML; our pick is CUE. The spike compares CUE with quack5's schema reader on the same three templates.
@@ -77,7 +77,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 
 ### MSG1 The message types and their contract kit
 - **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
-- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
+- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type. The start refuses an unbound input, a type mismatch or two writers on one name. A reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
 
 ### HUB1 The hub in the se daemon
 - **quack5 src/index (bus, leases, beat), src/watcher.** The embedded server, the standing file, leases with a beat, the file watch. **Open point:** Lift from per-tree to per-machine with an account per workspace, if SP1 confirms.
@@ -155,7 +155,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 - **quack5 src/modules/hooks (guard, posts, answers).** Verdicts at the doors and the restated state after a refusal.
 
 ### PG1 The base page
-- **mb-89/obs, mb-89/obs-html, mb-89/obs-html-style-generic (outside tools, their own repositories).** The Markdown dialect with its queries as the source format; one self-contained HTML file per page; style components; serve, the local answer channel with a token; review comments, bless, Pugh figures, live data, the property editor; the obs-authoring skill. Used as outside tools, kept running behind the Pages door. A Go version of obs, in its own repository, replaces them if it ever exists.
+- **mb-89/obs, mb-89/obs-html, mb-89/obs-html-style-generic (outside tools, their own repositories).** The Markdown dialect with its queries as the source format; one self-contained HTML file per page; style components. Serve, the local answer channel with a token; review comments, bless, Pugh figures, live data, the property editor; the obs-authoring skill. Used as outside tools, kept running behind the Pages door. A Go version of obs, in its own repository, replaces them if it ever exists.
 - **quack5 src/tui (window, panes, work), spec/design_output/editor.md, tree-view.md.** The panes a person reads; the work detail view.
 
 ### PG2 Forms from templates
@@ -178,7 +178,7 @@ The 5.x pick stands until the person decides; each design input repeats its poin
 
 ### WQ4 Workers push their own package to dev
 - **seold delivery (merge main, field report check, acceptance, push).** The worker's own push, which matches our pick.
-- **quack5 .claude/skills/work, src/branches.** branch take and branch done, and their holds with a beat. quack5 hands over through a pull request that merges on a green CI check; our pick pushes to dev after the local checks, because one environment has CI off.
+- **quack5 .claude/skills/work, src/branches.** branch take and branch done, and their holds with a beat. quack5 hands over through a pull request that merges on a green CI check. Our pick pushes to dev after the local checks, because one environment has CI off.
 
 ### WQ5 Bless and the person's queue
 - **quack5 src/pull (hand-out, hand-back, answers).** The person's tickets and the questions that hold a parent open.

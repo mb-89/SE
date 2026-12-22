@@ -1,0 +1,461 @@
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/msg"
+	"se/internal/msg/kit"
+	"se/internal/testkit/fakehub"
+)
+
+// types is a manifest of the module checks with one parameter of each type and one guard.
+func types() msg.Message {
+	return &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+		"parameters": []any{
+			map[string]any{"key": "finding.level", "type": "text", "default": "error", "values": []any{"off", "warn", "error"}},
+			map[string]any{"key": "rule.links.level", "type": "text", "default": "error"},
+			map[string]any{"key": "tests.quiet", "type": "int", "default": 5},
+			map[string]any{"key": "tests.on", "type": "bool", "default": false},
+			map[string]any{"key": "plan.deadline", "type": "text", "default": ""},
+		},
+		"sentinel": []any{map[string]any{"name": "git.force-push", "level": "block"}}}}
+}
+
+// serving gives the owner of a project on the manifest types, serving, and its clock.
+func serving(t *testing.T, given map[string]string) (*harness, *clock.Fake) {
+	t.Helper()
+	x := owner(t, given)
+	x.h.GivenMessages("registry/manifests", types())
+	return x, x.serve(t)
+}
+
+func (x *harness) serve(t *testing.T) *clock.Fake {
+	t.Helper()
+	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
+	stop, err := x.s.Serve(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	return c
+}
+
+// ask sends a request of the person in the chat; "" is the shell.
+func (x *harness) ask(chat, name string, args map[string]any) ([]*msg.Settings, error) {
+	ms, err := x.h.Ask(name, &msg.Request{Kind: name, Args: args, Actor: "person", Proof: "typed command", Session: chat})
+	var out []*msg.Settings
+	for _, m := range ms {
+		out = append(out, m.(*msg.Settings))
+	}
+	return out, err
+}
+
+// file gives the text of the file p, "" for none.
+func (x *harness) file(p string) string { b, _ := x.tree.Read(p); return string(b) }
+
+// refused gives the refusal of err, or fails the test.
+func refused(t *testing.T, err error, want string) *msg.Refusal {
+	t.Helper()
+	var r *msg.Refusal
+	if !errors.As(err, &r) || !strings.Contains(r.Cause+"\n"+r.Remedy, want) {
+		t.Fatalf("got %v; want a refusal with %q", err, want)
+	}
+	return r
+}
+
+func session(key string, value any) map[string]any {
+	return map[string]any{"key": key, "value": value, "scope": "session"}
+}
+
+func toProject(key string, value any) map[string]any {
+	return map[string]any{"key": key, "value": value, "scope": "project", "why": "because"}
+}
+
+// The contract examples and errors of cfg/get and cfg/set, each as contracts.cue writes it.
+func TestContractCfgExamples(t *testing.T) {
+	type call struct {
+		Name string      `json:"name"`
+		Ask  msg.Request `json:"ask"`
+	}
+	type example struct {
+		Given   map[string]struct{ Fixture string }
+		Before  []call
+		Calls   json.RawMessage
+		Ask     msg.Request
+		Refuses bool
+	}
+	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
+		"project scope from an agent":   "a project setting is set in the shell or on the cockpit's settings view",
+		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
+		"a chat setting from the shell": "the shell has no chat; give --project",
+	}
+	var doc struct{ Requests map[string]json.RawMessage }
+	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
+		t.Fatal(err)
+	}
+	ran := 0
+	for _, name := range []string{GetName, SetName} {
+		var of struct{ Examples, Errors map[string]example }
+		if err := json.Unmarshal(doc.Requests[name], &of); err != nil {
+			t.Fatal(err)
+		}
+		all := of.Examples
+		for k, ex := range of.Errors {
+			all[k] = ex
+		}
+		for k, ex := range all {
+			ran++
+			t.Run(name+"/"+k, func(t *testing.T) {
+				x := owner(t, map[string]string{ProjectFile: ""})
+				for value, g := range ex.Given {
+					x.h.Given(value, g.Fixture)
+				}
+				x.serve(t)
+				for _, b := range ex.Before {
+					if _, err := x.ask(b.Ask.Session, b.Name, b.Ask.Args); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if len(ex.Calls) > 0 {
+					x.h.ScriptJSON(ex.Calls)
+				}
+				ex.Ask.Kind = name
+				ms, err := x.h.Ask(name, &ex.Ask)
+				if ex.Refuses {
+					if causes[k] == "" {
+						t.Fatalf("%v; the test has no cause for this error case", err)
+					}
+					if r := refused(t, err, causes[k]); r.Expectation == "" || r.Remedy == "" || x.file(ProjectFile) != "" {
+						t.Errorf("refused with %+v, se.yaml %q; want a remedy and no write", r, x.file(ProjectFile))
+					}
+					return
+				}
+				if err != nil || len(ms) == 0 {
+					t.Fatalf("%v %v; want an answer", ms, err)
+				}
+				x.h.Done()
+				for _, m := range ms {
+					if s := m.(*msg.Settings); name == SetName && (s.Value != ex.Ask.Args["value"] || s.Source != ex.Ask.Args["scope"]) {
+						t.Errorf("%s is %v (%s) after the set", s.Key, s.Value, s.Source)
+					}
+				}
+			})
+		}
+	}
+	if ran < 11 {
+		t.Errorf("%d examples ran; the contracts hold 11", ran)
+	}
+}
+
+// A newer major version of the ask is refused (Q5).
+func TestContractCfgRefusesNewer(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	_, err := x.h.AskRaw(GetName, kit.Newer(t, "request/se-next.yaml"))
+	kit.Refused(t, err)
+}
+
+// F11.f: cfg get * shows a chat value and a project value, each with its source and who set it.
+func TestGetStarShowsScopeAndSetter(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	if _, err := x.ask("s-1", SetName, session("finding.level", "warn")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.ask("", SetName, toProject("tests.quiet", "9")); err != nil {
+		t.Fatal(err)
+	}
+	ss, err := x.ask("s-1", GetName, map[string]any{"query": "*"})
+	if err != nil || len(ss) != 6 {
+		t.Fatalf("%d settings, %v; want all 6", len(ss), err)
+	}
+	if s := find(t, ss, "finding.level"); s.Source != FromSession || s.By != "person" {
+		t.Errorf("the chat value: %+v", s)
+	}
+	if s := find(t, ss, "tests.quiet"); fmt.Sprint(s.Value) != "9" || s.Source != FromProject || s.By != "person" || s.Why != "because" {
+		t.Errorf("the project value: %+v", s)
+	}
+}
+
+// F11.a: a pattern without --batch, a value one match does not take, and a word that names no key change nothing.
+func TestRefusedSetChangesNothing(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	for _, c := range []struct{ key, value, want string }{
+		{"tests.*", "9", "a batch write needs --batch"},
+		{"tests.quiet", "soon", "a whole number"},
+		{"finding.level", "loud", "one of off, warn, error"},
+		{"level", "warn", "finding.level, rule.links.level"},
+		{"finding.levle", "warn", "finding.level"},
+	} {
+		_, err := x.ask("s-1", SetName, session(c.key, c.value))
+		refused(t, err, c.want)
+	}
+	if _, err := x.ask("s-1", SetName, map[string]any{"key": "tests.*", "value": "9", "scope": "session", "batch": true}); err == nil {
+		t.Error("9 for a bool in a batch is taken")
+	}
+	if got := x.file(ChatFile("s-1")); got != "" {
+		t.Errorf("a refused set wrote %q", got)
+	}
+	_, err := x.ask("s-1", GetName, map[string]any{"query": "finding.levle"})
+	refused(t, err, "finding.level")
+}
+
+// A setting that an older part of SE reads is no unknown key: the refusal names the command that has it. A key that is
+// like no other gets no guess.
+func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	x.h.GivenMessages("registry/manifests", types())
+	x.s.Elsewhere = func(key string) bool { return key == "learn.retro_every" }
+	x.serve(t)
+	for key, want := range map[string]string{"learn.retro_every": "run se config show learn.retro_every, or se config set learn.retro_every",
+		"something.else.entirely": "se cfg get '*' lists the keys"} {
+		_, err := x.ask("", GetName, map[string]any{"query": key})
+		refused(t, err, want)
+		_, err = x.ask("s-1", SetName, session(key, "5"))
+		refused(t, err, want)
+	}
+}
+
+// The query forms of cfg get: a key, a key pattern, the short form of a filter and a Bases filter.
+func TestQueryForms(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})
+	for query, want := range map[string]string{"tests.quiet": "tests.quiet", "finding.*": "finding.level", "*.level": "finding.level rule.links.level",
+		"source: session": "finding.level", `value == "warn"`: "finding.level"} {
+		ss, err := x.ask("s-1", GetName, map[string]any{"query": query})
+		var keys []string
+		for _, s := range ss {
+			keys = append(keys, s.Key)
+		}
+		if got := strings.Join(keys, " "); err != nil || got != want {
+			t.Errorf("%s: %q %v; want %q", query, got, err, want)
+		}
+	}
+	_, err := x.ask("s-1", GetName, map[string]any{"query": "value == ("})
+	refused(t, err, "cannot be read")
+}
+
+// The text of the command takes the type of the parameter.
+func TestValueIsTypedByTheParameter(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	for key, v := range map[string]struct {
+		text string
+		want any
+	}{"tests.quiet": {"3", 3}, "tests.on": {"true", true}, "plan.deadline": {"2027-03-01", "2027-03-01"}, "finding.level": {"off", "off"}} {
+		ss, err := x.ask("", SetName, toProject(key, v.text))
+		if err != nil || fmt.Sprint(ss[0].Value) != fmt.Sprint(v.want) {
+			t.Errorf("%s: %v %v; want %v", key, ss, err, v.want)
+		}
+	}
+}
+
+// A project set keeps the comments and the order of se.yaml, and a module's key goes under its module (MOD1.13).
+func TestProjectSetKeepsTheFile(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "# the project\nproject.name: demo # short\nsteps: {}\n"})
+	if _, err := x.ask("", SetName, toProject("tests.quiet", "3")); err != nil {
+		t.Fatal(err)
+	}
+	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      checks:\n" +
+		"        tests.quiet: {value: 3, why: because, by: person}\n"
+	if got := x.file(ProjectFile); got != want {
+		t.Errorf("se.yaml:\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Two chats are apart: the value of one is not in the other, nor in the project's.
+func TestChatsAreApart(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	if _, err := x.ask("s-1", SetName, session("finding.level", "warn")); err != nil {
+		t.Fatal(err)
+	}
+	for chat, want := range map[string]string{"s-1": "warn", "s-2": "error", "": "error"} {
+		in, err := InForce(x.h.Read(Name), chat)
+		if err != nil || in["finding.level"].Value != want {
+			t.Errorf("chat %q: %+v %v; want %s", chat, in["finding.level"], err, want)
+		}
+		ss, err := x.ask(chat, GetName, map[string]any{"query": "finding.level"})
+		if err != nil || ss[0].Value != want {
+			t.Errorf("cfg get in the chat %q: %v %v; want %s", chat, ss, err, want)
+		}
+	}
+}
+
+// C39: the agent changes no setting, and the refusal gives the command for the person. A guard needs its reason.
+func TestOnlyThePersonSets(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})
+	refused(t, err, "/se:cfg set finding.level off")
+	_, err = x.ask("s-1", SetName, session("guard.git.force-push", "off"))
+	if err == nil {
+		t.Error("a guard goes off with no reason")
+	}
+	if got := x.file(ChatFile("s-1")); got != "" {
+		t.Errorf("a refused set wrote %q", got)
+	}
+}
+
+// A project setting needs its reason, and a set never edits a file that does not read: it would drop what the person
+// wrote there. Both leave se.yaml as it was.
+func TestProjectSetThatWouldLoseSomething(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "# mine\n"})
+	_, err := x.ask("", SetName, map[string]any{"key": "tests.quiet", "value": "3", "scope": "project"})
+	refused(t, err, "a project setting needs its reason")
+	if got := x.file(ProjectFile); got != "# mine\n" {
+		t.Errorf("with no reason: se.yaml is %q", got)
+	}
+	broken := "# mine\nproject.name: [demo\n"
+	x.put(t, ProjectFile, broken)
+	_, err = x.ask("", SetName, toProject("tests.quiet", "3"))
+	refused(t, err, "se.yaml does not read as settings")
+	if got := x.file(ProjectFile); got != broken {
+		t.Errorf("a broken se.yaml is now %q", got)
+	}
+}
+
+// The log tells an override of a guard, with its reason, from an ordinary set: the retro lists the overrides by it. A set
+// of the shell that touches no guard is in se.yaml and needs no line.
+func TestSetIsLoggedByItsKind(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: ""})
+	guard := map[string]any{"key": "guard.git.force-push", "value": "off", "scope": "session", "why": "a spike"}
+	for _, c := range []struct {
+		chat string
+		args map[string]any
+		want string // session, kind and text of the line; "" for none
+	}{
+		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session)"},
+		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session): a spike"},
+		{"", toProject("tests.quiet", "3"), ""},
+		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project): because"},
+	} {
+		before := len(x.h.Made())
+		if _, err := x.ask(c.chat, SetName, c.args); err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, m := range x.h.Made()[before:] {
+			var l msg.Log
+			if err := json.Unmarshal(m.Ask, &l); err != nil || m.Name != "log/append" {
+				t.Fatalf("%s: %v", m.Name, err)
+			}
+			got += l.Session + " " + l.Kind + " " + l.Text
+		}
+		if got != c.want {
+			t.Errorf("%v: the log has %q; want %q", c.args["key"], got, c.want)
+		}
+	}
+}
+
+// C13: SE keeps no settings in a folder that is no SE project.
+func TestForeignProjectTakesNoSetting(t *testing.T) {
+	x, _ := serving(t, nil)
+	_, err := x.ask("s-1", SetName, session("finding.level", "warn"))
+	refused(t, err, "no SE project")
+	if x.file(ProjectFile)+x.file(ChatFile("s-1")) != "" {
+		t.Error("a file is written in a foreign project")
+	}
+}
+
+// eventually waits for ok while the fake clock moves: the owner's loop runs beside the test.
+func eventually(t *testing.T, c *clock.Fake, what string, ok func() bool) {
+	t.Helper()
+	for range 500 {
+		if ok() {
+			return
+		}
+		c.Sleep(Pace)
+		time.Sleep(time.Millisecond)
+	}
+	t.Error(what)
+}
+
+// With no component, SE's own manifests hold the parameters. The owner loads them once, not once per read.
+func TestOwnerLoadsItsManifestsOnce(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	a, err := x.s.builtin()
+	b, _ := x.s.builtin()
+	if err != nil || len(a) == 0 || &a[0] != &b[0] {
+		t.Errorf("%d and %d manifests, %v; want the same list", len(a), len(b), err)
+	}
+}
+
+// The owner follows a hand edit, and a component that adds a parameter, with no call.
+func TestOwnerFollowsItsSources(t *testing.T) {
+	x, c := serving(t, map[string]string{ProjectFile: ""})
+	x.put(t, ProjectFile, "components: {se: {config: {checks: {tests.quiet: 7}}}}\n")
+	eventually(t, c, "se.yaml says 7, and settings/effective never does", func() bool {
+		in, _ := InForce(x.h.Read(Name), "")
+		return in["tests.quiet"] != nil && fmt.Sprint(in["tests.quiet"].Value) == "7"
+	})
+	x.h.Given(installName, "item/an-update-is-out.yaml")
+	eventually(t, c, "a component is installed, and its setting never comes", func() bool {
+		in, _ := InForce(x.h.Read(Name), "")
+		return len(in) > 6
+	})
+}
+
+// A value that SE cannot apply is a finding that names the file; the fix closes it.
+func TestValueNotInForceIsAFinding(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "tests.quiet: 7\nnope: 1\n"})
+	fs := x.h.Read(FindingsName).Messages
+	if len(fs) != 2 {
+		t.Fatalf("%d findings; want the moved key and the unknown key", len(fs))
+	}
+	for _, m := range fs {
+		if err := kit.Check(t, m); err != nil {
+			t.Error(err)
+		}
+	}
+	x.put(t, ProjectFile, "")
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	if v := x.h.Read(FindingsName); !v.Provided || len(v.Messages) != 0 {
+		t.Errorf("after the fix: %+v; want a known empty list", v)
+	}
+}
+
+// A chat's value that is not in force names the chat's file, not only "the session".
+func TestAChatValueNotInForceNamesItsFile(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
+	fs := x.h.Read(FindingsName).Messages
+	if len(fs) != 1 || !strings.Contains(fs[0].(*msg.Finding).Cause, ChatFile("s-1")) {
+		t.Errorf("%+v; want one finding that names %s", fs, ChatFile("s-1"))
+	}
+}
+
+// A set with no reason does not keep the reason of the value before it.
+func TestASetReplacesTheReason(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: {value: \"off\", why: old, by: person}\n"})
+	ss, err := x.ask("s-1", SetName, session("finding.level", "warn"))
+	if err != nil || ss[0].Value != "warn" || ss[0].Why != "" || ss[0].Was != "off" {
+		t.Errorf("%+v %v; want warn with no reason", ss, err)
+	}
+}
+
+// down is a port that takes no write until it is up.
+type down struct {
+	sio.HubPort
+	up atomic.Bool
+}
+
+func (d *down) Write(name string, ms ...msg.Message) error {
+	if !d.up.Load() {
+		return errors.New("the hub does not answer")
+	}
+	return d.HubPort.Write(name, ms...)
+}
+
+// An owner whose first write fails goes on: it writes at a later look.
+func TestOwnerTriesAFailedWriteAgain(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	d := &down{HubPort: x.h.Port()}
+	x.s.Port = d
+	c := x.serve(t)
+	d.up.Store(true)
+	eventually(t, c, "the hub answers again, and settings/effective never comes", func() bool { return x.h.Read(Name).Provided })
+}

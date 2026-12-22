@@ -14,6 +14,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // CK3.3 R-1 (card, SE_REAL=1): a real daemon of its own folder; a project with se.yaml (tests.quiet 1, tests.background
@@ -33,19 +34,12 @@ func TestRealBackgroundLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se, hook := filepath.Join(bin, "se"), filepath.Join(bin, "se-hook")
-	for _, p := range []string{"se", "se-hook"} {
-		if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, p), "se/cmd/"+p).CombinedOutput(); err != nil {
-			t.Fatalf("go build %s: %v\n%s", p, err, out)
-		}
-	}
+	se, hook := real.Build(t, bin, "se", "se/cmd/se"), real.Build(t, bin, "se-hook", "se/cmd/se-hook")
 	env := append(os.Environ(), hub.DirEnv+"="+run)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	write := func(p, s string) {
@@ -80,7 +74,7 @@ func TestRealBackgroundLive(t *testing.T) {
 	sh(se, "status")
 	c := exec.Command(hook, "--harness", "claude")
 	c.Dir, c.Env = proj, append(env, "CLAUDE_CODE_ENTRYPOINT=remote")
-	c.Stdin = strings.NewReader(`{"session_id":"r-1","cwd":"` + proj + `","hook_event_name":"SessionStart","source":"startup"}`)
+	c.Stdin = strings.NewReader(`{"session_id":"r-1","cwd":` + real.JSON(proj) + `,"hook_event_name":"SessionStart","source":"startup"}`)
 	_ = c.Run()
 
 	counts := regexp.MustCompile(`I (\d+) W (\d+) E (\d+) C (\d+)`)

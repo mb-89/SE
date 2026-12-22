@@ -73,8 +73,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("a refusal is exit 2 with the reason on stderr", func(t *testing.T) {
-		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push dev"})
-		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push dev\n" {
+		code, out, errOut := make(t).h.Answer(sio.Answer{Refuse: true, Reason: "refused: --no-verify skips the checks of a push", Remedy: "se push"})
+		if code != 2 || out != "" || errOut != "refused: --no-verify skips the checks of a push; remedy: se push\n" {
 			t.Fatalf("%d %q %q", code, out, errOut)
 		}
 	})
@@ -118,6 +118,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		for _, env := range []map[string]string{nil, {"SE_CHAT": ""}, {"SE_CALLER": "agent"}} {
 			if c := h.Caller(env); c != (sio.Caller{By: "person"}) {
 				t.Fatalf("%v: %+v", env, c)
+			}
+		}
+	})
+	t.Run("starter: the session that started a program, as Claude Code names it to the MCP server", func(t *testing.T) {
+		h := make(t).h
+		for want, env := range map[string]map[string]string{"": nil, "s-1": {"CLAUDE_CODE_SESSION_ID": "s-1"},
+			"c-1": {"SE_CHAT": "c-1", "CLAUDE_CODE_SESSION_ID": "s-1"}} {
+			if got := h.Starter(env); got != want {
+				t.Errorf("%v: %q, want %q", env, got, want)
 			}
 		}
 	})
@@ -180,14 +189,19 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if v := r.h.Version("c3", ""); v != "" {
 			t.Fatalf("no transcript: %q", v)
 		}
+		pad := `{"type":"user","text":"` + strings.Repeat("x", 20_000) + `"`
+		r.transcript("c4", []string{pad + `,"version":"2.1.35"}`, pad + `,"version":"2.1.36"}`, pad + `}`, pad + `}`, pad + `}`})
+		if v := r.h.Version("c4", ""); v != "2.1.36" { // the entry lies across the start of the part read first
+			t.Fatalf("a long transcript: %q", v)
+		}
 	})
 	t.Run("folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)", func(t *testing.T) {
-		h := make(t).h
-		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != "/home/p/.claude" {
+		h, claude := make(t).h, filepath.FromSlash("/home/p/.claude")
+		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != claude {
 			t.Fatalf("got %q", got)
 		}
 		got := h.Folders(map[string]string{"HOME": "/home/p", "CLAUDE_CONFIG_DIR": "/cfg"})
-		if len(got) != 2 || got[0] != "/cfg" || got[1] != "/home/p/.claude" {
+		if len(got) != 2 || got[0] != "/cfg" || got[1] != claude {
 			t.Fatalf("with the config folder: %q", got)
 		}
 		if got := h.Folders(nil); len(got) != 0 {
@@ -250,6 +264,16 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("%v %v", got, err)
 		}
 	})
+	t.Run("transcripts: the chats of a session's subagents, by session and agent", func(t *testing.T) {
+		r := make(t)
+		for _, chat := range []string{"c1", "c1/agent-a", "c1/workflows/w1/agent-b"} {
+			r.transcript(chat, []string{`{"type":"user","timestamp":"2026-12-08T10:00:00Z"}`})
+		}
+		got, err := r.h.Transcripts(time.Time{}, "")
+		if err != nil || len(got) != 3 || len(got["c1/agent-a"]) != 1 || len(got["c1/workflows/w1/agent-b"]) != 1 {
+			t.Fatalf("%v %v", got, err)
+		}
+	})
 	t.Run("a session end names why it ended (E2 behaviour 13)", func(t *testing.T) {
 		e, err := make(t).h.Event([]byte(`{"session_id":"c1","cwd":"/p","hook_event_name":"SessionEnd","reason":"clear"}`))
 		if err != nil || e.Kind != "session-end" || e.Args != "clear" || e.Chat != "c1" || e.Cwd != "/p" {
@@ -295,7 +319,10 @@ func TestReal(t *testing.T) {
 }
 
 func writeTranscript(t *testing.T, dir, chat string, l []string) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if session, agent, ok := strings.Cut(chat, "/"); ok {
+		chat = session + "/subagents/" + agent
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, chat)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, chat+".jsonl"), []byte(strings.Join(l, "\n")+"\n"), 0o644); err != nil {

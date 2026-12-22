@@ -12,17 +12,17 @@ review: person
 ## Bottom line
 
 Almost every element reads and writes items: Markdown files with YAML front matter. The Items element keeps them in
-memory (the warm index, DEC-4a), built at start and kept fresh by a file watcher, answers reads from memory, writes
-through the owner check, and publishes an `item` message on every change, also for edits made outside SE.
+memory (the warm index, DEC-4a), built at start and kept fresh by a file watcher. The element answers reads from memory
+and writes through the owner check. It publishes an `item` message on every change, also for edits made outside SE.
 
 ## Decisions to bless
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
 | D1 | The index lives in the hub daemon process; elements in other processes read through `request` messages | One index per workspace; hooks are short processes that cannot hold an index | Each process builds its own index |
-| D2 | What is indexed: every `.md` file with front matter in the repository (front matter parsed, body kept as text with its links), plus each file's content hash | Q21 (in memory first), IF3.a (wiki links); hashes serve the step states (WQ1) | Index front matter only: the trace needs body links (inline ids, pilot finding) |
+| D2 | What is indexed: every `.md` file with front matter in the repository (front matter parsed, body kept as text with its links). Each file's content hash is indexed too | Q21 (in memory first), IF3.a (wiki links); hashes serve the step states (WQ1) | Index front matter only: the trace needs body links (inline ids, pilot finding) |
 | D3 | A write names its owner element; the files port refuses a path the owner does not own (today's owned paths, C02) | Kept from iteration 1 | Free writes |
-| D4 | Watcher: `fsnotify` on Linux and Windows; on a burst of events the index rereads only the changed files; a full rescan on start and on a watcher error | DEC-4a; an outside edit must reach the index within a second | Poll the tree |
+| D4 | Watcher: `fsnotify` on Linux and Windows. On a burst of events the index rereads only the changed files. A full rescan runs on start and on a watcher error | DEC-4a; an outside edit must reach the index within a second | Poll the tree |
 | D5 | Derived values are never written into items: an item stores inputs, and anything derivable is computed on read (C11) | C11 | Cache results in front matter |
 
 ## Open points
@@ -47,7 +47,7 @@ whole-file writes, locks).
 ## Story
 
 The person edits a requirement in their editor. Within a second the Items element has reread it and published an
-`item` message; the Checks monitor sees a broken link and reports it; the Work queue marks the steps that read it out
+`item` message. The Checks monitor sees a broken link and reports it. The Work queue marks the steps that read it out
 of date.
 
 ## Example

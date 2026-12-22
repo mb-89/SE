@@ -7,7 +7,8 @@ title: "continue a project"
 # Story 3: continue a project
 
 **Want**
-As a user, I want to pick up a project where I left it, on any machine, and be guided step by step, so that the work can span many sessions and I never need to know the process.
+
+As a user, I want to pick up a project where I left it, on any machine, and be guided step by step. The goal is that the work can span many sessions and I never need to know the process.
 
 | You do | SE does |
 |---|---|

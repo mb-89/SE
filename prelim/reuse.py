@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Preliminary. Reads reuse.yaml and writes reuse.md, plus a generated "Builds on" section in every design input.
 Checks that every package of plan.yaml has an entry. Usage: reuse.py"""
 import os, re, yaml

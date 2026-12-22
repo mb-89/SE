@@ -4,9 +4,12 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -163,8 +166,22 @@ func door(ev sio.Event, cmd string) (string, error) {
 	return strings.TrimSpace(encode(in)), nil
 }
 
+// WithChat gives env with the chat named: a call of se in it is the agent's.
+func WithChat(env map[string]string, chat string) map[string]string {
+	out := map[string]string{chatVar: chat}
+	for k, v := range env {
+		if k != chatVar {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+
+// SessionVar names the session to a program that Claude Code starts, such as the MCP server.
+const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
 func caller(env map[string]string) sio.Caller {
@@ -173,6 +190,9 @@ func caller(env map[string]string) sio.Caller {
 	}
 	return sio.Caller{By: "person"}
 }
+
+// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
+const sessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
@@ -198,13 +218,16 @@ func version(entries []string) string {
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
+// homeOf gives the person's home folder: HOME, or USERPROFILE, which Windows sets in its place.
+func homeOf(env map[string]string) string { return cmp.Or(env["HOME"], env["USERPROFILE"]) }
+
 // folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
 func folders(env map[string]string) []string {
 	var out []string
 	if c := env[configVar]; c != "" {
 		out = append(out, c)
 	}
-	if h := env["HOME"]; h != "" {
+	if h := homeOf(env); h != "" {
 		out = append(out, filepath.Join(h, ".claude"))
 	}
 	return out
@@ -213,8 +236,11 @@ func folders(env map[string]string) []string {
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Event(stdin []byte) (sio.Event, error)          { return parse(stdin) }
-func (dialect) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
+func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
+func (dialect) Starter(env map[string]string) string {
+	return cmp.Or(env[chatVar], env[sessionVar])
+}
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (dialect) Folders(env map[string]string) []string         { return folders(env) }
@@ -229,8 +255,8 @@ type Real struct {
 // NewReal gives the adapter of the repository root under the environment env.
 func NewReal(root string, env map[string]string) Real {
 	c := env[configVar]
-	if c == "" && env["HOME"] != "" {
-		c = filepath.Join(env["HOME"], ".claude")
+	if h := homeOf(env); c == "" && h != "" {
+		c = filepath.Join(h, ".claude")
 	}
 	return Real{Root: root, Config: c}
 }
@@ -306,7 +332,7 @@ func (r Real) WorkFolders(env map[string]string) []string {
 		if err != nil {
 			continue
 		}
-		out = append(out, workFolders(b, r.Root, env["HOME"])...)
+		out = append(out, workFolders(b, r.Root, homeOf(env))...)
 	}
 	return out
 }
@@ -331,6 +357,8 @@ func workFolders(b []byte, root, home string) []string {
 		case ok:
 		case filepath.IsAbs(d):
 			out = append(out, filepath.Clean(d))
+		case strings.HasPrefix(d, "/"): // Windows: a folder from the top of the drive of the project
+			out = append(out, filepath.Join(filepath.VolumeName(root)+string(filepath.Separator), d))
 		case root != "":
 			out = append(out, filepath.Join(root, d))
 		}
@@ -340,11 +368,45 @@ func workFolders(b []byte, root, home string) []string {
 
 // Version reads the transcript the event named, else the chat's transcript in the project folder.
 func (r Real) Version(chat, at string) string {
-	if b, err := os.ReadFile(at); at != "" && err == nil {
-		return version(lines(string(b)))
+	if v, err := newest(at); err == nil {
+		return v
 	}
-	l, _ := r.Transcript(chat)
-	return version(l)
+	for _, d := range r.folders("") {
+		if v, err := newest(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// tail is the part of a transcript that newest reads first, in bytes.
+const tail = 64 << 10
+
+// newest gives the version in the transcript file p. The harness writes it in nearly every entry, so the search starts
+// at the end of the file, which may be long, and takes a longer part only when the part before names none.
+func newest(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return "", err
+	}
+	for n := int64(tail); ; n *= 8 {
+		b := make([]byte, min(n, size))
+		if _, err := f.ReadAt(b, size-int64(len(b))); err != nil && err != io.EOF {
+			return "", err
+		}
+		text := string(b)
+		if n < size {
+			_, text, _ = strings.Cut(text, "\n") // the first line may be a part of an entry
+		}
+		if v := version(lines(text)); v != "" || n >= size {
+			return v, nil
+		}
+	}
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
@@ -359,11 +421,14 @@ func (r Real) Transcript(chat string) ([]string, error) {
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
 	all := map[string][]string{}
 	for _, d := range r.folders(at) {
-		names, _ := filepath.Glob(filepath.Join(d, "*.jsonl"))
-		for _, n := range names {
-			chat := strings.TrimSuffix(filepath.Base(n), ".jsonl")
+		for _, n := range chatFiles(d) {
+			rel, _ := filepath.Rel(d, strings.TrimSuffix(n, ".jsonl"))
+			chat := strings.Replace(filepath.ToSlash(rel), "/subagents/", "/", 1)
 			if _, ok := all[chat]; ok {
 				continue
+			}
+			if fi, err := os.Stat(n); err != nil || fi.ModTime().Before(since) {
+				continue // not written since then: it holds no entry to keep, and is not opened
 			}
 			if b, err := os.ReadFile(n); err == nil {
 				all[chat] = lines(string(b))
@@ -371,6 +436,22 @@ func (r Real) Transcripts(since time.Time, at string) (map[string][]string, erro
 		}
 	}
 	return after(all, since)
+}
+
+// chatFiles gives the transcripts in the project folder d: one per session, and those of its subagents in
+// <session>/subagents, at any depth.
+func chatFiles(d string) []string {
+	names, _ := filepath.Glob(filepath.Join(d, "*.jsonl"))
+	folders, _ := filepath.Glob(filepath.Join(d, "*", "subagents"))
+	for _, f := range folders {
+		_ = filepath.WalkDir(f, func(p string, e fs.DirEntry, err error) error {
+			if err == nil && !e.IsDir() && strings.HasPrefix(e.Name(), "agent-") && strings.HasSuffix(p, ".jsonl") {
+				names = append(names, p)
+			}
+			return nil
+		})
+	}
+	return names
 }
 
 // after keeps the entries at or after since of each chat, and the chats with one; an entry with no time (or one

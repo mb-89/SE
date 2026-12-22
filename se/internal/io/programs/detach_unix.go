@@ -3,6 +3,7 @@
 package programs
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -30,6 +31,23 @@ func LeadsSession(pid int) (bool, error) {
 	return group == pid && int(session) == pid, nil
 }
 
-// lower gives the process pid a low priority (nice 10), so a background run leaves the machine to the person's work
-// (CK3.3 L5). A failure leaves the priority as it is.
-func lower(pid int) { _ = syscall.Setpriority(syscall.PRIO_PROCESS, pid, 10) }
+// passesHandles says whether a successor gets a handle on a socket.
+const passesHandles = true
+
+// handOver makes cmd a successor, which lives on after this program, and gives it the handles door (nil: none) and
+// says. It gives their names, in their order.
+func handOver(cmd *exec.Cmd, door, says *os.File) string {
+	detached(cmd)
+	if door == nil {
+		cmd.ExtraFiles = []*os.File{says}
+		return "word"
+	}
+	cmd.ExtraFiles = []*os.File{door, says}
+	return "door,word"
+}
+
+// inherited gives the handle fd of the starter, closed to the children of this program.
+func inherited(fd int) *os.File {
+	syscall.CloseOnExec(fd)
+	return os.NewFile(uintptr(fd), "inherited")
+}

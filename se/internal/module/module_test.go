@@ -2,9 +2,13 @@ package module
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	sio "se/internal/io"
 )
 
 // ends is Endpoints in memory: it keeps the endpoints and the publishes.
@@ -99,5 +103,57 @@ func TestRunEndsWithItsConnection(t *testing.T) {
 	}
 	if len(e.pubs[HelloSubject]) != 1 {
 		t.Error("no hello")
+	}
+}
+
+// link is Link in memory: it keeps what is served, and answers the list of the open workspaces.
+type link struct {
+	served map[string]func([]byte) []byte
+	open   []Opened
+}
+
+func (link) Publish(string, []byte) error { return nil }
+
+func (l link) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	l.served[subject] = fn
+	return func() {}, nil
+}
+
+func (l link) Request(string, []byte, time.Duration) ([]byte, error) { return json.Marshal(l.open) }
+
+// A project whose starters do not come back, as on a disk that does not answer, holds no other project.
+func TestAHungProjectHoldsNoOtherInTheModuleHost(t *testing.T) {
+	never := make(chan struct{})
+	defer close(never)
+	l := link{served: map[string]func([]byte) []byte{}, open: []Opened{{Top: "/w/hung", Workspace: "hung"}}}
+	started := make(chan string, 2)
+	go func() {
+		Remote(l, nil).Each(func(top string, _ sio.Hub) func() {
+			if top == "/w/hung" {
+				<-never
+			}
+			started <- top
+			return nil
+		})
+		b, _ := json.Marshal(Opened{Top: "/w/b", Workspace: "b"})
+		l.served[WorkspacesSubject](b)
+	}()
+	select {
+	case <-started:
+	case <-time.After(3 * HostWait): // a hang guard only
+		t.Error("the starter did not run for the other project")
+	}
+}
+
+// A program that a module starts gets neither the module's name nor its token.
+func TestAModuleKeepsItsTokenToItself(t *testing.T) {
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
+		t.Setenv(k, "mine")
+	}
+	s := realSys()
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
+		if v, there := os.LookupEnv(k); there || s.Env[k] != "mine" {
+			t.Errorf("%s: %q is still in the environment, and the module has %q", k, v, s.Env[k])
+		}
 	}
 }

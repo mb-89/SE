@@ -18,9 +18,9 @@ it on each surface, and which senders can pass as typed.
 
 ## Verdict
 
-- **Catch before the model: held** on four surfaces: print mode, the stream-json channel of the SDK and the apps,
-  the ACP adapter, and the terminal UI. Each time `num_turns` was 0 and no tokens were used. The person saw the
-  hook's reason.
+- **Catch before the model: held** on four surfaces. These are print mode, the stream-json channel of the SDK and
+  the apps, the ACP adapter, and the terminal UI. Each time `num_turns` was 0 and no tokens were used. The person saw
+  the hook's reason.
 - **The agent's own skill call: held.** It goes through `PreToolUse` (`tool_name` `Skill`), never through
   `UserPromptExpansion`.
 - **Harness-started turns do not fire it: failed.** A local scheduled task (`CronCreate`) fired `/se:cfg`, and the
@@ -83,7 +83,7 @@ in the Claude app was not tested: that needs the person.
    so they never expand (t8). A local scheduled task passes as typed (t10). A nested `claude -p` passes as typed
    (t1). A peer message and a server scheduled task in a cloud session do not expand (t14, t15). So the hole of the design input is real. Its refutation clause says the
    reserved act then stays out of the chat. DEC-U22 settles that the typed command is a proof. So the spike reads
-   the clause as a demand on SE's guard, not as a refutation: SE must close the routes it can see (finding 1).
+   the clause as a demand on SE's guard, not as a refutation. SE must close the routes it can see (finding 1).
 4. **The agent learns.** Held with an SE note on the next `UserPromptSubmit` (t7). Without it the model does not
    know (t6).
 5. **Surfaces.** Print mode, stream-json, ACP and the terminal UI held here. The desktop app, VS Code and the
@@ -99,10 +99,12 @@ Blocking costs no model turn on any surface tested. So the shortcut also saves a
    tools changes with the harness. AB4 (guards) and AB6 (typed commands) should keep it in one place and test it.
 2. **The shell route has no hook-level proof.** An agent with a shell can start `claude -p "/se:cfg …"`. A check of
    the parent processes is weak: `setsid` or a double fork hides the parent (not tested here). `CLAUDECODE=1` is set for every hook, so it marks
-   nothing. Options for the person (no record answers it): (a) the Bash guard of AB4 refuses a command that starts
-   `claude` with a `/se:` line, a pattern check that obfuscation can beat; (b) the hook accepts a typed line only
-   in a session that SE started or knows (the session id in SE's session list), so a fresh nested session is
-   refused; (c) accept the risk, as for `se cfg set` in the same shell. The same hole exists for the y/N prompt of
+   nothing. Options for the person (no record answers it):
+   - (a) the Bash guard of AB4 refuses a command that starts `claude` with a `/se:` line, a pattern check that
+     obfuscation can beat;
+   - (b) the hook accepts a typed line only in a session that SE started or knows. Such a session has its id in
+     SE's session list. So a fresh nested session is refused;
+   - (c) accept the risk, as for `se cfg set` in the same shell. The same hole exists for the y/N prompt of
    the command line (DEC-U25), when the agent pipes "y" into it.
 3. **The hook must not trust a sender field.** On the stream-json channel the CLI ignored `origin` and `isSynthetic`
    fields from the client (t9). So whoever writes to that channel is the person. On the person's machine that is the

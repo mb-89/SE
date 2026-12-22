@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"se/internal/io/files"
+	"se/internal/io/programs"
 )
 
 // IN1.1 (C14): RUNME is one polyglot file that cmd, PowerShell and sh all run. cmd reads its batch part; sh skips
@@ -111,7 +114,11 @@ func TestRunmeIsOnePolyglot(t *testing.T) {
 	if regexp.MustCompile(`(?mi)^\s*[^r\s].*powershell`).MatchString(batch) { // a rem line may name it
 		t.Error("the batch part calls PowerShell: one shell per run (R3)")
 	}
-	if info, err := os.Stat(filepath.Join(root, scriptName)); err != nil || info.Mode()&0o111 == 0 {
+	if files.ModesHold {
+		if info, err := os.Stat(filepath.Join(root, scriptName)); err != nil || info.Mode()&0o111 == 0 {
+			t.Errorf("the file is not executable: sh runs it as %s only then", scriptName)
+		}
+	} else if out, err := exec.Command("git", "-C", root, "ls-files", "-s", scriptName).Output(); err != nil || !strings.HasPrefix(string(out), "100755 ") {
 		t.Errorf("the file is not executable: sh runs it as %s only then", scriptName)
 	}
 	attrs, err := os.ReadFile(filepath.Join(root, ".gitattributes"))
@@ -177,7 +184,7 @@ func TestRunmeBuildsAndHandsOver(t *testing.T) {
 		t.Errorf("runme did not answer: stdout %q, stderr %q", o.String(), e.String())
 	}
 	for _, p := range []string{"runme", "se"} {
-		if _, err := os.Stat(filepath.Join(d, ".build", p)); err != nil {
+		if _, err := os.Stat(filepath.Join(d, ".build", programs.Real{}.File(p))); err != nil {
 			t.Errorf("no build of %s: %v", p, err)
 		}
 	}

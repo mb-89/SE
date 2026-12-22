@@ -29,6 +29,11 @@ func List() []string {
 		"obs-document", "obs-html", "uv", "npm", "node", "gh"}
 }
 
+// joins says whether the program name runs SE, which joins the hub: an agent, or the shell with a check that a person
+// wrote. Any other program gets no variable of the hub. A test above all: with the token of the person, it would write
+// into the person's workspace.
+func joins(name string) bool { return slices.Contains([]string{"claude", "copilot", "sh"}, name) }
+
 func onList(list []string, name string) error {
 	if slices.Contains(list, name) {
 		return nil
@@ -47,8 +52,8 @@ type Real struct {
 	Env  []string
 	// Tools is the cache of built side tools (absolute): Tool runs only a program inside it (TL1.1 L7). "": none.
 	Tools string
-	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program started gets them in
-	// place of inherited ones (HUB1.2 finding, PR1 P6).
+	// Hub, if set, gives SE_WORKSPACE_TOKEN and SE_WORKSPACE of the open bus; every program that joins the hub gets
+	// them in place of inherited ones (HUB1.2 finding, PR1 P6).
 	Hub func() map[string]string
 }
 
@@ -66,7 +71,7 @@ func (r Real) Interactive(name string, args []string, stdin io.Reader, stdout, s
 	if err != nil {
 		return 0, missing(name)
 	}
-	c, err := r.command(name, p, args, nil)
+	c, err := r.command(name, p, args, nil, joins(name))
 	if err != nil {
 		return 0, err
 	}
@@ -89,7 +94,7 @@ func (r Real) Tool(path string, args []string, stdin io.Reader, stdout, stderr i
 	if err := inCache(r.Tools, path); err != nil {
 		return 0, err
 	}
-	c, err := r.command(filepath.Base(path), path, args, nil)
+	c, err := r.command(filepath.Base(path), path, args, nil, true)
 	if err != nil {
 		return 0, err
 	}
@@ -120,7 +125,6 @@ func (Real) Terminal(stdin io.Reader) bool {
 	return ok && isTerminal(f.Fd())
 }
 
-// OnPath: see sio.Programs. A folder of the PATH holds the program as an executable file.
 // File: see sio.Programs.
 func (Real) File(name string) string { return name + Exe(runtime.GOOS) }
 
@@ -132,10 +136,22 @@ func Exe(goos string) string {
 	return ""
 }
 
+// OnPath: see sio.Programs. A folder of the PATH holds the program as a file that runs: on Windows its ending says so
+// (a mode there has no such bit), else its mode. Windows writes the name of the variable as Path too.
 func (Real) OnPath(name string, env map[string]string) bool {
-	for _, d := range filepath.SplitList(env["PATH"]) {
-		for _, n := range []string{name, name + ".exe"} {
-			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+	windows, path := runtime.GOOS == "windows", env["PATH"]
+	names := []string{name, name + ".exe"}
+	if windows {
+		names = []string{name + ".exe", name + ".cmd", name + ".bat"}
+		for k, v := range env {
+			if path == "" && strings.EqualFold(k, "PATH") {
+				path = v
+			}
+		}
+	}
+	for _, d := range filepath.SplitList(path) {
+		for _, n := range names {
+			if st, err := os.Stat(filepath.Join(d, n)); err == nil && !st.IsDir() && (windows || st.Mode()&0o111 != 0) {
 				return true
 			}
 		}
@@ -178,41 +194,25 @@ func (r Real) Sealed(name string, args []string, stdin string) (sio.Result, erro
 
 // Detach starts this program with the arguments in its own process group, its output discarded, and does not wait.
 func (r Real) Detach(args []string) error {
-	c, err := r.startSelf(args)
+	self, err := os.Executable()
 	if err != nil {
+		return err
+	}
+	c, err := r.command("se", self, args, nil, true)
+	if err != nil {
+		return err
+	}
+	if err := c.Start(); err != nil {
 		return err
 	}
 	return c.Process.Release()
 }
 
-// RunSelf starts this program with the arguments at a low priority, its output discarded, and waits for its end
-// (CK3.3: a background check). A failing run is an error.
-func (r Real) RunSelf(args []string) error {
-	c, err := r.startSelf(args)
-	if err != nil {
-		return err
-	}
-	lower(c.Process.Pid)
-	return c.Wait()
-}
-
-// startSelf starts this program with the arguments.
-func (r Real) startSelf(args []string) (*exec.Cmd, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	c, err := r.command("se", self, args, nil)
-	if err != nil {
-		return nil, err
-	}
-	return c, c.Start()
-}
-
 // command is the one place that builds a process (PR1): an argument list, never a shell. It refuses an argument
 // with a NUL byte and, on Windows, a batch file; it sets the Windows command line from WindowsCommandLine. env, if
-// set, is the whole environment, else Env, else the process environment; the bus's token and workspace go on top.
-func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd, error) {
+// set, is the whole environment, else Env, else the process environment. A program that joins the hub gets the bus's token
+// and workspace on top; any other one gets no variable of the hub.
+func (r Real) command(name, path string, args []string, env []string, joins bool) (*exec.Cmd, error) {
 	if err := checkArgs(name, args); err != nil {
 		return nil, err
 	}
@@ -221,15 +221,18 @@ func (r Real) command(name, path string, args []string, env []string) (*exec.Cmd
 	if env == nil {
 		env = r.Env
 	}
-	if r.Hub != nil {
+	c.Env = env
+	switch {
+	case !joins:
+		c.Env = slices.DeleteFunc(c.Environ(), func(kv string) bool {
+			k, _, _ := strings.Cut(kv, "=")
+			return slices.Contains([]string{sio.HubTokenEnv, sio.HubWorkspaceEnv, sio.HubDirEnv}, k)
+		})
+	case r.Hub != nil:
 		if hub := r.Hub(); len(hub) > 0 {
-			if env == nil {
-				env = os.Environ()
-			}
-			env = ChildEnv(env, hub)
+			c.Env = ChildEnv(c.Environ(), hub)
 		}
 	}
-	c.Env = env
 	if err := prepare(name, c); err != nil {
 		return nil, err
 	}
@@ -252,7 +255,7 @@ func (r Real) run(name string, args []string, stdin string, env []string) (sio.R
 	if err != nil {
 		return sio.Result{}, missing(name)
 	}
-	c, err := r.command(name, p, args, env)
+	c, err := r.command(name, p, args, env, joins(name))
 	if err != nil {
 		return sio.Result{}, err
 	}

@@ -9,7 +9,7 @@ estimate_min: 120
 ---
 # WE1.2 Readiness check
 
-Outcome: Before a worker starts, or when it resumes, SE can say whether its workspace is ready, and names each
+Outcome: Before a worker starts, or when it resumes, SE can say whether its workspace is ready. It names each
 missing part with its cause and its remedy.
 
 ## For the person
@@ -49,9 +49,12 @@ publishing them on a findings subject is the caller's work.
 
 - **In: `worktree.Check(CheckOptions) ([]msg.Finding, error)`.** Who calls: another module, AB2.1 (`session/start`
   and resume), after `worktree.Setup`. Later IS1.3 names it in the brief.
-  - `CheckOptions`: `Git` (`sio.VersionControl` of the main checkout), `Identity` (`sio.Identity`), `Dir` (the
-    worktree folder), `Branch`, `Env` (the environment the worker runs with, `KEY=value`), `Programs` (gives the
-    programs port for a folder and an environment, as in WE1.1), `Venv` (as in WE1.1; may be nil).
+  - `CheckOptions`:
+    - `Git` (`sio.VersionControl` of the main checkout), `Identity` (`sio.Identity`);
+    - `Dir` (the worktree folder), `Branch`;
+    - `Env` (the environment the worker runs with, `KEY=value`);
+    - `Programs` (gives the programs port for a folder and an environment, as in WE1.1);
+    - `Venv` (as in WE1.1; may be nil).
   - The answer: the findings, in rule order, then by path. None means ready.
   - `error` only when a port fails (Git cannot read the worktree, a program cannot start for a reason that is not
     "not installed"). It is a `*msg.Refusal` (Q5): `cause`, `expectation`, `remedy`, and the ID in `detail.id`
@@ -78,8 +81,8 @@ publishing them on a findings subject is the caller's work.
 
 ## What the package does
 
-A worktree can be ready at setup and stop being ready later: a cache is cleared, a hook path is set by hand, the
-global identity is removed, or the worker starts from a shell with another project's virtual environment. WE1.1
+A worktree can be ready at setup and stop being ready later. For example, a cache is cleared, a hook path is set by
+hand, or the global identity is removed. Or the worker starts from a shell with another project's virtual environment. WE1.1
 makes a worktree ready; WE1.2 checks it. The check collects facts through the ports, then CUE turns the facts into
 findings. A critical finding stops the worker before it starts work; an info finding does not. The findings go where all findings go.
 
@@ -88,7 +91,7 @@ findings. A critical finding stops the worker before it starts work; an info fin
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | R1 | `Check(CheckOptions) ([]msg.Finding, error)` in `se/internal/vc/worktree/ready.go`, beside `Setup`. Findings are `msg.Finding`; a port fault is a `*msg.Refusal`. | The card's `where`. The finding type is SE's one shape (Q5, MSG1). A gap is a finding, not an error: the caller sees all gaps at once. | Stop at the first gap: the person fixes one thing and runs again for the next. |
-| R2 | The rules live in `ready.cue`, embedded. Go fills `facts` (identity set, hooks have and want, each marker's answer, the inherited variables and folders). CUE computes `findings` with comprehensions and holds every text the person reads. Go decodes them into `msg.Finding` and runs `Check()` on each. | The person's rule: where CUE provides the logic, use CUE. The rules and texts change without Go. CUE also checks the facts' shape (`#Facts`), so a fault in the Go collector is a refusal, not a silent pass. | Rules in Go: against the rule. CUE as a validator only, with findings made from CUE's error texts: the texts are CUE's, not the person's, and change between CUE versions (PS1.1 had to map them by hand). |
+| R2 | The rules live in `ready.cue`, embedded. Go fills `facts` (identity set, hooks have and want, each marker's answer, the inherited variables and folders). CUE computes `findings` with comprehensions and holds every text the person reads. Go decodes them into `msg.Finding` and runs `Check()` on each. | The person's rule: where CUE provides the logic, use CUE. The rules and texts change without Go. CUE also checks the facts' shape (`#Facts`). So a fault in the Go collector is a refusal, not a silent pass. | Rules in Go: against the rule. CUE as a validator only, with findings made from CUE's error texts. The texts are CUE's, not the person's, and change between CUE versions (PS1.1 had to map them by hand). |
 | R3 | Hooks: the wanted path is `<dir>/.githooks` when the branch tracks `.githooks/`, else the null device (WE1.1's finding). The check reads the path Git uses in the worktree, from any scope (`WorktreeHooksPath`). Any other value is the gap "another project's hooks". | It finds both a per-worktree path set by hand and a global path that leaks in. The comparison is in CUE; Go only reads. | Read only the per-worktree setting: misses a global `core.hooksPath`. Look into `.git/hooks`: with the null device it is never used. |
 | R4 | Dependencies: one offline question per marker file of WE1.1's list (`deps`). Nothing is downloaded or installed. A tool that is not installed, or that does not know the offline flag, gives `worktree.unchecked`, not "ready". | The card's "name each missing part"; a check must not change what it checks. One list of markers, shared with Setup. | Run the install again (it changes the workspace and needs the network). Look for folders (`node_modules`, `.venv`): a half-filled folder passes. |
 | R5 | Identity: `Identity()`; an empty name or email is the gap. The remedy is the same as WE1.1's refusal. | VC1 D4: only the person sets it. | Read the identity per worktree: the identity door has no folder, and WE1.1 reads it the same way. |
@@ -132,8 +135,8 @@ Door suite (`se/internal/io/git/contract_test.go`, fake and `SE_REAL=1`):
 Door suite in `se/internal/vc/worktree/real_test.go` (`SE_REAL=1` only):
 
 - D-4 the card's test on real Git and Go: a worktree from `Setup` gives no finding. Then each gap is planted in
-  turn (an empty `GOMODCACHE`, a hooks path of another repository, an empty global Git config, `VIRTUAL_ENV` with
-  its `bin` in `PATH`); each gives exactly one finding of its rule.
+  turn: an empty `GOMODCACHE`, a hooks path of another repository, an empty global Git config, and `VIRTUAL_ENV` with
+  its `bin` in `PATH`. Each gives exactly one finding of its rule.
 
 ## Red
 
@@ -159,7 +162,7 @@ built" in the real door and the fake. Each test failed as below.
 
 ## Design output
 
-Outcome: Before a worker starts or resumes, SE can say whether its workspace is ready, and names each missing part
+Outcome: Before a worker starts or resumes, SE can say whether its workspace is ready. It names each missing part
 with its cause and its remedy.
 
 Reached. `worktree.Check` gives no finding for a worktree from `Setup`. Each of the four planted gaps gives exactly
@@ -197,7 +200,7 @@ one finding, on the fakes and with real Git and Go (`SE_REAL=1`). AB2.1 still ha
   folders with the same tool give two ids.
 - **Two more refusal IDs**: `worktree.check.options` (an option missing) and `worktree.check.rules` (the CUE file is
   broken). All refusal IDs are in `detail.id`.
-- **D-4 makes its own repository and a Go module proxy in a temporary folder** (`file://`), so a real dependency is
+- **D-4 makes its own repository and a Go module proxy in a temporary folder** (`file://`). So a real dependency is
   installed and then hidden with an empty `GOMODCACHE`. No network.
 
 ### Removed (DEC-U52)

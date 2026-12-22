@@ -37,5 +37,17 @@ func detached(run *exec.Cmd) *exec.Cmd {
 // LeadsSession has no meaning on Windows, where the starter detaches the daemon; the door suite skips its case.
 func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
 
-// lower leaves the priority as it is on Windows (CK3.3 L5); the background run starts as a normal process.
-func lower(int) {}
+// passesHandles: a program of Windows gets the three standard streams and no other handle, so it gets no socket.
+const passesHandles = false
+
+// handOver makes cmd a successor and gives it says as its standard output. The successor needs no starter: this program,
+// its parent, ends, so no tree kill reaches it. The starter would hide a file that does not start, and show a window
+// about it that nobody closes.
+func handOver(cmd *exec.Cmd, _, says *os.File) string {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: noWindow}
+	cmd.Stdout = says
+	return "word"
+}
+
+// inherited gives the one handle that handOver passes.
+func inherited(int) *os.File { return os.Stdout }

@@ -117,16 +117,21 @@ func TestTypedNoteIsNoted(t *testing.T) {
 		Ask: json.RawMessage(`{"type":"request","kind":"notes/add","args":{"text":"check the climate chamber"},` +
 			`"actor":"person","proof":"typed command","session":"s-41"}`),
 		Reply: json.RawMessage(`{"answer":{"type":"answer","v":1,"text":"noted","needs_person":false}}`)})
-	a, ok := Hook{Tools: tools(t), Hub: h.Hub()}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
+	told := statedir.NewFake()
+	a, ok := Hook{Tools: tools(t), Hub: h.Hub(), Notes: told}.Typed(typedEvent(t, "se:note", "check the climate chamber"))
 	shown(t, a, ok, "noted")
 	h.Done()
+	// F54.b: the agent is told that the person took a note, not its words
+	if b, err := told.Read(noteName("s-41")); err != nil || string(b) != "- the person typed /se:note: noted\n" {
+		t.Errorf("the agent is told %q %v", b, err)
+	}
 }
 
 // Y3: the commands that need the agent go through the agent: no call and no block.
 func TestAgentCommandsPass(t *testing.T) {
 	h := fakehub.New(t, instance)
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
-	for _, c := range []string{"se:help", "se:next", "se:retro", "se:benchmark"} {
+	for _, c := range []string{"se:help", "se:next", "se:retro", "se:release"} {
 		if a, ok := hk.Typed(typedEvent(t, c, "what is a gate")); ok || a != (sio.Answer{}) {
 			t.Errorf("/%s: got %+v, want no answer", c, a)
 		}
@@ -197,7 +202,7 @@ func TestAgentIsToldOnce(t *testing.T) {
 // refused checks that the answer refuses the tool call with cause, expectation and remedy.
 func refused(t *testing.T, what string, a sio.Answer, ok bool) {
 	t.Helper()
-	if !ok || !a.Refuse || a.Block || !strings.Contains(a.Reason, "/se:") || !strings.Contains(a.Reason, "expected:") ||
+	if !ok || !a.Refuse || a.Block || !strings.Contains(a.Reason, "the line /se") || !strings.Contains(a.Reason, "expected:") ||
 		a.Remedy == "" {
 		t.Errorf("%s: want a refusal with cause, expectation and remedy, got %v %+v", what, ok, a)
 	}
@@ -210,6 +215,8 @@ func TestScheduledLineRefused(t *testing.T) {
 	if code, _, errs := (harness.Real{}).Answer(a); code != 2 || !strings.Contains(errs, "remedy:") {
 		t.Errorf("t11: the harness gives %d %q, want exit 2 with the remedy", code, errs)
 	}
+	a, ok = Sender(pre(t, "CronCreate", map[string]any{"prompt": "/se-config set rule.doc-003.on false"}))
+	refused(t, "/se-config", a, ok)
 	if a, ok := Sender(pre(t, "CronCreate", map[string]any{"cron": "0 9 * * *", "prompt": "run the tests"})); ok {
 		t.Errorf("a CronCreate with no /se: line: %+v", a)
 	}
@@ -218,14 +225,16 @@ func TestScheduledLineRefused(t *testing.T) {
 // Y8: each sender with a /se: line in a nested field is refused; Bash with the same text is not refused here.
 func TestSendersListed(t *testing.T) {
 	want := []string{"CronCreate", "ScheduleWakeup", "SendMessage", "RemoteTrigger", "mcp__claude-code-remote__send_message",
-		"mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger"}
+		"mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger",
+		"mcp__claude-code-remote__update_trigger", "mcp__claude-code-remote__fire_trigger",
+		"mcp__claude-code-remote__create_session", "mcp__ccd_session__start_session", "mcp__ccd_session__spawn_task"}
 	in := map[string]any{"job": map[string]any{"steps": []any{"look", "first\n  /se:cfg set guard.tests off --project"}}}
 	for _, tool := range want {
 		a, ok := Sender(pre(t, tool, in))
 		refused(t, tool, a, ok)
 	}
-	if len(Senders()) != 7 {
-		t.Errorf("Senders: %v, want the seven of T6", Senders())
+	if len(Senders()) != len(want) {
+		t.Errorf("Senders: %v, want those of %v", Senders(), want)
 	}
 	if a, ok := Sender(pre(t, "Bash", map[string]any{"command": "echo '/se:cfg set guard.tests off'\n/se:cfg"})); ok {
 		t.Errorf("Bash was refused by the sender check: %+v", a)
@@ -247,11 +256,11 @@ func TestBadArgs(t *testing.T) {
 }
 
 // Y10: the side of each session command is declared: a direct one declares a request; help, next, retro and
-// benchmark need the agent. status goes to the agent too: AB5.2's plugin skill runs se status, and status sends
+// release need the agent. status goes to the agent too: AB5.2's plugin skill runs se status, and status sends
 // no request. A manifest that breaks either rule is refused.
 func TestSidesAreDeclared(t *testing.T) {
 	r := tools(t)
-	agent := map[string]bool{"help": true, "next": true, "retro": true, "benchmark": true, "status": true}
+	agent := map[string]bool{"help": true, "next": true, "retro": true, "release": true, "status": true}
 	for _, tl := range r.In(resolve.PlaceSession) {
 		if tl.NeedsAgent != agent[tl.Name] {
 			t.Errorf("/se:%s: needs-agent %v, want %v", tl.Name, tl.NeedsAgent, agent[tl.Name])

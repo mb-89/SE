@@ -28,7 +28,7 @@ Findings that matter for us:
 
 - **ICAE-Bench:** the agents found more of the hidden constraints when they could ask more, but pass rates did not follow. The authors name the bottleneck: "preserving clarified requirements and turning them into coherent implementations". That is exactly SE's claim: record what was learned, trace it, test it before the code. It also has a size range built in: golden solutions from 318 lines to millions, 979 lines on average in its Lite set of 50.
 - **SlopCodeBench:** no agent solved a problem end to end; the best strict checkpoint rate is 14.8%. Erosion rose in 77% of runs and verbosity in 75.5%. Agent code was 2.3 times as verbose and 2.0 times as eroded as human code, and the gap grew at each step. Quality prompts ("anti-slop", "plan first") lowered the start values but not the decay, and cost 12% more. SE claims structure that a prompt cannot give. This benchmark tests that claim directly. It runs Claude Code headless and has a guide for new agents. Cost on Opus 4.5: about $2.53 and 7 minutes per checkpoint.
-- **Simulated people are too kind.** In the largest human comparison (451 people against τ-bench's simulator), simulators were more cooperative than people and lifted success rates ([On Evaluating User Simulators](https://arxiv.org/abs/2611.24892), [Measuring the gap](https://arxiv.org/abs/2605.07847)). A kind person helps the arm that asks. So the person model must be strict, and we check it once against the real person (section 5).
+- **Simulated people are too kind.** In the largest human comparison (451 people against τ-bench's simulator). There, simulators were more cooperative than people and lifted success rates ([On Evaluating User Simulators](https://arxiv.org/abs/2611.24892), [Measuring the gap](https://arxiv.org/abs/2605.07847)). A kind person helps the arm that asks. So the person model must be strict, and we check it once against the real person (section 5).
 
 ## 3. The arms
 
@@ -48,8 +48,8 @@ Both arms get the same container, harness version, budget per step, tools, done 
 - Measures: strict and core solve rate per checkpoint, regressions, erosion, verbosity, tokens, USD, time.
 
 ### Part 2: ICAE-Bench (design input under a vague request, across sizes)
-- Take tasks in three size bins by their golden solution: small (under 1,500 lines, the Lite set), medium (1,500 to 10,000), large (over 10,000). Python and Go first.
-- Its user agent is the person, unchanged: hidden records, a "strict tech lead" persona, at most 3 points per answer, a fallback for what is not in the records. Both arms reach it through the same tool.
+- Take tasks in three size bins by their golden solution: small (under 1,500 lines, the Lite set), medium (1,500 to 10,000). The third is large (over 10,000). Python and Go first.
+- Its user agent is the person, unchanged: hidden records and a "strict tech lead" persona. It gives at most 3 points per answer, a fallback for what is not in the records. Both arms reach it through the same tool.
 - Its harness drives Claude Code through the Claude Agent SDK. A spike checks that the SDK loads SE's agent, hooks and project settings. If it cannot, our adapter from part 1 replaces the SDK runner and keeps ICAE's tasks, user agent and tests.
 - Measures: hidden-test pass rate, constraint coverage (hidden facts found), questions asked, the design judge's score (reported, not decisive), cost.
 
@@ -100,7 +100,7 @@ Stage 1 answers whether SE as it is can run there at all, and gives the real cos
 - A new model means a new baseline for both arms.
 
 ## 8. What we build
-- The adapter: a Go program that runs a headless Claude Code session as a conversation with a person model (stub, ICAE's user agent, or the Loop Tuner messages), until done or the budget is spent. One adapter for both arms and both benchmarks.
+- The adapter is a Go program. It runs a headless Claude Code session as a conversation with a person model (stub, ICAE's user agent, or the Loop Tuner messages). The session runs until done or the budget is spent. One adapter for both arms and both benchmarks.
 - The SE container image layer: `RUNME setup install` at the frozen commit.
 - The ledger: one JSON line per step with every measure of section 5, the versions and the price table.
 - The report: the crossover map and the curves per measure, in Markdown.

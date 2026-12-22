@@ -40,9 +40,9 @@ func answerOf(t *testing.T, what string, b []byte) map[string]any {
 func TestRecordedSessionSameVerdicts(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	b := Bridge{Env: idEnv(""), At: func(cwd string) (Place, bool) {
 		return Place{Hub: h.Hub(), Files: barWorld()}, cwd == "/work/proj"
@@ -105,16 +105,16 @@ func TestDefaultIsPass(t *testing.T) {
 	}
 }
 
-// H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer.
+// H-4 (route part): a cwd in no workspace of the hub passes; so does a workspace whose hub does not answer, and its
+// answer says that nobody checked the call.
 func TestUnknownCwdPasses(t *testing.T) {
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) { return Place{}, false }}
 	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
 		t.Errorf("unknown cwd: %s; want {}", got)
 	}
 	b.At = func(string) (Place, bool) { return Place{Hub: failing{}, Files: barWorld()}, true }
-	if got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get); string(got) != `{}` {
-		t.Errorf("no hub: %s; want {}, with no critical text (DEC-U84)", got)
-	}
+	got := b.Route("claude", pre("Bash", map[string]any{"command": "git status"}), barHeaders().Get)
+	saysUnchecked(t, "no hub", got, "no hub answers")
 }
 
 // A refusing verdict is a deny with its reason; a worker's role comes from its header.

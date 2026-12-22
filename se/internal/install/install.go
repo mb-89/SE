@@ -227,8 +227,24 @@ type setup struct {
 	newPort  bool // --new-port: the local door takes another port (AB1.5)
 }
 
-// Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21).
+// help is the answer of `RUNME setup -h`: each setup command with what it does.
+const help = `usage: RUNME setup <command>
+install or remove SE and its components
+commands:
+  install [--version <release>] [<component>]  install SE, or one component; it asks before an upgrade
+  upgrade [--version <release>] [<component>]  bring SE and its components to a release, the latest by default
+  list                                         show SE and each installed component with its version
+  repair                                       put back the files of SE that are missing or changed
+  remove <component> | --all                   remove one component, or all of SE
+inputs of install and upgrade:
+  --git-name <name> --git-email <email>  the identity Git gets, when it has none
+  --new-port                             let the local door of SE take another port`
+
+// Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21), or its help.
 func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
+	if slices.Contains(args, "-h") || slices.Contains(args, "--help") { // before the lock: help works on a broken one
+		return cli.Result(help)
+	}
 	l, err := readLock(x)
 	if err != nil {
 		return cli.Fail("cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
@@ -449,9 +465,6 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	return withWarn(cli.Answer{Exit: exit})
 }
 
-// identityRemedy is how the person gives Git an identity by hand.
-const identityRemedy = `git config --global user.name "<your name>"; git config --global user.email "<your email>"`
-
 // identity asks for the person's name and email once when Git has no identity, and saves them in Git's global
 // settings (CR-13 #846, the person's decision of 10 Dec): SE commits from its first step on (se new). It gives the
 // line of the report, or the warning when Git keeps no identity.
@@ -462,7 +475,7 @@ func (s *setup) identity() (string, *cli.Note) {
 	name, email, err := s.x.Identity.Identity()
 	switch {
 	case err != nil:
-		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+		return "", &cli.Note{Cause: "cannot read Git's identity (" + err.Error() + ")", Remedy: cli.IdentityRemedy}
 	case name != "" && email != "":
 		return "", nil
 	}
@@ -475,11 +488,11 @@ func (s *setup) identity() (string, *cli.Note) {
 		fmt.Fprintln(s.t.Out)
 	}
 	if name == "" || email == "" {
-		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: identityRemedy +
+		return "", &cli.Note{Cause: "Git has no identity: SE cannot commit", Remedy: cli.IdentityRemedy +
 			"; or RUNME setup install --git-name <name> --git-email <email>"}
 	}
 	if err := s.x.Identity.SetIdentity(name, email); err != nil {
-		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: identityRemedy}
+		return "", &cli.Note{Cause: "cannot save Git's identity (" + err.Error() + ")", Remedy: cli.IdentityRemedy}
 	}
 	return "Git identity saved: " + name + " <" + email + "> (git config --global)", nil
 }
@@ -545,7 +558,7 @@ func (s *setup) list() cli.Answer {
 		}
 	}
 	if ups := upgrades(s.x, s.l); len(ups) > 0 {
-		lines = append(lines, "upgrades: "+strings.Join(ups, ", "))
+		lines = append(lines, "upgrades: "+strings.Join(ups, ", ")+"; RUNME setup upgrade installs them")
 	}
 	return cli.Result(strings.Join(lines, "\n"))
 }

@@ -43,8 +43,8 @@ For one package, run the same script inside its folder (it counts the sub-folder
 
 Each package is rewritten fresh from its tests and its contract, not trimmed: the trimming angle is used up (phase 1
 of ch7/i2/research/half-the-code.md). The moves below are where the gain comes from.
-- Generate from `internal/msg/contracts.cue` what is only a copy of it: the message types, the registry (done for the registry in step 7 of the hub agent, not merged: branch half-hub, commit 8b25717a), and the op protocol of the module host (Op, OpReply and the pairing of remotePort and forward.do). Generated code does not count; the generator does. Keep the generator in the repository with a go:generate line and a test that the output is current.
-- One router: the daemon, the static router (hub off) and the fake hub of the contract tests share the in-memory router of `static.go` (started in phase 1). Fold the lock map of FakeProcs into the fake machine's lock map.
+- Generate from `internal/msg/contracts.cue` what is only a copy of it. These copies are the message types, the registry, and the op protocol of the module host (Op, OpReply and the pairing of remotePort and forward.do). The registry part is done in step 7 of the hub agent, not merged: branch half-hub, commit 8b25717a. Generated code does not count; the generator does. Keep the generator in the repository with a go:generate line and a test that the output is current.
+- One router. The daemon, the static router (hub off) and the fake hub of the contract tests share the in-memory router of `static.go` (started in phase 1). Fold the lock map of FakeProcs into the fake machine's lock map.
 - Rewrite `supervise.go` fresh from its tests: one state table for start, crash, restart and stop.
 - Read the routes of each module from `module.yaml` through the resolver, instead of route tables in Go.
 - mcp: build the tools from the registry in one loop; reuse the value correction of `internal/cli`.
@@ -66,7 +66,7 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 - `gofmt -l .` gives nothing (in `se/`).
 - `go vet ./...` passes, and `GOOS=windows go vet ./...` passes.
 - The full test suite passes. SE's guard refuses a direct `go test` in an agent session: run `se test --all` (build
-  `se` from the branch first). It selects only the tests that the uncommitted changes touch, so mark every test
+  `se` from the branch first). It selects only the tests that the uncommitted changes touch. So mark every test
   file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite,
   TestTodaysTree (the tree-wide boundary test) and the contract tests included. A log with "0 selected" is a failure.
   On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.

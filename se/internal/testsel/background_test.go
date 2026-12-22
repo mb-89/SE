@@ -84,8 +84,8 @@ func TestBackgroundOff(t *testing.T) {
 		t.Fatalf("off: runs at minutes %v; want none", at)
 	}
 	found, line := AfterChange(w.b.x, "", "c/c.go")
-	if len(found) != 1 || found[0].Path != "b/b_test.go" || line != "" {
-		t.Fatalf("off: %+v %q; want the finding of TestB and no line", found, line)
+	if len(found) != 1 || found[0].Path != "b/b_test.go" || !strings.Contains(line, "settings/effective is missing") {
+		t.Fatalf("no writer of the settings: %+v %q; want the finding of TestB and a line that says it", found, line)
 	}
 	if l := on.Line(2); l != "tests: 2 open, run in the background when quiet for 5 min" {
 		t.Fatalf("on: the line is %q", l)
@@ -133,7 +133,7 @@ func TestDetachFails(t *testing.T) {
 	b.Minute(on)
 	c.Advance(5 * time.Minute)
 	ids, fs := b.Minute(on)
-	if len(ids) != 0 || len(fs) != 1 || fs[0].Rule != BackgroundRule || fs[0].Remedy != "se test" ||
+	if len(ids) != 0 || len(fs) != 1 || fs[0].Rule != BackgroundRule || fs[0].Path != "se test" || fs[0].Remedy != "se test" ||
 		!strings.Contains(fs[0].Cause, "no se program beside the hub") {
 		t.Fatalf("%v %+v; want no run and one finding with the remedy se test", ids, fs)
 	}
@@ -191,19 +191,5 @@ func TestQuietSetting(t *testing.T) {
 		if q := ReadMode(settingsOf(QuietKey, bad, "project")).Quiet; q != DefaultQuiet {
 			t.Fatalf("tests.quiet %s gives %v; want the default", bad, q)
 		}
-	}
-}
-
-// B-11: while no writer answers settings/effective, the project file se.yaml gives the mode; the edit's line says
-// when its tests run.
-func TestProjectFileWhenNoWriter(t *testing.T) {
-	x, tree, _, _ := goWorld(t)
-	_ = tree.Seed("se.yaml", []byte("tests:\n  background: \"on\"\n  quiet: 7\n"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	if m := modeOf(x, sio.Value{}); !m.On || m.Quiet != 7*time.Minute {
-		t.Fatalf("from se.yaml: %+v; want on, 7 min", m)
-	}
-	if _, line := AfterChange(x, "", "c/c.go"); line != "tests: 1 open, run in the background when quiet for 7 min" {
-		t.Fatalf("the line: %q", line)
 	}
 }

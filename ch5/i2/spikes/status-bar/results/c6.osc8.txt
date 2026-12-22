@@ -1,2 +1,0 @@
-ESC]8;id=1fm3nhr;http://localhost:7300/cockpit/queue
-ESC]8;id=n7q7xg;https://code.claude.com/docs/en/statusline

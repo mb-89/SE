@@ -3,6 +3,7 @@ id: CK3.4
 title: se status lists the items of I, W, E and C
 group: CK3
 kind: feature
+serves: [F10.a]
 in: [HUB1.9]
 where: [se/internal/cli/, ch6/i2/contracts/]
 estimate_min: 60

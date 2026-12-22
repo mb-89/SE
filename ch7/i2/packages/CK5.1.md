@@ -59,7 +59,7 @@ Element tests in `se/internal/release/merge_test.go`, with the Git fake and the 
 fake merge waits on a channel.
 
 - M-1 `TestWorkGoesOnDuringMerge` (the card): the merge is held; a commit on the work branch and a file edit in the
-  work tree succeed; the work tree's branch and files are unchanged; then the merge ends with phase "merged".
+  work tree succeed. The work tree's branch and files are unchanged; then the merge ends with phase "merged".
 - M-2 `TestFirstReleaseStartsFromDev`: no release branch: it is made from the default branch's tip.
 - M-3 `TestOnlyCommittedWorkMerged`: an uncommitted file is not in the release tree; the start is not refused.
 - M-4 `TestConflictFails`: the fake gives a conflict: fails name the files; the worktree is clean again.
@@ -67,7 +67,7 @@ fake merge waits on a channel.
 - M-6 `TestChatBranchIgnored`: a session `release.branch` is ignored; the project value is used.
 - M-7 `TestNothingPushed`: the run calls no `vc/write {op: push}`.
 - Contract, as the instance `checks`: the four `release/start` rows (the examples "/se:release" and "se release"
-  give the calls `vc/write` merge into `release` and then `programs/run`; the second belongs to CK5.2, so this
+  give the calls `vc/write` merge into `release` and then `programs/run`. The second belongs to CK5.2, so this
   package plays it from the fake).
 
 ## Open

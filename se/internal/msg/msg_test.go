@@ -16,7 +16,8 @@ func samples() map[string]Message {
 	return map[string]Message{
 		"session": &Session{At: at, Source: src, Event: "start", Session: "s1", Role: "worker", Package: "MSG1.1", Harness: "claude"},
 		"action": &Action{At: at, Source: src, Actor: "agent", Via: "hook", Tool: "Bash", Args: []string{"go", "test"},
-			Paths: []string{"se/"}, Act: "push", Proof: "typed command"},
+			Paths: []string{"se/"}, Act: "push", Proof: "typed command",
+			Cwd: "/w/sub", Session: "s1"},
 		"verdict": &Verdict{At: at, Source: src, Allow: false, Cause: "a shell pipe", Expectation: "a plain command",
 			Remedy: "write a file and run it", Reason: "shell rule 3", Guard: "shell", Override: "o1"},
 		"request": &Request{At: at, Source: src, Kind: "cfg/set", Args: map[string]any{"key": "a", "n": 2.0}, Actor: "person",
@@ -29,7 +30,7 @@ func samples() map[string]Message {
 		"item": &Item{At: at, Source: src, Path: "F12.md", Template: "feature/1", Hash: "abc",
 			Fields: map[string]any{"id": "F12", "tags": []any{"a"}}, Body: "text"},
 		"state":    &State{At: at, Source: src, Kind: "status", Values: map[string]any{"green": 3.0}},
-		"settings": &Settings{At: at, Key: "k", Value: "v", Source: "project", By: "person", Why: "w", Was: 1.0},
+		"settings": &Settings{At: at, Key: "k", Value: "v", Source: "project", By: "person", Why: "w", Was: 1.0, Session: "s1"},
 		"step": &Step{At: at, Source: src, ID: "6.3", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: intp(0),
 			Changes: []string{"CR-1"}, Fixes: []string{"fix"}},

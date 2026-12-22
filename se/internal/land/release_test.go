@@ -58,7 +58,7 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 
 func release(x sio.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
-	a := PushRelease(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
+	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
 	return a, out.String()
 }
 
@@ -111,7 +111,7 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.yaml:1 (main point late)" ||
-		a.Note.Remedy != "put the main point first; then se push release" {
+		a.Note.Remedy != "put the main point first; then se release" {
 		t.Fatalf("got %+v %q", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
@@ -200,7 +200,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 	p.Missing("go")
 	commit(t, tree, g, "main.go", "feat: main")
 	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "2 open findings") ||
-		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed; remedy: RUNME setup repair)") {
+		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed)") {
 		t.Fatalf("runner missing: %+v", a)
 	}
 	_ = tree.Seed("se.yaml", []byte("rule.se-007.on: false\n"))

@@ -11,15 +11,15 @@ review: person
 
 ## Bottom line
 
-The message types of 4.1, as 6.3 changed them (`ch6/i2/contracts/contracts.cue`), become Go types with a version each and one CUE schema per type: the design rules
+The message types of 4.1, as 6.3 changed them (`ch6/i2/contracts/contracts.cue`), become Go types with a version each and one CUE schema per type. These are the design rules
 every element is built against. A contract kit lets each element's own suite check what it sends and what it
-expects (Q11.c), so an element can be swapped without touching the others (Q17).
+expects (Q11.c). So an element can be swapped without touching the others (Q17).
 
 ## Decisions to bless
 
 | # | Proposal | Because | Instead (rejected) |
 |---|---|---|---|
-| D1 | Each element names its ports locally; a wiring file binds each port to a standard name (a hub subject); each message type is one small record package; the start refuses an unbound input, a type mismatch or two writers on one name (CR-19, from quackitect's wiring) | Neither side knows the other, and an element is swapped in the wiring alone; elements depend on the record, never on its producer (Scoring a structure, rule 1) | One Go package `msg` for every type: one package every element depends on; types next to their producer: every user would then depend on the producer |
+| D1 | Each element names its ports locally. A wiring file binds each port to a standard name (a hub subject). Each message type is one small record package. The start refuses an unbound input, a type mismatch or two writers on one name (CR-19, from quackitect's wiring) | Neither side knows the other, and an element is swapped in the wiring alone. Elements depend on the record, never on its producer (Scoring a structure, rule 1) | One Go package `msg` for every type: one package every element depends on. Types next to their producer: every user would then depend on the producer |
 | D2 | Each type carries `type` and `v` (a version number); a reader refuses a newer major version with cause and remedy | A process of an older SE on the same hub must fail loudly, not misread (Q5, Q6) | Unversioned JSON: silent misreads after an update |
 | D3 | The wire format is JSON (a protocol format, C10 allows it); schemas are written in CUE and generate the Go types' checks | CUE is SE's schema language (DEC-8a); JSON is what NATS clients in any language read | Protobuf: a second schema language and a build step |
 | D4 | The contract kit is a Go test helper: `msgtest.Sends(t, element, fixture)` and `msgtest.Expects(t, element, fixture)` run against recorded fixtures per type | Users' expectations become each module's contract tests, run in its own suite and in the inner loop (Q11.c as fixed at Gate 3) | A central integration suite: slow, and it tests elements together |
@@ -84,8 +84,8 @@ kit's `Sends` for `finding` and still passes, so the Agent binding is not touche
 
 - G1: every type round-trips Go → JSON → Go unchanged, and its CUE schema accepts what the Go type writes.
 - G2: a message with a newer major version is refused with cause, expectation and remedy.
-- G3: the kit fails an element's suite when the element sends a field its type does not have, or expects one that
-  the fixtures never carry.
+- G3: the kit fails an element's suite when the element sends a field its type does not have. It also fails the suite
+  when the element expects a field that the fixtures never carry.
 - Non-goals: the hub itself (HUB1); any element's behaviour; a schema registry service.
 
 ## How
@@ -102,7 +102,7 @@ fixtures per type). Fixtures are YAML files (C10) beside the schemas.
 ## Builds on
 
 - **quack5 src/q (codec, stamp, typed messages, layers), src/doors/fake, qtest.** Typed messages with a checked stamp, a push naming its predecessor, chunks; each door's fake keeps a contract run by generic contract tests. Rename to our five bus types; keep the stamp and the contract kit as they are.
-- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only; a wiring file binds each port to a standard name; one record package per shared type; the start refuses an unbound input, a type mismatch or two writers on one name; a reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
+- **quack5 src/q/wiring.go, spec/rationales/modules-stay-local.md, spec/design_output/model.md "The wiring file".** Local ports only. A wiring file binds each port to a standard name. There is one record package per shared type. The start refuses an unbound input, a type mismatch or two writers on one name. A reader gets the built-in value, marked not provided, while no writer answers. A standard name is a hub subject, not a name in the in-process index.
 
 ## Sources
 

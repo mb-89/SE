@@ -1,0 +1,563 @@
+package checks
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"maps"
+	"path"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"se/internal/api"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/msg"
+	"se/internal/settings"
+	"se/internal/state"
+)
+
+// RunName is the request for the findings of the named files, or of every file, as they are now (contracts.cue).
+const RunName = "checks/run"
+
+// SuitesPath is the file of the passes of the I/O modules' suites, which tst-003 rests on.
+const SuitesPath = ".se/io-suites.yaml"
+
+const (
+	passBatch = 32                     // the files that the owner checks before it lets an ask in
+	allWait   = 500 * time.Millisecond // the time that an ask for every file takes before the next ask gets in
+)
+
+// Owner computes the findings of one workspace, once (IT1.6). It follows no file itself: it asks the item index what
+// changed (files/since), checks these files and the files whose findings rest on the change, and keeps the findings on
+// the hub. Every command and hook asks it, and reads no file.
+type Owner struct {
+	x sio.IO
+	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due (tests).
+	told func(checked []string)
+
+	mu   sync.Mutex // guards what follows, and makes one run at a time
+	mark string     // the change up to which the owner knows the files
+	*project
+	files   map[string]followed          // what the owner knows of each file of the tree that a rule reads
+	inputs  map[string][sha256.Size]byte // the files that the project is read from (restsOn)
+	outside map[string]bool              // files that Git ignores
+	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
+	head    string                       // the commit at which findings that rest on the history were made
+	due     map[string]bool              // the files to check: true also when their bytes are the same
+	left    *keptFile                    // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
+	bad     map[string]error             // the files whose last check failed
+	said    string                       // the cause in the owner's finding, "" for none
+
+	heard atomic.Value // the mark that files/changed told last
+	wake  chan struct{}
+}
+
+// followed is what the owner knows of one file: its findings, and what they rest on.
+type followed struct {
+	sum    [sha256.Size]byte // of the bytes
+	res    Result
+	rests  rests
+	serves []string // the contract uses that a code file names in `serves:` lines
+}
+
+// Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
+// in the background, and an ask for some files does not wait for it. The stop it gives waits for the owner's end.
+func Own(x sio.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) }
+
+func own(o *Owner, p sio.HubPort) (func(), error) {
+	o.wake, o.due = make(chan struct{}, 1), map[string]bool{}
+	o.said = "?" // an owner before this one can have left its finding
+	unwatch, err := p.Watch(items.FilesName, func(v sio.Value) {
+		for _, m := range v.Messages {
+			if s, ok := m.(*msg.State); ok {
+				o.heard.Store(s.Values[items.FieldMark])
+			}
+		}
+		o.nudge()
+	})
+	if err != nil {
+		return nil, err
+	}
+	unanswer, err := p.Answer(RunName, o.answer)
+	if err != nil {
+		unwatch()
+		return nil, err
+	}
+	o.nudge()
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		var again <-chan time.Time
+		for {
+			select {
+			case <-stop:
+				return
+			case <-o.wake:
+			case <-again:
+			}
+			if again = nil; !o.work(stop) {
+				again = o.x.Clock.After(time.Minute)
+			}
+		}
+	}()
+	return func() {
+		unwatch()
+		unanswer()
+		close(stop)
+		<-done
+	}, nil
+}
+
+// nudge makes the owner ask for changes, soon.
+func (o *Owner) nudge() {
+	select {
+	case o.wake <- struct{}{}:
+	default: // it will ask anyway
+	}
+}
+
+// work takes the changes in and checks what is due, a batch at a time, until nothing is due. ok is false when it must be
+// tried again.
+func (o *Owner) work(stop <-chan struct{}) (ok bool) {
+	o.mu.Lock()
+	var err error
+	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
+		err = o.pull()
+	}
+	o.mu.Unlock()
+	if err != nil {
+		return false // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
+	}
+	for more := true; more && err == nil; {
+		select {
+		case <-stop:
+			return true
+		default:
+		}
+		o.mu.Lock() // an ask gets in between two batches
+		more, err = o.step()
+		o.mu.Unlock()
+	}
+	return err == nil
+}
+
+// step checks a batch of the files that are due, and says whether more can be due. The caller holds o.mu.
+func (o *Owner) step() (more bool, err error) {
+	batch := make([]string, 0, passBatch)
+	for p := range o.due {
+		if batch = append(batch, p); len(batch) == passBatch {
+			break
+		}
+	}
+	if len(batch) > 0 {
+		err = o.check(batch)
+	} else {
+		err = o.leave()
+	}
+	o.tell(cmp.Or(err, o.failure()))
+	if len(batch) == 0 && o.told != nil {
+		o.told(nil)
+	}
+	return len(batch) > 0, err
+}
+
+// leave keeps the rules that the tree leaves out, when no file is due and they are not those that were kept last. From
+// then on the open findings are known. The caller holds o.mu.
+func (o *Owner) leave() error {
+	if len(o.due) > 0 || len(o.bad) > 0 {
+		return nil
+	}
+	var res Result
+	for _, p := range slices.Sorted(maps.Keys(o.files)) {
+		res.add(Result{Missed: o.files[p].res.Missed})
+	}
+	now := res.left()
+	if o.left != nil && reflect.DeepEqual(*o.left, now) {
+		return nil
+	}
+	err := keepAll(o.x, []keptFile{now}, o.left == nil)
+	if err == nil {
+		o.left = &now
+	}
+	return err
+}
+
+// restsOn says whether the project of a run is read from p, so that findings of the whole tree rest on it: the settings,
+// the modules, the process with its templates, and what Git ignores.
+func restsOn(p string) bool {
+	dir, base := path.Dir(p)+"/", path.Base(p)
+	return !items.Planted(p) && (p == settings.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
+		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
+}
+
+// reads says whether a rule reads p.
+func (o *Owner) reads(p string) bool {
+	return !items.Planted(p) && slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) })
+}
+
+// pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
+func (o *Owner) pull() error {
+	ch, err := items.AskRecord[items.Changes](o.x.Hub, ModuleName, "se", items.SinceName, map[string]any{items.FieldMark: o.mark})
+	if err != nil {
+		return err
+	}
+	var tree map[string]bool // the files of the tree, asked at the first need
+	inTree := func() (map[string]bool, error) {
+		if tree != nil {
+			return tree, nil
+		}
+		ps, err := Tree(o.x.VCS)
+		if err != nil {
+			return nil, err
+		}
+		tree = make(map[string]bool, len(ps))
+		for _, p := range ps {
+			tree[p] = true
+		}
+		return tree, nil
+	}
+	if ch.All || ch.New {
+		if _, err := inTree(); err != nil {
+			return err
+		}
+		ch.Paths = slices.Concat(slices.Collect(maps.Keys(tree)), slices.Collect(maps.Keys(o.files)), slices.Collect(maps.Keys(o.inputs)))
+	}
+	anew := ch.New
+	for _, p := range ch.Paths {
+		if was, in := o.inputs[p]; !anew && restsOn(p) && o.sum(p) != was {
+			if anew = in; !in { // a new file, which Git can ignore
+				if _, err := inTree(); err != nil {
+					return err
+				}
+				anew = tree[p]
+			}
+		}
+	}
+	if anew {
+		if _, err := inTree(); err != nil {
+			return err
+		}
+		if err := o.again(tree); err != nil {
+			return err
+		}
+		o.mark = ch.Mark
+		return nil
+	}
+	for _, p := range ch.Paths {
+		if p == SuitesPath {
+			o.dueWhere(func(f followed) bool { return f.rests.suite != "" })
+		}
+		if _, held := o.files[p]; !held { // it may have come or gone
+			o.linked(p)
+			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
+				continue
+			}
+			if _, err := inTree(); err != nil {
+				return err
+			}
+			if !tree[p] {
+				o.outside[p] = true
+				continue
+			}
+			if isCode(p) {
+				o.dueWhere(func(f followed) bool { return f.rests.uses })
+			}
+		}
+		o.due[p] = o.due[p]
+	}
+	ids, twice := setOfAll(ch.IDs), setOfAll(ch.Twice)
+	o.dueWhere(func(f followed) bool {
+		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
+	})
+	if head := o.history(); head != o.head {
+		o.head = head
+		o.dueWhere(func(f followed) bool { return f.rests.git })
+	}
+	o.mark = ch.Mark
+	return nil
+}
+
+// setOfAll gives ps as a set.
+func setOfAll(ps []string) map[string]bool {
+	out := make(map[string]bool, len(ps))
+	for _, p := range ps {
+		out[p] = true
+	}
+	return out
+}
+
+// sum gives the digest of the bytes of p; that of a file that is not there is zero.
+func (o *Owner) sum(p string) [sha256.Size]byte {
+	b, err := o.x.Files.Read(p)
+	if err != nil {
+		return [sha256.Size]byte{}
+	}
+	return sha256.Sum256(b)
+}
+
+// history gives the head commit when findings rest on the history, else the one noted last.
+func (o *Owner) history() string {
+	for _, f := range o.files {
+		if f.rests.git {
+			c, _ := o.x.VCS.Head("HEAD")
+			return c.ID
+		}
+	}
+	return o.head
+}
+
+// again makes every file of the tree due, and forgets what was known. The caller holds o.mu.
+func (o *Owner) again(tree map[string]bool) error {
+	gone, err := gone(o.x, slices.Collect(maps.Keys(tree)))
+	if err != nil {
+		return err
+	}
+	o.project = newProject()
+	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
+	o.suites, o.due, o.bad, o.left = map[string]bool{}, map[string]bool{}, map[string]error{}, nil
+	for p := range tree {
+		if restsOn(p) {
+			o.inputs[p] = o.sum(p)
+		}
+		if o.reads(p) {
+			o.due[p] = true
+		}
+	}
+	for _, p := range gone {
+		o.due[p] = true
+	}
+	return nil
+}
+
+// dueWhere makes the files due that fn picks, whatever their bytes.
+func (o *Owner) dueWhere(fn func(f followed) bool) {
+	for p, f := range o.files {
+		if fn(f) {
+			o.due[p] = true
+		}
+	}
+}
+
+// linked makes the files due that link to p or to a folder that holds it.
+func (o *Owner) linked(p string) {
+	o.dueWhere(func(f followed) bool {
+		return slices.ContainsFunc(f.rests.links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
+	})
+}
+
+// check runs every rule on the files ps, at the levels of the project, and keeps their findings. It leaves out a file
+// that is only due for new bytes and has the old ones. A file that cannot be read does not stop the others: bad keeps
+// why. An error is one that stops the check of every file. The caller holds o.mu.
+func (o *Owner) check(ps []string) error {
+	t := newRun(o.x)
+	t.project = o.project
+	var run []string
+	now := map[string]followed{}
+	for _, p := range ps {
+		was, held := o.files[p]
+		b, err := o.x.Files.Read(p)
+		delete(o.bad, p)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			o.bad[p] = err
+			delete(o.files, p)
+			continue
+		}
+		if err == nil {
+			f := followed{sum: sha256.Sum256(b)}
+			if held && !o.due[p] && f.sum == was.sum {
+				continue
+			}
+			if isCode(p) {
+				f.serves = servedBy(b)
+			}
+			t.texts[p], now[p] = b, f
+		}
+		run = append(run, p)
+	}
+	t.gather(run)
+	for _, p := range run {
+		res, err := t.check("", p, true)
+		if err = errors.Join(err, t.index); err != nil {
+			return err
+		}
+		if f, there := now[p]; there {
+			f.res, f.rests = res, t.rests
+			now[p] = f
+		}
+	}
+	if err := t.flush(false); err != nil {
+		return err
+	}
+	for _, p := range ps {
+		delete(o.due, p)
+	}
+	for _, p := range run {
+		was, held := o.files[p]
+		f, there := now[p]
+		if held && !slices.Equal(was.serves, f.serves) {
+			o.dueWhere(func(f followed) bool { return f.rests.uses })
+		}
+		switch {
+		case there:
+			o.files[p] = f
+		case held:
+			delete(o.files, p)
+			o.linked(p)
+		}
+	}
+	for m, stale := range t.stale {
+		if was, known := o.suites[m]; known && was != stale {
+			o.dueWhere(func(f followed) bool { return f.rests.suite == m })
+		}
+		o.suites[m] = stale
+	}
+	if o.told != nil && len(run) > 0 {
+		o.told(run)
+	}
+	return nil
+}
+
+// failure gives the files whose last check failed as one error.
+func (o *Owner) failure() error {
+	if len(o.bad) == 0 {
+		return nil
+	}
+	first := slices.Min(slices.Collect(maps.Keys(o.bad)))
+	return fmt.Errorf("%d not checked: %s: %w", len(o.bad), first, o.bad[first])
+}
+
+// tell keeps the failure of the owner as a finding, and closes it when err is nil. The path is the owner's own: a good
+// run of the command se check closes the findings on its path. The caller holds o.mu.
+func (o *Owner) tell(err error) {
+	const at = "the background checks"
+	cause, fs := "", []Finding{api.Closed(FailRule, at)}
+	if err != nil {
+		cause = at + " failed (" + err.Error() + ")"
+		fs = append(fs, Finding{Rule: FailRule, Severity: "warning", Path: at, Cause: cause, Remedy: "run se check --all"})
+	}
+	if cause != o.said && Apply(o.x, fs) == nil { // a failed write is tried again with the next change
+		o.said = cause
+	}
+}
+
+// answer gives the findings of the files that an ask names, or of every file, as the files are now. The session of the
+// ask is the chat whose levels are in force.
+func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
+	r, ok := ask.(*msg.Request)
+	if !ok {
+		return nil, &msg.Refusal{Cause: RunName + " got a " + msg.NameOf(ask), Expectation: "a request with paths",
+			Remedy: "send a request message"}
+	}
+	all, _ := r.Args["all"].(bool)
+	var ps []string
+	list, _ := r.Args["paths"].([]any)
+	for _, v := range list {
+		if p, _ := v.(string); p != "" {
+			ps = append(ps, p)
+		}
+	}
+	if len(ps) == 0 && !all {
+		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
+			Remedy: "name the files to check"}
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if err := o.pull(); err != nil { // what changed before the ask counts
+		return nil, err
+	}
+	defer func() {
+		if len(o.due) > 0 { // the files that the changes alter
+			o.nudge()
+		}
+	}()
+	if all {
+		until := o.x.Clock.Now().Add(allWait)
+		for len(o.due) > 0 {
+			if !o.x.Clock.Now().Before(until) {
+				return items.Record(RunName, Result{Due: len(o.due)})
+			}
+			if _, err := o.step(); err != nil {
+				return nil, err
+			}
+		}
+		if err := o.failure(); err != nil {
+			return nil, err
+		}
+		ps = slices.Sorted(maps.Keys(o.files))
+	}
+	res, err := o.findings(r.Session, ps)
+	if err = cmp.Or(err, o.leave()); err != nil {
+		return nil, err
+	}
+	return items.Record(RunName, res)
+}
+
+// findings gives the findings of ps at the levels in force in the chat. The caller holds o.mu.
+func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
+	t := newRun(o.x)
+	t.project = o.project
+	if !maps.Equal(levelsIn(t.layers(chat)), levelsIn(t.layers(""))) { // in this order: the project keeps its own levels
+		return t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
+	}
+	var due, other []string
+	for _, p := range ps {
+		if _, is := o.due[p]; is {
+			due = append(due, p)
+		} else if _, held := o.files[p]; !held {
+			other = append(other, p) // Git ignores it, or it is gone: nobody follows it
+		}
+	}
+	if len(due) > 0 {
+		if err := o.check(due); err != nil {
+			return res, err
+		}
+		o.tell(o.failure())
+	}
+	if len(other) > 0 {
+		if res, err = paths(o.x, chat, other, true, false); err != nil {
+			return res, err
+		}
+	}
+	for _, p := range ps {
+		if f, held := o.files[p]; held {
+			res.add(f.res)
+		}
+	}
+	return res, nil
+}
+
+// levelsIn gives the level of each rule in force in in; none for a rule that is off.
+func levelsIn(in state.Layers) map[string]string {
+	out := map[string]string{}
+	for id := range levels() {
+		if l, on := level(in, id, ""); on {
+			out[id] = l
+		}
+	}
+	return out
+}
+
+// asked gives the findings of ps, or with whole of every file, from the owner of the workspace at the levels in force in
+// the chat. ok is false when no owner answers, or it failed: the caller then runs the checks itself.
+func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool) {
+	if x.Hub == nil || len(ps) == 0 && !whole {
+		return res, false
+	}
+	args := map[string]any{"paths": ps}
+	if whole {
+		args = map[string]any{"all": true}
+	}
+	for {
+		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
+		if err != nil || res.Due == 0 {
+			return res, err == nil
+		}
+	}
+}

@@ -18,6 +18,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/osdoor"
 )
 
 // Real is the files module on the disk. Relative paths are under Root, the repository. With Rules.Repo unset, the
@@ -50,7 +51,7 @@ func (r Real) modes() (dir, file os.FileMode) {
 
 // rules are the rules with the repository's absolute path, comparing real paths.
 func (r Real) rules() Rules {
-	if r.Repo == "" {
+	if r.Repo == "" && !r.NoRepo {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
 		}
@@ -128,7 +129,7 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := os.ReadFile(r.full(q, a))
+	b, err := ReadWhole(r.full(q, a))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}
@@ -182,7 +183,7 @@ func (r Real) replace(full string, data []byte) error {
 func Replace(full string, data []byte, mode os.FileMode) error {
 	f, err := tempFile(full, string(data), mode)
 	if err == nil {
-		err = swap(f, full, os.Rename)
+		err = theDisk().swap(f, full)
 	}
 	if err != nil && f != "" {
 		_ = os.Remove(f)
@@ -193,7 +194,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
 	if err != nil {
 		return "", err
 	}
@@ -215,7 +216,7 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 		return err
 	}
 	defer unlock()
-	old, err := os.ReadFile(full)
+	old, err := ReadWhole(full)
 	if errors.Is(err, os.ErrNotExist) {
 		old, err = nil, nil
 	}
@@ -229,90 +230,53 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 	return r.replace(full, data)
 }
 
-// The lock of a file: a lock file in the system temp folder, named by the hash of the file's path, so the
-// repository holds no lock file. A lock older than staleLock was left by a stopped process. Every wait and every
-// age goes by the module's clock (C40).
-const (
-	lockWait  = 30 * time.Second
-	staleLock = 10 * time.Second
-)
+// lockWait is how long a caller waits for a file's lock, by the module's clock (C40).
+const lockWait = 30 * time.Second
 
-// lock takes the file's lock. The lock file holds the name of the temp file it was linked from, its holder's
-// token: unlock removes the lock only while it is still its holder's. A stale lock is removed only by the holder
-// of a second lock file (".break"), who looks again first, so two waiters cannot both remove locks and both hold one.
+// lockFolders gives the folders for the lock files; the first that serves is used. The folder of the environment
+// (TMPDIR) differs between a shell and the sandbox of an agent, so /tmp comes first where the system has it.
+func lockFolders() []string {
+	if runtime.GOOS == "windows" {
+		return []string{os.TempDir()}
+	}
+	return []string{"/tmp", os.TempDir()}
+}
+
+// lock takes the file's lock: an OS lock (osdoor.TryLock) on a file in a temp folder (lockFolders), named by the hash
+// of the file's path, so the repository holds no lock file. The OS frees the lock when its holder ends. So no lock is
+// stale, and no age can take it from a holder that is slow.
 func (r Real) lock(full string) (unlock func(), err error) {
 	abs, err := filepath.Abs(full)
 	if err != nil {
 		return nil, err
 	}
 	h := sha256.Sum256([]byte(abs))
-	l := filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
-	c := r.clock()
-	for end := c.Now().Add(lockWait); ; {
-		token, err := take(l)
-		if err == nil {
-			return func() {
-				if b, err := os.ReadFile(l); err == nil && string(b) == token {
-					_ = os.Remove(l)
-				}
-			}, nil
+	for _, dir := range lockFolders() {
+		if unlock, err = r.lockAt(full, filepath.Join(dir, "se-oslock-"+hex.EncodeToString(h[:12]))); !errors.Is(err, errNoLock) {
+			return unlock, err
 		}
-		if !errors.Is(err, os.ErrExist) {
-			return nil, err
+	}
+	return nil, err
+}
+
+// errNoLock is the error of a lock file that cannot be used.
+var errNoLock = errors.New("no lock")
+
+// lockAt takes the lock of the file full on the lock file l; errNoLock when l cannot be used.
+func (r Real) lockAt(full, l string) (unlock func(), err error) {
+	c := r.clock()
+	for end := c.Now().Add(lockWait); ; c.Sleep(2 * time.Millisecond) {
+		unlock, held, err := osdoor.Real{}.TryLock(l)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w: %w", full, errNoLock, err)
+		}
+		if !held {
+			return unlock, nil
 		}
 		if c.Now().After(end) {
 			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)
 		}
-		if r.stale(l) {
-			r.breakLock(l)
-		} else {
-			c.Sleep(2 * time.Millisecond)
-		}
 	}
-}
-
-// take makes the lock file l with a new token, or fails with os.ErrExist when it is there.
-func take(l string) (string, error) {
-	t, err := os.CreateTemp(filepath.Dir(l), filepath.Base(l)+".tmp-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(t.Name())
-	token := filepath.Base(t.Name())
-	_, err = t.WriteString(token)
-	if err = errors.Join(err, t.Close()); err != nil {
-		return "", err
-	}
-	if err := os.Link(t.Name(), l); err != nil {
-		if _, serr := os.Lstat(l); serr == nil {
-			return "", os.ErrExist
-		}
-		return "", err
-	}
-	return token, nil
-}
-
-// stale says whether the lock file l is older than staleLock by the clock.
-func (r Real) stale(l string) bool {
-	st, err := os.Stat(l)
-	return err == nil && r.clock().Now().Sub(st.ModTime()) > staleLock
-}
-
-// breakLock removes the stale lock l under the second lock l.break; a break lock that is stale itself is removed.
-func (r Real) breakLock(l string) {
-	b := l + ".break"
-	f, err := os.OpenFile(b, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if r.stale(b) {
-			_ = os.Remove(b)
-		}
-		return
-	}
-	_ = f.Close()
-	if r.stale(l) {
-		_ = os.Remove(l)
-	}
-	_ = os.Remove(b)
 }
 
 // clock gives the module's clock: the system clock unless the module names one.
@@ -426,22 +390,62 @@ func Folder(dir string) fs.FS { return os.DirFS(dir) }
 // asideMax is how many old files swap tries for a file in use: <name>.old, then .old1 to .old9.
 const asideMax = 10
 
-// swap renames tmp over full. Where full is in use and cannot be replaced, as a running program on Windows (HUB1.12),
-// it first moves full aside to the first of <name>.old, <name>.old1, ... that it can take, then renames tmp in. The
-// program that runs keeps its image under the old name; a later swap replaces that file once it no longer runs.
-func swap(tmp, full string, rename func(from, to string) error) error {
-	err := rename(tmp, full)
-	if err == nil || !errors.Is(err, fs.ErrPermission) {
+// ReadWhole gives the bytes of the file at full: those before a Replace or those after it. On Windows it lets a
+// Replace go on while it reads, and it waits a moment for a program that holds the file.
+func ReadWhole(full string) ([]byte, error) {
+	var b []byte
+	err := theDisk().patient(func() (err error) { b, err = readShared(full); return err })
+	return b, err
+}
+
+// patience is how long patient goes on: a reader, a virus scanner or an indexer holds a file for some milliseconds.
+const patience = time.Second
+
+// disk is what swap needs of the system: a rename, whether an error says that another program holds the file, and a wait.
+type disk struct {
+	rename func(from, to string) error
+	busy   func(error) bool
+	sleep  func(time.Duration)
+}
+
+func theDisk() disk { return disk{os.Rename, busy, time.Sleep} }
+
+// patient does do again while another program holds the file, a little later each time, up to patience.
+func (d disk) patient(do func() error) error {
+	var err error
+	for wait, spent := time.Millisecond, time.Duration(0); ; wait = min(2*wait, 50*time.Millisecond) {
+		if err = do(); err == nil || !d.busy(err) || spent >= patience {
+			return err
+		}
+		d.sleep(wait)
+		spent += wait
+	}
+}
+
+// swap renames tmp over full. On Windows another program may hold full. A program that runs is never let go, so its
+// file moves aside at once to the first of <name>.old, <name>.old1, ... that swap can take, and keeps its image under
+// that name; a later swap replaces that file once it no longer runs (HUB1.12). Any other file, tmp too, is held for a
+// moment only: swap waits for it. When the wait does not help, the program goes back to its place.
+func (d disk) swap(tmp, full string) error {
+	err := d.rename(tmp, full)
+	if err == nil || !d.busy(err) {
 		return err
 	}
+	put := func() error { return d.patient(func() error { return d.rename(tmp, full) }) }
 	for i := range asideMax {
+		if !strings.EqualFold(filepath.Ext(full), ".exe") {
+			break
+		}
 		aside := full + ".old"
 		if i > 0 {
 			aside += strconv.Itoa(i)
 		}
-		if rename(full, aside) == nil {
-			return rename(tmp, full)
+		if d.rename(full, aside) == nil {
+			if err = put(); err != nil {
+				err = errors.Join(err, d.patient(func() error { return d.rename(aside, full) }))
+			}
+			return err
 		}
 	}
-	return err
+	return put()
 }

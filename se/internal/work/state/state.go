@@ -4,9 +4,12 @@
 package state
 
 import (
+	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -31,6 +34,11 @@ type Step struct {
 	RenamedFrom []string
 }
 
+// Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
+func Owned(steps []Step, p string) bool {
+	return slices.ContainsFunc(steps, func(s Step) bool { return s.ownerOf(p) != "" })
+}
+
 // ownerOf gives the owned path of the step that holds p, or "".
 func (s Step) ownerOf(p string) string {
 	for _, o := range s.Owns {
@@ -41,11 +49,12 @@ func (s Step) ownerOf(p string) string {
 	return ""
 }
 
-// Git is what the derivation needs of version control: the log, a file at a ref and the changed paths. The Git
-// door gives it, and so does the Work module's reader of vc/read.
+// Git is what the derivation needs of version control: the checkpoints, the files of a commit and the changed paths. The
+// Git door gives it (sio.VersionControl), and so does the Work module's reader of vc/read.
 type Git interface {
-	Log(ref string) ([]sio.Commit, error)
-	Show(ref, path string) ([]byte, error)
+	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
+	Head(ref string) (sio.Commit, error)
+	Files(ref string) ([]string, error)
 	Changed(base string) ([]string, error)
 }
 
@@ -69,6 +78,7 @@ type States struct {
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
 // checkpoints: a foreign project, where SE starts from nothing (F13). An uncommitted edit counts as a change (W4).
+// A read that fails gives no states: a step whose changes are not known is not green.
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{}}
@@ -85,45 +95,64 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	for _, s := range steps {
 		ids[s.ID], byID[s.ID] = s.ID, s
 	}
-	log, _ := g.Log("HEAD")           // no commits: no steps done
+	head, err := g.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet: no step is done
+		return st, st.derive(steps, f, map[string]bool{})
+	}
+	if err != nil {
+		return st, fmt.Errorf("the head commit could not be read: %w", err)
+	}
+	marks, from, err := g.Trailed(head.ID, vc.TrailerStep)
+	if err != nil {
+		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
+	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
-	for i, c := range log {
+	for _, c := range marks {
 		t := c.Trailers.Get(vc.TrailerStep)
 		id, ok := ids[t]
 		switch {
-		case t == "":
-			continue
 		case !ok:
 			if !slices.Contains(st.Strange, t) {
 				st.Strange = append(st.Strange, t)
 			}
 			continue
-		case checkpoint[id] == "" && Holds(g, log[i:], byID[id]):
-			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+		case checkpoint[id] == "":
+			holds, err := Holds(g, c.ID, byID[id])
+			if err != nil {
+				return st, fmt.Errorf("the checkpoint of step %s could not be read: %w", id, err)
+			}
+			if holds {
+				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+			}
 		}
 		if last == "" {
 			last = c.ID
 		}
 	}
-	if last == "" && len(log) > 0 {
-		last = log[len(log)-1].ID
+	if last == "" && len(from) > 0 {
+		last = from[0]
+	}
+	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
+	if err != nil {
+		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
-	changed := func(id string) []string {
-		if _, ok := since[id]; !ok && id != "" {
-			since[id], _ = g.Changed(id)
-		}
-		return since[id]
-	}
 	done := map[string]bool{}
+	of := map[string][]Step{} // commit -> the steps that are compared with it
 	for _, s := range steps {
-		cp, ok := checkpoint[s.ID]
-		if !ok {
-			cp = last
+		cp := cmp.Or(checkpoint[s.ID], last)
+		of[cp] = append(of[cp], s)
+	}
+	for _, s := range steps {
+		cp, ok := cmp.Or(checkpoint[s.ID], last), checkpoint[s.ID] != ""
+		if _, ok := since[cp]; !ok && cp != "" {
+			if since[cp], err = sinceCommit(g, of[cp], cp, head.ID, tree); err != nil {
+				return st, fmt.Errorf("the changes since the checkpoint %s could not be read: %w", cp, err)
+			}
 		}
 		var mine []string
-		for _, p := range changed(cp) {
+		for _, p := range since[cp] {
 			if s.ownerOf(p) != "" {
 				mine = append(mine, p)
 			}
@@ -145,6 +174,26 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		}
 	}
 	return st, st.derive(steps, f, done)
+}
+
+// sinceCommit gives the files of the steps that differ from the commit cp now: those that differ between cp and head, and
+// those of tree, which differ from head. Two commits compare fast and always the same, so the working tree is compared
+// once for all checkpoints. A file of the steps that is in both may be as in cp again: Git compares the tree with cp then,
+// for it knows the line ends, the filters and the modes.
+func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string, error) {
+	if cp == head {
+		return tree, nil
+	}
+	between, err := g.Changed(cp + ".." + head)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(tree, func(p string) bool { return Owned(steps, p) && slices.Contains(between, p) }) {
+		return g.Changed(cp)
+	}
+	out := slices.Concat(tree, between)
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
@@ -190,38 +239,22 @@ func repeatable(steps []Step, id string) bool {
 	return i >= 0 && steps[i].Repeatable
 }
 
-// Holds says whether the commit log[0] holds an owned path of the step (C42: a checkpoint counts when its owned
-// paths existed in that commit). log is the commit and its ancestors: an owned folder holds a file one of them
-// changed, when the commit has it.
-func Holds(g Git, log []sio.Commit, s Step) bool {
-	seen := map[string]bool{}
-	has := func(p string) bool {
-		if seen[p] {
-			return false
-		}
-		seen[p] = true
-		_, err := g.Show(log[0].ID, p)
-		return err == nil
-	}
+// Holds says whether the commit holds an owned path of the step: a file, or a folder with a file (C42: a checkpoint counts
+// when its owned paths existed in that commit).
+func Holds(g Git, commit string, s Step) (bool, error) {
 	for _, o := range s.Owns {
-		if !strings.HasSuffix(o, "/") && has(o) {
-			return true
+		_, err := g.Files(commit + ":" + strings.TrimSuffix(o, "/"))
+		if !errors.Is(err, sio.ErrNotFound) {
+			return err == nil, err
 		}
 	}
-	for _, c := range log {
-		for _, p := range c.Files {
-			if strings.HasSuffix(s.ownerOf(p), "/") && has(p) {
-				return true
-			}
-		}
-	}
-	return false
+	return false, nil
 }
 
 // InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
-// are now, uncommitted edits included.
+// are now, uncommitted edits included. A text counts with LF: Git may write its lines with CRLF on one machine only.
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {
@@ -248,6 +281,9 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 func walk(f sio.Files, p string) ([]string, error) {
 	b, err := f.Read(p)
 	if err == nil {
+		if !bytes.Contains(b, []byte{0}) { // git takes a file with a NUL for no text, too
+			b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
+		}
 		return []string{p + " sha256=" + sum(b)}, nil
 	}
 	names, lerr := f.List(p)

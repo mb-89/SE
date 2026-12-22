@@ -110,16 +110,15 @@ func TestTheHookTable(t *testing.T) {
 	if err := json.Unmarshal(out["hooks/hooks.json"], &got); err != nil {
 		t.Fatalf("hooks.json: %v", err)
 	}
-	const se, fwd, pre, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "/h/.se/bin/se-hook --se hook PreToolUse", "http://127.0.0.1:27190/hook/claude"
+	const se, fwd, url = "/h/.se/bin/se hook ", "/h/.se/bin/se-hook --harness claude", "http://127.0.0.1:27190/hook/claude"
 	want := map[string][]string{
 		"SessionStart":        {"|command " + se + "SessionStart", "|command " + fwd},
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
-		"PreToolUse":          {"|command " + pre, "|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"|command " + se + "PostToolUse"},
+		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
+		"PostToolUse":         {"Write|Edit|MultiEdit|command " + se + "PostToolUse"},
 		"PreCompact":          {"|command " + se + "PreCompact", "|http " + url},
-		"Stop":                {"|command " + se + "Stop"},
-		"SessionEnd":          {"|command " + se + "SessionEnd", "|http " + url},
+		"SessionEnd":          {"clear|command " + se + "SessionEnd", "|http " + url},
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))

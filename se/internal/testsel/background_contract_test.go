@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -18,15 +19,15 @@ const instance = "checks"
 // sessionSetting is the fixture of example "a session setting" of settings/effective.
 const sessionSetting = "settings/a-session-setting.yaml"
 
-// settings/effective, reads the default: no writer answers; the element reads the default, not provided: off, 5 min.
+// settings/effective, reads the default: no writer answers; the element reads the default, not provided: off, 5 min, and says it.
 func TestContractSettingsReadsTheDefault(t *testing.T) {
 	h := fakehub.New(t, instance)
 	v, err := h.Port().Read(SettingsName)
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
 	}
-	if m := ReadMode(v); m.On || m.Quiet != DefaultQuiet || m.Note != "" {
-		t.Fatalf("on the default: %+v; want off, 5 min, no note", m)
+	if m := ReadMode(v); m.On || m.Quiet != DefaultQuiet || !strings.Contains(m.Note, "not checked: settings/effective is missing") {
+		t.Fatalf("on the default: %+v; want off, 5 min, and the note that nobody wrote the settings", m)
 	}
 	h.Done()
 }

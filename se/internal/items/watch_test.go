@@ -44,14 +44,21 @@ func watchOn(t *testing.T, w *world, x *Index) *rig { t.Helper(); return watchWi
 // watchWith gives a rig whose watcher reports the index findings through rep (IT1.5); nil for none.
 func watchWith(t *testing.T, w *world, x *Index, rep *Reporter) *rig {
 	t.Helper()
+	return watchAgain(t, w, x, rep, nil)
+}
+
+// watchAgain is watchWith with the open of another watcher door.
+func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (sio.Watcher, error)) *rig {
+	t.Helper()
 	r := &rig{world: w, x: x, src: watch.NewFake(), clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		armed: make(chan struct{}, 64), bursts: make(chan Burst, 64)}
 	var err error
 	if r.reader, err = w.bus.Port("checks"); err != nil {
 		t.Fatal(err)
 	}
-	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Clock: r.clock,
-		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
+	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Open: open, Clock: r.clock,
+		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
+		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
@@ -308,6 +315,38 @@ func TestNewIgnoredAndDeleted(t *testing.T) {
 	}
 	if _, ok := r.x.Get("docs/F13.md"); !ok {
 		t.Error("docs/F13.md is not indexed again")
+	}
+}
+
+// A step of the process owns files of any kind, and its state changes with them: items/changed names a file that Also
+// names when it changes, when it goes, and when a rescan finds it as committed again.
+func TestFollowedFiles(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/goals.md", item("F12", "One", ""))
+	w.seed("src/x.go", "package x\n")
+	w.commit()
+	r := newRig(t, w)
+	r.w.o.Also = func(p string) bool { return p == "docs/goals.md" || p == "src/x.go" }
+	gone := func(p string) { w.tree.Delete(p); r.src.Remove(p) }
+	for _, c := range []struct {
+		what string
+		do   func()
+		want string
+	}{
+		{"an edit", func() { r.edit("src/x.go", "package y\n") }, "src/x.go"},
+		{"a file that goes", func() { gone("src/x.go") }, "src/x.go"},
+		{"an empty file in its place", func() { r.edit("src/x.go", "") }, "src/x.go"},
+		{"a rescan of the file as committed", func() { w.seed("src/x.go", "package x\n"); r.src.Lose(nil) }, "src/x.go"},
+		{"an item that goes", func() { gone("docs/goals.md") }, "docs/goals.md"},
+	} {
+		if err := w.port.Write(ChangedName); err != nil {
+			t.Fatal(err)
+		}
+		c.do()
+		r.burst()
+		if got := itemPaths(r.changed()); !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%s: items/changed %v; want %s", c.what, got, c.want)
+		}
 	}
 }
 
