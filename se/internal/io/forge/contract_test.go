@@ -78,7 +78,7 @@ func asJSON(i issues.Issue) map[string]any {
 	}
 	return map[string]any{"number": i.Number, "id": i.ID, "title": i.Title, "body": i.Body, "state": i.State,
 		"labels": ls, "comments": i.Comments, "repository_url": "https://api.github.com/repos/" + i.Repo,
-		"issue_dependencies_summary": map[string]any{"total_blocked_by": i.BlockedBy}}
+		"issue_dependencies_summary": map[string]any{"total_blocked_by": i.BlockedBy, "blocked_by": i.OpenBlockers}}
 }
 
 func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
@@ -193,7 +193,7 @@ func TestGetGivesTheIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i.Repo != repo || i.Number != 12 || i.Title != "WP-12" || i.Body != "plan of WP-12" || i.State != "open" ||
-			strings.Join(i.Labels, ",") != "se:package,se:iter-2" || i.BlockedBy != 1 {
+			strings.Join(i.Labels, ",") != "se:package,se:iter-2" || i.BlockedBy != 1 || i.OpenBlockers != 1 {
 			t.Fatalf("got %+v", i)
 		}
 	})

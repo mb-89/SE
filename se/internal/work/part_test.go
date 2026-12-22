@@ -200,3 +200,61 @@ func ids(t *testing.T, p sio.HubPort) map[string]msg.Finding {
 	}
 	return out
 }
+
+// limitedHost refuses its first list for the rate limit, and counts the lists.
+type limitedHost struct {
+	issues.Host
+	lists chan int
+	n     int
+}
+
+func (h *limitedHost) List(repo string, labels []string) ([]issues.Issue, error) {
+	h.n++
+	h.lists <- h.n
+	if h.n == 1 {
+		return nil, &issues.RateLimited{Wait: 2*time.Minute + time.Second}
+	}
+	return h.Host.List(repo, labels)
+}
+
+// A forge that refuses for its rate limit is asked again only after the time that it named: here two minutes.
+func TestQueuePartWaitsOutTheRateLimit(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(c), c, "proj-0000abcd", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	h := &limitedHost{Host: issues.NewFake(c.Now), lists: make(chan int, 9)}
+	defer Queuer(func(string) Source { return Source{Project: true, Host: h, Repo: "acme/app"} })("/work/proj", partHub{b})()
+	asked := func(wait time.Duration) bool {
+		select {
+		case <-h.lists:
+			return true
+		case <-time.After(wait):
+			return false
+		}
+	}
+	if !asked(5 * time.Second) {
+		t.Fatal("the part did not ask at its start")
+	}
+	time.Sleep(50 * time.Millisecond) // the refusal is noted after the list returns
+	cp, err := b.Port("clock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{false, false, true} {
+		m := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
+			Values: map[string]any{"minute": time.Date(2026, 12, 17, 21, i+1, 0, 0, time.UTC).Format("2006-01-02T15:04Z")}}
+		if err := cp.Write(clock.Name, m); err != nil {
+			t.Fatal(err)
+		}
+		wait := 300 * time.Millisecond
+		if want {
+			wait = 5 * time.Second
+		}
+		if got := asked(wait); got != want {
+			t.Errorf("minute %d: asked %v; want %v", i+1, got, want)
+		}
+	}
+}
