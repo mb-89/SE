@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"sync"
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
@@ -94,7 +95,10 @@ func schema() state.Schema {
 }
 
 // OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
-func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+// oldSettings is the schema for OldSetting, which only reads it: the manifests built into se do not change.
+var oldSettings = sync.OnceValue(schema)
+
+func OldSetting(key string) bool { _, ok := oldSettings()[key]; return ok }
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {

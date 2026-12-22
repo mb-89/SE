@@ -183,6 +183,9 @@ func (o *Service) files() []file {
 	return out
 }
 
+// builtin gives the manifests built into se, which do not change: a call of the sentinel waits for the owner's read.
+var builtin = sync.OnceValues(func() ([]*msg.Item, error) { return resolve.Value(resolve.Builtin()) })
+
 // layers reads the registered parameters and the values of the files.
 func (o *Service) layers(files []file) (layers, error) {
 	l := layers{project: map[string]Entry{}, chats: map[string][]Override{}}
@@ -191,7 +194,7 @@ func (o *Service) layers(files []file) (layers, error) {
 		return l, err
 	}
 	if !manifests.Provided { // no component adds a manifest: SE's own hold every parameter
-		items, err := resolve.Value(resolve.Builtin())
+		items, err := builtin()
 		if err != nil {
 			return l, err
 		}
