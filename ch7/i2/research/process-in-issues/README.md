@@ -26,7 +26,8 @@ owner says yes to its three recommended answers. Nothing here is on an issue yet
 
 **Agreed with the session of the gates.** The small form of an issue is called `step`: one hand-in, one bless, and `step:` in
 the front matter names the step. The merge message gets `SE-Issue: <owner/name>#<number>` and
-`SE-Blessed: <login> <time>`, only for the yes of a person. The flow tool has neither yet.
+`SE-Blessed: <login> <time>`, only for the yes of a person. Both are built on the
+branch `work/step-issue` of se-flow and not in its `main` yet. SE's side of the gates is on `work/gate-issue`.
 
 **Questions that stay in the texts.** The three answers do not settle them:
 
@@ -63,7 +64,7 @@ without a question. `D` stands for `ch7/i2/research/process-in-issues`, and the 
 only files below `ch7/i2/research/`.
 
 **1. The owner, in the cockpit.** The page takes a bless with words as a bless with changes, and the worker then works by
-these words.
+these words. For a design that is one bless. The result comes back later for its own bless, as always.
 
 - Bless #2527, #2526, #2593, #2563, #2564, #2528 and #2617, each with this line and its own number: "Take the text of
   `D/2527.txt` in `main` in place of this design, and build that."
@@ -110,5 +111,5 @@ today in a dry run. The round of the integrator would not start it by itself whi
   step 1. No: "Backlog".
 - #2512: nothing. Its note only tells which issue changes it.
 
-**What this list does not hold:** the gates (#2515 to #2519) and the form `step` in the flow tool. Their session has its own. Until
-the form is there, a late idea or a move of the backlog is a normal work item, with two blesses.
+**What this list does not hold:** the gates (#2515 to #2519) and the form `step` in the flow tool (`work/step-issue`). Their
+texts are in `ch7/i2/research/gate-as-issue` on `work/gate-issue`. Until the form is in `main` of se-flow, a late idea or a move of the backlog is a normal work item, with two blesses.
