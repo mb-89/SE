@@ -2,7 +2,7 @@
 // Its decisions are what only the person decides. Each answer stands in the decision that it answers, so the answered
 // document is the record.
 
-template: {name: "retro", version: "1.0.0", ancestry: []}
+template: {name: "retro", version: "1.1.0", ancestry: []}
 
 // The answer of a person to one version of a decision, with the fields that the answers of obs-html have. With no act it is a
 // comment alone.
@@ -23,14 +23,19 @@ template: {name: "retro", version: "1.0.0", ancestry: []}
 	}
 })
 
+#Finding: close({what!: string, evidence!: string, action!: string})
+
 #Decision: close({
 	id!:    =~"^decision-[0-9]{2,}$" | "anything-else"
 	title!: string & !=""
 	// What a yes does.
 	says!: string & !=""
 	// What was found, with its evidence and the planned action.
-	findings?: [...close({what!: string, evidence!: string, action!: string})]
-	options?: [...close({id!: string & !="", text!: string & !=""})]
+	findings?: [...#Finding]
+	// What exists today. The options are compared with it, by the criteria, with marks from -2 to 2.
+	today?: string & !=""
+	criteria?: [...close({key!: =~"^[a-z][a-z0-9-]*$", label!: string & !="", weight!: int & >=1 & <=5})]
+	options?: [...close({id!: string & !="", text!: string & !="", marks?: [string]: int & >=-2 & <=2})]
 	// The option that SE recommends.
 	if options != _|_ {suggest?: or([for o in options {o.id}])}
 	answer?: #Answer
@@ -43,5 +48,9 @@ template: {name: "retro", version: "1.0.0", ancestry: []}
 	retro!:    int & >0
 	at!:       string & !=""
 	overhaul!: bool
+	// The bottom line without the count of the findings.
+	facts?: string
+	// What we change: the findings by their cause, each with its one action or the link to its decision.
+	classes?: [...close({name!: string & !="", findings!: [...#Finding]})]
 	decisions?: [...#Decision]
 })

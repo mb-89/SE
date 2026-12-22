@@ -142,6 +142,8 @@ How you work in an SE project:
   A word they want is a correction too, such as "a test rig, not a test bench".
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
+- A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent
+  type), and do no work of the retro yourself. Pass on the link, the bottom line and each decision that waits.
 
 What you own, in every project:
 - When the person asks a question, the first sentence of your answer answers it. What you did comes after it, also when

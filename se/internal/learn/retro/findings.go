@@ -15,17 +15,12 @@ type Finding struct {
 
 // Class groups the findings with one cause. One work item per class finds and fixes every instance.
 type Class struct {
-	Name     string
-	Findings []Finding
+	Name     string    `yaml:"name"`
+	Findings []Finding `yaml:"findings"`
 }
 
-// The classes that the code asks for by name: the first one's action is a tool, and the others only name what to do on this
-// machine.
-const (
-	stepsRepeat  = "Steps that repeat"
-	leftBranches = "Leftover branches"
-	missingLogs  = "Missing logs"
-)
+// stepsRepeat is the class whose action is a tool.
+const stepsRepeat = "Steps that repeat"
 
 // The limits of the proposals (LN2.3).
 const (
@@ -119,19 +114,25 @@ func Classes(r Report) []Class {
 	add("Rules that are switched off", fs)
 
 	fs = nil
+	for _, c := range r.Corrections {
+		fs = append(fs, Finding{c, "you said it, and nothing checks it", "make it a rule"})
+	}
+	add("Corrections without a rule", fs)
+
+	fs = nil
 	for _, b := range r.Leftover {
 		fs = append(fs, Finding{code(b), "every commit of it is on the default branch", code("git branch -d " + b)})
 	}
 	for _, b := range r.Squashed { // git branch -d refuses it, as its commits are on no other branch
 		fs = append(fs, Finding{code(b), "its content is on the default branch, without its commits", code("git branch -D " + b)})
 	}
-	add(leftBranches, fs)
+	add("Leftover branches", fs)
 
 	fs = nil
 	for _, m := range r.Missing {
 		fs = append(fs, Finding{m.What, m.Why, m.Remedy})
 	}
-	add(missingLogs, fs)
+	add("Missing logs", fs)
 	return out
 }
 
