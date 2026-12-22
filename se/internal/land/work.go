@@ -21,18 +21,18 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
+		return cli.Refuse("", vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
 	if work, err := x.VCS.Branch(); err != nil || work != main {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
 		return left(x, Push(x, schema), remote, main)
 	}
 	if remote == "" {
-		return cli.Refuse("the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+		return cli.Refuse("", "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
-		return cli.Refuse("no commit to push", "end a step with se <step>, then se push")
+		return cli.Refuse("", "no commit to push", "end a step with se <step>, then se push")
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {
@@ -43,20 +43,20 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 		paths, err = x.VCS.Changed(far.ID)
 	}
 	if err != nil {
-		return cli.Fail("cannot list the files to push ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("", "cannot list the files to push ("+vcs.Line(err)+")", "se push again")
 	}
 	if err := checks.First(x, 0); err != nil {
-		return cli.Fail("cannot check the project ("+err.Error()+")", "se check --all, then se push")
+		return cli.Fail("", "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
 	r, err := checks.Blocking(x, paths)
 	if err != nil {
-		return cli.Fail("cannot check the work ("+err.Error()+")", "se push again")
+		return cli.Fail("", "cannot check the work ("+err.Error()+")", "se push again")
 	}
 	if len(r.Blocking) > 0 {
 		return cli.RefuseAll("stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}
 	if err := x.VCS.Push(remote, main); err != nil {
-		return cli.Refuse(fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
+		return cli.Refuse("", fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
 	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main)
 }

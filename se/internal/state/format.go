@@ -15,7 +15,7 @@ func CheckFormat(got, want string) error { return api.CheckFormat(got, want) }
 // use 2, C43 use 2), anything else SE's failure with the remedy.
 func unreadable(err error, remedy string) cli.Answer {
 	if cause, r, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(cause, r)
+		return cli.Refuse("", cause, r)
 	}
-	return cli.Fail(err.Error(), remedy)
+	return cli.Fail("", err.Error(), remedy)
 }

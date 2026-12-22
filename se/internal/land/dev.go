@@ -35,14 +35,14 @@ func Push(x sio.IO, schema state.Schema) cli.Answer {
 func push(x sio.IO, schema state.Schema) cli.Answer {
 	work, err := x.VCS.Branch()
 	if err != nil {
-		return cli.Refuse(vcs.Line(err), "check out the work branch, then se push")
+		return cli.Refuse("", vcs.Line(err), "check out the work branch, then se push")
 	}
 	main, remote, err := x.VCS.DefaultBranch()
 	switch {
 	case err != nil:
-		return cli.Refuse(vcs.Line(err), state.NameDefault+", then se push")
+		return cli.Refuse("", vcs.Line(err), state.NameDefault+", then se push")
 	case work == main:
-		return cli.Refuse("on "+main+": no work branch to push", "se push on the work branch")
+		return cli.Refuse("", "on "+main+": no work branch to push", "se push on the work branch")
 	}
 	base, far, apart, err := level(x.VCS, main, remote)
 	if err == nil && apart { // the work branch may join them already
@@ -51,9 +51,9 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	switch {
 	case err != nil:
-		return cli.Refuse("cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se push")
+		return cli.Refuse("", "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se push")
 	case apart:
-		return cli.Refuse(fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
+		return cli.Refuse("", fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
 			"git merge "+remote+"/"+main+", then se push")
 	}
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
@@ -61,11 +61,11 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	onMain, err := x.VCS.Log(main)
 	if err != nil {
-		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("", "cannot read "+main+" ("+vcs.Line(err)+")", "se push again")
 	}
 	mine, err := x.VCS.Log(work)
 	if err != nil {
-		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("", "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
 	}
 	from := slices.IndexFunc(mine, func(c sio.Commit) bool { // where the work leaves the dev branch
 		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
@@ -82,18 +82,18 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 			}
 			return cli.Result(fmt.Sprintf("pushed %.6s to %s: checked and merged by an earlier se push", base, main))
 		}
-		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
+		return cli.Refuse("", "nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push")
 	}
 	untracked, dirty, err := local(x.VCS)
 	if err != nil {
-		return cli.Fail("cannot list the local changes ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("", "cannot list the local changes ("+vcs.Line(err)+")", "se push again")
 	}
 	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: dirty}); err != nil {
-		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
+		return cli.Fail("", "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 { // the committed state is checked and pushed (C18 use 4)
 		if err := x.VCS.Stash(); err != nil {
-			return cli.Fail("cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
+			return cli.Fail("", "cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
 		}
 	}
 	a := pushDev(x, schema, work, to, onMain, untracked)
@@ -131,7 +131,7 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
 		}
 	}
-	a := cli.Refuse("not pushed, "+to.main+" is as before: "+cause, fix)
+	a := cli.Refuse("", "not pushed, "+to.main+" is as before: "+cause, fix)
 	return &a
 }
 
@@ -139,9 +139,9 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 func stuck(branch string, err error, again string) cli.Answer {
 	var held *sio.Refused
 	if errors.As(err, &held) {
-		return cli.Refuse(held.Msg, "commit or stash the changes there (git stash -u takes the untracked files too), then "+again)
+		return cli.Refuse("", held.Msg, "commit or stash the changes there (git stash -u takes the untracked files too), then "+again)
 	}
-	return cli.Fail("cannot move "+branch+" ("+vcs.Line(err)+")", again+" again")
+	return cli.Fail("", "cannot move "+branch+" ("+vcs.Line(err)+")", again+" again")
 }
 
 // pushDev merges the committed work branch onto the dev branch, checks the merge and pushes it, with a working tree that
@@ -150,21 +150,21 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
 	chat, found, err := state.ChatSettings(x, schema, x.Harness.Caller(x.Env).Chat)
 	if e := checks.Apply(x, found); e != nil { // before the checks: a critical finding of the chat layer blocks
-		return cli.Fail("cannot keep the findings of the chat settings ("+e.Error()+")", "se push again")
+		return cli.Fail("", "cannot keep the findings of the chat settings ("+e.Error()+")", "se push again")
 	}
 	if err != nil {
-		return cli.Refuse("cannot read the chat settings ("+err.Error()+")", "se config show")
+		return cli.Refuse("", "cannot read the chat settings ("+err.Error()+")", "se config show")
 	}
 	for _, c := range chat {
 		trailers = append(trailers, sio.Trailer{Key: "SE-Chat-Setting", Value: c})
 	}
 	if line, recorded, err := checks.Line(x); err != nil {
-		return cli.Fail("cannot read from where the project looks again ("+vcs.Line(err)+")", "se push again")
+		return cli.Fail("", "cannot read from where the project looks again ("+vcs.Line(err)+")", "se push again")
 	} else if !recorded { // once, in the history: from here on it is the same on every machine
 		trailers = append(trailers, sio.Trailer{Key: state.LookLine, Value: line})
 	}
 	if err := x.VCS.Checkout(to.base); err != nil {
-		return cli.Refuse("cannot check out "+to.main+" ("+vcs.Line(err)+")",
+		return cli.Refuse("", "cannot check out "+to.main+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+to.main+" also holds out of the way, then se push")
 	}
 	a, id := gate(x, work, to.main, to.base, trailers, untracked)
@@ -196,20 +196,21 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work), trailers)
 	switch {
 	case err != nil:
-		return cli.Fail("cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail("", "cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
 	case len(conflicts) > 0:
-		return cli.Refuse("merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
-			"merge "+main+" into "+work+", solve the conflicts, commit, then se push"), ""
+		return cli.Refuse("", "merge conflict with "+main+" in "+strings.Join(conflicts, ", "),
+				"merge "+main+" into "+work+", solve the conflicts, commit, then se push"),
+			""
 	}
 	changed, err := x.VCS.Changed(base)
 	if err != nil {
-		return cli.Fail("cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail("", "cannot list the changed files ("+vcs.Line(err)+")", "se push again"), ""
 	}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	var stop []cli.Note
 	var details []string
 	if ps, err := checks.Handovers(x, id, base); err != nil {
-		return cli.Fail("cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail("", "cannot list the files of the merge ("+vcs.Line(err)+")", "se push again"), ""
 	} else if len(ps) > 0 { // HND1: no handover reaches the dev branch
 		cause, remedy := checks.HandoverRefusal(ps)
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
@@ -221,11 +222,11 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	switch {
 	case errors.As(err, &nw):
 		cause, remedy := nw.Refusal()
-		return cli.Refuse(cause, remedy), ""
+		return cli.Refuse("", cause, remedy), ""
 	case errors.As(err, &not):
-		return cli.Refuse(not.Error(), not.Remedy+", then se push"), ""
+		return cli.Refuse("", not.Error(), not.Remedy+", then se push"), ""
 	case err != nil:
-		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push again"), ""
+		return cli.Fail("", "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	case len(r.Blocking) > 0:
 		stop = append(stop, blocking(r.Blocking)...)
 		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
@@ -250,7 +251,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	}
 	a := cli.Result(line(id, main, r, res) + own.line)
 	if said, err := checks.AgentFits(x); err != nil {
-		return cli.Fail("cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
+		return cli.Fail("", "cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
 	} else if said != "" {
 		a = a.Warn(said, "read them; change what does not fit")
 	}
@@ -275,7 +276,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 		ran, red, err := testsel.RunCommand(x, command)
 		switch {
 		case err != nil:
-			return stop(cli.Fail("cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
+			return stop(cli.Fail("", "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
 		case red != nil:
 			own.stop = []cli.Note{{Cause: red.Cause, Remedy: red.Remedy + ", commit, then se push"}}
 		case ran:
@@ -289,28 +290,29 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 	case errors.Is(err, sio.ErrNotImplemented):
 		return stop(cli.Stub())
 	case err != nil:
-		return stop(cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
+		return stop(cli.Fail("", "cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
 	}
 	res = run.Results
 	if res.Selected > 0 {
 		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
-			return stop(cli.Refuse(err.Error(), "se test, then se push"))
+			return stop(cli.Refuse("", err.Error(), "se test, then se push"))
 		}
 	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
-		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
-			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
+		return stop(cli.Refuse("", fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
+			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).
+			Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
 	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
 		return res, own, run.Quiet(), nil
 	case len(run.Stopped) > 0: // nobody knows whether the tests pass
-		return stop(cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",
+		return stop(cli.Refuse("", strings.Join(run.Stopped, "; ")+" (on the merged tree)",
 			"merge "+main+" into "+work+", make se test run them, or name the command that runs them: "+testsel.SetCommand+"; commit, then se push"))
 	case why != "":
 		notes, now, err := run.Quiet(), false, error(nil)
 		if now, err = testsel.Once(x); err != nil {
-			return stop(cli.Fail("cannot keep that SE told of the test command ("+err.Error()+")", "se push again"))
+			return stop(cli.Fail("", "cannot keep that SE told of the test command ("+err.Error()+")", "se push again"))
 		}
 		if now {
 			notes = append(notes, cli.Note{Cause: why, Remedy: testsel.SetCommand})
