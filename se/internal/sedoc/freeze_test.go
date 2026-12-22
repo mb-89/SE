@@ -109,7 +109,7 @@ func TestFrozenUntilMoved(t *testing.T) {
 	// The move: a person writes the new version into the document.
 	_ = f.Seed(matrix, []byte(strings.Replace(string(home), "pugh@1.0.0", "pugh@1.1.0", 1)))
 	_, err := s2.Get(req(GetName, map[string]any{"path": matrix}))
-	if r := refusal(t, err, "sdc-005"); !strings.Contains(r.Cause, "/criteria/0/weight is 4") {
+	if r := refusal(t, err, "doc-105"); !strings.Contains(r.Cause, "/criteria/0/weight is 4") {
 		t.Fatalf("the moved document is not judged by 1.1.0: %+v", r)
 	}
 }
@@ -149,7 +149,7 @@ func mustTemplate(t *testing.T, s *Service, ref string) *Template {
 func TestVersionMissing(t *testing.T) {
 	s, _ := service(t)
 	_, err := s.template("se-std/pugh@0.9.0")
-	if r := refusal(t, err, "sdc-006"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.0.0") {
+	if r := refusal(t, err, "doc-106"); !strings.Contains(r.Cause, "the document needs se-std/pugh@0.9.0; SE has se-std/pugh@1.0.0") {
 		t.Fatalf("%+v", r)
 	}
 	if v := s.Standing("se-std/pugh@0.9.0"); v.State != VersionMissing || v.Now != "se-std/pugh@1.0.0" {
@@ -200,7 +200,7 @@ func TestFrozenEdited(t *testing.T) {
 		t.Fatalf("the archive with the line ends of Windows: %v", err)
 	}
 	_ = f.Seed(p, []byte(strings.Replace(string(b), "<=5", "<=9", 1)))
-	refusal(t, reweigh(s2, matrix, 5), "sdc-006")
+	refusal(t, reweigh(s2, matrix, 5), "doc-106")
 	v := s2.Standing("se-std/pugh@1.0.0")
 	if v.State != VersionMissing || !slices.Equal(v.Edited, []string{strings.TrimSuffix(p, "/se-std/pugh/content.cue")}) {
 		t.Fatalf("standing %+v", v)

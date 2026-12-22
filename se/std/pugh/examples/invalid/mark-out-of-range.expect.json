@@ -1,7 +1,7 @@
 [
   {
     "path": "/candidates/1/marks/cost/mark",
-    "rule": "sdc-001",
+    "rule": "doc-101",
     "observed": "3",
     "allowed": "-2, -1, 0, 1, 2"
   }

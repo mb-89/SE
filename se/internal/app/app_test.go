@@ -701,7 +701,7 @@ func TestForeignWritersNameSeNew(t *testing.T) {
 		x, tree := places(t)[name]()
 		before := tree.Snapshot()
 		check := func(what string, code int, errs string) {
-			if code != 2 || !strings.HasPrefix(errs, "se: refused: set-033: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
+			if code != 2 || !strings.HasPrefix(errs, "se: refused: cfg-033: foreign project: ") || !strings.Contains(errs, "; remedy: ") ||
 				!strings.HasSuffix(errs, want+"\n") {
 				t.Errorf("%s, %s: %d %q", name, what, code, errs)
 			}

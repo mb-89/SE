@@ -1,7 +1,7 @@
 [
   {
     "path": "/candidates/1/price",
-    "rule": "sdc-002",
+    "rule": "doc-102",
     "observed": "40",
     "allowed": "key, label, short, what, marks"
   }

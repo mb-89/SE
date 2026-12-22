@@ -217,6 +217,90 @@
   "Why": ""
  },
  {
+  "Key": "rule.cfg-001.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-002.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-008.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-011.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-012.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-013.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-014.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-017.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-018.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-019.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-021.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-052.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.chk-001.level",
   "Value": "warning",
   "Source": "default",
@@ -546,6 +630,34 @@
   "Why": ""
  },
  {
+  "Key": "rule.doc-101.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-102.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-103.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.doc-104.level",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.hub-001.level",
   "Value": "critical",
   "Source": "default",
@@ -743,118 +855,6 @@
  },
  {
   "Key": "rule.prc-008.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.sdc-001.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.sdc-002.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.sdc-003.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.sdc-004.level",
-  "Value": "error",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-001.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-002.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-008.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-011.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-012.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-013.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-014.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-017.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-018.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-019.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-021.level",
-  "Value": "warning",
-  "Source": "default",
-  "By": "se",
-  "Why": ""
- },
- {
-  "Key": "rule.set-052.level",
   "Value": "warning",
   "Source": "default",
   "By": "se",

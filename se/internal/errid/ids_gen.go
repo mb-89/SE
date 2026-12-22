@@ -104,41 +104,41 @@ const (
 	// DepTidy: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do.
 	DepTidy known = "chk-007"
 	// DocAdapter: SE makes pages as html or as markdown, and you asked for something else.
-	DocAdapter known = "sdc-017"
+	DocAdapter known = "doc-117"
 	// DocArgs: A part of the request for the document is missing or cannot be read.
-	DocArgs known = "sdc-010"
+	DocArgs known = "doc-110"
 	// DocCodeUntrusted: A module of the project brings code of its own, and nobody said yet that you trust it.
-	DocCodeUntrusted known = "sdc-008"
+	DocCodeUntrusted known = "doc-108"
 	// DocExists: There is a document at this path already, and SE does not write over it.
-	DocExists known = "sdc-012"
+	DocExists known = "doc-112"
 	// DocMissing: The document says that it is complete, and a value that its form requires is not there.
-	DocMissing known = "sdc-003"
+	DocMissing known = "doc-103"
 	// DocMissingHome: The project has no document at this path.
-	DocMissingHome known = "sdc-013"
+	DocMissingHome known = "doc-113"
 	// DocPage: The file is not a page that SE made from a document.
-	DocPage known = "sdc-015"
+	DocPage known = "doc-115"
 	// DocPatch: The change does not fit the document, so nothing changed.
-	DocPatch known = "sdc-014"
+	DocPatch known = "doc-114"
 	// DocPath: A document has to be a .md file inside the project, and a page made from it another file beside it.
-	DocPath known = "sdc-011"
+	DocPath known = "doc-111"
 	// DocPullPushonly: Changes on this kind of page cannot come back into the document.
-	DocPullPushonly known = "sdc-016"
+	DocPullPushonly known = "doc-116"
 	// DocRefused: The document does not say everything that its form asks for, or says it in a wrong way.
-	DocRefused known = "sdc-005"
+	DocRefused known = "doc-105"
 	// DocState: The state of a document is draft or complete.
-	DocState known = "sdc-004"
+	DocState known = "doc-104"
 	// DocTemplate: SE cannot use the form that the document names.
-	DocTemplate known = "sdc-006"
+	DocTemplate known = "doc-106"
 	// DocTemplateConflict: A form of your own contradicts the form that it builds on. It may only ask for more.
-	DocTemplateConflict known = "sdc-007"
+	DocTemplateConflict known = "doc-107"
 	// DocTrust: You trust a version of a module that the project does not use.
-	DocTrust known = "sdc-009"
+	DocTrust known = "doc-109"
 	// DocUnknown: The document has a field that its form does not have.
-	DocUnknown known = "sdc-002"
+	DocUnknown known = "doc-102"
 	// DocValue: A field of the document has a value that its form does not allow.
-	DocValue known = "sdc-001"
+	DocValue known = "doc-101"
 	// DocWrite: SE cannot write the document or its history.
-	DocWrite known = "sdc-018"
+	DocWrite known = "doc-118"
 	// ErrShape: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
 	ErrShape known = "chk-023"
 	// FormatMissing: Every file that SE stores starts with its format line, so that a later SE can read it.
@@ -574,111 +574,111 @@ const (
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
-	SettingsComponentConflict known = "set-026"
+	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
-	SettingsComponentCopy known = "set-028"
+	SettingsComponentCopy known = "cfg-028"
 	// SettingsComponentList: The list components in se.yaml is not written in the form that SE reads.
-	SettingsComponentList known = "set-024"
+	SettingsComponentList known = "cfg-024"
 	// SettingsComponentLock: SE cannot read se.lock, the list of the releases that it chose.
-	SettingsComponentLock known = "set-032"
+	SettingsComponentLock known = "cfg-032"
 	// SettingsComponentNotFound: None of the remotes of this clone leads to a release of the component that fits.
-	SettingsComponentNotFound known = "set-030"
+	SettingsComponentNotFound known = "cfg-030"
 	// SettingsComponentPin: SE cannot read the version that is asked for a component.
-	SettingsComponentPin known = "set-025"
+	SettingsComponentPin known = "cfg-025"
 	// SettingsComponentRelease: SE cannot read the chosen release of a component from its remote.
-	SettingsComponentRelease known = "set-027"
+	SettingsComponentRelease known = "cfg-027"
 	// SettingsComponentRemotes: Git does not say which remotes this clone has, and SE looks for components there.
-	SettingsComponentRemotes known = "set-031"
+	SettingsComponentRemotes known = "cfg-031"
 	// SettingsComponentUnused: You named a folder for a component that the project does not use.
-	SettingsComponentUnused known = "set-029"
+	SettingsComponentUnused known = "cfg-029"
 	// SettingsFileField: A setting that is written over several lines has a part that SE does not know.
-	SettingsFileField known = "set-019"
+	SettingsFileField known = "cfg-019"
 	// SettingsFileForm: A settings file is not written as key: value lines, so SE does not use it.
-	SettingsFileForm known = "set-018"
+	SettingsFileForm known = "cfg-018"
 	// SettingsFileUnreadable: SE cannot open a settings file. Until it can, the values of that file do not count.
-	SettingsFileUnreadable known = "set-017"
+	SettingsFileUnreadable known = "cfg-017"
 	// SettingsKeyMany: The name fits more than one setting. SE changes many at once only when you say so.
-	SettingsKeyMany known = "set-010"
+	SettingsKeyMany known = "cfg-010"
 	// SettingsKeyMoved: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
-	SettingsKeyMoved known = "set-012"
+	SettingsKeyMoved known = "cfg-012"
 	// SettingsKeyOld: An older part of SE keeps this setting, and se cfg does not reach it.
-	SettingsKeyOld known = "set-009"
+	SettingsKeyOld known = "cfg-009"
 	// SettingsKeyTwice: A settings file sets the same key two times, so nobody can tell which value counts.
-	SettingsKeyTwice known = "set-011"
+	SettingsKeyTwice known = "cfg-011"
 	// SettingsKeyUnknown: No setting has this name.
-	SettingsKeyUnknown known = "set-008"
+	SettingsKeyUnknown known = "cfg-008"
 	// SettingsLevelFixed: The setting would change the level of an error that stops what you asked. There is nothing to turn down, so the setting has no effect.
-	SettingsLevelFixed known = "set-052"
+	SettingsLevelFixed known = "cfg-052"
 	// SettingsLocalEditable: The file se.yaml says where your own copy of a component is. That is true on your machine only.
-	SettingsLocalEditable known = "set-023"
+	SettingsLocalEditable known = "cfg-023"
 	// SettingsLocalKey: The file for your local paths holds a setting that belongs to the whole project.
-	SettingsLocalKey known = "set-021"
+	SettingsLocalKey known = "cfg-021"
 	// SettingsLocalPath: An entry in the file for your local paths names a component and no folder.
-	SettingsLocalPath known = "set-022"
+	SettingsLocalPath known = "cfg-022"
 	// SettingsLocalTracked: Git keeps the file with your local paths. These paths are right on your machine only.
-	SettingsLocalTracked known = "set-020"
+	SettingsLocalTracked known = "cfg-020"
 	// SettingsModuleUnknown: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
-	SettingsModuleUnknown known = "set-013"
+	SettingsModuleUnknown known = "cfg-013"
 	// SettingsNoChat: The command would change the setting for one chat, and a shell has no chat.
-	SettingsNoChat known = "set-004"
+	SettingsNoChat known = "cfg-004"
 	// SettingsNoMark: The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool.
-	SettingsNoMark known = "set-002"
+	SettingsNoMark known = "cfg-002"
 	// SettingsNoProject: This folder is no SE project, so SE keeps no settings here.
-	SettingsNoProject known = "set-003"
+	SettingsNoProject known = "cfg-003"
 	// SettingsNoReason: A change of a guard or of the project's settings needs a reason, so that others can follow it.
-	SettingsNoReason known = "set-005"
+	SettingsNoReason known = "cfg-005"
 	// SettingsNotInForce: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why.
-	SettingsNotInForce known = "set-001"
+	SettingsNotInForce known = "cfg-001"
 	// SettingsParamNoDefault: A module declares a setting that has no default value.
-	SettingsParamNoDefault known = "set-016"
+	SettingsParamNoDefault known = "cfg-016"
 	// SettingsParamSchema: A module declares a setting whose rule for its values SE cannot read.
-	SettingsParamSchema known = "set-015"
+	SettingsParamSchema known = "cfg-015"
 	// SettingsPersonOnly: Only the person changes settings, never the agent.
-	SettingsPersonOnly known = "set-006"
+	SettingsPersonOnly known = "cfg-006"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
-	SettingsQuery known = "set-007"
+	SettingsQuery known = "cfg-007"
 	// SettingsValue: The setting does not take this value, so it has no effect.
-	SettingsValue known = "set-014"
+	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
 	SetupBroken known = "chk-043"
 	// StateChangeClosed: The request for a change is closed already.
-	StateChangeClosed known = "set-046"
+	StateChangeClosed known = "cfg-046"
 	// StateChangeUnknown: The project has no request for a change with this number.
-	StateChangeUnknown known = "set-045"
+	StateChangeUnknown known = "cfg-045"
 	// StateForeign: This folder is no SE project, so SE writes nothing here.
-	StateForeign known = "set-033"
+	StateForeign known = "cfg-033"
 	// StateFormat: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
-	StateFormat known = "set-035"
+	StateFormat known = "cfg-035"
 	// StateNewAlready: This folder is an SE project already.
-	StateNewAlready known = "set-047"
+	StateNewAlready known = "cfg-047"
 	// StateNewMark: SE cannot add its mark to the se.yaml that is here.
-	StateNewMark known = "set-051"
+	StateNewMark known = "cfg-051"
 	// StateNewName: A new project gets a folder of its name, and this name does not work for a folder.
-	StateNewName known = "set-048"
+	StateNewName known = "cfg-048"
 	// StateNewTaken: A file or a folder with this name is here already, and SE does not touch it.
-	StateNewTaken known = "set-049"
+	StateNewTaken known = "cfg-049"
 	// StateNewWho: Git does not know your name and your email, and it needs them to keep your work.
-	StateNewWho known = "set-050"
+	StateNewWho known = "cfg-050"
 	// StateNewer: A file of the project was written by a newer SE than yours.
-	StateNewer known = "set-034"
+	StateNewer known = "cfg-034"
 	// StateProcess: SE cannot read the file that holds the steps of your process.
-	StateProcess known = "set-036"
+	StateProcess known = "cfg-036"
 	// StateRead: SE cannot read a file of the project.
-	StateRead known = "set-037"
+	StateRead known = "cfg-037"
 	// StateStepDocuments: The step is not done, because the README does not lead to the list of the documents.
-	StateStepDocuments known = "set-044"
+	StateStepDocuments known = "cfg-044"
 	// StateStepEmpty: The step has written nothing yet, so there is nothing to keep.
-	StateStepEmpty known = "set-040"
+	StateStepEmpty known = "cfg-040"
 	// StateStepHeld: The output of the step is kept already, and nothing changed since then.
-	StateStepHeld known = "set-041"
+	StateStepHeld known = "cfg-041"
 	// StateStepIncomplete: The step is not done. Its output does not say everything that the step asks for.
-	StateStepIncomplete known = "set-042"
+	StateStepIncomplete known = "cfg-042"
 	// StateStepTests: The step is not done, because its tests do not do what the step needs. Before the build they must fail, and after it they must pass.
-	StateStepTests known = "set-043"
+	StateStepTests known = "cfg-043"
 	// StateStepUnknown: The process of this project has no step of this name.
-	StateStepUnknown known = "set-039"
+	StateStepUnknown known = "cfg-039"
 	// StateWrite: SE cannot write a file of the project.
-	StateWrite known = "set-038"
+	StateWrite known = "cfg-038"
 	// StepHeading: Each output of a step has every heading of the step's template, so that a reviewer finds each part.
 	StepHeading known = "chk-032"
 	// StepOutputMissing: A finished step has an output at each path that it owns, so that the next step finds its input.
@@ -830,14 +830,26 @@ const (
 // Rules gives each entry of the register whose level the person sets, by ID.
 func Rules() []Entry {
 	return []Entry{
+		{ID: SettingsNotInForce, Name: "settings.not-in-force", Level: "warning"},
+		{ID: SettingsNoMark, Name: "settings.no-mark", Level: "warning"},
+		{ID: SettingsKeyUnknown, Name: "settings.key.unknown", Level: "warning"},
+		{ID: SettingsKeyTwice, Name: "settings.key.twice", Level: "warning"},
+		{ID: SettingsKeyMoved, Name: "settings.key.moved", Level: "warning"},
+		{ID: SettingsModuleUnknown, Name: "settings.module.unknown", Level: "warning"},
+		{ID: SettingsValue, Name: "settings.value", Level: "warning"},
+		{ID: SettingsFileUnreadable, Name: "settings.file.unreadable", Level: "warning"},
+		{ID: SettingsFileForm, Name: "settings.file.form", Level: "warning"},
+		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
+		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
+		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},
 		{ID: TestFlaky, Name: "test.flaky", Level: "info", Expects: "a test gives one result for its inputs", Was: "tst-005"},
 		{ID: BoundaryImport, Name: "boundary.import", Level: "error"},
 		{ID: BoundaryGit, Name: "boundary.git", Level: "error"},
-		{ID: DepTidy, Name: "dep.tidy", Level: "error"},
-		{ID: DepDuplicate, Name: "dep.duplicate", Level: "error"},
+		{ID: DepTidy, Name: "dep.tidy", Level: "error", Was: "dep-001"},
+		{ID: DepDuplicate, Name: "dep.duplicate", Level: "error", Was: "dep-002"},
 		{ID: ProseSentence, Name: "prose.sentence", Level: "warning"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning"},
 		{ID: ProseWords, Name: "prose.words", Level: "warning"},
@@ -877,6 +889,10 @@ func Rules() []Entry {
 		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
 		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: DocValue, Name: "doc.value", Level: "error"},
+		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
+		{ID: DocMissing, Name: "doc.missing", Level: "error"},
+		{ID: DocState, Name: "doc.state", Level: "error"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
 		{ID: HubModuleDown, Name: "hub.module.down", Level: "critical"},
@@ -906,28 +922,12 @@ func Rules() []Entry {
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
 		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
-		{ID: DocValue, Name: "doc.value", Level: "error"},
-		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
-		{ID: DocMissing, Name: "doc.missing", Level: "error"},
-		{ID: DocState, Name: "doc.state", Level: "error"},
-		{ID: SettingsNotInForce, Name: "settings.not-in-force", Level: "warning"},
-		{ID: SettingsNoMark, Name: "settings.no-mark", Level: "warning"},
-		{ID: SettingsKeyUnknown, Name: "settings.key.unknown", Level: "warning"},
-		{ID: SettingsKeyTwice, Name: "settings.key.twice", Level: "warning"},
-		{ID: SettingsKeyMoved, Name: "settings.key.moved", Level: "warning"},
-		{ID: SettingsModuleUnknown, Name: "settings.module.unknown", Level: "warning"},
-		{ID: SettingsValue, Name: "settings.value", Level: "warning"},
-		{ID: SettingsFileUnreadable, Name: "settings.file.unreadable", Level: "warning"},
-		{ID: SettingsFileForm, Name: "settings.file.form", Level: "warning"},
-		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
-		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
-		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
-		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning"},
-		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning"},
-		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning"},
-		{ID: VcGateRefused, Name: "vc.gate.refused", Level: "warning"},
-		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning"},
-		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning"},
+		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning", Was: "vc/gate-not-pushed/no-remote"},
+		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning", Was: "vc/gate-not-pushed/moved"},
+		{ID: VcGateNotMerged, Name: "vc.gate.not-merged", Level: "warning", Was: "vc/gate-not-pushed/not-merged"},
+		{ID: VcGateRefused, Name: "vc.gate.refused", Level: "warning", Was: "vc/gate-not-pushed/refused"},
+		{ID: VcGateFailed, Name: "vc.gate.failed", Level: "warning", Was: "vc/gate-not-pushed/failed"},
+		{ID: VcGateMissing, Name: "vc.gate.missing", Level: "warning", Was: "vc/gate-not-pushed/missing"},
 	}
 }
 
@@ -956,6 +956,46 @@ func Errors() []Entry {
 		{ID: BenchmarkNoSession, Name: "benchmark.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: BenchmarkRecording, Name: "benchmark.recording", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: BenchmarkReplay, Name: "benchmark.replay", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: SettingsPersonOnly, Name: "settings.person-only", Level: "error", Fixed: "only the person decides this"},
+		{ID: SettingsQuery, Name: "settings.query", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: SettingsKeyOld, Name: "settings.key.old", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsKeyMany, Name: "settings.key.many", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsParamSchema, Name: "settings.param.schema", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsParamNoDefault, Name: "settings.param.no-default", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsLocalTracked, Name: "settings.local.tracked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsLocalPath, Name: "settings.local.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsLocalEditable, Name: "settings.local.editable", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentList, Name: "settings.component.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentPin, Name: "settings.component.pin", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentConflict, Name: "settings.component.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentRelease, Name: "settings.component.release", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentCopy, Name: "settings.component.copy", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentUnused, Name: "settings.component.unused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentNotFound, Name: "settings.component.not-found", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: SettingsComponentRemotes, Name: "settings.component.remotes", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsComponentLock, Name: "settings.component.lock", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateForeign, Name: "state.foreign", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateNewer, Name: "state.newer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateFormat, Name: "state.format", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: StateProcess, Name: "state.process", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateRead, Name: "state.read", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: StateWrite, Name: "state.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
+		{ID: StateStepUnknown, Name: "state.step.unknown", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: StateStepEmpty, Name: "state.step.empty", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateStepHeld, Name: "state.step.held", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateStepIncomplete, Name: "state.step.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: StateStepTests, Name: "state.step.tests", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateStepDocuments, Name: "state.step.documents", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateChangeUnknown, Name: "state.change.unknown", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: StateChangeClosed, Name: "state.change.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateNewAlready, Name: "state.new.already", Level: "error", Fixed: "SE cannot read what it needs"},
+		{ID: StateNewName, Name: "state.new.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandPushBlocked, Name: "land.push.blocked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandNothing, Name: "land.nothing", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LandApart, Name: "land.apart", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1022,6 +1062,20 @@ func Errors() []Entry {
 		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocCodeUntrusted, Name: "doc.code.untrusted", Level: "error", Fixed: "only the person decides this"},
+		{ID: DocTrust, Name: "doc.trust", Level: "error", Fixed: "only the person decides this"},
+		{ID: DocArgs, Name: "doc.args", Level: "error", Fixed: "the request lacks what SE needs to do it"},
+		{ID: DocPath, Name: "doc.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocExists, Name: "doc.exists", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocMissingHome, Name: "doc.missing-home", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: DocPatch, Name: "doc.patch", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocPage, Name: "doc.page", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocPullPushonly, Name: "doc.pull.pushonly", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocAdapter, Name: "doc.adapter", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: DocWrite, Name: "doc.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
 		{ID: HelpQuestion, Name: "help.question", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HelpTemplates, Name: "help.templates", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: HubNone, Name: "hub.none", Level: "error", Fixed: "what the command needs is not there"},
@@ -1164,60 +1218,6 @@ func Errors() []Entry {
 		{ID: ProgramsAskInvalid, Name: "programs.ask.invalid", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsAskNewer, Name: "programs.ask.newer", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: ProgramsRunFailed, Name: "programs.run.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocCodeUntrusted, Name: "doc.code.untrusted", Level: "error", Fixed: "only the person decides this"},
-		{ID: DocTrust, Name: "doc.trust", Level: "error", Fixed: "only the person decides this"},
-		{ID: DocArgs, Name: "doc.args", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: DocPath, Name: "doc.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocExists, Name: "doc.exists", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocMissingHome, Name: "doc.missing-home", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: DocPatch, Name: "doc.patch", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocPage, Name: "doc.page", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocPullPushonly, Name: "doc.pull.pushonly", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocAdapter, Name: "doc.adapter", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: DocWrite, Name: "doc.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
-		{ID: SettingsNoProject, Name: "settings.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsNoChat, Name: "settings.no-chat", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsNoReason, Name: "settings.no-reason", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: SettingsPersonOnly, Name: "settings.person-only", Level: "error", Fixed: "only the person decides this"},
-		{ID: SettingsQuery, Name: "settings.query", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: SettingsKeyOld, Name: "settings.key.old", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsKeyMany, Name: "settings.key.many", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsParamSchema, Name: "settings.param.schema", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsParamNoDefault, Name: "settings.param.no-default", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsLocalTracked, Name: "settings.local.tracked", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsLocalPath, Name: "settings.local.path", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsLocalEditable, Name: "settings.local.editable", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentList, Name: "settings.component.list", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentPin, Name: "settings.component.pin", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentConflict, Name: "settings.component.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentRelease, Name: "settings.component.release", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentCopy, Name: "settings.component.copy", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentUnused, Name: "settings.component.unused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentNotFound, Name: "settings.component.not-found", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: SettingsComponentRemotes, Name: "settings.component.remotes", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: SettingsComponentLock, Name: "settings.component.lock", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateForeign, Name: "state.foreign", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateNewer, Name: "state.newer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateFormat, Name: "state.format", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: StateProcess, Name: "state.process", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateRead, Name: "state.read", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: StateWrite, Name: "state.write", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
-		{ID: StateStepUnknown, Name: "state.step.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: StateStepEmpty, Name: "state.step.empty", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateStepHeld, Name: "state.step.held", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateStepIncomplete, Name: "state.step.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: StateStepTests, Name: "state.step.tests", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateStepDocuments, Name: "state.step.documents", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateChangeUnknown, Name: "state.change.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: StateChangeClosed, Name: "state.change.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateNewAlready, Name: "state.new.already", Level: "error", Fixed: "SE cannot read what it needs"},
-		{ID: StateNewName, Name: "state.new.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcGit, Name: "vc.git", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcOwner, Name: "vc.owner", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: VcNoRepository, Name: "vc.no-repository", Level: "error", Fixed: "what the command needs is not there"},

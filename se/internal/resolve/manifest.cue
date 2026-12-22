@@ -30,6 +30,8 @@ import (
 	// again: gone holds the numbers of the entries that went.
 	errors?: [...#Error & {id!: =~"^\(short)-" @remedy("write id as <short>-<number>, with the short name of this module")}]
 	gone?:   [...int & >=1]
+	// The first number of the module, where another module used the ones below it with the same prefix.
+	from?: int & >=1 @remedy("give from the first number of the module")
 	help?:       [...#Entry]
 
 	// The module's place in the wiring (MOD1.2).

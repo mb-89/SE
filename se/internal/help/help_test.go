@@ -216,3 +216,14 @@ func asRefusal(err error, r **msg.Refusal) bool {
 	*r = x
 	return ok
 }
+
+// ER1.7: nobody stands before an old number: se help <old ID> says what it is now, for the rules of before and the first
+// names of the errors.
+func TestHelpOfAnOldID(t *testing.T) {
+	for old, now := range map[string]errid.ID{"doc-001": errid.LinkBroken, "TRC-001": errid.TraceNothing, "no-example": errid.RequirementExample,
+		"prose.sentence": errid.ProseSentence, "land.nothing": errid.LandNothing, "vc/gate-not-pushed/moved": errid.VcGateMoved} {
+		if a := Answer(builtin(t), old); !strings.HasPrefix(a.Text, "This is "+now.String()+" now. ") || a.Link != "se help "+now.String() {
+			t.Errorf("se help %s: %+v", old, a)
+		}
+	}
+}

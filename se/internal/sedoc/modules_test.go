@@ -107,7 +107,7 @@ func TestCompanyTightens(t *testing.T) {
 // T3 (SET1.3): a company template that contradicts se-std fails at load with doc.template.conflict.
 func TestCompanyContradicts(t *testing.T) {
 	_, err := registry(company(t), nil).Template("acme", "conflict", "1.0.0")
-	r := refusal(t, err, "sdc-007")
+	r := refusal(t, err, "doc-107")
 	if !strings.Contains(r.Cause, "se-std/pugh/content.cue") || !strings.Contains(r.Cause, "acme/conflict/content.cue") ||
 		!strings.Contains(r.Cause, "weight") || !strings.Contains(r.Remedy, "make the company rule a tightening, or give the template its own name") {
 		t.Fatalf("the refusal does not name the files, the field and the remedy: %+v", r)
@@ -121,7 +121,7 @@ func TestUntrustedCodeNotLoaded(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := r.Code("acme")
-	ref := refusal(t, err, "sdc-008")
+	ref := refusal(t, err, "doc-108")
 	if ref.Remedy != "se trust acme@v1.0.0" {
 		t.Fatalf("remedy %q", ref.Remedy)
 	}
@@ -149,7 +149,7 @@ func TestTrustLapsesOnChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := registry(dir, tr).Code("acme")
-	refusal(t, err, "sdc-008")
+	refusal(t, err, "doc-108")
 }
 
 // T6 (SET1.3): version 1.1.0 of a template that rejects an example of 1.0.0 fails the minor-version check.
@@ -188,7 +188,7 @@ func TestOnlyComponentsLoad(t *testing.T) {
 		return nil, os.ErrNotExist
 	}}
 	_, err := r.Template("acme", "risk", "1.0.0")
-	refusal(t, err, "sdc-006")
+	refusal(t, err, "doc-106")
 	if fetched != 0 {
 		t.Fatalf("the registry fetched a module that components does not name")
 	}
@@ -223,18 +223,18 @@ func TestTrustAnswersTheHash(t *testing.T) {
 		t.Fatalf("%+v %v", a, err)
 	}
 	_, err = s.Trust(req(TrustName, map[string]any{"module": "acme@v2.0.0"}))
-	if r := refusal(t, err, "sdc-009"); r.Remedy != "se trust acme@v1.0.0" {
+	if r := refusal(t, err, "doc-109"); r.Remedy != "se trust acme@v1.0.0" {
 		t.Fatalf("%+v", r)
 	}
 	_, err = s.Trust(req(TrustName, map[string]any{"module": "other@v1"}))
-	refusal(t, err, "sdc-006")
+	refusal(t, err, "doc-106")
 }
 
 // A remote needs a checkout that SE's door does not offer yet: the answer says so; a dev module is its folder.
 func TestDevFetch(t *testing.T) {
 	r := &Registry{Std: std.FS, Components: map[string]Component{"acme": {Remote: "https://x/acme", Version: "v1.0.0"}}}
 	_, err := r.Module("acme")
-	if r := refusal(t, err, "sdc-006"); !strings.Contains(r.Cause, "no checkout of a remote tag") {
+	if r := refusal(t, err, "doc-106"); !strings.Contains(r.Cause, "no checkout of a remote tag") {
 		t.Fatalf("%+v", r)
 	}
 	r = &Registry{Std: std.FS, Components: map[string]Component{"acme": {Dev: true, Path: "testdata/company", Version: "v1.0.0"}}}

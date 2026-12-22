@@ -32,6 +32,7 @@ type manifest struct {
 	Short  string
 	Errors []registered
 	Gone   []int
+	From   int
 }
 
 // manifests reads each module.yaml below dir, by its path. It reads the files themselves: the packages that load a manifest use
@@ -167,12 +168,12 @@ func TestNoNumberIsGivenTwice(t *testing.T) {
 		for _, e := range m.Errors {
 			short, digits, _ := strings.Cut(e.ID, "-")
 			n, _ := strconv.Atoi(digits)
-			if used[n] || short != m.Short {
+			if used[n] || short != m.Short || n < m.From {
 				t.Errorf("%s: %s has a number that is gone or used, or the prefix of another module", p, e.ID)
 			}
 			used[n], top = true, max(top, n)
 		}
-		for n := 1; n < top; n++ {
+		for n := max(m.From, 1); n < top; n++ {
 			if !used[n] {
 				t.Errorf("%s: no entry has the number %d; name it in gone:", p, n)
 			}

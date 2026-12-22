@@ -53,6 +53,8 @@ type Manifest struct {
 	// Errors is the register of the module. Each entry has its help entry. Gone are the numbers that no entry has any more.
 	Errors []Error `yaml:"errors,omitempty" json:"errors,omitempty"`
 	Gone   []int   `yaml:"gone,omitempty" json:"gone,omitempty"`
+	// From is the first number of the module; 0 is 1.
+	From int `yaml:"from,omitempty" json:"from,omitempty"`
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
@@ -256,6 +258,8 @@ type Entry struct {
 	Kind  string   `yaml:"kind" json:"kind"`
 	Text  string   `yaml:"text" json:"text"`
 	See   []string `yaml:"see,omitempty" json:"see,omitempty"`
+	// Was are the IDs that an entry of the register had before: se help <old ID> leads to the entry.
+	Was []string `yaml:"-" json:"was,omitempty"`
 }
 
 // Path gives the manifest's path in the repository.
@@ -416,7 +420,7 @@ func Items(ms []*Manifest) []*msg.Item {
 			if e.Fixed != "" {
 				kind = "error"
 			}
-			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + "."})
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + ".", Was: orEmpty(slices.DeleteFunc([]string{e.Name, e.Was}, func(s string) bool { return s == "" }))})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

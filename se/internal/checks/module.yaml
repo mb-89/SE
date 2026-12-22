@@ -96,11 +96,13 @@ errors:
     description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do.
     remedy: run go mod tidy, or drop the import that is not needed
     level: error
+    was: dep-001
   - id: chk-008
     name: dep.duplicate
     description: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding.
     remedy: move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go
     level: error
+    was: dep-002
   - id: chk-009
     name: prose.sentence
     description: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100).
