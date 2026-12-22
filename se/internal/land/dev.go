@@ -251,7 +251,12 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 		return cli.Refuse(not.Error(), not.Remedy+", then se push"), ""
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push again"), ""
-	case len(r.Blocking) > 0:
+	}
+	said, own, notes, no := tested(x, main, work, base, id, changed)
+	if r.Blocking, err = still(x, r.Blocking); err != nil {
+		return cli.Fail("cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
+	}
+	if len(r.Blocking) > 0 {
 		stop = append(stop, blocking(r.Blocking)...)
 		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
 		for _, f := range r.Blocking {
@@ -260,7 +265,6 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 			}
 		}
 	}
-	res, own, notes, no := tested(x, main, work, base, id, changed)
 	stop = append(stop, own.stop...)
 	switch {
 	case no != nil && no.Kind == cli.Refusal:
@@ -273,7 +277,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	if len(stop) > 0 {
 		return cli.RefuseAll("stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
-	a := cli.Result(line(id, main, r, res) + own.line)
+	a := cli.Result(line(id, main, r, said) + own.line)
 	if said, err := checks.AgentFits(x); err != nil {
 		return cli.Fail("cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
 	} else if said != "" {
@@ -285,16 +289,30 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	return r.Tell(a), id
 }
 
+// still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
+// does not stop it. The checks ran before the tests, so the finding was open then.
+func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
+	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
+		return fs, nil
+	}
+	open, err := checks.Open(x)
+	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
+		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o checks.Finding) bool {
+			return o.Rule == f.Rule && o.Path == f.Path && o.Cause == f.Cause
+		})
+	}), err
+}
+
 // ownTests is what the test command of the project gave: a line for the answer, or what stops the push.
 type ownTests struct {
 	line string
 	stop []cli.Note
 }
 
-// tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, and answers why
-// they do not let the push through.
-func tested(x sio.IO, main, work, base, id string, changed []string) (res testsel.Results, own ownTests, notes []cli.Note, no *cli.Answer) {
-	stop := func(a cli.Answer) (testsel.Results, ownTests, []cli.Note, *cli.Answer) { return res, own, nil, &a }
+// tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, and answers what
+// the push says of them, or why they do not let it through.
+func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
+	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
 	command := testsel.Command(x)
 	if command != "" {
 		ran, red, err := testsel.RunCommand(x, command)
@@ -316,38 +334,41 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 	case err != nil:
 		return stop(cli.Fail("cannot run the tests of the merged tree ("+err.Error()+")", "se push again"))
 	}
-	res = run.Results
-	if res.Selected > 0 {
-		if res, err = testsel.ResultsFor(x.Files, id); err != nil {
+	if err := testsel.KeepFindings(x, run); err != nil {
+		return stop(cli.Fail("cannot keep the findings of the tests ("+err.Error()+")", "se push again"))
+	}
+	if run.Selected > 0 {
+		if run.Results, err = testsel.ResultsFor(x.Files, id); err != nil {
 			return stop(cli.Refuse(err.Error(), "se test, then se push"))
 		}
 	}
+	if command == "" || run.Selected > 0 { // else the line tells of the command alone
+		said = ", " + run.Said()
+	}
 	if ids := run.FailedIDs(); len(ids) > 0 {
-		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", res.Failed, res.Selected, testsel.Brief(ids)),
-			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
+		return stop(cli.Refuse(fmt.Sprintf("%d of %d selected tests fail on the merged tree (%s)", run.Failed, run.Selected, testsel.Brief(ids)),
+			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", run.Failed)))
 	}
 	switch why := run.Unproven(changed); {
 	case command != "": // it ran the tests, whatever SE's own runner of the language says
-		return res, own, run.Quiet(), nil
+		if len(own.stop) == 0 {
+			if err := testsel.AllPass(x); err != nil {
+				return stop(cli.Fail("cannot close the findings of the tests ("+err.Error()+")", "se push again"))
+			}
+		}
+		return said, own, run.Quiet(), nil
 	case len(run.Stopped) > 0: // nobody knows whether the tests pass
 		return stop(cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",
 			"merge "+main+" into "+work+", make se test run them, or name the command that runs them: "+testsel.SetCommand+"; commit, then se push"))
 	case why != "":
-		notes, now, err := run.Quiet(), false, error(nil)
-		if now, err = testsel.Once(x); err != nil {
-			return stop(cli.Fail("cannot keep that SE told of the test command ("+err.Error()+")", "se push again"))
-		}
-		if now {
-			notes = append(notes, cli.Note{Cause: why, Remedy: testsel.SetCommand})
-		}
-		return res, own, notes, nil
+		return said, own, append(run.Quiet(), cli.Note{Cause: why, Remedy: testsel.SetCommand}), nil
 	}
-	return res, own, run.Notes, nil
+	return said, own, run.Notes, nil
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of
 // the selection, and "no error finding" (an open error finding refuses the push).
-func line(id, main string, r checks.Report, res testsel.Results) string {
+func line(id, main string, r checks.Report, said string) string {
 	s := fmt.Sprintf("pushed %.6s to %s: checks %d error", id, main, checks.Count(r.Found, "error")+checks.Count(r.Found, "critical"))
 	var warned []string
 	for _, f := range r.Found {
@@ -362,16 +383,12 @@ func line(id, main string, r checks.Report, res testsel.Results) string {
 	default:
 		s += fmt.Sprintf(", %d warnings (%s)", len(warned), testsel.Brief(warned))
 	}
-	return s + fmt.Sprintf(", %d of %d selected tests pass, no error finding", res.Passed, res.Selected)
+	return s + said + ", no error finding"
 }
 
 // local answers the untracked files and the tracked files with a change that is not committed.
 func local(g sio.VersionControl) (untracked, dirty []string, err error) {
-	if untracked, err = g.Untracked(); err != nil {
-		return nil, nil, err
-	}
-	changed, err := g.Changed("HEAD")
-	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
+	return g.Uncommitted()
 }
 
 // at is where a finding is: its path, and its line when it has one.

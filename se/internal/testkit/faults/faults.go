@@ -168,6 +168,13 @@ func (g git) Head(ref string) (r0 sio.Commit, err error) {
 	return g.VersionControl.Head(ref)
 }
 
+func (g git) Tip(ref string) (r0 string, err error) {
+	if err = g.d.fails("Tip"); err != nil {
+		return
+	}
+	return g.VersionControl.Tip(ref)
+}
+
 func (g git) Trailed(ref string, key string) (r0 []sio.Commit, r1 []string, err error) {
 	if err = g.d.fails("Trailed"); err != nil {
 		return
@@ -208,6 +215,13 @@ func (g git) Unmerged() (r0 []string, err error) {
 		return
 	}
 	return g.VersionControl.Unmerged()
+}
+
+func (g git) Uncommitted() (r0 []string, r1 []string, err error) {
+	if err = g.d.fails("Uncommitted"); err != nil {
+		return
+	}
+	return g.VersionControl.Uncommitted()
 }
 
 func (g git) Unpushed(base string, branch string) (r0 []string, err error) {

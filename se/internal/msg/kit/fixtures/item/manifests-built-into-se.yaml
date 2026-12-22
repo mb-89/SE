@@ -2658,6 +2658,8 @@
       - format: handover/1
         local: true
         path: .se/handover.md
+      - local: true
+        path: .se/size.said.txt
       - path: process/
     parameters:
       - help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
@@ -2787,7 +2789,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: fc8b168e4f30
+  hash: 4b411819d403
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

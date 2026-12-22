@@ -24,17 +24,15 @@ func Handovers(x sio.IO, ref, base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	ps = slices.DeleteFunc(ps, func(p string) bool { return !state.IsHandoverFile(p) })
+	if len(ps) == 0 { // the usual case: what base holds does not count
+		return nil, nil
+	}
 	old, err := x.VCS.Files(base)
 	if err != nil {
 		return nil, err
 	}
-	var out []string
-	for _, p := range ps {
-		if state.IsHandoverFile(p) && !slices.Contains(old, p) {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return slices.DeleteFunc(ps, func(p string) bool { return slices.Contains(old, p) }), nil
 }
 
 // HandoverRefusal gives the cause and the remedy of a commit or a push that adds the handover files ps.

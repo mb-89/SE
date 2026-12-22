@@ -435,3 +435,67 @@ func TestRealAHandoverReachesTheHubThatStands(t *testing.T) {
 		_ = ended(t, end)
 	}
 }
+
+// The hub wakes each consumer every 5 s. So the watches of a workspace share one, a slow one holds no other, and the last
+// one that stops takes it away.
+func TestRealTheWatchesShareOneConsumer(t *testing.T) {
+	r, done, end := served(t, filepath.Join(t.TempDir(), "run"), time.Minute, realDoors())
+	conn, _, err := Start(r, clock.Real{}, "ws-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nc := conn.(natsConn).nc
+	bk, err := conn.Bucket(BucketName("ws-one"), Memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	consumers := func() int {
+		js, err := jetstream.New(nc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := js.Stream(t.Context(), "KV_"+BucketName("ws-one"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.CachedInfo().State.Consumers
+	}
+	hold, got := make(chan struct{}), make(chan string, 9)
+	var stops []func()
+	for i, key := range []string{"a", "b", "b", "c"} {
+		stop, err := bk.Watch(key, func(data []byte) {
+			if i == 0 {
+				<-hold
+			}
+			got <- strconv.Itoa(i) + string(data)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stops = append(stops, stop)
+	}
+	if n := consumers(); n != 1 {
+		t.Errorf("%d consumers for four watches; want 1", n)
+	}
+	for _, k := range []string{"a", "b", "a.member"} {
+		if _, err := bk.Put(k, []byte(k)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if x, y := <-got, <-got; x+y != "1b2b" && x+y != "2b1b" {
+		t.Errorf("the watches of b got %s and %s", x, y)
+	}
+	close(hold)
+	if x := <-got; x != "0a" {
+		t.Errorf("the slow watch got %s; want 0a", x)
+	}
+	for _, stop := range stops {
+		stop()
+	}
+	if err := waitFor(func() bool { return consumers() == 0 }); err != nil {
+		t.Errorf("%d consumers after the last stop", consumers())
+	}
+	conn.Close()
+	close(done)
+	_ = ended(t, end)
+}
