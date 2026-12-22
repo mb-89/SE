@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 )
 
-// manifestPath is the page that lists the documents of a project, each as an Obsidian link, in the order of the steps. A
+// manifestPath is the page that lists the documents of a project, each as an Obsidian link, which obs makes a chapter
+// of, and as a plain link, which every viewer follows; in the order of the steps. A
 // reader with no SE starts there: Obsidian, another agent, or a program that makes one page of the whole (Story 8).
 const manifestPath = docsDir + "manifest.md"
 
@@ -68,6 +70,9 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 				continue
 			}
 			order = slices.DeleteFunc(order, func(d string) bool { return d == m[1] })
+			if l == fmt.Sprintf("- [[%s|%s]]", m[1], docs[m[1]]) { // the line as an older SE wrote it
+				l = docLine(m[1], docs[m[1]])
+			}
 		}
 		out = append(out, l)
 	}
@@ -75,11 +80,43 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 		out = append(out, "")
 	}
 	for _, d := range order {
-		out = append(out, fmt.Sprintf("- [[%s|%s]]", d, docs[d]))
+		out = append(out, docLine(d, docs[d]))
 	}
 	text := strings.Join(out, "\n") + "\n"
 	if text == string(old) {
 		return "", nil
 	}
 	return manifestPath, x.Files.Write(manifestPath, []byte(text), owner)
+}
+
+// docLine is the line of the document doc in the manifest.
+func docLine(doc, title string) string {
+	file := doc + ".md"
+	return fmt.Sprintf("- [[%s|%s]] ([%s](%s))", doc, title, file, strings.ReplaceAll(file, " ", "%20"))
+}
+
+// readme is the file where a reader of a project begins.
+const readme = "README.md"
+
+// lead refuses the end of the step that owns the README while a README does not name the list of documents: a reader begins
+// there. The README is the person's file, so SE asks for the line and does not write it. A project with no README or no
+// list has nothing to name. nil: nothing is missing.
+func lead(x sio.IO, step Step) *cli.Answer {
+	if !step.owned(readme) {
+		return nil
+	}
+	b, err := x.Files.Read(readme)
+	if err == nil {
+		_, err = x.Files.Read(manifestPath)
+	}
+	if errors.Is(err, sio.ErrNotFound) || err == nil && strings.Contains(string(b), manifestPath) {
+		return nil
+	}
+	if err != nil {
+		a := cli.Fail("cannot read the README ("+err.Error()+")", "run se "+step.ID+" again")
+		return &a
+	}
+	a := cli.Refuse("step "+step.ID+" is not done; nothing committed: "+readme+" does not name the list of the documents",
+		"add this line to "+readme+": The documents: ["+manifestPath+"]("+manifestPath+"), then se "+step.ID)
+	return &a
 }

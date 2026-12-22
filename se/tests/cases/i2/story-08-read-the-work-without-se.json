@@ -26,8 +26,8 @@
   "want": {
    "stdout_contains": [
     "removed every SE component",
-    "- [[need|Need and checks]]",
-    "- [[shape|Shape and parts]]",
+    "- [[need|Need and checks]] ([need.md](need.md))",
+    "- [[shape|Shape and parts]] ([shape.md](shape.md))",
     "clamp force"
    ]
   },

@@ -162,18 +162,41 @@ func TestIdentifyCost(t *testing.T) {
 	})
 }
 
-// T11: the agent file asks for the identity only when the session start asks for it (I7).
-func TestAgentFileAsksOnlyWhenTold(t *testing.T) {
+// T11: the agent introduces itself in its first answer, also where the bar shows, as story 1 tells the person.
+func TestTheAgentIntroducesItselfAsStory1Says(t *testing.T) {
+	story, err := os.ReadFile("../../../../stories/story-01-first-run.md")
+	if err != nil {
+		t.Fatal(err)
+	}
 	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.Contains(l, "first answer, say that you are SE") {
-			t.Errorf("agent file line %q; want the identity only when the session start asks for it", l)
+	agent := strings.Join(strings.Fields(string(b)), " ")
+	for says, does := range map[string]string{
+		"The agent identifies itself as an SE agent": "say that you are SE, a systematic engineering agent",
+		"shows where the documentation is":           "where its documentation is: `~/.se/README.md`",
+		"asks what to do next":                       "Ask the person what to do",
+	} {
+		if !strings.Contains(string(story), says) {
+			t.Errorf("story 1 does not say %q any more: compare it with the agent file again", says)
+		}
+		if !strings.Contains(agent, does) {
+			t.Errorf("story 1: %s; the agent file does not say %q", says, does)
 		}
 	}
-	if !strings.Contains(string(b), "when the session start asks") {
-		t.Error("agent file has no line that says the identity when the session start asks for it")
+	if strings.Contains(agent, "Only when the session start asks") {
+		t.Error("the agent file leaves the introduction out where the bar shows")
+	}
+}
+
+// Story 3: SE asks where it lacks something. An example that the agent makes up is no example of the person.
+func TestTheAgentAsksForAnExample(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Never make up an example of your own and go on") {
+		t.Error("the agent file does not make the agent ask for the example of a requirement")
 	}
 }

@@ -41,7 +41,7 @@ func TestTheManifestListsEachDocument(t *testing.T) {
 	}
 	_ = tree.Seed("docs/shape.md", []byte("# Shape\n")) // it waits for its own step, so this commit does not list it
 	end("need")
-	if got, want := manifest(), "- [[need|Need and checks]]\n- [[glossary|glossary]]\n"; got != want {
+	if got, want := manifest(), "- [[need|Need and checks]] ([need.md](need.md))\n- [[glossary|glossary]] ([glossary.md](glossary.md))\n"; got != want {
 		t.Errorf("%q; want %q", got, want)
 	}
 	_ = tree.Seed(manifestPath, []byte("---\ntitle: Pumps\n---\n\nRead this first.\n\n- [[glossary|Our words]]\n- [[need|Need and checks]]\n"))
@@ -51,7 +51,40 @@ func TestTheManifestListsEachDocument(t *testing.T) {
 	}
 	_ = tree.Seed("docs/shape.md", []byte("# Shape\n\n## Shape\n\nOne command.\n\n## Parts\n\n- src/main.go: counts. Serves R1.\n\nTest command: go test ./...\n"))
 	end("shape")
-	if got, want := manifest(), "Read this first.\n\n- [[need|Need and checks]]\n- [[shape|Shape and parts]]\n"; got != want {
+	if got, want := manifest(), "Read this first.\n\n- [[need|Need and checks]] ([need.md](need.md))\n- [[shape|Shape and parts]] ([shape.md](shape.md))\n"; got != want {
 		t.Errorf("%q; want %q", got, want)
+	}
+}
+
+// Story 8: a reader begins with README.md, and it leads to the documents. The README is the person's: SE asks, and writes nothing.
+func TestTheReadmeNamesTheDocuments(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	build := Step{ID: "build", Owns: []string{"README.md"}}
+	for _, c := range []struct {
+		readme, list string
+		refused      bool
+	}{
+		{"", "- [[need|Need]]\n", false},
+		{"# Pumps\n", "", false},
+		{"# Pumps\n", "- [[need|Need]]\n", true},
+		{"# Pumps\n\nThe documents: [docs/manifest.md](docs/manifest.md)\n", "- [[need|Need]]\n", false},
+	} {
+		tree.Delete("README.md")
+		tree.Delete(manifestPath)
+		for p, text := range map[string]string{"README.md": c.readme, manifestPath: c.list} {
+			if text != "" {
+				_ = tree.Seed(p, []byte(text))
+			}
+		}
+		a := lead(x, build)
+		if (a != nil) != c.refused || a != nil && !strings.Contains(a.Note.Remedy, "[docs/manifest.md](docs/manifest.md)") {
+			t.Errorf("README %q, list %q: %+v", c.readme, c.list, a)
+		}
+		if b, _ := tree.Read("README.md"); string(b) != c.readme {
+			t.Errorf("the README is %q now", b)
+		}
+	}
+	if a := lead(x, Step{ID: "need", Owns: []string{"docs/need.md"}}); a != nil {
+		t.Errorf("a step with no README: %+v", a)
 	}
 }

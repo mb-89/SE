@@ -65,6 +65,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a := says(x, step); a != nil {
 		return *a
 	}
+	if a := lead(x, step); a != nil {
+		return *a
+	}
 	ran, a := runTests(x, step)
 	if a != nil {
 		return *a
