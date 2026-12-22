@@ -1,0 +1,415 @@
+package land
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/osdoor"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/state"
+)
+
+// A push or a release can be ended at any moment: Ctrl-C, the time limit of an agent's shell, a full disk, a power loss.
+// No work is lost then, and the same command run again does the whole job.
+
+// ended is a repository whose program is killed at the write number at: before the write, or right after it.
+type ended struct {
+	*vcs.Fake
+	at    int
+	after bool
+	n     int
+	last  string // the last write
+}
+
+type killed struct{}
+
+func (e *ended) write(name string, do func()) {
+	e.n++
+	e.last = fmt.Sprint(name, " ", e.n)
+	if e.n == e.at && !e.after {
+		panic(killed{})
+	}
+	do()
+	if e.n == e.at {
+		panic(killed{})
+	}
+}
+
+func (e *ended) Stash() (ok bool, err error) {
+	e.write("stash", func() { ok, err = e.Fake.Stash() })
+	return ok, err
+}
+
+func (e *ended) Unstash() (err error) {
+	e.write("unstash", func() { err = e.Fake.Unstash() })
+	return err
+}
+
+func (e *ended) Checkout(ref string) (err error) {
+	e.write("checkout", func() { err = e.Fake.Checkout(ref) })
+	return err
+}
+
+func (e *ended) Merge(ref, message string, ts sio.Trailers) (id string, conflicts []string, err error) {
+	e.write("merge", func() { id, conflicts, err = e.Fake.Merge(ref, message, ts) })
+	return id, conflicts, err
+}
+
+func (e *ended) Commit(message string, ts sio.Trailers, paths []string) (id string, err error) {
+	e.write("commit", func() { id, err = e.Fake.Commit(message, ts, paths) })
+	return id, err
+}
+
+func (e *ended) FastForward(branch, id string) (err error) {
+	e.write("fast-forward", func() { err = e.Fake.FastForward(branch, id) })
+	return err
+}
+
+func (e *ended) Push(remote, ref string) (err error) {
+	e.write("push", func() { err = e.Fake.Push(remote, ref) })
+	return err
+}
+
+func (e *ended) Tag(name, message string) (err error) {
+	e.write("tag", func() { err = e.Fake.Tag(name, message) })
+	return err
+}
+
+// eachEnd runs the command once for each write that it makes, killed there, and then once more. check looks at the world
+// after it.
+func eachEnd(t *testing.T, world func() (sio.IO, *vcs.Fake), command func(x sio.IO) cli.Answer, check func(x sio.IO, g *vcs.Fake, a cli.Answer) error) {
+	t.Helper()
+	for at := 1; ; at++ {
+		for _, after := range []bool{false, true} {
+			x, g := world()
+			e := &ended{Fake: g, at: at, after: after}
+			x.VCS = e
+			dead := func() (dead bool) {
+				defer func() {
+					if r := recover(); r != nil {
+						if _, ok := r.(killed); !ok {
+							panic(r)
+						}
+						dead = true
+					}
+				}()
+				command(x)
+				return false
+			}()
+			if !dead {
+				if at < 5 {
+					t.Fatalf("the command makes %d writes only", at-1)
+				}
+				return
+			}
+			x.VCS = g
+			a := command(x)
+			if err := check(x, g, a); err != nil {
+				t.Errorf("killed at %s (after it: %v): %v\n%+v", e.last, after, err, a)
+			}
+		}
+	}
+}
+
+// far adds the remote origin, which holds main.
+func far(t *testing.T, g *vcs.Fake) *vcs.Bare {
+	t.Helper()
+	b := g.InitBare("/far")
+	if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestPushEndedHalfWay(t *testing.T) {
+	for _, remote := range []bool{true, false} {
+		eachEnd(t, func() (sio.IO, *vcs.Fake) {
+			x, tree, g := world(t)
+			if remote {
+				far(t, g)
+			}
+			_ = tree.Seed("a.md", []byte("changed\n"))
+			return x, g
+		}, func(x sio.IO) cli.Answer { return Push(x, schema()) }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+			if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, "nothing to push") {
+				return errors.New("the next push did not go through")
+			}
+			if b, err := x.Files.Read("a.md"); string(b) != "changed\n" {
+				return fmt.Errorf("a.md is %q %v", b, err)
+			}
+			if b, err := g.Branch(); b != "work" {
+				return fmt.Errorf("on %q %v", b, err)
+			}
+			if b, err := g.Show("main", "notes/a.md"); string(b) != "A note.\n" {
+				return fmt.Errorf("main holds the note %q %v", b, err)
+			}
+			if main, _ := g.Head("main"); remote && g.Bare("/far").Refs["main"] != main.ID {
+				return errors.New("the remote has another main")
+			}
+			if _, ok := state.ReadUnderWay(x.Files); ok {
+				return errors.New("the record stays")
+			}
+			if _, err := g.Stash(); err != nil {
+				return err
+			}
+			if err := errors.Join(g.Unstash(), g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
+				return errors.New("something is still put aside")
+			}
+			return nil
+		})
+	}
+}
+
+func TestReleaseEndedHalfWay(t *testing.T) {
+	eachEnd(t, func() (sio.IO, *vcs.Fake) {
+		x, tree, g, _ := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		far(t, g)
+		return x, g
+	}, func(x sio.IO) cli.Answer {
+		a, _ := release(x, "y\n")
+		return a
+	}, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+		if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin v0.1.0") {
+			return errors.New("the next release did not go through")
+		}
+		if b, err := g.Branch(); b != "main" {
+			return fmt.Errorf("on %q %v", b, err)
+		}
+		tip, _ := g.Head("release")
+		if tags, _ := g.Tags(); len(tags) != 1 || tags[0].ID != tip.ID || g.Bare("/far").Refs["release"] != tip.ID {
+			return fmt.Errorf("tags %v, release at %s, the remote's at %s", tags, tip.ID, g.Bare("/far").Refs["release"])
+		}
+		return nil
+	})
+}
+
+// half is a push that was killed while it ran the tests, with an uncommitted change of a.md.
+func half(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
+	t.Helper()
+	x, tree, g := world(t)
+	_ = tree.Seed("a.md", []byte("changed\n"))
+	func() {
+		defer func() { _ = recover() }()
+		x.VCS = &ended{Fake: g, at: 4} // probe, stash, checkout, merge
+		Push(x, schema())
+	}()
+	x.VCS = g
+	if _, err := g.Branch(); err == nil {
+		t.Fatal("a branch is checked out")
+	}
+	return x, tree, g
+}
+
+// What a person did after the end half way is not lost: a commit on no branch
+// stops the next push, which names the way out;
+// another branch stays checked out.
+func TestPushAfterAPersonWentOn(t *testing.T) {
+	x, tree, g := half(t)
+	_ = tree.Seed("b.md", []byte("mine\n"))
+	mine, err := g.Commit("mine, on no branch", nil, []string{"b.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, mine[:7]) || !strings.HasPrefix(a.Note.Remedy, "git branch <name> "+mine[:7]+", git checkout work, then se push") {
+		t.Fatalf("a commit on no branch: %+v", a)
+	}
+	if _, err := g.Head(mine); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "a push was ended half way: work is checked out, and the uncommitted changes of work are back; merged ") {
+		t.Errorf("back on work: %+v", a)
+	}
+
+	x, tree, g = half(t)
+	if err := g.CheckoutNew("other"); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); !strings.Contains(a.Note.Cause, "other is checked out, and the uncommitted changes of work are back") {
+		t.Errorf("on another branch: %+v", a)
+	}
+	if b, _ := tree.Read("a.md"); string(b) != "changed\n" {
+		t.Errorf("a.md is %q", b)
+	}
+}
+
+// One command has the working tree at a time.
+func TestPushWaitsForAnother(t *testing.T) {
+	x, _, g := world(t)
+	door := osdoor.NewFake("linux")
+	x.OS, x.Dir = door, t.TempDir()
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	free, held := lock(x)
+	if held {
+		t.Fatal("the lock stays after the push")
+	}
+	defer free()
+	before, _ := g.Head("HEAD")
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "another se push or se release") {
+		t.Errorf("%+v", a)
+	}
+	if now, _ := g.Head("HEAD"); now.ID != before.ID {
+		t.Error("the tree moved")
+	}
+}
+
+// machine is another person's clone of the remote.
+func machine(t *testing.T, g *vcs.Fake) func(p, text string) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+	c, err := g.Clone("/far", tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(p, text string) {
+		t.Helper()
+		_ = tree.Seed(p, []byte(text))
+		if _, err := c.Commit("elsewhere: "+p, nil, []string{p}); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Another person pushed to main: the push starts from the remote's main, with no step by hand.
+func TestPushAfterAnotherPersonPushed(t *testing.T) {
+	x, _, g := world(t)
+	b := far(t, g)
+	machine(t, g)("c.md", "c\n")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+		t.Fatalf("%+v", a)
+	}
+	for _, p := range []string{"c.md", "notes/a.md"} {
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+}
+
+// They changed the same file: the refusal names the merge, and after that merge the push goes through.
+func TestPushAfterAnotherPersonPushedAConflict(t *testing.T) {
+	x, tree, g := world(t)
+	far(t, g)
+	machine(t, g)("notes/a.md", "Their note.\n")
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "merge conflict with main in notes/a.md") || !strings.HasPrefix(a.Note.Remedy, "merge main into work") {
+		t.Fatalf("%+v", a)
+	}
+	if b, err := g.Show("main", "notes/a.md"); string(b) != "Their note.\n" {
+		t.Errorf("main, which the remedy merges, holds %q %v", b, err)
+	}
+	_ = tree.Seed("notes/a.md", []byte("Their note.\n"))
+	if _, err := g.Commit("take theirs", nil, []string{"notes/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("notes/b.md", []byte("Mine.\n"))
+	if _, err := g.Commit("mine", nil, []string{"notes/b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("%+v", a)
+	}
+}
+
+// late is a remote that changes while the push runs, or whose answer is lost.
+type late struct {
+	*vcs.Fake
+	before, after func() error
+}
+
+func (l late) Push(remote, ref string) error {
+	if l.before != nil {
+		_ = l.before()
+	}
+	err := l.Fake.Push(remote, ref)
+	if l.after != nil {
+		return l.after()
+	}
+	return err
+}
+
+func TestPushWhileTheRemoteMoves(t *testing.T) {
+	x, _, g := world(t)
+	far(t, g)
+	x.VCS = late{Fake: g, before: func() error { machine(t, g)("c.md", "c\n"); return nil }}
+	before, _ := g.Head("main")
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "moved on meanwhile") || a.Note.Remedy != "se push" {
+		t.Fatalf("%+v", a)
+	}
+	if now, _ := g.Head("main"); now.ID != before.ID {
+		t.Error("main moved")
+	}
+	x.VCS = g
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("the remedy: %+v", a)
+	}
+}
+
+// The remote took the push and the line broke before it said so: that is a push.
+func TestPushWhoseAnswerIsLost(t *testing.T) {
+	x, _, g := world(t)
+	b := far(t, g)
+	x.VCS = late{Fake: g, after: func() error { return errors.New("fatal: the remote end hung up unexpectedly") }}
+	a := Push(x, schema())
+	if now, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != now.ID {
+		t.Errorf("%+v", a)
+	}
+}
+
+// A remote that does not answer stops the push at its start: nothing is merged that could get out later, when the person
+// has taken it back.
+func TestPushWithTheRemoteAway(t *testing.T) {
+	x, _, g := world(t)
+	if err := g.AddRemote("origin", "/away"); err != nil {
+		t.Fatal(err)
+	}
+	refusedDev(t, x, "cannot read main of origin", "se push")
+}
+
+// Both mains have commits that the other lacks: the refusal names the merge that joins them.
+func TestPushWithTwoMains(t *testing.T) {
+	x, tree, g := world(t)
+	far(t, g)
+	machine(t, g)("c.md", "c\n")
+	_ = g.Checkout("main")
+	_ = tree.Seed("d.md", []byte("d\n"))
+	if _, err := g.Commit("d on main", nil, []string{"d.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	refusedDev(t, x, "main and origin/main each have commits that the other lacks", "git merge origin/main, then se push")
+	if _, _, err := g.Merge("origin/main", "join", nil); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Errorf("after the merge: %+v", a)
+	}
+}
+
+// The remote refuses the release branch: the next release does the whole job again.
+func TestReleaseAfterARefusedPush(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	b := far(t, g)
+	b.Refuse("denied by policy")
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "denied by policy") {
+		t.Fatalf("%+v", a)
+	}
+	b.Accept()
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
+		t.Errorf("%+v", a)
+	}
+}
