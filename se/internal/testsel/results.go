@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/checks"
@@ -27,6 +28,7 @@ type Result struct {
 	Result string `json:"result"`
 	Inputs string `json:"inputs,omitempty"`
 	line   int    // the line of the test in its file, for its finding
+	out    string // what a failed test printed
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -64,10 +66,21 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 }
 
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
-// (C13).
+// (C13). A pass kept before for the same tree stays when its test did not run now.
 func keepResults(x sio.IO, r Results) error {
 	if state.Mode(x) != "SE" {
 		return nil
+	}
+	now := map[string]bool{}
+	for _, t := range r.Tests {
+		now[t.ID] = true
+	}
+	if last, err := ResultsFor(x.Files, r.Tree); err == nil {
+		for _, t := range last.Tests {
+			if t.Result == "pass" && !now[t.ID] {
+				r.Tests = append(slices.Clip(r.Tests), t)
+			}
+		}
 	}
 	r.Format = resultsFormat
 	b, err := json.MarshalIndent(r, "", " ")
@@ -75,6 +88,22 @@ func keepResults(x sio.IO, r Results) error {
 		return err
 	}
 	return x.Files.Write(resultsDir+r.Tree+".json", append(b, '\n'), owner)
+}
+
+// keepOutput writes what the failed tests printed to `.se/results/<tree>.failed.txt`, only in an SE project (C13),
+// and gives the path; "" when nothing was kept.
+func keepOutput(x sio.IO, r Results) (string, error) {
+	var b strings.Builder
+	for _, t := range r.Tests {
+		if t.out != "" {
+			fmt.Fprintf(&b, "%s\n%s\n", t.ID, t.out)
+		}
+	}
+	if b.Len() == 0 || state.Mode(x) != "SE" {
+		return "", nil
+	}
+	p := resultsDir + r.Tree + ".failed.txt"
+	return p, x.Files.Write(p, []byte(b.String()), owner)
 }
 
 // ResultsCall is the call E7.results_for {tree} (C10).
@@ -91,6 +120,9 @@ func passed(f sio.Files) map[Result]bool {
 	out := map[Result]bool{}
 	names, _ := f.List(resultsDir)
 	for _, n := range names {
+		if path.Ext(n) != ".json" {
+			continue
+		}
 		r, err := ResultsFor(f, strings.TrimSuffix(path.Base(n), ".json"))
 		if err != nil {
 			continue

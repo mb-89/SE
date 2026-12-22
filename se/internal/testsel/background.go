@@ -18,7 +18,6 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/settings"
 )
 
 // The settings of background runs (manifest of Checks) and the names the element reads (the wiring: checks.clock,
@@ -45,10 +44,14 @@ type Mode struct {
 }
 
 // ReadMode reads tests.background and tests.quiet from a value of settings/effective. Only a project or a default
-// source counts (F29.d names the project settings); a session value is ignored with a note.
+// source counts (F29.d names the project settings); a session value is ignored with a note. With no writer the defaults
+// apply, and the note says so.
 func ReadMode(settings sio.Value) Mode {
 	m := Mode{Quiet: DefaultQuiet, Checks: true}
 	var notes []string
+	if err := settings.Need(""); err != nil {
+		notes = append(notes, "background runs are at their default: "+err.Error())
+	}
 	for _, x := range settings.Messages {
 		s, ok := x.(*msg.Settings)
 		if !ok || s.Key != BackgroundKey && s.Key != QuietKey && s.Key != ChecksKey {
@@ -71,27 +74,6 @@ func ReadMode(settings sio.Value) Mode {
 	}
 	m.Note = strings.Join(notes, "; ")
 	return m
-}
-
-// modeOf gives the mode of a value of settings/effective. While no writer answers it (the settings element does not
-// run in this process), the two keys come from the project file se.yaml, read with the parser of the settings
-// element, and the rest stays at the defaults.
-func modeOf(x sio.IO, v sio.Value) Mode {
-	if v.Provided || x.Files == nil {
-		return ReadMode(v)
-	}
-	data, err := x.Files.Read(settings.ProjectFile)
-	if err != nil {
-		return ReadMode(sio.Value{})
-	}
-	project, _ := settings.ParseProject(data)
-	var ms []msg.Message
-	for _, k := range []string{BackgroundKey, QuietKey, ChecksKey} {
-		if e, ok := project[k]; ok {
-			ms = append(ms, &msg.Settings{Type: "settings", V: 1, Key: k, Value: e.Value, Source: "project", By: e.By, Why: e.Why})
-		}
-	}
-	return ReadMode(sio.Value{Name: SettingsName, Messages: ms, Provided: true})
 }
 
 // Line is what the agent sees after an edit that opened tests: one line, or "" for none.
@@ -246,7 +228,7 @@ func (b *Background) Start(p sio.HubPort, report func([]api.Finding)) (func(), e
 		if err != nil {
 			return
 		}
-		if _, fs := b.Minute(modeOf(b.x, settings)); len(fs) > 0 && report != nil {
+		if _, fs := b.Minute(ReadMode(settings)); len(fs) > 0 && report != nil {
 			report(fs)
 		}
 	})
@@ -314,9 +296,9 @@ func (b *Background) wait() { b.runs.Wait() }
 
 // head gives the head commit, or "" with none.
 func (b *Background) head() string {
-	log, err := b.x.VCS.Log("HEAD")
-	if err != nil || len(log) == 0 {
+	c, err := b.x.VCS.Head("HEAD")
+	if err != nil {
 		return ""
 	}
-	return log[0].ID
+	return c.ID
 }

@@ -102,12 +102,10 @@ ports:
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: ".gitignore"}
-  - {path: ".se/sessions/", local: true}
   - {path: "docs/changes/", format: change/1}
   - {path: ".se/handover.md", format: handover/1, local: true}
   - {path: "process/"}
-  - {path: "se.yaml"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/work]
+code: [internal/work, internal/delegate, internal/issues]
 part: true

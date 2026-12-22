@@ -143,7 +143,8 @@ func TestUnderTwoHundredTokens(t *testing.T) {
 	}
 }
 
-// T9: restate.cue alone, on JSON input, gives the lines: no word and no filter lives in Go.
+// T9: restate.cue alone, on JSON input, gives the lines: no word and no filter lives in Go. Restate takes the severities
+// it hands over from the rule.
 func TestRestateCUE(t *testing.T) {
 	rule, err := os.ReadFile("restate.cue")
 	if err != nil {
@@ -163,5 +164,9 @@ func TestRestateCUE(t *testing.T) {
 	got, err = Rule([]byte(changed), in)
 	if err != nil || len(got) == 0 || !strings.HasPrefix(got[0], "[SE] status after compaction") {
 		t.Errorf("a change of the head in restate.cue alone: %q %v; want it in the lines", got, err)
+	}
+	more, err := severities([]byte(strings.Replace(string(rule), "error: 1", "error: 1, warning: 2", 1)))
+	if _, ok := more["warning"]; err != nil || !ok || len(more) != 3 {
+		t.Errorf("a severity added in restate.cue alone: %v %v; want it picked", more, err)
 	}
 }

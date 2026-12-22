@@ -7,7 +7,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -45,7 +44,7 @@ func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
 			if err := json.Unmarshal(args, &a); err != nil {
 				return nil, err
 			}
-			o, err := openRule(x, a.Rule)
+			o, err := openAt(x, a.Rule)
 			return slices.DeleteFunc(o.Findings, func(f Finding) bool { return a.Rule != "" && f.Rule != a.Rule }), err
 		},
 	}
@@ -75,38 +74,42 @@ func portOf(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(Instance)
 }
 
-// readSet gives the set name on port p, and false while no check wrote it since the hub started (F5).
-func readSet(p sio.HubPort, name string) ([]msg.Finding, bool, error) {
-	v, err := p.Read(name)
-	if err != nil {
-		return nil, false, err
-	}
+// findingsIn gives the findings among ms.
+func findingsIn(ms []msg.Message) []msg.Finding {
 	var out []msg.Finding
-	for _, m := range v.Messages {
+	for _, m := range ms {
 		if f, ok := m.(*msg.Finding); ok {
 			out = append(out, *f)
 		}
 	}
-	return out, v.Provided || !v.Unknown, nil
+	return out
 }
 
-// change reads the set name, gives it to f, and writes what f gives when f says it changed (F2). Nothing is kept when
-// x has no hub.
-func change(x sio.IO, name string, f func(set []msg.Finding) ([]msg.Finding, bool, error)) error {
+// change gives f the findings of the paths ps in the set name, and keeps what f gives in their place (F2). A finding
+// is kept under its path, so a change costs the findings of ps and not the set. whole says that the run checked the
+// whole tree: after it the set is known, also when it is empty. Nothing is kept when x has no hub.
+func change(x sio.IO, name string, ps []string, whole bool, f func(set []msg.Finding) ([]msg.Finding, error)) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
 	}
 	return x.Files.Update(lockOf(name), owner, func([]byte) ([]byte, error) {
-		set, _, err := readSet(p, name)
-		if err != nil {
-			return nil, err
+		if len(ps) > 0 { // no path stands for the whole set
+			err := p.Change(name, ps, func(now []msg.Message) ([]msg.Message, error) {
+				set, err := f(findingsIn(now))
+				if err != nil {
+					return nil, err
+				}
+				return messages(name, set)
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
-		set, changed, err := f(set)
-		if err != nil || !changed {
-			return nil, err
+		if v, err := p.Count(name); err != nil || !whole || v.Provided {
+			return nil, err // nil: the lock's file is never written
 		}
-		return nil, Publish(p, name, set) // nil: the lock's file is never written
+		return nil, p.Write(name)
 	})
 }
 
@@ -119,7 +122,8 @@ func old(f msg.Finding) Finding {
 // the open findings a push to dev reads (F26): the error and critical findings on the changed files, and every critical
 // finding wherever it sits, for SE is down (C25, CR-6 E1).
 type Report struct {
-	Found, Blocking []Finding
+	Result
+	Blocking []Finding
 }
 
 // Count gives the number of findings of the severity.
@@ -135,21 +139,34 @@ func Count(fs []Finding, severity string) int {
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
 // them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
-// file has no findings: its open findings are removed.
+// file has no findings: its open findings are removed. While no check of the whole tree ran, the open findings are not
+// known, and no push passes on that: it is the error sio.NotChecked.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
-	found, _, err := Paths(x, x.Harness.Caller(x.Env).Chat, changed)
+	ok, err := checked(x) // before this run writes findings of its own
 	if err != nil {
 		return r, err
 	}
-	r.Found = found
-	o, err := Open(x)
+	if !ok {
+		return r, unknown()
+	}
+	if r.Result, err = Paths(x, x.Harness.Caller(x.Env).Chat, changed); err != nil {
+		return r, err
+	}
+	var o OpenFindings
+	if len(changed) > 0 { // no path stands for every path
+		if o, err = openAt(x, "", changed...); err != nil {
+			return r, err
+		}
+	}
+	stop, err := critical(x)
 	if err != nil {
 		return r, err
 	}
-	for _, f := range o.Findings {
+	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
+	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)
-		if f.Severity != "critical" && (f.Severity != "error" || !mine) {
+		if f.Severity != "critical" && f.Severity != "error" {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
@@ -204,7 +221,11 @@ func apply(x sio.IO, chat string, fs []Finding) error {
 		of[setOf(f.Rule)] = append(of[setOf(f.Rule)], f)
 	}
 	for _, name := range slices.Sorted(maps.Keys(of)) {
-		if err := change(x, name, merge(in, of[name])); err != nil {
+		var ps []string
+		for _, f := range of[name] {
+			ps = append(ps, f.Path)
+		}
+		if err := change(x, name, ps, false, merge(in, of[name])); err != nil {
 			return err
 		}
 	}
@@ -212,14 +233,11 @@ func apply(x sio.IO, chat string, fs []Finding) error {
 }
 
 // merge gives the change of a set that keeps and closes fs at the levels in force in in.
-func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, bool, error) {
-	return func(set []msg.Finding) ([]msg.Finding, bool, error) {
-		changed := false
+func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, error) {
+	return func(set []msg.Finding) ([]msg.Finding, error) {
 		for _, f := range fs {
 			if f.Severity == "" {
-				n := len(set)
 				set = slices.DeleteFunc(set, func(o msg.Finding) bool { return o.Rule == f.Rule && o.Path == f.Path })
-				changed = changed || len(set) < n
 				continue
 			}
 			severity, on := level(in, f.Rule, f.Severity)
@@ -229,20 +247,17 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, bo
 			f.Severity = severity
 			s, err := Shape(f)
 			if err != nil {
-				return nil, false, err
+				return nil, err
 			}
 			i := slices.IndexFunc(set, func(o msg.Finding) bool { return o.ID == s.ID })
 			switch {
 			case i < 0:
 				set = append(set, s)
-			case set[i].Severity == s.Severity:
-				continue
-			default:
+			case set[i].Severity != s.Severity:
 				set[i] = s
 			}
-			changed = true
 		}
-		return set, changed, nil
+		return set, nil
 	}
 }
 
@@ -259,28 +274,50 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	switch {
 	case err != nil:
 		return cli.Fail("cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
-	case !o.Known:
-		return cli.Result("? open: no check ran since the hub started; se check --all finds them")
 	}
 	head := fmt.Sprintf("%d open", len(o.Findings))
+	if !o.Known { // SE's own faults are known before any check ran
+		n := unknown()
+		head = "? open: " + n.Error() + "; " + n.Remedy
+	}
 	var counts []string
 	for _, s := range severities() {
 		if n := Count(o.Findings, s); n > 0 {
 			counts = append(counts, fmt.Sprintf("%d %s", n, s))
 		}
 	}
-	if len(counts) > 0 {
+	if len(counts) > 0 && o.Known {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
 	return cli.Result(strings.Join(append([]string{head}, lines(o.Findings)...), "\n"))
 }
 
-// Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
-// while no check wrote them since the hub started: a reader shows "?", never "no findings" (F5).
-func Open(x sio.IO) (OpenFindings, error) { return openRule(x, "") }
+// unknown is the answer of a reader of the open findings while no check wrote them since the hub started.
+func unknown() sio.NotChecked {
+	return sio.NotChecked{Input: FindingsName, Remedy: "run se check --all: it checks the whole tree"}
+}
 
-// openRule is Open for a reader that needs the findings of one rule: it reads the set of that rule only; "" reads both.
-func openRule(x sio.IO, rule string) (OpenFindings, error) {
+// Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
+// while no check wrote findings/checks since the hub started: a reader shows "?", never "no findings" (F5). SE's own
+// faults, which each command writes, say nothing about the tree.
+func Open(x sio.IO) (OpenFindings, error) { return openAt(x, "") }
+
+// checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
+func checked(x sio.IO) (bool, error) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return false, err
+	}
+	v, err := p.Count(FindingsName)
+	return known(v), err
+}
+
+// known says whether a writer gave the set v.
+func known(v sio.Value) bool { return v.Provided || !v.Unknown }
+
+// openAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
+// findings of these paths only.
+func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 	out := OpenFindings{Findings: []Finding{}}
 	p, err := portOf(x)
 	if p == nil || err != nil {
@@ -291,12 +328,12 @@ func openRule(x sio.IO, rule string) (OpenFindings, error) {
 		names = []string{setOf(rule)}
 	}
 	for _, name := range names {
-		set, known, err := readSet(p, name)
+		v, err := p.Read(name, ps...)
 		if err != nil {
 			return out, err
 		}
-		out.Known = out.Known || known
-		for _, f := range set {
+		out.Known = out.Known || known(v) && (name == FindingsName || rule != "")
+		for _, f := range findingsIn(v.Messages) {
 			out.Findings = append(out.Findings, old(f))
 		}
 	}
@@ -311,14 +348,36 @@ type OpenFindings struct {
 
 // Critical gives the open critical findings, SE's own failures (F10), as notes; none when they cannot be read.
 func Critical(x sio.IO) []cli.Note {
-	o, _ := Open(x)
+	fs, _ := critical(x)
 	var out []cli.Note
-	for _, f := range o.Findings {
-		if f.Severity == "critical" {
-			out = append(out, cli.Note{Cause: f.Cause, Remedy: f.Remedy})
-		}
+	for _, f := range fs {
+		out = append(out, cli.Note{Cause: f.Cause, Remedy: f.Remedy})
 	}
 	return out
+}
+
+// critical gives the open critical findings. It reads a set only when the counts of the set have one.
+func critical(x sio.IO) ([]Finding, error) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, name := range []string{FindingsName, FaultsName} {
+		v, err := p.Count(name)
+		if err == nil && v.Counts["critical"] > 0 {
+			v, err = p.Read(name)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range findingsIn(v.Messages) {
+			if f.Severity == "critical" {
+				out = append(out, old(f))
+			}
+		}
+	}
+	return out, nil
 }
 
 // keep puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
@@ -328,90 +387,33 @@ func keep(x sio.IO, p string, ids []string, found []Finding) error {
 	if err != nil {
 		return err
 	}
-	return keepAll(x, []keptFile{{p: p, ids: ids, shaped: shaped}})
+	return keepAll(x, []keptFile{{p: p, ids: ids, shaped: shaped}}, false)
 }
 
-// keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one write per set.
-func keepAll(x sio.IO, ks []keptFile) error {
+// keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
+// that of flush.
+func keepAll(x sio.IO, ks []keptFile, whole bool) error {
+	var ps []string
+	for _, k := range ks {
+		ps = append(ps, k.p)
+	}
 	for _, name := range []string{FindingsName, FaultsName} {
-		err := change(x, name, func(set []msg.Finding) ([]msg.Finding, bool, error) {
-			out := set
+		err := change(x, name, ps, whole && name == FindingsName, func(set []msg.Finding) ([]msg.Finding, error) {
+			at := map[string][]msg.Finding{} // by path: a run over the tree has thousands of paths
+			for _, f := range set {
+				at[f.Path] = append(at[f.Path], f)
+			}
 			for _, k := range ks {
 				mine := slices.DeleteFunc(slices.Clone(k.shaped), func(f msg.Finding) bool { return setOf(f.Rule) != name })
-				out = replace(out, k.p, k.ids, mine)
+				at[k.p] = append(slices.DeleteFunc(at[k.p], func(f msg.Finding) bool {
+					return k.ids == nil || slices.Contains(k.ids, f.Rule)
+				}), mine...)
 			}
-			return out, !slices.EqualFunc(set, out, same), nil
+			return slices.Concat(slices.Collect(maps.Values(at))...), nil
 		})
 		if err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// replace gives set with shaped in place of its findings of path p by the rules ids (nil: every rule).
-func replace(set []msg.Finding, p string, ids []string, shaped []msg.Finding) []msg.Finding {
-	kept := []msg.Finding{}
-	for _, o := range set {
-		if o.Path != p || ids != nil && !slices.Contains(ids, o.Rule) {
-			kept = append(kept, o)
-		}
-	}
-	return append(kept, shaped...)
-}
-
-// same says whether two findings are the same entry of the set.
-func same(a, b msg.Finding) bool {
-	msg.SetStamp(&a, msg.Stamp{})
-	msg.SetStamp(&b, msg.Stamp{})
-	return a == b
-}
-
-// Change is one finding that is new, changed or closed (F4). Closed findings carry the last entry seen.
-type Change struct {
-	ID      string
-	Finding msg.Finding
-	Closed  bool
-}
-
-// Watch calls fn once for each finding of the value name (findings/checks, or another findings value) that is new,
-// changed or closed by a write. The set at the call is the start: it gives no call. port is the watcher's port.
-func Watch(port sio.HubPort, name string, fn func(Change)) (stop func(), err error) {
-	var mu sync.Mutex
-	mu.Lock()
-	defer mu.Unlock()
-	last := map[string]msg.Finding{}
-	stop, err = port.Watch(name, func(v sio.Value) {
-		mu.Lock()
-		defer mu.Unlock()
-		now := map[string]msg.Finding{}
-		for _, m := range v.Messages {
-			if f, ok := m.(*msg.Finding); ok {
-				now[f.ID] = *f
-			}
-		}
-		for _, id := range slices.Sorted(maps.Keys(now)) {
-			if o, ok := last[id]; !ok || !same(o, now[id]) {
-				fn(Change{ID: id, Finding: now[id]})
-			}
-		}
-		for _, id := range slices.Sorted(maps.Keys(last)) {
-			if _, ok := now[id]; !ok {
-				fn(Change{ID: id, Finding: last[id], Closed: true})
-			}
-		}
-		last = now
-	})
-	if err != nil {
-		return nil, err
-	}
-	set, _, err := readSet(port, name)
-	if err != nil {
-		stop()
-		return nil, err
-	}
-	for _, f := range set {
-		last[f.ID] = f
-	}
-	return stop, nil
 }

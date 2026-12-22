@@ -2,74 +2,328 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"se/internal/agent/bridgehead"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/resolve"
+	"se/internal/state"
 )
 
-// hookInputs are the inputs of the hooks that run around each tool call: the only values of the hub that a hook may
-// read. Each entry says why the hook needs it. The cost of a hook is paid on every tool call, so a value that grows
-// with the project is not an input of a hook: its owner computes it once, and the hook sends the owner its change.
-func hookInputs() map[string]string {
-	return map[string]string{
-		checks.FaultsName: "SE's own open faults: the hook closes the fault that is gone, and the log names its gap",
+// The parts of a project that grow with its age. A hook runs on the agent's time, so what it reads must not grow
+// with them.
+const (
+	history    = "commits of the history"
+	transcript = "entries of the transcript"
+	fileBytes  = "bytes of files" // the op log is a file that grows
+)
+
+// value names the messages of a value of the hub.
+func value(name string) string { return "messages of " + name }
+
+// sample is one hook event of the harness, with what its rows may read more of on a large project, and why. grows
+// is a debt: the test fails when a named part no longer grows, so the entry goes with the read.
+type sample struct {
+	event string
+	match string // what the harness holds against the row's matcher: the tool, the reason, the command
+	in    map[string]any
+	grows map[string]string
+}
+
+func samples() []sample {
+	tool := func(event, name string, input map[string]any, grows map[string]string) sample {
+		return sample{event, name, map[string]any{"tool_name": name, "tool_input": input}, grows}
+	}
+	start := func(source string, grows map[string]string) sample {
+		return sample{"SessionStart", source, map[string]any{"source": source}, grows}
+	}
+	gone := "with no chat file the settings come back from the person's own commands"
+	lost := "the agent lost its context: the state of the steps comes from the trailers of the history"
+	restate := "the restate rule picks the worst findings from the whole set"
+	return []sample{
+		tool("PreToolUse", "Bash", map[string]any{"command": "for i in 1 2; do ls; done"}, nil),
+		tool("PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"}, nil),
+		tool("PreToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
+		tool("PreToolUse", "Write", map[string]any{"file_path": "se.yaml", "content": "x"}, nil),
+		tool("PreToolUse", "Read", map[string]any{"file_path": "docs/a.md"}, nil),
+		tool("PreToolUse", "CronCreate", map[string]any{"prompt": "/se:cfg set guard.tests off"}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "ls"}, nil),
+		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
+		start("startup", nil),
+		start("resume", map[string]string{value(checks.FindingsName): restate,
+			transcript: gone}),
+		start("compact", map[string]string{value(checks.FindingsName): restate, history: lost}),
+		start("clear", map[string]string{history: lost}),
+		{"UserPromptExpansion", "se:cfg", map[string]any{"command_name": "se:cfg", "command_args": "get"}, nil},
+		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
+		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
+		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, map[string]string{history: lost}},
+		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, map[string]string{history: lost}},
+		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
 	}
 }
 
-// readsHub is a hub that notes the name of each value its ports read.
-type readsHub struct {
-	sio.Hub
-	mu    sync.Mutex
-	names map[string]int
+// Each hook row reads as much on an old project as on a new one, but for the debts its sample names. The two
+// projects differ in the open findings, the history, the op log and the transcript. A row has work for a tool or a
+// reason when it answers one of its samples or writes; a command row starts a process, so its matcher names no other.
+func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
+	works := map[resolve.Hook]map[string]bool{}
+	rows := resolve.BuiltinTable().Hooks
+	young, old := project(t, 0), project(t, 5000)
+	for _, s := range samples() {
+		small, large := map[string]int{}, map[string]int{}
+		for _, row := range rows {
+			if row.Event != s.event || row.Matcher != "" && !slices.Contains(strings.Split(row.Matcher, "|"), s.match) {
+				continue // the harness does not run the row
+			}
+			what := s.match
+			if row.Door { // a post to the daemon, which has the answer at hand
+				what = "any"
+			}
+			if works[row] == nil {
+				works[row] = map[string]bool{}
+			}
+			for _, on := range []struct {
+				x   sio.IO
+				sum map[string]int
+			}{{young, small}, {old, large}} {
+				got, worked := runRow(t, row, s, on.x)
+				works[row][what] = works[row][what] || worked
+				for part, n := range got {
+					on.sum[part] += n
+				}
+			}
+		}
+		for _, part := range slices.Sorted(maps.Keys(large)) {
+			if more := large[part] - small[part]; more > 0 && s.grows[part] == "" {
+				t.Errorf("%s %s %v reads %d more %s on the large project: a hook reads what its own event needs",
+					s.event, s.match, s.in, more, part)
+			}
+		}
+		for part := range s.grows {
+			if large[part] <= small[part] {
+				t.Errorf("%s %s no longer reads more %s on the large project: take the entry out", s.event, s.match, part)
+			}
+		}
+	}
+	for _, row := range rows {
+		if len(works[row]) == 0 {
+			t.Errorf("the hook row %+v runs on no sample: add the event it is for", row)
+		}
+		for what, worked := range works[row] {
+			if !worked {
+				t.Errorf("the hook row %+v answers nothing and writes nothing on %s: give it a matcher, or delete it", row, what)
+			}
+		}
+	}
 }
 
-func (h *readsHub) Port(instance string) (sio.HubPort, error) {
+// A typed /se-config changes the setting of its chat when the prompt arrives, and each form of the command gets its
+// answer (C33); any other prompt opens no module.
+func TestPromptAppliesATypedSetting(t *testing.T) {
+	x, _ := world(t, true)
+	open := func() sio.IO { return x }
+	for _, c := range []struct{ prompt, want string }{
+		{"/se-config set learn.retro_every 7", "set for this chat; logged"},
+		{"/se-config show learn.retro_every", "learn.retro_every = 7 (chat)"},
+		{"/se-config set learn.retro_every often", "se: refused: "},
+		{"/se-config", "se: refused: no verb"},
+	} {
+		if got, ok := Prompt(open, "s", c.prompt); !ok || !strings.HasPrefix(got, c.want) {
+			t.Errorf("%s: %q %v; want %q", c.prompt, got, ok, c.want)
+		}
+	}
+	if v, err := state.Read(x, schema(), "other").Get("learn.retro_every"); err != nil || v.Scope != "default" {
+		t.Errorf("another chat: %+v %v; want the default", v, err)
+	}
+	for _, p := range []string{"go on", "what does /se-config do?", "/se-configure x"} {
+		if got, ok := Prompt(nil, "s", p); ok {
+			t.Errorf("%s: %q; want no answer", p, got)
+		}
+	}
+}
+
+// runRow runs one hook row on the event s in the project x, as the harness does. It gives what the row read, and
+// whether it did work: an answer or a write.
+func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int, bool) {
+	t.Helper()
+	if err := x.Files.Remove(".se/sessions/s.yaml", "settings"); err != nil { // the settings of the sample before
+		t.Fatal(err)
+	}
+	m := &reads{read: map[string]int{}}
+	x = m.over(x)
+	in := map[string]any{"hook_event_name": s.event, "session_id": "s"}
+	maps.Copy(in, s.in)
+	ev, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, args, ok := strings.Cut(row.Command, " hook "); ok { // {install}/bin/se hook <Event>
+		_, out, errs := run(x, string(ev), "hook", args)
+		return m.read, m.wrote || out+errs != ""
+	}
+	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
+		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
+			return Prompt(func() sio.IO { return x }, chat, prompt)
+		}}, true
+	}}
+	out := b.Route("claude", ev, func(string) string { return "" })
+	return m.read, m.wrote || string(out) != "{}"
+}
+
+// project gives a project of the size: so many open findings, commits, lines of the op log and entries of the
+// transcript of the chat s.
+func project(t *testing.T, size int) sio.IO {
+	t.Helper()
+	x, tree := world(t, true)
+	_ = tree.Seed("docs/a.md", []byte("# A\n\nThis sentence has too many words, for it goes on and on and says the same thing again and again, "+
+		"so that the check of the sentences has a reason to give a finding for this file at each write of the agent.\n"))
+	var found []checks.Finding
+	entries := []string{`{"type":"user","version":"2.1.3","message":{"content":"/se-config set learn.retro_every 9"}}`}
+	for i := range size {
+		found = append(found, checks.Finding{Rule: "doc-003", Path: fmt.Sprintf("docs/%d.md", i), Severity: "warning", Cause: "c", Remedy: "r"})
+		entries = append(entries, `{"type":"assistant","version":"2.1.3"}`)
+		if err := x.Files.Append(".se/op.log", "a line of the log", "learn"); err != nil {
+			t.Fatal(err)
+		}
+		if i%50 > 0 { // a hundred commits show a read of the history
+			continue
+		}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("a change", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x.Harness.(*harness.Fake).Chats["s"] = entries
+	if err := checks.Apply(x, found); err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+// reads counts what a hook reads through the interfaces of sio.IO, by the parts that grow, and notes a write.
+type reads struct {
+	mu    sync.Mutex
+	read  map[string]int
+	wrote bool
+}
+
+func (m *reads) add(part string, n int) {
+	m.mu.Lock()
+	m.read[part] += n
+	m.mu.Unlock()
+}
+
+func (m *reads) write() {
+	m.mu.Lock()
+	m.wrote = true
+	m.mu.Unlock()
+}
+
+// over gives x with the meter around its files, history, harness and hub.
+func (m *reads) over(x sio.IO) sio.IO {
+	x.Files, x.VCS, x.Harness, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHarness{x.Harness, m}, meterHub{x.Hub, m}
+	return x
+}
+
+type meterFiles struct {
+	sio.Files
+	m *reads
+}
+
+func (f meterFiles) Read(p string) ([]byte, error) {
+	b, err := f.Files.Read(p)
+	f.m.add(fileBytes, len(b))
+	return b, err
+}
+
+func (f meterFiles) Write(p string, b []byte, by string) error {
+	f.m.write()
+	return f.Files.Write(p, b, by)
+}
+
+func (f meterFiles) Update(p, by string, change func([]byte) ([]byte, error)) error {
+	return f.Files.Update(p, by, func(old []byte) ([]byte, error) {
+		f.m.add(fileBytes, len(old))
+		b, err := change(old)
+		if b != nil {
+			f.m.write()
+		}
+		return b, err
+	})
+}
+
+func (f meterFiles) Append(p, line, by string) error {
+	f.m.write()
+	return f.Files.Append(p, line, by)
+}
+
+type meterVCS struct {
+	sio.VersionControl
+	m *reads
+}
+
+func (g meterVCS) Log(ref string) ([]sio.Commit, error) {
+	log, err := g.VersionControl.Log(ref)
+	g.m.add(history, len(log))
+	return log, err
+}
+
+type meterHarness struct {
+	sio.Harness
+	m *reads
+}
+
+func (h meterHarness) Transcript(chat string) ([]string, error) {
+	l, err := h.Harness.Transcript(chat)
+	h.m.add(transcript, len(l))
+	return l, err
+}
+
+type meterHub struct {
+	sio.Hub
+	m *reads
+}
+
+func (h meterHub) Port(instance string) (sio.HubPort, error) {
 	p, err := h.Hub.Port(instance)
 	if p == nil || err != nil {
 		return p, err
 	}
-	return readsPort{p, h}, nil
+	return meterPort{p, h.m}, nil
 }
 
-type readsPort struct {
+type meterPort struct {
 	sio.HubPort
-	h *readsHub
+	m *reads
 }
 
-func (p readsPort) Read(name string) (sio.Value, error) {
-	p.h.mu.Lock()
-	p.h.names[name]++
-	p.h.mu.Unlock()
-	return p.HubPort.Read(name)
+func (p meterPort) Read(name string, groups ...string) (sio.Value, error) {
+	v, err := p.HubPort.Read(name, groups...)
+	name = strings.Replace(name, "findings/*", checks.FindingsName, 1) // the family: its large value
+	p.m.add(value(name), len(v.Messages))
+	return v, err
 }
 
-// A hook reads its declared inputs only (hookInputs). Before this test, each pre-tool hook read every open finding of
-// the project once per line of the op log: 15 s of a processor in SE's own repository.
-func TestAHookReadsItsInputsOnly(t *testing.T) {
-	for _, c := range []struct{ event, tool, input string }{
-		{"PreToolUse", "Bash", `{"command": "for i in 1 2; do ls; done"}`},    // a line the guard cannot read: it logs
-		{"PreToolUse", "Bash", `{"command": "git push --force origin main"}`}, // a line it refuses
-		{"PreToolUse", "Write", `{"file_path": "docs/a.md", "content": "x"}`}, // a write
-		{"PreToolUse", "SomeTool", `{}`},                                      // a tool it does not know
-		{"PostToolUse", "Bash", `{"command": "ls"}`},                          // after a command
-	} {
-		x, _ := world(t, true)
-		h := &readsHub{Hub: x.Hub, names: map[string]int{}}
-		x.Hub = h
-		ev, _ := json.Marshal(map[string]any{"hook_event_name": c.event, "session_id": "s", "tool_name": c.tool,
-			"tool_input": json.RawMessage(c.input)})
-		run(x, string(ev), "hook", c.event)
-		for _, name := range slices.Sorted(maps.Keys(h.names)) {
-			if _, ok := hookInputs()[name]; !ok {
-				t.Errorf("%s of %s %s reads %s %d times; a hook reads %s only: send the owner of %s the change instead",
-					c.event, c.tool, c.input, name, h.names[name],
-					strings.Join(slices.Sorted(maps.Keys(hookInputs())), ", "), name)
-			}
-		}
-	}
+func (p meterPort) Write(name string, ms ...msg.Message) error {
+	p.m.write()
+	p.m.add(value(name), len(ms))
+	return p.HubPort.Write(name, ms...)
+}
+
+func (p meterPort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	return p.HubPort.Change(name, groups, func(now []msg.Message) ([]msg.Message, error) {
+		p.m.write()
+		ms, err := fn(now)
+		p.m.add(value(name), len(now)+len(ms))
+		return ms, err
+	})
 }

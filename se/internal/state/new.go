@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // Starter writes the files of another element that an SE project lacks, in the project's folder, and gives the
@@ -78,7 +79,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 func missing(f sio.Files, starters []Starter) ([]string, error) {
 	var paths []string
 	if _, err := f.Read(projectFile); errors.Is(err, sio.ErrNotFound) {
-		if err := f.Write(projectFile, nil, owner); err != nil {
+		if err := f.Write(projectFile, nil, settings.ModuleName); err != nil {
 			return nil, err
 		}
 		paths = append(paths, projectFile)

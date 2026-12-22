@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/programs"
 	"se/internal/pages/frame"
+	"se/internal/testkit/real"
 )
 
 // The real suite opens pages in Chromium through Node and Playwright (SE_REAL=1). With SE_REAL=1 and no node or
@@ -115,10 +116,7 @@ func TestRealNoBrowser(t *testing.T) {
 // person's obs work; this test fails only when a stage cannot run.
 func TestRealFramePage(t *testing.T) {
 	k := realKit(t)
-	style := os.Getenv("SE_OBS_STYLE")
-	if _, err := exec.LookPath("obs-html"); err != nil || style == "" {
-		t.Fatal("obs-html and SE_OBS_STYLE are needed, as for PG1.1's real suite (se/internal/pages/frame/real_test.go)")
-	}
+	style := real.Obs(t)
 	f := frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
 		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},

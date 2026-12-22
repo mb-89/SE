@@ -41,4 +41,4 @@ owns:
   - {path: ".se/ids.local", local: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/vc]
+code: [internal/vc, internal/private]

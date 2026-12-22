@@ -19,8 +19,8 @@ var label = map[string]string{"E2 Session and state": "work", "E3 Guidance": "pr
 	"E6 Checks": "checks", "ST1 Settings": "settings", "E7 Test selection": "checks", "E8 Land and release": "checks",
 	"E9 Learning": "learn", "Agent binding": "agent"}
 
-// golden reads the old tables.
-func golden(t *testing.T) (old struct {
+// oldTables reads the old tables.
+func oldTables(t *testing.T) (old struct {
 	Owners  map[string]string   `json:"owners"`
 	Local   []string            `json:"local"`
 	Formats map[string]string   `json:"formats"`
@@ -44,12 +44,13 @@ func golden(t *testing.T) (old struct {
 // format and its local flag; items/put's paths keep their modules. se.local.yaml, local with no owner before, is
 // the settings module's now; the ledger of taken IDs (VC2.6) came later, vc's and local; so did the lock of the set of SE's own faults.
 func TestOwnsKeepsTodaysTable(t *testing.T) {
-	old := golden(t)
+	old := oldTables(t)
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks"}
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}
+	want["se.yaml"], want[".se/sessions/"] = "settings", "settings" // the owner of the settings writes both layers
 	if !reflect.DeepEqual(got.Owners, want) {
 		t.Errorf("owners\n got  %v\n want %v", got.Owners, want)
 	}
@@ -69,7 +70,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 // T2 of MOD1.5 (card): the door map of the doors' module.yaml equals DoorOutside, NoDoor and GitDoors before the
 // move.
 func TestEachDoorKeepsItsThings(t *testing.T) {
-	old := golden(t)
+	old := oldTables(t)
 	got := resolve.BuiltinTable()
 	if !reflect.DeepEqual(got.Doors, old.Doors) || !reflect.DeepEqual(got.NoDoor, old.NoDoor) || !reflect.DeepEqual(got.Git, old.Git) {
 		t.Errorf("doors %v %v %v\nwant %v %v %v", got.Doors, got.NoDoor, got.Git, old.Doors, old.NoDoor, old.Git)

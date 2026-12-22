@@ -43,8 +43,8 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 	}
 	p.Remote = remote
 	expect := ""
-	if l, err := g.Log("refs/remotes/" + remote + "/" + branch); err == nil && len(l) > 0 {
-		expect = l[0].ID
+	if c, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil {
+		expect = c.ID
 	}
 	err := g.PushWithLease(remote, branch, expect)
 	var moved *sio.Moved
@@ -67,8 +67,8 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 			"fix what the remote names, then push it with git push "+remote+" "+branch)
 		return p
 	}
-	if l, err := g.Log("refs/heads/" + branch); err == nil && len(l) > 0 {
-		p.ID = l[0].ID
+	if c, err := g.Head("refs/heads/" + branch); err == nil {
+		p.ID = c.ID
 	}
 	return p
 }

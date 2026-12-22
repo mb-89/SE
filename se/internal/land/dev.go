@@ -83,11 +83,11 @@ func pushDev(x sio.IO, schema state.Schema, work, main, remote string, untracked
 	if err != nil {
 		return cli.Fail("cannot read "+main+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	head, err := x.VCS.Log("HEAD")
+	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return cli.Fail("cannot read "+work+" ("+vcs.Line(err)+")", "se push dev again")
 	}
-	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head[0].ID }) {
+	if slices.ContainsFunc(onMain, func(c sio.Commit) bool { return c.ID == head.ID }) {
 		return cli.Refuse("nothing to push: "+work+" has no commit that "+main+" lacks", "commit the work on "+work+" (se <step> commits a step's output), then se push dev")
 	}
 	trailers := sio.Trailers{{Key: "SE-Push-Dev", Value: strconv.Itoa(number(onMain))}}
@@ -155,9 +155,12 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	r, err := checks.Blocking(x, changed)
 	var nw state.Newer
+	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal()), ""
+	case errors.As(err, &not):
+		return cli.Refuse(not.Error(), not.Remedy+", then se push dev"), ""
 	case err != nil:
 		return cli.Fail("cannot check the merged tree ("+err.Error()+")", "se push dev again"), ""
 	case len(r.Blocking) > 0:
@@ -190,7 +193,7 @@ func gate(x sio.IO, work, main, base string, trailers sio.Trailers, untracked []
 	for _, n := range run.Notes {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
-	return a, id
+	return r.Tell(a), id
 }
 
 // line is the line of a push to dev (C18): what the checks found on the merged tree, with the warnings named, the tests of

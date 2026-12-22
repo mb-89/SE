@@ -12,6 +12,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/pages/frame"
+	"se/internal/testkit/real"
 )
 
 // The real suite needs obs and obs-html from their provisional branches and a style folder, as PG1.1's real suite
@@ -19,18 +20,7 @@ import (
 
 func realFrame(t *testing.T) frame.Frame {
 	t.Helper()
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real module: set SE_REAL=1")
-	}
-	for _, p := range []string{"obs-document", "obs-html"} {
-		if _, err := exec.LookPath(p); err != nil {
-			t.Fatalf("%s is not installed; remedy: install obs-html as the frame's real suite says", p)
-		}
-	}
-	style := os.Getenv("SE_OBS_STYLE")
-	if style == "" {
-		t.Fatal("SE_OBS_STYLE is not set; remedy: check out obs-html-style-generic as the frame's real suite says")
-	}
+	style := real.Obs(t)
 	return frame.Frame{ // the doors as a main builds them (AT1.5 B9)
 		Programs: func(env []string) frame.Runner { return programs.Real{Env: append(os.Environ(), env...)} },
 		Files:    files.Real{Rules: files.Rules{Temp: os.TempDir()}},

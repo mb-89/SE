@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"cuelang.org/go/cue"
@@ -46,7 +47,11 @@ type Checker struct {
 	types cue.Value
 	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
 	hash  string                 // of the source it was compiled from
+	runs  atomic.Int64           // how many messages were checked
 }
+
+// Runs gives the number of messages checked so far: a test holds the cost of a step with it.
+func (c *Checker) Runs() int64 { return c.runs.Load() }
 
 // Hash gives the hash of the contracts the checker holds: two checkers with one hash accept the same messages.
 func (c *Checker) Hash() string { return c.hash }
@@ -83,6 +88,7 @@ func Compile(src string) (*Checker, error) {
 // Check checks one encoded message against the CUE definition of its type. It gives nil, or a *msg.Refusal that
 // names the first field, in the order of the definition, that breaks a rule.
 func (c *Checker) Check(data []byte) error {
+	c.runs.Add(1)
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return frame("the message is not a JSON object: " + err.Error())
@@ -325,7 +331,10 @@ func frame(cause string) error {
 // and answers.
 func (c *Checker) Names() (msg.Names, error) {
 	var doc struct {
-		Values   map[string]struct{ Type string } `json:"values"`
+		Values map[string]struct {
+			Type, Group, Count string
+			Event              bool
+		} `json:"values"`
 		Requests map[string]struct {
 			Asks, Answers string
 			Wait          int
@@ -344,7 +353,7 @@ func (c *Checker) Names() (msg.Names, error) {
 	}
 	out := msg.Names{}
 	for n, v := range doc.Values {
-		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type}
+		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type, Group: v.Group, Count: v.Count, Event: v.Event}
 	}
 	for n, r := range doc.Requests {
 		if _, twice := out[n]; twice {

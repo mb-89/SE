@@ -1,7 +1,6 @@
 package process
 
 import (
-	"flag"
 	"fmt"
 	"os"
 	"reflect"
@@ -13,10 +12,9 @@ import (
 
 	"se/internal/msg"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/golden"
 	processfiles "se/process"
 )
-
-var update = flag.Bool("update", false, "write se/process/pins.cue from the installed guidance (PS1.2 G7)")
 
 // note gives the text of a note file.
 func note(name, kind, tags, text string) string {
@@ -190,11 +188,11 @@ func TestChangedNoteDrifts(t *testing.T) {
 	}
 }
 
-// G-7: the installed guidance has no drift from se/process/pins.cue. Run `go test ./internal/process -run
-// TestInstalledPins -update` after a change of a note: the diff of pins.cue is what a reviewer reads.
+// G-7: the installed guidance has no drift from se/process/pins.cue. After a change of a note, run
+// this test with se test --update: the diff of pins.cue is what a reviewer reads.
 func TestInstalledPins(t *testing.T) {
 	r, fs := InstalledGuidance()
-	if *update {
+	if golden.Renew() {
 		if err := os.WriteFile("../../process/pins.cue", r.Pins(), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -207,7 +205,7 @@ func TestInstalledPins(t *testing.T) {
 		t.Errorf("6.1 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
-		t.Errorf("pins.cue is not as Pins writes it; run with -update")
+		t.Errorf("pins.cue is not as Pins writes it; remedy: %s", golden.Remedy(t))
 	}
 }
 

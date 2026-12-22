@@ -21,6 +21,7 @@ import (
 	"se/internal/process"
 	"se/internal/process/guards/shell"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // The standard names the element uses (contracts.json).
@@ -49,12 +50,20 @@ type Element struct {
 	patterns []Pattern
 	rules    map[string]resolve.Rule
 	files    sio.Files
+	follow   func() error
 }
 
 // WithFiles gives the element the files of its workspace: the rule card.direct-write reads the body file a gh
 // write names (TR1). Without them, body files are not judged.
 func (e *Element) WithFiles(f sio.Files) *Element {
 	e.files = f
+	return e
+}
+
+// WithSettings gives the element the owner of settings/effective in this process: a rule that matches asks it to look
+// at the settings files first, so an edit of se.yaml holds for the next call.
+func (e *Element) WithSettings(follow func() error) *Element {
+	e.follow = follow
 	return e
 }
 
@@ -111,18 +120,25 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
 			Remedy:      "press the button on the page, or answer the shell prompt"}
 	}
-	sw, err := e.switches()
-	if err != nil {
-		return nil, err
+	found := e.verdicts(a)
+	if len(found) == 0 { // no rule to look up
+		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
+	sw, unknown := e.switches(a.Session)
 	var blocks, warns, offs []*msg.Verdict
-	for _, v := range e.verdicts(a) {
+	for _, v := range found {
+		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not
+			v.Cause += " (the level of the rule is its default; " + unknown.Error() + ")"
+		}
 		name := v.Guard
 		level, s := e.level(name, sw)
 		switch level {
 		case resolve.LevelOff:
-			offs = append(offs, &msg.Verdict{Allow: true, Guard: name,
-				Reason: fmt.Sprintf("sentinel rule %s is off (%s, by %s)", name, s.Source, s.By)})
+			from := "default, by se"
+			if s != nil {
+				from = s.Source + ", by " + s.By
+			}
+			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
 		case resolve.LevelWarn:
 			v.Allow = true
 			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
@@ -146,10 +162,8 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		return []msg.Message{blocks[0]}, nil
 	case len(warns) > 0:
 		return []msg.Message{warns[0]}, nil
-	case len(offs) > 0:
-		return []msg.Message{offs[0]}, nil
 	}
-	return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
+	return []msg.Message{offs[0]}, nil
 }
 
 // level gives the level of the rule name: the setting guard.<name>, else the default of its manifest. A value that
@@ -221,13 +235,22 @@ func (e *Element) shellRules() shell.Rules {
 	return r
 }
 
-// switches reads settings/effective.
-func (e *Element) switches() (map[string]*msg.Settings, error) {
+// switches reads the settings in force in the chat. The error says why there are none: a refusal of the ask instead
+// would let the action through (DEC-U84).
+func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
+	if e.follow != nil {
+		if err := e.follow(); err != nil {
+			return nil, sio.NotChecked{Input: SettingsName, Err: err}
+		}
+	}
 	v, err := e.port.Read(SettingsName)
 	if err != nil {
+		return nil, sio.NotChecked{Input: SettingsName, Err: err}
+	}
+	if err := v.Need("restart SE: its daemon writes " + SettingsName); err != nil {
 		return nil, err
 	}
-	return Switches(v)
+	return settings.InForce(v, chat)
 }
 
 // log appends one line of kind about the rule and the action to the element's session: the rule's name, the mark
@@ -367,27 +390,4 @@ func configured(key string, configs []string) bool {
 		k, _, _ := strings.Cut(c, "=")
 		return strings.EqualFold(k, key)
 	})
-}
-
-// Switches reads settings/effective: each setting by its key. A message of another type is refused with Q5.
-func Switches(v sio.Value) (map[string]*msg.Settings, error) {
-	out := map[string]*msg.Settings{}
-	for _, m := range v.Messages {
-		s, ok := m.(*msg.Settings)
-		if !ok {
-			return nil, &msg.Refusal{Cause: SettingsName + " holds a " + msg.NameOf(m) + ", not a settings message",
-				Expectation: SettingsName + " holds settings (contracts.json)", Remedy: "fix the writer of " + SettingsName}
-		}
-		out[s.Key] = s
-	}
-	return out, nil
-}
-
-// ReadSettingsRaw reads one message of settings/effective from its bytes. A newer major version is refused (Q5).
-func ReadSettingsRaw(data []byte) (map[string]*msg.Settings, error) {
-	m, err := msg.Decode(data)
-	if err != nil {
-		return nil, err
-	}
-	return Switches(sio.Value{Name: SettingsName, Messages: []msg.Message{m}, Provided: true})
 }
