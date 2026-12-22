@@ -126,8 +126,8 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 }
 
 // unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
-// finding, like a session that SE knows, and like a typed command of SE that the agent has to do. At any other event nobody
-// misses the work: no answer.
+// finding, like a session that SE knows, like a typed command of SE that the agent has to do, and like a prompt with
+// nothing to tell. At any other event nobody misses the work: no answer.
 func unfinished(event, cause string, body []byte) sio.Answer {
 	a := sio.Answer{Notice: "SE did not finish its work for the hook " + event + ": " + cause}
 	switch event {
@@ -140,6 +140,10 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 		a.Context = "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step"
 	case "PreCompact":
 		a.Event = "pre-compact"
+	case "UserPromptSubmit":
+		a.Event = "prompt"
+		a.Context = "[SE] SE did not finish its work for this prompt (" + cause + "): a new step, an open look or the answer to " +
+			"/se-config can be missing here; remedy: run se status, which names the step and what is open"
 	case "UserPromptExpansion":
 		var m struct {
 			Command string `json:"command_name"`
@@ -156,6 +160,10 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 	return a
 }
 
+// openTries is how often a hook with time asks again for a workspace that still opens: each ask waits up to 1.5 s
+// (hub.PartWait), so all of them end before the time of a typed command does.
+const openTries = 5
+
 // route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
 // Only Claude Code's dialect is read today; another harness passes. missed counts the call as one with no verdict.
 func (b Bridge) route(harness string, body []byte, header func(key string) string, missed func()) []byte {
@@ -167,6 +175,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		Cwd     string `json:"cwd"`
 		Session string `json:"session_id"`
 		Prompt  string `json:"prompt"`
+		Command string `json:"command_name"`
 		Record  string `json:"transcript_path"`
 	}
 	if json.Unmarshal(body, &m) != nil {
@@ -179,6 +188,12 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	p, ok := b.At(m.Cwd)
+	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
+		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
+		for tries := openTries; ok && p.Hub == nil && tries > 0; tries-- {
+			p, ok = b.At(m.Cwd)
+		}
+	}
 	if !ok {
 		return pass()
 	}
