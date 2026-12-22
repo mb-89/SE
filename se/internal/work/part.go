@@ -66,8 +66,9 @@ type Source struct {
 // doors are the forge doors of the open workspaces, one for each repository and token: the clones and worktrees of a
 // repository read its plan once, for a door asks again only for what changed.
 type doors struct {
-	mu sync.Mutex
-	m  map[[2]string]*forge.Real
+	mu   sync.Mutex
+	m    map[[2]string]*forge.Real
+	gits sync.Map // by the top of a workspace, its git module: it knows the repository, for the question of each minute
 }
 
 // of gives the door that reads repo with the token of f: f itself, when it is the first.
@@ -99,9 +100,8 @@ func sourceOf(env map[string]string, top string, ds *doors) Source {
 // GITHUB_TOKEN, else gh's login (MS1.6). A project with no GitHub origin gives no door and no error; no token gives
 // the refusal forge.NoToken.
 func forgeOf(env map[string]string, top string, ds *doors) (issues.Host, string, error) {
-	g := &vcs.Real{Dir: top}
-	defer func() { _ = g.Close() }()
-	rs, err := g.Remotes()
+	g, _ := ds.gits.LoadOrStore(top, &vcs.Real{Dir: top})
+	rs, err := g.(*vcs.Real).Remotes()
 	if err != nil {
 		return nil, "", nil
 	}

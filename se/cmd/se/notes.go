@@ -27,37 +27,49 @@ func bandNotes(env map[string]string, c sio.Clock) func(top string) func() statu
 		var at time.Time
 		var n statusbar.Notes
 		var pushes learn.Pushes
+		var x sio.IO // one for all reads: its git module knows the repository
+		var known bool
 		return func() statusbar.Notes {
 			mu.Lock()
 			defer mu.Unlock()
 			if at.IsZero() || c.Now().Sub(at) >= notesEvery {
-				n, at = readNotes(env, top, &pushes), c.Now()
+				if !known {
+					x, known = notesIO(env, top)
+				}
+				n, at = readNotes(x, &pushes), c.Now()
 			}
 			return n
 		}
 	}
 }
 
-// readNotes reads the notes of the workspace at top; pushes is what its last call kept.
-func readNotes(env map[string]string, top string, pushes *learn.Pushes) statusbar.Notes {
+// notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
+func notesIO(env map[string]string, top string) (sio.IO, bool) {
 	x, ok := part.WorkspaceIO(env, top)
-	if !ok {
-		return statusbar.Notes{}
-	}
 	home := bridgehead.Home(env)
 	x.Releases, x.Home, x.Install = releases.Real{}, home, home+"/.se"
+	return x, ok
+}
+
+// readNotes reads the notes of the workspace of x; pushes is what its last call kept.
+func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
+	if x.Files == nil {
+		return statusbar.Notes{}
+	}
+	b, err := x.Files.Read(settings.ProjectFile)
+	if err != nil {
+		return statusbar.Notes{}
+	}
 	every := 20
 	if d, ok := learn.Settings()["learn.retro_every"].(int); ok {
 		every = d
 	}
-	if b, err := x.Files.Read(settings.ProjectFile); err == nil {
-		if p, _ := settings.ParseProject(b); p != nil {
-			switch v := p["learn.retro_every"].Value.(type) {
-			case int:
-				every = v
-			case float64:
-				every = int(v)
-			}
+	if p, _ := settings.ParseProject(b); p != nil {
+		switch v := p["learn.retro_every"].Value.(type) {
+		case int:
+			every = v
+		case float64:
+			every = int(v)
 		}
 	}
 	due, _ := pushes.RetroDue(x, every)

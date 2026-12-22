@@ -218,12 +218,20 @@ func TestRealProgramStarts(t *testing.T) {
 	}{
 		{"the first session start", event("SessionStart", "", `,"source":"startup"`), 6}, // git says where the project is, and its commits
 		{"a session start", event("SessionStart", "", `,"source":"startup"`), 1},
+		// The parts of the daemon look at each minute, for a new release, a due retro and the queue.
+		{"a minute with no work", func() int { time.Sleep(notesEvery + 10*time.Second); return 0 }, 0},
 		{"a prompt", event("UserPromptSubmit", "", `,"prompt":"go on"`), 0},
 		{"a tool call", bash("git status"), 0},
 		{"the first edit of a text", edit("notes.md", "# Notes\n\n"+long), 0},
 		{"an edit of a text", edit("notes.md", "# Notes\n\nFine.\n"), 0},
 		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 2}, // go lists the packages, git the files of the commit
 		{"an edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives 1.\nfunc A() int { return 1 }\n"), 0},
+		// What SE knows does not hold for these: go lists the packages again, and git says whether it knows the new file.
+		{"an edit with a new import", edit("a/a.go", "// traces: a\npackage a\n\nimport \"strings\"\n\n// A gives 1.\nfunc A() int { return len(strings.TrimSpace(\"x\")) }\n"), 2},
+		{"a new Go file", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 1 }\n"), 3},
+		{"an edit of it", edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 2 }\n"), 0},
+		{"a new text", edit("more.md", "# More\n\nShort.\n"), 4},
+		{"an edit of the new text", edit("more.md", "# More\n\nFine.\n"), 0},
 		// The state of the project is what changed since the checkpoints: git compares the files with the commits.
 		{"before a compaction", event("PreCompact", "", `,"trigger":"auto"`), 8},
 		{"a session start after it", event("SessionStart", "", `,"source":"compact"`), 5},
@@ -231,6 +239,13 @@ func TestRealProgramStarts(t *testing.T) {
 		{"se check --all", command("check", "--all"), 5},
 		{"se push", func() int { git("commit", "-qam", "the work"); return command("push")() }, 31},
 		{"the end of a session", event("SessionEnd", "clear", `,"reason":"clear"`), 8},
+		// After a commit SE asks git once what is in it, and what is left. Most of it is no hook's work, so nothing waits.
+		{"a prompt and two edits after a commit", func() int {
+			git("add", "-A")
+			git("commit", "--allow-empty", "-qm", "more")
+			return event("UserPromptSubmit", "", `,"prompt":"go on"`)() +
+				edit("a/b.go", "// traces: a\npackage a\n\nfunc B() int { return 3 }\n")() + edit("more.md", "# More\n\nGood.\n")()
+		}, 5},
 	} {
 		n, started := count(c.do)
 		t.Logf("%s: %d", c.what, n)
