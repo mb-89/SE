@@ -24,10 +24,12 @@ const (
 	// registerSubject is the request that gives a workspace its token.
 	registerSubject = "hub.register"
 	// claimStale is the age after which a start claim counts as left behind.
-	claimStale = 5 * time.Second
-	// startWait is how long a start waits for a hub that answers. The first start of a new program can take over 2 s on
-	// Windows, which reads the whole file first. It stays below claimStale: else a slow start counts as left behind.
-	startWait = 4 * time.Second
+	claimStale = 12 * time.Second
+	// startWait is how long a start waits for a hub that answers; it goes on as soon as one does. Measured on Windows,
+	// from the start of a new program file to the standing hub: 0.1 s to 0.5 s on an idle machine. With six writers and
+	// compilers on its four processors, 11 of 140 took over 4 s, the longest 7.1 s, and each came. It stays below
+	// claimStale: else a slow start counts as left behind. A hook waits less (Options.Until).
+	startWait = 10 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
 	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
@@ -92,13 +94,13 @@ func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
 // StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
 // their install record (S6); "" for none.
 func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "")
+	return startAt(m, c, workspace, modules, "", time.Time{})
 }
 
 // startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4).
-func startAt(m Machine, c sio.Clock, workspace, modules, top string) (Conn, string, error) {
-	st, admin, err := ensure(m, c)
+// the workspace for its parts at the register, with no hook (HUB1.9 F4). until is Options.Until.
+func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.Time) (Conn, string, error) {
+	st, admin, err := ensure(m, c, until)
 	if err != nil {
 		return nil, "", err
 	}
@@ -134,7 +136,7 @@ func startAt(m Machine, c sio.Clock, workspace, modules, top string) (Conn, stri
 
 // Join connects a program that se started to its workspace, with the token of env[TokenEnv]. It starts the hub
 // when none answers. A program without the token, or with a token the hub does not know, gets a *msg.Refusal.
-func Join(m Machine, c sio.Clock, env map[string]string) (Conn, error) {
+func Join(m Machine, c sio.Clock, env map[string]string, until time.Time) (Conn, error) {
 	token := env[TokenEnv]
 	if token == "" {
 		return nil, refused("no workspace token in "+TokenEnv,
@@ -145,7 +147,7 @@ func Join(m Machine, c sio.Clock, env map[string]string) (Conn, error) {
 	conn, derr := dialIf(m, st, err, token)
 	if derr != nil && !errors.Is(derr, ErrUnknownToken) { // no hub answers: start one; it reads its book
 		var admin Conn
-		if st, admin, err = ensure(m, c); err != nil {
+		if st, admin, err = ensure(m, c, until); err != nil {
 			return nil, err
 		}
 		admin.Close()
@@ -172,9 +174,14 @@ func dialIf(m Machine, st Standing, err error, token string) (Conn, error) {
 
 // ensure gives the standing file of a hub that answers, and a connection with its admin token. When no hub
 // answers, it takes the claim and spawns the daemon; when another caller holds the claim, it waits for that
-// caller's hub. It gives up after startWait.
-func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
-	end := c.Now().Add(startWait)
+// caller's hub. It gives up after startWait, or at until when that is earlier (zero: never). Then the hub that it
+// started may still come, so its claim stays: the next caller starts no second one.
+func ensure(m Machine, c sio.Clock, until time.Time) (Standing, Conn, error) {
+	begin := c.Now()
+	end, early := begin.Add(startWait), false
+	if !until.IsZero() && until.Before(end) {
+		end, early = until, true
+	}
 	claimed := false
 	defer func() {
 		if claimed {
@@ -183,8 +190,15 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 	}()
 	for {
 		st, err := m.Standing()
-		if admin, derr := dialIf(m, st, err, st.Admin); derr == nil {
+		admin, why := dialIf(m, st, err, st.Admin)
+		if why == nil {
 			return st, admin, nil
+		}
+		if !c.Now().Before(end) {
+			claimed = claimed && !early
+			return st, nil, refused("no hub answered within "+max(end.Sub(begin), 0).String()+": "+why.Error(),
+				"the first se call of the machine starts the hub daemon, which answers in a moment",
+				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		if !claimed {
 			ok, err := m.Claim()
@@ -199,11 +213,6 @@ func ensure(m Machine, c sio.Clock) (Standing, Conn, error) {
 						"se starts the hub daemon `se hub` on first use", "check that the se binary can run, then run the command again")
 				}
 			}
-		}
-		if !c.Now().Before(end) {
-			return st, nil, refused("no hub answered within "+startWait.String(),
-				"the first se call of the machine starts the hub daemon, which answers in a moment",
-				"run the command again; if it fails again, remove the runtime folder of se and run it once more")
 		}
 		c.Sleep(poll)
 	}

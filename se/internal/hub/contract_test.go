@@ -79,7 +79,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			"no token":      {},
 			"unknown token": {TokenEnv: newToken()},
 		} {
-			conn, err := Join(x.m, x.c, env)
+			conn, err := Join(x.m, x.c, env, time.Time{})
 			if err == nil {
 				conn.Close()
 				t.Errorf("%s: joined", name)
@@ -98,7 +98,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("Start: %v", err)
 		}
 		defer a.Close()
-		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token})
+		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token}, time.Time{})
 		if err != nil {
 			t.Fatalf("Join: %v", err)
 		}
@@ -112,7 +112,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("Start: %v", err)
 		}
 		defer a.Close()
-		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token})
+		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token}, time.Time{})
 		if err != nil {
 			t.Fatalf("Join: %v", err)
 		}
@@ -184,7 +184,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("Start: %v", err)
 		}
 		a.Close()
-		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token})
+		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token}, time.Time{})
 		if err != nil {
 			t.Fatalf("Join after the starter closed: %v", err)
 		}
@@ -205,7 +205,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Fatalf("the connection to the killed hub still works: %v", err)
 		}
 		a.Close()
-		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token})
+		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token}, time.Time{})
 		if err != nil {
 			t.Fatalf("Join with the old token after the kill: %v", err)
 		}

@@ -1,0 +1,116 @@
+package hub
+
+import (
+	"errors"
+	"time"
+
+	sio "se/internal/io"
+)
+
+// Guard keeps a hub on the machine while a session is open. The hub and its module host start each other again, but when
+// both end at once, nothing is left that starts one: a hook is a post to the hub. So the program of a session that stays,
+// its MCP server, watches the hub. It holds one connection and starts nothing while the hub stands. A hub that left its
+// place and could not start the next one is a guard too (Bring): a session may have no MCP server.
+type Guard struct {
+	Machine Machine
+	Clock   sio.Clock
+	// Again gives the machine whose Spawn starts a hub that tells why it started. false: not now (AgainEnv).
+	Again func(why string) (Machine, bool)
+	// Program and Gone are the ones of Doors. An install may take minutes to make the program file whole.
+	Program func() string
+	Gone    func() bool
+
+	conn   Conn
+	gone   time.Time // since when no hub answers; zero: one did at the last look
+	last   string    // the stamp of the program file at the last look
+	failed string    // the stamp of the program file that did not start; "": none
+}
+
+// The times of the guard.
+const (
+	guardPause = 2 * time.Second // between two looks
+	guardGrace = claimStale      // the module host, a handover or the hook of a session's start may bring the hub first
+	guardAgain = time.Minute     // after a hub that did not come
+)
+
+// Run looks after the hub until done closes.
+func (g *Guard) Run(done <-chan struct{}) {
+	defer g.close()
+	for {
+		select {
+		case <-done:
+			return
+		case <-g.Clock.After(guardPause):
+			g.look()
+		}
+	}
+}
+
+// Bring goes on until a hub stands: true. false: a person ended this program (done) or removed SE. failed is the stamp of
+// the program file that did not start.
+func (g *Guard) Bring(failed string, done <-chan struct{}) bool {
+	defer g.close()
+	if failed == "" { // there was no file: the next one is another one
+		failed = putting
+	}
+	g.failed, g.gone = failed, g.Clock.Now()
+	for removed := 0; removed < 2; {
+		select {
+		case <-done:
+			return false
+		case <-g.Clock.After(guardPause):
+		}
+		if g.look(); g.conn != nil {
+			return true
+		}
+		if removed++; g.Program() != "" || !g.Gone() {
+			removed = 0
+		}
+	}
+	return false
+}
+
+func (g *Guard) close() {
+	if g.conn != nil {
+		g.conn.Close()
+		g.conn = nil
+	}
+}
+
+// look starts a hub when none answers since guardGrace, or at once when the program file did not start and is another one
+// now, the same at two looks. With no program file it starts nothing. A hub that hangs holds its lock, so another one
+// could not start.
+func (g *Guard) look() {
+	if g.conn != nil {
+		if !errors.Is(g.conn.Flush(), ErrClosed) {
+			return
+		}
+		g.close()
+	}
+	st, err := g.Machine.Standing()
+	if conn, err := dialIf(g.Machine, st, err, st.Admin); err == nil {
+		g.conn, g.gone, g.failed = conn, time.Time{}, ""
+		return
+	}
+	now, file := g.Clock.Now(), g.Program()
+	another := g.failed != "" && file != g.failed && file == g.last
+	g.last = file
+	if g.gone.IsZero() {
+		g.gone = now
+	}
+	if file == "" || !another && now.Sub(g.gone) < guardGrace {
+		return
+	}
+	m, may := g.Again("none ran while a session was open")
+	if !may {
+		return
+	}
+	if _, g.conn, err = ensure(m, g.Clock, time.Time{}); err != nil {
+		g.conn, g.gone, g.failed = nil, now, file
+		if g.Clock.Now().Sub(now) >= startWait { // else the system did not start the file, which costs nothing
+			g.gone = now.Add(guardAgain)
+		}
+		return
+	}
+	g.gone, g.failed = time.Time{}, ""
+}
