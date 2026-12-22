@@ -232,13 +232,13 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 	var names []string
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			return cli.Refuse("", "unknown option "+a, usage)
+			return cli.Refuse("cli.usage", "unknown option "+a, usage)
 		}
 		names = append(names, strings.TrimSuffix(a, ","))
 	}
 	all, open, strange, err := Requirements(x)
 	if err != nil {
-		return cli.Fail("", "cannot check the requirements ("+err.Error()+")", "se check --trace")
+		return cli.Fail("checks.trace.unread", "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
 	vs := all
 	if len(names) > 0 {
@@ -246,7 +246,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		for _, n := range names {
 			i := slices.IndexFunc(all, func(v ReqVerdict) bool { return v.Req.ID == n })
 			if i < 0 {
-				return cli.Refuse("", "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
+				return cli.Refuse("checks.trace.unknown", "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
 			}
 			vs = append(vs, all[i])
 		}
@@ -281,7 +281,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {
-				return cli.Fail("", "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
+				return cli.Fail("checks.trace.unread", "cannot read who closed the looks ("+err.Error()+")", "se check --trace")
 			}
 			if said != "" {
 				lines = append(lines, said)

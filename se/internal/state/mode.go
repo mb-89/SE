@@ -72,5 +72,5 @@ func Foreign(x sio.IO, cause, instead string) cli.Answer {
 	if instead != "" {
 		remedy = instead + "; " + remedy
 	}
-	return cli.Refuse("", "foreign project: "+cause, remedy)
+	return cli.Refuse("state.foreign", "foreign project: "+cause, remedy)
 }

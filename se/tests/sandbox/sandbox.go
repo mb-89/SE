@@ -66,8 +66,8 @@ func (o Options) Close() {
 	}
 }
 
-func refuse(cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy}
+func refuse(id, cause, expectation, remedy string) *msg.Refusal {
+	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
 // Reset makes the sandbox's main hold the seed (S3, S4): it moves the clone to the sandbox's main, makes the
@@ -76,7 +76,7 @@ func refuse(cause, expectation, remedy string) *msg.Refusal {
 // before anything changes (S6).
 func Reset(o Options) (Result, error) {
 	if strings.TrimSpace(o.URL) == "" {
-		return Result{}, refuse("no sandbox URL is given", "a reset names the sandbox repository",
+		return Result{}, refuse("tests.sandbox.url", "no sandbox URL is given", "a reset names the sandbox repository",
 			"give the URL with -url or SE_SANDBOX_URL")
 	}
 	g := NewGuard(o.VCS, o.URL)
@@ -108,7 +108,7 @@ func Reset(o Options) (Result, error) {
 	}
 	if b, _ := g.Branch(); b != branch {
 		if err := g.FastForward(branch, r.ID); err != nil {
-			return Result{}, refuse(fmt.Sprintf("the clone's %s cannot move to the seed: %v", branch, err),
+			return Result{}, refuse("tests.sandbox.clone", fmt.Sprintf("the clone's %s cannot move to the seed: %v", branch, err),
 				"the clone's "+branch+" is behind the sandbox's", "delete the clone and clone the sandbox again")
 		}
 		if err := g.Checkout(branch); err != nil {
@@ -259,7 +259,7 @@ func (g *Guard) check(remote string) error {
 	if Same(url, g.URL) {
 		return nil
 	}
-	return refuse(fmt.Sprintf("%s leads to %s, not to the sandbox %s", remote, url, g.URL),
+	return refuse("tests.sandbox.url", fmt.Sprintf("%s leads to %s, not to the sandbox %s", remote, url, g.URL),
 		"the sandbox exchanges only with the sandbox repository",
 		"use a clone of the sandbox whose origin is "+g.URL)
 }

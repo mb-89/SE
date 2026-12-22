@@ -147,7 +147,7 @@ func TestRaidUnreadableIsRefusal(t *testing.T) {
 		t.Fatalf("changed: %s", b)
 	}
 	_, err := HighRisks(tree)
-	if _, _, ok := api.AsRefusal(err); !ok {
+	if _, _, _, ok := api.AsRefusal(err); !ok {
 		t.Fatalf("release read: %v", err)
 	}
 }

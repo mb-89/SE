@@ -41,7 +41,7 @@ func SettingsOf(v sio.Value) ([]*msg.Settings, error) {
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
-			return nil, &msg.Refusal{Cause: fmt.Sprintf("%s holds a %s, not a settings message", SettingsName,
+			return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s holds a %s, not a settings message", SettingsName,
 				msg.NameOf(m)), Expectation: SettingsName + " holds settings messages",
 				Remedy: "check the writer of " + SettingsName}
 		}
@@ -211,7 +211,7 @@ func Templates() (*templates.Set, error) {
 		if len(fs) > 0 {
 			cause += ": " + fs[0].Cause
 		}
-		return nil, &msg.Refusal{Cause: cause, Expectation: "a template set that loads",
+		return nil, &msg.Refusal{ID: "help.templates", Cause: cause, Expectation: "a template set that loads",
 			Remedy: "fix the template files the findings name"}
 	}
 	return ts, nil

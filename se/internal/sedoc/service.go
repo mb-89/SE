@@ -67,7 +67,7 @@ func (s *Service) Serve(p sio.HubPort) (func(), error) {
 		st, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
-				return nil, &msg.Refusal{Cause: name + " got no request", Expectation: "a request message",
+				return nil, &msg.Refusal{ID: "msg.type", Cause: name + " got no request", Expectation: "a request message",
 					Remedy: "send a request"}
 			}
 			a, err := fn(r)

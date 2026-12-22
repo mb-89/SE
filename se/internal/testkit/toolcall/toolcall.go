@@ -103,7 +103,7 @@ func Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
 	code, out, errs, log := Hook(t, x, string(event))
 	if code != 0 {
 		cause, remedy, _ := strings.Cut(strings.TrimSpace(errs), "; remedy: ")
-		return cli.Refuse("", cause, remedy), log
+		return cli.Refuse("testkit.refused", cause, remedy), log
 	}
 	a := cli.Result("")
 	if out == "" {

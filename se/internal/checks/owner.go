@@ -577,7 +577,7 @@ func (o *Owner) tell(err error) {
 func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{Cause: RunName + " got a " + msg.NameOf(ask), Expectation: "a request with paths",
+		return nil, &msg.Refusal{ID: "msg.type", Cause: RunName + " got a " + msg.NameOf(ask), Expectation: "a request with paths",
 			Remedy: "send a request message"}
 	}
 	all, _ := r.Args["all"].(bool)
@@ -591,7 +591,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		}
 	}
 	if len(ps) == 0 && !all && !trace && !open {
-		return nil, &msg.Refusal{Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
+		return nil, &msg.Refusal{ID: "checks.ask", Cause: "the ask names no file", Expectation: "paths: at least one path of the repository",
 			Remedy: "name the files to check"}
 	}
 	o.mu.Lock()

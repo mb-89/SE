@@ -105,13 +105,13 @@ func Expectation(rule string) (string, bool) {
 func Shape(f Finding) (msg.Finding, error) {
 	e, ok := Expectation(f.Rule)
 	if !ok {
-		return msg.Finding{}, &msg.Refusal{
+		return msg.Finding{}, &msg.Refusal{ID: "checks.finding.rule",
 			Cause:       "the rule " + f.Rule + " has no expectation",
 			Expectation: "each rule of checks/check.go levels() has one line in expectations() (CK1.1)",
 			Remedy:      "add the line of " + f.Rule + " to expectations() in se/internal/checks/finding.go"}
 	}
 	if strings.TrimSpace(f.Cause) == "" {
-		return msg.Finding{}, &msg.Refusal{
+		return msg.Finding{}, &msg.Refusal{ID: "checks.finding.closed",
 			Cause:       "the finding of " + f.Rule + " on " + f.Path + " has no cause: it closes the rule's findings",
 			Expectation: "an open finding with a cause",
 			Remedy:      "drop the open findings of the rule on the path instead of shaping it"}
@@ -154,7 +154,7 @@ func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	for i := range fs {
 		f := fs[i]
 		if seen[f.ID] {
-			return nil, &msg.Refusal{
+			return nil, &msg.Refusal{ID: "checks.finding.twice",
 				Cause:       "two findings have the id " + f.ID,
 				Expectation: name + " is a set keyed by id",
 				Remedy:      "give each finding its own id: a line or a part (checks.ID)"}

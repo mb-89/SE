@@ -52,7 +52,7 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 		changed, err = g.Untracked() // a repository with no commit yet: every file is new
 	}
 	if err != nil {
-		return Result{}, &msg.Refusal{Cause: "the changed files cannot be read: " + firstLine(err),
+		return Result{}, &msg.Refusal{ID: "vc.no-repository", Cause: "the changed files cannot be read: " + firstLine(err),
 			Expectation: "a checkpoint runs in a Git repository", Remedy: "run it in the project's repository"}
 	}
 	var r Result
@@ -73,14 +73,14 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 		r.ID, err = g.CommitEmpty(c.message(), c.trailers())
 	} else {
 		if len(r.Committed) == 0 {
-			return Result{}, &msg.Refusal{Cause: "step " + c.Step + " has no output; nothing committed",
+			return Result{}, &msg.Refusal{ID: "state.step.empty", Cause: "step " + c.Step + " has no output; nothing committed",
 				Expectation: "a checkpoint of a step commits a change in its owned paths " + strings.Join(c.Owns, ", "),
 				Remedy:      "write the step's output there, then checkpoint again; other changes stay in the tree"}
 		}
 		r.ID, err = g.Commit(c.message(), c.trailers(), r.Committed)
 	}
 	if err != nil {
-		return Result{}, &msg.Refusal{Cause: "the checkpoint commit failed: " + firstLine(err),
+		return Result{}, &msg.Refusal{ID: "vc.git", Cause: "the checkpoint commit failed: " + firstLine(err),
 			Expectation: "the version control port commits the checkpoint", Remedy: "fix what the cause names, then checkpoint again"}
 	}
 	return r, nil
@@ -95,17 +95,17 @@ func onDefault(g sio.VersionControl) *msg.Refusal {
 	}
 	cur, err := g.Branch()
 	if err != nil {
-		return &msg.Refusal{Cause: "no branch is checked out (" + firstLine(err) + ")",
+		return &msg.Refusal{ID: "vc.branch.none", Cause: "no branch is checked out (" + firstLine(err) + ")",
 			Expectation: "a checkpoint is a commit on a work branch", Remedy: remedy}
 	}
 	def, _, err := g.DefaultBranch()
 	switch {
 	case err != nil:
-		return &msg.Refusal{Cause: "the default branch is not known: " + firstLine(err),
+		return &msg.Refusal{ID: "vc.default.none", Cause: "the default branch is not known: " + firstLine(err),
 			Expectation: "a checkpoint knows the default branch, so that it never writes it",
 			Remedy:      "name it with git config init.defaultBranch <branch>"}
 	case cur == def:
-		return &msg.Refusal{Cause: def + " is the default branch; only a merge writes it",
+		return &msg.Refusal{ID: "vc.branch.default", Cause: def + " is the default branch; only a merge writes it",
 			Expectation: "a checkpoint is a commit on a work branch", Remedy: remedy}
 	}
 	return nil

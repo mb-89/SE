@@ -21,7 +21,7 @@ func ServeCockpit(p sio.HubPort, vc sio.VersionControl) (stop func(), err error)
 			page, _ = r.Args["page"].(string)
 		}
 		if p := strings.TrimSpace(page); p != "" && p != "cockpit" {
-			return nil, &msg.Refusal{Cause: "no page " + p + " in this build", Expectation: "the page cockpit",
+			return nil, &msg.Refusal{ID: "pages.unknown", Cause: "no page " + p + " in this build", Expectation: "the page cockpit",
 				Remedy: "se cockpit"}
 		}
 		repo, _ := issues.Origin(vc) // with no answer of git the link has no repository

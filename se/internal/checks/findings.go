@@ -293,11 +293,11 @@ func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Clo
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
 func Findings(x sio.IO, args []string) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--open" { // the open findings are the only list (C05)
-		return cli.Refuse("", "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
+		return cli.Refuse("cli.usage", "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
 	o, err := Open(x)
 	if err != nil {
-		return cli.Fail("", "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
+		return cli.Fail("checks.findings", "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran

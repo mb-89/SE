@@ -109,13 +109,13 @@ func Refuse(id, cause, remedy string) Answer {
 	return Answer{Kind: Refusal, Note: note(id, cause, remedy)}
 }
 
-// RefuseAll answers a refusal for all the causes at once: a single one as Refuse does, and more as a line for each one under
+// RefuseAll answers a refusal for all the causes at once, with the ID of the whole: a single one as Refuse does, and more as a line for each one under
 // what they stop, so that nobody meets them one after the other.
-func RefuseAll(stop, remedy string, each []Note) Answer {
+func RefuseAll(id, stop, remedy string, each []Note) Answer {
 	if len(each) == 1 {
 		return Refuse(each[0].ID, each[0].Cause, each[0].Remedy)
 	}
-	a := Refuse("", fmt.Sprintf("%d errors %s", len(each), stop), remedy)
+	a := Refuse(id, fmt.Sprintf("%d errors %s", len(each), stop), remedy)
 	for _, n := range each {
 		a.Each = append(a.Each, note(n.ID, n.Cause, n.Remedy))
 	}

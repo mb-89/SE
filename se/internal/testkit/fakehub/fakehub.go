@@ -282,7 +282,7 @@ func (h *Hub) answer(name string, ask msg.Message) ([]msg.Message, error) {
 	if i < 0 {
 		h.t.Errorf("fakehub: %s called %s, which is not in the script at this place (next: %s)", h.instance, name,
 			h.expected())
-		return nil, &msg.Refusal{Cause: "the call " + name + " is not in the script of this test",
+		return nil, &msg.Refusal{ID: "testkit.script", Cause: "the call " + name + " is not in the script of this test",
 			Expectation: "the calls of the example, in order", Remedy: "script the call, or fix the element"}
 	}
 	if diff := differs(c.Ask, sent); diff != "" {
@@ -406,7 +406,7 @@ type only struct{ h *Hub }
 
 func (o only) Port(instance string) (sio.HubPort, error) {
 	if instance != o.h.instance {
-		return nil, &msg.Refusal{Cause: "the element opens the port of " + instance + " in the test of " + o.h.instance,
+		return nil, &msg.Refusal{ID: "testkit.port", Cause: "the element opens the port of " + instance + " in the test of " + o.h.instance,
 			Expectation: "an element opens only its own port", Remedy: "open the port of " + o.h.instance}
 	}
 	return o.h.port, nil

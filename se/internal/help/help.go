@@ -44,7 +44,7 @@ func Entries(items []*msg.Item) ([]Entry, error) {
 			err = json.Unmarshal(b, &m)
 		}
 		if err != nil {
-			return nil, &msg.Refusal{Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
+			return nil, &msg.Refusal{ID: "resolve.manifest", Cause: it.Path + ": the item's fields are no manifest: " + err.Error(),
 				Expectation: "an item of registry/manifests with the fields of " + resolve.Template,
 				Remedy:      "check the writer of registry/manifests"}
 		}
@@ -70,7 +70,7 @@ func EntriesOf(v sio.Value) ([]Entry, error) {
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
 		if !ok {
-			return nil, &msg.Refusal{Cause: fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
+			return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("registry/manifests holds a %s, not an item", msg.NameOf(m)),
 				Expectation: "registry/manifests holds items", Remedy: "check the writer of registry/manifests"}
 		}
 		items = append(items, it)
@@ -137,7 +137,7 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 }
 
 func outside(cause string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause, Expectation: "help/ask takes at most the argument question, a text",
+	return &msg.Refusal{ID: "help.question", Cause: cause, Expectation: "help/ask takes at most the argument question, a text",
 		Remedy: "ask with the question as text, or with no argument for the general help"}
 }
 

@@ -28,7 +28,7 @@ func Correct(x sio.IO, args []string) cli.Answer {
 	case state.Mode(x) != "SE":
 		return state.Foreign(x, "SE keeps no corrections here", "")
 	case words == "":
-		return cli.Refuse("", "a correction needs the person's words", `se correct "<words>"`)
+		return cli.Refuse("cli.usage", "a correction needs the person's words", `se correct "<words>"`)
 	}
 	var a cli.Answer
 	err := x.Files.Update(correctionsPath, owner, func(old []byte) ([]byte, error) {
@@ -49,11 +49,11 @@ func Correct(x sio.IO, args []string) cli.Answer {
 		a = cli.Result("kept as " + id + "; proposed check: none (derive one from the words)")
 		return appendCorrection(old, id, words)
 	})
-	if cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse("", cause, remedy)
+	if id, cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(id, cause, remedy)
 	}
 	if err != nil {
-		return cli.Fail("", "cannot keep the correction ("+err.Error()+")", "check "+correctionsPath+" and run se correct again")
+		return cli.Fail("state.write", "cannot keep the correction ("+err.Error()+")", "check "+correctionsPath+" and run se correct again")
 	}
 	return a
 }

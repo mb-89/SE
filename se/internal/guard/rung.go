@@ -66,12 +66,12 @@ func Permit(actor, proof, act string) *msg.Refusal {
 		return r
 	}
 	if proof == "" {
-		return &msg.Refusal{Cause: "a reserved act without the proof of a person",
+		return &msg.Refusal{ID: "process.person-only", Cause: "a reserved act without the proof of a person",
 			Expectation: "a reserved act carries a page button, a shell prompt or a typed command",
 			Remedy:      "press the button on the page, or answer the shell prompt"}
 	}
 	if place(act) == "" {
-		return &msg.Refusal{Cause: act + " is no reserved act", Expectation: "the act of an action is a reserved act",
+		return &msg.Refusal{ID: "process.act", Cause: act + " is no reserved act", Expectation: "the act of an action is a reserved act",
 			Remedy: "send the name of a reserved request as the act"}
 	}
 	return nil
@@ -87,7 +87,7 @@ func below(actor, act string) *msg.Refusal {
 	if p := place(act); p != "" {
 		remedy += ": " + p
 	}
-	return &msg.Refusal{Cause: act + " is a reserved act, and the " + actor + " is at the rung " + rung.String() +
+	return &msg.Refusal{ID: "process.person-only", Cause: act + " is a reserved act, and the " + actor + " is at the rung " + rung.String() +
 		", below " + Top.String(), Expectation: "only a person does a reserved act (F64)", Remedy: remedy}
 }
 

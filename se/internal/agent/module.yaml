@@ -49,6 +49,9 @@ errors:
   - id: mcp.args.invalid
     description: The arguments of the tool do not fit its schema.
     remedy: call the tool with the arguments that its schema lists
+  - id: mcp.failed
+    description: The connection between your agent and SE stopped with an error.
+    remedy: restart the agent; it starts the connection again
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

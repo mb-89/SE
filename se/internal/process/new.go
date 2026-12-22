@@ -16,7 +16,7 @@ func Module(name string) (func(f sio.Files) ([]string, error), error) {
 	section := "module:\n  template: " + registry.Template + "\n"
 	manifest := fmt.Appendf(nil, "template: %s\nelement: %q\n", registry.Template, name)
 	if _, err := registry.Parse(sio.ProjectFile, manifest); err != nil {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("%q is not a module name", name),
+		return nil, &msg.Refusal{ID: "process.module.name", Cause: fmt.Sprintf("%q is not a module name", name),
 			Expectation: "lower-case letters, digits and -, with a letter first", Remedy: "se new --module <name>, with a name such as my-module"}
 	}
 	return func(f sio.Files) ([]string, error) {

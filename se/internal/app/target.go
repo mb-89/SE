@@ -20,17 +20,17 @@ import (
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answer {
 	if len(args) > 0 {
-		return cli.Refuse("", "se "+s.ID+" takes no arguments", "se "+s.ID)
+		return cli.Refuse("cli.usage", "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
 	if err != nil {
-		return cli.Fail("", "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
+		return cli.Fail("state.read", "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
 	switch {
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
-		return cli.Refuse("", "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
+		return cli.Refuse("state.step.incomplete", "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
 		return checked(x, passed(x, s, state.CommitStep(x, s.ID)))
 	}

@@ -203,7 +203,7 @@ type PortDecl struct {
 func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	var faults []Fault
 	fault := func(k FaultKind, at, cause, want, remedy string) {
-		faults = append(faults, Fault{Kind: k, At: at, Refusal: Refusal{Cause: cause, Expectation: want, Remedy: remedy}})
+		faults = append(faults, Fault{Kind: k, At: at, Refusal: Refusal{ID: "resolve.port.bad", Cause: cause, Expectation: want, Remedy: remedy}})
 	}
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}

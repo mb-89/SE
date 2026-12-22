@@ -13,7 +13,7 @@ import (
 // no request itself: the daemon's parts do (answers.go), once for every open session.
 func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if len(args) > 0 {
-		return cli.Refuse("", "se mcp takes no arguments", "se mcp, started by the harness as an MCP server")
+		return cli.Refuse("cli.usage", "se mcp takes no arguments", "se mcp, started by the harness as an MCP server")
 	}
 	if t.In == nil {
 		return cli.Result("")
@@ -23,12 +23,12 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	}
 	line, err := commandLine(x)
 	if err != nil {
-		return cli.Fail("", err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
+		return cli.Fail("resolve.manifest", err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}
 	s := mcp.Server{Tools: line.Tools, Here: here(x, "mcp"), Hub: x.Hub, Clock: x.Clock,
 		Session: x.Harness.Starter(x.Env), Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {
-		return cli.Fail("", err.Error(), "restart the MCP server")
+		return cli.Fail("mcp.failed", err.Error(), "restart the MCP server")
 	}
 	return cli.Result("")
 }

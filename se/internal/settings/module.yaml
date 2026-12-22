@@ -185,6 +185,63 @@ errors:
   - id: settings.component.lock
     description: SE cannot read se.lock, the list of the releases that it chose.
     remedy: delete se.lock and run the setup again; SE then chooses each release again
+  - id: state.foreign
+    description: This folder is no SE project, so SE writes nothing here.
+    remedy: go to the folder of your project, or run se new to make this one a project
+  - id: state.newer
+    description: A file of the project was written by a newer SE than yours.
+    remedy: update SE with RUNME --upgrade
+  - id: state.format
+    description: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
+    remedy: correct the file as the line says, or move it away; then run the command again
+  - id: state.process
+    description: SE cannot read the file that holds the steps of your process.
+    remedy: correct the file as the line says, then run the command again
+  - id: state.read
+    description: SE cannot read a file of the project.
+    remedy: check that the file is there and that you may read it, then run the command again
+  - id: state.write
+    description: SE cannot write a file of the project.
+    remedy: check that the disk has room and that you may write in the folder, then run the command again
+  - id: state.step.unknown
+    description: The process of this project has no step of this name.
+    remedy: use the step that the line proposes; se state lists the steps
+  - id: state.step.empty
+    description: The step has written nothing yet, so there is nothing to keep.
+    remedy: write the output of the step where the line says, then run the command again
+  - id: state.step.held
+    description: The output of the step is kept already, and nothing changed since then.
+    remedy: go on with se next; if you want to record that it still holds, use the command that the line names
+  - id: state.step.incomplete
+    description: The step is not done. Its output does not say everything that the step asks for.
+    remedy: write what the line names, then run the command again
+  - id: state.step.tests
+    description: The step is not done, because its tests do not do what the step needs. Before the build they must fail, and after it they must pass.
+    remedy: do what the line says, then run the command again
+  - id: state.step.documents
+    description: The step is not done, because the README does not lead to the list of the documents.
+    remedy: add the line that the message gives to the README, then run the command again
+  - id: state.change.unknown
+    description: The project has no request for a change with this number.
+    remedy: use the number that the line proposes, or make a new one with se change add
+  - id: state.change.closed
+    description: The request for a change is closed already.
+    remedy: nothing to do; for a new idea use se change add
+  - id: state.new.already
+    description: This folder is an SE project already.
+    remedy: go on with se next; for another project, go to another folder
+  - id: state.new.name
+    description: A new project gets a folder of its name, and this name does not work for a folder.
+    remedy: give a plain name with no / or \
+  - id: state.new.taken
+    description: A file or a folder with this name is here already, and SE does not touch it.
+    remedy: choose another name
+  - id: state.new.who
+    description: Git does not know your name and your email, and it needs them to keep your work.
+    remedy: set them with the two commands that the line gives, then run se new again
+  - id: state.new.mark
+    description: SE cannot add its mark to the se.yaml that is here.
+    remedy: "add the line project: to se.yaml by hand, and below it name: and the name of the project"
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

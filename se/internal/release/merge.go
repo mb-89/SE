@@ -36,10 +36,9 @@ func running(phase string) bool { return phase == "merged" || phase == "suite ru
 // link is where the rules of the release merge are written.
 const link = "ch7/i2/packages/CK5.1.md"
 
-// refusal gives a Q5 refusal with its ID in detail.id (DEC-U81).
+// refusal gives a Q5 refusal (DEC-U81).
 func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy, Link: link,
-		Detail: map[string]any{"id": id}}
+	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy, Link: link}
 }
 
 // Git is what the run needs of the version-control port.
@@ -165,7 +164,7 @@ func Run(p sio.HubPort, g Git) error {
 			return werr
 		}
 		r := refusal("release.conflict", cause, rel+" takes "+main+" without a conflict", remedy)
-		r.Detail["conflicts"] = conflicts
+		r.Detail = map[string]any{"conflicts": conflicts}
 		return r
 	case err != nil:
 		cause := "the merge of " + main + " into " + rel + " failed: " + err.Error()

@@ -75,6 +75,21 @@ errors:
   - id: notes.report.issue
     description: The report names an issue that SE could not read.
     remedy: check the number of the issue in the report
+  - id: learn.bench.failed
+    description: The benchmark could not time its task with the agent.
+    remedy: check that the agent runs by itself, then run se bench --agent again
+  - id: learn.raid.entry
+    description: The entry for the list of risks lacks something, or has a wrong value.
+    remedy: add what the line names; the line shows the form
+  - id: learn.raid.unknown
+    description: The list of risks has no entry of this number.
+    remedy: use the number that the line proposes; docs/raid.md has the list
+  - id: learn.raid.closed
+    description: This entry of the list of risks is closed already.
+    remedy: nothing to do
+  - id: learn.retro.failed
+    description: The retro could not finish.
+    remedy: do what the line says, then run se retro again
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

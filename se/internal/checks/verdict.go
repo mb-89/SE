@@ -138,7 +138,7 @@ func askOf(ask msg.Message) (tree, target string, err error) {
 }
 
 func outsideAsk(cause string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause,
+	return &msg.Refusal{ID: "checks.ask", Cause: cause,
 		Expectation: "checks/verdict takes the arguments tree (a commit id) and target (dev or release)",
 		Remedy:      "ask with args {tree: <commit id>, target: dev} or target release"}
 }

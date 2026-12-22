@@ -111,7 +111,7 @@ func ParseList(text string) (*List, error) {
 
 // listRefusal refuses a line of the private list. It names the line, never its text.
 func listRefusal(line int, what string) error {
-	return &msg.Refusal{Cause: fmt.Sprintf("the private list, line %d, %s", line, what),
+	return &msg.Refusal{ID: "private.list", Cause: fmt.Sprintf("the private list, line %d, %s", line, what),
 		Expectation: "one regular expression (RE2) per line, # for a comment, off:<label> for a public label",
 		Remedy:      fmt.Sprintf("fix line %d of the private list (setting %s)", line, KeyList)}
 }
@@ -187,14 +187,14 @@ func (l *List) Check(kind, text string) (string, []Hit, error) {
 	case KindNote:
 		return "", nil, noteRefusal()
 	}
-	return "", nil, &msg.Refusal{Cause: "the private check knows no kind " + kind,
+	return "", nil, &msg.Refusal{ID: "private.kind", Cause: "the private check knows no kind " + kind,
 		Expectation: "a text that leaves a session is a field report, an issue, a commit message or a finding",
 		Remedy:      "name one of field-report, issue, commit-message, finding"}
 }
 
 // noteRefusal is the refusal of a raw note. It holds nothing of the note.
 func noteRefusal() error {
-	return &msg.Refusal{Cause: "a raw note is about to leave the session",
+	return &msg.Refusal{ID: "private.note", Cause: "a raw note is about to leave the session",
 		Expectation: "raw notes stay in the session's private store; only the field report and its findings leave, " +
 			"after the private check (F54.d)",
 		Remedy: "map the note to a finding or close it in the field report (LN1.3), then send the field report"}

@@ -55,6 +55,42 @@ errors:
   - id: tools.build-failed
     description: Go could not build the source of the side tool.
     remedy: repair the source of the tool; the next call builds it again
+  - id: cli.usage
+    description: SE does not understand the words after the command.
+    remedy: type the command as the line shows it; with -h it lists what it takes
+  - id: cli.command.unknown
+    description: SE has no command of this name.
+    remedy: use the command that the line proposes; se -h lists them all
+  - id: cli.place
+    description: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
+    remedy: type it where the line says
+  - id: cli.not-built
+    description: The command is known, but this copy of SE does not have the part that does it.
+    remedy: update SE; se -h lists what works
+  - id: cli.terminal
+    description: Only a person may do this, and SE can ask you for your yes only in a terminal.
+    remedy: run the command yourself in a terminal and answer y
+  - id: cli.declined
+    description: SE asked for a yes and did not get one, so nothing changed.
+    remedy: run the command again and answer y, if you want it
+  - id: cli.input.twice
+    description: Two parts of the command want to read the same input, and it can be read only once.
+    remedy: give one of them as a text or as a file
+  - id: cli.input.unreadable
+    description: SE cannot read the text that you gave as a file or from another program.
+    remedy: check the path of the file, or write the text into the command
+  - id: app.hook
+    description: The agent called SE, and SE could not read what the agent sent.
+    remedy: nothing to do once; if the line comes again and again, run RUNME setup repair
+  - id: app.release.place
+    description: The background part of a release was started in a place where it cannot work.
+    remedy: run se release in the folder of your project
+  - id: app.showcase.agent
+    description: The showcase runs with an AI agent, and SE finds none on this machine.
+    remedy: install Claude Code or Copilot, then run RUNME setup install
+  - id: app.showcase.folder
+    description: SE cannot make the folder for the showcase.
+    remedy: check that the temp folder of your machine has room, then run se showcase again
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

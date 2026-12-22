@@ -41,7 +41,7 @@ func Handover(x sio.IO) cli.Answer {
 		head = c.ID
 	}
 	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head)), owner); err != nil {
-		return cli.Fail("", "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
+		return cli.Fail("state.write", "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
 }

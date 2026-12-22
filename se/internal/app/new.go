@@ -27,7 +27,7 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 		s, err := process.Module(strings.Join(words, ""))
 		var r *msg.Refusal
 		if errors.As(err, &r) {
-			return cli.Refuse("", r.Cause+": it takes "+r.Expectation, r.Remedy)
+			return cli.Refuse(r.ID, r.Cause+": it takes "+r.Expectation, r.Remedy)
 		}
 		starters = append(starters, s)
 	}
@@ -55,7 +55,7 @@ func serveNew(p sio.HubPort, x sio.IO) (stop func(), err error) {
 		}
 		a := newProject(x, args)
 		if a.Kind != cli.Done {
-			return nil, &msg.Refusal{Cause: a.Note.Cause, Expectation: "a name for a new folder, or a Git repository",
+			return nil, &msg.Refusal{ID: a.Note.ID, Cause: a.Note.Cause, Expectation: "a name for a new folder, or a Git repository",
 				Remedy: a.Note.Remedy}
 		}
 		return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Result}}, nil

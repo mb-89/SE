@@ -413,7 +413,7 @@ func FromInstall(v sio.Value) (Rules, error) {
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
 		if !ok {
-			return r, &msg.Refusal{Cause: "install/record holds a " + msg.NameOf(m) + ", not an item",
+			return r, &msg.Refusal{ID: "msg.type", Cause: "install/record holds a " + msg.NameOf(m) + ", not an item",
 				Expectation: "install/record holds items (contracts.json)", Remedy: "fix the writer of install/record"}
 		}
 		if cs, ok := it.Fields["components"].(map[string]any); ok {

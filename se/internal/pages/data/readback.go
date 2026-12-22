@@ -28,7 +28,7 @@ func ReadBack(p sio.HubPort, read func(path string) ([]byte, error), path string
 	is, err := c.Read(b)
 	var r *sio.Refused
 	if errors.As(err, &r) {
-		return nil, &msg.Refusal{Cause: path + ": " + strings.SplitN(r.Msg, "; expected ", 2)[0],
+		return nil, &msg.Refusal{ID: "pages.snapshot.broken", Cause: path + ": " + strings.SplitN(r.Msg, "; expected ", 2)[0],
 			Expectation: "a snapshot saved by obs-html, with one comment island",
 			Remedy:      "give the snapshot file as it came back, not a copy saved by the browser"}
 	}

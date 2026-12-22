@@ -49,8 +49,8 @@ func TestRefusalLineHasID(t *testing.T) {
 		{Refuse("tools.no-go", "c", "r"), "se: refused: tools.no-go: c; remedy: r\n"},
 		{Fail("tools.no-go", "c", "r"), "se: critical: tools.no-go: c; remedy: r\n"},
 		{Refuse("", "c", "r"), "se: refused: c; remedy: r\n"},
-		{RefuseAll("stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
-		{RefuseAll("stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
+		{RefuseAll("land.push.blocked", "stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
+		{RefuseAll("land.push.blocked", "stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
 			"se: refused: 2 errors stop it; remedy: r\n  1. tools.no-go: c; remedy: r\n  2. d; remedy: s\n"},
 	} {
 		var out, errs strings.Builder

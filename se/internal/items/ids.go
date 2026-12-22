@@ -174,7 +174,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 		}
 	}
 	if prefix == "" && asked == nil {
-		return nil, refuse(IDsName+" names no IDs and no prefix", "the contract of "+IDsName+" takes ids, a list, or prefix",
+		return nil, refuse("items.ask", IDsName+" names no IDs and no prefix", "the contract of "+IDsName+" takes ids, a list, or prefix",
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
@@ -237,7 +237,7 @@ func Record(name string, v any) ([]msg.Message, error) {
 // AskRecord asks the request name on the hub h, as the element by in the session, and gives the answer that a Record made.
 func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) (v T, err error) {
 	if h == nil {
-		return v, refuse("this run has no hub", name+" is answered on the hub", "run the command with the se binary, which starts the hub")
+		return v, refuse("hub.none", "this run has no hub", name+" is answered on the hub", "run the command with the se binary, which starts the hub")
 	}
 	p, err := h.Port(by)
 	if err != nil {
@@ -248,11 +248,11 @@ func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) 
 		return v, err
 	}
 	if len(ms) != 1 {
-		return v, refuse(name+" gave no answer", "one item", "run the command again")
+		return v, refuse("hub.unanswered", name+" gave no answer", "one item", "run the command again")
 	}
 	it, ok := ms[0].(*msg.Item)
 	if !ok {
-		return v, refuse(name+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
+		return v, refuse("msg.type", name+" gave a "+msg.NameOf(ms[0]), "an item", "run the command again")
 	}
 	b, err := json.Marshal(it.Fields)
 	if err == nil {

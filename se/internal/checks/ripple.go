@@ -639,19 +639,19 @@ func (l Look) finding() Finding {
 // the chain. A question before a change. The change itself opens the looks (Looks).
 func Trace(x sio.IO, args []string) cli.Answer {
 	if len(args) != 1 {
-		return cli.Refuse("", "name one item, code file or test", "se trace <id>")
+		return cli.Refuse("cli.usage", "name one item, code file or test", "se trace <id>")
 	}
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
-		return cli.Fail("", "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
+		return cli.Fail("checks.trace.unread", "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
 	i, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
-			return cli.Refuse("", "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
+			return cli.Refuse("checks.trace.unknown", "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
-		return cli.Refuse("", "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+		return cli.Refuse("checks.trace.unknown", "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
 	}
 	return cli.Result(g.told(i))
 }
@@ -816,7 +816,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			i++
 			why = strings.Join(strings.Fields(args[i]), " ")
 		case strings.HasPrefix(a, "-"):
-			return cli.Refuse("", "unknown option "+a, usage)
+			return cli.Refuse("cli.usage", "unknown option "+a, usage)
 		default:
 			names = append(names, strings.TrimSuffix(a, ","))
 		}
@@ -825,14 +825,14 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		return state.Foreign(x, "SE keeps no trace here", "")
 	}
 	if len(names) == 0 {
-		return cli.Refuse("", "se fits names nothing", usage)
+		return cli.Refuse("cli.usage", "se fits names nothing", usage)
 	}
 	open, err := Looks(x)
 	if err != nil {
-		return cli.Fail("", "cannot read the open looks ("+err.Error()+")", usage)
+		return cli.Fail("checks.trace.unread", "cannot read the open looks ("+err.Error()+")", usage)
 	}
 	if why == "" {
-		return cli.Refuse("", "no reason", usage+": why it still fits the text that changed")
+		return cli.Refuse("checks.fits.no-reason", "no reason", usage+": why it still fits the text that changed")
 	}
 	var tr sio.Trailers
 	var said []string
@@ -854,7 +854,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 			}
 		}
 		if len(on) == 0 {
-			return cli.Refuse("", n+" has no open look", "se check --trace names the open ones")
+			return cli.Refuse("checks.fits.nothing-open", n+" has no open look", "se check --trace names the open ones")
 		}
 		if word == " still fits " {
 			word += strings.Join(on, ", ")
@@ -864,14 +864,14 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
-		return cli.Fail("", "cannot commit it ("+err.Error()+")", usage)
+		return cli.Fail("vc.git", "cannot commit it ("+err.Error()+")", usage)
 	}
 	g, left, err := looksIn(x)
 	if err == nil {
 		err = publishTrace(x, g, left) // the status counts them: a commit with no file wakes nobody
 	}
 	if err != nil {
-		return cli.Fail("", "cannot read the open looks ("+err.Error()+")", "se check --trace")
+		return cli.Fail("checks.trace.unread", "cannot read the open looks ("+err.Error()+")", "se check --trace")
 	}
 	closed := len(slices.DeleteFunc(slices.Clone(open), func(o Look) bool {
 		return slices.ContainsFunc(left, func(l Look) bool { return l.At.ID == o.At.ID && l.On.ID == o.On.ID })

@@ -206,6 +206,42 @@ errors:
   - id: msg.version
     description: Two parts of SE of different versions talk to each other, and one does not read the messages of the other.
     remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: msg.contract.compile
+    description: The descriptions of SE's messages, which are built into SE, do not load. This copy of SE is broken.
+    remedy: update SE; if you build SE yourself, correct the file that the line names
+  - id: msg.contract.names
+    description: The list of the names that SE's parts use to talk to each other does not load. This copy of SE is broken.
+    remedy: update SE; if you build SE yourself, correct contracts.cue
+  - id: msg.contract.frame
+    description: A part of SE got something that is no message of SE.
+    remedy: run RUNME setup install, so that all parts of SE have one version; if the line comes again, report it as a fault of SE
+  - id: msg.rule.text
+    description: A message between two parts of SE lacks a text that it must have.
+    remedy: report the line as a fault of SE; if you sent the message yourself, give the text that the line names
+  - id: msg.rule.enum
+    description: A message between two parts of SE has a value that is not allowed there.
+    remedy: report the line as a fault of SE; if you sent the message yourself, use one of the values that the line names
+  - id: msg.rule.entry
+    description: A message between two parts of SE has a list with a wrong entry.
+    remedy: report the line as a fault of SE; if you sent the message yourself, correct the entry that the line names
+  - id: msg.rule.given
+    description: A message between two parts of SE lacks a list that it must have.
+    remedy: report the line as a fault of SE; if you sent the message yourself, give the list, even an empty one
+  - id: msg.rule.bound
+    description: A message between two parts of SE has a number that is too small or too large.
+    remedy: report the line as a fault of SE; if you sent the message yourself, use a number that the line allows
+  - id: msg.rule.missing
+    description: A message between two parts of SE lacks a field that it must have.
+    remedy: report the line as a fault of SE; if you sent the message yourself, give the field that the line names
+  - id: msg.rule.kind
+    description: A message between two parts of SE has a value of the wrong kind, such as a text in place of a number.
+    remedy: report the line as a fault of SE; if you sent the message yourself, correct the value that the line names
+  - id: msg.rule.absent
+    description: A message between two parts of SE has a field that does not belong to it.
+    remedy: report the line as a fault of SE; if you sent the message yourself, leave out the field that the line names
+  - id: msg.rule.field
+    description: A message between two parts of SE has a field that nobody knows.
+    remedy: run RUNME setup install, so that all parts of SE have one version; if you sent the message yourself, leave out the field
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

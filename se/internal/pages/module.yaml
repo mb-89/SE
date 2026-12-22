@@ -16,6 +16,27 @@ help:
     text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
     see: [cockpit]
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: pages.unknown
+    description: SE has no page of this name.
+    remedy: choose one of the pages that the line names; se cockpit opens the main one
+  - id: pages.choice
+    description: The page does not have the choice that you made.
+    remedy: write it as name=value, with a value that the line gives
+  - id: pages.copies
+    description: SE cannot take the copy of a page that you gave back.
+    remedy: give the copies of one page, as the browser saved them; the line says which copy is wrong
+  - id: pages.snapshot.none
+    description: Nobody said what a copy of this page holds, so SE makes none.
+    remedy: make a copy of another page
+  - id: pages.snapshot.broken
+    description: The file is not the copy of the page that SE made.
+    remedy: give the file as you got it back, not a copy that the browser saved
+  - id: pages.snapshot.loads
+    description: The copy of the page would load something from the network, and a copy must work without it.
+    remedy: report the line as a fault of SE
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Pages"

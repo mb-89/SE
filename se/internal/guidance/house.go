@@ -27,7 +27,7 @@ func HouseRules(x sio.IO, t cli.Term) cli.Answer {
 	}
 	old, err := x.Files.Read(agentsPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail("", "cannot read "+agentsPath+" ("+err.Error()+")", "check the file and run se house-rules again")
+		return cli.Fail("state.read", "cannot read "+agentsPath+" ("+err.Error()+")", "check the file and run se house-rules again")
 	}
 	if strings.Contains(string(old), seLine) {
 		return cli.Result(agentsPath + " holds the SE line; nothing to change")
@@ -41,10 +41,10 @@ func HouseRules(x sio.IO, t cli.Term) cli.Answer {
 	}
 	text += "\n- " + seLine + ".\n"
 	if !t.Confirm("Add the line \"" + seLine + "\" to " + agentsPath + "?") {
-		return cli.Refuse("", agentsPath+" not changed: the person did not confirm", "the person runs se house-rules and answers y")
+		return cli.Refuse("cli.declined", agentsPath+" not changed: the person did not confirm", "the person runs se house-rules and answers y")
 	}
 	if err := x.Files.Write(agentsPath, []byte(text), owner); err != nil {
-		return cli.Fail("", "cannot write "+agentsPath+" ("+err.Error()+")", "check the file and run se house-rules again")
+		return cli.Fail("state.write", "cannot write "+agentsPath+" ("+err.Error()+")", "check the file and run se house-rules again")
 	}
 	return cli.Result("wrote " + agentsPath)
 }

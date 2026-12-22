@@ -101,10 +101,9 @@ func New(port sio.HubPort, o Options) *Benchmark { return &Benchmark{o: o, port:
 // link is where the rules of the benchmark are written.
 const link = "ch7/i2/packages/BM1.2.md"
 
-// refusal gives a Q5 refusal with its ID in detail.id (DEC-U81).
+// refusal gives a Q5 refusal (DEC-U81).
 func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{Cause: cause, Expectation: expectation, Remedy: remedy, Link: link,
-		Detail: map[string]any{"id": id}}
+	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy, Link: link}
 }
 
 // Serve answers benchmark/run and benchmark/history until stop.

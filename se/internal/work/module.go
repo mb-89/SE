@@ -382,11 +382,11 @@ func (m *Module) Raw(ask []byte) ([]msg.Message, error) {
 func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	req, ok := ask.(*msg.Request)
 	if !ok || req.Kind != NextName {
-		return nil, &msg.Refusal{Cause: "the ask is not a request of next/get",
+		return nil, &msg.Refusal{ID: "msg.type", Cause: "the ask is not a request of next/get",
 			Expectation: "the Work queue answers next/get here", Remedy: "ask the element that answers it"}
 	}
 	for k := range req.Args {
-		return nil, &msg.Refusal{Cause: "next/get takes no arg " + k, Expectation: "the contract of next/get takes no args",
+		return nil, &msg.Refusal{ID: "work.ask", Cause: "next/get takes no arg " + k, Expectation: "the contract of next/get takes no args",
 			Remedy: "leave out " + k}
 	}
 	a, err := m.answer()

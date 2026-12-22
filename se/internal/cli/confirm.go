@@ -22,13 +22,13 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 		return ProofTyped, nil
 	}
 	if l.Stdin == nil || l.Terminal == nil || !l.Terminal(l.Stdin) {
-		return "", &msg.Refusal{Cause: "se " + t.Name + " is a reserved act of a person, and stdin is no terminal",
+		return "", &msg.Refusal{ID: "cli.terminal", Cause: "se " + t.Name + " is a reserved act of a person, and stdin is no terminal",
 			Expectation: "a person answers y at the y/N prompt of se in a terminal (F64.b)",
 			Remedy:      "run it yourself in a terminal and answer y, or act on the SE page; piped input cannot answer"}
 	}
 	if !(Term{In: l.Stdin, Out: stderr}).Confirm("se: " + t.Name + " is a reserved act: " + t.Purpose + ". Go on?") {
 		fmtNewline(stderr)
-		return "", &msg.Refusal{Cause: "the person did not confirm se " + t.Name,
+		return "", &msg.Refusal{ID: "cli.declined", Cause: "the person did not confirm se " + t.Name,
 			Expectation: "y at the y/N prompt for a reserved act", Remedy: "run it again and answer y to go on"}
 	}
 	return ProofPrompt, nil

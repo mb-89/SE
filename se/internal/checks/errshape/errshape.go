@@ -165,11 +165,14 @@ func (s *source) doorOf(c *ast.CallExpr) (Door, bool) {
 	if !ok && len(c.Args) == 3 && (s.is(c.Fun, cliPath, "Refuse") || s.is(c.Fun, cliPath, "Fail")) {
 		return Door{ID: 0, Remedy: 2}, true
 	}
+	if !ok && len(c.Args) == 4 && s.is(c.Fun, cliPath, "RefuseAll") {
+		return Door{ID: 0, Remedy: 2}, true
+	}
 	return at, ok && at.ID < len(c.Args) && at.Remedy < len(c.Args)
 }
 
 // Find gives the places of the Go file p that break the shape: each literal of msg.Refusal, and each call of cli.Refuse,
-// of cli.Fail or of a door, with no ID, an ID that no manifest declares, no remedy, or the remedy none without its why. An ID
+// cli.RefuseAll, cli.Fail or a door, with no ID, an ID that no manifest declares, no remedy, or the remedy none without its why. An ID
 // or a remedy of any other form than a text or a constant is not followed. A file that does not parse has no place.
 func Find(p string, src []byte, of Project) []Place {
 	s, f := parse(p, src, of, len(of.Doors) > 0)

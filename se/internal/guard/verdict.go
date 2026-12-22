@@ -147,7 +147,7 @@ func (e *Element) Serve() (stop func(), err error) {
 func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
+		return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),
 			Expectation: "an action message", Remedy: "send an action on guard/check"}
 	}
 	// The hub checks the ask against contracts.cue before this (MSG1.4): an unknown actor never gets here.

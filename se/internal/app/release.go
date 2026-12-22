@@ -13,20 +13,20 @@ import (
 // Programs.Detach. It writes its result into release/status on the machine's hub.
 func releaseRun(x sio.IO, args []string, _ cli.Term) cli.Answer {
 	if len(args) > 0 {
-		return cli.Refuse("", "se release-run takes no arguments", "se release starts it")
+		return cli.Refuse("cli.usage", "se release-run takes no arguments", "se release starts it")
 	}
 	if x.Hub == nil || x.VCS == nil {
-		return cli.Refuse("", "no hub or no repository in this run", "run se release in the project")
+		return cli.Refuse("app.release.place", "no hub or no repository in this run", "run se release in the project")
 	}
 	p, err := x.Hub.Port(release.Instance)
 	if err != nil {
-		return cli.Fail("", err.Error(), "run se release again")
+		return cli.Fail("land.release.failed", err.Error(), "run se release again")
 	}
 	if err := release.Run(p, x.VCS); err != nil {
 		if r, ok := err.(*msg.Refusal); ok {
-			return cli.Refuse("", r.Cause, r.Remedy)
+			return cli.Refuse(r.ID, r.Cause, r.Remedy)
 		}
-		return cli.Fail("", err.Error(), "run se release again")
+		return cli.Fail("land.release.failed", err.Error(), "run se release again")
 	}
 	main, _, _ := x.VCS.DefaultBranch()
 	return cli.Result(strings.Join([]string{"merged", main, "into", release.Branch(p)}, " "))

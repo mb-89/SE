@@ -48,6 +48,36 @@ help:
     kind: rule
     text: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
 
+# The errors of the module (ER1.0): each ID starts with a word of the module.
+errors:
+  - id: items.ask
+    description: A part of SE asked for documents of the project in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+  - id: items.unknown
+    description: SE does not know a document at this path.
+    remedy: check the path; a document has a head between two lines ---
+  - id: items.path
+    description: A document of the project is a .md file inside the project.
+    remedy: give the path from the top of the project, ending in .md
+  - id: items.owner
+    description: This document belongs to another part of SE, so it was not changed.
+    remedy: change it with the command that the line names
+  - id: items.form
+    description: You can answer on a page only in a form that SE made for it.
+    remedy: open the page again, and answer there
+  - id: items.front-matter
+    description: The head of the document, between the two lines ---, is damaged.
+    remedy: "correct it as the line says; each line is name: value"
+  - id: items.filter
+    description: SE cannot read what you search for.
+    remedy: close every quote and every bracket; the line shows the place
+  - id: items.starting
+    description: SE reads the documents of the project for the first time. In a large project this takes a while.
+    remedy: wait a moment, then run the command again
+  - id: items.index
+    description: SE could not read the documents of the project.
+    remedy: do what the line says, then run the command again
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"

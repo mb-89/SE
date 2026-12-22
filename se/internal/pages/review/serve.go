@@ -55,14 +55,14 @@ func TodayNodes(built []byte) []Node { return snapshotNodes(built) }
 func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, &msg.Refusal{Cause: fmt.Sprintf("%s got a %s message", ImportName, msg.NameOf(ask)),
+		return nil, &msg.Refusal{ID: "msg.type", Cause: fmt.Sprintf("%s got a %s message", ImportName, msg.NameOf(ask)),
 			Expectation: "a request message", Remedy: "send a request on " + ImportName}
 	}
 	name, _ := r.Args["page"].(string)
 	files, _ := r.Args["files"].(string)
 	paths := strings.Fields(files)
 	if len(paths) == 0 {
-		return nil, &msg.Refusal{Cause: "no copy is given", Expectation: "one or more saved copies of one page",
+		return nil, &msg.Refusal{ID: "pages.copies", Cause: "no copy is given", Expectation: "one or more saved copies of one page",
 			Remedy: "name the saved copies of the page"}
 	}
 
@@ -92,10 +92,10 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 				name = pg
 			}
 		case 0:
-			return nil, &msg.Refusal{Cause: "no copy names its page", Expectation: "a copy that SE made, or the page named",
+			return nil, &msg.Refusal{ID: "pages.copies", Cause: "no copy names its page", Expectation: "a copy that SE made, or the page named",
 				Remedy: "name the page of the copies"}
 		default:
-			return nil, &msg.Refusal{Cause: "the copies name more than one page", Expectation: "copies of one page",
+			return nil, &msg.Refusal{ID: "pages.copies", Cause: "the copies name more than one page", Expectation: "copies of one page",
 				Remedy: "name the page of the copies, or import the copies of each page apart"}
 		}
 	}
@@ -184,5 +184,5 @@ func refusalOf(text string, early []string) *msg.Refusal {
 	if remedy == "" {
 		remedy = "give the copies as the browser saved them"
 	}
-	return &msg.Refusal{Cause: cause, Expectation: exp, Remedy: remedy}
+	return &msg.Refusal{ID: "pages.copies", Cause: cause, Expectation: exp, Remedy: remedy}
 }

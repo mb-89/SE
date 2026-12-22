@@ -273,7 +273,7 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 		}
 		s, ok := v.(string)
 		if !ok {
-			return nil, refuse(QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
+			return nil, refuse("items.ask", QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
 				"give "+k+" as a text")
 		}
 		texts[i] = s
@@ -281,7 +281,7 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 	es, err := Query(s.x, texts[0], texts[1])
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		return nil, refuse("the filter "+quoted(texts[1])+" cannot be read: "+placeOf(fe)+fe.Cause,
+		return nil, refuse("items.filter", "the filter "+quoted(texts[1])+" cannot be read: "+placeOf(fe)+fe.Cause,
 			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
 	}
 	if err != nil {

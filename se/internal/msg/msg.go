@@ -157,7 +157,7 @@ func DecodeInto(data []byte, m Message) error {
 		return err
 	}
 	if name != want {
-		return &Refusal{
+		return &Refusal{ID: "msg.type",
 			Cause:       fmt.Sprintf("the message is a %s, not a %s", name, want),
 			Expectation: fmt.Sprintf("a %s message on this name", want),
 			Remedy:      "bind the port to a name of the right type in the wiring file, or fix the sender",
@@ -170,7 +170,7 @@ func DecodeInto(data []byte, m Message) error {
 func head(data []byte) (string, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return "", &Refusal{
+		return "", &Refusal{ID: "msg.contract.frame",
 			Cause:       "the message is not a JSON object: " + err.Error(),
 			Expectation: `a JSON object with "type" and "v"`,
 			Remedy:      "send a message that msg.Encode wrote",
@@ -178,7 +178,7 @@ func head(data []byte) (string, error) {
 	}
 	var name string
 	if t, ok := raw["type"]; !ok || json.Unmarshal(t, &name) != nil || newEmpty(name) == nil {
-		return "", &Refusal{
+		return "", &Refusal{ID: "msg.type",
 			Cause:       fmt.Sprintf("the message type %s is not a type of this se", string(raw["type"])),
 			Expectation: "type is one of " + strings.Join(Types(), ", "),
 			Remedy:      "send a known type; if a newer se sent it, update se on this machine",
@@ -189,7 +189,7 @@ func head(data []byte) (string, error) {
 	var v float64
 	rv, ok := raw["v"]
 	if !ok || json.Unmarshal(rv, &v) != nil || v != math.Trunc(v) {
-		return "", &Refusal{
+		return "", &Refusal{ID: "msg.contract.frame",
 			Cause:       fmt.Sprintf("the %s message has no whole version: v is %s", name, orNone(rv)),
 			Expectation: fmt.Sprintf("v is %d", want),
 			Remedy:      fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want),
@@ -198,14 +198,14 @@ func head(data []byte) (string, error) {
 	}
 	switch {
 	case int(v) > want:
-		return "", &Refusal{
+		return "", &Refusal{ID: "msg.version",
 			Cause:       fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
 			Expectation: fmt.Sprintf("%s with v %d", name, want),
 			Remedy:      "update se on this machine, so that every process on the hub reads the same versions",
 			Link:        Contracts,
 		}
 	case int(v) < want:
-		return "", &Refusal{
+		return "", &Refusal{ID: "msg.version",
 			Cause:       fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
 			Expectation: fmt.Sprintf("%s with v %d", name, want),
 			Remedy:      "update se for the sender, so that it stamps v " + fmt.Sprint(want),
@@ -231,7 +231,7 @@ func body(data []byte, name string, m Message) error {
 		if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 			cause = fmt.Sprintf("the %s message has the field %s, which %s v%d lacks", name, f, name, Version(name))
 		}
-		return &Refusal{
+		return &Refusal{ID: "msg.rule.field",
 			Cause:       cause,
 			Expectation: fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
 			Remedy: fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",

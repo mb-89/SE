@@ -77,7 +77,7 @@ type Recording struct {
 
 // refusal gives a Q5 refusal of a bad recording.
 func refusal(cause string) error {
-	return &msg.Refusal{Cause: cause,
+	return &msg.Refusal{ID: "benchmark.recording", Cause: cause,
 		Expectation: "a recording folder with " + EventsFile + " (one hook event per line) and <session>" + LogSuffix +
 			" (the session's log, se-log/1)",
 		Remedy: "record the session again, or copy its log from the state folder (se-log) into the folder"}
@@ -555,7 +555,7 @@ func Command(fsys fs.FS, o Options, stdout, stderr io.Writer) int {
 	}
 	var q *msg.Refusal
 	if !errors.As(err, &q) {
-		q = &msg.Refusal{Cause: err.Error(), Expectation: "the replay's bus and Log start in this process",
+		q = &msg.Refusal{ID: "benchmark.replay", Cause: err.Error(), Expectation: "the replay's bus and Log start in this process",
 			Remedy: "report the cause; the replay needs no network and no container"}
 	}
 	fmt.Fprintf(stderr, "cause: %s\nexpected: %s\nremedy: %s\n", q.Cause, q.Expectation, q.Remedy)

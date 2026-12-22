@@ -45,7 +45,7 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 		remedy := "make " + opLogPath + " a file SE can append to"
 		var nw api.Newer
 		if errors.As(err, &nw) {
-			_, remedy = nw.Refusal()
+			_, _, remedy = nw.Refusal()
 		}
 		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "warning",
 			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err

@@ -318,8 +318,8 @@ type notYAML struct {
 func (e notYAML) Error() string { return e.path + " is no settings YAML (" + e.cause + ")" }
 
 // Refusal is the refusal of a change of the layer (C43).
-func (e notYAML) Refusal() (cause, remedy string) {
-	return e.Error(), "fix " + e.path + ", or undo the change"
+func (e notYAML) Refusal() (id, cause, remedy string) {
+	return "settings.file.form", e.Error(), "fix " + e.path + ", or undo the change"
 }
 
 // settingKeys reads a settings file (DEC-U13: se.yaml, read by ST1.1's reader): each key, dotted with its maps, and

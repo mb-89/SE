@@ -185,7 +185,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		}
 		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
 			refused = true
-			lines = append(lines, cli.RefusedLine(&msg.Refusal{ID: v.Guard, Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}))
+			lines = append(lines, cli.RefusedLine(&msg.Refusal{ID: cli.GuardID(v), Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}))
 			continue
 		}
 		if txt := cli.Show(m); txt != "" {

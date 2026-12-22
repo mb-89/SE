@@ -80,7 +80,7 @@ func (l *List) Names() []string { return slices.Sorted(maps.Keys(l.pages)) }
 
 // unknown is the refusal of a page that is not in the list.
 func (l *List) unknown(name string) error {
-	return &msg.Refusal{Cause: "no page " + name, Expectation: "a page of SE's page list",
+	return &msg.Refusal{ID: "pages.unknown", Cause: "no page " + name, Expectation: "a page of SE's page list",
 		Remedy: "ask for one of: " + fmt.Sprint(l.Names())}
 }
 

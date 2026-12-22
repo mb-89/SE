@@ -276,7 +276,7 @@ func (st Status) ranges(ids []string) string {
 // as "op-log not written since <time>", C06 error 1) come as warnings.
 func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		return cli.Refuse("", "se state takes no arguments but --json", "se state")
+		return cli.Refuse("cli.usage", "se state takes no arguments but --json", "se state")
 	}
 	if len(args) == 0 && Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
 		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +

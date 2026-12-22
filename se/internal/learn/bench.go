@@ -42,17 +42,17 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 	case len(args) == 1 && args[0] == "--agent" && foreign == "":
 		line, err := benchAgent(x)
 		if err != nil {
-			return cli.Fail("", "the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
+			return cli.Fail("learn.bench.failed", "the reference task was not timed ("+err.Error()+")", "repair the harness, then se bench --agent")
 		}
 		return cli.Result(line)
 	case len(args) > 0 && args[0] != "--agent":
-		return cli.Refuse("", "unknown argument "+args[0], "se bench, or se bench --agent")
+		return cli.Refuse("cli.usage", "unknown argument "+args[0], "se bench, or se bench --agent")
 	case foreign != "":
-		return cli.Refuse("", "foreign project: SE keeps no bench here", foreign)
+		return cli.Refuse("state.foreign", "foreign project: SE keeps no bench here", foreign)
 	}
 	start := x.Clock.Now()
 	if err := x.Files.Write(BenchSample, []byte("# Sample\n\nThe bench checks this file as a changed file.\n"), owner); err != nil {
-		return cli.Fail("", "cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
+		return cli.Fail("state.write", "cannot write "+BenchSample+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	ref := x.Clock.Reference().Seconds()
 	scale := 1.0
@@ -105,7 +105,7 @@ func Bench(x sio.IO, args []string, foreign string, uses []Use) cli.Answer {
 		err = x.Files.Write(p, append(b, '\n'), owner)
 	}
 	if err != nil {
-		return cli.Fail("", "cannot keep the bench in "+p+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
+		return cli.Fail("state.write", "cannot keep the bench in "+p+" ("+err.Error()+")", "check "+benchDir+", then se bench again")
 	}
 	a.Result = "overhead per use (limit): " + strings.Join(parts, ", ") +
 		fmt.Sprintf("\nreference task %.2f s, scaled to %g s; kept in %s", ref, referenceTime, p)
