@@ -1,6 +1,7 @@
 package vcs
 
 import (
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 )
 
@@ -388,4 +390,55 @@ func TestWhatIsKnownStartsNoGit(t *testing.T) {
 	if err := r.FastForward("dev", apart); err == nil || !strings.Contains(err.Error(), "not a fast-forward") {
 		t.Errorf("a commit that does not go on from the branch: %v", err)
 	}
+}
+
+// What Files gave of a part of a tree starts no git again, also that it is not there, until the ref names another commit.
+// The list of the whole commit tells of a part, but not of a part with a path that it leaves out.
+func TestAPartOfATreeIsReadOnce(t *testing.T) {
+	r := keptRepo(t)
+	for _, p := range []string{"d/in/x", "d/y"} {
+		if err := os.MkdirAll(filepath.Join(r.Dir, filepath.Dir(p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(r.Dir, p), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(t, r.Dir, "add", "-A")
+	run(t, r.Dir, "commit", "-qm", "a folder")
+	same := func(q *Real, ref string, want ...string) {
+		t.Helper()
+		if ps, err := q.Files(ref); !slices.Equal(ps, want) || (err == nil) != (len(want) > 0) || err != nil && !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("%s: %q %v; want %q", ref, ps, err, want)
+		}
+	}
+	mem := files.NewMemory()
+	part := func(local ...string) *Real {
+		return real(t, &Real{Dir: r.Dir, Env: r.Env, Local: local, Memory: mem})
+	}
+	quiet := func(q *Real, ref string, want ...string) {
+		t.Helper()
+		if err := q.Close(); err != nil { // the next question to git starts one
+			t.Fatal(err)
+		}
+		same(q, ref, want...)
+		if q.keptPid() != 0 {
+			t.Errorf("%s started git", ref)
+		}
+	}
+	a := part()
+	for _, look := range []func(*Real, string, ...string){same, quiet} {
+		look(a, "HEAD:d", "d/in/x", "d/y")
+		look(a, "HEAD:none")
+	}
+	if _, err := part("d/in/").Files("HEAD"); err != nil {
+		t.Fatal(err)
+	}
+	same(a, "refs/heads/main:d", "d/in/x", "d/y") // the list of before leaves out d/in/
+	quiet(part(".se/results/"), "refs/heads/main:d", "d/in/x", "d/y") // what it leaves out is elsewhere
+	quiet(part(), "refs/heads/main:d/y", "d/y")
+	quiet(part(), "refs/heads/main:else")
+	run(t, r.Dir, "rm", "-q", "d/y")
+	run(t, r.Dir, "commit", "-qm", "less")
+	same(a, "HEAD:d", "d/in/x")
 }

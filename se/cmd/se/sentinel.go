@@ -41,7 +41,6 @@ func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.H
 	}
 	x := sio.IO{Files: disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
-	go func() { _, _, _ = g.DefaultBranch() }()        // the guard of a push needs it, and a tool call waits 1.8 s: git tells it before
 	x.VCS = g
 	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
 		y := x

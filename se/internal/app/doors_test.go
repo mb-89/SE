@@ -98,6 +98,9 @@ func newFlowProject(t *testing.T, flow bool) flowProject {
 
 // One line for each door. The remote's main stays where it is, whatever the answer is.
 func TestFlowDoors(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: set SE_REAL=1")
+	}
 	push := func(want int, says ...string) func(t *testing.T, p flowProject) {
 		return func(t *testing.T, p flowProject) {
 			t.Helper()
@@ -271,6 +274,9 @@ func TestFlowDoors(t *testing.T) {
 
 // Without the flow, se push stays the way into the default branch.
 func TestPushWithoutTheFlow(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real git: set SE_REAL=1")
+	}
 	p := newFlowProject(t, false)
 	if code, out, errs := run(p.x, "", "push"); code != 0 || !strings.Contains(out, "to main") || strings.Contains(out, "mcp__flow__push") {
 		t.Errorf("se push: %d %q %q", code, out, errs)
