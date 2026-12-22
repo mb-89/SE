@@ -163,7 +163,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "refused: the showcase needs an agent"
+    "refused: app.showcase.agent: the showcase needs an agent"
    ],
    "remedy": "install Claude Code or Copilot, then RUNME setup install",
    "unchanged": true

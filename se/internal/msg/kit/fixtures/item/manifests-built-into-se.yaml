@@ -334,7 +334,7 @@
         remedy: wait until it ends, then run the command again
       - description: An earlier se push or se release stopped half way. Your changes are safe.
         id: land.half-way
-        remedy: do what the line says; se push puts everything back
+        remedy: do what the line says; to put everything back, run se push
       - description: SE could not give you back the files as they were before the push. They are safe in Git.
         id: land.put-back
         remedy: follow the commands in the line one by one
@@ -565,7 +565,7 @@
         text: 'Another se push or se release works in this folder. Remedy: wait until it ends, then run the command again.'
         topic: land.busy
       - kind: error
-        text: 'An earlier se push or se release stopped half way. Your changes are safe. Remedy: do what the line says; se push puts everything back.'
+        text: 'An earlier se push or se release stopped half way. Your changes are safe. Remedy: do what the line says; to put everything back, run se push.'
         topic: land.half-way
       - kind: error
         text: 'SE could not give you back the files as they were before the push. They are safe in Git. Remedy: follow the commands in the line one by one.'
@@ -1111,7 +1111,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 2335f41e3d60
+  hash: 83bc9a3acbdf
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -2813,7 +2813,7 @@
     errors:
       - description: SE has no page of this name.
         id: pages.unknown
-        remedy: choose one of the pages that the line names; se cockpit opens the main one
+        remedy: choose one of the pages that the line names; for the main one run se cockpit
       - description: The page does not have the choice that you made.
         id: pages.choice
         remedy: write it as name=value, with a value that the line gives
@@ -2834,7 +2834,7 @@
         text: Gives the link of the cockpit, se-flow's page for the project's cards (https://mb-89.github.io/se-flow/dev/). It shows the queue, the plan and what waits for you.
         topic: cockpit
       - kind: error
-        text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; se cockpit opens the main one.'
+        text: 'SE has no page of this name. Remedy: choose one of the pages that the line names; for the main one run se cockpit.'
         topic: pages.unknown
       - kind: error
         text: 'The page does not have the choice that you made. Remedy: write it as name=value, with a value that the line gives.'
@@ -3005,7 +3005,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 640b8e5e8920
+  hash: 3b3620e13c4e
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -3042,9 +3042,9 @@
         request: project/new
     element: process
     errors:
-      - description: SE refused the call, and no guard gives a reason.
+      - description: SE does not let this through. The line says why.
         id: process.refused
-        remedy: do what the line says; if it says nothing, report it as a fault of SE
+        remedy: do what the line says, then try again
       - description: Only a person may do this, never an agent.
         id: process.person-only
         remedy: press the button on the page, or run the command yourself in a terminal
@@ -3125,7 +3125,7 @@
         text: The guard cannot see what the line runs.
         topic: guard.shell.unparsed
       - kind: error
-        text: 'SE refused the call, and no guard gives a reason. Remedy: do what the line says; if it says nothing, report it as a fault of SE.'
+        text: 'SE does not let this through. The line says why. Remedy: do what the line says, then try again.'
         topic: process.refused
       - kind: error
         text: 'Only a person may do this, never an agent. Remedy: press the button on the page, or run the command yourself in a terminal.'
@@ -3505,7 +3505,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 6ade2672b5aa
+  hash: 2ae21dae5f01
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

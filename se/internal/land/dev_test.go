@@ -373,7 +373,7 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	if code := a.Write("se push", &out, &out); code != 2 {
 		t.Errorf("exit %d", code)
 	}
-	want := []string{"se: refused: 3 errors stop the push; remedy: fix each one below, commit, then se push",
+	want := []string{"se: refused: land.push.blocked: 3 errors stop the push; remedy: fix each one below, commit, then se push",
 		"  1. the commit adds a handover (docs/handover.md)",
 		"  2. error trc-002 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
 		"  3. error des-004 in ch6/contracts.json:1: "}

@@ -300,7 +300,7 @@ errors:
     remedy: wait until it ends, then run the command again
   - id: land.half-way
     description: An earlier se push or se release stopped half way. Your changes are safe.
-    remedy: do what the line says; se push puts everything back
+    remedy: do what the line says; to put everything back, run se push
   - id: land.put-back
     description: SE could not give you back the files as they were before the push. They are safe in Git.
     remedy: follow the commands in the line one by one

@@ -152,7 +152,7 @@ func TestConflictFails(t *testing.T) {
 	commit(t, g, tree, "app.go", "package main\n")
 	err := Run(h.Port(), g)
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.Detail["id"] != "release.conflict" {
+	if !errors.As(err, &r) || r.ID != "release.conflict" {
 		t.Fatalf("Run: %v; want the refusal release.conflict", err)
 	}
 	v := status(t, h)

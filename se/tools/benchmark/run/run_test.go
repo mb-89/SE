@@ -135,7 +135,7 @@ func TestTheTasksAreUnchanged(t *testing.T) {
 	o.change = func() { fsys["t2-add-a-flag.md"] = &fstest.MapFile{Data: []byte("Add the flag --wet.")} }
 	_, err = b.Run(request(RunName, map[string]any{"no_ask": true}))
 	var r *msg.Refusal
-	if !errors.As(err, &r) || r.Detail["id"] != "benchmark.task-changed" || !strings.Contains(r.Cause, "t2-add-a-flag") {
+	if !errors.As(err, &r) || r.ID != "benchmark.task-changed" || !strings.Contains(r.Cause, "t2-add-a-flag") {
 		t.Errorf("the run with a changed task: %v; want the refusal benchmark.task-changed naming t2-add-a-flag", err)
 	}
 	if len(p.asks("items/put")) != 0 {
@@ -144,7 +144,7 @@ func TestTheTasksAreUnchanged(t *testing.T) {
 
 	_, err = New(newPort(), Options{Suite: fstest.MapFS{}, Version: "0.4.0", Model: "opus-4"}).
 		Run(request(RunName, map[string]any{"no_ask": true}))
-	if !errors.As(err, &r) || r.Detail["id"] != "benchmark.empty-suite" {
+	if !errors.As(err, &r) || r.ID != "benchmark.empty-suite" {
 		t.Errorf("a run with no tasks: %v; want the refusal benchmark.empty-suite", err)
 	}
 }

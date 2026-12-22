@@ -149,7 +149,7 @@ func TestWriteRefusesTheRemoteMoved(t *testing.T) {
 	if r == nil {
 		return
 	}
-	want := msg.Refusal{Cause: "the remote moved", Expectation: "main is at " + expect + " on origin", Remedy: "fetch, merge, retest",
+	want := msg.Refusal{ID: "vc.moved", Cause: "the remote moved", Expectation: "main is at " + expect + " on origin", Remedy: "fetch, merge, retest",
 		Detail: map[string]any{"remote": "origin", "branch": "main", "now": now}}
 	gb, _ := json.Marshal(r)
 	wb, _ := json.Marshal(want)

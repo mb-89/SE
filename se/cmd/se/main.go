@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"se/internal/app"
+	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -262,7 +263,7 @@ func serveHub(env map[string]string) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "se hub:", err)
+		fmt.Fprintln(os.Stderr, cli.RefusedLine(err))
 		if hub.HubRuns(err) {
 			return hub.ExitHubRuns
 		}

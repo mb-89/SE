@@ -226,8 +226,8 @@ help:
 # The errors of the module (ER1.0): each ID starts with a word of the module.
 errors:
   - id: process.refused
-    description: SE refused the call, and no guard gives a reason.
-    remedy: do what the line says; if it says nothing, report it as a fault of SE
+    description: SE does not let this through. The line says why.
+    remedy: do what the line says, then try again
   - id: process.person-only
     description: Only a person may do this, never an agent.
     remedy: press the button on the page, or run the command yourself in a terminal
