@@ -449,11 +449,3 @@ func list(v any) []any {
 	l, _ := v.([]any)
 	return l
 }
-
-func texts(v any) []string {
-	var out []string
-	for _, x := range list(v) {
-		out = append(out, text(x))
-	}
-	return out
-}
