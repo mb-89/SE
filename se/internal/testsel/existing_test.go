@@ -61,7 +61,7 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 		if n := o.Notes[0]; !strings.HasPrefix(n.Cause, "javascript tests not run: jest ") || !strings.Contains(n.Remedy, command) {
 			t.Errorf("%+v; want a warning that names jest, with the test command as its remedy", n)
 		}
-		if why := o.Unproven([]string{"web/a.test.js"}); !strings.Contains(why, "jest ") {
+		if why := o.Unproven([]string{"web/a.test.js"}); !strings.HasPrefix(why, "the tests did not run: jest does not start: ") && !strings.HasPrefix(why, "the tests did not run: jest is the batch file ") {
 			t.Errorf("a push says %q; want the name of the tool", why)
 		}
 	})
@@ -93,5 +93,22 @@ func TestRemedyOfATestThatWaits(t *testing.T) {
 	fs = slices.DeleteFunc(fs, func(f api.Finding) bool { return f.Severity == "" })
 	if len(fs) != 2 || fs[0].Remedy != "se test" || fs[1].Remedy != "fix it, then se test" {
 		t.Errorf("%+v", fs)
+	}
+}
+
+// What a push says of its tests: a run of none does not read like one that passed.
+func TestWhatAPushSaysOfItsTests(t *testing.T) {
+	for _, c := range []struct {
+		o    Outcome
+		want string
+	}{
+		{Outcome{Results: Results{Selected: 3, Passed: 2}}, "2 of 3 selected tests pass"},
+		{Outcome{}, "no test ran"},
+		{Outcome{Left: map[string]string{"a": ReasonPassed}}, "no test ran: each passed before on the same inputs"},
+		{Outcome{Results: Results{Selected: 1, Passed: 1}, SuiteOnly: []string{"b"}}, "1 of 1 selected tests pass, 1 suite-only test left for the release suite"},
+	} {
+		if got := c.o.Said(); got != c.want {
+			t.Errorf("%q; want %q", got, c.want)
+		}
 	}
 }

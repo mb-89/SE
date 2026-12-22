@@ -123,7 +123,7 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.Programs.(*programs.Fake).Missing("pytest") // a machine without the tool pushes, and says it
-	if a := Push(x, schema()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "python tests not run") {
+	if a := Push(x, schema()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the tests did not run: pytest is not installed") {
 		t.Errorf("with no pytest: %+v", a)
 	}
 }
@@ -357,16 +357,17 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() {}\n", "modules.yaml": "format: modules/1\nmodule:\n  - {name: app, folder: app}\n"})
 	a := Push(x, schema())
-	if n := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "declares no test command") }); a.Kind != cli.Done || n < 0 ||
-		a.Warnings[n].Remedy != testsel.SetCommand || runs != 0 {
+	const why = "the tests did not run: SE has no test runner for rust" // in each push: else it looks as if they passed
+	if n := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return n.Cause == why }); a.Kind != cli.Done || n < 0 ||
+		a.Warnings[n].Remedy != testsel.SetCommand || runs != 0 || !strings.Contains(a.Result, ", no test ran, ") {
 		t.Fatalf("no command: %+v, %d runs", a, runs)
 	}
 	if err := g.CheckoutNew("work2"); err != nil {
 		t.Fatal(err)
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { c() }\n"})
-	if a = Push(x, schema()); a.Kind != cli.Done || slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "test command") }) {
-		t.Errorf("SE says it once: %+v", a)
+	if a = Push(x, schema()); a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Cause == why }) {
+		t.Errorf("the next push does not say it: %+v", a)
 	}
 	if err := g.CheckoutNew("work3"); err != nil {
 		t.Fatal(err)

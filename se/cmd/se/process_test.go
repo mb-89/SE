@@ -22,7 +22,7 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	}
 	seed(sampleModel("a"))
 	h := fakehub.New(t, process.ModuleName)
-	stop := startSteps(tree, h.Hub())
+	stop := startSteps(tree, nil, h.Hub())
 	defer stop()
 	ids := func() []string {
 		var out []string
@@ -56,7 +56,7 @@ func TestABrokenModelHasNoSteps(t *testing.T) {
 		if err := tree.Seed("process/model.cue", []byte(c.src)); err != nil {
 			t.Fatal(err)
 		}
-		startSteps(tree, h.Hub())()
+		startSteps(tree, nil, h.Hub())()
 		steps, faults := h.Read("steps/resolved"), h.Read("findings/process")
 		if len(steps.Messages) != c.steps || len(faults.Messages) != c.faults {
 			t.Errorf("%.8q: %d steps, %d findings; want %d, %d", c.src, len(steps.Messages), len(faults.Messages), c.steps, c.faults)
