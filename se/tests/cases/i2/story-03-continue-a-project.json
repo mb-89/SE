@@ -235,21 +235,24 @@
    "S3.r4"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u4.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "5",
+   "look": [
+    {
+     "cmd": "se state"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "the work is done"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "A yes goes on from the shape, step after step, until the person has a real choice: nothing here is one, so every step is done. Work that is long enough for an agent of its own is not in this story."
  },
  {
   "id": "S3.u4.e2",

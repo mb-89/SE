@@ -77,7 +77,66 @@
     }
    },
    {
-    "says": "The shape is written and committed; the tests come next. Nothing is needed from you."
+    "tool": "Write",
+    "input": {
+     "file_path": "tests/rig_test.go",
+     "content": "package tests\n\nimport (\n\t\"os/exec\"\n\t\"strings\"\n\t\"testing\"\n)\n\n// serves: R1\nfunc TestR1Force(t *testing.T) {\n\tc := exec.Command(\"go\", \"run\", \"./src\", \"200\", \"32\")\n\tc.Dir = \"..\"\n\tif out, _ := c.CombinedOutput(); !strings.Contains(string(out), \"force 16085 N\") {\n\t\tt.Errorf(\"got %q\", out)\n\t}\n}\n"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "se red"
+    }
+   },
+   {
+    "tool": "Write",
+    "input": {
+     "file_path": "go.mod",
+     "content": "module rig\n\ngo 1.21\n"
+    }
+   },
+   {
+    "tool": "Write",
+    "input": {
+     "file_path": "README.md",
+     "content": "# Brake test rig\n\n`go run ./src <bar> <mm>` gives the clamp force of a piston in newton.\n\nThe documents: [docs/manifest.md](docs/manifest.md)\n"
+    }
+   },
+   {
+    "tool": "Write",
+    "input": {
+     "file_path": "src/main.go",
+     "content": "// Command rig gives the clamp force of the test rig.\npackage main\n\nimport (\n\t\"fmt\"\n\t\"math\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc main() {\n\tif len(os.Args) != 3 {\n\t\tfail(\"usage: rig <bar> <piston diameter in mm>\")\n\t}\n\tbar, err1 := strconv.ParseFloat(os.Args[1], 64)\n\tmm, err2 := strconv.ParseFloat(os.Args[2], 64)\n\tif err1 != nil || err2 != nil || bar < 0 || mm <= 0 {\n\t\tfail(\"the pressure and the diameter are numbers above zero\")\n\t}\n\tfmt.Printf(\"force %.0f N\\n\", bar*0.1*math.Pi*mm*mm/4) // 1 bar is 0.1 N/mm2\n}\n\nfunc fail(why string) {\n\tfmt.Fprintln(os.Stderr, why)\n\tos.Exit(1)\n}\n"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "se build"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "go run ./src 200 32"
+    }
+   },
+   {
+    "tool": "Write",
+    "input": {
+     "file_path": "docs/acceptance.md",
+     "content": "# Acceptance\n\n- R1: The clamp force. Result: pass. Seen: `go run ./src 200 32` printed `force 16085 N`.\n"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "se acceptance"
+    }
+   },
+   {
+    "says": "The tool works: `go run ./src 200 32` prints `force 16085 N`. Every step is done and committed on this machine. Nothing is needed from you."
    }
   ]
  },

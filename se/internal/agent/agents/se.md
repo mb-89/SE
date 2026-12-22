@@ -36,6 +36,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.
+- "Yes" to a step that you proposed means: do it, and go on step after step until the person has a real choice. The two
+  exceptions above are such a choice. That the next step begins is none: do not ask for it.
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
