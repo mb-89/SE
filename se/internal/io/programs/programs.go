@@ -67,10 +67,11 @@ func isPath(kv string) bool {
 	return strings.EqualFold(k, "PATH")
 }
 
-// look finds the program name on the PATH of Env, else on that of this process. It takes no relative folder.
+// look finds the program name on the PATH of Env, else on that of this process; a name with a folder is its path. It takes
+// no relative folder of the PATH.
 func (r Real) look(name string) (string, error) {
 	i := slices.IndexFunc(r.Env, isPath)
-	if i < 0 {
+	if i < 0 || filepath.Base(name) != name {
 		return exec.LookPath(name)
 	}
 	_, path, _ := strings.Cut(r.Env[i], "=")
