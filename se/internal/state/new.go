@@ -88,8 +88,12 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if !here {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
-	return cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
+	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		next + "\n" + Choice(fs) + "\nThe work stays on this machine; " + RemoteOffer)
+	if !here && InRepo(x.VCS) {
+		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
+	}
+	return a
 }
 
 // empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own

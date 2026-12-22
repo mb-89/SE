@@ -73,7 +73,7 @@ type Fake struct {
 	Made      map[string]string
 	identity  *[2]string
 	graph     *graph
-	shallow   bool // SetShallow
+	cut       string // SetCut
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -355,10 +355,13 @@ func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 	for _, a := range ids {
 		c := f.graph.commits[a].out()
 		if c.Trailers.Get(key) != "" {
-			cs = append(cs, sio.Commit{ID: c.ID, Trailers: c.Trailers})
+			cs = append(cs, sio.Commit{ID: c.ID, Date: c.Date, Trailers: c.Trailers})
 		}
-		for _, p := range f.graph.commits[a].parents {
+		for _, p := range f.parents(a) {
 			edges[p] = edges[p] || out[p]
+		}
+		if len(f.parents(a)) == 0 { // a history begins in the range
+			edges[a] = true
 		}
 	}
 	slices.Reverse(cs)
@@ -390,7 +393,7 @@ func (f *Fake) ancestors(id string) map[string]bool {
 		todo = todo[:len(todo)-1]
 		if c != "" && !seen[c] {
 			seen[c] = true
-			todo = append(todo, f.graph.commits[c].parents...)
+			todo = append(todo, f.parents(c)...)
 		}
 	}
 	return seen
@@ -438,6 +441,8 @@ func (f *Fake) Show(ref, p string) ([]byte, error) {
 
 func (f *Fake) Files(ref string) ([]string, error) {
 	at, below, part := strings.Cut(ref, ":")
+	below = path.Clean(below)
+	part = part && below != "."
 	id, err := f.resolve(at)
 	if err != nil {
 		return nil, err
@@ -629,14 +634,35 @@ func (f *Fake) CheckoutNew(branch string) error {
 
 // Shallow: see sio.VersionControl. SetShallow sets it.
 func (f *Fake) Shallow() (bool, error) {
-	if !f.repo {
-		return false, ErrNoRepo
-	}
-	return f.shallow, nil
+	cut, err := f.Cut()
+	return cut != "", err
 }
 
-// SetShallow makes the repository a shallow clone, or no more one.
-func (f *Fake) SetShallow(on bool) { f.shallow = on }
+// SetShallow makes the repository a shallow clone, or no more one. The fake then still tells its whole history.
+func (f *Fake) SetShallow(on bool) {
+	if f.cut = ""; on {
+		f.cut = "shallow"
+	}
+}
+
+// Cut: see sio.VersionControl. SetCut sets it.
+func (f *Fake) Cut() (string, error) {
+	if !f.repo {
+		return "", ErrNoRepo
+	}
+	return f.cut, nil
+}
+
+// SetCut makes the repository a shallow clone whose history begins at the commit id, or a whole one with "".
+func (f *Fake) SetCut(id string) { f.cut = id }
+
+// parents gives the parents of the commit id that the repository holds.
+func (f *Fake) parents(id string) []string {
+	if id == f.cut {
+		return nil
+	}
+	return f.graph.commits[id].parents
+}
 
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
@@ -683,9 +709,14 @@ func (f *Fake) Stash() (bool, error) {
 // Unstash: see sio.VersionControl.
 func (f *Fake) Unstash() error {
 	if len(f.stashes) == 0 {
-		return errors.New("No stash entries found.")
+		return fmt.Errorf("no stash entry: %w", sio.ErrNotFound)
 	}
-	aside := f.stashes[len(f.stashes)-1]
+	aside, head, now := f.stashes[len(f.stashes)-1], f.treeOf(f.tip()), f.Tree.Snapshot()
+	for p := range aside {
+		if !bytes.Equal(now[p], head[p]) {
+			return fmt.Errorf("error: your local changes to %s would be overwritten by merge", p)
+		}
+	}
 	f.stashes = f.stashes[:len(f.stashes)-1]
 	f.put(aside, slices.Collect(maps.Keys(aside)))
 	return nil
@@ -708,9 +739,13 @@ func (f *Fake) far(remote string) (*Bare, string, error) {
 }
 
 func (f *Fake) Push(remote, ref string) error {
-	id, err := f.resolve(ref)
+	src, to, named := strings.Cut(ref, ":") // git's <source>:<full name on the remote's side>
+	id, err := f.resolve(src)
 	if err != nil {
 		return err
+	}
+	if named {
+		ref = strings.TrimPrefix(to, "refs/heads/")
 	}
 	b, url, err := f.far(remote)
 	if err != nil {

@@ -314,8 +314,8 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
 	m.ph.up()
-	for id, want := range map[string]string{"hub.module.down@modules": "warning", "hub.part.stuck@doc/get": "warning",
-		"hub.part.stuck@guard/check": "critical"} {
+	for id, want := range map[string]string{"hub.module.down@modules": "warning", "hub.part.stuck@doc/get@a": "warning",
+		"hub.part.stuck@guard/check@a": "critical"} {
 		if got := m.ph.machine.list[id].Severity; got != want {
 			t.Errorf("%s is %q after the module host came back; want %s", id, got, want)
 		}

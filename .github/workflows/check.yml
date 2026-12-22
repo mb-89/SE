@@ -105,7 +105,7 @@ jobs:
       - name: No new findings
         if: ${{ runner.os == 'Linux' }}
         env:
-          MAX: "3380"
+          MAX: "6"
         run: |
           go build -o "$RUNNER_TEMP/se" ./cmd/se
           (cd .. && "$RUNNER_TEMP/se" check --all) > "$RUNNER_TEMP/findings.txt" 2>&1 || { cat "$RUNNER_TEMP/findings.txt"; exit 1; }

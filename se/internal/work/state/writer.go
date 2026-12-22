@@ -93,6 +93,27 @@ func Counts(v sio.Value) (map[string]any, error) {
 	return out, nil
 }
 
+// Critical puts the count of the open critical findings into s as it is now. Each reader of work/state calls it: such a
+// finding can say that the writer of work/state is down, and then nobody has counted it.
+func Critical(p sio.HubPort, s *msg.State) error {
+	v, err := p.Count(Findings)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", Findings, err)
+	}
+	now, err := Counts(v)
+	if err != nil || now["C"] == "?" {
+		return err
+	}
+	vs := map[string]any{"C": now["C"]}
+	for k, x := range s.Values {
+		if k != "C" {
+			vs[k] = x
+		}
+	}
+	s.Values = vs
+	return nil
+}
+
 // ReadCounts gives the counts of every value of Counted on the port.
 func ReadCounts(p sio.HubPort) (map[string]any, error) {
 	out := map[string]any{}

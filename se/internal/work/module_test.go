@@ -31,6 +31,7 @@ type bus struct {
 	vcOps   []string // the op of each vc/read ask (VC1.5)
 	vcRefs  []string // its ref
 	fails   string   // the op of vc/read that fails
+	commits bool     // the next comparison of the tree makes a checkpoint of 3.1 first
 	n       int      // the writes of changed and minute: the hub tells no value that is as before
 }
 
@@ -54,6 +55,11 @@ func newBus(t *testing.T, r *rig) *bus {
 			op, _ := r.Args["op"].(string)
 			ref, _ := r.Args["ref"].(string)
 			x.vcOps, x.vcRefs = append(x.vcOps, op), append(x.vcRefs, ref)
+			if op == "changed" && x.commits {
+				x.commits = false
+				r := x.rig
+				r.checkpoint("3.1", "# 3.1 again\n")
+			}
 			if op == x.fails {
 				return nil, errors.New("exit status 128")
 			}
@@ -330,6 +336,7 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 	start := x.head()
 	branch, err := r.g.Branch()
 	must(err)
+	middle := ""
 	for _, c := range []struct {
 		name string
 		do   func()
@@ -347,10 +354,24 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 			must(err)
 		}},
 		{"back", func() { must(r.g.Checkout(branch)) }},
-		{"a commit beside it", func() { r.checkpoint("3.2", "# beside\n") }},
+		{"a commit beside it", func() { r.checkpoint("3.2", "# beside\n"); middle = x.head() }},
 		{"a merge of an older checkpoint", func() { _, _, err := r.g.Merge("side", "merge", nil); must(err) }},
 		{"the first commit", func() { must(r.g.Checkout(start)) }},
 		{"and the branch again", func() { must(r.g.Checkout(branch)) }},
+		{"another history with an older checkpoint", func() {
+			r.g.Init("old")
+			_, err := r.g.CommitEmpty("step 3.2", sio.Trailers{{Key: "SE-Step", Value: "3.2"}, {Key: "SE-Inputs", Value: "old"}})
+			must(err)
+			must(r.g.Checkout(branch))
+			r.checkpoint("3.2", "# newer\n")
+			x.minute()
+			_, _, err = r.g.Merge("old", "merge", nil)
+			must(err)
+		}},
+		{"a clone with the newest commit only", func() { r.g.SetCut(x.head()) }},
+		{"a commit there", func() { commit("README.md", "# short\n") }},
+		{"a fetch of some older commits", func() { r.g.SetCut(middle) }},
+		{"a fetch of all", func() { r.g.SetCut("") }},
 	} {
 		c.do()
 		x.minute()
@@ -363,6 +384,74 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 		if got == nil || !reflect.DeepEqual(*got, want) {
 			t.Errorf("%s: %+v; want %+v", c.name, got, want)
 		}
+	}
+}
+
+// The minute alone sees that a fetch brought the older commits of a shallow clone, with a new commit and without one.
+func TestAMinuteSeesAFetchOfOlderCommits(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	green := func(when string, want bool) {
+		t.Helper()
+		x.minute()
+		if got := x.status()["3.1"] == "green"; got != want {
+			t.Errorf("%s: %v; want 3.1 green: %v", when, x.status(), want)
+		}
+	}
+	commit := func() {
+		t.Helper()
+		if _, err := r.g.CommitEmpty("no step", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, more := range []func(){func() {}, commit} {
+		commit()
+		r.g.SetCut(x.head())
+		green("the newest commit only", false)
+		r.g.SetCut("")
+		more()
+		green("all commits", true)
+	}
+}
+
+// With no checkpoint, the steps are compared with the first commit: a merge can bring one that is older.
+func TestAMergeBringsAnOlderBeginning(t *testing.T) {
+	r := newRig(t) // main, with no file of a step
+	r.g.Init("late")
+	_ = r.tree.Seed("3.1.md", []byte("# 3.1\n"))
+	if _, err := r.g.CommitAll("late", false); err != nil {
+		t.Fatal(err)
+	}
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	if _, _, err := r.g.Merge("main", "merge", nil); err != nil {
+		t.Fatal(err)
+	}
+	x.minute()
+	want, err := state.Read(r.steps, r.g, r.tree)
+	if err != nil || len(want.Changed["3.1"]) == 0 || !reflect.DeepEqual(*x.m.last, want) {
+		t.Errorf("%+v; want %+v with a change of 3.1, %v", *x.m.last, want, err)
+	}
+}
+
+// What next/get reads of the history does not hide a commit that came while the states were derived.
+func TestACommitDuringTheDerivation(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	_ = r.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\nhead: "+x.head()+"\n---\n"))
+	x.resolved()
+	x.start()
+	x.commits = true // a checkpoint of 3.1, after the module read the head
+	x.changed("3.1.md")
+	x.ask()
+	x.minute()
+	if want := (map[string]any{"3.1": "green", "3.2": "out of date", "3.3": "unknown"}); !reflect.DeepEqual(x.status(), want) {
+		t.Errorf("work/state %v; want %v", x.status(), want)
 	}
 }
 

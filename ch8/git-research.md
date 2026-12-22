@@ -117,7 +117,7 @@ The idea: the remote may be a piece of code that only talks like a remote, with 
   - `list` names the refs, which the helper may compute.
   - A push is answered per ref with `ok` or `error <ref> <cause>`. Git shows the cause as "remote rejected (cause)".
 
-I built two such remotes in Go ([spikes/git-remote/](spikes/git-remote/README.md)). Each is one binary: a hub process that holds the state, and the helper, which is the same binary under the name `git-remote-...`. They talk over a Unix socket. On disk there is only the socket; when the hub stops, the remote is gone.
+I built two such remotes in Go ([spikes/git-remote/](https://github.com/mb-89/SE/blob/543b5fc2/ch8/spikes/git-remote/README.md)). Each is one binary: a hub process that holds the state, and the helper, which is the same binary under the name `git-remote-...`. They talk over a Unix socket. On disk there is only the socket; when the hub stops, the remote is gone.
 
 | | Snapshot remote | Faithful remote |
 |---|---|---|

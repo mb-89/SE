@@ -29,8 +29,15 @@ func (p Process) Installed() (string, error) {
 
 func (Process) Pid() int { return os.Getpid() }
 
-// Stamp gives the stamp of this program's file (StampOf).
+// runningFile is the file that this program runs from, also when another build has taken its name since (Linux).
+const runningFile = "/proc/self/exe"
+
+// Stamp gives the stamp of the build that this program runs (StampOf). Where the system does not say which file runs, it
+// is the stamp of the file with the program's name: a program takes it as its first act.
 func (p Process) Stamp() string {
+	if s := StampOf(runningFile); s != "" {
+		return s
+	}
 	exe, err := p.Exe()
 	if err != nil {
 		return ""

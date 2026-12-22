@@ -293,6 +293,14 @@ func TestSkipLineGroupsReasons(t *testing.T) {
 	}
 }
 
+// Only a Go test has cases: a slash in the name of any other test is part of its name.
+func TestSkipLineCountsATestWithASlash(t *testing.T) {
+	got := skipLine(map[string]string{"src/a.test.js::GET /users/1 gives one": "todo in its file", "a_test.go::TestA/case": "real git: set SE_REAL=1"})
+	if got != "1 test not run, 1 case of other tests not run: real git: set SE_REAL=1 (1), todo in its file (1)" {
+		t.Error(got)
+	}
+}
+
 // A test that started when its package stopped shows what it printed; the TestMain of a package is no test.
 func TestStoppedTestShowsItsOutput(t *testing.T) {
 	x, tree, p, _ := goWorld(t)

@@ -2,6 +2,7 @@ package casegen
 
 import (
 	"errors"
+	"path"
 	"slices"
 	"strings"
 
@@ -12,6 +13,8 @@ import (
 const (
 	Plan       = "ch6/i2/plan.md"
 	RecordsDir = "ch7/i2/packages" // one design record per package; it reaches the default branch with the package
+	// Archived names the packages, one per line, whose record is out of the working tree: Git keeps it.
+	Archived = RecordsDir + "/archived.txt"
 )
 
 // Open gives, per story ("story-02-start-a-project") and integration test ("IT1"), the packages it needs that are not
@@ -29,6 +32,15 @@ func Open(r Reader) (map[string][]string, error) {
 	records, err := r.List(RecordsDir)
 	if err != nil {
 		return nil, err
+	}
+	if slices.Contains(records, path.Base(Archived)) {
+		b, err := r.Read(Archived)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range strings.Fields(string(b)) {
+			records = append(records, id+".md")
+		}
 	}
 	needs := map[string][]string{}
 	for _, l := range strings.Split(string(plan), "\n") {

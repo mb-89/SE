@@ -66,7 +66,7 @@
   "Key": "finding.prose.sentence",
   "Value": "error",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  },
  {
@@ -164,7 +164,7 @@
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": "the old requirements have no examples yet"
  },
  {
@@ -255,14 +255,14 @@
   "Key": "plan.deadline",
   "Value": "2027-01-31",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  },
  {
   "Key": "private.list",
   "Value": "~/.se/other.local",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  },
  {
@@ -276,7 +276,7 @@
   "Key": "project.name",
   "Value": "Sample",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  },
  {
@@ -290,14 +290,14 @@
   "Key": "tests.background",
   "Value": "on",
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  },
  {
   "Key": "tests.quiet",
   "Value": 7,
   "Source": "project",
-  "By": "person",
+  "By": "project",
   "Why": ""
  }
 ]

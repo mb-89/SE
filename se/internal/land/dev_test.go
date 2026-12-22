@@ -249,34 +249,75 @@ func TestPushDevBehind(t *testing.T) {
 	}
 }
 
-// C18 error 3 (C43): the remote refuses the push: the answer is a refusal that says that the merge stands and is not
-// pushed. The next se push has nothing to merge and pushes what the remote lacks: the way on is no push by hand.
+// The remote refuses the push for what is in it: the dev branch and the work are as before, and the answer names the
+// remote's reason. Work that the person takes out of the branch then never gets out.
 func TestPushDevRemoteRefuses(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	b.Refuse("denied by policy")
+	for range 2 {
+		refusedDev(t, x, "not pushed, main is as before: remote: denied by policy", "git reset --soft ")
+	}
+	start, _ := g.Head("main")
+	_ = g.Checkout(start.ID)
+	if err := g.CheckoutNew("again"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("b.md", []byte("b2\n"))
+	if _, err := g.Commit("work without the note", nil, []string{"b.md"}); err != nil {
+		t.Fatal(err)
+	}
+	b.Accept()
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+		t.Fatalf("once the remote takes it: %+v", a)
+	}
+	if _, err := g.Show(b.Refs["main"], "notes/a.md"); err == nil {
+		t.Error("the remote has what the person took out")
+	}
+	refusedDev(t, x, "nothing to push", "commit the work on again")
+}
+
+// A project got its remote after its first pushes: the next se push sends the merges that stand in the dev branch, also
+// with no new work.
+func TestPushDevToANewRemote(t *testing.T) {
 	x, _, g := world(t)
-	far := g.InitBare("/far")
-	far.Refuse("denied by policy")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
+		t.Fatalf("%+v", a)
+	}
+	b := g.InitBare("/far")
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema())
-	head, _ := g.Log("main")
-	id := head[0].ID[:6]
-	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "merged "+id+" into main; not pushed: ") ||
-		!strings.Contains(a.Note.Cause, "denied by policy") || !strings.HasSuffix(a.Note.Remedy, "then se push") {
-		t.Fatalf("got %+v", a)
+	b.Refuse("denied by policy")
+	refusedDev(t, x, "not pushed, main is as before: remote: denied by policy", "fix what the remote names")
+	b.Accept()
+	main, _ := g.Head("main")
+	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+main.ID[:6]+" to main") || b.Refs["main"] != main.ID {
+		t.Errorf("%+v", a)
 	}
-	if !strings.Contains(head[0].Message, "push work to dev") {
-		t.Fatalf("the merge does not stand: %+v", head[0])
+}
+
+// The remote refuses commits that stand in the dev branch from before: only a person may move that branch back, for the
+// guard refuses it to an agent. With no new work the answer names no commit of the work branch.
+func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	_ = g.Checkout("main")
+	_ = tree.Seed("d.md", []byte("d\n"))
+	if _, err := g.Commit("d", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{"d.md"}); err != nil {
+		t.Fatal(err)
 	}
-	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "denied by policy") {
-		t.Errorf("again, still refused: %+v", a)
+	_ = g.Checkout("work")
+	b.Refuse("denied by policy")
+	const back = "goes when a person runs git branch -f main origin/main"
+	refusedDev(t, x, "not pushed, main is as before", back)
+	_ = g.Checkout("main")
+	if err := g.CheckoutNew("none"); err != nil {
+		t.Fatal(err)
 	}
-	far.Accept()
-	if a = Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+id+" to main") {
-		t.Errorf("once the remote takes it: %+v", a)
-	}
-	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "nothing to push") {
-		t.Errorf("and then nothing is left: %+v", a)
+	refusedDev(t, x, "not pushed, main is as before", back)
+	if a := Push(x, schema()); strings.Contains(a.Note.Remedy, "git reset --soft") {
+		t.Errorf("no new work: %+v", a)
 	}
 }
 
@@ -300,23 +341,14 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
-// A push to dev with a hub that knows no findings is refused, and the dev branch stays: "no error finding" is not
-// known. After a check of the whole tree the same push goes through.
-func TestPushRefusesWhenNothingIsKnown(t *testing.T) {
-	x, _, g := world(t)
+// A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
+func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
+	x, _, _ := world(t)
 	x.Hub = fakeHub(t) // the hub started again: it lost the findings
-	before, _ := g.Log("main")
-	a := Push(x, schema())
-	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: a check of the whole tree is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
-		t.Fatalf("%+v; want a refusal that says what is not known", a)
-	}
-	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
-		t.Error("the refused push moved main")
-	}
-	if a := checks.Check(x, []string{"--all"}); a.Kind != cli.Done {
-		t.Fatalf("se check --all: %+v", a)
-	}
 	if a := Push(x, schema()); a.Kind != cli.Done {
-		t.Errorf("after se check --all: %+v; want the push", a)
+		t.Errorf("%+v; want the push", a)
+	}
+	if o, err := checks.Open(x); err != nil || !o.Known {
+		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
 	}
 }

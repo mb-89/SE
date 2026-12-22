@@ -340,7 +340,7 @@
   "want": {
    "stdout_contains": [
     "open findings: warnings",
-    "no-example@docs/need.md"
+    "no-example  docs/need.md"
    ]
   },
   "status": "ready",

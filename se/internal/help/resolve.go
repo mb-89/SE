@@ -113,8 +113,11 @@ func names(ss []*msg.Settings, ts *templates.Set) ([]string, map[string]bool) {
 	return keys, firsts
 }
 
-// closest answers an unknown key or field, what, with the closest names.
+// closest answers an unknown key or field, what, with the closest names, if any is close.
 func closest(what string, near []string) *msg.Answer {
+	if len(near) == 0 {
+		return &msg.Answer{Text: "no " + what + ", and no name is close to it"}
+	}
 	return &msg.Answer{Lines: near,
 		Text: "no " + what + "; the closest follow (se help <name> resolves one)"}
 }

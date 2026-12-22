@@ -70,6 +70,18 @@ func TestFeedFromExample(t *testing.T) {
 	}
 }
 
+// A critical finding counts when the writer of work/state has not counted it: the finding can be about that writer.
+func TestACriticalFindingCountsAtOnce(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.Given("work/state", "state/se-status.yaml") // C 0
+	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.module.down@modules", Rule: "hub.module.down", Severity: "critical",
+		Cause: "the parts of modules do not answer now", Expectation: "each part of SE serves", Remedy: "wait a minute",
+		Link: "se help hub.module.down"})
+	if f, err := feed(t, h); err != nil || f.Counts["C"] != 1 || f.Counts["I"] != 1 {
+		t.Errorf("the counts are %v, %v; want C 1, and the others of work/state", f.Counts, err)
+	}
+}
+
 // T2 (contract work/state, "Reads the default"): no writer answers; every count is not known, so none is in the
 // feed (the band shows ??), and nothing fails.
 func TestDefaultNotProvided(t *testing.T) {

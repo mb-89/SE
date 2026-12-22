@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -113,7 +114,7 @@ func ReadLock(f sio.Files) (Lock, error) {
 	}
 	if err == nil {
 		if err := yaml.Unmarshal(b, &l); err != nil {
-			return l, fmt.Errorf("%s is no YAML lock: %w", LockFile, err)
+			return l, fmt.Errorf("%s is no YAML lock: %s", LockFile, api.YAMLCause(err))
 		}
 	}
 	if l.Components == nil {
@@ -147,10 +148,10 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 			Remedy:      "fix the components list of " + where}}
 	}
 	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return nil, bad(err.Error())
+		return nil, bad(api.YAMLCause(err))
 	}
 	if err := yaml.Unmarshal(data, &typed); err != nil {
-		return nil, bad(err.Error())
+		return nil, bad(api.YAMLCause(err))
 	}
 	var out []Spec
 	var probs []*msg.Refusal
@@ -200,7 +201,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 	}
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
-		return nil, []*msg.Refusal{{Cause: LocalFile + " is no YAML map: " + err.Error(), Expectation: LocalFile +
+		return nil, []*msg.Refusal{{Cause: LocalFile + " is no YAML map: " + api.YAMLCause(err), Expectation: LocalFile +
 			" holds " + only, Remedy: "fix the line the cause names in " + LocalFile}}
 	}
 	tags := map[string]string{}

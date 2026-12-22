@@ -50,7 +50,7 @@ func TestPushSaysThatTheRemoteRefused(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed: ") || !strings.Contains(a.Note.Remedy, "then se push") {
+	if a := PushWork(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
 		t.Errorf("got %+v", a)
 	}
 }

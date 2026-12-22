@@ -135,18 +135,25 @@ func Count(fs []Finding, severity string) int {
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
 // them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
-// file has no findings: its open findings are removed. While no check of the whole tree ran, the open findings are not
-// known, and no push passes on that: it is the error sio.NotChecked.
+// file has no findings: its open findings are removed. No push passes while the open findings are not known, such as
+// after a start of the hub: it then waits for the check of the whole tree.
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
-	ok, err := checked(x) // before this run writes findings of its own
+	chat := x.Harness.Caller(x.Env).Chat
+	ok, err := checked(x)
 	if err != nil {
 		return r, err
 	}
 	if !ok {
-		return r, unknown()
+		tree, err := Tree(x.VCS)
+		if err != nil {
+			return r, err
+		}
+		if _, err := Whole(x, chat, tree); err != nil {
+			return r, err
+		}
 	}
-	if r.Result, err = Paths(x, x.Harness.Caller(x.Env).Chat, changed); err != nil {
+	if r.Result, err = Paths(x, chat, changed); err != nil {
 		return r, err
 	}
 	var o OpenFindings

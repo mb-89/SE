@@ -180,3 +180,127 @@ func TestCheckpointPersonsFileInACodeFolder(t *testing.T) {
 		tree.Delete(p)
 	}
 }
+
+// A changed file of no step has no checkpoint that takes it: the refusal names git, and what it names lets the step end.
+// A file of another step waits for its own step.
+func TestCheckpointNamesAWayOn(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	_ = tree.Seed("docs/other.md", []byte("x\n"))
+	want := "commit it with git (git add docs/other.md, then git commit), then se kickoff"
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != want {
+		t.Errorf("%+v; want the remedy %q", a.Note, want)
+	}
+	if _, err := g.Commit("docs", nil, []string{"docs/other.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done {
+		t.Errorf("after the commit: %+v", a)
+	}
+}
+
+// The commands of the remedy take what there is: a name with a space, a removed file (git add takes no removal that is
+// staged).
+func TestCheckpointNamesCommandsThatWork(t *testing.T) {
+	for name, c := range map[string]struct {
+		was, now []string
+		want     string
+	}{
+		"a space": {nil, []string{"docs/my notes.md"}, `commit it with git (git add "docs/my notes.md", then git commit), then se kickoff`},
+		"removed": {[]string{"docs/a.md"}, nil, "commit its removal with git (git commit -- docs/a.md), then se kickoff"},
+	} {
+		x, tree, g := project(t, "work")
+		for _, p := range c.was {
+			_ = tree.Seed(p, []byte("x\n"))
+			if _, err := g.Commit("before", nil, []string{p}); err != nil {
+				t.Fatal(err)
+			}
+			tree.Delete(p)
+		}
+		for _, p := range append(c.now, "ch6/goals.md") {
+			_ = tree.Seed(p, []byte("x\n"))
+		}
+		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != c.want {
+			t.Errorf("%s: %+v; want the remedy %q", name, a.Note, c.want)
+		}
+	}
+}
+
+// Git names a repository inside this one by its folder: it is no file of the project, and no step waits for it.
+func TestCheckpointLeavesARepositoryInside(t *testing.T) {
+	x, tree, g := project(t, "work")
+	x.VCS = nested{g}
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no output") {
+		t.Errorf("only a repository inside: %+v", a)
+	}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// nested is a repository with a linked working tree in a folder of its own.
+type nested struct{ *vcs.Fake }
+
+func (g nested) Changed(base string) ([]string, error) {
+	ps, err := g.Fake.Changed(base)
+	return append([]string{".claude/worktrees/w1/"}, ps...), err
+}
+
+// An output that was committed with git is there: the refusal says so and names the command that marks the step done.
+func TestCheckpointOfACommittedOutput(t *testing.T) {
+	x, tree, g := project(t, "work")
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	if _, err := g.Commit("goals", nil, []string{"ch6/goals.md"}); err != nil {
+		t.Fatal(err)
+	}
+	a := CommitStep(x, "kickoff")
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "is committed already") || !strings.Contains(a.Note.Remedy, `se step done kickoff --reason "<why>"`) {
+		t.Fatalf("%+v", a)
+	}
+	if a := StepCmd(x, []string{"done", "kickoff", "--reason", "committed by hand"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if st, err := ReadStatus(x); err != nil || !st.Is("kickoff", "green") {
+		t.Errorf("%+v %v", st, err)
+	}
+}
+
+// Before the first commit a written output counts as written, and the end of its step names what has to come first.
+func TestCheckpointBeforeTheFirstCommit(t *testing.T) {
+	x, tree, _ := project(t, "main")
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	x.VCS = g
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	if st, err := ReadStatus(x); err != nil || !slices.Equal(st.Changed["kickoff"], []string{"ch6/goals.md"}) {
+		t.Errorf("%+v %v", st.Changed, err)
+	}
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || a.Note.Remedy != "commit it with git (git add process/steps.cue, then git commit), then se kickoff" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// While a push or a release has the tree, or after it was ended half way, no branch is checked out: a new branch there
+// would stand on SE's own commit. The status and the end of a step name the command that puts the branch back.
+func TestHalfWayIsNamed(t *testing.T) {
+	x, tree, g := project(t, "work")
+	l, _ := g.Log("HEAD")
+	if err := g.Checkout(l[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the uncommitted changes of work are put aside") ||
+		!strings.Contains(a.Note.Remedy, "se push") {
+		t.Errorf("%+v", a)
+	}
+	if st, err := ReadStatus(x); err != nil || !strings.Contains(strings.Join(st.Lines(), "\n"), "se push") {
+		t.Errorf("%v %v", st.Lines(), err)
+	}
+	for _, src := range []string{"startup", "resume", "clear"} { // the session that comes after the killed one hears of it
+		if a := Start(x, schema, startEvent(src)); strings.Count(a.Result, "a se push or se release works on work, or was ended half way") != 1 {
+			t.Errorf("the session start (%s): %+v", src, a)
+		}
+	}
+}

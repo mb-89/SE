@@ -214,7 +214,17 @@ func TestReadOps(t *testing.T) {
 	}
 }
 
-// The op trailed gives the checkpoints only, with no message and no file, and where the ref begins.
+// git refuses a repository of another user and names the way in: the remedy gives it, whole.
+func TestAnotherUsersRepository(t *testing.T) {
+	r := failed("head", errors.New("fatal: detected dubious ownership in repository at '/a b'\n"+
+		"To add an exception for this directory, call:\n\n\tgit config --global --add safe.directory '/a b'"))
+	if r.Cause != "head failed: fatal: detected dubious ownership in repository at '/a b'" ||
+		r.Remedy != "if you trust its owner: git config --global --add safe.directory '/a b', then ask again" {
+		t.Errorf("the refusal: %+v", r)
+	}
+}
+
+// The op trailed gives the checkpoints only, each with its date and no message and no file, and where the ref begins.
 func TestReadCheckpoints(t *testing.T) {
 	f, _ := world(t)
 	first, _ := f.Head("HEAD")
@@ -227,7 +237,7 @@ func TestReadCheckpoints(t *testing.T) {
 		t.Fatalf("trailed: %+v %v", got, err)
 	}
 	want := map[string]any{"from": []string{first.ID},
-		"trailed": []any{map[string]any{"id": id, "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
+		"trailed": []any{map[string]any{"id": id, "date": dateField(first.Date), "trailers": []any{map[string]any{"key": TrailerStep, "value": "1"}}}}}
 	if fs := got.(*msg.Item).Fields; !reflect.DeepEqual(fs, want) {
 		t.Errorf("trailed gives %v; want %v", fs, want)
 	}
