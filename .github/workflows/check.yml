@@ -35,10 +35,10 @@ jobs:
       - name: Vet on Linux and Windows
         working-directory: se
         run: go vet ./... && GOOS=windows go vet ./...
-      # A test runs go mod tidy, which starts no download: it needs every module of the graph.
-      - name: The modules
+      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
+      - name: go mod tidy changes nothing
         working-directory: se
-        run: go mod download
+        run: go mod tidy -diff
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...

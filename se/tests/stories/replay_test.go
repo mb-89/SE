@@ -52,7 +52,7 @@ const (
 
 func TestReplayTheLearningPath(t *testing.T) {
 	if os.Getenv("SE_REPLAY") != "1" || os.Getenv("SE_REAL") != "1" {
-		t.Skip("agents walk the learning path, release tier: set SE_REPLAY=1 and SE_REAL=1 (it costs model calls)")
+		t.Skip("agents walk the learning path, release tier: set SE_REPLAY=1 (it costs model calls)")
 	}
 	m := NewMachine(t)
 	if !m.Real {
