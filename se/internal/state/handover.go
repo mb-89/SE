@@ -34,7 +34,7 @@ func Handover(x sio.IO) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+modelPath+", then se state")
+		return unreadable(err, "check "+ModelPath+", then se state")
 	}
 	head := ""
 	if c, err := x.VCS.Head("HEAD"); err == nil {

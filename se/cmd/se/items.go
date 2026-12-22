@@ -7,11 +7,13 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
 	"se/internal/process"
+	"se/internal/resolve"
 	"se/internal/settings"
 )
 
@@ -39,9 +41,9 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
 	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
 		folder = filepath.Join(hubDir(env), "items", hub.Workspace(top))
 	}
-	fs := disk(env, top)
+	fs, local := disk(env, top), resolve.BuiltinTable().Local
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
-		Also: process.ModelFile}
+		Also: process.ModelFile, Local: func(p string) bool { return files.IsLocal(local, p) }}
 	if daemon {
 		_, err := fs.Read(settings.ProjectFile)
 		o.Now = err == nil

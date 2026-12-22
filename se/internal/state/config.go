@@ -341,7 +341,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
-		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+modelPath+", then se state")
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
 	}
 	if serr != nil {
 		a = a.Warn("cannot restore the chat settings ("+serr.Error()+")", "type the /se-config commands of this chat again")

@@ -20,6 +20,8 @@ type KeepOptions struct {
 	Source func() (sio.Watcher, error)
 	// Also says of a file that is no Markdown whether items/changed names it too (WatchOptions.Also).
 	Also func(p string) bool
+	// Local says of a path that SE keeps it on this machine only (WatchOptions.Local).
+	Local func(p string) bool
 	// Now starts the index at once, not at the first ask.
 	Now bool
 }
@@ -105,7 +107,7 @@ func (k *keeper) open(r *run) error {
 		return err
 	}
 	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Clock: k.o.Clock,
-		Also: k.o.Also})
+		Also: k.o.Also, Local: k.o.Local})
 	if err != nil {
 		return err
 	}

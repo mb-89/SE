@@ -74,7 +74,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return refuse(unreadable(err, "check "+modelPath))
+		return refuse(unreadable(err, "check "+ModelPath))
 	}
 	step, ok := findStep(model, id)
 	if !ok {

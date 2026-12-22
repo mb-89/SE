@@ -25,6 +25,7 @@ type Module struct {
 }
 
 const (
+	templatesDir  = "templates/" // the templates of the steps' outputs (C15)
 	modulesPath   = "modules.yaml"
 	modulesFormat = "modules/1"
 )
@@ -193,25 +194,21 @@ func headings(b []byte) []string {
 
 // templateGap is tpl-001 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	if state.Mode(x) != "SE" {
+func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+	if !t.se() {
 		return nil
 	}
-	model, err := state.Model(x.Files)
-	if err != nil {
-		return nil
-	}
-	s, ok := state.Owner(model, p)
+	s, ok := state.Owner(t.steps(), p)
 	if !ok || s.Template == "" {
 		return nil
 	}
-	tp := "templates/" + s.Template + ".md"
-	t, err := x.Files.Read(tp)
+	tp := templatesDir + s.Template + ".md"
+	template, err := x.Files.Read(tp)
 	if err != nil {
 		return nil
 	}
 	var out []Finding
-	for _, h := range headings(t) {
+	for _, h := range headings(template) {
 		if !slices.Contains(headings(b), h) {
 			out = append(out, Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
 				Remedy: "add the heading " + h + " to " + p})
@@ -243,10 +240,18 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !ok || !m.IO {
 		return nil
 	}
-	args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-	stale, err := api.Call(x, "E7.io_stale", args)
-	t.miss("tst-003", err)
-	if stale != true {
+	t.rests.suite = m.Name
+	stale, asked := t.stale[m.Name]
+	if !asked {
+		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
+		v, err := api.Call(x, "E7.io_stale", args)
+		t.miss("tst-003", err)
+		stale = v == true
+		if err == nil { // else the next file of the module tells it too
+			t.stale[m.Name] = stale
+		}
+	}
+	if !stale {
 		return nil
 	}
 	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",

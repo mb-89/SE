@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,14 +14,18 @@ import (
 // countingFiles counts the reads of each path through the files port.
 type countingFiles struct {
 	sio.Files
-	mu    sync.Mutex
-	reads map[string]int
+	mu     sync.Mutex
+	reads  map[string]int
+	broken string // the file that cannot be read, "" for none
 }
 
 func (c *countingFiles) Read(p string) ([]byte, error) {
 	c.mu.Lock()
 	c.reads[p]++
 	c.mu.Unlock()
+	if p == c.broken {
+		return nil, errors.New("access denied")
+	}
 	return c.Files.Read(p)
 }
 

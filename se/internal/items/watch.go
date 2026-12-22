@@ -3,7 +3,7 @@ package items
 // This file keeps the warm index fresh while SE runs (IT1.2, IT1 D4, Q21.d, Q21.e). A file watcher (the door
 // se/internal/io/watch) reports the paths that change. The first event of a burst arms a timer of Window on the
 // clock port; when it fires, the burst's Markdown files are read from the working tree, put in the index with one
-// derive, and the items that changed are written to items/changed.
+// derive, and the items that changed are written to items/changed. What changed is kept for files/since (since.go).
 
 import (
 	"crypto/sha256"
@@ -39,6 +39,8 @@ type WatchOptions struct {
 	Reporter *Reporter
 	// Also, when set, says of a file that is no Markdown whether items/changed names it too: a reader follows it.
 	Also func(p string) bool
+	// Local, when set, says of a path that SE keeps it on this machine only: its change is no change of the project.
+	Local func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -61,6 +63,7 @@ type Watcher struct {
 	o    WatchOptions
 	c    *client
 	seen map[string]string // path to the hash the watcher last saw; a put changes the index, not this
+	told string            // the mark that files/changed holds
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
@@ -98,6 +101,9 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 	if o.Reporter != nil {
 		// A failed write is written again after the next burst.
 		_ = o.Reporter.Index(x)
+	}
+	if err := w.tell(); err != nil {
+		return nil, err
 	}
 	if o.Source == nil {
 		close(w.done)
@@ -240,6 +246,7 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	w.x.mu.RLock()
 	base := w.x.base
 	working := slices.Collect(maps.Keys(w.x.working))
+	known := slices.Collect(maps.Keys(w.x.journal.paths))
 	w.x.mu.RUnlock()
 	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
 	changedAtBase := func() map[string]bool {
@@ -260,8 +267,12 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 				also[p] = true
 			}
 		}
-		for _, p := range working {
-			paths[p] = true
+		for _, p := range append(working, known...) {
+			if markdown(p) {
+				paths[p] = true
+			} else {
+				others = append(others, p)
+			}
 		}
 	}
 
@@ -327,10 +338,17 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	if len(apply) > 0 || len(b.Gone) > 0 {
 		was = w.x.views()
 	}
+	w.x.apply(apply, b.Gone)
 	w.x.mu.Lock()
 	w.x.names(others)
+	if w.o.Local != nil {
+		others = slices.DeleteFunc(others, w.o.Local)
+	}
+	w.x.journal.moved(slices.Concat(others, b.Changed, b.Gone)...)
 	w.x.mu.Unlock()
-	w.x.apply(apply, b.Gone)
+	if err := w.tell(); err != nil {
+		fail(err)
+	}
 	if was != nil {
 		items = append(items, w.shown(&b, was)...)
 	}
@@ -347,6 +365,21 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	return b
 }
 
+// tell writes the mark of the last change to files/changed when it does not name it yet.
+func (w *Watcher) tell() error {
+	w.x.mu.RLock()
+	mark := w.x.journal.mark()
+	w.x.mu.RUnlock()
+	if mark == w.told {
+		return nil
+	}
+	if err := w.o.Port.Write(FilesName, &msg.State{Kind: "files", Values: map[string]any{FieldMark: mark}}); err != nil {
+		return fmt.Errorf("items: write %s: %w", FilesName, err)
+	}
+	w.told = mark
+	return nil
+}
+
 // apply puts the entries in the index and takes the gone paths out, as one change. A path from the working tree
 // differs from the base until the next re-base. No entry and no path: no change.
 func (x *Index) apply(es []Entry, gone []string) {
@@ -356,6 +389,14 @@ func (x *Index) apply(es []Entry, gone []string) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
+	var both []*Entry // the entries before the change and after it
+	for i := range es {
+		both = append(both, x.entries[es[i].Path], &es[i])
+	}
+	for _, p := range gone {
+		both = append(both, x.entries[p])
+	}
+	defer x.idsMoved(both)()
 	for i := range es {
 		x.put(&es[i])
 		x.working[es[i].Path] = true

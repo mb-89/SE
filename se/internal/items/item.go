@@ -93,7 +93,7 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, name := range []string{GetName, PutName, QueryName, IDsName} {
+	for _, name := range []string{GetName, PutName, QueryName, IDsName, SinceName} {
 		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
@@ -143,8 +143,10 @@ func (s *Server) Ask(ask msg.Message) ([]msg.Message, error) {
 		return s.query(r)
 	case IDsName:
 		return s.ids(r)
+	case SinceName:
+		return s.since(r)
 	}
-	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put, items/query and items/ids",
+	return nil, refuse("items does not answer "+r.Kind, "items answers items/get, items/put, items/query, items/ids and files/since",
 		"ask the element that answers "+r.Kind)
 }
 

@@ -51,7 +51,8 @@ func watchWith(t *testing.T, w *world, x *Index, rep *Reporter) *rig {
 		t.Fatal(err)
 	}
 	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Clock: r.clock,
-		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed})
+		Reporter: rep, OnBurst: func(b Burst) { r.bursts <- b }, armed: r.armed,
+		Local: func(p string) bool { return strings.HasPrefix(p, ".se/") }})
 	if err != nil {
 		t.Fatalf("Watch: %v", err)
 	}
