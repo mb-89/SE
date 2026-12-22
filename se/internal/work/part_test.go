@@ -137,7 +137,11 @@ func TestQueuePartFindsALaterToken(t *testing.T) {
 	if !written() {
 		t.Error("a later token: work/packages not written after the next minute")
 	}
-	if fs := ids(t, p); len(fs) != 0 {
+	fs = ids(t, p)
+	for guard := time.Now().Add(2 * time.Second); len(fs) != 0 && time.Now().Before(guard); fs = ids(t, p) { // written after the packages
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(fs) != 0 {
 		t.Errorf("a later token: findings/work %v; want none", fs)
 	}
 }
