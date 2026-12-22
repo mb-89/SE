@@ -168,8 +168,7 @@ owns:
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/process, internal/guard]
 
-# Process's hook duties (MOD1.7): the shell guard's script, and every tool call to the sentinel through the door
-# (PS3.7).
+# Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:
   - {event: PreToolUse, door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).

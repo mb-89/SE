@@ -1833,7 +1833,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: f94fa0fa68e8
+  hash: 01c00efd737f
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2134,7 +2134,7 @@
         match:
           - cause: 'se hook in a tool call: only the harness calls a hook, so the agent''s call cannot pass as the person''s typed command'
             pattern: se hook
-            remedy: run the se command itself (se --list)
+            remedy: run the se command itself (se -h lists them)
           - cause: 'only the person changes settings: type /se-config set {args}'
             pattern: se config set
             remedy: /se-config set {args}
@@ -2144,7 +2144,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: ede445897f6e
+  hash: 72ed937b3653
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

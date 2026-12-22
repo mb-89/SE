@@ -45,11 +45,8 @@ func NewSchema(parts ...map[string]any) Schema {
 
 // choices are the values of a string key, by the last part of the key.
 func choices(key string) []string {
-	switch key[strings.LastIndex(key, ".")+1:] {
-	case "level":
+	if strings.HasSuffix(key, ".level") {
 		return []string{"info", "warning", "error"}
-	case "manual":
-		return []string{"allow", "refuse"}
 	}
 	return nil
 }
