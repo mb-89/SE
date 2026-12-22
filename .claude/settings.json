@@ -1,25 +1,35 @@
 {
-  "env": {
-    "NODE_USE_ENV_PROXY": "1",
-    "NODE_EXTRA_CA_CERTS": "/root/.ccr/ca-bundle.crt"
-  },
   "permissions": {
     "allow": [
       "mcp__claude-code-remote__list_sessions",
       "mcp__claude-code-remote__get_session",
-      "mcp__claude-code-remote__list_events",
       "mcp__claude-code-remote__create_session",
       "mcp__claude-code-remote__send_message",
-      "mcp__claude-code-remote__send_later",
-      "mcp__claude-code-remote__subscribe_pr_activity",
-      "mcp__claude-code-remote__unsubscribe_pr_activity",
-      "Bash(curl -fsSL -o /tmp/flow.html https://mb-89.github.io/se-flow/dev/)",
-      "Bash(node /tmp/flow.html:*)",
-      "Bash(node:*)",
-      "Bash(npm:*)",
-      "Bash(git:*)",
-      "Bash(gh api:*)",
-      "Bash(sh RUNME.cmd:*)"
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__flow__pull",
+      "mcp__flow__waiting",
+      "mcp__flow__claim",
+      "mcp__flow__release",
+      "mcp__flow__moves",
+      "mcp__flow__how",
+      "mcp__flow__settings",
+      "mcp__flow__check",
+      "mcp__flow__template",
+      "mcp__flow__new",
+      "mcp__flow__push",
+      "mcp__flow__round",
+      "mcp__flow__watch",
+      "mcp__flow__help",
+      "mcp__flow__close",
+      "mcp__flow__look",
+      "mcp__flow__retro"
+    ],
+    "deny": [
+      "Bash(node *flow.html bless *)",
+      "Bash(node *flow.html send-back *)",
+      "Bash(node *flow.html park *)",
+      "Bash(node *flow.html urgent *)"
     ]
   }
 }

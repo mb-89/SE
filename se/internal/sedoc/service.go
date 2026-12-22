@@ -91,19 +91,17 @@ func (s *Service) template(ref string) (*Template, error) {
 	mod, name, version := splitRef(ref)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.templates == nil {
-		s.templates = map[string]*Template{}
+	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
+		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
+			return t, nil
+		}
 	}
 	if mod == Module {
-		if t, ok := s.templates[ref0(mod, name)]; ok {
-			return t, check(t, ref)
-		}
-		t, err := Load(s.Std, name)
+		t, err := s.standard(name)
 		if err != nil {
 			return nil, refuse("doc.template", "no template "+ref+": "+err.Error(),
 				"a template of "+Module+", such as pugh", "name the template pugh")
 		}
-		s.templates[ref0(mod, name)] = t
 		return t, check(t, ref)
 	}
 	reg, err := s.registry()
@@ -118,8 +116,29 @@ func (s *Service) template(ref string) (*Template, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.templates[key] = t
+	s.keepLoaded(key, t)
 	return t, nil
+}
+
+// standard gives the template name of se-std, loaded on first use. It holds s.mu.
+func (s *Service) standard(name string) (*Template, error) {
+	key := ref0(Module, name)
+	if t, ok := s.templates[key]; ok {
+		return t, nil
+	}
+	t, err := Load(s.Std, name)
+	if err != nil {
+		return nil, err
+	}
+	s.keepLoaded(key, t)
+	return t, nil
+}
+
+func (s *Service) keepLoaded(key string, t *Template) {
+	if s.templates == nil {
+		s.templates = map[string]*Template{}
+	}
+	s.templates[key] = t
 }
 
 func ref0(mod, name string) string { return mod + "/" + name }
@@ -422,6 +441,9 @@ func (s *Service) read(given, actor string) (string, Doc, *Template, error) {
 		if last != nil {
 			parent = last.Hash
 		}
+		if err := (archive{s.Files}).keep(t); err != nil {
+			return "", Doc{}, nil, err
+		}
 		if err := s.snapshot(p, d, h, parent, orPerson(actor), "edit"); err != nil {
 			return "", Doc{}, nil, err
 		}
@@ -440,6 +462,9 @@ func orPerson(actor string) string {
 func (s *Service) write(t *Template, p string, d Doc, parent, actor, cause string) (string, error) {
 	b, err := t.Home(d)
 	if err != nil {
+		return "", err
+	}
+	if err := (archive{s.Files}).keep(t); err != nil {
 		return "", err
 	}
 	if err := s.Files.Write(p, b, Owner); err != nil {

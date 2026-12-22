@@ -42,14 +42,13 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip
   that happened once is accepted, not ruled against.
 - **One language.** Everything SE ships or tests is Go. This iteration's Python (chapter 6 and 7 checkers, chapter 8 tools, `tools/`, `book/gen.py`) is throw-away: port or drop it in iteration 2. obs and obs-html are the one accepted exception (above).
-- **The card runner takes cards by itself.** A GitHub Actions job works one card at a time on API credits, with no
-  session. Its report is a comment on the issue. `node flow.html how person` says what each comment asks of you.
-  A design input of the runner is in the issue body and has no branch. A build of the runner ends in a pull
-  request: merge it after the person blesses the output, and not before.
-- **Agents pull their own cards.** A card with no tag goes to either box; `se:with-person` keeps it from the
-  runner. A session takes a card only through se-flow's `node flow.html pull --as agent`. A card with `se:runner`
-  is the runner's now: do not change its labels, and do not push to its branch.
-- **No sub-agents.** Delegated work runs as child sessions of the current session, which the person can watch; each reports to the integrator. One branch per session; the integrator merges.
+- **Three kinds of agents run the work, each a session of its own that the person sees.** The dispatcher is the one the
+  person talks to. It starts one integrator for each repository with work, and the integrator starts a worker for each
+  card. Their steps are se-flow's: the MCP tool `how` of the server flow gives them. A worker starts no agent of its own.
+- **A card moves only through the tools of the flow**, and nothing starts by itself. A round of the integrator starts the
+  workers, the runs on API credits and the merge. A design starts, and an output goes into main, after the yes of the person.
+  Either goes by the rule where its checks are green and the person would notice nothing (`by_rule` and `visible` in
+  `flow.yaml`).
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
 - **No human tests**, TDD always.
@@ -59,7 +58,7 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   the corporate side in anything public; describe its ideas generically.
 - No markers of the author's guesses in documents (F32.f): an open matter is an open point; else we are the source.
 - Permanent documents get nothing that only organizes temporary work.
-- Ask the person before a push or a pull request. Gate preparation commits may go to `concept-research`.
+- Ask the person before a push or a pull request. A worker of the flow pushes the branch of its card without asking. Gate preparation commits may go to `concept-research`.
 - Prior art means a real online search, with a link and a date per option.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
 - Gate verdicts: pass; pass once the blocking points are closed; or fail. Blocking is impact H, or impact M with difficulty H.

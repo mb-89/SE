@@ -213,8 +213,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if len(langs) == 0 {
 		return o, keepResults(x, o.Results)
 	}
+	before := runs(x.Files)
 	if s.fresh || s.reuse {
-		s.passed = passed(x.Files)
+		s.passed = passedIn(before)
 	}
 	start := x.Clock.Now()
 	var all ran
@@ -277,6 +278,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if o.Skips = skipLine(all.skipped); o.Skips != "" {
 		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
 	}
+	markFlaky(before, o.Tests)
 	var err error
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
 		return o, err
@@ -296,7 +298,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. The exit
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it, and tst-004 of a
+// test that had none since a change; a test with two results on the same inputs is the note tst-005. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
@@ -363,6 +366,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	if err := keepFindings(x, o); err != nil { // the report of a long run comes out all the same
 		o.Notes = append(o.Notes, cli.Note{Cause: "the findings of these tests are not kept (" + err.Error() + ")",
+			Remedy: "se test, when se status answers"})
+	} else if err := publish(x, o.Tests); err != nil {
+		o.Notes = append(o.Notes, cli.Note{Cause: "the results of these tests are not told to the other parts of SE (" + err.Error() + ")",
 			Remedy: "se test, when se status answers"})
 	}
 	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
@@ -460,39 +466,6 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 	return renewed, o, now, err
 }
 
-// TestRule is E7's rule of a test with no pass for its inputs (C05, F27): it failed, or a change affects it and
-// it has not run since.
-const TestRule = "tst-001"
-
-// failed ends the cause of the finding of a failed test, after its name.
-const failed = " failed"
-
-// noPass ends the cause of the finding of a test that a change opened.
-const noPass = " has no pass since a change it builds from"
-
-// findings gives the findings of the tests that ran: tst-001 closed on each test file, then one error per failed
-// test.
-func findings(tests []Result) []api.Finding {
-	var out []api.Finding
-	for _, t := range tests {
-		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
-			out = append(out, api.Closed(TestRule, file))
-		}
-	}
-	for _, t := range tests {
-		file, name, _ := strings.Cut(t.ID, "::")
-		cause, remedy := name+failed, "fix it, then se test"
-		switch {
-		case t.Result == "pending":
-			cause, remedy = name+noPass, "se test"
-		case t.Result != "fail":
-			continue
-		}
-		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause, Remedy: remedy})
-	}
-	return out
-}
-
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
@@ -528,7 +501,7 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(findings(r.tests), func(f api.Finding) bool { return f.Severity == "" }), nil
+	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

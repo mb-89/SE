@@ -153,7 +153,9 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 		}
 	}
 	if len(misses) > 0 {
-		code := func(from, to token.Pos) string { return string(s.src[s.fset.Position(from).Offset:s.fset.Position(to).Offset]) }
+		code := func(from, to token.Pos) string {
+			return string(s.src[s.fset.Position(from).Offset:s.fset.Position(to).Offset])
+		}
 		text := code(n.Pos(), n.End())
 		if c, ok := n.(*ast.CallExpr); ok && len(c.Args) == 3 && misses[0] == "no ID" { // an empty ID is as good as none
 			text = code(n.Pos(), c.Args[0].Pos()) + code(c.Args[1].Pos(), n.End())

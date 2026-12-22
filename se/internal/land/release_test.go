@@ -98,7 +98,7 @@ func TestReleaseTags(t *testing.T) {
 	commit(t, tree, g, "notes/a.txt", "feat: a")
 	a, out = release(x, "y\n")
 	if !strings.HasPrefix(out, "0.2.0 (minor) on release: 0 pushes to dev\n") || a.Result != "tagged v0.2.0 on release; not pushed: no remote" ||
-		len(a.Warnings) != 1 || !strings.HasPrefix(a.Warnings[0].Cause, "git-cliff did not run (not taught: git-cliff --bumped-version)") {
+		len(a.Warnings) != 0 {
 		t.Fatalf("got %+v\n%q", a, out)
 	}
 }
@@ -148,9 +148,8 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	}
 }
 
-// The version: git-cliff's when it runs, else the Conventional Commits types since the last tag.
+// The version comes from the Conventional Commits types since the last tag.
 func TestNextVersion(t *testing.T) {
-	p := programs.NewFake()
 	msgs := func(ms ...string) []sio.Commit {
 		var cs []sio.Commit
 		for _, m := range ms {
@@ -167,13 +166,9 @@ func TestNextVersion(t *testing.T) {
 		{msgs("feat!: drop c", "fix: a"), "2.0.0", "major"},
 		{msgs("fix: a\n\nBREAKING CHANGE: the flag is gone"), "2.0.0", "major"},
 	} {
-		if v, kind, note := nextVersion(p, "v1.2.3", c.since); v != c.want || kind != c.kind || note == nil {
-			t.Errorf("%v: %s %s %v", c.since, v, kind, note)
+		if v, kind := nextVersion("v1.2.3", c.since); v != c.want || kind != c.kind {
+			t.Errorf("%v: %s %s", c.since, v, kind)
 		}
-	}
-	p.Teach("git-cliff --bumped-version", sio.Result{Stdout: "v1.4.0\n", Stderr: " INFO  git_cliff > Bumping...\n"})
-	if v, kind, note := nextVersion(p, "v1.2.3", msgs("fix: a")); v != "1.4.0" || kind != "minor" || note != nil {
-		t.Errorf("git-cliff: %s %s %v", v, kind, note)
 	}
 }
 

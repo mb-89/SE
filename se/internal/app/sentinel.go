@@ -1,6 +1,8 @@
 package app
 
 import (
+	"sync"
+
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
@@ -33,7 +35,8 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				}
 				cause, _ := checks.HandoverRefusal(ps)
 				return cause
-			}}, done
+			},
+			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }
 

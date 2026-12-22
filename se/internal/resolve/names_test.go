@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -52,12 +53,34 @@ func words() map[string]string {
 	}
 }
 
-// nameUse is a module name written in code: a Port literal or a constant.
-type nameUse struct{ file, name string }
+// playsAnother are the files that open the port of another module by its ModuleName, each with the module and the
+// reason (MOD1.16). A place that is gone makes the test red, so the list only shrinks.
+func playsAnother() map[string]string {
+	const daemon = "runs the part in the daemon until MOD1.12 (#2760) moves it"
+	const test = "test support that plays the module on purpose"
+	return map[string]string{
+		"cmd/se/items.go items":                          daemon,
+		"cmd/se/process.go process":                      daemon,
+		"cmd/se/settings.go settings":                    daemon,
+		"cmd/se/vcread.go vc":                            daemon,
+		"internal/testkit/itemindex/itemindex.go items":  test,
+		"internal/testkit/itemindex/itemindex.go vc":     test,
+		"internal/testkit/toolcall/toolcall.go log":      test,
+		"internal/testkit/toolcall/toolcall.go settings": test,
+	}
+}
+
+// nameUse is a module name written in code: the argument of a Port call or a constant. selector says that the name is
+// another module's ModuleName.
+type nameUse struct {
+	file, name string
+	selector   bool
+}
 
 // namesIn gives each Port("<module>") call and each constant whose value is a module's name in the non-test Go
-// files below dir, but the one constant ModuleName of a name.go.
-func namesIn(t *testing.T, root, dir string, modules map[string]bool) []nameUse {
+// files below dir, but the one constant ModuleName of a name.go. It gives each Port(<pkg>.ModuleName) call too, where
+// <pkg> is a package of another module (MOD1.16). modules gives the code: folders of each module.
+func namesIn(t *testing.T, root, dir string, modules map[string][]string) []nameUse {
 	t.Helper()
 	var out []nameUse
 	_ = filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
@@ -79,8 +102,29 @@ func namesIn(t *testing.T, root, dir string, modules map[string]bool) []nameUse 
 		lit := func(e ast.Expr) string {
 			if b, ok := e.(*ast.BasicLit); ok && b.Kind == token.STRING {
 				v, _ := strconv.Unquote(b.Value)
-				if modules[v] {
+				if _, ok := modules[v]; ok {
 					return v
+				}
+			}
+			return ""
+		}
+		imports := map[string]string{} // the folder of each import of SE, by its name in the file
+		for _, im := range f.Imports {
+			v, _ := strconv.Unquote(im.Path.Value)
+			if folder, ok := strings.CutPrefix(v, "se/"); ok {
+				name := path.Base(folder)
+				if im.Name != nil {
+					name = im.Name.Name
+				}
+				imports[name] = folder
+			}
+		}
+		other := func(e ast.Expr) string {
+			if s, ok := e.(*ast.SelectorExpr); ok && s.Sel.Name == "ModuleName" {
+				if pkg, ok := s.X.(*ast.Ident); ok && imports[pkg.Name] != "" {
+					if m := moduleOf(modules, imports[pkg.Name]); m != moduleOf(modules, rel) {
+						return m
+					}
 				}
 			}
 			return ""
@@ -90,7 +134,10 @@ func namesIn(t *testing.T, root, dir string, modules map[string]bool) []nameUse 
 			case *ast.CallExpr:
 				if s, ok := x.Fun.(*ast.SelectorExpr); ok && s.Sel.Name == "Port" && len(x.Args) == 1 {
 					if v := lit(x.Args[0]); v != "" {
-						out = append(out, nameUse{fset.Position(x.Pos()).String(), v})
+						out = append(out, nameUse{fset.Position(x.Pos()).String(), v, false})
+					}
+					if v := other(x.Args[0]); v != "" {
+						out = append(out, nameUse{fset.Position(x.Pos()).String(), v, true})
 					}
 				}
 			case *ast.GenDecl:
@@ -101,7 +148,7 @@ func namesIn(t *testing.T, root, dir string, modules map[string]bool) []nameUse 
 					vs := sp.(*ast.ValueSpec)
 					for i, v := range vs.Values {
 						if name := lit(v); name != "" && !(filepath.Base(p) == "name.go" && vs.Names[i].Name == "ModuleName") {
-							out = append(out, nameUse{fset.Position(v.Pos()).String(), name})
+							out = append(out, nameUse{fset.Position(v.Pos()).String(), name, false})
 						}
 					}
 				}
@@ -111,6 +158,19 @@ func namesIn(t *testing.T, root, dir string, modules map[string]bool) []nameUse 
 		return nil
 	})
 	return out
+}
+
+// moduleOf gives the module of modules whose code: holds the path p, by the deepest folder; "" for none.
+func moduleOf(modules map[string][]string, p string) string {
+	module, deepest := "", ""
+	for m, dirs := range modules {
+		for _, d := range dirs {
+			if (p == d || strings.HasPrefix(p, d+"/")) && len(d) > len(deepest) {
+				module, deepest = m, d
+			}
+		}
+	}
+	return module
 }
 
 // builtinModules gives the modules with ports.
@@ -124,17 +184,23 @@ func builtinModules(t *testing.T) []*resolve.Manifest {
 }
 
 // T1 of MOD1.8 (card): no module's code names a module by a literal: not another module's instance, and not its
-// own (it uses ModuleName). The hosts are exempt.
+// own (it uses ModuleName). The hosts are exempt. MOD1.16.b: no module's code opens a hub port under another module's
+// name; the listed files of the shell wait for MOD1.12.
 func TestNoModuleNamesAnother(t *testing.T) {
 	ms := builtinModules(t)
-	names := map[string]bool{}
+	names := map[string][]string{}
 	for _, m := range ms {
-		names[m.Element] = true
+		names[m.Element] = m.Code
 	}
+	open := playsAnother()
 	for _, m := range ms {
 		for _, dir := range m.Code {
 			for _, u := range namesIn(t, "../..", dir, names) {
 				file, _, _ := strings.Cut(strings.TrimPrefix(u.file, "../../"), ":")
+				if place := file + " " + u.name; u.selector && playsAnother()[place] != "" {
+					delete(open, place)
+					continue
+				}
 				if words()[file+" "+u.name] != "" {
 					continue
 				}
@@ -145,6 +211,9 @@ func TestNoModuleNamesAnother(t *testing.T) {
 				t.Errorf("%s: the code of %s names %s", u.file, m.Element, what)
 			}
 		}
+	}
+	for place := range open {
+		t.Errorf("playsAnother names %s, which opens that port no more: take the line out", place)
 	}
 }
 
@@ -177,9 +246,40 @@ func TestScanFindsAPlantedName(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "internal/x/x.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := namesIn(t, dir, "internal/x", map[string]bool{"learn": true})
+	got := namesIn(t, dir, "internal/x", map[string][]string{"learn": {"internal/learn"}})
 	if len(got) != 1 || got[0].name != "learn" || !strings.HasSuffix(got[0].file, "x.go:3:59") {
 		t.Errorf("found %v; want one use of learn at x.go:3:59", got)
+	}
+}
+
+// MOD1.16: the scan sees another module's ModuleName in a Port call, under the import's own name too, and lets a
+// module's own name pass.
+func TestNamesInSeesModuleName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "internal/x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := `package x
+
+import (
+	"se/internal/io/clock"
+	own "se/internal/x/name"
+	tick "se/internal/io/clock"
+)
+
+func f(h interface{ Port(string) (int, error) }) {
+	_, _ = h.Port(clock.ModuleName)
+	_, _ = h.Port(own.ModuleName)
+	_, _ = h.Port(tick.ModuleName)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "internal/x/x.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := namesIn(t, dir, "internal/x", map[string][]string{"clock": {"internal/io/clock"}, "x": {"internal/x"}})
+	if len(got) != 2 || got[0].name != "clock" || !strings.HasSuffix(got[0].file, "x.go:10:9") ||
+		got[1].name != "clock" || !strings.HasSuffix(got[1].file, "x.go:12:9") {
+		t.Errorf("found %v; want the uses of clock at x.go:10:9 and x.go:12:9", got)
 	}
 }
 

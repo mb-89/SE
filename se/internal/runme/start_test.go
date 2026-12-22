@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -48,6 +49,28 @@ func TestTheStartFileIsKept(t *testing.T) {
 	for _, m := range regexp.MustCompile(`RUNME\.\w+`).FindAllString(read(t, "README.md"), -1) {
 		if m != scriptName {
 			t.Errorf("the README names %s", m)
+		}
+	}
+}
+
+// The README stays as short as the owner wrote it (Q4.a): its headings, an install line that runs as it stands, and the
+// further reading, one link a point.
+func TestTheReadmeIsTheOwners(t *testing.T) {
+	const remedy = "the README is the owner's; put it into the documentation, and at most one link here"
+	text := read(t, "README.md")
+	want := []string{"# SE", "## Install", "## Run the showcase", "## Who it is for", "## Further reading"}
+	if got := regexp.MustCompile("(?m)^#+ .*$").FindAllString(text, -1); !slices.Equal(got, want) {
+		t.Errorf("the headings are %q, want %q: %s", got, want, remedy)
+	}
+	_, install, _ := strings.Cut(text, "## Install\n")
+	install, _, _ = strings.Cut(install, "\n## ")
+	if !regexp.MustCompile("^\n```sh\n[^\n<>]+\n```\n$").MatchString(install) {
+		t.Errorf("the chapter Install is %q, want one line that runs as it stands, with no < or >: %s", install, remedy)
+	}
+	_, reading, _ := strings.Cut(text, "## Further reading\n")
+	for l := range strings.Lines(strings.TrimSpace(reading)) {
+		if !regexp.MustCompile(`^- \[[^\]]+\]\([^)\s]+\)$`).MatchString(strings.TrimSpace(l)) {
+			t.Errorf("Further reading has %q, want one link and no words: %s", l, remedy)
 		}
 	}
 }

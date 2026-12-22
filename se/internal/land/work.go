@@ -13,7 +13,7 @@ import (
 )
 
 // PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
-// branch as Push does. On the default branch, the work of a project that had no remote until now, it checks the
+// branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if state.Mode(x) != "SE" {
@@ -23,9 +23,15 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if err != nil {
 		return cli.Refuse("", vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
-	if work, err := x.VCS.Branch(); err != nil || work != main {
+	work, err := x.VCS.Branch()
+	flow := state.Flow(x.VCS)
+	if err != nil || work != main || flow {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
-		return left(x, Push(x, schema), remote, main)
+		a := Push(x, schema)
+		if flow {
+			return left(x, a, remote, work, "next: "+state.HandIn)
+		}
+		return left(x, a, remote, main, done)
 	}
 	if remote == "" {
 		return cli.Refuse("", "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
@@ -36,7 +42,7 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {
-		return left(x, cli.Result("nothing to push"), remote, main)
+		return left(x, cli.Result("nothing to push"), remote, main, done)
 	}
 	paths, err := x.VCS.Files("HEAD")
 	if err == nil && far.ID != "" {
@@ -58,12 +64,15 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse("", fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
-	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main)
+	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main, done)
 }
 
+// done says that a push is the whole push.
+const done = "nothing is left to do for this push"
+
 // left adds to the answer of a push what an agent asks Git for otherwise: what the remote holds, the branch that is
-// checked out, what is not committed, and that nothing is left to do.
-func left(x sio.IO, a cli.Answer, remote, main string) cli.Answer {
+// checked out, what is not committed, and what comes next. to is the branch of the remote that has the work.
+func left(x sio.IO, a cli.Answer, remote, to, next string) cli.Answer {
 	if a.Kind != cli.Done || remote == "" {
 		return a
 	}
@@ -79,7 +88,7 @@ func left(x sio.IO, a cli.Answer, remote, main string) cli.Answer {
 	if open := append(dirty, untracked...); len(open) > 0 {
 		files = "not committed, so not pushed: " + testsel.Brief(open)
 	}
-	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; nothing is left to do for this push",
-		strings.TrimSpace(a.Result), remote, main, work, work, files)
+	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; %s",
+		strings.TrimSpace(a.Result), remote, to, work, work, files, next)
 	return a
 }

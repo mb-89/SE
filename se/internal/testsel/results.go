@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -30,8 +29,11 @@ type Result struct {
 	// Rest is the hash of the files of the tree that a Go test can read beside its inputs (treeHashes): a run of every
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
-	line int    // the line of the test in its file, for its finding
-	out  string // what a failed test printed
+	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
+	Flaky bool    `json:"flaky,omitempty"`
+	line  int     // the line of the test in its file, for its finding
+	out   string  // what a failed test printed
+	took  float64 // the seconds that go gives for it
 }
 
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
@@ -78,7 +80,8 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 }
 
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
-// (C13). A pass kept before for the same tree stays when its test did not run now.
+// (C13). A pass or a fail kept before for the same tree stays when its test did not run now: the next result of the test
+// is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
 func keepResults(x sio.IO, r Results) error {
 	if state.Mode(x) != "SE" {
 		return nil
@@ -90,7 +93,7 @@ func keepResults(x sio.IO, r Results) error {
 	last, err := ResultsFor(x.Files, r.Tree)
 	if err == nil {
 		for _, t := range last.Tests {
-			if t.Result == "pass" && !now[t.ID] {
+			if (t.Result == "pass" || t.Result == "fail" && t.Inputs != "") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
 			}
 		}
@@ -132,28 +135,26 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 }
 
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
-// each with its rest and without. A result that failed on the same files counts no pass: they do not decide it.
-func passed(f sio.Files) map[Result]bool {
+// each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
+// do not decide it.
+func passed(f sio.Files) map[Result]bool { return passedIn(runs(f)) }
+
+// passedIn is passed of the kept runs.
+func passedIn(kept []Results) map[Result]bool {
 	out := map[Result]bool{}
 	var failed []Result
-	names, _ := f.List(resultsDir)
-	for _, n := range names {
-		if path.Ext(n) != ".json" {
-			continue
-		}
-		r, err := ResultsFor(f, strings.TrimSuffix(path.Base(n), ".json"))
-		if err != nil {
-			continue
-		}
+	for _, r := range kept {
 		for _, t := range r.Tests {
+			no := t.Result == "fail" || t.Flaky
+			t.Flaky = false
 			alone := t
 			alone.Rest = ""
 			switch {
 			case t.Inputs == "":
+			case no:
+				failed = append(failed, t, alone)
 			case t.Result == "pass":
 				out[t], out[alone] = true, true
-			case t.Result == "fail":
-				failed = append(failed, t, alone)
 			}
 		}
 	}

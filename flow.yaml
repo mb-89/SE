@@ -1,6 +1,20 @@
-# se-flow's settings for SE (se-flow reads se.yaml components.flow, else this file). SE uses se-flow's dev file,
-# with no copy and no pin. `node flow.html settings` lists every setting with its value and source; a repository
-# variable FLOW_<NAME> overrides one. The values below are SE's from card-runner.yml, unchanged.
+# The settings of the flow for SE. The flow tool reads components.flow of se.yaml, else this file; `node .flow/flow.html settings`
+# lists every setting with its value and source, and a repository variable FLOW_<NAME> overrides one. The sessions run
+# .flow/flow.html of their checkout (the MCP server flow), and the jobs of GitHub run the same file of main.
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
+
+# A design that nobody would notice, and that serves a requirement of the trace, starts without a yes, after a second agent's look.
+# off, or paths and groups like "!se/internal/hub/ !group:ER1", takes the rule back. `flow.html retro` counts what went by it.
+by_rule: "on"
+
+# The job of check.yml that decides a merge. A red Windows part holds up nothing, and the comment of the merge names it.
+runner_check_jobs: check
+
+# What the person sees. An output with green checks, whose design has its yes, goes in without one where it changes none of
+# these paths. The last path that fits counts, so the records of the work stand at the end. The tool never counts a test.
+visible: "README.md **/*.md **/*.html **/*.css **/*.cue se/cmd/ se/process/ se/std/ se/internal/agent/ se/internal/app/ se/internal/checks/ se/internal/cli/ se/internal/guard/ se/internal/guidance/ se/internal/help/ se/internal/install/ se/internal/land/ se/internal/learn/ se/internal/mcp/ se/internal/pages/ se/internal/process/ se/internal/release/ se/internal/runme/ se/internal/sedoc/ se/internal/settings/ se/internal/templates/ se/internal/work/ stories/ use-cases/ ch4/ ch5/ ch6/ se.yaml flow.yaml RUNME.cmd tools/cloud-setup.sh .github/ .claude/ .flow/ !board-export/ !ch7/ !ch8/ ch7/**/*.html ch8/**/*.html !se/go.sum !se/internal/msg/kit/fixtures/"
+
+# A merge by the tool is a push that starts no workflow, so the tool starts this one.
+after_merge: windows-install.yml

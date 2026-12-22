@@ -890,7 +890,7 @@
  {
   "id": "CT.agent.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -914,7 +914,7 @@
  {
   "id": "CT.agent.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -924,6 +924,30 @@
   "run": {
    "args": {
     "case": "CT.agent.guard/check.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.guard/check.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.guard/check.4"
    },
    "call": "pending"
   },
@@ -1802,7 +1826,7 @@
  {
   "id": "CT.agent.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent project/new: Takes the answer of example \"a module\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -1812,6 +1836,30 @@
   "run": {
    "args": {
     "case": "CT.agent.project/new.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.project/new.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.project/new.3"
    },
    "call": "pending"
   },
@@ -2906,7 +2954,7 @@
  {
   "id": "CT.checks.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "checks guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -2930,7 +2978,7 @@
  {
   "id": "CT.checks.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "checks guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -2940,6 +2988,30 @@
   "run": {
    "args": {
     "case": "CT.checks.guard/check.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.guard/check.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.guard/check.4"
    },
    "call": "pending"
   },
@@ -4898,7 +4970,7 @@
  {
   "id": "CT.shell.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -4922,7 +4994,7 @@
  {
   "id": "CT.shell.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -4932,6 +5004,30 @@
   "run": {
    "args": {
     "case": "CT.shell.guard/check.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.guard/check.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.guard/check.4"
    },
    "call": "pending"
   },
@@ -5426,7 +5522,7 @@
  {
   "id": "CT.shell.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell project/new: Takes the answer of example \"a module\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -5436,6 +5532,30 @@
   "run": {
    "args": {
     "case": "CT.shell.project/new.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.project/new.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell project/new: Passes on the refusal of error case \"the folder is already a Git repository\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.project/new.3"
    },
    "call": "pending"
   },
@@ -10730,7 +10850,7 @@
  {
   "id": "CT.pages.work/unbacklog.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages work/unbacklog: Takes the answer of example \"work on F12\": the fake responder gives it; the caller does not fail",
+  "text": "pages work/unbacklog: Sends proof for an act: an ask that meets act carries proof (page button)",
   "serves": [
    "Q11.b"
   ],
@@ -10740,6 +10860,30 @@
   "run": {
    "args": {
     "case": "CT.pages.work/unbacklog.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.work/unbacklog.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages work/unbacklog: Takes the answer of example \"work on F12\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.work/unbacklog.2"
    },
    "call": "pending"
   },
@@ -11066,7 +11210,7 @@
  {
   "id": "CT.process.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "process guard/check: Answers example \"a bless by the agent\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -11090,7 +11234,7 @@
  {
   "id": "CT.process.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11114,7 +11258,7 @@
  {
   "id": "CT.process.guard/check.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11124,6 +11268,30 @@
   "run": {
    "args": {
     "case": "CT.process.guard/check.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.guard/check.5",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process guard/check: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.guard/check.5"
    },
    "call": "pending"
   },
@@ -11522,7 +11690,7 @@
  {
   "id": "CT.process.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "process project/new: Answers example \"a module\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -11546,7 +11714,7 @@
  {
   "id": "CT.process.project/new.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11556,6 +11724,30 @@
   "run": {
    "args": {
     "case": "CT.process.project/new.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.project/new.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process project/new: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.project/new.4"
    },
    "call": "pending"
   },
@@ -12842,7 +13034,7 @@
  {
   "id": "CT.settings.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "settings guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -12866,7 +13058,7 @@
  {
   "id": "CT.settings.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "settings guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -12876,6 +13068,30 @@
   "run": {
    "args": {
     "case": "CT.settings.guard/check.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.guard/check.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.guard/check.4"
    },
    "call": "pending"
   },
@@ -13970,7 +14186,7 @@
  {
   "id": "CT.work.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "work guard/check: Takes the answer of example \"a bless by the agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -13994,7 +14210,7 @@
  {
   "id": "CT.work.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "work guard/check: Passes on the refusal of error case \"an unknown actor or a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -14004,6 +14220,30 @@
   "run": {
    "args": {
     "case": "CT.work.guard/check.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.guard/check.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work guard/check: Passes on the refusal of error case \"a missing proof\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.guard/check.4"
    },
    "call": "pending"
   },
@@ -16010,7 +16250,7 @@
  {
   "id": "CT.work.work/unbacklog.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/unbacklog: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "work work/unbacklog: Refuses an agent (F64): example \"work on F12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Work on it\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -16020,6 +16260,30 @@
   "run": {
    "args": {
     "case": "CT.work.work/unbacklog.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.work/unbacklog.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work work/unbacklog: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.work/unbacklog.3"
    },
    "call": "pending"
   },

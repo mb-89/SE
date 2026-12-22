@@ -273,16 +273,16 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
 	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1.8s")
 	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
-	prompt := []byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"x"}`)
-	if got := string(broken.Route("claude", prompt, noHeader)); got != "{}" {
-		t.Errorf("a prompt: %s; want {}", got)
+	end := []byte(`{"session_id":"s-1","hook_event_name":"SessionEnd","reason":"exit"}`)
+	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {
+		t.Errorf("the end of a session: %s; want {}", got)
 	}
 	if told != 2 {
 		t.Errorf("%d calls counted; want the two tool calls", told)
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",
-		"UserPromptExpansion": "/se:new"} {
+		"UserPromptExpansion": "/se:new", "UserPromptSubmit": "/se-config"} {
 		m := answerOf(t, event, stuck.Route("claude", []byte(`{"session_id":"s-1","tool_name":"Edit","command_name":"se:new","hook_event_name":"`+event+`"}`), noHeader))
 		person, _ := m["systemMessage"].(string)
 		spec, _ := m["hookSpecificOutput"].(map[string]any)
@@ -294,6 +294,39 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	other := []byte(`{"session_id":"s-1","hook_event_name":"UserPromptExpansion","command_name":"build"}`)
 	if got := string(stuck.Route("claude", other, noHeader)); got != "{}" {
 		t.Errorf("a typed command that is not SE's: %s; want {}", got)
+	}
+}
+
+// A project whose workspace opens slowly, as on a machine where each start of a program takes long: a session start and a
+// typed command of SE ask again, for they have the time. A prompt does not wait, and says what can be missing.
+func TestASlowProjectIsAskedAgain(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
+		Values: map[string]any{"Q": 0, "N": 0, "S": 0, "I": 0, "W": 0, "E": 0, "C": 0, "step": "red"}})
+	for _, c := range []struct {
+		event       string
+		slow, asked int
+		want, not   string
+	}{
+		{`"hook_event_name":"SessionStart","source":"resume"`, 3, 4, "step: red", "did not finish"},
+		{`"hook_event_name":"SessionStart","source":"resume"`, 99, 1 + openTries, "did not finish", "step: red"},
+		{`"hook_event_name":"UserPromptExpansion","command_name":"se:note","command_args":"x"`, 99, 1 + openTries, "no hub", "{}"},
+		{`"hook_event_name":"UserPromptExpansion","command_name":"build"`, 99, 1, "{}", "no hub"},
+		{`"hook_event_name":"UserPromptSubmit","prompt":"x"`, 99, 1, "did not finish", "{}"},
+	} {
+		asked := 0
+		b := Bridge{Env: idEnv("cli"), At: func(string) (Place, bool) {
+			asked++
+			p := Place{Files: barWorld()}
+			if asked > c.slow {
+				p.Hub = h.Hub()
+			}
+			return p, true
+		}}
+		got := string(b.Route("claude", []byte(`{"session_id":"s-1",`+c.event+`}`), noHeader))
+		if asked != c.asked || !strings.Contains(got, c.want) || strings.Contains(got, c.not) {
+			t.Errorf("%s, open at ask %d: %d asks, %s; want %d asks and %q, not %q", c.event, c.slow+1, asked, got, c.asked, c.want, c.not)
+		}
 	}
 }
 

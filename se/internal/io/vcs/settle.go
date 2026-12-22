@@ -8,6 +8,9 @@ package vcs
 // The copy must not hide an edit that the index of the person shows. In the copy git no longer opens the file of an edit
 // that keeps the size and sets the old time back: only the time of the change tells of it. So git reads the copy with
 // trusting, whatever the person set, and SE keeps no copy with a file that changed in the second of the copy.
+//
+// Git for Windows has the time of the creation in the place of the time of the change. So the second of the last write
+// counts too. An edit that sets the old time back shows there to nobody once git wrote its index, with the copy or not.
 
 import (
 	"bytes"
@@ -55,7 +58,7 @@ func settle(git gitFunc, own, index, settled string) (ok bool) {
 	_, _ = git("", "update-index", "-q", "--refresh", "--force-write-index") // an error tells of a changed file
 	b, at := []byte(nil), start
 	if st, err := os.Stat(own); err == nil {
-		if b, err = os.ReadFile(own); err != nil || young(b, start) {
+		if b, err = os.ReadFile(own); err != nil || young(b, start, time.Now()) {
 			b = nil
 		} else {
 			at = st.ModTime()
@@ -87,12 +90,12 @@ func racy(b []byte, at, now time.Time) int {
 	return n
 }
 
-// young says whether a file of the index b changed in the second of start or later, so that its next change can have the
-// same time; also when SE cannot read b.
-func young(b []byte, start time.Time) bool {
+// young says whether a file of the index b changed in the second of start or later, up to now, so that its next change can
+// have the same time; also when SE cannot read b. Git opens a file of the future each time.
+func young(b []byte, start, now time.Time) bool {
 	es, ok := entries(b)
 	for _, e := range es {
-		ok = ok && e.changed < start.Unix()
+		ok = ok && e.changed < start.Unix() && (e.written < start.Unix() || e.written > now.Unix())
 	}
 	return !ok
 }
