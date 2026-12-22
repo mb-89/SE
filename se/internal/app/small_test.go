@@ -7,11 +7,13 @@ import (
 	"testing"
 
 	"se/internal/checks"
+	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -529,6 +531,62 @@ uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]
 	}
 	if st, _ := state.ReadStatus(x); st.Gate["g"] != "passed" {
 		t.Errorf("the gate is %s after the verdict of the person", st.Gate["g"])
+	}
+}
+
+// The request follows the setting guard.acts.reserved, as a command does: one switch for the guard.
+func TestVerdictThroughTheHubFollowsTheSetting(t *testing.T) {
+	for level, passes := range map[string]bool{"block": false, "warn": true, "off": true} {
+		x, tree := worldWith(t, true, false)
+		x.Identity = x.VCS.(*vcs.Fake)
+		_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
+`))
+		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+			t.Fatal(err)
+		}
+		if code, _, errs := run(x, "", "g"); code != 0 {
+			t.Fatal(errs)
+		}
+		sp, err := busOf(t, x).Port(settings.ModuleName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stopSettings, err := (&settings.Service{Port: sp, Files: x.Files, Elsewhere: OldSettings()}).Serve(x.Clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code, _, errs := run(x, "y\n", "cfg", "set", "guard.acts.reserved", level, "--project", "--why", "test"); code != 0 {
+			t.Fatal(errs)
+		}
+		p, err := busOf(t, x).Port(guard.Instance)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := Sentinel(p, func(string) (sio.IO, func()) { return x, func() {} })
+		if err != nil {
+			t.Fatal(err)
+		}
+		stop, err := e.Serve()
+		if err != nil {
+			t.Fatal(err)
+		}
+		stopVerdict, err := serveVerdictOn(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ask, err := busOf(t, x).Port("pages")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = ask.Call(verdictName, &msg.Request{Kind: verdictName, Actor: "agent", Args: map[string]any{"gate": "g", "verdict": "passed"}})
+		if (err == nil) != passes {
+			t.Errorf("at %s: %v", level, err)
+		}
+		stopVerdict()
+		stop()
+		stopSettings()
 	}
 }
 
