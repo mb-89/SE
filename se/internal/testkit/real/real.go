@@ -4,8 +4,9 @@ package real
 
 import (
 	"os"
-	"os/exec"
 	"testing"
+
+	"se/internal/io/programs"
 )
 
 const obs = `uv tool install "git+https://github.com/mb-89/obs-html@claude/se-ui-provisional" --with-executables-from obs; ` +
@@ -19,7 +20,7 @@ func Obs(t testing.TB, tools ...string) (style string) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	for _, p := range append([]string{"obs-document", "obs-html"}, tools...) {
-		if _, err := exec.LookPath(p); err != nil {
+		if !(programs.Real{}).OnPath(p, map[string]string{"PATH": os.Getenv("PATH")}) {
 			t.Skipf("%s is not installed; remedy: %s", p, obs)
 		}
 	}
