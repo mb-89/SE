@@ -85,6 +85,9 @@ func (Real) Env(key string) (string, bool, error) {
 // HUB1.4, through the door since AT1.5).
 func (Real) Environ() []string { return os.Environ() }
 
+// Forget takes the variable name out of this program's environment: its children do not see it.
+func (Real) Forget(name string) { _ = os.Unsetenv(name) }
+
 func (Real) Pid() int { return os.Getpid() }
 
 func (Real) Mode(path string, mode uint32) error { return chmod(path, mode) }

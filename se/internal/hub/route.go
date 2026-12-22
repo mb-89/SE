@@ -909,7 +909,7 @@ func (l *Lazy) ChildEnv() map[string]string {
 
 // WorkspaceEnv carries the workspace name to the programs se starts, beside its token (TokenEnv): a worker in
 // another folder then still uses the subjects of its workspace.
-const WorkspaceEnv = "SE_WORKSPACE"
+const WorkspaceEnv = sio.HubWorkspaceEnv
 
 // OpenSE gives the bus of an se process in the project whose top folder is top. With the hub off (Off), it gives a
 // bus on the static router of o.Static and uses no machine (m may be nil). A program that se started joins with the

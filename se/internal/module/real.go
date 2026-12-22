@@ -14,7 +14,8 @@ import (
 // through the OS door (AT1.5). It gives the exit code.
 func Main(names []string, handle Handler) int { return Run(realSys(), names, handle) }
 
-// realSys gives the real machine as Run needs it.
+// realSys gives the real machine as Run needs it. It takes the module's variables out of the environment: a program that
+// the module starts is not the module.
 func realSys() Sys {
 	p := osdoor.Real{}
 	env := map[string]string{}
@@ -22,6 +23,9 @@ func realSys() Sys {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			env[k] = v
 		}
+	}
+	for _, k := range []string{NameEnv, VersionEnv, TokenEnv, URLEnv, LocksEnv} {
+		p.Forget(k)
 	}
 	return Sys{Env: env, TryLock: p.TryLock, Dial: dial, Pid: p.Pid()}
 }
