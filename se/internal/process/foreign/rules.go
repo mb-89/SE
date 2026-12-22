@@ -129,7 +129,7 @@ func atLeast(count map[string]int, n int) []string {
 	return slices.Sorted(maps.Keys(count))
 }
 
-// Text states the rules for the agent. It names the files and never copies them: the harness loads its own agent file.
+// Text states the rules for the agent, and what the project gets (Output). It names the files and never copies them: the harness loads its own agent file.
 func (r Rules) Text() string {
 	lines := []string{"This project is foreign. Its house rules come first, over SE's guidance."}
 	if len(r.Written) > 0 {
@@ -153,5 +153,6 @@ func (r Rules) Text() string {
 	if len(r.Branches) > 0 {
 		lines = append(lines, "Name a branch as the others: "+strings.Join(r.Branches, ", ")+".")
 	}
-	return strings.Join(append(lines, "Follow the style that the code shows."), "\n")
+	lines = append(lines, "Follow the style that the code shows.")
+	return strings.Join(append(lines, Output()...), "\n")
 }

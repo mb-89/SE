@@ -80,11 +80,11 @@ func TestReadsStayWithinIF9(t *testing.T) {
 // F13.a: the text puts the house rules over SE's guidance and names each written rule; the code is a rule too.
 func TestRulesComeFirst(t *testing.T) {
 	want := "This project is foreign. Its house rules come first, over SE's guidance.\n" +
-		"Read and follow AGENTS.md, CONTRIBUTING.md.\nFollow the style that the code shows."
+		"Read and follow AGENTS.md, CONTRIBUTING.md.\nFollow the style that the code shows.\n" + strings.Join(foreign.Output(), "\n")
 	if got := (foreign.Rules{Written: []string{"AGENTS.md", "CONTRIBUTING.md"}}).Text(); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	want = "This project is foreign. Its house rules come first, over SE's guidance.\nFollow the style that the code shows."
+	want = "This project is foreign. Its house rules come first, over SE's guidance.\nFollow the style that the code shows.\n" + strings.Join(foreign.Output(), "\n")
 	if got := (foreign.Rules{}).Text(); got != want {
 		t.Errorf("no rules:\n%s\nwant\n%s", got, want)
 	}

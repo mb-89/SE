@@ -164,9 +164,13 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 // next step and the house rules (F13.a), with no identity line (the band shows SE), and nothing is written in the
 // repository. A chat that goes on has the rules, and an empty repository has none.
 func TestStartInAForeignProject(t *testing.T) {
+	own, _, _ := project(t, "work")
+	if a := Start(own, schema, startEvent("startup")); strings.Contains(a.Result, "house rules") || strings.Contains(a.Result, "source vault") {
+		t.Fatalf("an SE project gets the rules of a foreign one: %+v", a)
+	}
 	x, tree, _ := project(t, "work")
-	tree.Delete("se.yaml")
 	_ = tree.Seed("AGENTS.md", []byte("x"))
+	tree.Delete("se.yaml")
 	want := "mode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
 	for _, src := range []string{"startup", "clear", "compact"} {
 		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) > 0 ||
