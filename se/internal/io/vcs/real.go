@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -34,12 +33,15 @@ type Real struct {
 	Env []string
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
-	alone bool     // a variable that binds git to another repository does not count (Bound)
-	kept  kept     // the kept process of the object reads (kept.go)
-	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
-	list  atomic.Pointer[listed]
-	told  told          // what git said of the history
-	known memo          // where the repository is, and its settings (plain.go)
+	// Memory is the memory of the process, when it has one: each Real of the same folder shares what git said (shared.go).
+	Memory *files.Memory
+	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
+	// for the git of another part.
+	Hurry bool
+	alone bool          // a variable that binds git to another repository does not count (Bound)
+	kept  kept          // the kept process of the object reads (kept.go)
+	once  sync.Once     // makes own
+	own   *facts        // what git said of the repository, by facts()
 	late  bool          // git did not tell At in time where the repository is
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
 }
@@ -68,12 +70,6 @@ func within(limit time.Duration, c *exec.Cmd) (done func() (late bool)) {
 	}
 	t := time.AfterFunc(limit, func() { _ = c.Process.Kill() })
 	return func() bool { return !t.Stop() }
-}
-
-// listed are the files of one commit, as Files gave them last.
-type listed struct {
-	id    string
-	files []string
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -205,6 +201,9 @@ func (r *Real) run(stdin string, args ...string) error {
 	_, err := r.git(stdin, args...)
 	return err
 }
+
+// Top gives the folder in which r works: for one of At, the top folder.
+func (r *Real) Top() string { return r.Dir }
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
 func Top(dir string) string {
@@ -374,10 +373,75 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	out, err := r.history(ref, "log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e")
+	args := []string{"log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e"}
+	if out, ok := r.within(ref, args); ok {
+		if cs, from, err = trailed(out, ref, key); err == nil && len(cs) < 2 && len(from) < 2 { // their order is git's
+			return cs, from, nil
+		}
+	}
+	out, err := r.history(ref, args...)
 	if err != nil {
 		return nil, nil, err
 	}
+	return trailed(out, ref, key)
+}
+
+// within gives the answer of git for the range ref, "<a>..<b>", from its answer for the whole history of b, when that is
+// known and holds a. The commits of the range are in the order of that answer, and the ones that it builds on come last.
+func (r *Real) within(ref string, args []string) (string, bool) {
+	ids, err := r.fixed(ref)
+	a, b, isRange := strings.Cut(ids, "..")
+	if err != nil || !isRange || a == b {
+		return "", false
+	}
+	cut, err := r.Cut()
+	if err != nil {
+		return "", false
+	}
+	all, ok := r.facts().answered(asking(args, b, cut, []string{"--"}))
+	if !ok {
+		return "", false
+	}
+	parts, line, parents := strings.Split(all, "\x1e"), map[string]string{}, map[string][]string{}
+	for _, part := range parts {
+		if f := strings.Split(strings.TrimSpace(part), "\x1f"); len(f) >= 4 {
+			line[f[0][1:]], parents[f[0][1:]] = part, strings.Fields(f[1])
+		}
+	}
+	if line[a] == "" {
+		return "", false
+	}
+	behind := map[string]bool{} // a, and what it builds on
+	for next := []string{a}; len(next) > 0; {
+		id := next[len(next)-1]
+		if next = next[:len(next)-1]; !behind[id] {
+			behind[id], next = true, append(next, parents[id]...)
+		}
+	}
+	var out, edge []string
+	for _, part := range parts {
+		id, _, _ := strings.Cut(strings.TrimSpace(part), "\x1f")
+		if id == "" || behind[id[1:]] {
+			continue
+		}
+		out = append(out, part)
+		for _, p := range parents[id[1:]] {
+			if behind[p] && !slices.Contains(edge, p) {
+				edge = append(edge, p)
+				if line[p] == "" { // a shallow clone names it, and does not have it
+					return "", false
+				}
+			}
+		}
+	}
+	for _, p := range edge {
+		out = append(out, "-"+strings.TrimSpace(line[p])[1:])
+	}
+	return strings.Join(out, "\x1e"), true
+}
+
+// trailed reads the answer out of git for Trailed.
+func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	oldest := ""
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(strings.TrimSpace(part), "\x1f")
@@ -411,15 +475,50 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	if ref == "" {
 		ref = "HEAD"
 	}
-	if _, err := r.tip(ref); errors.Is(err, errMissing) {
+	k := r.facts()
+	id, err := r.tip(ref)
+	if errors.Is(err, errMissing) {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	if c, ok := r.heads.Load(ref); ok {
-		if id, err := r.id(ref); err == nil && id == c.(sio.Commit).ID {
-			return c.(sio.Commit), nil
-		}
+	k.mu.Lock()
+	last, was := k.heads[ref]
+	k.mu.Unlock()
+	if err != nil && was {
+		id, err = r.id(ref)
 	}
-	out, err := r.git("", "log", "-1", "--format="+format, ref, "--")
+	if err == nil {
+		if last.ID == id {
+			return last, nil
+		}
+		return shared(r, "head "+id, func() (sio.Commit, error) {
+			c, ok := k.headOf(id)
+			if !ok {
+				return r.head(ref, id)
+			}
+			k.mu.Lock()
+			defer k.mu.Unlock()
+			k.heads[ref] = c
+			return c, nil
+		})
+	}
+	return r.head(ref, ref)
+}
+
+// Tip: see sio.VersionControl.
+func (r *Real) Tip(ref string) (string, error) {
+	if ref == "" {
+		ref = "HEAD"
+	}
+	id, err := r.id(ref)
+	if errors.Is(err, errMissing) || errors.Is(err, ErrNoRepo) {
+		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return id, err
+}
+
+// head asks git for the commit that at names, and keeps it for ref.
+func (r *Real) head(ref, at string) (sio.Commit, error) {
+	out, err := r.git("", "log", "-1", "--format="+format, at, "--")
 	if err != nil {
 		if s := err.Error(); errors.Is(err, ErrNoRepo) || strings.Contains(s, "unknown revision") || strings.Contains(s, "bad revision") ||
 			strings.Contains(s, "ambiguous argument") || strings.Contains(s, "does not have any commits") {
@@ -433,7 +532,10 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	}
 	c, err := commitOf(f)
 	if err == nil {
-		r.heads.Store(ref, c)
+		k := r.facts()
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		k.heads[ref] = c
 	}
 	return c, err
 }
@@ -517,8 +619,21 @@ func (r *Real) Changed(base string) ([]string, error) {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
 	if strings.Contains(base, "..") {
-		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
 		return names(d), err
+	}
+	u, free := []string(nil), errAsk
+	if r.isHead(base) { // the usual case, which several parts ask at the same time
+		n, err := r.look(index)
+		if errors.Is(err, ErrLate) {
+			return nil, err
+		}
+		if err == nil && n.sure {
+			out := slices.Concat(n.changed, n.untracked)
+			sort.Strings(out)
+			return slices.Compact(out), nil
+		}
+		u, free = n.untracked, err
 	}
 	git, copied, done := r.ownIndex(index)
 	defer done()
@@ -532,9 +647,10 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	u, err := r.Untracked()
-	if err != nil {
-		return nil, err
+	if free != nil {
+		if u, err = r.Untracked(); err != nil {
+			return nil, err
+		}
 	}
 	// git diff calls a file gone that the index does not hold. In the copy of the index it is there, so git compares it.
 	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
@@ -868,7 +984,12 @@ func (r *Real) FastForward(branch, id string) error {
 	case old == id: // it is there
 		return nil
 	}
-	if _, err := r.git("", "merge-base", "--is-ancestor", old, id); err != nil {
+	if !r.parent(old, id) { // the merge of a push has the old commit as a parent
+		_, err = r.git("", "merge-base", "--is-ancestor", old, id)
+	} else {
+		err = nil
+	}
+	if err != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, old)

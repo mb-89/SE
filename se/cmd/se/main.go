@@ -89,7 +89,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
-	vc := vcs.At(dir)
+	vc := vcs.In(mem, dir)
 	top := vc.Dir
 	home := sio.Home(env)
 	install := home + "/.se"
