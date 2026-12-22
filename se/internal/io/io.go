@@ -510,8 +510,8 @@ type HubPort interface {
 	// Count gives the counts of a set in groups, and no member.
 	Count(name string) (Value, error)
 	// Watch calls fn with the writes of name after the call, in order, until stop. Writes close together may reach
-	// fn as one, the last; the last write always reaches it (HUB1.13). A set in groups gives its counts, and only when
-	// they changed: a watcher that needs members reads the groups it needs.
+	// fn as one, the last; the last write always reaches it (HUB1.13). A set in groups gives its counts, no
+	// member: a watcher that needs members reads the groups it needs.
 	Watch(name string, fn func(Value)) (stop func(), err error)
 	// Call asks the one responder of name and gives its answer, or its refusal. An answer is one message or a list
 	// (log/read gives log lines); one message comes as a list of one.

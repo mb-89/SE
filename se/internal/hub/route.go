@@ -495,7 +495,7 @@ func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, erro
 	if err != nil {
 		return sio.Value{}, p.lost(err)
 	}
-	if n.Group != "" && countsIn(data) != nil {
+	if n.Group != "" && headIn(data).Counts != nil {
 		ms, err := p.members(name, n, groups)
 		if err != nil {
 			return sio.Value{}, err
@@ -541,8 +541,8 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	return stop, nil
 }
 
-// watchCounts calls fn with the counts of the set in groups name after each write that changes them; for a family, a
-// write of a member (MOD1 D13). It reads no member of the set.
+// watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
+// a write of a member (MOD1 D13). It reads no member of the set.
 func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
 	sets := []string{name}
 	if msg.IsFamily(name) {
@@ -557,8 +557,8 @@ func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(),
 	var mu sync.Mutex // each member has a watch of its own: without it, fn could get older counts last
 	for _, m := range sets {
 		stop, err := p.b.values.Watch(m, func(data []byte) {
-			if countsIn(data) == nil {
-				return // a reset to the default is no write (V7)
+			if h := headIn(data); h.Counts == nil || h.Open {
+				return // a reset to the default is no write (V7); an open head has its write to come
 			}
 			mu.Lock()
 			defer mu.Unlock()

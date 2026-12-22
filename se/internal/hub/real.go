@@ -313,7 +313,10 @@ func (b jsBucket) Under(key string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	for {
 		select {
-		case e := <-w.Updates():
+		case e, ok := <-w.Updates():
+			if !ok { // the connection closed: what came so far is a part of the set
+				return nil, errors.New("the connection closed while the entries of " + key + " were read")
+			}
 			if e == nil { // each entry of the start was given
 				return out, nil
 			}

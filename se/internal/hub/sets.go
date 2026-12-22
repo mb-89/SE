@@ -21,9 +21,12 @@ import (
 // many is the number of groups from which one read of the whole set replaces a read of each group.
 const many = 64
 
-// head is the entry of a set in groups. Counts is nil in a seed entry: no writer wrote the set yet.
+// head is the entry of a set in groups. Counts is nil in a seed entry: no writer wrote the set yet. Open says that a
+// change of the groups began: while it stands, the counts may not fit the groups. A writer that ended in its change
+// leaves it, so a reader then counts the members.
 type head struct {
 	Counts map[string]int `json:"counts"`
+	Open   bool           `json:"open,omitempty"`
 }
 
 // groupKey gives the key of the entry of a group: the name and a hash of the group, because a key takes fewer
@@ -64,34 +67,20 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 	known bool) error {
 	p.b.changing.Lock()
 	defer p.b.changing.Unlock()
-	was, err := p.counts(name)
+	was, err := p.counts(name, n)
 	if err != nil {
 		return err
 	}
-	only := groups // nil: the whole set was read, so it is counted anew
-	if len(groups) == 0 || len(groups) > many {
-		only = nil
-	}
-	old, err := p.members(name, n, only)
+	old, err := p.members(name, n, groups)
 	if err != nil {
 		return err
 	}
 	now := maps.Clone(was)
-	if now == nil || only == nil {
-		now = map[string]int{}
-		for _, ms := range old {
-			add(now, n, ms, 1)
+	if now == nil { // the first write: one that ended early may have left groups
+		if now, err = p.tally(name, n); err != nil {
+			return err
 		}
 	}
-	other := func(string) bool { return false } // whether the change leaves the group alone
-	if len(groups) > 0 {
-		mine := map[string]bool{}
-		for _, g := range groups {
-			mine[g] = true
-		}
-		other = func(g string) bool { return !mine[g] }
-	}
-	maps.DeleteFunc(old, func(g string, _ []msg.Message) bool { return other(g) })
 	ms, err := fn(flat(old))
 	if err != nil {
 		return err
@@ -99,7 +88,7 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 	next := map[string][]msg.Message{}
 	for _, m := range ms {
 		g := msg.Field(m, n.Group)
-		if other(g) {
+		if len(next[g]) == 0 && len(groups) > 0 && !slices.Contains(groups, g) {
 			return refused(fmt.Sprintf("a change of %s gives a member of the group %q, which it did not name", name, g),
 				"a change gives members of the groups it names only", "name the group in the change")
 		}
@@ -115,6 +104,20 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 			puts[g] = data
 		}
 	}
+	var gone []string // the groups that have no member any more
+	for g := range old {
+		if len(next[g]) == 0 {
+			gone = append(gone, g)
+		}
+	}
+	if len(puts)+len(gone) == 0 && (was != nil || len(now) == 0 && !known) {
+		return nil
+	}
+	if was != nil { // before the first write the seed entry says that the set is not known
+		if err := p.putHead(name, head{Counts: was, Open: true}); err != nil {
+			return err
+		}
+	}
 	for _, g := range slices.Sorted(maps.Keys(puts)) {
 		if _, err := p.b.values.Put(groupKey(name, g), puts[g]); err != nil {
 			return p.lost(err)
@@ -122,19 +125,19 @@ func (p *port) change(name string, n msg.Name, groups []string, fn func([]msg.Me
 		add(now, n, old[g], -1)
 		add(now, n, next[g], 1)
 	}
-	for _, g := range slices.Sorted(maps.Keys(old)) {
-		if len(next[g]) > 0 {
-			continue
-		}
+	slices.Sort(gone)
+	for _, g := range gone {
 		if err := p.b.values.Delete(groupKey(name, g)); err != nil {
 			return p.lost(err)
 		}
 		add(now, n, old[g], -1)
 	}
-	if maps.Equal(was, now) && (was != nil || !known) {
-		return nil
-	}
-	data, err := json.Marshal(head{now})
+	return p.putHead(name, head{Counts: now})
+}
+
+// putHead writes the head of the set name.
+func (p *port) putHead(name string, h head) error {
+	data, err := json.Marshal(h)
 	if err != nil {
 		return err
 	}
@@ -158,7 +161,7 @@ func (p *port) Count(name string) (sio.Value, error) {
 // count gives the value name with its counts and no member.
 func (p *port) count(name string, n msg.Name) (sio.Value, error) {
 	return p.each(name, func(m string) (sio.Value, error) {
-		counts, err := p.counts(m)
+		counts, err := p.counts(m, n)
 		if err != nil {
 			return sio.Value{}, err
 		}
@@ -169,24 +172,51 @@ func (p *port) count(name string, n msg.Name) (sio.Value, error) {
 	})
 }
 
-// counts gives the counts in the head of the set name; nil while no writer wrote it.
-func (p *port) counts(name string) (map[string]int, error) {
+// counts gives the counts of the set name; nil while no writer wrote it.
+func (p *port) counts(name string, n msg.Name) (map[string]int, error) {
 	data, _, err := p.b.values.Get(name)
 	if err != nil && !errors.Is(err, ErrNoKey) {
 		return nil, p.lost(err)
 	}
-	return countsIn(data), nil
+	h := headIn(data)
+	if !h.Open {
+		return h.Counts, nil
+	}
+	return p.tally(name, n)
 }
 
-// countsIn gives the counts in the head entry data; nil for a seed entry.
-func countsIn(data []byte) map[string]int {
+// tally counts the members of the set name.
+func (p *port) tally(name string, n msg.Name) (map[string]int, error) {
+	all, err := p.members(name, n, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for _, ms := range all {
+		add(out, n, ms, 1)
+	}
+	return out, nil
+}
+
+// headIn gives the head in the entry data; one with no counts for a seed entry.
+func headIn(data []byte) head {
 	var h head
 	_ = json.Unmarshal(data, &h) // no head: no writer
-	return h.Counts
+	return h
 }
 
 // members gives the members of the set name by group: of the groups given, or of every group for none.
 func (p *port) members(name string, n msg.Name, groups []string) (map[string][]msg.Message, error) {
+	if len(groups) > many {
+		all, err := p.members(name, n, nil)
+		mine := map[string][]msg.Message{}
+		for _, g := range groups {
+			if ms, ok := all[g]; ok {
+				mine[g] = ms
+			}
+		}
+		return mine, err
+	}
 	entries := map[string][]byte{}
 	if len(groups) == 0 {
 		var err error

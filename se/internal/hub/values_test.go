@@ -49,6 +49,19 @@ func found(path string, line int, severity string) *msg.Finding {
 		Line: line, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help doc-001"}
 }
 
+// endsAfter is the bucket of a writer that ends after its next puts.
+type endsAfter struct {
+	Bucket
+	puts int
+}
+
+func (b *endsAfter) Put(key string, data []byte) (uint64, error) {
+	if b.puts--; b.puts < 0 {
+		return 0, errors.New("the writer ended")
+	}
+	return b.Bucket.Put(key, data)
+}
+
 // bucketOf gives the value bucket of the bus b.
 func bucketOf(t *testing.T, b *Bus) Bucket {
 	t.Helper()
@@ -200,7 +213,7 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			instance, name, fixture string
 			again                   bool // the equal write is published
 		}{{"work", "work/state", "state/se-status.yaml", false}, {"checks", "findings/checks", "finding/i2-w1.yaml", false},
-			{"agent", "session/events", "session/a-compaction.yaml", true}} {
+			{"agent", "session/events", "session/a-compaction.yaml", true}, {"items", "items/changed", "item/a-hand-edit-of-f12.yaml", true}} {
 			w := portOf(t, b, c.instance)
 			var revs [2]uint64
 			for i := range revs {
@@ -280,15 +293,78 @@ func valueSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err := w.Write(findingsSet, ms...); err != nil {
 			t.Fatal(err)
 		}
-		// a writer that ended between a group and the head leaves counts that are wrong
-		if _, err := bucketOf(t, b).Put(findingsSet, []byte(`{"counts":{"error":7}}`)); err != nil {
+		if err := w.Write(findingsSet, ms[1], found("c.md", 1, "warning")); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.Write(findingsSet, ms...); err != nil {
+		if v, _ := w.Count(findingsSet); !maps.Equal(v.Counts, map[string]int{"error": 1, "warning": 1}) {
+			t.Errorf("the counts after a second whole write: %v; want 1 error, 1 warning", v.Counts)
+		}
+		if v, _ := w.Read(findingsSet); len(v.Messages) != 2 {
+			t.Errorf("the set after a second whole write: %d members; want 2", len(v.Messages))
+		}
+	})
+	t.Run("a writer that ends in its change leaves no wrong count", func(t *testing.T) {
+		for _, c := range []struct {
+			what   string
+			puts   int // the entries that the writer writes before it ends
+			first  bool
+			counts map[string]int // what a reader counts then; nil: not known
+		}{{"before the entry", 1, false, map[string]int{"error": 1}}, {"before the counts", 2, false, map[string]int{"error": 2}},
+			{"in the first write", 1, true, nil}} {
+			x := newMachine(t)
+			b := openOn(t, x, "ws-one", embedded(t))
+			w := portOf(t, b, "checks")
+			change := func(path string) error {
+				return w.Change(findingsSet, []string{path}, func([]msg.Message) ([]msg.Message, error) {
+					return []msg.Message{found(path, 1, "error")}, nil
+				})
+			}
+			if !c.first {
+				if err := change("a.md"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			whole := b.values
+			b.values = &endsAfter{whole, c.puts}
+			refusal(t, change("b.md"), "the writer ended")
+			b.values = whole
+			if v, err := w.Count(findingsSet); err != nil || v.Provided == c.first || !maps.Equal(v.Counts, c.counts) {
+				t.Errorf("a writer that ended %s: the counts are %v %v; want %v", c.what, v.Counts, err, c.counts)
+			}
+			if err := change("b.md"); err != nil { // the next check of the file
+				t.Fatal(err)
+			}
+			want := map[string]int{"error": 2}
+			if c.first {
+				want["error"] = 1
+			}
+			if v, err := w.Count(findingsSet); err != nil || !maps.Equal(v.Counts, want) {
+				t.Errorf("a writer that ended %s: the counts after the next change are %v %v; want %v", c.what, v.Counts, err, want)
+			}
+		}
+	})
+	t.Run("a watcher of a set wakes when a member changes and the counts do not", func(t *testing.T) {
+		x := newMachine(t)
+		b := openOn(t, x, "ws-one", embedded(t))
+		w := portOf(t, b, "checks")
+		woke := make(chan map[string]int, 9)
+		stop, err := portOf(t, b, "work").Watch("findings/*", func(v sio.Value) { woke <- v.Counts })
+		if err != nil {
 			t.Fatal(err)
 		}
-		if v, _ := w.Count(findingsSet); v.Counts["error"] != 2 {
-			t.Errorf("the counts after a whole write: %v; want 2 errors", v.Counts)
+		defer stop()
+		for line := 1; line < 3; line++ {
+			if err := w.Write(findingsSet, found("a.md", line, "error")); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case got := <-woke:
+				if got["error"] != 1 {
+					t.Errorf("the watch gave %v; want 1 error", got)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatalf("the watch got no write of line %d", line)
+			}
 		}
 	})
 	t.Run("workspaces keep their own values", func(t *testing.T) {

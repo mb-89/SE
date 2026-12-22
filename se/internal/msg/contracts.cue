@@ -320,6 +320,7 @@ package msg
 	type:      "item"
 	many:      "set"
 	key:       "path"
+	event:     true
 	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
 	invariant: #Items
 	default:   #Empty // no change
