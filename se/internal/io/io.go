@@ -337,6 +337,17 @@ type Answer struct {
 type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
+	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
+	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	Within bool
+}
+
+// Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
+func (c Caller) Said() string {
+	if c.By == "agent" || c.Within {
+		return "agent"
+	}
+	return "person"
 }
 
 // Harness (C39): one adapter per dialect. Only this module reads the harness's environment variables; the
