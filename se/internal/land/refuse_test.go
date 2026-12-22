@@ -1,0 +1,201 @@
+package land
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/programs"
+)
+
+// What a person loses when a push or a release goes on where it must stop. se test --mutate found that no test saw
+// these stops: the code could leave each one out.
+
+// Each push to dev carries the next number in its trailer: the retro counts the pushes by it. A trailer that is no
+// number does not count.
+func TestPushDevNumbersEachPush(t *testing.T) {
+	x, tree, g := world(t)
+	for want := 1; want <= 3; want++ {
+		_ = tree.Seed("notes/a.md", []byte("A note "+strconv.Itoa(want)+".\n"))
+		if _, err := g.Commit("work", sio.Trailers{{Key: "SE-Push-Dev", Value: "many"}}, []string{"notes/a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if a := PushDev(x, schema()); a.Kind != cli.Done {
+			t.Fatalf("push %d: %+v", want, a)
+		}
+		log, _ := g.Log("main")
+		if got := log[0].Trailers.Get("SE-Push-Dev"); got != strconv.Itoa(want) {
+			t.Errorf("push %d has the number %q", want, got)
+		}
+	}
+}
+
+// refusedDev runs a push to dev that must be refused with the cause, and leave the dev branch and the branch of the call.
+func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
+	t.Helper()
+	before, _ := x.VCS.Log("main")
+	on, _ := x.VCS.Branch()
+	a := PushDev(x, schema())
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.Contains(a.Note.Remedy, remedy) {
+		t.Errorf("got %+v; want the refusal %q with %q", a, cause, remedy)
+	}
+	if after, _ := x.VCS.Log("main"); after[0].ID != before[0].ID {
+		t.Error("main moved")
+	}
+	if now, _ := x.VCS.Branch(); now != on {
+		t.Errorf("on %s after the refusal, not on %s", now, on)
+	}
+}
+
+// A push from the dev branch itself, or with no new commit, has nothing to push: it says so and makes no empty merge.
+func TestPushDevWithNothingToPush(t *testing.T) {
+	x, _, g := world(t)
+	_ = g.Checkout("main")
+	refusedDev(t, x, "on main: no work branch to push", "on the work branch")
+	if err := g.CheckoutNew("idle"); err != nil {
+		t.Fatal(err)
+	}
+	refusedDev(t, x, "nothing to push: idle has no commit that main lacks", "commit the work on idle")
+}
+
+// Two sides that changed one file: the push names the file, merges nothing and gives the work branch back.
+func TestPushDevConflict(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	_ = tree.Seed("notes/a.md", []byte("Another note.\n"))
+	if _, err := g.Commit("a note on main", nil, []string{"notes/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	refusedDev(t, x, "merge conflict with main in notes/a.md", "merge main into work")
+	if b, _ := tree.Read("notes/a.md"); string(b) != "A note.\n" {
+		t.Errorf("notes/a.md is %q; want the text of the work branch", b)
+	}
+}
+
+// pyWorld is world with a Python test on the work branch; pytest answers result ("PASSED" or "FAILED") for it.
+func pyWorld(t *testing.T, x sio.IO, commit func(p, s string), result *string) sio.IO {
+	t.Helper()
+	p := programs.NewFake()
+	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		exit := map[bool]int{true: 1}[*result == "FAILED"]
+		return sio.Result{Exit: exit, Stdout: *result + " test_a.py::test_a - assert 1 == 2\n1 test in 0.03s\n"}
+	})
+	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	commit("modules.yaml", "format: modules/1\nmodule:\n  - {name: app, folder: app}\n")
+	commit("test_a.py", "# traces: app\ndef test_a(): pass\n")
+	return x
+}
+
+// A test that fails on the merged tree stops the push to dev and is named; once it passes, the same push goes through.
+func TestPushDevStopsAtAFailedTest(t *testing.T) {
+	x, tree, g := world(t)
+	result := "FAILED"
+	x = pyWorld(t, x, func(p, s string) {
+		_ = tree.Seed(p, []byte(s))
+		if _, err := g.Commit(p, nil, []string{p}); err != nil {
+			t.Fatal(err)
+		}
+	}, &result)
+	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
+	result = "PASSED"
+	if a := PushDev(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
+		t.Errorf("with the test repaired: %+v", a)
+	}
+}
+
+// A release stops before it checks anything when tracked files are not committed: the release would lack them.
+func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	_ = tree.Seed("notes/a.txt", []byte("changed\n"))
+	rel := mustLog(t, g, "release")
+	a, out := release(x, "y\n")
+	if a.Kind != cli.Refusal || a.Note.Cause != "uncommitted changes in 1 files (notes/a.txt)" || out != "" {
+		t.Errorf("got %+v, said %q", a, out)
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 || mustLog(t, g, "release") != rel {
+		t.Errorf("tags %v, or the release branch moved", tags)
+	}
+}
+
+// A failed test of the release suite gives no question, no push and no tag.
+func TestReleaseStopsAtAFailedTest(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	result := "FAILED"
+	x = pyWorld(t, x, func(p, s string) {
+		_ = tree.Seed(p, []byte(s))
+		if _, err := g.Commit("feat: "+p, nil, []string{p}); err != nil {
+			t.Fatal(err)
+		}
+	}, &result)
+	a, out := release(x, "y\n")
+	if a.Kind != cli.Refusal || a.Note.Cause != "the release suite failed: 1 of 1 tests (test_a.py::test_a)" ||
+		strings.Contains(out, "Push and tag?") {
+		t.Errorf("got %+v, said %q", a, out)
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Errorf("tags %v", tags)
+	}
+}
+
+// With a remote, a release pushes the branch, then the tag. A remote that refuses the branch gets no tag, and none is
+// made here: a tag says that this release is out.
+func TestReleaseToARemote(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	far := g.InitBare("/far")
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	far.Refuse("denied by policy")
+	a, _ := release(x, "y\n")
+	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: release not pushed: ") || !strings.Contains(a.Note.Cause, "denied by policy") {
+		t.Errorf("refused by the remote: %+v", a)
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Errorf("tags %v after a refused push", tags)
+	}
+
+	x, tree, g, _ = releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	g.InitBare("/far")
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	a, _ = release(x, "y\n")
+	tip := mustLog(t, g, "release")
+	if a.Kind != cli.Done || a.Result != "pushed release "+tip[:6]+"; tagged v0.1.0 on release" || len(a.Warnings) != 0 {
+		t.Errorf("got %+v", a)
+	}
+	if on, _ := g.Branch(); on != "main" {
+		t.Errorf("on %s after the release", on)
+	}
+}
+
+// A second release with no commit since the tag is refused; it makes no empty version.
+func TestReleaseTwice(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done {
+		t.Fatalf("first: %+v", a)
+	}
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "nothing to release: no commit since v0.1.0" {
+		t.Errorf("second: %+v", a)
+	}
+	tags, _ := g.Tags()
+	if names := slices.Collect(func(yield func(string) bool) {
+		for _, tag := range tags {
+			if !yield(tag.Name) {
+				return
+			}
+		}
+	}); !slices.Equal(names, []string{"v0.1.0"}) {
+		t.Errorf("tags %v", names)
+	}
+}
