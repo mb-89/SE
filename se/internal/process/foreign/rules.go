@@ -44,7 +44,7 @@ type Rules struct {
 	Written      []string // the files with written rules
 	Conventional bool     // the subjects have the form type(scope): subject
 	SubjectMax   int      // the length that nine of ten subjects keep; 0: no history
-	Trailers     []string // the trailers that at least half of the commits carry
+	Trailers     []string // the trailers that a person puts on nearly each commit (trailers)
 	Examples     []string // the newest subjects
 	Branches     []string // the prefixes that at least two branches share, such as feature/
 }
@@ -99,7 +99,7 @@ func (r *Rules) commits(cs []sio.Commit) {
 		return
 	}
 	var lengths []int
-	form, trailers := 0, map[string]int{}
+	form := 0
 	for i, c := range cs {
 		subject, _, _ := strings.Cut(c.Message, "\n")
 		if i < 3 {
@@ -109,18 +109,48 @@ func (r *Rules) commits(cs []sio.Commit) {
 		if conventional.MatchString(subject) {
 			form++
 		}
-		keys := map[string]bool{}
-		for _, t := range c.Trailers {
-			keys[t.Key] = true
-		}
-		for k := range keys {
-			trailers[k]++
-		}
 	}
 	slices.Sort(lengths)
 	r.SubjectMax = lengths[(len(lengths)*9+9)/10-1]
 	r.Conventional = form*10 >= len(cs)*8
-	r.Trailers = atLeast(trailers, (len(cs)+1)/2)
+	r.Trailers = trailers(cs)
+}
+
+// byATool is the subject of a merge or a release: a tool writes it, with trailers of its own.
+var byATool = regexp.MustCompile(`^(?i:merge|integrate|release|bump|revert)\b`)
+
+// fewest is how many commits of a person show a habit.
+const fewest = 5
+
+// trailers gives the trailers for a person's next commit: three of four of their commits carry them. A key whose value
+// is another one on most commits, such as Change-Id, is none, and neither is one that an agent's session sets itself.
+func trailers(cs []sio.Commit) []string {
+	made, count, values := 0, map[string]int{}, map[string]map[string]bool{}
+	for _, c := range cs {
+		if byATool.MatchString(c.Message) {
+			continue
+		}
+		made++
+		seen := map[string]bool{}
+		for _, t := range c.Trailers {
+			if !seen[t.Key] {
+				seen[t.Key] = true
+				count[t.Key]++
+			}
+			if values[t.Key] == nil {
+				values[t.Key] = map[string]bool{}
+			}
+			values[t.Key][t.Value] = true
+		}
+	}
+	if made < fewest {
+		return nil
+	}
+	maps.DeleteFunc(count, func(k string, n int) bool {
+		key := strings.ToLower(k)
+		return len(values[k])*2 > n || key == "co-authored-by" || strings.HasSuffix(key, "-session")
+	})
+	return atLeast(count, (made*3+3)/4)
 }
 
 // atLeast gives the keys that count n or more, sorted.
