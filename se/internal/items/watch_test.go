@@ -318,6 +318,38 @@ func TestNewIgnoredAndDeleted(t *testing.T) {
 	}
 }
 
+// A step of the process owns files of any kind, and its state changes with them: items/changed names a file that Also
+// names when it changes, when it goes, and when a rescan finds it as committed again.
+func TestFollowedFiles(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/goals.md", item("F12", "One", ""))
+	w.seed("src/x.go", "package x\n")
+	w.commit()
+	r := newRig(t, w)
+	r.w.o.Also = func(p string) bool { return p == "docs/goals.md" || p == "src/x.go" }
+	gone := func(p string) { w.tree.Delete(p); r.src.Remove(p) }
+	for _, c := range []struct {
+		what string
+		do   func()
+		want string
+	}{
+		{"an edit", func() { r.edit("src/x.go", "package y\n") }, "src/x.go"},
+		{"a file that goes", func() { gone("src/x.go") }, "src/x.go"},
+		{"an empty file in its place", func() { r.edit("src/x.go", "") }, "src/x.go"},
+		{"a rescan of the file as committed", func() { w.seed("src/x.go", "package x\n"); r.src.Lose(nil) }, "src/x.go"},
+		{"an item that goes", func() { gone("docs/goals.md") }, "docs/goals.md"},
+	} {
+		if err := w.port.Write(ChangedName); err != nil {
+			t.Fatal(err)
+		}
+		c.do()
+		r.burst()
+		if got := itemPaths(r.changed()); !slices.Equal(got, []string{c.want}) {
+			t.Errorf("%s: items/changed %v; want %s", c.what, got, c.want)
+		}
+	}
+}
+
 // W4: lost events give a rescan: an edit with no event is found.
 func TestLostEventsRescan(t *testing.T) {
 	w := newWorld(t)

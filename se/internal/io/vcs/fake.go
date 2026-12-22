@@ -424,11 +424,19 @@ func (f *Fake) Tag(name, _ string) error {
 }
 
 func (f *Fake) Changed(base string) ([]string, error) {
-	id, err := f.resolve(base)
+	from, to, commits := strings.Cut(base, "..")
+	id, err := f.resolve(from)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(diff(f.treeOf(id), f.Tree.Snapshot()), f.Tree.IsLocal), nil
+	now := f.Tree.Snapshot()
+	if commits {
+		if to, err = f.resolve(to); err != nil {
+			return nil, err
+		}
+		now = f.treeOf(to)
+	}
+	return slices.DeleteFunc(diff(f.treeOf(id), now), f.Tree.IsLocal), nil
 }
 
 // Untracked: with no commit on HEAD, every file is untracked.

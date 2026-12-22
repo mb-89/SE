@@ -23,8 +23,9 @@ type Real struct {
 	root string
 	h    windows.Handle
 	stop windows.Handle // the event that ends run
-	// mark is the start of the name of a mark's file, in the .git of the root: the system reports it in the one queue
-	// with the changes under the root. "" with no such folder: each mark then comes after a Lost.
+	// mark is the start of the path of a mark's file, in the .git of the root, else in its .se (a linked worktree has a
+	// .git that is a file): the system reports it in the one queue with the changes under the root. "" with no such
+	// folder: each mark then comes after a Lost.
 	mark string
 	// dirs are the folders under the root, by their path: a folder that goes or moves names no file in it. Only run
 	// reads and changes them after Open.
@@ -35,6 +36,9 @@ type Real struct {
 	buf  [1 << 14]uint32 // the system wants the entries at a multiple of 4 bytes
 	ov   windows.Overlapped
 }
+
+// marks begins the name of a mark's file in its folder.
+const marks = "/se-mark-"
 
 // shortName is a part of a path that may be the short form of a longer name.
 var shortName = regexp.MustCompile(`~\d`)
@@ -73,8 +77,11 @@ func Open(root string) (*Real, error) {
 		r.free()
 		return nil, fmt.Errorf("watch: %w", err)
 	}
-	if fi, err := os.Stat(filepath.Join(abs, ".git")); err == nil && fi.IsDir() {
-		r.mark = fmt.Sprintf("se-mark-%d-%d-", os.Getpid(), uintptr(r.h))
+	for _, d := range []string{".git", ".se"} {
+		if fi, err := os.Stat(filepath.Join(abs, d)); err == nil && fi.IsDir() {
+			r.mark = fmt.Sprintf("%s%s%d-%d-", d, marks, os.Getpid(), uintptr(r.h))
+			break
+		}
 	}
 	r.add("", nil)
 	go r.run()
@@ -111,7 +118,10 @@ func (r *Real) add(rel string, found func(string)) {
 			return nil
 		}
 		if q = filepath.ToSlash(q); skip(q) {
-			return filepath.SkipDir
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil // the .git of a linked worktree is a file: SkipDir would skip the rest of its folder
 		}
 		if d.IsDir() {
 			r.dirs[q] = true
@@ -170,7 +180,7 @@ func (r *Real) entries(n uint32) {
 
 // change reports one change of the path rel.
 func (r *Real) change(action uint32, rel string) {
-	if m, ok := strings.CutPrefix(rel, ".git/"+r.mark); ok && r.mark != "" {
+	if m, ok := strings.CutPrefix(rel, r.mark); ok && r.mark != "" {
 		if n, err := strconv.ParseUint(m, 10, 64); err == nil && action == windows.FILE_ACTION_ADDED {
 			r.send(sio.Change{Mark: n})
 		}
@@ -179,7 +189,7 @@ func (r *Real) change(action uint32, rel string) {
 	gone := action == windows.FILE_ACTION_REMOVED || action == windows.FILE_ACTION_RENAMED_OLD_NAME
 	came := action == windows.FILE_ACTION_ADDED || action == windows.FILE_ACTION_RENAMED_NEW_NAME
 	switch {
-	case skip(rel):
+	case skip(rel) || strings.HasPrefix(rel, ".se"+marks): // also the mark of another watcher
 	case shortName.MatchString(rel): // it may be a short name (RUNNER~1), which no reader knows
 		r.send(sio.Change{Lost: true, Err: errors.New("watch: a change under the short name " + rel)})
 	case gone && r.dirs[rel]:
@@ -211,7 +221,7 @@ func (r *Real) Mark(n uint64) error {
 		r.send(sio.Change{Mark: n})
 		return nil
 	}
-	f := filepath.Join(r.root, ".git", r.mark+strconv.FormatUint(n, 10))
+	f := filepath.Join(r.root, filepath.FromSlash(r.mark)+strconv.FormatUint(n, 10))
 	return errors.Join(os.WriteFile(f, nil, 0o600), os.Remove(f)) // the system has noted it by now
 }
 

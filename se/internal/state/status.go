@@ -87,7 +87,7 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 }
 
 // holds says whether the commit log[0] holds an owned path of the step (C42).
-func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
+func holds(g sio.VersionControl, log []sio.Commit, s Step) (bool, error) {
 	return wstate.Holds(g, log, workStep(s))
 }
 

@@ -51,7 +51,7 @@ func (r Real) modes() (dir, file os.FileMode) {
 
 // rules are the rules with the repository's absolute path, comparing real paths.
 func (r Real) rules() Rules {
-	if r.Repo == "" {
+	if r.Repo == "" && !r.NoRepo {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
 		}

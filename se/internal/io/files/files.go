@@ -53,6 +53,9 @@ type Rules struct {
 	Home    string   // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
 	Temp    string   // absolute path of the temp folder; "" for none
 	Repo    string   // absolute path of the repository: an absolute path in it is a path of the repository
+	// NoRepo is a caller in no repository, such as the daemon for a call from a plain folder: a relative path is then
+	// refused, and never read as a path of the folder that this process runs in.
+	NoRepo bool
 	// real gives the real path of an absolute path: every symbolic link resolved, as far as the path exists
 	// (the E6 design: targets are resolved through symbolic links). nil: the path as it is.
 	real func(p string) string
@@ -77,7 +80,7 @@ func (r Rules) where(p string) (string, area, error) {
 	q := clean(p)
 	out := &sio.Refused{Msg: p + " is outside the repository, the installation and the temp folder"}
 	if !abs(q) {
-		if q == ".." || strings.HasPrefix(q, "../") {
+		if r.NoRepo || q == ".." || strings.HasPrefix(q, "../") {
 			return "", 0, out
 		}
 		return q, repo, nil
