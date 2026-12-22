@@ -65,6 +65,95 @@ var date = time.Date(2026, 12, 8, 19, 27, 20, 0, time.UTC)
 // The contract suite of C37, run against the fake always and against the real module when SE_REAL=1 (the real
 // suite pushes to a local bare repository, never to a service).
 func suite(t *testing.T, make func(t *testing.T) rig) {
+	t.Run("outgoing: the addresses, the commits that the remote lacks and the lines that they add", func(t *testing.T) { // WQ4.4
+		r := make(t)
+		url := r.remote("origin")
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("a b.md", "one\ntwo\nthree\n")
+		first, err := r.g.Commit("first\n\n+ a line", nil, []string{"a b.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.write("a b.md", "one\ntwo and more\nthree\n++ four\nfive\n")
+		if _, err = r.g.Commit("second", nil, []string{"a b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Tag("v1", "the message of v1"); err != nil {
+			t.Fatal(err)
+		}
+		added := func(sent []sio.Sent) string {
+			var out []string
+			for _, c := range sent {
+				subject, _, _ := strings.Cut(c.Message, "\n")
+				out = append(out, subject)
+				for _, a := range c.Adds {
+					out = append(out, fmt.Sprintf("%s:%d %q", a.Path, a.Line, a.Text))
+				}
+			}
+			return strings.Join(out, "; ")
+		}
+		const want = `second; a b.md:2 "two and more"; a b.md:4 "++ four\nfive"; first; a b.md:1 "one\ntwo\nthree"`
+		for _, to := range []string{"origin", url} { // the address of a remote counts as the remote
+			at, sent, err := r.g.Outgoing(to, "HEAD", 0)
+			if err != nil || !slices.Equal(at, []string{url}) || added(sent) != want {
+				t.Errorf("to %s: %v %v %s; want %s to %s", to, at, err, added(sent), want, url)
+			} else if last := sent[len(sent)-1]; last.ID != first || last.Author != r.author || last.Message != "first\n\n+ a line" {
+				t.Errorf("the first commit: %+v", last)
+			}
+		}
+		if _, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0); err != nil || len(sent) != 3 {
+			t.Errorf("to an unknown place: %d commits, %v; want the whole history", len(sent), err)
+		}
+		if at, _, err := r.g.Outgoing("origin", "HEAD", 10); !errors.Is(err, sio.ErrTooMuch) || len(at) != 1 {
+			t.Errorf("with a limit: %v %v; want ErrTooMuch and the address", at, err)
+		}
+		if _, sent, err := r.g.Outgoing("origin", "refs/tags/v1", 0); err != nil || len(sent) != 3 || sent[0].Message != "the message of v1" {
+			t.Errorf("a tag: %+v %v; want its message first", sent, err)
+		}
+		if err := r.g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Fetch("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, sent, err := r.g.Outgoing("origin", "main", 0); err != nil || len(sent) != 0 {
+			t.Errorf("after the push: %+v %v; want nothing", sent, err)
+		}
+		if _, _, err := r.g.Outgoing("origin", "nosuch", 0); err == nil {
+			t.Error("a ref that is not there gives no error")
+		}
+	})
+	t.Run("outgoing: of a merge, the lines that no parent has", func(t *testing.T) { // WQ4.4
+		r := make(t)
+		r.write("a.md", "base\n")
+		if _, err := r.g.Commit("base", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		r.branch("side")
+		r.write("b.md", "side\n")
+		if _, err := r.g.Commit("side", nil, []string{"b.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		r.write("c.md", "main\n")
+		if _, err := r.g.Commit("main", nil, []string{"c.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := r.g.Merge("side", "join", nil); err != nil {
+			t.Fatal(err)
+		}
+		_, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0)
+		if err != nil || len(sent) == 0 || sent[0].Message != "join" || len(sent[0].Adds) != 0 {
+			t.Errorf("%+v %v; want a merge that adds nothing", sent, err)
+		}
+	})
 	t.Run("identity: the one git commits with (the identity door)", func(t *testing.T) { // C37 (CR-13 #846)
 		r := make(t)
 		name, email, err := r.id.Identity()

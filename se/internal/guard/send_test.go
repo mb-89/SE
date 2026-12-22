@@ -1,0 +1,205 @@
+package guard_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/testkit/toolcall"
+)
+
+// sending gives a repository at /w/proj on the branch work, whose remote origin is at the address and holds main. mark makes
+// it an SE project. The person's private list has the term Jane Roe and calls git.example.org not public.
+func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs.Fake) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se"})
+	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
+	if mark {
+		_ = tree.Seed("se.yaml", []byte("{}\n"))
+	}
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("first, by Jane Roe", false); err != nil {
+		t.Fatal(err)
+	}
+	g.InitBare(address)
+	if err := g.AddRemote("origin", address); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Push("origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Fetch("origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("/home/p/.se/private.local", []byte("Jane Roe\nhost:git\\.example\\.org\n"))
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), // no Home, as in the daemon
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/home/p/.se"}, tree, g
+}
+
+const public = "https://github.com/o/r.git"
+
+// commit commits the file with the text.
+func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, text, message string) {
+	t.Helper()
+	_ = tree.Seed(p, []byte(text))
+	if _, err := g.Commit(message, nil, []string{p}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// refusedSend checks that the answer refuses with the rule private.send, says each of want, and holds no private text.
+func refusedSend(t *testing.T, what string, a cli.Answer, want ...string) {
+	t.Helper()
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "private.send") {
+		t.Errorf("%s: %+v; want a refusal of private.send", what, a)
+		return
+	}
+	for _, w := range want {
+		if !strings.Contains(a.Note.Cause+a.Note.Remedy, w) {
+			t.Errorf("%s: %+v; want it to say %q", what, a.Note, w)
+		}
+	}
+	if strings.Contains(a.Note.Cause+a.Note.Remedy, "Roe") {
+		t.Errorf("%s: the refusal holds the private text: %+v", what, a.Note)
+	}
+}
+
+// F54.d: a push by an agent to a public host with a private term in it is refused, in a project of SE and in one that is not.
+func TestForeignPushToPublicHostRefused(t *testing.T) {
+	for _, mark := range []bool{false, true} {
+		x, tree, g := sending(t, public, mark)
+		commit(t, tree, g, "notes/a.md", "one\ntwo Jane Roe\n", "a note")
+		for _, line := range []string{"git push origin work", "git push", "git push -u origin HEAD", "git push origin work:refs/heads/x", "git push --all origin",
+			"git -C /w/proj push origin work", "cd /w/proj && git push origin work", "git push origin \"$(git branch --show-current)\"", "git push " + public + " work", "git push git@github.com:o/other.git work"} {
+			refusedSend(t, fmt.Sprintf("SE project %v, %s", mark, line), call(t, x, line), "github.com", "notes/a.md line 2 column 5: private-term")
+		}
+		for _, line := range []string{"git push origin main", "git push origin --delete work", "git push --dry-run origin work", "git status", "git fetch origin", "git push origin :old"} {
+			if a := call(t, x, line); a.Kind != cli.Done && strings.Contains(a.Note.Cause, "private.send") {
+				t.Errorf("SE project %v, %s: %+v; it sends nothing private", mark, line, a)
+			}
+		}
+	}
+}
+
+// F54.d: a host that the person's list calls not public, and a folder of this computer, get the same push with no check.
+func TestPushToPrivateHostNotChecked(t *testing.T) {
+	for _, address := range []string{"git@git.example.org:o/r.git", "/w/far.git"} {
+		x, tree, g := sending(t, address, false)
+		commit(t, tree, g, "notes/a.md", "Jane Roe\n", "a note")
+		if a := call(t, x, "git push origin work"); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", address, a)
+		}
+	}
+}
+
+// F54.d: only what the push adds is read: an old file and an old commit with a private term stop nothing.
+func TestOnlyOutgoingLinesChecked(t *testing.T) {
+	x, tree, g := sending(t, public, false)
+	commit(t, tree, g, "README.md", "Jane Roe stands in an old file.\nA new line.\n", "a line more")
+	if a := call(t, x, "git push origin work"); a.Kind != cli.Done {
+		t.Errorf("%+v", a)
+	}
+}
+
+// F54.d: the message of a commit and a tag are read, too.
+func TestSeededMessageAndAuthor(t *testing.T) {
+	x, tree, g := sending(t, public, false)
+	commit(t, tree, g, "a.md", "fine\n", "Fix\n\nas Jane Roe said")
+	refusedSend(t, "a message", call(t, x, "git push origin work"), "the message of commit", "line 3")
+
+	x, tree, g = sending(t, public, false)
+	commit(t, tree, g, "a.md", "fine\n", "Fix")
+	if err := g.Tag("v1", "for Jane Roe"); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"git push origin v1", "git push origin tag v1", "git push --tags"} {
+		refusedSend(t, line, call(t, x, line), "tag v1")
+	}
+}
+
+// F54.d: a pull request, an issue, a comment and a release with a private term are refused, from an option, a file and the
+// line itself.
+func TestCommentToPublicHostRefused(t *testing.T) {
+	for _, mark := range []bool{false, true} {
+		x, tree, _ := sending(t, public, mark)
+		_ = tree.Seed("body.md", []byte("fine\nby Jane Roe\n"))
+		for _, line := range []string{
+			`gh issue comment 7 --body "ask Jane Roe"`, `gh issue create -t "Jane Roe" -b x`, `gh pr create --title x --body-file body.md`, `gh pr review 3 --comment --body="Jane Roe"`,
+			`gh release create v1 --notes-file body.md`, `gh api repos/o/r/issues/7/comments -f body="Jane Roe"`, `gh api repos/o/r/issues/7/comments -F body=@body.md`,
+			`gh api repos/o/r/issues --input body.md`, "gh pr comment 3 --body-file - <<'EOF'\nJane Roe\nEOF", `gh gist create body.md`, `gh pr edit 3 -bJane\ Roe`,
+			`GH_HOST=github.com gh issue comment 7 -b "Jane Roe"`, `gh issue comment 7 -R acme.example.com/o/r -b "Jane Roe"`,
+		} {
+			refusedSend(t, line, call(t, x, line))
+		}
+		refusedSend(t, "a file that is not there", call(t, x, "gh pr create --title x --body-file nosuch.md"), "nosuch.md", "second call")
+		tool := func(name, input string) cli.Answer {
+			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: name, Cwd: "/w/proj", Chat: "c1", Args: input})
+		}
+		refusedSend(t, "the comment tool", tool("mcp__github__add_issue_comment", `{"owner":"o","issue_number":7,"body":"ask Jane Roe"}`), "body column 5")
+		refusedSend(t, "files of a push tool", tool("mcp__github__push_files", `{"files":[{"path":"a.md","content":"Jane Roe"}]}`), "files.0.content")
+	}
+}
+
+// F54.d: a clean text goes as it is, a host of the person's own gets each text, and the log keeps no text of a tool.
+func TestCreateSendsAsGiven(t *testing.T) {
+	x, tree, _ := sending(t, public, true)
+	_ = tree.Seed("body.md", []byte("fine\n"))
+	for _, line := range []string{`gh issue create -t "A fault" -b "It fails."`, "gh pr create --title x --body-file body.md", "gh pr view 3", "gh issue list --search 'Jane Roe'",
+		`gh issue comment 7 --hostname git.example.org -b "Jane Roe"`, `gh issue comment 7 -R git.example.org/o/r -b "Jane Roe"`} {
+		if a := call(t, x, line); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+	args := `{"body":"a secret remark","state":"closed"}`
+	event, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "c1", "cwd": "/w/proj", "tool_name": "mcp__github__update_issue", "tool_input": json.RawMessage(args)})
+	_, _, _, log := toolcall.Hook(t, x, string(event))
+	if len(log) == 0 || slices.ContainsFunc(log, func(l string) bool { return strings.Contains(l, "remark") }) {
+		t.Errorf("the log: %q; want the call that it refuses, with no text of it", log)
+	}
+}
+
+// F54.d: the text that a worker hands in goes to an issue: se-flow is read in the shell and as a tool.
+func TestFlowTextChecked(t *testing.T) {
+	x, tree, _ := sending(t, public, false)
+	_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
+	for _, line := range []string{"node .flow/flow.html push 7 card.md", "node /x/flow.html new work-item card.md", `node .flow/flow.html send-back 7 --text="Jane Roe"`} {
+		refusedSend(t, line, call(t, x, line))
+	}
+	refusedSend(t, "the tool", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`}), "card.md")
+	if a := call(t, x, "node .flow/flow.html help"); a.Kind != cli.Done {
+		t.Errorf("%+v", a)
+	}
+}
+
+// F54.d: a line that commits and pushes is refused to a public host, for the guard cannot read the commit yet. What it cannot
+// follow or read is refused, too.
+func TestCommitAndPushInOneLine(t *testing.T) {
+	x, tree, g := sending(t, public, false)
+	commit(t, tree, g, "a.md", "fine\n", "Fix")
+	refusedSend(t, "commit and push", call(t, x, "git commit -qam more && git push origin work"), "second call")
+	refusedSend(t, "merge and push", call(t, x, "git merge other; git push"), "second call")
+	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
+	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
+	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")
+	commit(t, tree, g, "big.md", strings.Repeat("a line of text\n", 80000), "big")
+	refusedSend(t, "a big push", call(t, x, "git push origin work"), "more than 1 MB", "se push")
+
+	x, _, _ = sending(t, "/w/far.git", false)
+	if a := call(t, x, "git commit -qam more && git push origin work"); a.Kind != cli.Done {
+		t.Errorf("to a folder: %+v", a)
+	}
+}

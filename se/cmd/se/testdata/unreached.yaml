@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 426
+most: 425
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -118,7 +118,6 @@ waiting:
       - internal/vc.Report.Lines
       - internal/vc.Report.Short
       - internal/vc.Resume
-  - {card: "WQ4.4 #2902", parts: [internal/private.List.Terms]}
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:

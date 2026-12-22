@@ -1,12 +1,17 @@
 package app
 
 import (
+	"path"
+	"path/filepath"
 	"sync"
 
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/learn"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/release"
 	"se/internal/state"
 )
@@ -36,8 +41,19 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				cause, _ := checks.HandoverRefusal(ps)
 				return cause
 			},
+			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
+}
+
+// repo gives the Git door of the repository at a folder: that of x for the folder of the call.
+func repo(x sio.IO) func(dir string) sio.VersionControl {
+	return func(dir string) sio.VersionControl {
+		if x.VCS != nil && dir == path.Clean(filepath.ToSlash(x.Dir)) {
+			return x.VCS
+		}
+		return vcs.At(filepath.FromSlash(dir))
+	}
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (guard.Foreign), with the I/O parts x: nil when the
@@ -51,6 +67,8 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y})
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
+		}})
 	}
 }

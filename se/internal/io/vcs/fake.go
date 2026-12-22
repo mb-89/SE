@@ -87,6 +87,7 @@ type Fake struct {
 	stashes   []map[string][]byte // what each Stash put aside, by path; nil bytes: the file was deleted
 	worktrees map[string]string   // the working trees: folder -> branch
 	occupied  map[string]bool     // folders that are there (Occupy)
+	tagged    map[string]string   // tag -> its message
 }
 
 // NewFake is a folder that is not yet a repository.
@@ -94,7 +95,7 @@ func NewFake(tree *files.Fake) *Fake {
 	return &Fake{Tree: tree, Global: map[string]string{}, identity: &[2]string{"SE Test", "test@example.invalid"},
 		graph: &graph{commits: map[string]*commit{}}, refs: map[string]string{}, remotes: map[string]string{},
 		bares: map[string]*Bare{}, config: map[string]string{}, heads: map[string]string{},
-		worktrees: map[string]string{}, occupied: map[string]bool{}}
+		worktrees: map[string]string{}, occupied: map[string]bool{}, tagged: map[string]string{}}
 }
 
 // machine is another repository on this machine's commit store and global settings, on tree and the branch.
@@ -490,8 +491,8 @@ func (f *Fake) Tags() ([]sio.Tag, error) {
 	return tagList(f.under("refs/tags/"), nil), nil
 }
 
-// Tag keeps the tag's commit; the fake keeps no message.
-func (f *Fake) Tag(name, _ string) error {
+// Tag keeps the tag's commit and its message.
+func (f *Fake) Tag(name, message string) error {
 	id, err := f.resolve("HEAD")
 	if err != nil {
 		return err
@@ -499,7 +500,7 @@ func (f *Fake) Tag(name, _ string) error {
 	if _, ok := f.refs["refs/tags/"+name]; ok {
 		return fmt.Errorf("fatal: tag '%s' already exists", name)
 	}
-	f.refs["refs/tags/"+name] = id
+	f.refs["refs/tags/"+name], f.tagged[name] = id, message
 	return nil
 }
 

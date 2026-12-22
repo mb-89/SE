@@ -32,7 +32,7 @@ commands:
 parameters:
   - key: private.list
     schema: 'string | *"~/.se/private.local"'
-    help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+    help: the path of your private list - one term per line, matched before anything leaves for a public host; a line off:<label> allows a kind of finding, and a line host:<expression> names a host that is not public; keep it outside every repository
 help:
   - topic: note
     kind: term
