@@ -47,7 +47,8 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
 	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
-		"docs/manifest.md": "work"} // the list of the documents (Story 8)
+		"docs/manifest.md": "work",    // the list of the documents (Story 8)
+		"skills/.gitkeep":  "process"} // the folder of a module's skills (PS6.1)
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}

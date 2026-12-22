@@ -102,7 +102,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `plan/bless` | request (act) | request → verdict | work | pages | 1 | 0 |
 | `plan/schedule` | value | package | work | pages | 2 | 0 |
 | `programs/run` | request | request → answer | programs | checks, learn | 1 | 0 |
-| `project/new` | request | request → answer | process | agent, shell | 1 | 1 |
+| `project/new` | request | request → answer | process | agent, shell | 2 | 1 |
 | `push/package` | request | request → verdict | work | agent, shell | 1 | 2 |
 | `registry/manifests` | value | item | process | agent, help, settings, shell | 1 | 0 |
 | `release/confirm` | request (act) | request → verdict | checks | pages, shell | 2 | 0 |
@@ -267,6 +267,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a module": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the folder is already a Git repository": its cause, expectation and remedy reach the output unchanged (Q5)
 - `push/package`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -606,6 +607,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `project/new`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "brake-test-rig": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "a module": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the folder is already a Git repository": its cause, expectation and remedy reach the output unchanged (Q5)
 - `push/package`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -691,6 +693,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `project/new`
   - Answers example "brake-test-rig": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "a module": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "the folder is already a Git repository": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `registry/manifests`

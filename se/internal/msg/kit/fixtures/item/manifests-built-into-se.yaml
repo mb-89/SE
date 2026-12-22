@@ -1690,6 +1690,13 @@
             name: name
             positional: true
             type: text
+          - default: project
+            help: what the repository holds, a project or a module of SE
+            name: kind
+            type: text
+            values:
+              - project
+              - module
         name: new
         places:
           session: makes the project here, or in a new folder
@@ -1786,6 +1793,11 @@
           - next
         text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
         topic: step
+      - kind: term
+        see:
+          - new
+        text: A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills.
+        topic: module repository
       - kind: topic
         see:
           - next
@@ -1846,6 +1858,7 @@
         local: true
         path: .se/load-ledger
       - path: AGENTS.md
+      - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
       - items: true
@@ -2069,7 +2082,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: cfe3d8a00da2
+  hash: 3c271fe9c8f4
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

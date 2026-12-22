@@ -461,7 +461,7 @@ func TestOwnerTriesAFailedWriteAgain(t *testing.T) {
 }
 
 // C13: a se.yaml of another tool gives no settings, no finding and takes no set; the section of RUNME in a project's
-// se.yaml is no setting.
+// se.yaml is no setting, and so is the one that says that the project is a module (PS6.1).
 func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
 	const runme = "runme:\n  need: git\n  run: node $here/x.js\n"
 	x, _ := serving(t, map[string]string{ProjectFile: runme, ChatFile("s-1"): "tests.quiet: 9\n"})
@@ -471,9 +471,9 @@ func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
 	if _, err := x.ask("s-1", SetName, session("tests.quiet", 8)); err == nil || !strings.Contains(err.Error(), "no SE project") {
 		t.Errorf("a set there: %v; want a refusal", err)
 	}
-	x, _ = serving(t, map[string]string{ProjectFile: "project:\n" + runme})
+	x, _ = serving(t, map[string]string{ProjectFile: "project:\n" + runme + "module:\n  template: manifest/1\n"})
 	if fs := x.h.Read(FindingsName).Messages; len(fs) != 0 {
-		t.Errorf("a finding of the section runme: %+v", fs[0])
+		t.Errorf("a finding of the section runme or module: %+v", fs[0])
 	}
 }
 

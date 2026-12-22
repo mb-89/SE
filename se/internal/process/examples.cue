@@ -76,12 +76,17 @@ package msg
 		from: {story: "story-02-start-a-project", line: "se new brake-test-rig"}
 		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
 		calls: [{name: "vc/write", ask: {args: op: "init"}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: name: "brake-test-rig", actor: "agent", session: "s-41"}
+		ask:   {args: {name: "brake-test-rig", kind: "project"}, actor: "agent", session: "s-41"}
+	}
+	examples: "a module": {
+		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
+		calls: [{name: "vc/write", ask: {args: op: "init"}, reply: answer: {text: "", needs_person: false}}]
+		ask:   {args: {name: "demo", kind: "module"}, actor: "person"}
 	}
 	errors: "the folder is already a Git repository": {
 		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
 		calls:          [{name: "vc/write", ask: {args: op: "init"}, reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}}]
-		ask:            {args: name: "brake-test-rig", actor: "agent", session: "s-41"}
+		ask:            {args: {name: "brake-test-rig", kind: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
 		reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}
 	}

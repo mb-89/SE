@@ -15,6 +15,11 @@ commands:
         type: text
         help: the project's name, in lower case with -; no name makes this repository an SE project
         positional: true
+      - name: kind
+        type: text
+        help: what the repository holds, a project or a module of SE
+        values: [project, module]
+        default: project
 parameters:
   - key: process.size
     schema: '*"small" | "full"'
@@ -145,6 +150,10 @@ help:
     kind: term
     text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
     see: [next]
+  - topic: module repository
+    kind: term
+    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills."
+    see: [new]
   - topic: how a step works
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
@@ -216,6 +225,8 @@ owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
   - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
+  # The folder of a module's skills, as se new --module makes it (PS6.1).
+  - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
