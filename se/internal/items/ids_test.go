@@ -25,6 +25,7 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.seed("docs/a.md", named("REQ-7K3MQ", ""))
 	w.seed("docs/b.md", named("req-7k3mq", ""))
 	w.seed("docs/REQ-0000X.png", "a picture")
+	w.seed("docs/REQ-0000Y.md", "no front matter\n")
 	w.seed("docs/table.md", "# Needs\n\n| ID | Text |\n|---|---|\n| F31 | trace |\n\n### DEC-U81 Doors\n")
 	w.seed("docs/bad.md", "---\nid: RSK-00001\ntitle: [unclosed\n---\n")
 	w.seed("x/testdata/c.md", named("REQ-7K3MQ", "| F77 | planted |\n"))
@@ -46,9 +47,10 @@ func TestIDsOfTheProject(t *testing.T) {
 	if want := map[string][]string{"REQ-7K3MQ": {"docs/a.md", "docs/b.md"}}; !reflect.DeepEqual(got.Fields[FieldTwice], want) {
 		t.Errorf("twice %v; want %v", got.Fields[FieldTwice], want)
 	}
-	got = ask(map[string]any{"prefix": "REQ", "ids": []any{"REQ-7K3MQ", "REQ-0000X", "REQ-99999"}})
-	if used, n := got.Fields[FieldUsed], got.Fields[FieldCount]; !reflect.DeepEqual(used, []string{"REQ-0000X", "REQ-7K3MQ"}) && !reflect.DeepEqual(used, []string{"REQ-7K3MQ", "REQ-0000X"}) || n != 2 {
-		t.Errorf("the prefix REQ: %v; want both IDs in use, also the one in a file name", got.Fields)
+	got = ask(map[string]any{"prefix": "REQ", "ids": []any{"REQ-7K3MQ", "REQ-0000X", "REQ-0000Y", "REQ-99999"}})
+	want := []string{"REQ-7K3MQ", "REQ-0000X", "REQ-0000Y"} // of an item, and in the names of two files
+	if used, n := got.Fields[FieldUsed], got.Fields[FieldCount]; !reflect.DeepEqual(used, want) || n != len(want) {
+		t.Errorf("the prefix REQ: %v in use, %v in all; want %v", used, n, want)
 	}
 	if _, err := s.Ask(&msg.Request{Kind: IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
 		t.Error("an ask with no ids and no prefix is answered")
