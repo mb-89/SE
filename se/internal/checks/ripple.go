@@ -129,10 +129,10 @@ func lastPush(g sio.VersionControl) (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if len(from) > 0 {
-				return from[0], nil
+			if len(from) == 0 {
+				return head.ID, nil // the dev branch has it all
 			}
-			return head.ID, nil // the dev branch has it all
+			return newest(g, from)
 		}
 	}
 	log, err := g.Log("HEAD")
@@ -145,6 +145,25 @@ func lastPush(g sio.VersionControl) (string, error) {
 		}
 	}
 	return head.ID, nil // se.yaml is not committed yet
+}
+
+// newest gives the commit of ids that has the others behind it: where a branch began, and what it merged since.
+func newest(g sio.VersionControl, ids []string) (string, error) {
+	best := ids[0]
+	for _, id := range ids[1:] {
+		more, err := g.Log(best + ".." + id)
+		if err != nil {
+			return "", err
+		}
+		less, err := g.Log(id + ".." + best)
+		if err != nil {
+			return "", err
+		}
+		if len(more) > len(less) {
+			best = id
+		}
+	}
+	return best, nil
 }
 
 // had says whether the project was an SE project at the commit.

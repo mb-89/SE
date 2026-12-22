@@ -348,6 +348,37 @@ func TestTheTestsOfOneRequirement(t *testing.T) {
 	}
 }
 
+// What another person pushed is settled: when the dev branch comes in by a merge, only the changes of this work are open.
+func TestAMergeOfTheDevBranchOpensNothing(t *testing.T) {
+	x, write, commit := chain(t)
+	g := x.VCS.(*vcs.Fake)
+	merge := func(n int) { // main has the lost ticket as another person changed it
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		write("docs/use-cases.md", strings.Replace(useCases, "a flat fee", "a flat fee of "+itoa(n)+" euros", 1))
+		commit("the lost ticket")
+		if err := g.Push("origin", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.Checkout("work"); err != nil {
+			t.Fatal(err)
+		}
+		if _, c, err := g.Merge("main", "merge main", nil); err != nil || len(c) > 0 {
+			t.Fatal(c, err)
+		}
+	}
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
+	commit("the price of a day")
+	wantOpen(t, x, "my work", "D1<R1 test_max<R1")
+	merge(30)
+	wantOpen(t, x, "after the merge", "D1<R1 test_max<R1")
+	write("tests/test_fee.py", strings.Replace(chainTst, "== 15", "== 20", 1))
+	commit("the test")
+	merge(40)
+	wantOpen(t, x, "after one more", "D1<R1")
+}
+
 // A requirement and its test that came after the last push open like the others.
 func TestLooksAtNewWork(t *testing.T) {
 	x, write, commit := chain(t)
