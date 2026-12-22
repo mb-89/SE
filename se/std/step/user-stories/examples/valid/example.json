@@ -1,0 +1,34 @@
+{
+  "id": "STORIES",
+  "title": "The brake test record",
+  "bottom_line": "Two stories: one writes the record, one reads it.",
+  "overview": "The stories cover the driver and the engineer.",
+  "stories": [
+    {
+      "id": "US1",
+      "as_a": "test driver",
+      "i_want": "a record that fills itself",
+      "so_that": "I write nothing after a test",
+      "source": "VP1"
+    },
+    {
+      "id": "US2",
+      "as_a": "engineer",
+      "i_want": "two records side by side",
+      "so_that": "I see what changed",
+      "source": "VP2"
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "US1.1",
+      "story": "US1",
+      "criterion": "The record is there a minute after the test."
+    },
+    {
+      "id": "US2.1",
+      "story": "US2",
+      "criterion": "Values that differ stand out."
+    }
+  ]
+}
