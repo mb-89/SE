@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -33,9 +32,9 @@ type Real struct {
 	Env []string
 	// Local are the machine-local paths of the modules' owns: (MOD1.5): Git never takes them (C41).
 	Local []string
-	kept  kept                   // the kept process of the object reads (kept.go)
-	index atomic.Pointer[string] // the path of the index, once git gave it: it does not change
-	heads sync.Map               // the commit that Head gave last for a ref (string -> sio.Commit)
+	kept  kept     // the kept process of the object reads (kept.go)
+	paths sync.Map // the paths that git gave (gitPath): they do not change
+	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -96,10 +95,18 @@ func settings() []string {
 	}
 }
 
+// quiet are more settings for a command that reads the working tree: git writes the index again then, and starts no
+// program that the repository names. The clean filters of the person stay: without them each of their files is changed.
+func quiet() []string { return []string{"core.fsmonitor=false", "core.hooksPath=/dev/null"} }
+
 // command is the git program with the settings and the language that SE reads, and with env more in the environment. at
 // are the flags that name the repository; args begins with the name of the command.
 func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
-	for _, s := range settings() {
+	set := settings()
+	if slices.Contains([]string{"cat-file", "diff", "ls-files", "status"}, args[0]) {
+		set = append(set, quiet()...)
+	}
+	for _, s := range set {
 		at = append(at, "-c", s)
 	}
 	c := exec.Command("git", append(at, args...)...)
@@ -354,21 +361,21 @@ func trailers(s string) sio.Trailers {
 	return out
 }
 
-// indexPath gives the path of the index, "" when git gives none.
-func (r *Real) indexPath() string {
-	if p := r.index.Load(); p != nil {
-		return *p
+// gitPath gives the path of the file name of the repository; git refuses with no repository, or one of another user.
+func (r *Real) gitPath(name string) (string, error) {
+	if p, ok := r.paths.Load(name); ok {
+		return p.(string), nil
 	}
-	out, err := r.git("", "rev-parse", "--git-path", "index")
+	out, err := r.git("", "rev-parse", "--git-path", name)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	p := filepath.FromSlash(strings.TrimRight(out, "\r\n"))
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(r.Dir, p)
 	}
-	r.index.Store(&p)
-	return p
+	r.paths.Store(name, p)
+	return p, nil
 }
 
 // ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
@@ -377,9 +384,8 @@ func (r *Real) indexPath() string {
 // git takes a file for unchanged when its entry is older than the index. With no copy, git reads the index itself.
 // The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
 // index of the submodule, and would write it again.
-func (r *Real) ownIndex() (env []string, done func()) {
+func (r *Real) ownIndex(index string) (env []string, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
-	index := r.indexPath()
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
 		return env, none
@@ -402,11 +408,15 @@ func (r *Real) ownIndex() (env []string, done func()) {
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
+	index, err := r.gitPath("index")
+	if err != nil {
+		return nil, err // git diff itself would compare two files, with no repository
+	}
 	if strings.Contains(base, "..") {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
-	env, done := r.ownIndex()
+	env, done := r.ownIndex(index)
 	defer done()
 	d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 	if err != nil {

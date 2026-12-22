@@ -208,8 +208,14 @@ func hash(fields map[string]any, body string) string {
 	return hex.EncodeToString(h[:])[:12]
 }
 
-// failed is the refusal of a port call that failed: git's line is the cause.
+// failed is the refusal of a port call that failed: git's line is the cause. For a folder of another user git also names
+// the command that lets it in, and only the person can say that this is right.
 func failed(op string, err error) *msg.Refusal {
+	if _, add, ok := strings.Cut(err.Error(), "git config --global --add safe.directory"); ok {
+		dir, _, _ := strings.Cut(add, "\n")
+		return refuse(op+" failed: "+firstLine(err), "the repository belongs to the person who runs SE",
+			"if you trust its owner: git config --global --add safe.directory"+dir+", then ask again")
+	}
 	return refuse(op+" failed: "+firstLine(err), op+" works on this repository", "fix the cause, then ask again")
 }
 

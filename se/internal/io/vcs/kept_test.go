@@ -239,3 +239,43 @@ func TestSHA256(t *testing.T) {
 		t.Errorf("a file of a tag there: %q %v", b, err)
 	}
 }
+
+// The hub keeps the temp folder of the call that started it, and lives longer than that folder.
+func TestTheTempFolderIsGone(t *testing.T) {
+	r := keptRepo(t)
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, filepath.Join(r.Dir, "gone"))
+	}
+	show(t, r)
+	if _, err := r.CommitEmpty("next", nil); err != nil {
+		t.Errorf("commit: %v", err)
+	}
+}
+
+// git gives GIT_DIR to its hooks. Whatever repository git takes then, all answers are of the same one.
+func TestOneRepositoryUnderAHook(t *testing.T) {
+	a, b := keptRepo(t), keptRepo(t)
+	run(t, a.Dir, "commit", "-q", "--allow-empty", "-m", "of a")
+	t.Setenv("GIT_DIR", filepath.Join(a.Dir, ".git"))
+	id, err := b.CommitEmpty("next", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := b.Head("HEAD"); err != nil || c.ID != id || c.Message != "next" {
+		t.Errorf("head: %+v %v; want the commit %s that was made", c, err, id)
+	}
+}
+
+// A submodule names its working tree in its settings, and git takes ./a.md from there.
+func TestAPathWithADotInASubmodule(t *testing.T) {
+	sub, top := keptRepo(t), keptRepo(t)
+	run(t, top.Dir, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", sub.Dir, "sub")
+	r := real(t, &Real{Dir: filepath.Join(top.Dir, "sub"), Env: author})
+	show(t, r)
+	if b, err := r.Show("HEAD", "./a.md"); err != nil || string(b) != "a\n" {
+		t.Errorf("./a.md: %q %v", b, err)
+	}
+	if fs, err := r.Files("HEAD:./a.md"); err != nil || !reflect.DeepEqual(fs, []string{"a.md"}) {
+		t.Errorf("files at ./a.md: %v %v", fs, err)
+	}
+}

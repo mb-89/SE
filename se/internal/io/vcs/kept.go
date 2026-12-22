@@ -90,20 +90,16 @@ func (k *kept) used() {
 // errMissing: the kept process does not have the object asked for.
 var errMissing = errors.New("missing")
 
-// start starts the process of the repository at dir with env added. It works in the temp folder: Windows removes no
-// folder in which a program works. Where dir is not the top of a repository, git looks for that from dir.
-func (k *kept) start(dir string, env []string) error {
-	at := []string{"-C", dir}
-	if g, err := filepath.Abs(filepath.Join(dir, ".git")); err == nil {
-		if _, err := os.Stat(g); err == nil {
-			at = []string{"--git-dir=" + g}
-		}
+// start starts the process of r's repository. Git names the repository first: it refuses one of another user, whose
+// settings may name programs, and a process that gets its repository by --git-dir does not ask. The process works at the
+// root of the volume, which is always there: Windows removes no folder in which a program works.
+func (k *kept) start(r *Real) error {
+	dir, err := r.git("", "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return err
 	}
-	c := exec.Command("git", append(at, "cat-file", "--batch-command")...)
-	c.Dir = os.TempDir()
-	if len(env) > 0 {
-		c.Env = append(c.Environ(), env...)
-	}
+	c := r.command(nil, []string{"--git-dir=" + strings.TrimRight(dir, "\r\n")}, "cat-file", "--batch-command")
+	c.Dir = filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
 	in, err := c.StdinPipe()
 	if err != nil {
 		return err
@@ -137,18 +133,18 @@ func (k *kept) stop() error {
 }
 
 // ask sends one command and reads its answer: the header, and with "contents" the object. A broken pipe restarts
-// the process once and asks again. A process that ends because the folder is no repository gives ErrNoRepo.
-func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, body []byte, err error) {
+// the process once and asks again. Where git names no repository, the error is git's.
+func (k *kept) ask(r *Real, verb, obj string) (id, typ string, body []byte, err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	defer k.used()
-	if now := placeOf(dir); k.cmd != nil && !k.at.same(now) {
+	if now := placeOf(r.Dir); k.cmd != nil && !k.at.same(now) {
 		_ = k.stop()
 	}
 	for try := 0; try < 2; try++ {
 		if k.cmd == nil {
-			k.at = placeOf(dir)
-			if err = k.start(dir, env); err != nil {
+			k.at = placeOf(r.Dir)
+			if err = k.start(r); err != nil {
 				return
 			}
 		}
@@ -158,8 +154,8 @@ func (k *kept) ask(dir string, env []string, verb, obj string) (id, typ string, 
 		}
 		errs := k.errs
 		_ = k.stop() // it waits for the process, so errs holds all it wrote
-		if strings.Contains(errs.String(), "not a git repository") {
-			return "", "", nil, ErrNoRepo
+		if said := strings.TrimSpace(errs.String()); said != "" {
+			err = errors.New(said)
 		}
 	}
 	return
@@ -203,7 +199,7 @@ func (k *kept) once(verb, obj string) (id, typ string, body []byte, err error) {
 }
 
 func (r *Real) ask(verb, obj string) (string, string, []byte, error) {
-	return r.kept.ask(r.Dir, r.Env, verb, obj)
+	return r.kept.ask(r, verb, obj)
 }
 
 // Close ends the kept process; a later read starts a new one. `se` main closes its module when it stops.
@@ -231,7 +227,7 @@ func (r *Real) id(ref string) (string, error) {
 
 // Show: see sio.VersionControl. A missing ref or path is ErrNotFound.
 func (r *Real) Show(ref, p string) ([]byte, error) {
-	_, typ, b, err := r.ask("contents", ref+":"+p)
+	_, typ, b, err := r.ask("contents", ref+":"+path.Clean(p)) // ./p would be a path from the folder of the process
 	switch {
 	case errors.Is(err, errMissing):
 		return nil, sio.ErrNotFound

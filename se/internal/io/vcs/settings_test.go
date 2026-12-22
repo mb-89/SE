@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -175,5 +176,96 @@ func TestGitInAnotherLanguage(t *testing.T) {
 	}
 	if _, err := (&Real{Dir: empty}).Branch(); !errors.Is(err, ErrNoRepo) {
 		t.Errorf("no repository: %v; want ErrNoRepo", err)
+	}
+}
+
+// program makes a program that writes the file ran, and gives the command that starts it.
+func program(t *testing.T) (command, ran string) {
+	t.Helper()
+	d := t.TempDir()
+	if err := os.Chmod(d, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	command, ran = filepath.Join(d, "run"), filepath.Join(d, "RAN")
+	if err := os.WriteFile(command, []byte("#!/bin/sh\necho x > '"+ran+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return command, ran
+}
+
+// reads calls what SE reads of a repository, and gives the errors.
+func reads(r *Real) map[string]error {
+	out := map[string]error{}
+	_, out["Show"] = r.Show("HEAD", "a.md")
+	_, out["Files"] = r.Files("HEAD")
+	_, out["Head"] = r.Head("HEAD")
+	_, out["Log"] = r.Log("HEAD")
+	_, _, out["Trailed"] = r.Trailed("HEAD", "SE-Step")
+	_, out["Changed"] = r.Changed("HEAD")
+	_, out["Untracked"] = r.Untracked()
+	_, out["Shallow"] = r.Shallow()
+	_, out["Tips"] = r.Tips()
+	return out
+}
+
+// git refuses a repository of another user, for its settings name programs. The kept process must not go round that.
+func TestARepositoryOfAnotherUserRunsNoProgram(t *testing.T) {
+	r := keptRepo(t)
+	if os.Getuid() != 0 {
+		t.Skip("only root can give a folder to another user")
+	}
+	command, ran := program(t)
+	tree := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD^{tree}"))
+	for _, kv := range [][2]string{{"core.repositoryFormatVersion", "1"}, {"extensions.partialClone", "origin"}, {"remote.origin.url", "nobody@example.invalid:x"},
+		{"core.sshCommand", command}, {"core.fsmonitor", command}} {
+		if err := r.run("", "config", kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Remove(filepath.Join(r.Dir, ".git", "objects", tree[:2], tree[2:])); err != nil { // git asks the remote for it
+		t.Fatal(err)
+	}
+	if err := filepath.WalkDir(r.Dir, func(p string, _ os.DirEntry, err error) error {
+		return errors.Join(err, os.Lchown(p, 12345, 12345))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range reads(real(t, &Real{Dir: r.Dir, Env: author})) {
+		if err == nil || !strings.Contains(err.Error(), "dubious ownership") {
+			t.Errorf("%s: %v; want git's refusal", name, err)
+		}
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("a read ran a program that the repository of another user names")
+	}
+}
+
+// Also in a repository of the person, a read starts neither a hook nor the program of core.fsmonitor.
+func TestAReadStartsNoHook(t *testing.T) {
+	r := keptRepo(t)
+	command, ran := program(t)
+	hooks := filepath.Join(t.TempDir(), "hooks")
+	if err := os.Mkdir(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(command, filepath.Join(hooks, "post-index-change")); err != nil {
+		t.Skip(err)
+	}
+	for _, kv := range [][2]string{{"core.fsmonitor", command}, {"core.hooksPath", hooks}} {
+		if err := r.run("", "config", kv[0], kv[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := time.Now().Add(time.Hour) // git writes the index again for the new time
+	if err := os.Chtimes(filepath.Join(r.Dir, "a.md"), later, later); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range reads(r) {
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("a read ran a program of the repository")
 	}
 }
