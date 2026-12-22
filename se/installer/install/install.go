@@ -1,6 +1,8 @@
 // Package install is E1 Installer: `RUNME setup` (C21) installs, lists, upgrades, repairs and removes SE and its
 // components. It keeps the installed files and their lockfile (C01), registers SE in the harnesses (C23), gets the
 // packages through the OS door (C44) and SE's releases from the release source (C22).
+//
+// serves: C21
 package install
 
 import (

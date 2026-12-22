@@ -1,5 +1,7 @@
 // Command runme is the program behind the RUNME script (E1, C21): `RUNME setup` installs, upgrades, lists,
-// repairs and removes SE; every other RUNME command routes to se. The work is in internal/runme.
+// repairs and removes SE; every other RUNME command routes to se. The work is in installer/runme.
+//
+// serves: C21
 package main
 
 import (
