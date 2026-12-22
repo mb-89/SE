@@ -187,7 +187,7 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}
@@ -242,3 +242,17 @@ func TestRetroDueOnTheBand(t *testing.T) {
 type fixed struct{ t time.Time }
 
 func (f fixed) Now() time.Time { return f.t }
+
+// With every step green there is no step in work: the band says so, and shows no unknown state.
+func TestEveryStepGreen(t *testing.T) {
+	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
+		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
+		if err != nil || f.Step != "every step is green" {
+			t.Errorf("feed %+v, %v", f, err)
+		}
+	}
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "" {
+		t.Errorf("a step is not known: feed %+v, %v", f, err)
+	}
+}
