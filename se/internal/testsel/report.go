@@ -58,11 +58,12 @@ func tail(text string) []string {
 	return ls[from:min(from+shownLines, len(ls))]
 }
 
-// cutCase cuts the id of a case, "<file>::<Test>/<case>", into the id of its test and the case.
-func cutCase(id string) (test, name string, ok bool) {
-	file, rest, _ := strings.Cut(id, "::")
-	t, name, ok := strings.Cut(rest, "/")
-	return file + "::" + t, name, ok
+// caseOf gives the id of the test that the id of a case, "<file>_test.go::<Test>/<case>", belongs to. Only a Go test has
+// cases: a slash in the name of any other test is part of its name.
+func caseOf(id string) (test string, ok bool) {
+	file, name, _ := strings.Cut(id, "::")
+	t, _, ok := strings.Cut(name, "/")
+	return file + "::" + t, ok && strings.HasSuffix(file, "_test.go")
 }
 
 // skipLine names what did not run by its reasons, the most frequent first: "43 tests not run, 5 cases of other tests not
@@ -75,7 +76,7 @@ func skipLine(skipped map[string]string) string {
 	}
 	skipped = maps.Clone(skipped)
 	maps.DeleteFunc(skipped, func(id, _ string) bool { // a case of a test that is counted itself
-		test, _, sub := cutCase(id)
+		test, sub := caseOf(id)
 		return sub && skipped[test] != ""
 	})
 	kinds := map[string][]string{}
@@ -101,7 +102,7 @@ func skipLine(skipped map[string]string) string {
 	}
 	cases := 0
 	for id := range skipped {
-		if _, _, sub := cutCase(id); sub {
+		if _, sub := caseOf(id); sub {
 			cases++
 		}
 	}
