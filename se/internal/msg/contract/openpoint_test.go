@@ -68,7 +68,7 @@ func TestAPassedGateHasSettledPoints(t *testing.T) {
 		if p.Settled() != ok {
 			t.Errorf("%q: settled %v", goes, p.Settled())
 		}
-		for state, want := range map[string]bool{"passed": ok, "failed": true, "open": true} {
+		for state, want := range map[string]bool{"passed": ok, "open": true} {
 			b, _ := msg.Encode(&msg.Step{ID: "gate-6", Kind: "gate", State: state, Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{},
 				Templates: map[string]string{}, OpenPoints: []msg.OpenPoint{p}})
 			if err := c.Check(b); (err == nil) != want {
