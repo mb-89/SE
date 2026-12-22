@@ -77,10 +77,6 @@ jobs:
           cache-dependency-path: se/go.sum
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      - name: A browser
-        run: |
-          npm install -g playwright && npx playwright install --with-deps chromium
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
       - name: The tests of the real modules
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)

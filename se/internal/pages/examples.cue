@@ -14,14 +14,3 @@ package msg
 	}
 }
 
-#requests: "pages/snapshot": {
-	examples: "se snapshot status": {
-		ask: {args: page: "status", actor: "person", proof: "typed command"}
-		answer: link: =~"^review/status-"
-	}
-	errors: "a page with no rule": {
-		ask:            {args: page: "plan", actor: "agent", session: "s-41"}
-		outside_assume: false
-		reply: refused: {cause: "the page plan has no snapshot rule", expectation: "a page gives the rule of what its snapshot holds", remedy: "snapshot another page, or give the page plan a rule in its page package"}
-	}
-}

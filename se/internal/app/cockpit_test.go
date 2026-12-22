@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/pages/data"
+	"se/internal/pages"
 )
 
 const cockpitWant = "https://mb-89.github.io/se-flow/dev/#repos=acme/app"
@@ -32,7 +32,7 @@ func TestCockpitToolGivesTheSeFlowLink(t *testing.T) {
 // With no origin on GitHub the link is the bare page, which shows the person's stored list.
 func TestCockpitWithoutOrigin(t *testing.T) {
 	x, _ := world(t, true)
-	if got := data.CockpitLink(cockpitRepo(x.VCS)); got != data.CockpitBase {
-		t.Errorf("the link: %q; want %q", got, data.CockpitBase)
+	if got := pages.CockpitLink(cockpitRepo(x.VCS)); got != pages.CockpitBase {
+		t.Errorf("the link: %q; want %q", got, pages.CockpitBase)
 	}
 }

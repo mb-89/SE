@@ -491,7 +491,7 @@ package msg
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Requests (40)
+// Requests (39)
 
 #requests: "guard/check": {
 	asks:      "action"
@@ -757,14 +757,6 @@ package msg
 	does:     "gives the link of a page, the cockpit by default, and starts its server if needed"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
-}
-
-#requests: "pages/snapshot": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "makes a static snapshot of a page into the review folder; the page's own rule decides what it holds (DEC-U54)"
-	assume: args: close({page: #Text, choices?: #Text})
-	guarantee: #Answer
 }
 
 #requests: "items/get": {

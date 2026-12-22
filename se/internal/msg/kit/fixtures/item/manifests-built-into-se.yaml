@@ -159,10 +159,6 @@
         name:
           - settings/effective
         port: in settings
-      snapshot:
-        name:
-          - pages/snapshot
-        port: call request answer
       start:
         name:
           - session/start
@@ -179,7 +175,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ba44d3896aac
+  hash: f1b37a71e88c
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -774,10 +770,6 @@
         name:
           - retro/run
         port: call request answer
-      snapshot:
-        name:
-          - pages/snapshot
-        port: call request answer
       status:
         name:
           - work/state
@@ -789,7 +781,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: be607becd204
+  hash: ad3b4d8fe629
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -935,21 +927,6 @@
     title: Installation
   hash: 07899e76340a
   path: se/internal/install/module.yaml
-  template: manifest/1
-  type: item
-  v: 1
-- body: ""
-  fields:
-    commands: []
-    door:
-      leads:
-        - browser
-    element: browser
-    help: []
-    parameters: []
-    sentinel: []
-  hash: 3fa156b30052
-  path: se/internal/io/browser/module.yaml
   template: manifest/1
   type: item
   v: 1
@@ -1338,6 +1315,11 @@
           - retro
         text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
         topic: retro
+    io:
+      - obs
+    outside:
+      obs:
+        what: obs, obs-html and obs-html-style-generic, which build the page of the retro report (DEP6)
     owns:
       - format: bench/1
         local: true
@@ -1411,7 +1393,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 707a07ccfee0
+  hash: 2d0be38bf67e
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1470,16 +1452,8 @@
       - kind: term
         see:
           - cockpit
-        text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+        text: The cockpit is the page of se-flow where you read and decide - the queue, the plan and what waits for you.
         topic: cockpit
-    io:
-      - obs
-      - browser
-    outside:
-      browser:
-        what: the browser and its File System Access
-      obs:
-        what: obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)
     parameters: []
     ports:
       accept:
@@ -1585,10 +1559,6 @@
         name:
           - settings/effective
         port: in settings
-      snapshot:
-        name:
-          - pages/snapshot
-        port: answer request answer
       status:
         name:
           - work/state
@@ -1609,7 +1579,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 56f01af36661
+  hash: 6a317ea5f9ed
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

@@ -167,11 +167,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "pages/snapshot": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
   "person/ask": {
     "Kind": "request",
     "Type": "request",

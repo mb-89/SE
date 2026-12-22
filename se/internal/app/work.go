@@ -5,7 +5,7 @@ import (
 
 	"se/internal/help"
 	"se/internal/learn/notes"
-	"se/internal/pages/data"
+	"se/internal/pages"
 	"se/internal/sedoc"
 	"se/internal/settings"
 	"se/internal/work"
@@ -20,5 +20,5 @@ func answeredBy(requests []string) func(string) bool {
 // runs the same parts itself.
 func daemonRequests() []string {
 	return []string{sedoc.CreateName, sedoc.PatchName, sedoc.GetName, sedoc.RenderName, settings.GetName, settings.SetName,
-		"ids/take", help.Name, notes.AddName, data.OpenName, work.NextName}
+		"ids/take", help.Name, notes.AddName, pages.OpenName, work.NextName}
 }

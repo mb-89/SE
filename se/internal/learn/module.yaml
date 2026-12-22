@@ -47,7 +47,9 @@ help:
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Learn"
-io: []
+io: ["obs"]
+outside:
+  obs: {what: "obs, obs-html and obs-html-style-generic, which build the page of the retro report (DEP6)"}
 ports:
   notes: {port: out note, name: notes/open}
   settings: {port: in settings, name: settings/effective}

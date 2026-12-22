@@ -13,17 +13,14 @@ commands:
 help:
   - topic: cockpit
     kind: term
-    text: The cockpit is the set of pages where you read and decide - the queue, the trace, the plan, the progress map, the reviews and the settings view.
+    text: The cockpit is the page of se-flow where you read and decide - the queue, the plan and what waits for you.
     see: [cockpit]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Pages"
-io: ["obs", "browser"]
+io: []
 proof: ["page button"]
-outside:
-  obs: {what: "obs, obs-html and obs-html-style-generic, and the obs process that serves the pages (DEP6)"}
-  browser: {what: "the browser and its File System Access"}
 ports:
   settings: {port: in settings, name: settings/effective}
   items: {port: in item, name: items/changed}
@@ -38,7 +35,6 @@ ports:
   notes: {port: in note, name: notes/open}
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
-  snapshot: {port: answer request answer, name: pages/snapshot}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}

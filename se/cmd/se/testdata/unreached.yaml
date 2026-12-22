@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 201
+most: 110
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -104,17 +104,6 @@ waiting:
       - internal/release.Starter.Serve
       - internal/testsel.SelectAsk
       - internal/testsel.ViaHub
-  # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
-  - card: "PG1.6 #2661"
-    parts:
-      - internal/pages/data.HoldsAll.Questions
-      - internal/pages/data.List.Register
-      - internal/pages/data.Module.Serve
-      - internal/pages/data.ReadBack
-      - internal/pages/frame.Frame.Build
-  - {card: "PG2.1 #2558", parts: [internal/pages/view]}
-  - {card: "PG2.2 #2559", parts: [internal/pages/save]}
-  - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
@@ -126,7 +115,6 @@ names:
   - {card: "CK5.4 #2539", names: [release/confirm]}
   - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
-  - {card: "PG1.6 #2661", names: [pages/snapshot]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS5.1 #2515", names: [steps/gates]}
