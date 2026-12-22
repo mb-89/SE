@@ -10,6 +10,10 @@ type NotChecked struct {
 	Remedy string // what makes the input
 }
 
+// NotCheckedRule is the rule of the finding that marks a set of findings as a part: some files were checked, the tree was
+// not. While it is in the set, a count that is 0 is "?".
+const NotCheckedRule = "not-checked"
+
 func (n NotChecked) Error() string {
 	if n.Missing() {
 		return "not checked: " + n.Input + " is missing"

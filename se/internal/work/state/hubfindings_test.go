@@ -3,6 +3,7 @@ package state
 import (
 	"testing"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -44,5 +45,13 @@ func TestCountsAreUnknownUntilTheTreeIsChecked(t *testing.T) {
 			t.Errorf("C is %v; want 1", m.Values["C"])
 		}
 		h.GivenMessages("findings/checks")
+	}
+	// a check of some files: the set is marked as a part, so the zeros are not known, and the mark is no finding
+	h.GivenMessages("findings/checks", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: sio.NotCheckedRule,
+		Rule: sio.NotCheckedRule, Severity: "info", Cause: "not checked: a check of the whole tree is missing",
+		Expectation: "the whole tree", Remedy: "run se check --all", Link: "se help " + sio.NotCheckedRule})
+	m, err := Writer{Port: h.Port()}.Write()
+	if err != nil || m.Values["E"] != "?" || m.Values["I"] != "?" || m.Values["C"] != 1 {
+		t.Errorf("a check of some files: %+v %v; want E and I ?, C 1", m, err)
 	}
 }

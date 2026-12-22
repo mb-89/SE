@@ -297,7 +297,7 @@ func TestPushRefusesWhenNothingIsKnown(t *testing.T) {
 	x.Hub = fakeHub(t) // the hub started again: it lost the findings
 	before, _ := g.Log("main")
 	a := PushDev(x, schema())
-	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: findings/checks is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
+	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: a check of the whole tree is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
 		t.Fatalf("%+v; want a refusal that says what is not known", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {

@@ -133,8 +133,8 @@ func untraced(_ sio.IO, t *treeIndex, p string, b []byte) []Finding {
 		}
 	}
 	ks := t.known()
-	if slices.ContainsFunc(to, func(id string) bool { return ks[id] }) {
-		return nil
+	if slices.ContainsFunc(to, func(id string) bool { return ks[id] }) || len(to) > 0 && t.treeErr != nil {
+		return nil // with no tree, nobody knows whether the item exists
 	}
 	cause := name + " traces to nothing"
 	if len(to) > 0 {

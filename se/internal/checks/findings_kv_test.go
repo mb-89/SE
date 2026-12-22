@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"errors"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the fake
@@ -120,7 +122,7 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: a check of the whole tree is missing" {
 		t.Fatalf("with only a fault of SE known: %v; want a refusal, for no check of the tree ran", err)
 	}
 	if _, err := Whole(x, "", nil); err != nil {
@@ -147,4 +149,47 @@ func TestNoFindingsFile(t *testing.T) {
 func openOf(x sio.IO) []Finding {
 	o, _ := Open(x)
 	return o.Findings
+}
+
+// A check of some files keeps what it finds, and the rest of the tree stays unknown: no push passes on it. After a check
+// of the whole tree the set is known, and a later check of one file leaves it so.
+func TestCheckOfSomeFilesLeavesTheTreeUnknown(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	_ = tree.Seed("a.go", []byte("package a\n"))
+	some := func() {
+		t.Helper()
+		if _, err := Paths(x, "", []string{"a.go"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	some()
+	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+		t.Fatalf("after a check of one file: %+v %v; want its finding, not known", o, err)
+	}
+	if _, err := Blocking(x, []string{"a.go"}); !errors.As(err, new(sio.NotChecked)) {
+		t.Errorf("a push after a check of one file: %v; want a refusal", err)
+	}
+	if _, err := Whole(x, "", []string{"a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("a.go", []byte("package a // changed\n"))
+	some()
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+		t.Errorf("after a check of the whole tree: %+v %v; want its finding, known", o, err)
+	}
+}
+
+// In a folder with no Git repository the rules of one file still check, and the answer names the rules that need the
+// tree. An item that the tree would hold is not said to be missing.
+func TestNoRepositoryIsSaid(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	x.VCS = vcs.NewFake(tree)
+	_ = tree.Seed("n.md", []byte("---\nid: X-1\ntraces: [Y-1]\n---\n# A\n\nSee [x](nope.md).\n"))
+	res, err := Paths(x, "", []string{"n.md"})
+	if err != nil || len(res.Found) != 1 || res.Found[0].Rule != "doc-001" {
+		t.Fatalf("%+v %v; want the finding of the broken link", res.Found, err)
+	}
+	if len(res.Missed) != 1 || res.Missed[0].Error() != "not checked: the Git repository is missing" {
+		t.Errorf("missed: %+v; want the Git repository", res.Missed)
+	}
 }

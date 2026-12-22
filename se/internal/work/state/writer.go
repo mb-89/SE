@@ -52,16 +52,20 @@ func (w Writer) Write() (*msg.State, error) {
 		}
 		v["S"] = n
 	}
-	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C. A zero needs the
-	// checks of the tree: a family where only another writer answered says nothing about the tree.
+	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C. A zero needs a
+	// check of the whole tree: another writer, or a check of some files, says nothing about the rest.
 	by := map[string]int{}
+	whole := vals["findings/checks"].Provided
 	for _, m := range vals["findings/*"].Messages {
-		if f, ok := m.(*msg.Finding); ok {
+		switch f, ok := m.(*msg.Finding); {
+		case ok && f.Rule == sio.NotCheckedRule:
+			whole = false
+		case ok:
 			by[f.Severity]++
 		}
 	}
 	for l, severity := range map[string]string{"I": "info", "W": "warning", "E": "error", "C": "critical"} {
-		if n := by[severity]; n > 0 || vals["findings/checks"].Provided {
+		if n := by[severity]; n > 0 || whole {
 			v[l] = n
 		}
 	}
