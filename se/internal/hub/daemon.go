@@ -115,21 +115,17 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				f.reset()
 			}
 		},
-		Down: func(name, text string, broken bool) {
-			if broken {
-				ph.finding(faultFinding("hub.module.down", name, "critical",
-					"the parts of "+name+" do not answer now: "+text))
-				return
+		Down: ph.down,
+		Up: func(name string) {
+			if name == module.HostName {
+				ph.up()
 			}
-			ph.finding(faultFinding("hub.module.down", name, "warning", name+" ended and was started again: "+text))
 		}})
-	ph.endHost = func(ws, name string) bool {
-		if f := fwd.Load(); f == nil || !f.serves(ws, name) {
-			return false
-		}
-		sup.End(module.HostName)
-		return true
+	ph.hosted = func(ws, name string) bool {
+		f := fwd.Load()
+		return f != nil && f.serves(ws, name)
 	}
+	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
 	register := func(data []byte) []byte {

@@ -251,3 +251,31 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 	wrong.sup.Start()
 	wantTold("said hello with")
 }
+
+// A module that serves again is told, so its critical finding becomes a warning; what the daemon itself has stuck
+// stays critical.
+func TestAFindingEndsWithItsFault(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	up := make(chan string, 4)
+	r.sup.c.Up = func(name string) { up <- name }
+	r.sup.Start()
+	select {
+	case <-up:
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("nobody told that the module serves")
+	}
+	m := newMachineRig(t)
+	m.ph.again = make(chan stuck, 1)
+	m.ph.hosted = func(_, name string) bool { return name == "doc/get" }
+	m.ph.endHost = func() {}
+	m.ph.down("modules", "panic: planted", true)
+	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
+	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	m.ph.up()
+	for id, want := range map[string]string{"hub.module.down@modules": "warning", "hub.part.stuck@doc/get": "warning",
+		"hub.part.stuck@guard/check": "critical"} {
+		if got := m.ph.machine.list[id].Severity; got != want {
+			t.Errorf("%s is %q after the module host came back; want %s", id, got, want)
+		}
+	}
+}

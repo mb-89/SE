@@ -101,6 +101,8 @@ type SuperviseConfig struct {
 	Gone func(name string)
 	// Down hears that a module ended by itself, with its exit text, or could not start. broken: it stays down for now.
 	Down func(name, text string, broken bool)
+	// Up hears that a module said hello: it serves, for the first time or again.
+	Up func(name string)
 }
 
 // The supervisor's times (S11, S13).
@@ -264,6 +266,9 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 	m.lastStart = s.c.Clock.Now().Sub(r.started)
 	r.close()
 	s.mu.Unlock()
+	if s.c.Up != nil {
+		s.c.Up(m.comp.Name)
+	}
 }
 
 // exited takes the exit of m's process r: an exit the hub did not ask for is a fault, and the hub starts the

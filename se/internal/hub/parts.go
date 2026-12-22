@@ -48,7 +48,9 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
-	endHost  func(ws, name string) bool // ends the module host when it answers name in ws; false: it does not
+	hosted   func(ws, name string) bool // says whether the module host answers name in ws
+	endHost  func()                     // ends the module host, which then starts again
+	ofHost   []string                   // the critical findings that end when the module host serves again
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
 
@@ -64,14 +66,54 @@ func (p *partHost) fault(ws string) func(Fault) {
 			return
 		}
 		why := "the part that serves " + f.Name + " is stuck: " + f.Cause
-		if p.endHost == nil || !p.endHost(ws, f.Name) {
-			select {
-			case p.again <- stuck{ws, why}:
-			default: // one is enough
+		told := faultFinding("hub.part.stuck", f.Name, "critical", why)
+		if p.hosted != nil && p.hosted(ws, f.Name) {
+			p.untilUp(told) // before the end of the process: the next one takes the finding back
+			p.endHost()
+			return
+		}
+		select {
+		case p.again <- stuck{ws, why}:
+		default: // one is enough
+		}
+		p.finding(told)
+	}
+}
+
+// down tells that the module name ended by itself; broken: it stays down for now.
+func (p *partHost) down(name, text string, broken bool) {
+	if !broken {
+		p.finding(faultFinding("hub.module.down", name, "warning", name+" ended and was started again: "+text))
+		return
+	}
+	p.untilUp(faultFinding("hub.module.down", name, "critical", "the parts of "+name+" do not answer now: "+text))
+}
+
+// up tells that the module host serves again: what was critical because of it is a warning now, for it did happen.
+func (p *partHost) up() {
+	p.mu.Lock()
+	ids := p.ofHost
+	p.ofHost = nil
+	p.mu.Unlock()
+	if len(ids) == 0 {
+		return
+	}
+	p.machine.change(func(l map[string]msg.Finding) {
+		for _, id := range ids {
+			if f, ok := l[id]; ok {
+				f.Severity, f.Cause = "warning", f.Cause+"; it was started again"
+				l[id] = f
 			}
 		}
-		p.finding(faultFinding("hub.part.stuck", f.Name, "critical", why))
-	}
+	}, p.starts.hubs())
+}
+
+// untilUp keeps f, a critical finding that ends when the module host serves again.
+func (p *partHost) untilUp(f msg.Finding) {
+	p.mu.Lock()
+	p.ofHost = append(p.ofHost, f.ID)
+	p.mu.Unlock()
+	p.finding(f)
 }
 
 // drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
