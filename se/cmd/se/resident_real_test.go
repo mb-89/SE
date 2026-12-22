@@ -51,6 +51,20 @@ func TestRealHandover(t *testing.T) {
 			}
 		}
 	})
+	first := exec.Command(se, "hub") // as a hook starts it: the machine has no runtime folder yet
+	first.Dir, first.Env = proj, env
+	if err := first.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = first.Wait() }()
+	for end := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := m.Standing(); err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("se hub did not start with no runtime folder")
+		}
+	}
 	sh("git", "init", "-q", "-b", "main")
 	if err := os.WriteFile(filepath.Join(proj, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)

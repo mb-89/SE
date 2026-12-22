@@ -251,6 +251,8 @@ type Running struct {
 	cfg Config
 	ln  net.Listener
 	srv *http.Server
+	// ended is closed when the door takes no more posts: each post it took is then known to srv.
+	ended chan struct{}
 }
 
 // Open starts the door: with SE_HUB_DIR on a random port with a new token, written to hook.json in that folder
@@ -267,8 +269,11 @@ func Open(s Setup) (*Running, error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	r := &Running{cfg: cfg, ln: ln, srv: &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}}
-	go func() { _ = r.srv.Serve(ln) }()
+	r := &Running{cfg: cfg, ln: ln, srv: &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}, ended: make(chan struct{})}
+	go func() {
+		defer close(r.ended)
+		_ = r.srv.Serve(ln)
+	}()
 	return r, nil
 }
 
@@ -331,6 +336,13 @@ func (r *Running) File() (*os.File, error) {
 func (r *Running) Pause(limit time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
+	if err := r.srv.Shutdown(ctx); err != nil {
+		return err
+	}
+	select { // a post taken while Shutdown looked is known now: wait for it too
+	case <-r.ended:
+	case <-ctx.Done():
+	}
 	return r.srv.Shutdown(ctx)
 }
 

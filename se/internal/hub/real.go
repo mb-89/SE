@@ -68,7 +68,7 @@ type Successor interface {
 
 // files gives the files module of the runtime folder dir; the hub owns its files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner})
+	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, madeFile: owner})
 }
 
 // read reads the file at path, outside the runtime folder: a project's se.yaml.
@@ -93,6 +93,7 @@ func ForSE(dir string, env map[string]string, d Doors) (Real, error) {
 const (
 	standingFile = "hub.json"
 	claimFile    = "hub.starting"
+	madeFile     = "hub.made" // written at each start, so that the folder exists
 	owner        = ModuleName
 )
 

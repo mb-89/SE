@@ -1,0 +1,34 @@
+package PKG
+
+import (
+	"strings"
+	"time"
+)
+
+// plant runs the fault that the text of an ask names. It is a test build only.
+func plant(s string) {
+	switch {
+	case strings.Contains(s, "fault-panic"):
+		panic("planted")
+	case strings.Contains(s, "fault-goroutine"):
+		go func() { panic("planted in a goroutine") }()
+		time.Sleep(50 * time.Millisecond)
+	case strings.Contains(s, "fault-hang"):
+		select {}
+	case strings.Contains(s, "fault-spin"):
+		for n := 0; ; n++ {
+		}
+	case strings.Contains(s, "fault-memory"):
+		var held [][]byte
+		for {
+			b := make([]byte, 20<<20)
+			for i := 0; i < len(b); i += 4096 {
+				b[i] = 1
+			}
+			held = append(held, b)
+			if strings.Contains(s, "slow") {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+	}
+}

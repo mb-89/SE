@@ -131,7 +131,7 @@ func (b *box) folder(dir string) memFiles {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.disk[dir] == nil {
-		b.disk[dir] = files.NewFake(files.Rules{Owners: files.Owners{standingFile: owner, claimFile: owner}})
+		b.disk[dir] = files.NewFake(files.Rules{Owners: files.Owners{standingFile: owner, claimFile: owner, madeFile: owner}})
 	}
 	return memFiles{b.disk[dir], &b.mu}
 }

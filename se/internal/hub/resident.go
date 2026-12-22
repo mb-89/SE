@@ -81,7 +81,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, ps []N
 		}
 	}
 	files := d.files(dir)
-	unlock, err := lockHub(d.Lock, dir) // one resident per runtime folder (S1); the first file makes the folder
+	// The files door makes the private runtime folder with the first file written there: a resident that a hook
+	// started finds none.
+	if err := files.Write(madeFile, nil, owner); err != nil {
+		return err
+	}
+	unlock, err := lockHub(d.Lock, dir) // one resident per runtime folder (S1)
 	if err != nil {
 		return err
 	}
