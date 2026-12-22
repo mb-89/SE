@@ -71,7 +71,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
-		JetStream: true, StoreDir: store, JetStreamMaxStore: 0,
+		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
 	if err != nil {
 		return err

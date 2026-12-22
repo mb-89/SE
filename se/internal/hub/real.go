@@ -114,6 +114,9 @@ const (
 	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A
 	// stream and a bucket reserve their size from the account's limit, so the account holds both (LOG1.4 DV1).
 	MaxStore = StreamMax + FileBucketMax
+	// noLimit is what the whole hub may keep. Each workspace that the hub ever saw reserves its MaxStore, used or not:
+	// with the server's own limit, which is a part of the free disk, a machine with many workspaces had no hub.
+	noLimit = 1 << 62
 )
 
 func (r Real) Standing() (Standing, error) {
