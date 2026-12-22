@@ -37,7 +37,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
-	for _, h := range rd.Standing(at.VCS, release) {
+	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
@@ -102,7 +102,7 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	for _, t := range writes {
 		if h, ok := at.Files.Holder(at.Path(t)); ok {
 			if x := e.held(h); x != nil {
-				v := e.refusal(*x)
+				v := e.refusal(*x, at)
 				v.Override = ""
 				return v
 			}

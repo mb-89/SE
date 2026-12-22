@@ -190,6 +190,7 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
+	cs = slices.DeleteFunc(cs, func(c sio.Commit) bool { return strings.HasPrefix(c.Trailers.Get(state.LookLine), state.HereFor) })
 	if len(cs) > 0 {
 		first := cs[len(cs)-1]
 		if v := first.Trailers.Get(state.LookLine); v != state.Here {
@@ -214,14 +215,40 @@ func settled(x sio.IO) (string, error) {
 		return "", err
 	}
 	line, _, err := Line(x)
-	if err != nil || line == base {
+	if err != nil {
 		return base, err
 	}
-	since, err := x.VCS.Log(base + "..HEAD")
+	return later(x.VCS, base, line)
+}
+
+// later gives the commit line where it came after base, else base.
+func later(g sio.VersionControl, base, line string) (string, error) {
+	if line == base {
+		return base, nil
+	}
+	since, err := g.Log(base + "..HEAD")
 	if slices.ContainsFunc(since, func(c sio.Commit) bool { return c.ID == line }) {
 		base = line
 	}
 	return base, err
+}
+
+// settledFor is settled for one rule: the line of that rule counts too, the oldest one (state.HereFor).
+func settledFor(x sio.IO, rule string) (string, error) {
+	base, err := settled(x)
+	if err != nil || base == "" {
+		return "", err
+	}
+	cs, _, err := x.VCS.Trailed(base+"..HEAD", state.LookLine)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range slices.Backward(cs) {
+		if c.Trailers.Get(state.LookLine) == state.HereFor+rule {
+			return c.ID, nil
+		}
+	}
+	return base, nil
 }
 
 // had says whether the project was an SE project at the commit.

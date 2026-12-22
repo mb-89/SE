@@ -187,9 +187,9 @@ func TestRedAndGreen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Rule != testsel.TestRule })
+		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return !testsel.Waits(f.Rule) })
 	}
-	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.TestRule, Path: "tests/test_dupes.py", Severity: "error",
+	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
 		Cause: "Dupes has no pass since a change it builds from", Remedy: "fix it, then se test"}); err != nil || len(open()) != 1 {
 		t.Fatalf("the finding of the edit: %v %v", err, open())
 	}
@@ -313,6 +313,25 @@ func TestNewNamesTheProcess(t *testing.T) {
 	}
 	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
 		t.Errorf("se new in a repository: %d %q %q", code, out, errs)
+	}
+}
+
+// PS6.1: se new --module makes the repository of a module in the shell. A wrong name makes no folder and no repository.
+func TestNewMakesAModule(t *testing.T) {
+	x, tree := world(t, false)
+	for _, words := range [][]string{{"new", "--module", "Demo"}, {"new", "--module"}} {
+		before := tree.Snapshot()
+		if code, _, errs := run(x, "", words...); code != 2 || !strings.Contains(errs, "not a module name") {
+			t.Errorf("se %v: %d %q", words, code, errs)
+		}
+		if _, err := tree.Read("Demo/se.yaml"); err == nil || len(tree.Snapshot()) != len(before) {
+			t.Errorf("se %v wrote files", words)
+		}
+	}
+	code, out, errs := run(x, "", "new", "--module", "demo")
+	if _, err := tree.Read("demo/skills/.gitkeep"); err != nil || code != 0 || !strings.HasPrefix(out, "new module repository demo in the new folder demo: ") ||
+		!strings.Contains(out, ": se.yaml, .gitignore, skills/.gitkeep, first commit") {
+		t.Errorf("se new --module demo: %d %q %q, %v", code, out, errs, err)
 	}
 }
 

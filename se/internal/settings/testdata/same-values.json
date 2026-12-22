@@ -28,6 +28,13 @@
   "Why": ""
  },
  {
+  "Key": "finding.prose.baseball",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "finding.prose.enumeration",
   "Value": "warn",
   "Source": "default",
@@ -70,6 +77,13 @@
   "Why": ""
  },
  {
+  "Key": "finding.prose.ste",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "finding.prose.vale",
   "Value": "critical",
   "Source": "default",
@@ -98,6 +112,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.acts.reserved",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.card.direct-write",
   "Value": "block",
   "Source": "default",
@@ -121,6 +142,13 @@
  {
   "Key": "guard.git.dev-branch",
   "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.flow-merge",
+  "Value": "off",
   "Source": "default",
   "By": "se",
   "Why": ""

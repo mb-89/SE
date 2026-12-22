@@ -11,7 +11,10 @@ import (
 )
 
 // Fault is a state that SE cannot place: the cause and the remedy (F7.f).
-type Fault struct{ Cause, Remedy string }
+type Fault struct {
+	Cause, Remedy string
+	unknown       string // the step of a checkpoint that the process does not know
+}
 
 // Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
 type Answer struct {
@@ -33,8 +36,9 @@ func Next(st state.States, steps []state.Step) Answer {
 	var a Answer
 	for _, t := range st.Strange {
 		a.Broken = append(a.Broken, Fault{
-			Cause:  "a checkpoint names step " + t + ", which the process does not know",
-			Remedy: `name the step it became with renamed_from: ["` + t + `"] in the process, or add step ` + t + " back",
+			Cause:   "a checkpoint names step " + t + ", which the process does not know",
+			Remedy:  `name the step it became with renamed_from: ["` + t + `"] in the process, or add step ` + t + " back",
+			unknown: t,
 		})
 	}
 	ids := map[string]bool{}

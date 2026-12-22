@@ -37,8 +37,9 @@ const (
 )
 
 // skipped gives the top keys of se.yaml that are no parameters of this package: per-step overrides (steps:), the
-// template mark, the components list (components.go), and the section of the start file RUNME.cmd.
-func skipped() []string { return []string{"steps", "template", "components", "runme"} }
+// template mark, the components list (components.go), the section of the start file RUNME.cmd, and the one that says
+// that the project is a module (PS6.1).
+func skipped() []string { return []string{"steps", "template", "components", "runme", "module"} }
 
 // Param is one registered parameter: its key and its schema, one CUE expression that holds the type, the allowed
 // values, the range and (with the * mark) the default (ST1.8). Go keeps only which layer wins and where a value

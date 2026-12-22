@@ -114,10 +114,12 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 }
 
 // LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (trc-002):
-// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
+// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing. HereFor and the ID
+// of a rule is the line of that rule alone: the project came first, and the rule asks only for what changed since.
 const (
 	LookLine = "SE-Looks-From"
 	Here     = "this commit"
+	HereFor  = Here + " for "
 )
 
 // empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own

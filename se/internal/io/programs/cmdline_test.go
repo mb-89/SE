@@ -146,7 +146,7 @@ func TestWindowsCommandLineRefuses(t *testing.T) {
 // T9: Windows runs a batch file through cmd.exe; such a program is refused (P4).
 func TestBatchFilesRefused(t *testing.T) {
 	for p, want := range map[string]bool{
-		`C:\npm\git-cliff.cmd`: true, `C:\x\vale.BAT`: true, `C:\x\run.Cmd`: true,
+		`C:\npm\jest.cmd`: true, `C:\x\vale.BAT`: true, `C:\x\run.Cmd`: true,
 		`C:\Go\bin\go.exe`: false, "/usr/bin/vale": false, `C:\x\cmd.exe.txt`: false,
 	} {
 		if got := viaShell(p); got != want {

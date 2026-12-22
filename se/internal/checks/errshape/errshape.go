@@ -19,14 +19,16 @@ const (
 	cliPath = "se/internal/cli"
 )
 
-// Place is one place of a file that makes an error out of the shape: its line, and what it lacks.
+// Place is one place of a file that makes an error out of the shape: its line, its code in one line, and what it lacks.
 type Place struct {
 	Line   int
+	Code   string
 	Misses []string
 }
 
 // source is the parsed file and what tells its error places.
 type source struct {
+	src      []byte
 	fset     *token.FileSet
 	imports  map[string]string // the local name of an import -> its path
 	in       string            // msgPath or cliPath in a file of that package, else ""
@@ -40,7 +42,7 @@ type source struct {
 // gives the value of a string constant that another file declares: of the package with the import path pkg, "" for
 // the file's own. An ID or a remedy of any other form is not followed. A file that does not parse has no place.
 func Find(p string, src []byte, declared func(id string) bool, constant func(pkg, name string) (string, bool)) []Place {
-	s := source{fset: token.NewFileSet(), imports: map[string]string{}, declared: declared, constant: constant}
+	s := source{src: src, fset: token.NewFileSet(), imports: map[string]string{}, declared: declared, constant: constant}
 	for _, own := range []string{msgPath, cliPath} {
 		if strings.HasSuffix("/"+path.Dir(p), strings.TrimPrefix(own, "se")) {
 			s.in = own
@@ -87,8 +89,14 @@ func Find(p string, src []byte, declared func(id string) bool, constant func(pkg
 				}
 			}
 		case *ast.CallExpr:
-			if len(n.Args) == 3 && (s.is(n.Fun, cliPath, "Refuse") || s.is(n.Fun, cliPath, "Fail")) {
+			if !s.is(n.Fun, cliPath, "Refuse") && !s.is(n.Fun, cliPath, "Fail") {
+				break
+			}
+			switch len(n.Args) {
+			case 3:
 				s.place(n, n.Args[0], n.Args[2])
+			case 2: // as the code was before the ID came first: the cause and the remedy
+				s.place(n, nil, n.Args[1])
 			}
 		}
 		return true
@@ -145,7 +153,14 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 		}
 	}
 	if len(misses) > 0 {
-		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Misses: misses})
+		code := func(from, to token.Pos) string {
+			return string(s.src[s.fset.Position(from).Offset:s.fset.Position(to).Offset])
+		}
+		text := code(n.Pos(), n.End())
+		if c, ok := n.(*ast.CallExpr); ok && len(c.Args) == 3 && misses[0] == "no ID" { // an empty ID is as good as none
+			text = code(n.Pos(), c.Args[0].Pos()) + code(c.Args[1].Pos(), n.End())
+		}
+		s.out = append(s.out, Place{Line: s.fset.Position(n.Pos()).Line, Code: strings.Join(strings.Fields(text), " "), Misses: misses})
 	}
 }
 

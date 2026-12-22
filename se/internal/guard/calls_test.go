@@ -16,6 +16,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state"
 	"se/internal/testkit/toolcall"
 )
 
@@ -477,13 +478,31 @@ func TestGuardForeignNew(t *testing.T) {
 // the answer: "refuse", "warn" (a warning naming se push) or "allow"; and gives the answer.
 func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answer) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	dev := "warn"
 	if refuse {
 		dev = "block"
 	}
 	toml := level("process", "git.dev-branch", dev, "git.force-push", "off", "shell.nested", "off") // they refuse their lines first
+	a := guardProject(t, line, on, toml, false)
+	switch {
+	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
+		return "refuse", a
+	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push") }):
+		return "warn", a
+	case a.Kind == cli.Done:
+		return "allow", a
+	}
+	return "other", a
+}
+
+// guardProject answers the line on the branch on of a project with the settings toml and a remote; flow: se-flow manages it.
+func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte(toml))
+	if flow {
+		_ = tree.Seed(state.FlowTool, []byte("the tool"))
+	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {
@@ -499,26 +518,18 @@ func guardPushDev(t *testing.T, line, on string, refuse bool) (string, cli.Answe
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
-	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
-	switch {
-	case a.Kind == cli.Refusal && strings.Contains(a.Note.Remedy, "se push"):
-		return "refuse", a
-	case a.Kind == cli.Done && slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Remedy, "se push") }):
-		return "warn", a
-	case a.Kind == cli.Done:
-		return "allow", a
-	}
-	return "other", a
+	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
 }
 
-// CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
-// allowed with a warning naming se push, or refused naming it, as guard.git.dev-branch sets (default warn). The
-// default branch is found as se push finds it.
-func TestGuardPushDev(t *testing.T) {
-	for _, c := range []struct {
-		line, on string
-		lands    bool
-	}{
+// devLine is a command line on the branch on; lands says whether it writes the default branch.
+type devLine struct {
+	line, on string
+	lands    bool
+}
+
+// devLines are the lines of Git that write the default branch, and their neighbours that do not.
+func devLines() []devLine {
+	return []devLine{
 		// a push whose target is the default branch, in every refspec form
 		{"git push origin HEAD:main", "work", true},
 		{"git push origin w2:main", "work", true},
@@ -601,7 +612,14 @@ func TestGuardPushDev(t *testing.T) {
 		{"git fetch origin main:refs/remotes/origin/main", "work", false},
 		// git in another repository
 		{"git -C /tmp/se/other commit -m x", "main", false},
-	} {
+	}
+}
+
+// CR-10 L1 (C29 use 10, C02, F28): a hand push to dev, a git command that writes the default branch, is
+// allowed with a warning naming se push, or refused naming it, as guard.git.dev-branch sets (default warn). The
+// default branch is found as se push finds it.
+func TestGuardPushDev(t *testing.T) {
+	for _, c := range devLines() {
 		want := map[bool]string{true: "warn", false: "allow"}[c.lands]
 		if got, a := guardPushDev(t, c.line, c.on, false); got != want {
 			t.Errorf("on %s, %s: %s, want %s (%+v)", c.on, c.line, got, want, a)

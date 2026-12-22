@@ -1,24 +1,40 @@
 package app
 
 import (
+	"errors"
+	"strings"
+
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/state"
 )
 
 // newName is the request that se new and the agent's tool se_new send (F4).
 const newName = "project/new"
 
-// newProject makes a new SE project, or, with no name, the files that an SE project lacks in this repository. The status
+// newProject makes a new SE project or the repository of a module (PS6.1), or, with no name, the files that an SE project lacks in this repository. The status
 // bar then shows its counts, not ?.
 func newProject(x sio.IO, args map[string]any) cli.Answer {
 	var words []string
 	if name, _ := args["name"].(string); name != "" {
 		words = []string{name}
 	}
-	a := state.New(x, words)
+	var starters []state.Starter
+	if args["kind"] == "module" {
+		s, err := process.Module(strings.Join(words, ""))
+		var r *msg.Refusal
+		if errors.As(err, &r) {
+			return cli.Refuse("", r.Cause+": it takes "+r.Expectation, r.Remedy)
+		}
+		starters = append(starters, s)
+	}
+	a := state.New(x, words, starters...)
+	if len(starters) > 0 { // the writer knows projects only: the answer names what was made
+		a.Result = strings.Replace(a.Result, "new SE project ", "new module repository ", 1)
+	}
 	if a.Kind == cli.Done {
 		_ = checks.First(withCalls(x), checks.SmallTree)
 		derived(x)

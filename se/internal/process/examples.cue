@@ -54,13 +54,17 @@ package msg
 		ask:    {actor: "agent", via: "hook", tool: "git", args: ["push", "--force", "origin", "main"], paths: []}
 		answer: {allow: false, guard: "git.force-push", expectation: =~"se push", remedy: =~"se push"}
 	}
+	examples: "a bless by the agent": {
+		ask:    {actor: "agent", via: "hook", tool: "se", args: ["work", "bless"], paths: [], act: "work/bless"}
+		answer: {allow: false, guard: "acts.reserved", expectation: =~"only a person", remedy: =~"press \"Bless\""}
+	}
 	errors: "an unknown actor or a missing proof": {
 		ask:            {actor: "robot", via: "hook", tool: "git", args: ["push"], paths: []}
 		outside_assume: true
 		reply: refused: {cause: "the actor robot is unknown", expectation: "the actor is a person, an agent or a worker", remedy: "send the action with a known actor"}
 	}
 	errors: "a missing proof": {
-		ask:            {actor: "person", via: "page", tool: "se", args: ["work", "bless"], paths: [], act: "bless"}
+		ask:            {actor: "person", via: "page", tool: "se", args: ["work", "bless"], paths: [], act: "work/bless"}
 		outside_assume: false
 		reply: refused: {cause: "a reserved act without the proof of a person", expectation: "a reserved act carries a page button, a shell prompt or a typed command", remedy: "press the button on the page, or answer the shell prompt"}
 	}
@@ -72,12 +76,17 @@ package msg
 		from: {story: "story-02-start-a-project", line: "se new brake-test-rig"}
 		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
 		calls: [{name: "vc/write", ask: {args: op: "init"}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: name: "brake-test-rig", actor: "agent", session: "s-41"}
+		ask:   {args: {name: "brake-test-rig", kind: "project"}, actor: "agent", session: "s-41"}
+	}
+	examples: "a module": {
+		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
+		calls: [{name: "vc/write", ask: {args: op: "init"}, reply: answer: {text: "", needs_person: false}}]
+		ask:   {args: {name: "demo", kind: "module"}, actor: "person"}
 	}
 	errors: "the folder is already a Git repository": {
 		given: "install/record": #Fixture & {fixture: "item/install-record-of-the-running-binary.yaml"}
 		calls:          [{name: "vc/write", ask: {args: op: "init"}, reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}}]
-		ask:            {args: name: "brake-test-rig", actor: "agent", session: "s-41"}
+		ask:            {args: {name: "brake-test-rig", kind: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
 		reply: refused: {cause: "a Git repository exists here", expectation: "se new starts in a folder without Git", remedy: "run se new in an empty folder"}
 	}

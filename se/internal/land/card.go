@@ -1,0 +1,70 @@
+package land
+
+import (
+	"cmp"
+	"fmt"
+	"strings"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/state"
+)
+
+// pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
+// default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
+// nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
+func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answer {
+	switch {
+	case !state.CardBranch(work):
+		return cli.Refuse("", "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
+			state.ToCard+", then se push")
+
+	case remote == "":
+		return cli.Refuse("", "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+	}
+	unread := func(branch string, err error) cli.Answer {
+		return cli.Refuse("", "cannot read "+branch+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
+	}
+	near, onMain, _, err := level(x.VCS, main, remote)
+	if err != nil {
+		return unread(main, err)
+	}
+	to := target{main: main, base: cmp.Or(onMain, near)}
+	if onMain != "" {
+		to.main = remote + "/" + main // main here may be behind it
+	}
+	theirs, _, no := to.leave(x.VCS, work)
+	if no != nil {
+		return *no
+	}
+	head, err := x.VCS.Head("refs/heads/" + work)
+	if err != nil {
+		return cli.Fail("", "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+	}
+	far, err := fetched(x.VCS, work, remote)
+	if err != nil {
+		return unread(work, err)
+	}
+	if far == head.ID {
+		return cli.Result("nothing to push")
+	}
+	if far != "" {
+		if in, err := holds(x.VCS, work, far); err != nil {
+			return cli.Fail("", "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
+		} else if !in {
+			return cli.Refuse("", remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
+		}
+	}
+	return aside(x, work, to.base, func(untracked []string) cli.Answer {
+		a, id := merged(x, schema, work, to, theirs, untracked)
+		if a.Kind != cli.Done {
+			return a
+		}
+		if no := (target{main: work, remote: remote, far: far, base: far, from: to.from}).publish(x, head.ID); no != nil {
+			return *no
+		}
+		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))
+		return a
+	})
+}

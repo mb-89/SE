@@ -152,9 +152,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	project, file := r.Args["scope"] == FromProject, ChatFile(r.Session)
 	switch {
 	case project && (r.Actor != "person" || r.Proof == ""):
-		return nil, &msg.Refusal{Cause: "a project setting is set in the shell or on the cockpit's settings view",
+		return nil, &msg.Refusal{Cause: "a project setting is set in the shell",
 			Expectation: "the person sets a project setting",
-			Remedy:      "type se cfg set ... --project in the shell, or use the cockpit's settings view"}
+			Remedy:      "type se cfg set ... --project in the shell"}
 	case r.Actor != "person":
 		return nil, &msg.Refusal{Cause: "only the person changes settings (C39)", Expectation: "a set that the person typed",
 			Remedy: fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"])}

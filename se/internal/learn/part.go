@@ -12,10 +12,12 @@ import (
 	"se/internal/msg"
 )
 
-// How long the part waits for the Log element's store, which may start later: countTries asks, countEvery apart.
+// How the part waits for the Log element's store, which may start later: countTries asks, countEvery apart, and then one
+// each countLate, for without the count the status bar has no N.
 const (
 	countTries = 100
 	countEvery = 100 * time.Millisecond
+	countLate  = 10 * time.Second
 	noteWait   = time.Second // how long a note waits for it: under the wait of a hook
 )
 
@@ -97,14 +99,14 @@ func add(l *notes.Learn, ask msg.Message) ([]msg.Message, error) {
 // countOpen writes notes/open from the store of this machine: what it holds is what is open. It asks until the store
 // answers.
 func countOpen(p sio.HubPort, done <-chan struct{}) {
-	for range countTries {
-		if notes.Taken(p, nil) == nil {
-			return
+	for tries, wait := 1, countEvery; notes.Taken(p, nil) != nil; tries++ {
+		if tries > countTries {
+			wait = countLate
 		}
 		select {
 		case <-done:
 			return
-		case <-clock.Real{}.After(countEvery):
+		case <-clock.Real{}.After(wait):
 		}
 	}
 }

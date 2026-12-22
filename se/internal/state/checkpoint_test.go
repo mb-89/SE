@@ -118,8 +118,8 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	}
 }
 
-// C02 error 3, CR-7 G8: outside the step's owned paths a checkpoint takes only AGENTS.md, .se/corrections.yaml and
-// docs/decisions/. A changed file of another step, of a person (cli/) or of an element (process/) does not stop the step:
+// C02 error 3, CR-7 G8: outside the step's owned paths a checkpoint takes only AGENTS.md, .se/corrections.yaml,
+// .se/frozen/ and docs/decisions/. A changed file of another step, of a person (cli/) or of an element (process/) does not stop the step:
 // an existing project always has some. It stays as it is, a removed one too, and the answer says what commits it.
 func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	x, tree, g := project(t, "work")
@@ -129,11 +129,11 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	}
 	tree.Delete("ch6/designs/a.md")
 	others := []string{"cli/main.go", "process/notes.txt", "docs/my notes.md", "ch6/designs/b.md"}
-	for _, p := range append(others, "ch6/goals.md", ".gitignore", ".se/corrections.yaml", "docs/decisions/0001.md") {
+	for _, p := range append(others, "ch6/goals.md", ".gitignore", ".se/corrections.yaml", "docs/decisions/0001.md", ".se/frozen/1a/versions.yaml") {
 		_ = tree.Seed(p, []byte("x\n"))
 	}
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(4 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(5 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
 		"se 6.2 commits ch6/designs/a.md, ch6/designs/b.md") {
 		t.Fatalf("got %+v", a)
 	}
