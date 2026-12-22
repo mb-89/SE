@@ -2,8 +2,11 @@ package hub
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"se/internal/io/clock"
 )
 
 // A session keeps its hub: a long-lived program of the session (se mcp) starts the hub again when the hub and its module
@@ -13,7 +16,7 @@ func TestTheGuardStartsAHubThatIsGone(t *testing.T) {
 	f, c := fakeMachine()
 	var whys []string
 	may := true
-	g := Guard{Machine: f, Clock: c, Again: func(why string) (Machine, bool) { whys = append(whys, why); return f, may }}
+	g := Guard{Machine: f, Clock: c, Program: func() string { return "100 1" }, Again: func(why string) (Machine, bool) { whys = append(whys, why); return f, may }}
 	defer g.close()
 	look := func(what string, wait time.Duration, starts int) {
 		t.Helper()
@@ -55,7 +58,7 @@ func TestTheGuardLeavesAHubThatHangs(t *testing.T) {
 	if err := f.Spawn(); err != nil {
 		t.Fatal(err)
 	}
-	g := Guard{Machine: f, Clock: c, Again: func(string) (Machine, bool) { return f, true }}
+	g := Guard{Machine: f, Clock: c, Program: func() string { return "100 1" }, Again: func(string) (Machine, bool) { return f, true }}
 	g.look()
 	g.conn = hung{g.conn}
 	for range 100 {
@@ -71,3 +74,94 @@ func TestTheGuardLeavesAHubThatHangs(t *testing.T) {
 type hung struct{ Conn }
 
 func (hung) Flush() error { return errors.New("nats: timeout") }
+
+// steps is a clock whose waits pass at once; each one calls tick after it, and has no end when tick says false.
+type steps struct {
+	*clock.Fake
+	tick func() bool
+}
+
+func (s steps) After(d time.Duration) <-chan time.Time {
+	s.Advance(d)
+	if !s.tick() {
+		return nil
+	}
+	return s.Fake.After(0)
+}
+
+// starter is a machine whose program file starts only when it is whole.
+type starter struct {
+	*Fake
+	whole func() bool
+	tries *int
+}
+
+func (s starter) Spawn() error {
+	*s.tries++
+	if !s.whole() {
+		return errors.New("exec format error")
+	}
+	return s.Fake.Spawn()
+}
+
+// A hub that left for a program file that did not start goes on until the next one stands, however long the install takes:
+// soon after the file is whole, and with few starts of a file that stays broken. It ends when SE is removed or a person
+// ends it.
+func TestALeavingHubBringsTheNextOne(t *testing.T) {
+	const minute = time.Minute
+	wholeAt := func(at time.Duration, before string) func(time.Duration) string {
+		return func(now time.Duration) string {
+			if now >= at {
+				return "whole"
+			}
+			return before
+		}
+	}
+	for _, x := range []struct {
+		what   string
+		file   func(now time.Duration) string // away while an install puts it there, "" when SE is removed
+		stops  time.Duration                  // when a person ends it; 0: never
+		stands time.Duration                  // when another program starts a hub; 0: never
+		brings bool
+		within time.Duration // of the last event
+		tries  int           // the most starts
+	}{
+		{"whole before the first look", wholeAt(0, ""), 0, 0, true, 2 * guardPause, 1},
+		{"whole after ten minutes", wholeAt(10*minute, "part"), 0, 0, true, 10*minute + 2*guardPause, 51},
+		{"away for ten minutes", wholeAt(10*minute, away), 0, 0, true, 10*minute + 2*guardPause, 1},
+		{"the same file, which a scanner holds", func(now time.Duration) string { return "part" }, 0, 0, true, minute + guardGrace + guardPause, 6},
+		{"removed", func(now time.Duration) string { return map[bool]string{true: "part"}[now < 9*time.Second] }, 0, 0, false, 9*time.Second + 3*guardPause, 0},
+		{"a person ends it", wholeAt(10*minute, "part"), 5 * time.Second, 0, false, 5*time.Second + guardPause, 0},
+		{"another program starts a hub", wholeAt(10*minute, "part"), 0, 7 * time.Second, true, 7*time.Second + guardPause, 0},
+	} {
+		f, c := fakeMachine()
+		begin, tries, done := c.Now(), 0, make(chan struct{})
+		now := func() time.Duration { return c.Now().Sub(begin) }
+		stood := false
+		tick := func() bool {
+			if x.stops > 0 && now() >= x.stops {
+				close(done)
+				return false
+			}
+			if x.stands > 0 && now() >= x.stands && !stood {
+				stood = true
+				if err := f.Spawn(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if now() > time.Hour {
+				t.Fatalf("%s: it goes on for ever", x.what)
+			}
+			return true
+		}
+		m := starter{Fake: f, tries: &tries, whole: func() bool {
+			return x.file(now()) == "whole" || x.what == "the same file, which a scanner holds" && now() > minute
+		}}
+		g := Guard{Machine: m, Clock: steps{c, tick}, Again: func(string) (Machine, bool) { return m, true },
+			Program: func() string { return strings.TrimPrefix(x.file(now()), away) },
+			Gone:    func() bool { return x.file(now()) != away }}
+		if brings := g.Bring("part", done); brings != x.brings || now() > x.within+100*time.Millisecond || tries > x.tries {
+			t.Errorf("%s: %v after %v with %d starts; want %v within %v with %d at most", x.what, brings, now(), tries, x.brings, x.within, x.tries)
+		}
+	}
+}

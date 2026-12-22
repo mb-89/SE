@@ -293,6 +293,16 @@ func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 	}
 }
 
+// An install can take much longer than a few seconds, as a virus scanner holds each new file. However long the program
+// file is not whole, the hub comes back with it, and with only hooks open nothing else would start it.
+func TestRealASlowInstallEndsNoHub(t *testing.T) {
+	r := newFaultRig(t)
+	whole := r.part(20)
+	time.Sleep(8 * time.Second) // past the starts in which the hub holds others off
+	whole()
+	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
+}
+
 // While an install puts the program file there, Windows has none at its path for as long as a scanner holds the new one:
 // that is no removal of SE, so the hub stays until the file is there. With no file on its way, SE was removed.
 func TestRealAProgramThatIsAwayForItsInstallIsNotRemoved(t *testing.T) {

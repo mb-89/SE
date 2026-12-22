@@ -211,22 +211,36 @@ func serveHub(env map[string]string) int {
 			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
-		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
-			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
-			if err == nil {
+		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
+			return programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
+		}}
+		file := ""
+		for range 4 { // a file that is still written does not start; the start claim outlasts these tries
+			file = doors.Program()
+			if m.Spawn() == nil {
 				return 0
 			}
 			select {
 			case <-done: // a person ends the hub
 			case <-clock.Real{}.After(time.Second):
-				if try < 4 {
-					continue
-				}
-				fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
 			}
-			hub.Real{Dir: hubDir(env), Doors: doors}.Release() // the next command starts one, and does not wait
+		}
+		// The file takes longer. Others may start a hub now, and a hook gets an error at once: it does not wait in a socket
+		// that nobody serves.
+		m.Release()
+		if socket.File != nil {
+			_ = socket.File.Close()
+			socket.File = nil
+		}
+		g := hub.Guard{Machine: m, Clock: doors.Clock, Program: doors.Program, Gone: doors.Gone,
+			Again: func(string) (hub.Machine, bool) { return m, true }}
+		if !g.Bring(file, done) {
 			return 1
 		}
+		if !m.started { // the hub of another program stands: a next hub gives it what this one left, and ends
+			_ = m.Spawn()
+		}
+		return 0
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "se hub:", err)
@@ -236,6 +250,19 @@ func serveHub(env map[string]string) int {
 		return 1
 	}
 	return 0
+}
+
+// nextHub is the machine on which a hub that leaves starts the next one, which gets what it left.
+type nextHub struct {
+	hub.Real
+	start   func() error
+	started bool
+}
+
+func (n *nextHub) Spawn() error {
+	err := n.start()
+	n.started = err == nil
+	return err
 }
 
 // reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
@@ -255,7 +282,7 @@ func guardHub(env map[string]string) {
 	if err != nil {
 		return
 	}
-	g := hub.Guard{Machine: m, Clock: clock.Real{}, Again: func(why string) (hub.Machine, bool) {
+	g := hub.Guard{Machine: m, Clock: clock.Real{}, Program: m.Program, Gone: m.Gone, Again: func(why string) (hub.Machine, bool) {
 		next, ok := hub.AgainEnv(m.Env, why, clock.Real{}.Now())
 		m.Env = next
 		return m, ok
