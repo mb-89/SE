@@ -49,6 +49,9 @@ type Feed struct {
 	Beat    int64          `json:"beat,omitempty"`    // the daemon's time of the write, Unix ms (AB5.4)
 }
 
+// oldQueue is the age from which the band says how old Q is. se status says it always.
+const oldQueue = time.Hour
+
 // Files is the write part of the files port.
 type Files interface {
 	Write(p string, data []byte, by string) error
@@ -170,6 +173,13 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	}
 	f, err := Render(state, record)
 	n.apply(&f)
+	for _, m := range state.Messages {
+		if s, ok := m.(*msg.State); ok {
+			if text, age := wstate.QueueAge(s, now); age >= oldQueue {
+				f.Step = strings.TrimPrefix(f.Step+"; "+text, "; ")
+			}
+		}
+	}
 	f.Beat = now.UnixMilli() // only the daemon writes the feed: the beat says that it runs (AB5.4)
 	errs = append(errs, err)
 	b, _ := json.Marshal(f)

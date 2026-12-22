@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -144,6 +145,28 @@ type Writer struct {
 	Project string                 // the project's name; "" leaves it out
 	Part    string                 // why the counts of the findings are not whole (Part); "" leaves it out
 	Foreign string                 // a foreign project: its name; SE keeps no state there
+	Queued  time.Time              // when the queue that Q counts was read from GitHub; zero leaves it out
+}
+
+// queuedKey is the value of work/state that says when the queue behind Q was read from GitHub.
+const queuedKey = "queued"
+
+// QueueAge says how old Q of s is, such as "Q is 12 min old"; "" when the time is not known.
+func QueueAge(s *msg.State, now time.Time) (string, time.Duration) {
+	text, _ := s.Values[queuedKey].(string)
+	at, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		return "", 0
+	}
+	age := max(now.Sub(at), 0)
+	n, unit := int(age.Minutes()), "min"
+	switch {
+	case age >= 48*time.Hour:
+		n, unit = int(age.Hours())/24, "days"
+	case age >= 2*time.Hour:
+		n, unit = int(age.Hours()), "h"
+	}
+	return fmt.Sprintf("Q is %d %s old", n, unit), age
 }
 
 // Write writes work/state and gives the message it wrote.
@@ -154,6 +177,9 @@ func (w Writer) Write() (*msg.State, error) {
 	}
 	if w.Part != "" && w.Foreign == "" {
 		v["part"] = w.Part
+	}
+	if !w.Queued.IsZero() {
+		v[queuedKey] = w.Queued.UTC().Format(time.RFC3339)
 	}
 	if w.Foreign != "" {
 		v["foreign"] = w.Foreign

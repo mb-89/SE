@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/issues"
 	"se/internal/pages/data"
 )
 
@@ -32,7 +33,7 @@ func TestCockpitToolGivesTheSeFlowLink(t *testing.T) {
 // With no origin on GitHub the link is the bare page, which shows the person's stored list.
 func TestCockpitWithoutOrigin(t *testing.T) {
 	x, _ := world(t, true)
-	if got := data.CockpitLink(cockpitRepo(x.VCS)); got != data.CockpitBase {
+	if got := data.CockpitLink(issues.Origin(x.VCS)); got != data.CockpitBase {
 		t.Errorf("the link: %q; want %q", got, data.CockpitBase)
 	}
 }

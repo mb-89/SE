@@ -2489,14 +2489,8 @@
       - kind: term
         see:
           - status
-        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. SE does not ask GitHub for Q. It shows the queue that se-flow read last on this machine, and says how old it is. Without one, Q is not known.
         topic: status bar
-      - kind: rule
-        text: A package waits for you, but its card has a problem, so it is not in your queue (Q). The finding names the problem. Correct the card.
-        topic: work.item.problem
-      - kind: rule
-        text: SE reads the plan from GitHub with a token. Without one, your queue is not shown. Set GH_TOKEN as the finding says.
-        topic: work.forge.no-token
     owns:
       - path: .gitignore
       - format: change/1
@@ -2572,10 +2566,6 @@
         name:
           - plan/bless
         port: answer request verdict
-      problems:
-        name:
-          - findings/work
-        port: out finding
       push:
         name:
           - push/package
@@ -2638,7 +2628,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 6d943001f6cc
+  hash: b75a18b71bc0
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

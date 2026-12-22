@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -36,8 +37,11 @@ type Module struct {
 	Files sio.Files   // the working tree, read only: the input files of the steps
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
+	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
+	Queue func() Waiting
 
 	mu     sync.Mutex
+	queued time.Time      // when the queue that work/packages holds was read from GitHub; zero: none
 	counts map[string]any // the counts of the values as they came last; nil: none read yet
 	defs   []state.Step   // the step definitions of the last derivation
 	last   *state.States  // the states of the last derivation; nil: none yet
@@ -52,7 +56,7 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // Run writes work/state now and again after each change: a write of steps/resolved, or one of items/changed that names
 // a file that a step owns, derives the step states again; a write of a counted value writes its counts, from what the
 // watch brought; each minute of clock/minute checks the head commit, and a new one derives the states again. So does a
-// minute after a derivation that failed. It runs until stop.
+// minute after a derivation that failed. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
 	derive := func(sio.Value) { _ = m.Refresh(true) }
 	watches := map[string]func(sio.Value){stepsName: derive,
@@ -63,6 +67,7 @@ func (m *Module) Run() (stop func(), err error) {
 		},
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
+			m.takeQueue()
 			if m.moved() {
 				derive(v)
 			}
@@ -88,7 +93,27 @@ func (m *Module) Run() (stop func(), err error) {
 		stopAll()
 		return nil, err
 	}
+	go m.takeQueue() // a project opens without a wait for it
 	return stopAll, nil
+}
+
+// takeQueue writes work/packages, and work/state with its time, when se-flow read the cards again. With no saved queue it
+// writes nothing: Q stays what it was, "?" at first. A foreign project has no queue.
+func (m *Module) takeQueue() {
+	if m.Queue == nil {
+		return
+	}
+	w := m.Queue()
+	m.mu.Lock()
+	known := w.Read.IsZero() || w.Read.Equal(m.queued)
+	m.mu.Unlock()
+	if known || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.queued = w.Read
+	_ = m.refresh(false) // the next minute writes it again
 }
 
 // count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
@@ -145,7 +170,7 @@ func (m *Module) refresh(derive bool) error {
 		}
 		m.counts = c
 	}
-	w := state.Writer{Port: m.Port, Counts: m.counts}
+	w := state.Writer{Port: m.Port, Counts: m.counts, Queued: m.queued}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
