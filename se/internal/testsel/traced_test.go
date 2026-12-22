@@ -1,0 +1,164 @@
+package testsel
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/checks"
+	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/programs"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/testkit/fakehub"
+)
+
+const (
+	feeReqs  = "# Requirements\n\n- R1: a day costs at most 15 euros\n- R2: the first hour is free\n"
+	feeTests = "# serves: R1\ndef test_max():\n    assert fee(24) == 15\n\n\n# serves: R2\ndef test_free():\n    assert fee(1) == 0\n"
+	feeRun   = "PASSED tests/test_fee.py::test_max\nPASSED tests/test_fee.py::test_free\n2 passed in 0.01s\n"
+)
+
+// feeWorld is a small Python project that SE did not make but for its se.yaml: one page of requirements, one test file.
+// run is what pytest prints.
+func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	write = func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("se.yaml", "{}\n")
+	write("docs/requirements.md", feeReqs)
+	write("fee.py", "def fee(h): return 15\n")
+	write("tests/test_fee.py", feeTests)
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	p, out := programs.NewFake(), feeRun
+	p.TeachProgram("pytest", func([]string, string) sio.Result { return sio.Result{Stdout: out} })
+	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	m := hub.NewFake(c)
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	t.Cleanup(h.Close)
+	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
+		Calls: sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}}, write, &out
+}
+
+func reqStates(t *testing.T, x sio.IO) string {
+	t.Helper()
+	vs, _, err := checks.Requirements(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, v := range vs {
+		out = append(out, v.Req.ID+" "+v.State)
+	}
+	return strings.Join(out, ", ")
+}
+
+// The case of the experiment with no commit between: the tests are new and pass, the person changes the text, and
+// se test is green again. Its answer names the suspect with both texts, and the finding trc-002 is open until the test
+// changes.
+func TestSeTestTellsTheSuspect(t *testing.T) {
+	x, write, _ := feeWorld(t)
+	write("tests/test_fee.py", feeTests+"\n\ndef test_new():\n    pass\n")
+	a := Test(x, []string{"--all"}, nil)
+	if !strings.Contains(a.Result, "requirements fine: 2 requirements, each with a test that fits its text and passed") {
+		t.Fatalf("the first run:\n%s", a.Result)
+	}
+	write("docs/requirements.md", strings.Replace(feeReqs, "15", "20", 1))
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	a = Test(x, []string{"--all"}, nil)
+	for _, l := range []string{"requirements NOT fine: 1 of 2 requirements (1 suspect); se check --trace names each",
+		"R1 suspect (docs/requirements.md:3)", "a day costs at most 15 euros", "a day costs at most 20 euros"} {
+		if !strings.Contains(a.Result, l) {
+			t.Errorf("no %q in\n%s", l, a.Result)
+		}
+	}
+	open := func() bool {
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == "trc-002" })
+	}
+	if !open() {
+		t.Error("no open finding trc-002")
+	}
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 suspect, R2 fine" {
+		t.Errorf("one more run changes the state: %s", got)
+	}
+	write("tests/test_fee.py", strings.Replace(feeTests, "== 15", "== 20", 1))
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" || open() {
+		t.Errorf("after the test changed: %s, open %v", got, open())
+	}
+}
+
+// A result holds for the code it ran on: a change of a page leaves it, a change of the code ends it, and a failed test
+// stays failed. What pytest leaves behind is no change.
+func TestResultsHoldForTheCode(t *testing.T) {
+	x, write, out := feeWorld(t)
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("before any run: %s", got)
+	}
+	Test(x, []string{"--all"}, nil)
+	write("README.md", "# Fees\n")
+	write("tests/__pycache__/x.pyc", "x")
+	write(".testmondata", "x")
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Errorf("a page changed: %s", got)
+	}
+	write("fee.py", "def fee(h): return 20\n")
+	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
+		t.Errorf("the code changed: %s", got)
+	}
+	*out = "PASSED tests/test_fee.py::test_free\nFAILED tests/test_fee.py::test_max - assert 20 == 15\n1 failed, 1 passed in 0.01s\n"
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 test failed, R2 fine" {
+		t.Errorf("a test failed: %s", got)
+	}
+	// pytest-testmon leaves out the tests that the change does not touch: their pass holds
+	write("fee.py", "def fee(h): return 15\n\n")
+	*out = "PASSED tests/test_fee.py::test_max\n1 passed, 1 deselected in 0.01s\n"
+	Test(x, nil, nil)
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Errorf("a selected run: %s", got)
+	}
+}
+
+// Go: a pass for the inputs of the test holds, whatever else changed.
+func TestGoResultsHoldForTheInputs(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
+	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
+	p.Teach("go test -json -count=1 -run ^(TestA|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`})
+	Test(x, []string{"--all"}, nil)
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Fatalf("after the run: %s", got)
+	}
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n")) // b builds from c
+	if got := reqStates(t, x); got != "R1 fine, R2 not run" {
+		t.Errorf("after a change of c: %s", got)
+	}
+}

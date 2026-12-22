@@ -36,7 +36,7 @@ func traceData(x sio.IO) ([]node, error) {
 			}
 		case isCode(p):
 			n := node{name: p, label: p}
-			for _, l := range comments(b, "traces") {
+			for _, l := range comments(b, "serves", "traces") {
 				n.traces = append(n.traces, ids(l)...)
 			}
 			out = append(out, n)

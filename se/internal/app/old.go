@@ -25,7 +25,7 @@ func oldHelp() map[string]string {
 	return map[string]string{
 		"bench":       "time SE's overhead per use against its limits",
 		"change":      `record a change of the requirements: se change add "<idea>" --enters <step> | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"`,
-		"check":       "check files: se check <path> | --changed | --all",
+		"check":       "check files: se check <path> | --changed | --all | --trace [<requirement>...]",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",
 		"explain":     "explain what guidance was loaded and why",

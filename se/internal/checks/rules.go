@@ -72,7 +72,7 @@ var (
 	// partID is an item that is a part of a page: a row of a table (| F31 | ...) or a section (### DEC-U81 ...).
 	partID    = regexp.MustCompile(`(?m)^(?:\|\s*|#+ )([A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*)(?:\s*\||[ \t]|$)`)
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?[a-z]$`) // a facet of an item: F31.a, DEC-8e
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
@@ -127,15 +127,17 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 		}
 		name, to = it.id, it.traces
 	} else {
-		lines := comments(b, "traces")
-		if len(lines) == 0 {
+		lines := comments(b, "serves", "traces")
+		for _, l := range lines {
+			to = append(to, ids(l)...)
+		}
+		if len(comments(b, "traces")) == 0 { // a file of a module may name what it serves, and needs not
 			if _, in := ModuleOf(append(t.modules(""), t.elements()...), p); in {
 				return nil
 			}
-			return []Finding{{Cause: p + " has no traces line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line traces: <id>"}}
 		}
-		for _, l := range lines {
-			to = append(to, ids(l)...)
+		if len(lines) == 0 {
+			return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
 		}
 	}
 	ks := t.known()
@@ -145,18 +147,22 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	}) {
 		return nil
 	}
-	cause := name + " traces to nothing"
+	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
+	if path.Ext(p) != ".md" {
+		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>"
+	}
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
-	return []Finding{{Cause: cause, Remedy: "name an existing item in its traces"}}
+	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
-// comments gives the values of the comment lines `<key>: ...` of a code file.
-func comments(b []byte, key string) []string {
+// comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
+// messages use is serves; traces counts as well.
+func comments(b []byte, keys ...string) []string {
 	var out []string
 	for _, m := range commentAt.FindAllSubmatch(b, -1) {
-		if string(m[1]) == key {
+		if slices.Contains(keys, strings.ToLower(string(m[1]))) {
 			out = append(out, string(m[2]))
 		}
 	}

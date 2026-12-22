@@ -22,9 +22,13 @@ import (
 // checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
 // `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A relative
 // path is the working folder's. A path outside the repository, or one that is not there, is refused (a file that is
-// gone with open findings is checked: they close). One path that no check reads is not built yet.
+// gone with open findings is checked: they close). `se check --trace` tells what each requirement stands at
+// (traceCheck). One path that no check reads is not built yet.
 func Check(x sio.IO, args []string) cli.Answer {
-	const usage = "se check <path>, se check --changed or se check --all [--release]"
+	const usage = "se check <path>, se check --changed, se check --all [--release] or se check --trace"
+	if len(args) > 0 && args[0] == "--trace" {
+		return traceCheck(x, args[1:])
+	}
 	var paths []string
 	var changed, all, release bool
 	for _, a := range args {
@@ -339,6 +343,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: "mod-001", reads: isCode, find: blockUse},
 		{id: "tst-003", reads: isCode, find: staleSuite},
 		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: suspectRule, reads: md, find: suspects, tree: true},
 		{id: "tst-002", reads: contracts, find: untested, tree: true},
 		{id: "ids-001", reads: md, find: duplicateID, tree: true},
 		{id: "ids-002", reads: md, find: notTaken, tree: true},
@@ -360,7 +365,7 @@ const FailRule = "se-006"
 // locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
 func levels() map[string]string {
 	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
+		"trc-001": "warning", suspectRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
 		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
 		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error"}
 }

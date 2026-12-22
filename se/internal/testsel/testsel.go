@@ -231,6 +231,9 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
 	o.Selected = len(o.Tests)
+	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
+		o.Held = held(x, o.Tests)
+	}
 	for _, t := range o.Tests {
 		switch t.Result {
 		case "pass":
@@ -332,7 +335,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if n := len(o.SuiteOnly); n > 0 {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
-	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
+	traced, err := traceLines(x)
+	if err != nil {
+		return cli.Fail("cannot check the requirements ("+err.Error()+")", "se check --trace")
+	}
+	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
 	}

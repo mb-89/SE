@@ -21,7 +21,7 @@ type treeIndex struct {
 	built  bool
 	bytes  map[string][]byte // the Markdown and code files of the tree, read once
 	ids    map[string]bool   // the IDs of the tree's items and the names of its modules
-	served map[string]bool   // the contract uses that a `serves:` comment of a code file names
+	served map[string]bool   // the contract uses that a comment line of a code file names
 	mods   []Module          // the elements with a manifest: a module for each folder of their code
 	kept   []keptFile        // the findings the run keeps, written once at its end (flush)
 	// formats are the stored formats of the modules' owns: (MOD1.5, C41): path -> format, read once per run
@@ -39,6 +39,10 @@ type treeIndex struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
+	// reqs and tests are the requirements and the tests of the tree, and verdicts what each requirement stands at (trc-002)
+	reqs     []Requirement
+	tests    []ServingTest
+	verdicts *reqVerdicts
 	missed   []Missed // the rules that could not do their work
 	broken   error    // an input that is there and cannot be read: the run gives no answer
 }
@@ -130,13 +134,17 @@ func (t *treeIndex) build() {
 			for _, m := range partID.FindAllSubmatch(b, -1) {
 				t.ids[string(m[1])] = true
 			}
+			for _, r := range requirementsIn(p, b) {
+				t.ids[r.ID], t.reqs = true, append(t.reqs, r)
+			}
 		}
 		if !md {
-			for _, l := range comments(b, "serves") {
+			for _, l := range comments(b, "serves", "traces") {
 				for _, id := range ids(l) {
 					t.served[id] = true
 				}
 			}
+			t.tests = append(t.tests, testsIn(p, b)...)
 		}
 	}
 	for _, m := range t.modules("") {
