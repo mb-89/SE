@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -217,6 +218,73 @@ func TestKeepAnswers(t *testing.T) {
 	}
 	if opened.Load() != 1 {
 		t.Errorf("the watcher was opened %d times", opened.Load())
+	}
+}
+
+// The folder of the project went and another one came at its path, as after a new clone. The index is of the old one: it
+// starts anew, and tells each reader that nothing it knew holds. No ask is needed when the watcher heard of it.
+func TestKeepFollowsAnotherFolder(t *testing.T) {
+	for name, told := range map[string]bool{"the watcher heard of it": true, "it heard nothing": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.seed("docs/a.md", named("A", ""))
+			w.commit()
+			var doors []*watch.Fake
+			var mu sync.Mutex
+			stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clockAt(), Now: true, Source: func() (sio.Watcher, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				doors = append(doors, watch.NewFake())
+				return doors[len(doors)-1], nil
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stop()
+			reader, _ := w.bus.Port("checks")
+			known := func() []string {
+				t.Helper()
+				f, err := AskRecord[idsAnswer](w.bus, "checks", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return f.Known
+			}
+			start := func() string {
+				v, _ := reader.Read(FilesName)
+				at := ""
+				for _, m := range v.Messages {
+					if s, ok := m.(*msg.State); ok {
+						at, _, _ = strings.Cut(fmt.Sprint(s.Values[FieldMark]), ".")
+					}
+				}
+				return at
+			}
+			if got := known(); !slices.Equal(got, []string{"A"}) {
+				t.Fatalf("known %v; want A", got)
+			}
+			was := start()
+			w.seed("docs/b.md", named("B", ""))
+			doors[0].Replace(told)
+			if !told {
+				if got := known(); !slices.Equal(got, []string{"A", "B"}) {
+					t.Errorf("known %v; want A and B", got)
+				}
+			}
+			for end := time.Now().Add(5 * time.Second); start() == was && time.Now().Before(end); {
+				time.Sleep(time.Millisecond)
+			}
+			if start() == was {
+				t.Fatal("files/changed holds the mark of the old index: a reader takes what it knew for true")
+			}
+			w.seed("docs/a.md", named("C", ""))
+			mu.Lock()
+			doors[len(doors)-1].Write("docs/a.md")
+			mu.Unlock()
+			if got := known(); !slices.Equal(got, []string{"B"}) {
+				t.Errorf("after an edit in the new folder known is %v; want B", got)
+			}
+		})
 	}
 }
 

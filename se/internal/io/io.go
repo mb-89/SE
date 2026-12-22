@@ -413,6 +413,9 @@ type Watcher interface {
 	// Mark sends a Change with Mark n, 1 or more, after each change that was made before the call: a reader that got it
 	// knows them all.
 	Mark(n uint64) error
+	// Here says whether the path of the root still leads to the folder that the watcher follows. A folder that was deleted
+	// and made again, or moved, is another one: its changes do not come, and the channel closes, now or never.
+	Here() bool
 	// Close stops the watcher.
 	Close() error
 }
