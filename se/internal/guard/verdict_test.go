@@ -104,6 +104,12 @@ func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 		v.Guard != "git.hooks-path" {
 		t.Errorf("git -c core.hooksPath=x push: %+v; want refused by git.hooks-path", v)
 	}
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.force-push", Value: "off", Source: "project",
+		By: "project", Why: "a spike"}) // se.yaml does not say who set it
+	v = verdict(t, h, action("agent", "hook", "git", "push", "--force", "origin", "main"))
+	if v.Reason != "sentinel rule git.force-push is off (project)" {
+		t.Errorf("a setter that SE does not know: %q; want the source only", v.Reason)
+	}
 }
 
 // V6: a new module's sentinel rules join the combined list from its manifest alone, with the level its manifest

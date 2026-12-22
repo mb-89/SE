@@ -166,7 +166,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		case resolve.LevelOff:
 			from := "default, by se"
 			if s != nil {
-				from = s.Source + ", by " + s.By
+				if from = s.Source; s.By != s.Source { // a source as the setter: SE does not know who wrote the file
+					from += ", by " + s.By
+				}
 			}
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
 		case resolve.LevelWarn:
