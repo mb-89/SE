@@ -52,7 +52,8 @@ func TestStaticOneProcess(t *testing.T) {
 	}
 }
 
-// S14: a responder that hangs does not hang the caller.
+// S14: a responder that hangs does not hang the caller. It still has the request, so the refusal does not say that
+// nothing changed.
 func TestStaticRequestTimeout(t *testing.T) {
 	b := staticBus(t, NewStatic(clock.Real{}), Options{Wait: 20 * time.Millisecond})
 	release := make(chan struct{})
@@ -72,7 +73,7 @@ func TestStaticRequestTimeout(t *testing.T) {
 	}()
 	select {
 	case err := <-done:
-		refusal(t, err, "guard/check")
+		refusal(t, err, "the responder of guard/check did not answer", "may still do the request", "look whether")
 	case <-time.After(5 * time.Second):
 		t.Fatal("the call hangs with its responder")
 	}

@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"sync"
+	"time"
+
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
@@ -439,15 +441,32 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 
 // Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
 // answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
-// open gives the modules of the chat's repository; most prompts need none.
-func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
+// open gives the modules of the chat's repository, and their end; most prompts need none. A commit runs the hooks of the
+// project, which take as long as they take: after PromptWait the text says that the command still runs.
+func Prompt(open func() (x sio.IO, end func()), chat, prompt string) (string, bool) {
 	args, ok := state.TypedLine(prompt)
 	if !ok {
 		return "", false
 	}
-	x := withCalls(open())
-	a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
-	var out strings.Builder
-	a.Write("/se-config "+args, &out, &out)
-	return strings.TrimSpace(out.String()), true
+	x, end := open()
+	x = withCalls(x)
+	done := make(chan string, 1)
+	go func() {
+		defer end()
+		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
+		var out strings.Builder
+		a.Write("/se-config "+args, &out, &out)
+		done <- strings.TrimSpace(out.String())
+	}()
+	select {
+	case text := <-done:
+		return text, true
+	case <-x.Clock.After(PromptWait):
+		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
+			"whether the setting is made", true
+	}
 }
+
+// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
+// the harness shows nothing.
+const PromptWait = 1500 * time.Millisecond

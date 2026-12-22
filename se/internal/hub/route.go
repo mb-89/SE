@@ -615,12 +615,13 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	raw, err := p.b.conn.Request(subject, data, callWait(n, p.b.o.Wait))
 	if err != nil {
 		lead, _ := p.b.wiring.Lead(name)
-		cause := "no responder answers " + name
-		if !errors.Is(err, ErrNoResponders) {
-			cause = "the responder of " + name + " did not answer: " + err.Error()
+		cause, first := "no responder answers "+name, ""
+		if !errors.Is(err, ErrNoResponders) { // the responder has the request and does not see that the caller left
+			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
+			first = "look whether the change is there; if not, "
 		}
 		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
-			"run the command again; if it fails again, check that "+lead.Instance+" runs")
+			first+"run the command again; if it fails again, check that "+lead.Instance+" runs")
 	}
 	return p.b.reply(name, n.Answers, raw)
 }
