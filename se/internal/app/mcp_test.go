@@ -54,7 +54,7 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: refused: ") || !strings.Contains(c.Content[0].Text, "then se push") {
+	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: refused: ") || !strings.Contains(c.Content[0].Text, "se push on the work branch") {
 		t.Errorf("se_push: %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {

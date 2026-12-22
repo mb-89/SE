@@ -123,8 +123,8 @@ func TestNoteFromTheShell(t *testing.T) {
 	ask.Session = ""
 	id := ID(ShellSession, textOf(ask))
 	h.Script(keepCall(t, ShellSession, textOf(ask)), fakehub.Call{Name: LocalName,
-		Ask:   json.RawMessage(`{"op":"return","id":"` + id + `"}`),
-		Reply: json.RawMessage(`{"answer":{"id":"` + id + `","session":"terminal","text":"the text"}}`)})
+		Ask:   json.RawMessage(`{"op":"return","id":"` + id + `","session":"terminal"}`),
+		Reply: json.RawMessage(`{"answer":{"type":"note","v":1,"id":"` + id + `","session":"terminal","text":"the text"}}`)})
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatal(err)
 	}

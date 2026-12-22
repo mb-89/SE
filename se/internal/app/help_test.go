@@ -38,13 +38,13 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", strings.Join(c.args, " "), code, out, errs)
 		}
 	}
-	if code, out, errs := run(x, "", "help"); code != 3 || !strings.HasPrefix(out, "usage: se help [<question>]\n") {
-		t.Errorf("se help: %d %q %q", code, out, errs)
-	}
 	if code, _, errs := run(x, "", "nosuch"); code != 2 || !strings.HasPrefix(errs, "se: refused: unknown command nosuch; remedy: ") {
 		t.Errorf("se nosuch: %d %q", code, errs)
 	}
-	x.Hub = nil // status reads the hub; this world has none
+	x.Hub = nil // help and status read the hub; this world has none
+	if code, _, errs := run(x, "", "help"); code != 2 || !strings.Contains(errs, "no hub in this run") {
+		t.Errorf("se help: %d %q", code, errs)
+	}
 	if code, _, errs := run(x, "", "STATUS"); code != 2 || !strings.HasPrefix(errs, "se: corrected: STATUS -> status\n") {
 		t.Errorf("se STATUS: %d %q", code, errs) // status reads the hub; the world in memory has none
 	}

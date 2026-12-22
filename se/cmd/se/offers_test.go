@@ -163,6 +163,9 @@ func TestOffersAnswer(t *testing.T) {
 func TestRealOffersAnswer(t *testing.T) {
 	d := startWorld(t)
 	d.commit(t)
+	free, port := listen(t)
+	free.Close()
+	d.door(t, port)
 	for i := 0; i < 60 && deadEnd().MatchString(d.run("", d.se, "next")); i++ { // the daemon starts its module host
 		<-clock.Real{}.After(500 * time.Millisecond)
 	}

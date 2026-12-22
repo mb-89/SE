@@ -24,9 +24,9 @@ func answersPart(env map[string]string) hub.Part {
 	}
 }
 
-// startAnswers starts the help, the cockpit's link, the log and the notes on the bus h of the workspace at top, and gives their stop. The
-// log lines and the notes are in the person's state folder; without that folder a caller of the log or the notes
-// hears that nobody does.
+// startAnswers starts the help, the cockpit's link, the log and the notes on the bus h of the workspace at top, and
+// gives their stop. The log lines and the notes are in the person's state folder; without it a caller of the log or
+// the notes hears that nobody answers.
 func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 	var stops []func()
 	stop := func() {

@@ -166,6 +166,9 @@ func door(ev sio.Event, cmd string) (string, error) {
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 
+// SessionVar names the session to a program that Claude Code starts, such as the MCP server.
+const SessionVar = "CLAUDE_CODE_SESSION_ID"
+
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {

@@ -75,6 +75,25 @@ func (d daemonWorld) build(t *testing.T, name string) string {
 	return p
 }
 
+// listen opens a free port of the machine.
+func listen(t *testing.T) (net.Listener, int) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l, l.Addr().(*net.TCPAddr).Port
+}
+
+// door writes the hook.json that an install writes: the daemon opens its door on the port.
+func (d daemonWorld) door(t *testing.T, port int) {
+	t.Helper()
+	conf := localdoor.Config{Port: port, Token: strings.Repeat("ab", 32)}.Bytes()
+	if err := os.WriteFile(filepath.Join(d.cfg, "se", "hook.json"), conf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // commit commits the project as it is.
 func (d daemonWorld) commit(t *testing.T) {
 	t.Helper()
@@ -100,16 +119,9 @@ func (d daemonWorld) run(stdin, name string, args ...string) string {
 // person's daemon.
 func TestRealPortTakenShows(t *testing.T) {
 	d := startWorld(t)
-	held, err := net.Listen("tcp", "127.0.0.1:0") // the other program on SE's port
-	if err != nil {
-		t.Fatal(err)
-	}
+	held, port := listen(t) // the other program on SE's port
 	defer held.Close()
-	port := held.Addr().(*net.TCPAddr).Port
-	conf := localdoor.Config{Port: port, Token: strings.Repeat("ab", 32)}.Bytes()
-	if err := os.WriteFile(filepath.Join(d.cfg, "se", "hook.json"), conf, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	d.door(t, port)
 	var out string
 	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(time.Second) {
 		t.Logf("se next: %s", d.run("", d.se, "next"))
