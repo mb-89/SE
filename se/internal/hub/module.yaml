@@ -11,7 +11,6 @@ help:
   - topic: hub.port.config
     kind: rule
     text: The hooks of SE read their port from the file hook.json, which cannot be read. Run the setup of SE again; it writes the file.
-    see: [status]
   - topic: hub.part.panic
     kind: rule
     text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.

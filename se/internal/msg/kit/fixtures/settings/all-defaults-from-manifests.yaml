@@ -23,7 +23,7 @@
   source: default
   type: settings
   v: 1
-  value: error
+  value: warn
 - by: se
   key: finding.prose.enumeration
   source: default

@@ -89,8 +89,8 @@ func TestHandEditAppliesAtNextRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	ss = h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "error" || s.Source != "default" {
-		t.Errorf("after se.yaml is gone: %v (%s); want error (default)", s.Value, s.Source)
+	if s := find(t, ss, "finding.no-example"); s.Value != "warn" || s.Source != "default" {
+		t.Errorf("after se.yaml is gone: %v (%s); want warn (default)", s.Value, s.Source)
 	}
 }
 

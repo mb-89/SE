@@ -96,6 +96,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
+			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
 			*d.Left = leave(ph.opened(), values, ph.sessions.kept())
 		}
 	}()
@@ -202,6 +203,12 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		defer f.close()
 		ph.starts.each(f.starter)
 	}
+	var broke stuck
+	defer func() { // after the door took its last hook, and before the parts and the module host stop
+		if HandsOver(end) {
+			ph.leave(broke.workspace)
+		}
+	}()
 	for _, p := range parts {
 		if !boot[p.Module] {
 			continue
@@ -215,7 +222,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
-	var broke stuck
 	for {
 		select {
 		case <-done:
@@ -245,6 +251,19 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 				ph.drop(broke.workspace)
 				return fmt.Errorf("%w: %s", ErrStuck, broke.why)
 			}
+		}
+	}
+}
+
+// dropClients ends the connection of each client of the server.
+func dropClients(s *server.Server) {
+	z, err := s.Connz(&server.ConnzOptions{Limit: 1 << 16, Username: true})
+	if err != nil {
+		return
+	}
+	for _, c := range z.Conns {
+		if c.Name != hubUser && strings.HasPrefix(c.Account, "ws-") {
+			_ = s.DisconnectClientByID(c.Cid)
 		}
 	}
 }

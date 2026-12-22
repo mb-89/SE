@@ -5,7 +5,6 @@
 package localdoor
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -305,17 +304,43 @@ func Open(s Setup) (stop func(), err error) {
 		d.Handle(name, r)
 	}
 	d.Touch(s.Touch)
-	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
+	busy := &conns{}
+	srv := &http.Server{Handler: d, ReadHeaderTimeout: 2 * time.Second, ConnState: busy.state}
+	served := make(chan struct{})
+	go func() { defer close(served); _ = srv.Serve(ln) }()
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
 		d.end()
 		clock.Real{}.Sleep(letGo)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(ctx)
-		_ = srv.Close()
+		_ = ln.Close()
+		<-served // each connection that the socket gave is counted now
+		for end := time.Now().Add(2 * time.Second); busy.any() && time.Now().Before(end); {
+			clock.Real{}.Sleep(time.Millisecond)
+		}
+		_ = srv.Close() // not Shutdown: that one drops a post that it reads after its begin
 	}, nil
 }
+
+// conns are the connections with a post on its way or in hand.
+type conns struct {
+	mu sync.Mutex
+	m  map[net.Conn]bool
+}
+
+// state follows a connection (http.Server.ConnState).
+func (c *conns) state(x net.Conn, s http.ConnState) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s != http.StateNew && s != http.StateActive {
+		delete(c.m, x)
+		return
+	}
+	if c.m == nil {
+		c.m = map[net.Conn]bool{}
+	}
+	c.m[x] = true
+}
+
+func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) > 0 }
 
 // letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
 const letGo = 50 * time.Millisecond
