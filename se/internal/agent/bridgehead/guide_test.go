@@ -89,3 +89,16 @@ func TestRunPromptJoinsTypedNote(t *testing.T) {
 		t.Errorf("prompt after the change: context %q; want the 4.1 block alone", got)
 	}
 }
+
+// The text of a typed /se-config joins the step context of the same prompt: one context, and no JSON inside it.
+func TestTypedTextJoinsTheStepContext(t *testing.T) {
+	out := `{"hookSpecificOutput":{"additionalContext":"SE step context","hookEventName":"UserPromptSubmit"}}`
+	got := addContext(out, "tests.quiet is 7")
+	want := `{"hookSpecificOutput":{"additionalContext":"SE step context\ntests.quiet is 7","hookEventName":"UserPromptSubmit"}}`
+	if got != want {
+		t.Errorf("got %s; want %s", got, want)
+	}
+	if got := addContext("", "a text"); got != "a text" {
+		t.Errorf("no output: %q", got)
+	}
+}

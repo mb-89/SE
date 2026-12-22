@@ -2,9 +2,11 @@ package testsel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,22 +28,33 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if err != nil {
 		return ran{}, err
 	}
+	if r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon") {
+		return ran{}, errors.New("pytest-testmon is not installed; remedy: pip install pytest-testmon")
+	}
 	if r.Exit != 0 && r.Exit != 1 && r.Exit != 5 { // 1: tests failed, 5: no test
 		return ran{}, fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))
 	}
-	return pytestRan(r.Stdout), nil
+	out := pytestRan(r.Stdout)
+	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
 }
 
 // pytestRan reads the short test summary of `pytest -rA`: one line per test ("PASSED tests/test_y.py::test_f",
-// "FAILED ... - why"), and the deselected and skipped counts of its last line.
+// "FAILED ... - why", "SKIPPED [1] tests/test_s.py:3: why"), and the deselected and skipped counts of its last line.
 func pytestRan(stdout string) ran {
-	var out ran
+	out := ran{skipped: map[string]string{}}
 	results := map[string]string{"PASSED": "pass", "XFAIL": "pass", "XPASS": "pass", "FAILED": "fail", "ERROR": "fail"}
 	for _, l := range strings.Split(stdout, "\n") {
 		word, id, ok := strings.Cut(strings.TrimSpace(l), " ")
 		if res := results[word]; ok && res != "" && strings.Contains(id, "::") {
-			id, _, _ = strings.Cut(id, " - ")
-			out.tests = append(out.tests, Result{ID: id, Result: res})
+			id, why, _ := strings.Cut(id, " - ")
+			if res != "fail" {
+				why = ""
+			}
+			out.tests = append(out.tests, Result{ID: id, Result: res, out: why})
+		} else if word == "SKIPPED" {
+			place, why, _ := strings.Cut(id, ": ")
+			_, place, _ = strings.Cut(place, "] ") // "[1] tests/test_s.py:3"
+			out.skipped[place] = why
 		}
 	}
 	out.total = len(out.tests)
@@ -51,6 +64,14 @@ func pytestRan(stdout string) ran {
 		out.total += n
 	}
 	return out
+}
+
+// unnamed is the error of a tool that says by its exit code that a test failed, and names none that SE can read.
+func unnamed(tool string, exit int, printed string, out ran) error {
+	if exit == 1 && !slices.ContainsFunc(out.tests, func(t Result) bool { return t.Result == "fail" }) {
+		return fmt.Errorf("%s says that it failed (exit 1) and names no failed test: %s", tool, lastLine(printed))
+	}
+	return nil
 }
 
 // jestTests is the JavaScript adapter (C19 standard: Jest `--changedSince`): Jest finds the tests related to the
@@ -75,29 +96,64 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 	var rep struct {
 		NumTotalTests int
 		TestResults   []struct {
-			Name             string
-			AssertionResults []struct{ FullName, Status string }
+			Name, Status, Message string
+			AssertionResults      []struct {
+				FullName, Status string
+				FailureMessages  []string
+			}
 		}
 	}
 	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil {
 		return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, lastLine(r.Stderr))
 	}
-	out := ran{total: rep.NumTotalTests}
+	out := ran{total: rep.NumTotalTests, skipped: map[string]string{}}
 	results := map[string]string{"passed": "pass", "failed": "fail"}
 	for _, f := range rep.TestResults {
 		name := f.Name
 		if p, err := x.Files.Rel(f.Name); err == nil {
 			name = p
 		}
+		named := f.Status != "failed" // or the file failed outside its tests: it does not compile, or an import is missing
 		for _, a := range f.AssertionResults {
+			named = named || a.Status == "failed"
 			res := results[a.Status]
-			if res == "" {
-				res = "skip" // pending, skipped, todo
+			id := name + "::" + a.FullName
+			if res == "" { // pending, skipped, todo
+				res, out.skipped[id] = "skip", a.Status+" in its file"
 			}
-			out.tests = append(out.tests, Result{ID: name + "::" + a.FullName, Result: res})
+			out.tests = append(out.tests, Result{ID: id, Result: res, out: strings.Join(a.FailureMessages, "\n")})
+		}
+		if !named {
+			out.total++
+			out.tests = append(out.tests, Result{ID: name + "::" + buildName, Result: "fail", out: f.Message})
 		}
 	}
-	return out, nil
+	return out, unnamed("jest", r.Exit, r.Stderr, out)
+}
+
+// hasTests says whether the tree holds a test of the language that the ask names. A tool that does not run where it
+// has no test left nothing out. Go always counts: SE knows no other sign of a Go test than go's list.
+func hasTests(x sio.IO, s selection, lang string) bool {
+	pattern := map[string]*regexp.Regexp{
+		"python":     regexp.MustCompile(`(^|/)(test_[^/]*|[^/]*_test)\.py$`),
+		"javascript": regexp.MustCompile(`\.(test|spec)\.[jt]sx?$|(^|/)__tests__/.*\.[jt]sx?$`),
+	}[lang]
+	if pattern == nil {
+		return true
+	}
+	var ask Ask
+	for _, n := range s.ask.Names {
+		n, _, _ = strings.Cut(n, "::")
+		ask.Names = append(ask.Names, n)
+	}
+	committed, err := x.VCS.Files("HEAD")
+	return err != nil || slices.ContainsFunc(slices.Concat(committed, s.changed), func(p string) bool {
+		if !pattern.MatchString(p) || !ask.Wants(p) {
+			return false
+		}
+		_, err := x.Files.Read(p) // a file of HEAD can be gone
+		return err == nil
+	})
 }
 
 // lastLine is the last line of s that is not blank.

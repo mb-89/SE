@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
+	"se/internal/settings"
 	"se/internal/testkit/fakehub"
 )
 
@@ -156,9 +157,9 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 	if err != nil || v.Provided {
 		t.Fatalf("Read: %+v %v; want the default, not provided", v, err)
 	}
-	sw, err := Switches(v)
+	sw, err := settings.InForce(v, "")
 	if err != nil {
-		t.Fatalf("Switches on the default: %v", err)
+		t.Fatalf("InForce on the default: %v", err)
 	}
 	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "block",
 		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
@@ -178,17 +179,17 @@ func TestContractSettingsReadsTheExample(t *testing.T) {
 	if err != nil || !v.Provided {
 		t.Fatalf("Read: %+v %v", v, err)
 	}
-	if _, err := Switches(v); err != nil {
-		t.Errorf("Switches: %v", err)
+	if _, err := settings.InForce(v, ""); err != nil {
+		t.Errorf("InForce: %v", err)
 	}
 	kit.Expects(t, func(m msg.Message) error {
-		_, err := Switches(sio.Value{Name: SettingsName, Messages: []msg.Message{m}, Provided: true})
+		_, err := settings.InForce(sio.Value{Name: SettingsName, Messages: []msg.Message{m}, Provided: true}, "")
 		return err
 	}, "settings/a-session-setting.yaml", "key", "value")
 }
 
 // C9, settings/effective: the example message with v: 2 is refused with Q5.
 func TestContractSettingsRefusesNewer(t *testing.T) {
-	_, err := ReadSettingsRaw(kit.Newer(t, "settings/a-session-setting.yaml"))
+	_, err := msg.Decode(kit.Newer(t, "settings/a-session-setting.yaml"))
 	kit.Refused(t, err)
 }

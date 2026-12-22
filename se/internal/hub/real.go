@@ -49,17 +49,20 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
-	// Folder gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
-	Folder func(dir string) fs.FS
+	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
+	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
+	Folder func(top string) string
+	// Modules gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
+	Modules func(dir string) fs.FS
 	// ModuleHost is the command of the module host, its program and first arguments (MOD1.9.2 H3);
 	// the hub adds the installed modules whose parts it runs (MOD1.11). None: the
 	// daemon starts no module host.
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
-	// Store is the absolute JetStream store folder, <state>/se/hub/jetstream (LOG1.4 L5): it holds the log and the
-	// local notes, so it is not emptied. "": the folder jetstream in the runtime folder.
-	Store string
+	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
+	// nil: the daemon takes and leaves nothing.
+	Left *Left
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its three files.
@@ -71,8 +74,8 @@ func (d Doors) files(dir string) sio.Files {
 // folder reads the folder dir, outside the runtime folder, as a read-only file system: the installed module folders
 // (MOD1.11). A test gives its own; the real door is the files module's Folder; none gives an empty folder.
 func (d Doors) folder(dir string) fs.FS {
-	if d.Folder != nil {
-		return d.Folder(dir)
+	if d.Modules != nil {
+		return d.Modules(dir)
 	}
 	return noFolder{}
 }
@@ -101,18 +104,11 @@ const (
 	claimFile    = "hub.starting"
 	bookFile     = "workspaces.json"
 	owner        = ModuleName
-	// jsFolder is the JetStream store folder of a hub that has no Doors.Store.
+	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
-	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder (and the store folder
-	// of a hub with no Doors.Store), private to the user.
+	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
+	// private to the user. Emptying the store folder removes it again.
 	jsMark = jsFolder + "/.made"
-	// StreamMax is the size of the log stream of a workspace: 1 GB (LOG1.4 L1).
-	StreamMax = 1 << 30
-	// FileBucketMax is the size of a bucket of file storage: the local notes are small (LOG1.4 L4).
-	FileBucketMax = 64 << 20
-	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A
-	// stream and a bucket reserve their size from the account's limit, so the account holds both (LOG1.4 DV1).
-	MaxStore = StreamMax + FileBucketMax
 )
 
 func (r Real) Standing() (Standing, error) {
@@ -215,7 +211,9 @@ func (c natsConn) onReconnect(fn func()) {
 	}
 }
 
-func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
+func (c natsConn) Publish(subject string, data []byte) error {
+	return closed(c.nc.Publish(subject, data))
+}
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
 	return c.subscribe(subject, "", fn, false)
@@ -248,15 +246,21 @@ func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each 
 		}
 	})
 	if err != nil {
-		return nil, err
+		return nil, closed(err)
 	}
 	return func() { _ = s.Unsubscribe() }, nil
 }
 
 func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	if c.nc.IsClosed() {
+		return nil, ErrClosed
+	}
 	m, err := c.nc.Request(subject, data, timeout)
 	if errors.Is(err, nats.ErrNoResponders) {
 		return nil, ErrNoResponders
+	}
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return nil, errCut
 	}
 	if err != nil {
 		return nil, err
@@ -264,14 +268,21 @@ func (c natsConn) Request(subject string, data []byte, timeout time.Duration) ([
 	return m.Data, nil
 }
 
-func (c natsConn) Flush() error { return c.nc.Flush() }
+func (c natsConn) Flush() error { return closed(c.nc.Flush()) }
+
+// closed gives err as ErrClosed when it says that the connection ended.
+func closed(err error) error {
+	if errors.Is(err, nats.ErrConnectionClosed) {
+		return ErrClosed
+	}
+	return err
+}
 
 func (c natsConn) Close() { c.nc.Close() }
 
-// Bucket opens the key-value bucket name in the connection's account, or makes it: one entry per key, in memory for
-// the values and on disk for records (HUB1.5 V1, V3; LOG1.4 L4). Two callers that make it at once make the same
-// bucket.
-func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
+// Bucket opens the key-value bucket name in the connection's account, or makes it: memory storage, one entry per
+// key (HUB1.5 V1, V3). Two callers that make it at once make the same bucket.
+func (c natsConn) Bucket(name string) (Bucket, error) {
 	js, err := jetstream.New(c.nc)
 	if err != nil {
 		return nil, err
@@ -280,14 +291,11 @@ func (c natsConn) Bucket(name string, st Storage) (Bucket, error) {
 	defer cancel()
 	kv, err := js.KeyValue(ctx, name)
 	if errors.Is(err, jetstream.ErrBucketNotFound) {
-		cfg := jetstream.KeyValueConfig{Bucket: name, History: 1, Storage: jetstream.MemoryStorage}
-		if st == File {
-			cfg.Storage, cfg.MaxBytes = jetstream.FileStorage, FileBucketMax
-		}
-		kv, err = js.CreateKeyValue(ctx, cfg)
+		kv, err = js.CreateKeyValue(ctx, jetstream.KeyValueConfig{Bucket: name, History: 1,
+			Storage: jetstream.MemoryStorage})
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the bucket %s: %w", name, err)
+		return nil, fmt.Errorf("the value bucket %s: %w", name, closed(err))
 	}
 	return jsBucket{kv}, nil
 }
@@ -308,7 +316,7 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 		return nil, 0, ErrNoKey
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, closed(err)
 	}
 	return e.Value(), e.Revision(), nil
 }
@@ -316,13 +324,24 @@ func (b jsBucket) Get(key string) ([]byte, uint64, error) {
 func (b jsBucket) Put(key string, data []byte) (uint64, error) {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Put(c, key, data)
+	rev, err := b.kv.Put(c, key, data)
+	return rev, closed(err)
+}
+
+func (b jsBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
+	c, cancel := ctx()
+	defer cancel()
+	got, err := b.kv.Update(c, key, data, rev)
+	if errors.Is(err, jetstream.ErrKeyExists) { // the server's answer to a wrong revision
+		return 0, ErrMoved
+	}
+	return got, closed(err)
 }
 
 func (b jsBucket) Delete(key string) error {
 	c, cancel := ctx()
 	defer cancel()
-	return b.kv.Purge(c, key)
+	return closed(b.kv.Purge(c, key))
 }
 
 func (b jsBucket) Keys() ([]string, error) {
@@ -332,7 +351,38 @@ func (b jsBucket) Keys() ([]string, error) {
 	if errors.Is(err, jetstream.ErrNoKeysFound) {
 		return nil, nil
 	}
-	return keys, err
+	return keys, closed(err)
+}
+
+// Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
+func (b jsBucket) Under(key string) (map[string][]byte, error) { return b.entries(key + ".*") }
+
+func (b jsBucket) All() (map[string][]byte, error) { return b.entries(">") }
+
+// entries reads the entries whose key matches pattern.
+func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
+	c, cancel := ctx()
+	defer cancel()
+	w, err := b.kv.Watch(c, pattern, jetstream.IgnoreDeletes())
+	if err != nil {
+		return nil, closed(err)
+	}
+	defer func() { _ = w.Stop() }()
+	out := map[string][]byte{}
+	for {
+		select {
+		case e, ok := <-w.Updates():
+			if !ok { // the connection closed: what came so far is a part of the set
+				return nil, fmt.Errorf("the entries of %s were read in part: %w", pattern, ErrClosed)
+			}
+			if e == nil { // each entry of the start was given
+				return out, nil
+			}
+			out[e.Key()] = e.Value()
+		case <-c.Done():
+			return nil, c.Err()
+		}
+	}
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
@@ -347,12 +397,12 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 		start = e.Revision()
 	} else if !errors.Is(err, jetstream.ErrKeyNotFound) {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	w, err := b.kv.Watch(c, key)
 	if err != nil {
 		cancel()
-		return nil, err
+		return nil, closed(err)
 	}
 	go func() {
 		for e := range w.Updates() {
@@ -367,75 +417,3 @@ func (b jsBucket) Watch(key string, fn func([]byte)) (func(), error) {
 // fresh says whether a watch delivers an entry: a put whose revision is above start, the revision the key had when
 // the watch began (HUB1.13).
 func fresh(start, rev uint64, put bool) bool { return put && rev > start }
-
-// Stream opens the stream name in the connection's account on subjects, or makes it: file storage, the oldest entries
-// go past the limits, no age limit (LOG1.4 L1).
-func (c natsConn) Stream(name string, subjects []string, l StreamLimits) (Stream, error) {
-	js, err := jetstream.New(c.nc)
-	if err != nil {
-		return nil, err
-	}
-	cx, cancel := ctx()
-	defer cancel()
-	cfg := jetstream.StreamConfig{Name: name, Subjects: subjects, Storage: jetstream.FileStorage,
-		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxBytes: -1}
-	if l.MaxBytes > 0 {
-		cfg.MaxBytes = l.MaxBytes
-	}
-	st, err := js.CreateOrUpdateStream(cx, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("the stream %s: %w", name, err)
-	}
-	return jsStream{js: js, st: st, name: name}, nil
-}
-
-// jsStream is a Stream in JetStream.
-type jsStream struct {
-	js   jetstream.JetStream
-	st   jetstream.Stream
-	name string
-}
-
-func (s jsStream) Append(subject, data string) (uint64, error) {
-	c, cancel := ctx()
-	defer cancel()
-	ack, err := s.js.Publish(c, subject, []byte(data))
-	if err != nil {
-		return 0, err
-	}
-	return ack.Sequence, nil
-}
-
-// Read reads with an ordered consumer filtered on subject, up to the last entry of the subject at the ask (LOG1.4 L3).
-func (s jsStream) Read(subject string, fn func(string) error) error {
-	c, cancel := ctx()
-	defer cancel()
-	last, err := s.st.GetLastMsgForSubject(c, subject)
-	if errors.Is(err, jetstream.ErrMsgNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	cons, err := s.st.OrderedConsumer(c, jetstream.OrderedConsumerConfig{FilterSubjects: []string{subject},
-		DeliverPolicy: jetstream.DeliverAllPolicy})
-	if err != nil {
-		return err
-	}
-	for {
-		m, err := cons.Next(jetstream.FetchMaxWait(wait))
-		if err != nil {
-			return err
-		}
-		meta, err := m.Metadata()
-		if err != nil {
-			return err
-		}
-		if err := fn(string(m.Data())); err != nil {
-			return err
-		}
-		if meta.Sequence.Stream >= last.Sequence {
-			return nil
-		}
-	}
-}

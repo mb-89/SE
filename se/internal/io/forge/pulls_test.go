@@ -420,7 +420,7 @@ func TestPagesPointAtGhPages(t *testing.T) {
 
 // G-T7: no token is refused with the remedy; a token GitHub refuses gives an error that names the call, for each call.
 func TestNoTokenIsRefusedForEachCall(t *testing.T) {
-	if _, err := forge.New(map[string]string{}, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
+	if _, err := forge.NewFrom(map[string]string{}, nil, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
 		t.Fatalf("no token: want the remedy, got %v", err)
 	}
 	h := newHub(t, world())

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -130,6 +131,24 @@ func TestCheckCost(t *testing.T) {
 	})
 }
 
+// The set of the findings names the field that groups its members and the field that is counted; both are text fields
+// of its type. The session events and the changed items are news
+// each time.
+func TestNamesGiveGroupsAndEvents(t *testing.T) {
+	names, err := checker(t).Names()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &msg.Finding{Path: "docs/a.md", Severity: "error"}
+	n := names["findings/*"]
+	if msg.Field(f, n.Group) != "docs/a.md" || msg.Field(f, n.Count) != "error" {
+		t.Errorf("findings/*: group %q, count %q; want path and severity", n.Group, n.Count)
+	}
+	if !names["session/events"].Event || !names["items/changed"].Event || n.Event {
+		t.Error("session/events and items/changed are values of events, findings/* is not")
+	}
+}
+
 // K-7: the names, kinds, types and defaults read from the compiled CUE are those of the contracts.json that SE
 // read before (golden table written from it before it went). MOD1.4: the four findings names are the family
 // findings/*, with their kind, type and default.
@@ -188,8 +207,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 64 {
-		t.Errorf("%d names, want 18 values (one the family findings/*) and 46 requests", len(names))
+	if len(names) != 66 {
+		t.Errorf("%d names, want 18 values (one the family findings/*) and 48 requests", len(names))
 	}
 	ms, err := resolve.Core()
 	if err != nil {
@@ -209,8 +228,8 @@ func TestRealWiringLoads(t *testing.T) {
 	}
 	for n := range names {
 		if msg.IsFamily(n) {
-			if got := w.Members(n); len(got) != 7 {
-				t.Errorf("the family %s has the members %v, want 7 (the hub's, HUB1.9; the Work queue's, WQ5.2; SE's own faults, findings/se)", n, got)
+			if got := w.Members(n); len(got) != 8 {
+				t.Errorf("the family %s has the members %v, want 8 (the hub's, HUB1.9; the Work queue's, WQ5.2; SE's own faults, findings/se; the settings not in force)", n, got)
 			}
 			continue
 		}
@@ -224,4 +243,37 @@ func TestRealWiringLoads(t *testing.T) {
 	if lead, _ := w.Lead("settings/effective"); lead != (msg.PortRef{Instance: "settings", Port: "effective"}) {
 		t.Errorf("settings/effective is written by %v, want settings.effective", lead)
 	}
+}
+
+// A checker that lives long keeps no message: after many checks its heap is near the one after its first renewal.
+// It holds for few big messages as for many small ones: each kept message costs 15 times its bytes.
+func TestCheckerKeepsNoMessage(t *testing.T) {
+	ask := func(args string) []byte {
+		return []byte(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"git","args":[` + args + `"push"],"paths":[]}`)
+	}
+	checkerKeepsNoMessage(t, 4000, ask(""), 200)                                                  // without the renewal: over 300 MB
+	checkerKeepsNoMessage(t, 100, ask(strings.Repeat(`"se/internal/work/module.go",`, 3000)), 60) // without it: over 120 MB
+}
+
+func checkerKeepsNoMessage(t *testing.T, checks int, ask []byte, most uint64) {
+	t.Helper()
+	c, err := contract.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	heap := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	for i := range checks {
+		if err := c.Check(ask); err != nil {
+			t.Fatalf("check %d: %v", i, err)
+		}
+	}
+	if got := heap() >> 20; got > most {
+		t.Errorf("the heap after %d checks of %d bytes: %d MB; want at most %d", checks, len(ask), got, most)
+	}
+	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }

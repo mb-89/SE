@@ -107,6 +107,11 @@ func (f *Fake) get(repo string, number int) Issue {
 	fi := f.issues[repo][number-1]
 	i := fi.Issue
 	i.Labels = slices.Clone(i.Labels)
+	for _, id := range fi.blockers {
+		if b := f.byID(id); b != nil && b.State == "open" {
+			i.OpenBlockers++
+		}
+	}
 	return i
 }
 
@@ -152,12 +157,12 @@ func (f *Fake) write(op, repo string, number int, what string) error {
 	return nil
 }
 
-// on locks the fake and calls do with the issue; a missing issue is ErrNotFound.
+// on locks the fake and calls do with the issue; a missing issue is an error.
 func (f *Fake) on(repo string, number int, do func(*fakeIssue) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if number < 1 || number > len(f.issues[repo]) {
-		return fmt.Errorf("%s#%d: %w", repo, number, ErrNotFound)
+		return fmt.Errorf("%s#%d: no such issue", repo, number)
 	}
 	return do(f.issues[repo][number-1])
 }
@@ -210,16 +215,6 @@ func (f *Fake) List(repo string, labels []string) ([]Issue, error) {
 	return out, nil
 }
 
-func (f *Fake) Get(repo string, number int) (Issue, error) {
-	var out Issue
-	err := f.on(repo, number, func(fi *fakeIssue) error {
-		f.Reads++
-		out = f.get(repo, number)
-		return nil
-	})
-	return out, err
-}
-
 func (f *Fake) Create(repo string, in NewIssue) (Issue, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -256,21 +251,6 @@ func (f *Fake) AddLabels(repo string, number int, labels []string) error {
 				fi.Labels = append(fi.Labels, l)
 			}
 		}
-	})
-}
-
-// RemoveLabel removes the label; a label the issue does not have is ErrNotFound, as GitHub answers 404.
-func (f *Fake) RemoveLabel(repo string, number int, label string) error {
-	return f.on(repo, number, func(fi *fakeIssue) error {
-		at := slices.Index(fi.Labels, label)
-		if at < 0 {
-			return fmt.Errorf("%s#%d has no label %s: %w", repo, number, label, ErrNotFound)
-		}
-		if err := f.write("unlabel", repo, number, label); err != nil {
-			return err
-		}
-		fi.Labels = slices.Delete(fi.Labels, at, at+1)
-		return nil
 	})
 }
 

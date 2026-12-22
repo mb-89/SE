@@ -19,7 +19,7 @@ func TestBootModulesComeFromTheList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"checks", "learn", "sedoc", "work"}; !slices.Equal(hosted, want) || !boot["agent"] || !boot["vc"] {
+	if want := []string{"checks", "sedoc", "work"}; !slices.Equal(hosted, want) || !boot["agent"] || !boot["vc"] {
 		t.Errorf("boot %v, hosted %v; want the default list, and the parts of %v", boot, hosted, want)
 	}
 	extra := fstest.MapFS{

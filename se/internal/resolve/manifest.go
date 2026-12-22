@@ -59,8 +59,6 @@ type Manifest struct {
 	// Code are the package folders of the module, from se/ (MOD1.8): the scan checks that they open only its port.
 	Code []string `yaml:"code,omitempty" json:"code,omitempty"`
 	Door *Door    `yaml:"door,omitempty" json:"door,omitempty"`
-	// Blocklist is a door's shell block list (C29, MOD1.6): the commands or paths the guard refuses or warns of.
-	Blocklist *Blocklist `yaml:"blocklist,omitempty" json:"blocklist,omitempty"`
 	// Hooks are the module's hook duties (MOD1.7): rows of the hook table H; Agents its agent files, from its folder.
 	Hooks  []Hook   `yaml:"hooks,omitempty" json:"hooks,omitempty"`
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
@@ -102,21 +100,6 @@ type Hook struct {
 	Matcher string `yaml:"matcher,omitempty" json:"matcher,omitempty"`
 	Command string `yaml:"command,omitempty" json:"command,omitempty"`
 	Door    bool   `yaml:"door,omitempty" json:"door,omitempty"`
-}
-
-// Blocklist is a shell block list (blocklist/1, C29): its module, as the guard's findings name it, and its entries.
-type Blocklist struct {
-	Module string       `yaml:"module" json:"module"`
-	Entry  []BlockEntry `yaml:"entry" json:"entry"`
-}
-
-// BlockEntry is one entry of a block list: the command or path it matches, what it does (refuse, warn, or the
-// setting step.<id>.manual that decides), cause and remedy. The form of a match is in se/internal/io/vcs/module.yaml.
-type BlockEntry struct {
-	Match  string `yaml:"match" json:"match"`
-	Do     string `yaml:"do" json:"do"`
-	Cause  string `yaml:"cause" json:"cause"`
-	Remedy string `yaml:"remedy" json:"remedy"`
 }
 
 // Door is what a door folder of se/internal/io/ declares (MOD1.5): the outside things it leads to, and its files
@@ -219,19 +202,28 @@ func Levels() []string { return []string{LevelOff, LevelWarn, LevelBlock} }
 // guard.<name>, and the texts of its verdict. A rule without match is checked by the code of its module (the shell
 // rules of SH1.1) or by a check before a push (a finding).
 type Rule struct {
-	Name        string    `yaml:"name" json:"name"`
-	Help        string    `yaml:"help" json:"help"`
-	Level       string    `yaml:"level,omitempty" json:"level"`
-	Match       []Pattern `yaml:"match,omitempty" json:"match"`
+	Name  string    `yaml:"name" json:"name"`
+	Help  string    `yaml:"help" json:"help"`
+	Level string    `yaml:"level,omitempty" json:"level"`
+	Match []Pattern `yaml:"match,omitempty" json:"match"`
+	// Writes are the paths of the repository the rule guards against a write: a file, or a folder that ends in /.
+	Writes      []Pattern `yaml:"writes,omitempty" json:"writes,omitempty"`
 	Expectation string    `yaml:"expectation" json:"expectation"`
 	Remedy      string    `yaml:"remedy" json:"remedy"`
 }
 
 // Pattern is one match pattern of a sentinel rule and the cause the verdict gives when it matches. The syntax is
-// that of se/internal/guard (Match): the program, then its words.
+// that of se/internal/process/guards/line (Match): the program, then its words. The first word is the subcommand (after
+// git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
+// option, `+*` one that starts with +. A long option also matches a start of it longer than half of it. `-c <key>`
+// before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables). {dev} is the default
+// branch and {release} the release branch: the pattern matches when the command writes that branch. In a cause or a
+// remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
+// where the rule's does not fit.
 type Pattern struct {
 	Pattern string `yaml:"pattern" json:"pattern"`
 	Cause   string `yaml:"cause" json:"cause"`
+	Remedy  string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
 }
 
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
@@ -506,7 +498,7 @@ func (m *Manifest) check(p *problems) {
 			p.add(f+".level", fmt.Sprintf("%q is not off, warn or block", r.Level),
 				"give level off, warn or block, or leave it out for block")
 		}
-		for j, pt := range r.Match {
+		for j, pt := range slices.Concat(r.Match, r.Writes) {
 			g := fmt.Sprintf("%s.match[%d]", f, j)
 			p.text(g+".pattern", pt.Pattern)
 			p.text(g+".cause", pt.Cause)
@@ -528,7 +520,10 @@ func (m *Manifest) check(p *problems) {
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
 // parameter key or a sentinel rule is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
-func Load(fsys fs.FS, root string) ([]*Manifest, error) {
+func Load(fsys fs.FS, root string) ([]*Manifest, error) { return load(fsys, root, true) }
+
+// load is Load; whole says that fsys holds every manifest of SE, so that a help entry names only commands that it holds.
+func load(fsys fs.FS, root string, whole bool) ([]*Manifest, error) {
 	names := Files(fsys)
 	var ms []*Manifest
 	var errs []error
@@ -575,7 +570,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	for _, m := range ms {
 		for _, e := range m.Help {
 			for _, s := range e.See {
-				if _, ok := owner["command "+s]; !ok {
+				if _, ok := owner["command "+s]; whole && !ok {
 					errs = append(errs, &msg.Refusal{
 						Cause:       fmt.Sprintf("%s: the help entry %q sees %q, and no manifest declares that command", m.path, e.Topic, s),
 						Expectation: "each command a help entry sees is declared in a manifest",

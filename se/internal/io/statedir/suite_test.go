@@ -64,18 +64,18 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 			t.Errorf("the other file: %q %v", got, err)
 		}
 	})
-	t.Run("S8 a list gives the names of the files, sorted (LN1.6)", func(t *testing.T) {
+	t.Run("List gives the names, sorted", func(t *testing.T) {
 		d := make(t)
 		if got, err := d.List(); err != nil || len(got) != 0 {
-			t.Errorf("List of an empty folder: %v %v; want none", got, err)
+			t.Errorf("List of an empty folder: %q %v", got, err)
 		}
 		for _, n := range []string{"n-2.json", "n-1.json"} {
 			if err := d.Write(n, []byte(n)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if got, err := d.List(); err != nil || strings.Join(got, ",") != "n-1.json,n-2.json" {
-			t.Errorf("List: %v %v; want n-1.json, n-2.json", got, err)
+		if got, err := d.List(); err != nil || strings.Join(got, " ") != "n-1.json n-2.json" {
+			t.Errorf("List: %q %v", got, err)
 		}
 	})
 	t.Run("a bad name is refused", func(t *testing.T) {

@@ -404,6 +404,3 @@ func (c *Checker) Check(ref string, inst any) ([]Error, error) {
 	}
 	return t.Check(inst, Complete), nil
 }
-
-// Check is Checker.Check on a checker of its own: it loads the template for this one call.
-func Check(ref string, inst any) ([]Error, error) { return NewChecker().Check(ref, inst) }

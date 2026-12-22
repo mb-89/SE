@@ -51,7 +51,7 @@ func (r Real) modes() (dir, file os.FileMode) {
 
 // rules are the rules with the repository's absolute path, comparing real paths.
 func (r Real) rules() Rules {
-	if r.Repo == "" {
+	if r.Repo == "" && !r.NoRepo {
 		if abs, err := filepath.Abs(r.Root); err == nil {
 			r.Repo = filepath.ToSlash(abs)
 		}
@@ -194,7 +194,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+".tmp-*")
+	f, err := os.CreateTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*")
 	if err != nil {
 		return "", err
 	}
@@ -233,8 +233,17 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 // lockWait is how long a caller waits for a file's lock, by the module's clock (C40).
 const lockWait = 30 * time.Second
 
-// lock takes the file's lock: an OS lock (osdoor.TryLock) on a file in the system temp folder, named by the hash of
-// the file's path, so the repository holds no lock file. The OS frees the lock when its holder ends. So no lock is
+// lockFolders gives the folders for the lock files; the first that serves is used. The folder of the environment
+// (TMPDIR) differs between a shell and the sandbox of an agent, so /tmp comes first where the system has it.
+func lockFolders() []string {
+	if runtime.GOOS == "windows" {
+		return []string{os.TempDir()}
+	}
+	return []string{"/tmp", os.TempDir()}
+}
+
+// lock takes the file's lock: an OS lock (osdoor.TryLock) on a file in a temp folder (lockFolders), named by the hash
+// of the file's path, so the repository holds no lock file. The OS frees the lock when its holder ends. So no lock is
 // stale, and no age can take it from a holder that is slow.
 func (r Real) lock(full string) (unlock func(), err error) {
 	abs, err := filepath.Abs(full)
@@ -242,12 +251,27 @@ func (r Real) lock(full string) (unlock func(), err error) {
 		return nil, err
 	}
 	h := sha256.Sum256([]byte(abs))
-	l := filepath.Join(os.TempDir(), "se-oslock-"+hex.EncodeToString(h[:12]))
+	for _, dir := range lockFolders() {
+		if unlock, err = r.lockAt(full, filepath.Join(dir, "se-oslock-"+hex.EncodeToString(h[:12]))); !errors.Is(err, errNoLock) {
+			return unlock, err
+		}
+	}
+	return nil, err
+}
+
+// errNoLock is the error of a lock file that cannot be used.
+var errNoLock = errors.New("no lock")
+
+// lockAt takes the lock of the file full on the lock file l; errNoLock when l cannot be used.
+func (r Real) lockAt(full, l string) (unlock func(), err error) {
 	c := r.clock()
 	for end := c.Now().Add(lockWait); ; c.Sleep(2 * time.Millisecond) {
 		unlock, held, err := osdoor.Real{}.TryLock(l)
-		if err != nil || !held {
-			return unlock, err
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w: %w", full, errNoLock, err)
+		}
+		if !held {
+			return unlock, nil
 		}
 		if c.Now().After(end) {
 			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)

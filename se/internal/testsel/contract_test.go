@@ -34,8 +34,10 @@ func selectOnHub(t *testing.T) (*fakehub.Hub, Outcome, error) {
 	list, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go", "args": goListArgs()}})
 	run, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go",
 		"args": []string{"test", "-json", "-count=1", "-run", "^(TestB)$", "m/b"}}})
+	build, _ := json.Marshal(map[string]any{"args": map[string]any{"program": "go", "args": goBuildArgs([]string{"m/c"})}})
 	h.Script(fakehub.Call{Name: "programs/run", Ask: list, Reply: reply(t, goList)},
-		fakehub.Call{Name: "programs/run", Ask: run, Reply: reply(t, `{"Action":"pass","Package":"m/b","Test":"TestB"}`+"\n")})
+		fakehub.Call{Name: "programs/run", Ask: run, Reply: reply(t, `{"Action":"pass","Package":"m/b","Test":"TestB"}`+"\n")},
+		fakehub.Call{Name: "programs/run", Ask: build, Reply: reply(t, `{"ImportPath": "m/c"}`)})
 	x.Programs = ViaHub(programs.NewFake(), h.Port())
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
@@ -50,8 +52,8 @@ func TestContractProgramsRunSendsWithinAssume(t *testing.T) {
 		t.Fatal(err)
 	}
 	made := h.Made()
-	if len(made) != 2 {
-		t.Fatalf("%d calls, want go list and go test: %+v", len(made), made)
+	if len(made) != 3 {
+		t.Fatalf("%d calls, want go list, go test and the build of c: %+v", len(made), made)
 	}
 	door := programs.NewFake()
 	door.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{} })
@@ -120,11 +122,11 @@ func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
 }
 
 // K-1 (the card, F29.c): a helper change with unchanged contract results leaves its users closed. The suite of c
-// passed on v2 in an earlier call; the ask names b only: b does not run, its reason is the contract.
+// passed on v2 in an earlier call: b does not run, its reason is the contract.
 func TestHelperChangeKeepsUsersClosed(t *testing.T) {
 	x, runs := keptSuitePass(t, map[string]bool{})
 	n := len(*runs)
-	o, err := SelectAsk(x, Ask{Names: []string{"b"}}, "HEAD", []string{"c/c.go"}, "t3")
+	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
 	if err != nil || len(*runs) != n || o.Left["b/b_test.go::TestB"] != ReasonContract {
 		t.Fatalf("%+v %v %q", o, err, (*runs)[n:])
 	}

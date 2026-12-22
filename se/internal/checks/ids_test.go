@@ -27,7 +27,7 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if err := g.CheckoutNew("other"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("docs/b.md", []byte("---\nid: REQ-AAAAA\n---\n"))
+	_ = tree.Seed("docs/b.md", []byte("---\nid: req-aaaaa\n---\n")) // one ID in any case (U1)
 	if _, err := g.CommitAll("b", false); err != nil {
 		t.Fatal(err)
 	}
@@ -37,8 +37,8 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if _, c, err := g.Merge("other", "merge other", nil); err != nil || len(c) != 0 {
 		t.Fatalf("merge: %v, %v", c, err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
-		Env: map[string]string{"SE_CHAT": "c1"}}
+	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/a.md", "docs/b.md"})
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "docs/b.md:0: ids-001 error (REQ-AAAAA is the ID of docs/a.md too)") ||
 		strings.Contains(a.Result, "docs/a.md:0: ids-001") {
@@ -56,14 +56,14 @@ func TestHandMadeIDFinding(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := vc.Take(vc.Workspace{Files: tree, VCS: g, By: "settings"}, "REQ", 1, "")
+	ids, err := vc.Take(vc.Workspace{Files: tree, VCS: g, By: "settings", Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/taken.md", []byte("---\nid: "+ids[0]+"\n---\n"))
 	_ = tree.Seed("docs/hand.md", []byte("---\nid: REQ-ABCDE\n---\n"))
-	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
-		Env: map[string]string{"SE_CHAT": "c1"}}
+	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/taken.md", "docs/hand.md"})
 	if !strings.Contains(a.Result, "docs/hand.md:0: ids-002 warning (REQ-ABCDE was not taken from the ID service") ||
 		strings.Contains(a.Result, "docs/taken.md:0: ids-002") || strings.Count(a.Result, "ids-002") != 1 {

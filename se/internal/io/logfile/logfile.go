@@ -1,0 +1,180 @@
+// Package logfile is the door of the Log element's files (LOG1.1): one plain-text file per session in the user's
+// state folder, outside the repository. Real is the module on disk; Fake keeps the files in memory. One door suite
+// runs on both (C9).
+//
+// An append is one write of the whole line and its line break, with the file opened for append. A crash cuts at
+// most the line being written. The next append sees the part line (the last byte is not a line break) and starts
+// on a new line, so a cut line loses only itself. A new file is made whole with its first line and then linked into
+// place, so no line comes before the first line.
+package logfile
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/statedir"
+)
+
+// StateDir gives the folder of a workspace's session logs: the state folder of statedir.Root, then sessions:
+// $XDG_STATE_HOME/se/<workspace>/sessions, else $HOME/.local/state/se/<workspace>/sessions; on Windows
+// %LOCALAPPDATA%\se\<workspace>\sessions (LOG1 D1).
+func StateDir(o sio.OS, workspace string) (string, error) {
+	root, err := statedir.Root(o, workspace)
+	if err != nil {
+		return "", err
+	}
+	return o.Join(root, "sessions")
+}
+
+// NotesDir gives the folder of a workspace's local notes, beside the session logs of StateDir (LOG1.3 N1).
+func NotesDir(o sio.OS, workspace string) (string, error) {
+	root, err := statedir.Root(o, workspace)
+	if err != nil {
+		return "", err
+	}
+	return o.Join(root, "notes")
+}
+
+// Real is the door on disk: the files <dir>/<session>.log.
+type Real struct {
+	dir, head string
+	mu        sync.Mutex // one append at a time in this process; O_APPEND keeps processes apart
+}
+
+// Open gives the door of the folder dir and makes the folder. It refuses a folder that is not absolute, or that
+// lies in the repository repo (the logs never enter the repository). head is the first line of each new file.
+func Open(dir, repo, head string) (*Real, error) {
+	if !filepath.IsAbs(dir) {
+		return nil, fmt.Errorf("the log folder %q is not an absolute path", dir)
+	}
+	if err := statedir.Outside(dir, repo, "the log folder"); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	return &Real{dir: dir, head: head}, nil
+}
+
+// Append adds line and its line break to the file of session in one write. A file that ends in a part line (a cut
+// write) gets a line break first.
+func (r *Real) Append(session, line string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := filepath.Join(r.dir, session+".log")
+	if err := r.create(p); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(p, os.O_RDWR|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	data := line + "\n"
+	if info, err := f.Stat(); err == nil && info.Size() > 0 {
+		last := make([]byte, 1)
+		if _, err := f.ReadAt(last, info.Size()-1); err == nil && last[0] != '\n' {
+			data = "\n" + data
+		}
+	}
+	_, werr := f.Write([]byte(data))
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	return werr
+}
+
+// create makes the file p with its first line, whole, when it is missing: a temp file is written and linked into
+// place. A file made at the same time by another process wins; this one is dropped.
+func (r *Real) create(p string) error {
+	if _, err := os.Stat(p); err == nil {
+		return nil
+	}
+	return files.Create(p, r.head+"\n", 0o600)
+}
+
+// Read gives the whole file of session; a missing file is fs.ErrNotExist. A session that is no file name is
+// refused, so no read leaves the folder.
+func (r *Real) Read(session string) (string, error) {
+	if err := fileName(session); err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(filepath.Join(r.dir, session+".log"))
+	return string(b), err
+}
+
+// fileName refuses a name that is no plain file name.
+func fileName(s string) error { return statedir.FileName("the name", s) }
+
+// Fake keeps the files in memory, with the same rules as Real.
+type Fake struct {
+	head  string
+	mu    sync.Mutex
+	files map[string][]byte
+	fail  error
+}
+
+// NewFake gives a fake with no files; head is the first line of each new file.
+func NewFake(head string) *Fake { return &Fake{head: head, files: map[string][]byte{}} }
+
+// Append adds line and its line break to the file of session, as Real does.
+func (f *Fake) Append(session, line string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
+	b := f.open(session)
+	if b[len(b)-1] != '\n' {
+		b = append(b, '\n')
+	}
+	f.files[session] = append(b, line+"\n"...)
+	return nil
+}
+
+// open gives the file of session, made with its first line when missing.
+func (f *Fake) open(session string) []byte {
+	if b, ok := f.files[session]; ok {
+		return b
+	}
+	return []byte(f.head + "\n")
+}
+
+// File gives the bytes of the file of session; "" when there is none.
+func (f *Fake) File(session string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return string(f.files[session])
+}
+
+// Tear adds part with no line break, as a write cut by a crash leaves it.
+func (f *Fake) Tear(session, part string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files[session] = append(f.open(session), part...)
+}
+
+// Fail makes each later Append fail with err; nil heals the fake.
+func (f *Fake) Fail(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = err
+}
+
+// Read gives the whole file of session, as Real does.
+func (f *Fake) Read(session string) (string, error) {
+	if err := fileName(session); err != nil {
+		return "", err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.files[session]
+	if !ok {
+		return "", fmt.Errorf("the log of session %s: %w", session, fs.ErrNotExist)
+	}
+	return string(b), nil
+}

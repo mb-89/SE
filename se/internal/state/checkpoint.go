@@ -74,7 +74,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	}
 	model, err := Model(x.Files)
 	if err != nil {
-		return refuse(unreadable(err, "check "+modelPath))
+		return refuse(unreadable(err, "check "+ModelPath))
 	}
 	step, ok := findStep(model, id)
 	if !ok {
@@ -99,12 +99,12 @@ func noStep(model []Step, id string) cli.Answer {
 
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
 // writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
-// well, as se push dev refuses it. The one exception is the first commit of a new project, in a repository with no
+// well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
-	if _, err := g.Log("HEAD"); err != nil {
+	if _, err := g.Head("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
 	}
 	cur, err := g.Branch()
@@ -116,7 +116,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	case err != nil:
 		return vcs.Line(err), "name it with git config init.defaultBranch <branch>", true
 	case cur == def:
-		return def + " is the default branch; only se push dev writes it", work, true
+		return def + " is the default branch; only se push writes it", work, true
 	}
 	return "", "", false
 }
@@ -157,7 +157,13 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
-	if log, err := x.VCS.Log("HEAD"); err != nil || !holds(x.VCS, log, step) {
+	held := false
+	if c, err := x.VCS.Head("HEAD"); err == nil {
+		if held, err = holds(x.VCS, c.ID, step); err != nil {
+			return cli.Fail("cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		}
+	}
+	if !held {
 		return cli.Refuse("step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}

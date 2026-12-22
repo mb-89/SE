@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,25 +12,27 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
-	"se/internal/agent/plugin"
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/guidance"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
+	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
 
-// commands give the element's function that answers each old command of iteration 1 (old.go; nil: not built).
+// commands give the element's function that answers each old command of iteration 1 (old.go).
 // The command line of the manifests (RG1.2) comes first. se mcp serves the agent tools of the manifests (RG1.3).
 func commands() map[string]command {
 	return map[string]command{
@@ -37,19 +40,16 @@ func commands() map[string]command {
 			return learn.Bench(x, args, foreign(x), benchUses())
 		},
 		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"push":        func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.Push(x, schema(), args, t) },
 		"mcp":         serveMCP,
 		"release-run": releaseRun,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
 		"trace":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
-		"version":     nil,
-		"retro":       retro,
+		"version":     func(sio.IO, []string, cli.Term) cli.Answer { return cli.Result(state.Version) },
 		"showcase":    showcase,
 		"step":        func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
 		"findings":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"new":         func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.New(x, args) },
 		"state":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":       func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"config":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
@@ -61,11 +61,33 @@ func commands() map[string]command {
 	}
 }
 
+// here gives the requests that the process of the caller answers itself (cli.Here): each acts on the folder, the chat
+// and the terminal of the one who asks. source names the way they came in for the op log.
+func here(x sio.IO, source string) map[string]cli.Here {
+	out := map[string]cli.Here{}
+	add := func(request, name string, x sio.IO, run func(args map[string]any, t cli.Term) cli.Answer) {
+		out[request] = func(args map[string]any, t cli.Term) cli.Answer {
+			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
+		}
+	}
+	add("project/new", "new", x, func(args map[string]any, _ cli.Term) cli.Answer {
+		if name, ok := args["name"].(string); ok {
+			return state.New(x, []string{name})
+		}
+		return state.New(x, nil)
+	})
+	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.Push(x, schema()) })
+	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
+	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
+	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
+	return out
+}
+
 // benchUses are the uses `se bench` times, with their limits (Q1).
 func benchUses() []learn.Use {
 	return []learn.Use{
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
-			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PreToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
+			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
 				answer(x, ev) // the answer is timed, not used
 			}
@@ -95,7 +117,19 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
+// OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
+// elements, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
+// waits for the answer on each key of each settings file.
+func OldSettings() func(key string) bool {
+	s := schema()
+	return func(key string) bool {
+		_, ok := s[key]
+		return ok || strings.HasPrefix(key, vc.PrefixKeys)
+	}
+}
+
+// manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
+// defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
 	ms, err := resolve.Load(resolve.Builtin())
@@ -105,6 +139,9 @@ func manifestSettings() map[string]any {
 	for _, m := range ms {
 		for _, p := range m.Parameters {
 			out[p.Key] = p.Default()
+		}
+		for _, r := range m.Sentinel {
+			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
 		}
 	}
 	return out
@@ -121,7 +158,6 @@ func calls() sio.Calls {
 		"E2.step":         state.StepCall,
 		"E2.gates":        state.GatesCall,
 		"E3.step_context": guidance.StepContextCall,
-		"E4.replaced":     replacedCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
 		"E7.io_stale":     testsel.IOStaleCall,
@@ -149,9 +185,6 @@ func withCalls(x sio.IO) sio.IO {
 	return x
 }
 
-// chatVar is the variable that names the agent's chat to the harness module's Caller (C39); --chat sets it.
-const chatVar = "SE_CHAT"
-
 // Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
@@ -160,11 +193,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer x.Hub.Close()
 	}
 	if len(args) > 1 && args[0] == "--chat" { // the agent's chat, as the door gives it (CR-13 #815)
-		x.Env = maps.Clone(x.Env)
-		if x.Env == nil {
-			x.Env = map[string]string{}
-		}
-		x.Env[chatVar], args = args[1], args[2:]
+		x.Env, args = harness.WithChat(x.Env, args[1]), args[2:]
 	}
 	cmd := strings.Join(args, " ")
 	if i := slices.Index(args, "--chat"); i > 0 && i+1 < len(args) {
@@ -185,28 +214,6 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)").Write(cmd, stdout, stderr)
 	}
-	if args[0] == "next" { // WQ1.2: the shell runs the Work module for its one ask
-		answered, stop, err := serveNext(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se next again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if len(args) > 0 && (args[0] == "doc" || args[0] == "trust") { // SET1.1, SET1.3: the daemon's part sedoc answers the doc requests and doc/trust
-		line.Answered = answeredBy(documentRequests(x))
-	}
-	if args[0] == "cockpit" { // the cockpit is se-flow's page: this process answers pages/open with its link
-		answered, stop, err := serveCockpit(x)
-		if err != nil {
-			return cli.Fail(err.Error(), "run se cockpit again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
-		}
-		defer stop()
-		line.Answered = answeredBy(answered)
-	}
-	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
-		line.Answered = answeredBy(idRequests(x))
-	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
 		line.Terminal = x.Programs.Terminal
@@ -220,14 +227,17 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	return old(x, args, stdin, stdout, stderr, line)
 }
 
-// commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
-// request in this build yet, so every command with a request prints its help and "not built yet".
+// commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that the
+// daemon's parts and this process answer.
 func commandLine(x sio.IO) (cli.Line, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return cli.Line{}, err
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock}
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Answered: answeredBy(daemonRequests()), Here: here(x, "cli")}
+	if x.Harness != nil { // an agent's shell call is the agent's
+		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
+	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
 	}
@@ -272,14 +282,8 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
-	if slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+	if slices.ContainsFunc(args[1:], cli.HelpWord) {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
-	}
-	if run == nil { // an old command that was never built
-		return cli.Stub().Write(cmd, stdout, stderr)
-	}
-	if len(args) > 1 && args[0] == "push" && args[1] == "release" { // its findings too are kept at the project's levels (Q9)
-		x = land.NoChat(x)
 	}
 	if corrected != "" {
 		fmt.Fprintln(stderr, corrected) // the correction is reported, and the command goes on (C43 use 9)
@@ -343,11 +347,6 @@ func tools() []string {
 	return names
 }
 
-// help says whether the word asks for help: "--help" or "-h", and "help" as the command.
-func help(word string, option bool) bool {
-	return word == "--help" || word == "-h" || !option && word == "help"
-}
-
 // usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
 func usage(x sio.IO, name string) cli.Answer {
 	all := oldTools()
@@ -357,11 +356,7 @@ func usage(x sio.IO, name string) cli.Answer {
 		if _, u, ok := strings.Cut(c.Help, ": se "); ok {
 			use = "se " + u
 		}
-		what := c.purpose()
-		if !c.Built {
-			what += " (not built yet)"
-		}
-		return cli.Result("usage: " + use + "\n" + what)
+		return cli.Result("usage: " + use + "\n" + c.purpose())
 	}
 	model, _ := state.Model(x.Files) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
@@ -402,46 +397,51 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	return answer(x, ev), ev.Kind, x
 }
 
-// retro is `se retro` (C31) with learn.retro_every in force and the rules a person may switch off: the project's
-// rules, not SE's own failures (se-...).
-func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
-	every, _ := state.Read(x, schema(), x.Harness.Caller(x.Env).Chat).Get("learn.retro_every")
-	n, _ := every.Value.(int)
-	var rules []string
-	for k := range checks.Settings() {
-		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
-				rules = append(rules, id)
-			}
-		}
-	}
-	slices.Sort(rules)
-	harnesses := []string{"claude"} // the transcripts say whether Claude Code ran; only Copilot needs a probe
-	if r, err := x.Programs.Run("copilot", []string{"--version"}, ""); err == nil && r.Exit == 0 {
-		harnesses = plugin.Found(x.Programs)
-	}
-	return learn.Retro(x, harnesses, n, rules, t)
-}
-
 // answer sends a hook event to the element that answers it.
 func answer(x sio.IO, ev sio.Event) cli.Answer {
-	switch {
-	case ev.Kind == "typed-command":
+	switch ev.Kind {
+	case "typed-command":
 		return state.Typed(x, schema(), ev)
-	case ev.Kind == "session-start":
+	case "session-start":
 		return state.Start(x, schema(), ev)
-	case ev.Kind == "session-end":
+	case "session-end":
 		return state.End(x, ev)
-	case ev.Kind == "pre-compact":
+	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
-	case ev.Kind == "pre-tool":
-		return checks.Guard(x, ev)
-	case ev.Kind == "post-tool":
+	case "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
-	case ev.Kind == "agent-end":
-		return cli.Result("") // the step measures come from the log (LN2.1); the agent's end writes nothing
-	case state.Mode(x) != "SE":
-		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}
-	return cli.Stub()
+	return cli.Result("") // an event with no work for SE: a session keeps the hook rows of the plugin it started with
 }
+
+// Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
+// answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
+// open gives the modules of the chat's repository, and their end; most prompts need none. A commit runs the hooks of the
+// project, which take as long as they take: after PromptWait the text says that the command still runs.
+func Prompt(open func() (x sio.IO, end func()), chat, prompt string) (string, bool) {
+	args, ok := state.TypedLine(prompt)
+	if !ok {
+		return "", false
+	}
+	x, end := open()
+	x = withCalls(x)
+	done := make(chan string, 1)
+	go func() {
+		defer end()
+		a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
+		var out strings.Builder
+		a.Write("/se-config "+args, &out, &out)
+		done <- strings.TrimSpace(out.String())
+	}()
+	select {
+	case text := <-done:
+		return text, true
+	case <-x.Clock.After(PromptWait):
+		return "/se-config " + args + " still runs: a commit waits for the hooks of the project; type /se-config show to see " +
+			"whether the setting is made", true
+	}
+}
+
+// PromptWait is how long a prompt waits for its /se-config command: under the 2 s timeout of the hook row, after which
+// the harness shows nothing.
+const PromptWait = 1500 * time.Millisecond

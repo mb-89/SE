@@ -4,17 +4,16 @@ element: process
 commands:
   - name: new
     purpose: make a new SE project
-    help: Makes a Git repository with se.yaml and the first items of the process.
+    help: Makes a Git repository with se.yaml. With no name it adds to this repository what an SE project needs, and commits nothing.
     places:
-      shell: makes the project in a new folder
+      shell: makes the project in a new folder, or makes this repository an SE project
       tool: makes the project for the agent when you ask for a new one in plain words
     request: project/new
     inputs:
       - name: name
         type: text
-        help: the project's name, in lower case with -
+        help: the project's name, in lower case with -; without it, this repository
         positional: true
-        required: true
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -42,6 +41,41 @@ sentinel:
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
+  - name: git.push-release
+    help: The release branch moves only through se release, which checks everything first and asks the person.
+    match:
+      - {pattern: "git push {release}", cause: push to release by hand}
+    expectation: the release branch moves only through se release
+    remedy: se release
+  - name: git.dev-branch
+    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
+    level: warn
+    match:
+      - {pattern: "git push {dev}", cause: push to dev by hand}
+      - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
+      - {pattern: "git merge {dev}", cause: push to dev by hand}
+      - {pattern: "git pull {dev}", cause: push to dev by hand}
+      - {pattern: "git rebase {dev}", cause: push to dev by hand}
+      - {pattern: "git cherry-pick {dev}", cause: push to dev by hand}
+      - {pattern: "git revert {dev}", cause: push to dev by hand}
+      - {pattern: "git am {dev}", cause: push to dev by hand}
+      - {pattern: "git reset {dev}", cause: push to dev by hand}
+      - {pattern: "git branch {dev}", cause: push to dev by hand}
+      - {pattern: "git update-ref {dev}", cause: push to dev by hand}
+      - {pattern: "git checkout {dev}", cause: push to dev by hand}
+      - {pattern: "git switch {dev}", cause: push to dev by hand}
+      - {pattern: "git fetch {dev}", cause: push to dev by hand}
+    expectation: the default branch moves only through se push
+    remedy: se push
+  - name: git.handover
+    help: A handover is private. In version control it is a leak (HND1).
+    expectation: a commit adds no handover file
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
+  - name: tools.replaced
+    help: A tool of SE does this step. The step by hand passes with a warning that names the tool (C28).
+    level: warn
+    expectation: a step that a tool replaces runs through the tool
+    remedy: use the tool that the cause names
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
@@ -94,6 +128,29 @@ help:
   - topic: DSM
     kind: term
     text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
+  - topic: process.model
+    kind: rule
+    text: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
+  - topic: process.param
+    kind: rule
+    text: A step gets only the parameters that it declares. Correct the name of the parameter, or declare it in the step.
+  - topic: process.guidance
+    kind: rule
+    text: Each note of guidance is readable, and a step of the process uses it. Correct the note that the finding names, or name it in a step.
+  - topic: process.pin
+    kind: rule
+    text: The guidance of a step is the version that the project agreed to. The finding shows a note that changed since. Read the change, then write the pins again.
+  - topic: step.output-missing
+    kind: rule
+    text: A finished step has an output at each path that it owns, so that the next step finds its input. Write the output, or start the step again.
+    see: [next]
+  - topic: step.output-template
+    kind: rule
+    text: Each output of a step has the step's template, so that SE can check it. Set the template in the front matter, or move the file out of the folder of the step.
+  - topic: guard.unanswered
+    kind: rule
+    text: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions. Read what the calls changed; se status starts SE when it is down.
+    see: [status]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -127,12 +184,10 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard]
+code: [internal/process, internal/guard, internal/guidance, process]
 
-# Process's hook duties (MOD1.7): the shell guard's script, and every tool call to the sentinel through the door
-# (PS3.7).
+# Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
 hooks:
-  - {event: PreToolUse, command: "{install}/bin/se-hook --se hook PreToolUse"}
   - {event: PreToolUse, door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).
 agents: [agents/se-prose-review.md]

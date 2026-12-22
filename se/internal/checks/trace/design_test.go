@@ -9,7 +9,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// T-1, the card's test: the same marks as tools/trace.py on this repository's data (D7).
+// T-1, the card's test: the same marks as the script tools/trace.py gave on this repository's data (D7); testdata holds its output.
 func TestSameMarksAsTracePy(t *testing.T) {
 	want := pyMarks(t, "testdata/trace-py.txt")
 	diff(t, marks(Derive(pyNodes(t, "testdata/py"))), want)

@@ -37,7 +37,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
-			if err := f.Write(p, nil, "work"); err != nil {
+			if err := f.Write(p, nil, "settings"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -50,12 +50,12 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("append: one line per append, never a rewrite (C36 use 4)", func(t *testing.T) {
 		f, _ := make(t)
-		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse push dev\tok"} {
+		for _, l := range []string{"# format: op-log/1", "2026-12-08T19:27:20Z\tcli\tse push\tok"} {
 			if err := f.Append(".se/op.log", l, "learn"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		want := "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse push dev\tok\n"
+		want := "# format: op-log/1\n2026-12-08T19:27:20Z\tcli\tse push\tok\n"
 		if b, err := f.Read(".se/op.log"); err != nil || string(b) != want {
 			t.Fatalf("%q %v", b, err)
 		}
@@ -160,7 +160,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := in.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := in.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("demo/se.yaml"); err != nil || string(b) != "s" {
@@ -180,7 +180,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
@@ -202,7 +202,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
@@ -464,4 +464,23 @@ func TestRealLockByTheClock(t *testing.T) {
 		t.Fatalf("a free lock: %v", err)
 	}
 	unlockB()
+}
+
+// The lock of a file is one lock for every process, also for a shell whose environment names a temp folder of its own.
+func TestRealLockIsOneForEachTempFolder(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	root := t.TempDir()
+	r := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: clock.NewFake(time.Now())}
+	t.Setenv("TMPDIR", t.TempDir())
+	unlock, err := r.lock(filepath.Join(root, "f"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	t.Setenv("TMPDIR", t.TempDir())
+	if _, err := r.lock(filepath.Join(root, "f")); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
+		t.Fatalf("a shell with another temp folder: %v; want the lock held", err)
+	}
 }

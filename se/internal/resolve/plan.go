@@ -214,7 +214,7 @@ func (r *Refused) Error() string {
 	lines := []string{"the project's wiring is refused with " + n + "; nothing loads:"}
 	for i, e := range r.Errors { // a command shows the first line only, so the first error is on it
 		if i == 0 {
-			lines[0] += " " + e.Error()
+			lines[0] += " " + e.ID + ": " + e.Error()
 			continue
 		}
 		lines = append(lines, "- "+e.ID+": "+e.Error())

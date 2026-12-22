@@ -15,7 +15,6 @@ package msg
 }
 
 #requests: "pages/snapshot": {
-	commands: ["snapshot"]
 	examples: "se snapshot status": {
 		ask: {args: page: "status", actor: "person", proof: "typed command"}
 		answer: link: =~"^review/status-"
@@ -28,7 +27,6 @@ package msg
 }
 
 #requests: "pages/import": {
-	commands: ["review import"]
 	examples: "se review import a.html b.html": {
 		ask: {args: {files: "a.html b.html"}, actor: "person", proof: "typed command"}
 		answer: text: =~"^took 2 of 2 copies of "

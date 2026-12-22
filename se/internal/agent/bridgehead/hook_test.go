@@ -78,9 +78,9 @@ func (h busHub) Close()                             {}
 func TestARecordedSessionPassesThrough(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	var seen []string
 	for _, ev := range events(t) {
@@ -187,6 +187,39 @@ func TestTheSessionMessage(t *testing.T) {
 	}
 }
 
+// T7: the action of a tool event.
+func TestTheAction(t *testing.T) {
+	for _, c := range []struct {
+		tool       string
+		in         map[string]any
+		want, args string
+		paths      string
+	}{
+		{"Bash", map[string]any{"command": "git status"}, "bash", "git status", ""},
+		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
+		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
+		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
+		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
+	} {
+		ev, err := harness.Real{}.Event(pre(c.tool, c.in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, ok := Action(ev)
+		if !ok || a == nil {
+			t.Errorf("%s: no action", c.tool)
+			continue
+		}
+		if a.Tool != c.want || strings.Join(a.Args, "|") != c.args || strings.Join(a.Paths, "|") != c.paths ||
+			a.Actor != "agent" || a.Via != "hook" {
+			t.Errorf("%s: %+v; want tool %s, args %q, paths %q", c.tool, a, c.want, c.args, c.paths)
+		}
+		if err := kit.Check(t, a); err != nil {
+			t.Errorf("%s: the action breaks its type: %v", c.tool, err)
+		}
+	}
+}
+
 // T8 (card): a PreToolUse round trip through the client and the bus costs at most half of 50 ms in the normal
 // tier, counted in instructions (internal/testkit/cost). The wall time is in overhaul_test.go; the real program
 // with a real hub is R1 (SE_REAL=1).
@@ -220,19 +253,75 @@ func allowingBus(t *testing.T) sio.Hub {
 	return h
 }
 
-// T6 (PS3.7, the person): with the sentinel down the bridgehead does nothing. No responder of guard/check, and a
-// refusal of the ask, both let the call pass with no output.
-func TestSentinelDownPasses(t *testing.T) {
+// T6 (PS3.7, the person): with the sentinel down the call passes, so that a broken SE can be repaired. It never passes
+// in silence: the agent and the person read that nobody checked it. No responder of guard/check, a refusal of the ask,
+// and a workspace that does not open are alike.
+func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 	h, _ := static(t, Wait)
-	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), h, barWorld()); code != 0 || out != "" || errs != "" {
-		t.Errorf("no responder: exit %d, stdout %q, stderr %q; want a silent pass", code, out, errs)
-	}
 	f := fakehub.New(t, Instance)
 	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
-	// A refusal of the ask is not a lost hub: the hub answered and said no, so the call is refused (AB4.1, DEC-7d).
-	if code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), f.Hub(), barWorld()); code != 2 ||
-		out != "" || !strings.Contains(errs, "the settings cannot be read") || !strings.Contains(errs, "se doctor") {
-		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
+	for _, c := range []struct {
+		what, cause string
+		hub         sio.Hub
+	}{{"no responder", "no responder answers guard/check", h}, {"a refusal", "the settings cannot be read", f.Hub()},
+		{"no workspace", "does not open", nil}} {
+		code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), c.hub, barWorld())
+		if code != 0 || errs != "" || strings.Contains(out, "permissionDecision") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want a pass", c.what, code, out, errs)
+		}
+		saysUnchecked(t, c.what, []byte(out), c.cause)
 	}
 	f.Done()
+}
+
+// saysUnchecked fails t unless the hook answer b tells the agent and the person that the call was not checked, and why.
+func saysUnchecked(t *testing.T, what string, b []byte, cause string) {
+	t.Helper()
+	var a struct {
+		Person string `json:"systemMessage"`
+		Spec   struct {
+			Agent string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(b, &a); err != nil {
+		t.Errorf("%s: %q is no hook JSON: %v", what, b, err)
+		return
+	}
+	if !strings.Contains(a.Spec.Agent, "not checked") || !strings.Contains(a.Spec.Agent, cause) ||
+		!strings.Contains(a.Person, "did not check") || !strings.Contains(a.Person, cause) {
+		t.Errorf("%s: the agent reads %q, the person %q; want both to say it was not checked, and %q", what, a.Spec.Agent, a.Person, cause)
+	}
+}
+
+// A hook gets its answer before the harness stops waiting, whatever in the daemon is stuck or breaks: a tool call
+// passes, says that it was not checked and counts as one with no verdict; any other event passes.
+func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
+	never := make(chan struct{})
+	defer close(never)
+	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	told := 0
+	missed := &Missed{Tell: func(n int) { told = n }}
+	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
+	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
+	tool := pre("Bash", map[string]any{"command": "git push -f"})
+	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1.8s")
+	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
+	prompt := []byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"x"}`)
+	if got := string(broken.Route("claude", prompt, noHeader)); got != "{}" {
+		t.Errorf("a prompt: %s; want {}", got)
+	}
+	if told != 2 {
+		t.Errorf("%d calls counted; want the two tool calls", told)
+	}
+}
+
+func noHeader(string) string { return "" }
+
+// due is a clock whose waits are over at once.
+type due struct{ *clock.Fake }
+
+func (d due) After(time.Duration) <-chan time.Time {
+	c := make(chan time.Time, 1)
+	c <- d.Now()
+	return c
 }

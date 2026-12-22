@@ -24,8 +24,10 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/harness"
+	"se/internal/io/logfile"
 	selog "se/internal/log"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // Instance is the element instance of the benchmark in the wiring.
@@ -50,15 +52,15 @@ type Responder func(b *hub.Bus) (stop func(), err error)
 // responder is built yet: PS3.1 adds its guard here, and then the replay measures it.
 func Responders() []Responder { return nil }
 
-// Options are the replay's clocks, its log stream and its version.
+// Options are the replay's clocks, its log store and its version.
 type Options struct {
 	Modules fs.FS // the installed module folders, ~/.se/modules (MOD1.11)
 	// Clock times each hook call; the program gives the real clock, a test a fake (B8).
 	Clock sio.Clock
 	// BusClock is the clock of the in-memory bus and the Log; Clock when nil.
 	BusClock sio.Clock
-	// Store takes the replay's own log line (B9): the fake log stream in memory when nil (LOG1.4 L7).
-	Store hub.Stream
+	// Store takes the replay's own log line (B9); an in-memory store when nil.
+	Store selog.Store
 	// Version is SE's version, from the build.
 	Version string
 	// Responders run on the bus beside the Log; the program gives Responders().
@@ -264,27 +266,19 @@ func parse(e *msg.Log) (line, bool) {
 	return line{}, false
 }
 
-// split is the Log's stream in the replay: the recorded session reads the recording's log; every append goes to the
-// replay's stream.
+// split is the Log's store in the replay: the recorded session reads the recording's log; every append goes to the
+// replay's store.
 type split struct {
 	rec   *Recording
-	store hub.Stream
+	store selog.Store
 }
 
-func (s split) Append(subject, data string) (uint64, error) { return s.store.Append(subject, data) }
-func (s split) Read(subject string, fn func(string) error) error {
-	if subject == selog.Subject(s.rec.Session) {
-		for _, line := range strings.Split(s.rec.Log, "\n") {
-			if line == "" {
-				continue
-			}
-			if err := fn(line); err != nil {
-				return err
-			}
-		}
-		return nil
+func (s split) Append(session, l string) error { return s.store.Append(session, l) }
+func (s split) Read(session string) (string, error) {
+	if session == s.rec.Session {
+		return s.rec.Log, nil
 	}
-	return s.store.Read(subject, fn)
+	return s.store.Read(session)
 }
 
 // busHub is a sio.Hub over the replay's bus; the replay closes the bus.
@@ -293,11 +287,15 @@ type busHub struct{ b *hub.Bus }
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
-// noFiles is the replay's files for the identity at a session start (AB1.3): it reads none, so a start answers as
-// in a session with no installed SE. The replay times the call; it does not judge the identity.
+// noFiles is the replay's files: an se.yaml, for the recorded session is of an SE project, and no other file, so a
+// start answers as in a session with no installed SE (AB1.3). The replay times the call; it does not judge the
+// identity.
 type noFiles struct{}
 
 func (noFiles) Read(p string) ([]byte, error) {
+	if p == settings.ProjectFile {
+		return []byte("{}\n"), nil
+	}
 	return nil, errors.New("the replay reads no file: " + p)
 }
 
@@ -310,13 +308,7 @@ func Run(rec *Recording, o Options) (*Report, error) {
 		o.BusClock = o.Clock
 	}
 	if o.Store == nil {
-		conn := hub.NewStatic(clock.Real{}).Conn()
-		defer conn.Close()
-		st, err := selog.OpenStream(conn, "replay")
-		if err != nil {
-			return nil, err
-		}
-		o.Store = st
+		o.Store = logfile.NewFake(selog.Head)
 	}
 	c, err := hub.NewContracts(o.Modules, "the installed modules")
 	if err != nil {

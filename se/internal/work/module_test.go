@@ -2,7 +2,9 @@ package work
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +29,9 @@ type bus struct {
 	m       *Module
 	vcCalls int
 	vcOps   []string // the op of each vc/read ask (VC1.5)
+	vcRefs  []string // its ref
+	fails   string   // the op of vc/read that fails
+	n       int      // the writes of changed and minute: the hub tells no value that is as before
 }
 
 func newBus(t *testing.T, r *rig) *bus {
@@ -47,7 +52,11 @@ func newBus(t *testing.T, r *rig) *bus {
 		x.vcCalls++
 		if r, ok := ask.(*msg.Request); ok {
 			op, _ := r.Args["op"].(string)
-			x.vcOps = append(x.vcOps, op)
+			ref, _ := r.Args["ref"].(string)
+			x.vcOps, x.vcRefs = append(x.vcOps, op), append(x.vcRefs, ref)
+			if op == x.fails {
+				return nil, errors.New("exit status 128")
+			}
 		}
 		data, err := msg.Encode(ask)
 		if err != nil {
@@ -93,9 +102,21 @@ func (x *bus) resolved() {
 // changed writes items/changed with the item at p, as the items watcher does.
 func (x *bus) changed(p string) {
 	x.t.Helper()
-	it := &msg.Item{Type: "item", V: msg.Version("item"), Path: p, Template: "doc", Hash: "0a1b2c3d4e5f",
+	x.n++
+	it := &msg.Item{Type: "item", V: msg.Version("item"), Path: p, Template: "doc", Hash: fmt.Sprintf("%012x", x.n),
 		Fields: map[string]any{}}
 	if err := x.port("items").Write("items/changed", it); err != nil {
+		x.t.Fatal(err)
+	}
+}
+
+// minute writes the next clock/minute.
+func (x *bus) minute() {
+	x.t.Helper()
+	x.n++
+	m := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
+		Values: map[string]any{"minute": fmt.Sprintf("2026-12-14T09:%02dZ", x.n)}}
+	if err := x.port("clock").Write("clock/minute", m); err != nil {
 		x.t.Fatal(err)
 	}
 }
@@ -226,6 +247,223 @@ func TestTheWriterFollowsAChange(t *testing.T) {
 	}
 }
 
+// A write of items/changed that names no file of a step asks version control nothing. The log is read once for each head
+// commit.
+func TestOnlyAFileOfAStepDerivesAgain(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	x.vcOps = nil
+	x.changed("README.md")
+	if len(x.vcOps) != 0 {
+		t.Errorf("a file of no step asked %v; want nothing", x.vcOps)
+	}
+	_ = r.tree.Seed("3.1.md", []byte("# 3.1 changed\n"))
+	x.changed("3.1.md")
+	if want := []string{"head", "changed"}; !slices.Equal(x.vcOps, want) {
+		t.Errorf("a file of a step asked %v; want %v: one comparison for the three checkpoints", x.vcOps, want)
+	}
+}
+
+// A new commit costs what is new: the log after the last head, whatever the length of the history. A head that does not
+// go on from the last one costs the whole log.
+func TestANewHeadReadsTheCommitsAfterTheLast(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	old := x.head()
+	next := func(want ...string) {
+		t.Helper()
+		x.vcOps, x.vcRefs = nil, nil
+		x.minute()
+		var logs []string
+		for i, op := range x.vcOps {
+			if op == "log" {
+				t.Error("the log was read with its files")
+			}
+			if op == "trailed" {
+				logs = append(logs, x.vcRefs[i])
+			}
+		}
+		if !slices.Equal(logs, want) {
+			t.Errorf("read the log of %v; want %v", logs, want)
+		}
+	}
+	next()
+	r.checkpoint("3.1", "# 3.1 again\n")
+	now := x.head()
+	next(old + ".." + now)
+	if got := x.ask(); got != "next: 3.2: out of date (its inputs or its definition changed)\nthen: 3.3 wait until 3.2 is green" {
+		t.Errorf("after a commit: %q", got)
+	}
+	if err := x.g.Checkout(old); err != nil {
+		t.Fatal(err)
+	}
+	next(now+".."+old, old)
+	if got := x.ask(); got != "done: every step is green" {
+		t.Errorf("at the older commit: %q", got)
+	}
+}
+
+// What the module keeps never tells: after each kind of change of the history its states are those of a new read.
+func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
+	r := newRig(t)
+	r.steps[1].Owns = append(r.steps[1].Owns, "more/")
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit := func(p, text string) {
+		must(r.tree.Seed(p, []byte(text)))
+		_, err := r.g.CommitAll("edit "+p, false)
+		must(err)
+	}
+	start := x.head()
+	branch, err := r.g.Branch()
+	must(err)
+	for _, c := range []struct {
+		name string
+		do   func()
+	}{
+		{"checkpoints", r.all},
+		{"an edit that is not committed", func() { must(r.tree.Seed("3.2.md", []byte("# edit\n"))) }},
+		{"its commit", func() { commit("3.2.md", "# edit\n") }},
+		{"an edit that takes the commit back", func() { must(r.tree.Seed("3.2.md", []byte("# 3.2\n"))) }},
+		{"a new file in a folder of a step", func() { commit("more/a.txt", "a\n") }},
+		{"a file that is gone", func() { must(r.tree.Remove("more/a.txt", "")) }},
+		{"a commit of all", func() { commit("README.md", "# more\n") }},
+		{"a new branch", func() { must(r.g.CheckoutNew("side")) }},
+		{"a checkpoint there", func() {
+			_, err := r.g.CommitEmpty("step 3.2", sio.Trailers{{Key: "SE-Step", Value: "3.2"}, {Key: "SE-Inputs", Value: "old"}})
+			must(err)
+		}},
+		{"back", func() { must(r.g.Checkout(branch)) }},
+		{"a commit beside it", func() { r.checkpoint("3.2", "# beside\n") }},
+		{"a merge of an older checkpoint", func() { _, _, err := r.g.Merge("side", "merge", nil); must(err) }},
+		{"the first commit", func() { must(r.g.Checkout(start)) }},
+		{"and the branch again", func() { must(r.g.Checkout(branch)) }},
+	} {
+		c.do()
+		x.minute()
+		x.changed("3.2.md")
+		want, err := state.Read(r.steps, r.g, r.tree)
+		must(err)
+		x.m.mu.Lock()
+		got := x.m.last
+		x.m.mu.Unlock()
+		if got == nil || !reflect.DeepEqual(*got, want) {
+			t.Errorf("%s: %+v; want %+v", c.name, got, want)
+		}
+	}
+}
+
+// A comparison that fails is not "nothing changed": no step is green, the answer names the fault, and the next minute
+// derives the states again.
+func TestAFailedComparisonIsNotDone(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	_ = r.tree.Seed("3.3.md", []byte("# 3.3 changed\n"))
+	x.fails = "changed"
+	x.changed("3.3.md")
+	if got := x.ask(); !strings.HasPrefix(got, "broken: ") || len(x.status()) != 0 {
+		t.Errorf("answer %q, steps %v; want the fault and no state", got, x.status())
+	}
+	x.fails = ""
+	x.minute()
+	if got := x.ask(); !strings.HasPrefix(got, "next: 3.3: out of date (changed: 3.3.md)") {
+		t.Errorf("after the next minute: %q; want 3.3", got)
+	}
+}
+
+// A process that does not load has no steps: the work is not done.
+func TestNoStepsAreBroken(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	x.start()
+	x.steps = nil
+	x.resolved()
+	if got := x.ask(); !strings.HasPrefix(got, "broken: the process of the project defines no step") || len(x.status()) != 0 {
+		t.Errorf("answer %q, steps %v; want broken and no state", got, x.status())
+	}
+}
+
+// The part of the module answers from the tree of the ask, also when no news of an edit came yet.
+func TestAnAskReadsTheTree(t *testing.T) {
+	r := newRig(t)
+	r.all()
+	x := newBus(t, r)
+	x.resolved()
+	t.Cleanup(Start("/work/proj", r.tree, partHub{x.b}))
+	if got := x.ask(); got != "done: every step is green" {
+		t.Fatalf("text %q", got)
+	}
+	_ = r.tree.Seed("3.2.md", []byte("# 3.2 changed\n"))
+	if got := x.ask(); !strings.HasPrefix(got, "next: 3.2: out of date (changed: 3.2.md)") {
+		t.Errorf("after an edit with no news: %q; want 3.2", got)
+	}
+}
+
+// The counts of the findings say when they are not whole: after a check of some files, and after a check of the whole tree
+// that left rules out.
+func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
+	r := newRig(t)
+	x := newBus(t, r)
+	x.resolved()
+	p, err := x.b.Port("checks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.start()
+	part := func() any {
+		v, err := x.shell.Read(state.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Messages[0].(*msg.State).Values["part"]
+	}
+	finding := func(rule, path string) *msg.Finding {
+		return &msg.Finding{ID: rule + "@" + path, Rule: rule, Severity: "warning", Path: path, Cause: "c", Expectation: "e", Remedy: "r", Link: "se help " + rule}
+	}
+	if got := part(); got != nil {
+		t.Errorf("nothing is known: %v; want no words beside the ?", got)
+	}
+	if err := p.Change("findings/checks", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
+		return []msg.Message{finding("doc-001", "a.md")}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(part()); !strings.HasPrefix(got, "findings of a part of the files only") {
+		t.Errorf("one file checked: %q", got)
+	}
+	for _, c := range []struct {
+		want string
+		left []msg.Message
+	}{{"1 rule not checked", []msg.Message{finding("mod-001", "the whole tree")}},
+		{"2 rules not checked", []msg.Message{finding("mod-001", "the whole tree"), finding("tst-003", "the whole tree")}},
+		{"<nil>", nil}} {
+		if err := p.Write("findings/checks", append(c.left, finding("doc-001", "a.md"))...); err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(part()); got != c.want {
+			t.Errorf("%d rules left out: %q; want %q", len(c.left), got, c.want)
+		}
+	}
+}
+
 // N-T5: a new commit is seen at the next minute of clock/minute, with no change of a file.
 func TestTheWriterFollowsACommit(t *testing.T) {
 	r := newRig(t)
@@ -238,11 +476,7 @@ func TestTheWriterFollowsACommit(t *testing.T) {
 		t.Fatalf("steps before the commit: %v", got)
 	}
 	r.checkpoint("3.3", "# 3.3\n")
-	minute := &msg.State{Type: "state", V: msg.Version("state"), Kind: "clock",
-		Values: map[string]any{"minute": "2026-12-14T09:13Z"}}
-	if err := x.port("clock").Write("clock/minute", minute); err != nil {
-		t.Fatal(err)
-	}
+	x.minute()
 	if got := x.status(); got["3.3"] != state.Green {
 		t.Fatalf("steps after the commit: %v", got)
 	}

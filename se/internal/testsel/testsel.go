@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -44,35 +45,38 @@ func language(p string) string {
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
 // changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
 // each test with one; reuse keeps it as a pass without running it (a release suite, F15). A work run (C6) leaves
-// out the suite-only tests. dry runs nothing: the tests are pending.
+// out the suite-only tests. dry runs nothing: the tests are pending. update runs Go tests with the flag -update.
 type selection struct {
 	all, fresh, reuse, work, dry bool
+	update                       bool
 	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
 	changed                      []string
 	passed                       map[Result]bool
+	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
 }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
-// number reused, the suite-only tests it found, and each known test that did not run with its reason.
+// number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
+// holds the reason of each selected test, or case of one, that skipped itself.
 type ran struct {
 	total, reused int
 	tests         []Result
 	suiteOnly     []string
-	left          map[string]string
+	left, skipped map[string]string
+	built         []string // the folders of the packages that were only compiled, and build
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
-	r.suiteOnly, r.tests = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...)
-	for id, why := range o.left {
-		if r.left == nil {
-			r.left = map[string]string{}
-		}
-		r.left[id] = why
+	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
+	if r.left == nil {
+		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
+	maps.Copy(r.left, o.left)
+	maps.Copy(r.skipped, o.skipped)
 }
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
@@ -99,8 +103,14 @@ type Outcome struct {
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
 	SuiteOnly []string
 	// Left gives each known test that did not run, with its reason (CK3.1 S10).
-	Left   map[string]string
-	failed []skip // the languages whose tool did not run
+	Left map[string]string
+	// Output is the file with the full output of the failed tests; "" for none.
+	Output string
+	// Skips names the tests that skipped themselves, in one line; "" for none.
+	Skips  string
+	failed []skip   // the languages whose tool did not run
+	none   []string // the languages that SE has no runner for
+	built  []string // the folders of the packages that were only compiled, and build
 }
 
 // skip is a language whose tests did not run, and why.
@@ -113,23 +123,34 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 	return selectTests(x, AskAll(), base, changed, tree, nil)
 }
 
-// selectTests is SelectAsk with the progress lines on progress.
+// selectTests is SelectAsk with the progress lines on progress. An ask for every test, or by name, does not look at
+// the change: it takes the languages of the whole tree.
 func selectTests(x sio.IO, ask Ask, base string, changed []string, tree string, progress io.Writer) (Outcome, error) {
-	langs, none := split(changed)
-	if !slices.Contains(langs, "go") && goReach(x, changed) {
+	files, all := changed, ask.Every || len(ask.Names) > 0
+	if all {
+		committed, err := x.VCS.Files("HEAD")
+		if err != nil {
+			return Outcome{}, err
+		}
+		files = slices.Concat(committed, changed)
+	}
+	langs, none := split(files)
+	if !slices.Contains(langs, "go") && goReach(x, files) {
 		langs = append(langs, "go")
 	}
-	o, err := run(x, langs, selection{ask: ask, base: base, changed: changed, work: true, fresh: true,
-		progress: progress}, tree)
-	o.Notes = append(o.Notes, noSelector(none)...)
+	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, work: true,
+		fresh: len(ask.Names) == 0, progress: progress}, tree)
+	if len(ask.Names) == 0 {
+		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
+	}
 	return o, err
 }
 
-// noSelector gives the note of each language with no selector (C19 error 1, R4).
-func noSelector(langs []string) []cli.Note {
+// noRunner gives the note of each language SE cannot test (C19 error 1, R4).
+func noRunner(langs []string) []cli.Note {
 	var out []cli.Note
 	for _, l := range langs {
-		out = append(out, cli.Note{Cause: "no selector for " + l + ": its tests run in the release suite", Remedy: "run them by hand"})
+		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand"})
 	}
 	return out
 }
@@ -140,11 +161,11 @@ func noSelector(langs []string) []cli.Note {
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
+	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	var skipped []skip
 	for _, l := range none {
-		o.Notes = append(o.Notes, cli.Note{Cause: "no test runner for " + l + ": its tests did not run", Remedy: "run them by hand"})
-		off := "/se-config set rule." + NotRunRule + ".on false --project --reason <why>"
-		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then type " + off})
+		off := "se config set rule." + NotRunRule + ".on false --project --reason <why>"
+		skipped = append(skipped, skip{l, "SE has no test runner for " + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
 		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
@@ -192,15 +213,21 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
+		case err != nil && !hasTests(x, s, l):
+			continue
 		case err != nil:
-			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests did not run (" + err.Error() + ")",
-				Remedy: "RUNME setup repair, then se test"})
-			o.failed = append(o.failed, skip{l, err.Error(), "RUNME setup repair"})
+			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
+			if !ok {
+				remedy = "RUNME setup repair"
+			}
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
+			o.failed = append(o.failed, skip{l, cause, remedy})
+			all.add(r) // what it ran before it stopped
 			continue
 		}
 		all.add(r)
 	}
-	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
+	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests, o.built = all.total, all.reused, all.suiteOnly, all.left, all.tests, all.built
 	o.Selected = len(o.Tests)
 	for _, t := range o.Tests {
 		switch t.Result {
@@ -213,30 +240,73 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	o.Took = x.Clock.Now().Sub(start)
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
 	markFlaky(x.Files, o.Tests)
+	if o.Skips = skipLine(all.skipped); o.Skips != "" {
+		o.Notes = append(o.Notes, cli.Note{Cause: o.Skips, Remedy: "give each what its reason names, then se test <test>"})
+	}
+	var err error
+	if o.Output, err = keepOutput(x, o.Results); err != nil {
+		return o, err
+	}
 	return o, keepResults(x, o.Results)
 }
 
-// Test is `se test` (C19, CK3.1): the tests the caller asks for AND the files changed since HEAD touch, then the
-// tool's filter: a suite-only test does not run (C6), nor a test with a pass kept for its inputs, nor a user of a
-// module whose contract suite passes (DEC-8g). No argument and --all ask for all; a name asks for a test id
-// ("<file>::<Test>"), a test file or a folder. The results are kept for the tree they ran on (C10): HEAD's commit,
-// with the hash of the changes when there are any. Each test that ran reports to E6 (C05, F27): a failed test is
-// the error finding tst-001; a pass closes it. A long run prints a progress line on progress at least once a
-// minute (C43 use 8, Q15).
+// Usage names the forms of se test.
+const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
+	"or se test --mutate [<file, folder or file::Func>...]"
+
+// listed is the number of passed tests up to which se test names each.
+const listed = 50
+
+// Test is `se test` (C19, CK3.1). With no argument it runs the tests that the files changed since HEAD touch. --all
+// asks for every test. Neither runs a test with a pass kept for its inputs, nor a user of a module whose contract
+// suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
+// or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
+// results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
+// run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
+// in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask := AskAll()
+	ask, update, mutate := AskAll(), false, false
 	for _, a := range args {
 		switch {
 		case a == "--all":
+			ask.Every = true
+		case a == "--update":
+			update = true
+		case a == "--mutate":
+			mutate = true
 		case strings.HasPrefix(a, "-"):
-			return cli.Refuse("unknown option "+a, "se test, se test --all, or se test <test, file or folder>...")
+			return cli.Refuse("unknown option "+a, Usage)
 		default:
-			ask = Ask{Names: append(ask.Names, a)}
+			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
+	}
+	if update && len(ask.Names) == 0 {
+		return cli.Refuse("--update with no test named", "se test --update <golden test>...")
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
+	}
+	if mutate {
+		return mutateAnswer(x, ask, update, changed, progress)
+	}
+	var lines []string
+	if update {
+		var renewed []string
+		var r Outcome
+		if renewed, r, changed, err = renew(x, ask, changed); err != nil {
+			return cli.Fail("cannot renew the golden files ("+err.Error()+")", Usage)
+		}
+		if ids := r.FailedIDs(); len(renewed) == 0 && len(ids) > 0 {
+			return cli.Refuse(fmt.Sprintf("no golden file renewed: %d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)),
+				r.Read("fix them, then se test --update again"))
+		}
+		if len(renewed) == 0 {
+			return cli.Refuse("no golden file renewed: "+ask.String()+" wrote no file, or its content is the same",
+				"name a golden test: its failure names the command")
+		}
+		lines = append(lines, "renewed: "+strings.Join(renewed, ", "))
 	}
 	tree, err := treeOf(x, changed)
 	if err != nil {
@@ -244,7 +314,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	o, err := selectTests(x, ask, "HEAD", changed, tree, progress)
 	if err == nil {
-		if err = checks.Apply(x, findings(o.Tests)); err == nil {
+		if err = keepFindings(x, o); err == nil {
 			err = publishRun(x, o.Tests)
 		}
 	}
@@ -258,20 +328,118 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if !ask.All {
 		scope = "asked: " + ask.String() + "; " + scope
 	}
+	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })
+	if len(missing) > 0 && o.Selected == 0 {
+		return cli.Refuse("no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
+	}
 	head := fmt.Sprintf("%d selected", o.Selected)
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines := []string{head + " (" + scope + ")" + Line(o)}
-	for _, t := range o.Tests {
-		lines = append(lines, t.ID+": "+t.Result)
+	lines = append(lines, head+" ("+scope+")"+Line(o))
+	if len(changed) == 0 && ask.All && !ask.Every {
+		lines = append(lines, "not run: every test, because no file changed since HEAD; se test --all runs them")
 	}
+	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if n := len(o.SuiteOnly); n > 0 {
 		lines = append(lines, fmt.Sprintf("%d suite-only %s left for the release suite", n, plural(n, "test")))
 	}
-	return Tell(cli.Result(strings.Join(lines, "\n")), o)
+	a := Tell(cli.Result(strings.Join(lines, "\n")), o)
+	if len(missing) > 0 {
+		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
+	}
+	return a
 }
+
+// knows says whether the run met a test that the name names.
+func (o Outcome) knows(name string) bool {
+	a := Ask{Names: []string{name}}
+	if slices.ContainsFunc(o.Tests, func(t Result) bool { return a.Wants(t.ID) }) {
+		return true
+	}
+	for id := range o.Left {
+		if a.Wants(id) {
+			return true
+		}
+	}
+	return false
+}
+
+// renew runs the Go tests of the ask with -update, which write their golden files. It gives the files whose content
+// changed (also a file that is as in HEAD again), the run, and the files now changed since HEAD. The run counts only
+// when it renewed nothing: the normal run after it judges.
+func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, now []string, err error) {
+	before := map[string]string{}
+	for _, p := range changed {
+		if before[p], err = filesHash(x.Files, []string{p}); err != nil {
+			return nil, o, nil, err
+		}
+	}
+	r, err := goTests(x, selection{ask: ask, all: true, work: true, update: true, changed: changed})
+	if err != nil {
+		return nil, o, nil, err
+	}
+	if now, err = x.VCS.Changed("HEAD"); err != nil {
+		return nil, o, nil, err
+	}
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(changed, now)))) {
+		sum, err := filesHash(x.Files, []string{p})
+		if err != nil {
+			return nil, o, nil, err
+		}
+		if before[p] != sum {
+			renewed = append(renewed, p)
+		}
+	}
+	o.Tests = r.tests
+	if o.Tree, err = treeOf(x, now); err == nil {
+		o.Output, err = keepOutput(x, o.Results)
+	}
+	return renewed, o, now, err
+}
+
+// keepFindings reports the tests of the run to E6. A close is for a whole file (findings), so the open finding of a
+// test of that file that did not run now is reported again: only its own pass closes it.
+func keepFindings(x sio.IO, o Outcome) error {
+	fs := findings(o.Tests)
+	if len(fs) == 0 && len(o.built) == 0 {
+		return nil
+	}
+	open, err := checks.Open(x)
+	if err != nil {
+		return err
+	}
+	for _, f := range open.Findings { // a package that builds again
+		if f.Rule == TestRule && f.Cause == buildName+failed && slices.Contains(o.built, path.Dir(f.Path)) {
+			fs = slices.Insert(fs, 0, api.Closed(TestRule, f.Path))
+		}
+	}
+	if len(fs) == 0 {
+		return nil
+	}
+	notRun := func(f api.Finding) bool {
+		is := func(id string) bool {
+			file, name, _ := strings.Cut(id, "::")
+			return f.Path == file && strings.HasPrefix(f.Cause, name+" ")
+		}
+		for id, why := range o.Left {
+			if why != ReasonPassed && why != ReasonContract && is(id) {
+				return true
+			}
+		}
+		return slices.ContainsFunc(o.Tests, func(t Result) bool { return t.Result == "skip" && is(t.ID) })
+	}
+	for _, f := range open.Findings {
+		if (f.Rule == TestRule || f.Rule == AffectedRule || f.Rule == FlakyRule) && notRun(f) {
+			fs = append(fs, f)
+		}
+	}
+	return checks.Apply(x, fs)
+}
+
+// failed ends the cause of the finding of a failed test, after its name.
+const failed = " failed"
 
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
@@ -281,15 +449,17 @@ func AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 	return found, effectiveMode(x).Line(len(found))
 }
 
-// effectiveMode reads the mode from settings/effective on the hub as the instance checks (modeOf).
+// effectiveMode reads the mode from settings/effective on the hub as the instance checks.
 func effectiveMode(x sio.IO) Mode {
-	var v sio.Value
+	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
-			v, _ = port.Read(SettingsName)
+			if got, err := port.Read(SettingsName); err == nil {
+				v = got
+			}
 		}
 	}
-	return modeOf(x, v)
+	return ReadMode(v)
 }
 
 // Pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
@@ -308,13 +478,29 @@ func Pending(x sio.IO, p string) []api.Finding {
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.
 func Line(o Outcome) string {
 	if o.Selected == 0 {
-		return ""
+		return o.silent()
 	}
 	s := fmt.Sprintf("; %d passed", o.Passed)
 	if o.Failed > 0 {
 		s += fmt.Sprintf(", %d failed", o.Failed)
 	}
-	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds())
+	if n := o.Selected - o.Passed - o.Failed; n > 0 {
+		s += fmt.Sprintf(", %d not run", n)
+	}
+	return s + fmt.Sprintf(" in %.0f s", o.Took.Seconds()) + o.silent()
+}
+
+// silent names the languages whose tests did not run at all: no count holds them. "" for none.
+func (o Outcome) silent() string {
+	var ls []string
+	for _, f := range o.failed {
+		ls = append(ls, f.lang)
+	}
+	ls = append(ls, o.none...)
+	if len(ls) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(ls, " and ") + " tests not run"
 }
 
 // Tell adds the notes of a run to the answer as warnings, and one warning that names the failed tests.
@@ -323,9 +509,17 @@ func Tell(a cli.Answer, o Outcome) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	if ids := o.FailedIDs(); len(ids) > 0 {
-		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), "fix them, then se test")
+		a = a.Warn(fmt.Sprintf("%d %s failed: %s", len(ids), plural(len(ids), "test"), Brief(ids)), o.Read("fix them, then se test"))
 	}
 	return a
+}
+
+// Read puts the file with the full output of the failed tests, when there is one, before the rest of a remedy.
+func (o Outcome) Read(then string) string {
+	if o.Output == "" {
+		return then
+	}
+	return "read " + o.Output + ", " + then
 }
 
 // FailedIDs gives the ids of the tests that failed.
@@ -342,18 +536,18 @@ func (o Outcome) FailedIDs() []string {
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
 func treeOf(x sio.IO, changed []string) (string, error) {
-	log, err := x.VCS.Log("HEAD")
+	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return "", err
 	}
 	if len(changed) == 0 {
-		return log[0].ID, nil
+		return head.ID, nil
 	}
 	sum, err := filesHash(x.Files, changed)
 	if err != nil {
 		return "", err
 	}
-	return log[0].ID + "-" + sum[:12], nil
+	return head.ID + "-" + sum[:12], nil
 }
 
 // filesHash is the hash of the files, each by its path and bytes; a file that is gone counts as empty.

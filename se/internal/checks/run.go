@@ -1,0 +1,350 @@
+package checks
+
+import (
+	"bytes"
+	"cmp"
+	"errors"
+	"path"
+	"slices"
+	"strings"
+
+	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/msg"
+	"se/internal/resolve"
+	"se/internal/state"
+	"se/internal/vc"
+)
+
+// checkRun is what the rules of one check run share: the files it read, what the item index said of the IDs that
+// they name, and the findings it keeps. It lives for one run only, so no run sees another's tree. It reads the files
+// of the run; what a rule needs of the rest of the project, it asks the item index (items/ids).
+type checkRun struct {
+	x     sio.IO
+	texts map[string][]byte   // the files that the run holds, read once
+	asked map[string]bool     // the IDs that the index was asked for
+	known map[string]bool     // those that the project holds
+	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	index error               // why the index did not answer; nil: it did
+	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
+	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
+	stale map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
+	*project
+	rests rests // what the findings of the file in work rest on
+	// ledger and changed are the taken IDs and the changed files for ids-002, read once per run
+	ledger  map[string]bool
+	changed map[string]bool
+	idRead  bool
+	missed  []Missed // the rules that could not do their work on the file in work
+	broken  error    // an input that is there and cannot be read: the run gives no answer
+}
+
+// project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
+// keeps it from run to run, until a file that it is read from changes (restsOn).
+type project struct {
+	mode    string // state.Mode; "" while nobody asked
+	chat    string // the chat of in
+	in      *state.Layers
+	formats map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	mods    []Module          // the elements with a manifest: a module for each folder of their code
+	built   bool              // mods is read
+	// mods0 are the modules of modules.yaml, and modsErr says why there are none
+	mods0    []Module
+	modsErr  error
+	modsRead bool
+	model    []state.Step // the process model; none when it cannot be read
+	read     bool         // model is read
+}
+
+// rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
+type rests struct {
+	ids   []string // the IDs that the index was asked for
+	twice string   // its own ID, in the normal form
+	links []string // the paths that it links to
+	suite string   // the I/O module that holds it
+	uses  bool     // the contract uses that the code serves
+	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+}
+
+// Missed is an input that is missing, and the rules that did not check because of it.
+type Missed struct {
+	sio.NotChecked
+	Rules []string
+}
+
+// newRun gives a run on x.
+func newRun(x sio.IO) *checkRun {
+	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
+		twice: map[string][]string{}, stale: map[string]bool{}, project: newProject()}
+}
+
+func newProject() *project { return &project{formats: resolve.BuiltinTable().Formats} }
+
+// se says whether the tree is an SE project: only there findings are kept (C13).
+func (t *checkRun) se() bool {
+	if t.mode == "" {
+		t.mode = state.Mode(t.x)
+	}
+	return t.mode == "SE"
+}
+
+// layers gives the settings in force in the chat.
+func (t *checkRun) layers(chat string) state.Layers {
+	if t.in == nil || t.chat != chat {
+		in := state.Read(t.x, Settings(), chat)
+		t.in, t.chat = &in, chat
+	}
+	return *t.in
+}
+
+// steps gives the steps of the process model.
+func (t *checkRun) steps() []state.Step {
+	if !t.project.read {
+		t.project.read = true
+		t.model, _ = state.Model(t.x.Files)
+	}
+	return t.model
+}
+
+// miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
+// stops the run. A nil error is no miss.
+func (t *checkRun) miss(rule string, err error) {
+	var n sio.NotChecked
+	switch {
+	case err == nil:
+		return
+	case !errors.As(err, &n) || !n.Missing():
+		t.broken = cmp.Or(t.broken, err)
+		return
+	}
+	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
+	if i < 0 {
+		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
+	}
+	if !slices.Contains(t.missed[i].Rules, rule) {
+		t.missed[i].Rules = append(t.missed[i].Rules, rule)
+	}
+}
+
+// read gives the bytes of p: from the run when it read them, else from the files port.
+func (t *checkRun) read(p string) ([]byte, error) {
+	if b, ok := t.texts[p]; ok {
+		return b, nil
+	}
+	return t.x.Files.Read(p)
+}
+
+// gather reads those files of ps that name an ID and asks the index for all their IDs at once, so that a run of many
+// files makes few asks.
+func (t *checkRun) gather(ps []string) {
+	var ids []string
+	for _, p := range ps {
+		md := path.Ext(p) == ".md"
+		if !md && !isCode(p) || items.Planted(p) {
+			continue
+		}
+		b, err := t.read(p)
+		if err != nil {
+			continue // checkFile tells it
+		}
+		t.texts[p] = b
+		if md {
+			ids = append(ids, vc.ItemID(b))
+		}
+		_, to := tracesOf(p, b)
+		ids = append(ids, traceIDs(to)...)
+	}
+	t.look(ids)
+}
+
+// batch is the most IDs of one ask: the answer stays far under the largest message of the hub.
+const batch = 5000
+
+// look asks the index for the IDs that it was not asked for yet.
+func (t *checkRun) look(ids []string) {
+	var ask []string
+	for _, id := range ids {
+		if id != "" && !t.asked[id] {
+			t.asked[id] = true
+			ask = append(ask, id)
+		}
+	}
+	for part := range slices.Chunk(ask, batch) {
+		if t.index != nil {
+			return
+		}
+		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
+			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+			return
+		}
+		if err != nil {
+			cause, _, _ := strings.Cut(err.Error(), "\n")
+			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+			return
+		}
+		for _, id := range known {
+			t.known[id] = true
+		}
+		for id, ps := range twice {
+			t.twice[id] = ps
+		}
+	}
+}
+
+// remedyOf gives the remedy of a refusal of the hub.
+func remedyOf(err error) string {
+	var r *msg.Refusal
+	if errors.As(err, &r) && r.Remedy != "" {
+		return r.Remedy
+	}
+	return "run the command again; if it fails again, check that the hub runs"
+}
+
+// holds says whether the project holds one of ids, for rule. ok is false when the index does not say: the rule then
+// did not check.
+func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
+	t.rests.ids = append(t.rests.ids, ids...)
+	t.look(ids)
+	if t.index != nil {
+		t.miss(rule, t.index)
+		return false, false
+	}
+	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
+}
+
+// same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.
+func (t *checkRun) same(rule, id string) []string {
+	t.rests.twice = vc.NormalID(id)
+	t.look([]string{id})
+	t.miss(rule, t.index)
+	ps := t.twice[vc.NormalID(id)]
+	if len(ps) > 1 {
+		t.rests.git = true
+		if t.ages == nil {
+			t.ages = vc.FirstCommits(t.x.VCS)
+		}
+	}
+	return vc.Oldest(t.ages, ps)
+}
+
+// modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
+// read stops it.
+func (t *checkRun) modules(rule string) []Module {
+	if !t.modsRead {
+		t.modsRead = true
+		t.mods0, t.modsErr = Modules(t.x.Files)
+	}
+	if rule != "" || !errors.Is(t.modsErr, sio.ErrNotFound) {
+		t.miss(rule, t.modsErr)
+	}
+	return slices.Clone(t.mods0)
+}
+
+// tree gives the paths of the project's files, read once per run.
+func (t *checkRun) tree() []string {
+	ps, err := Tree(t.x.VCS)
+	t.miss("", err)
+	return slices.DeleteFunc(ps, items.Planted)
+}
+
+// serves gives the contract uses that the tree's code names in `serves:` lines. It reads every code file: only a
+// check of the project's contracts asks it.
+func (t *checkRun) serves() map[string]bool {
+	t.rests.uses = true
+	served := map[string]bool{}
+	for _, p := range t.tree() {
+		if !isCode(p) {
+			continue
+		}
+		b, err := t.read(p)
+		if err != nil {
+			continue
+		}
+		for _, id := range servedBy(b) {
+			served[id] = true
+		}
+	}
+	return served
+}
+
+// servedBy gives the contract uses that the code b names in `serves:` lines.
+func servedBy(b []byte) []string {
+	if !bytes.Contains(bytes.ToLower(b), []byte("serves:")) { // the search of a line costs more
+		return nil
+	}
+	var out []string
+	for _, l := range comments(b, "serves") {
+		out = append(out, ids(l)...)
+	}
+	return out
+}
+
+// manifestName is the file name of an element's manifest (manifest/1).
+const manifestName = "module.yaml"
+
+// element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
+// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+func (t *checkRun) element(p string) []Module {
+	b, err := t.x.Files.Read(p)
+	if err != nil {
+		return nil
+	}
+	m, err := resolve.Parse(p, b)
+	if err != nil {
+		return nil
+	}
+	dir := path.Dir(p)
+	out := []Module{{Name: m.Element, Folder: dir}}
+	for _, c := range m.Code {
+		if root, ok := strings.CutSuffix(dir, c); ok {
+			for _, c := range m.Code {
+				out = append(out, Module{Name: m.Element, Folder: root + c})
+			}
+			break
+		}
+	}
+	return out
+}
+
+// elements gives the modules of the tree's manifests, read once per run.
+func (t *checkRun) elements() []Module {
+	if !t.built {
+		t.built = true
+		for _, p := range t.tree() {
+			if path.Base(p) == manifestName {
+				t.mods = append(t.mods, t.element(p)...)
+			}
+		}
+	}
+	return t.mods
+}
+
+// keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
+type keptFile struct {
+	p      string
+	ids    []string
+	shaped []msg.Finding
+}
+
+// keep notes the findings of path p by the rules ids for the run's one write of the set (flush). One write per file
+// made a run quadratic: each read, checked and wrote the whole set (CK1.6).
+func (t *checkRun) keep(p string, ids []string, found []Finding) error {
+	shaped, err := ShapeAll(found)
+	if err != nil {
+		return err
+	}
+	t.kept = append(t.kept, keptFile{p: p, ids: ids, shaped: shaped})
+	return nil
+}
+
+// flush writes the run's findings, in the order the run kept them, with one write per set. A run of the whole tree
+// writes an empty set too: only then is "no findings" known.
+func (t *checkRun) flush(whole bool) error {
+	if len(t.kept) == 0 && !whole {
+		return nil
+	}
+	ks := t.kept
+	t.kept = nil
+	return keepAll(t.x, ks, whole)
+}

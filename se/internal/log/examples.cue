@@ -17,11 +17,6 @@ package msg
 }
 
 #requests: "notes/local": {
-	examples: "a list of the kept notes": {
-		outside: "state-folder": {notes: []}
-		ask: {op: "list"}
-		answer: {id: "n-1", session: "s-41"}
-	}
 	examples: "a session without artifact tools": {
 		outside: "state-folder": {notes: []}
 		ask: {op: "keep", id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}

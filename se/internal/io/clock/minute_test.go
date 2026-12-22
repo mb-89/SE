@@ -1,6 +1,7 @@
 package clock_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -61,7 +62,11 @@ func minuteSuite(t *testing.T, c sio.Clock, advance func(time.Duration)) {
 			if len(v.Messages) != 1 {
 				t.Fatalf("write %d: %d messages, want 1", i, len(v.Messages))
 			}
-			if err := Check(v.Messages[0]); err != nil {
+			m, ok := v.Messages[0].(*msg.State)
+			if !ok || m.Kind != "clock" {
+				t.Fatalf("write %d breaks the invariant: %+v", i, v.Messages[0])
+			}
+			if _, err := time.Parse("2006-01-02T15:04Z", fmt.Sprint(m.Values["minute"])); err != nil {
 				t.Fatalf("write %d breaks the invariant: %v", i, err)
 			}
 			if i == turns {
@@ -175,27 +180,6 @@ func TestMinutePushesAsItTurns(t *testing.T) {
 		t.Fatalf("a stopped clock wrote %v", got)
 	}
 	h.Done()
-}
-
-// M8
-func TestCheck(t *testing.T) {
-	good := Message(time.Date(2026, 12, 14, 9, 12, 41, 0, time.UTC))
-	if err := Check(good); err != nil {
-		t.Fatalf("a right message fails: %v", err)
-	}
-	for name, m := range map[string]msg.Message{
-		"another kind":     &msg.State{Type: good.Type, V: good.V, Kind: "status", Values: map[string]any{"minute": "2026-12-14T09:12Z"}},
-		"no minute":        &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{}},
-		"seconds":          &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12:41Z"}},
-		"another zone":     &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": "2026-12-14T09:12+01:00"}},
-		"not text":         &msg.State{Type: good.Type, V: good.V, Kind: "clock", Values: map[string]any{"minute": 1}},
-		"another type":     &msg.Answer{},
-		"a broken message": &msg.State{Type: good.Type, V: good.V, Kind: "clock"},
-	} {
-		if err := Check(m); err == nil {
-			t.Errorf("%s: Check passed", name)
-		}
-	}
 }
 
 // wallClock are the calls of package time that read the wall clock or wait.

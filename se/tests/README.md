@@ -14,7 +14,9 @@ each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/
 `pending`, which no element registers. So it is red for the right reason ("not implemented") and, in normal mode,
 not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
 `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
-the line moved). A changed line puts it back to pending; a line that is gone removes it. `SE_CASES` with the table
+the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
+is red once every package it needs is merged. `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
+packages. A merged package has its design record in `ch7/i2/packages/`. `SE_CASES` with the table
 names of `cases/i2` runs only these cases.
 
 The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
@@ -33,6 +35,22 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 
 Neither of the last two runs during work or at gates. Without its variable a case of those tiers is skipped and
 counted, never passed.
+
+## Faults that no test sees
+
+`se test --mutate` breaks each function that differs from HEAD, one break at a time. It runs only the tests that
+reach the break. `se test --mutate <file, folder or file::Func>...` breaks the named ones. There are three
+kinds: a function gives nothing, a condition is always or never true, or a call is left out. The answer names each break that no test sees,
+with its file and line. First come those that tests reach and still pass, then the places that no test gets to.
+
+- One build holds every break of a package behind a switch. The tests run in a copy of the tree in `.se/`, because a
+  break of a guard can write and delete files. What a test does outside its tree, a break can do there too.
+- A break is caught when a test fails with it, and passes again without it.
+- One call tries breaks for 5 minutes, one call at a time. The tries are kept by the content they build from, so the
+  same command goes on.
+- Suite-only tests and tests that skip themselves say nothing. The answer names them when a break survives.
+- A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
+  not, leave it. There is no score to reach.
 
 ## Runs
 
@@ -116,16 +134,16 @@ setup put there.
 
 | Kind | Run |
 |---|---|
-| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`se hook PreToolUse`). That is a Bash call with this command, in the chat of the `chat` step. If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`). The door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
+| `cli` | `{"cmd": "se config get finding.level", "stdin": "...", "by": "agent"}`, or `{"cmd": "RUNME setup install"}` (C21: E1's own program). `by`: `person` (default) or `agent`. An agent's command goes first to the shell door as the harness sends it (`PreToolUse`). That is a Bash call with this command, in the chat of the `chat` step. If the door refuses, that is the answer. Else the runner runs the command the door gives back (`updatedInput`). The door puts `--chat <id>` after each `se` of the line (CR-13 #815, C29, C39). A command the door does not rewrite runs as it is: the person's call |
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
-| `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
+| `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`; `PreToolUse` goes to the sentinel, as the daemon sends it. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the chat that the door gives an agent's `se` call (`se --chat <id>`, CR-13 #819) |
-| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
+| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`), or of the rules on SE's own code (`boundary`, `contracts`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. Each step before the last must exit 0, or the exit it states (`{"cmd": "...", "exit": 2}`). A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory `/fake/home` of the files fake) |
 | a file removed between steps | `{"file": {"path": "{install}/checks/git.toml", "text": null}}` inside `steps`: the file is gone |
-| outside `se` | `{"shell": "{install}/bin/se-hook --se hook PreToolUse", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook program, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
+| outside `se` | `{"shell": "{install}/bin/se-hook --harness claude", "stdin": "...", "no_se": true}` inside `steps`: a command line the person or the harness runs outside `se` (the installed hook program, a hand `git push`), real mode only (mark the case `real_only`). `no_se`: `se` is not on its `PATH` (SE is down, C25.u2) |
 
 ### Agent runs
 

@@ -17,6 +17,11 @@ const instance = "work"
 func write(t *testing.T, h *fakehub.Hub, w Writer) *msg.State {
 	t.Helper()
 	w.Port = h.Port()
+	c, err := ReadCounts(w.Port)
+	if err != nil {
+		t.Fatalf("ReadCounts: %v", err)
+	}
+	w.Counts = c
 	sent, err := w.Write()
 	if err != nil {
 		t.Fatalf("Write: %v", err)
@@ -129,4 +134,16 @@ func TestContractQueueRefusesNewer(t *testing.T) {
 	}
 	_, err := Queue(sio.Value{Name: "work/packages", Messages: []msg.Message{&p}, Provided: true})
 	kit.Refused(t, err)
+}
+
+// Between two steps no step is open: the value names the next one, so the status bar and the agent's guidance follow the
+// work. With every step done there is none.
+func TestTheNextStepBetweenTwoSteps(t *testing.T) {
+	for next, want := range map[string]any{"3.2": "3.2", "": nil} {
+		states := States{Next: next, Green: []string{"3.1"}, Of: map[string]string{"3.1": Green}}
+		s := write(t, fakehub.New(t, instance), Writer{States: func() (States, error) { return states, nil }})
+		if got := values(t, s)["step"]; got != want {
+			t.Errorf("next %q: step %v, want %v", next, got, want)
+		}
+	}
 }

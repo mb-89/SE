@@ -12,10 +12,15 @@ import (
 // goes through the subjects of the module host, in memory, to the workspace's hub h. A test runs a part both ways
 // with it. stop ends the forwarding.
 func Forwarded(top string, h sio.Hub) (hb sio.Hub, stop func(), err error) {
+	return forwarded(top, h, func(c Conn) Conn { return c })
+}
+
+// forwarded is Forwarded with each of the two connections as through gives it.
+func forwarded(top string, h sio.Hub, through func(Conn) Conn) (hb sio.Hub, stop func(), err error) {
 	fh := newFakeHub()
 	account := ModuleAccount(module.HostName, hostVersion)
 	fh.router.mu.Lock()
-	hc, mc := fh.conn(account), fh.conn(account)
+	hc, mc := through(fh.conn(account)), through(fh.conn(account))
 	fh.router.mu.Unlock()
 	f, err := newForward(hc, Host{Workspace: func(t string) (sio.Hub, bool) { return h, t == top },
 		Touch: func() {}, Finding: func(msg.Finding) {}, Clear: func(string) {}, Session: func(string, bool) {},

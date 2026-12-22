@@ -12,7 +12,7 @@ import (
 	"se/internal/msg"
 )
 
-// ImportName is the request the person's command `se review import` sends (PG3.3 I7).
+// ImportName is the request that brings returned copies back (PG3.3 I7).
 const ImportName = "pages/import"
 
 // Importer answers pages/import: it reads the saved copies through the files door, finds the page they are of, takes
@@ -63,7 +63,7 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 	paths := strings.Fields(files)
 	if len(paths) == 0 {
 		return nil, &msg.Refusal{Cause: "no copy is given", Expectation: "one or more saved copies of one page",
-			Remedy: "write se review import <file>..."}
+			Remedy: "name the saved copies, as paths split by spaces"}
 	}
 
 	type copyFile struct {
@@ -93,10 +93,10 @@ func (m *Importer) answer(ask msg.Message) ([]msg.Message, error) {
 			}
 		case 0:
 			return nil, &msg.Refusal{Cause: "no copy names its page", Expectation: "a copy that SE made, or --page <page>",
-				Remedy: "write se review import --page <page> <file>..."}
+				Remedy: "name the page the copies are of"}
 		default:
 			return nil, &msg.Refusal{Cause: "the copies name more than one page", Expectation: "copies of one page",
-				Remedy: "write se review import --page <page> <file>..., or import the copies of each page apart"}
+				Remedy: "name the page, or import the copies of each page apart"}
 		}
 	}
 	page, err := m.Today(name)

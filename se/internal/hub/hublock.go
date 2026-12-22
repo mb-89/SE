@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -39,4 +40,15 @@ func lockHub(try TryLock, dir string) (func(), error) {
 func HubRuns(err error) bool {
 	var r *msg.Refusal
 	return errors.As(err, &r) && strings.HasPrefix(r.Cause, hubRuns)
+}
+
+// waitLock is lockHub that waits for a hub that ends: such a hub holds the lock for a moment while it does not stand
+// any more. Without the wait nobody starts the next hub, as its caller starts one only.
+func waitLock(try TryLock, dir string, c sio.Clock, stands func() bool) (func(), error) {
+	for end := c.Now().Add(claimStale); ; c.Sleep(10 * poll) {
+		unlock, err := lockHub(try, dir)
+		if !HubRuns(err) || stands() || !c.Now().Before(end) {
+			return unlock, err
+		}
+	}
 }

@@ -16,6 +16,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/state"
 )
 
@@ -51,7 +52,14 @@ func Check(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse("name the files to check once", usage)
 	}
 	for _, p := range paths {
-		if !exists(x.Files, p) && !slices.Contains(Gone(x, nil), p) {
+		if exists(x.Files, p) {
+			continue
+		}
+		o, err := openAt(x, "", p)
+		if err != nil {
+			return cli.Fail("cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+		}
+		if len(o.Findings) == 0 {
 			return cli.Refuse("no file "+p, nearest(x, p, usage))
 		}
 	}
@@ -61,7 +69,6 @@ func Check(x sio.IO, args []string) cli.Answer {
 		paths, err = sinceCheckpoint(x.VCS)
 	case all:
 		paths, err = Tree(x.VCS)
-		paths = append(paths, Gone(x, paths)...)
 	}
 	if err != nil {
 		return cli.Fail("cannot list the files to check ("+vcs.Line(err)+")", "se check <path>")
@@ -70,20 +77,25 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if release {
 		chat = ""
 	}
-	found, read, err := Paths(x, chat, paths)
+	run := Paths
+	if all {
+		run = Whole
+	}
+	res, err := run(x, chat, paths)
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && len(args) == 1 && len(paths) == 1 && read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		return cli.Refuse(nw.Refusal())
 	case err != nil:
 		return cli.Fail("cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
 	}
+	a := cli.Result(res.summary())
 	if changed || all {
-		return cli.Result(fmt.Sprintf("checked %d files: ", read) + summary(found))
+		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
-	return cli.Result(summary(found))
+	return res.Tell(a)
 }
 
 // nearest names the files of its folder that are close to the missing path p, as the working folder reaches them,
@@ -113,29 +125,48 @@ func nearest(x sio.IO, p, usage string) string {
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
 func Tree(g sio.VersionControl) ([]string, error) {
-	committed, err := g.Files("HEAD")
-	if err != nil {
-		return nil, err
+	changed, first, err := sinceHead(g)
+	if err != nil || first {
+		return changed, err
 	}
-	changed, err := g.Changed("HEAD")
+	committed, err := g.Files("HEAD")
 	if err != nil {
 		return nil, err
 	}
 	return slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))), nil
 }
 
-// Gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
+// sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
+// file Git would track. A folder with no repository gives sio.NotChecked.
+func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+	changed, err = g.Changed("HEAD")
+	if err == nil {
+		return changed, false, nil
+	}
+	_, none := g.Head("HEAD")
+	if errors.Is(none, sio.ErrNotFound) {
+		first = true
+		changed, none = g.Untracked()
+		err = none
+	}
+	if errors.Is(none, vcs.ErrNoRepo) {
+		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
+	}
+	return changed, first, err
+}
+
+// gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
 // the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
 // check (--all, the release) adds them.
-func Gone(x sio.IO, paths []string) []string {
-	open, _ := Open(x) // no findings to read: none to close
+func gone(x sio.IO, paths []string) ([]string, error) {
+	open, err := Open(x)
 	var out []string
 	for _, f := range open.Findings {
 		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
 			out = append(out, f.Path)
 		}
 	}
-	return out
+	return out, err
 }
 
 // exists says whether the file p is there.
@@ -158,54 +189,145 @@ func sinceCheckpoint(g sio.VersionControl) ([]string, error) {
 	return g.Changed(base)
 }
 
-// Paths runs the checks of each path at the levels in force in the chat ("" for a release: the project settings
-// and the defaults only, Q9) and keeps their findings in an SE project (C05). read counts the paths a check read;
-// a deleted path has no findings.
-func Paths(x sio.IO, chat string, ps []string) (found []Finding, read int, err error) {
-	return paths(x, chat, ps, true)
+// Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
+// check because an input is missing.
+type Result struct {
+	Found  []Finding `json:"found"`
+	Read   int       `json:"read"`
+	Missed []Missed  `json:"missed"`
+	Due    int       `json:"due"` // the files that the owner did not check yet: ask again
 }
 
-// paths is Paths; without tree, the rules that read the whole tree do not run (after a tool call, Q1).
-func paths(x sio.IO, chat string, ps []string, tree bool) (found []Finding, read int, err error) {
-	// One read of the tree per run (CK1.6): built before the first file when a tree rule reads one of the paths.
-	t := newTreeIndex(x, tree && slices.ContainsFunc(ps, readByTreeRule))
-	for _, p := range ps {
-		var fs, more []Finding
-		ok, prosed := false, isProse(x, p)
-		if prosed {
-			fs, err = prose(x, chat, p, t)
-		}
-		if err == nil {
-			more, ok, err = checkFile(x, chat, p, tree, t)
-		}
-		switch {
-		case errors.Is(err, sio.ErrNotFound):
-			err = nil
+// add adds what a run found on other files.
+func (r *Result) add(more Result) {
+	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
+	for _, m := range more.Missed {
+		i := slices.IndexFunc(r.Missed, func(o Missed) bool { return o.Input == m.Input })
+		if i < 0 {
+			r.Missed = append(r.Missed, Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
 			continue
-		case err != nil:
-			return nil, read, errors.Join(err, t.flush())
-		case ok || prosed:
-			read++
 		}
-		found = append(found, append(fs, more...)...)
+		for _, id := range m.Rules {
+			if !slices.Contains(r.Missed[i].Rules, id) {
+				r.Missed[i].Rules = append(r.Missed[i].Rules, id)
+			}
+		}
 	}
-	return found, read, t.flush()
 }
 
-// readByTreeRule says whether a rule that reads the whole tree reads p.
-func readByTreeRule(p string) bool {
-	return slices.ContainsFunc(fileRules(nil), func(r rule) bool { return r.tree && r.reads(p) })
+// TreePath is the path of the notes that a check of the whole tree leaves in the open findings: one per rule that it left
+// out, with the reason. The status counts them (state.Part).
+const TreePath = "the whole tree"
+
+// left gives the rules that a check of the whole tree left out, in place of those of the check before.
+func (r Result) left() keptFile {
+	k := keptFile{p: TreePath}
+	for _, m := range r.Missed {
+		for _, id := range m.Rules {
+			k.shaped = append(k.shaped, New(id, "info", TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
+		}
+	}
+	return k
+}
+
+// Tell adds to the answer of a command one warning per missing input: a rule that did not run found nothing.
+func (r Result) Tell(a cli.Answer) cli.Answer {
+	for _, m := range r.Missed {
+		a = a.Warn(strings.Join(m.Rules, ", ")+" "+m.Error(), m.Remedy)
+	}
+	return a
+}
+
+// Paths gives the findings of each path at the levels in force in the chat ("" for a release: the project settings
+// and the defaults only, Q9), and they are kept in an SE project (C05). A deleted path has no findings. The owner of the
+// findings answers (owner.go); while none does, this process runs the checks.
+func Paths(x sio.IO, chat string, ps []string) (Result, error) {
+	if res, ok := asked(x, chat, ps, false); ok {
+		return res, nil
+	}
+	return paths(x, chat, ps, true, false)
+}
+
+// Edited is Paths of files that were just written, with the rules of a file alone, as after a tool call.
+func Edited(x sio.IO, chat string, ps []string) (Result, error) {
+	return paths(x, chat, ps, false, false)
+}
+
+// Whole is Paths of every file of the tree ps. It closes the findings of the files that are gone too, and after it the
+// open findings are known, also when there are none.
+func Whole(x sio.IO, chat string, ps []string) (Result, error) {
+	if res, ok := asked(x, chat, nil, true); ok {
+		return res, nil
+	}
+	gone, err := gone(x, ps)
+	if err != nil {
+		return Result{}, err
+	}
+	return paths(x, chat, slices.Concat(ps, gone), true, true)
+}
+
+// paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
+// call, Q1). whole says that ps is the whole tree.
+func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
+	t := newRun(x)
+	res, err := t.checkAll(chat, ps, tree)
+	if err != nil {
+		return Result{}, errors.Join(err, t.flush(false))
+	}
+	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
+		t.kept = append(t.kept, res.left())
+	}
+	return res, t.flush(whole)
+}
+
+// checkAll runs the checks of ps, and keeps nothing before a flush.
+func (t *checkRun) checkAll(chat string, ps []string, tree bool) (res Result, err error) {
+	if tree {
+		t.gather(ps)
+	}
+	for _, p := range ps {
+		one, err := t.check(chat, p, tree)
+		if err != nil {
+			return Result{}, err
+		}
+		res.add(one)
+	}
+	return res, nil
+}
+
+// check runs the rules that read p, and notes in t.rests what their findings rest on.
+func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
+	t.missed, t.rests = nil, rests{}
+	prosed := isProse(t.x, p)
+	if prosed {
+		res.Found, err = t.prose(chat, p)
+	}
+	ok := false
+	if err == nil {
+		var more []Finding
+		more, ok, err = t.checkFile(chat, p, tree)
+		res.Found = append(res.Found, more...)
+	}
+	switch {
+	case errors.Is(err, sio.ErrNotFound):
+		return Result{}, nil
+	case err != nil || t.broken != nil:
+		return Result{}, cmp.Or(err, t.broken)
+	case ok || prosed:
+		res.Read = 1
+	}
+	res.Missed = t.missed
+	return res, nil
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
 func isProse(x sio.IO, p string) bool {
-	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !planted(p)
+	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)
 }
 
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
-// in a foreign project (C13), or on a file outside the repository. Nothing is logged: the guard logged the call
-// before it ran (C31 counts each unguarded call once).
+// in a foreign project (C13), or on a file outside the repository. Nothing is logged.
 //
 // more gives the findings other elements report on the changed file and a line to add (E7: the tests it affects
 // with no pass, F27, and their background run, F30).
@@ -220,8 +342,11 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if err != nil || state.Mode(x) != "SE" {
 		return cli.Result("")
 	}
-	found, _, err := paths(x, ev.Chat, []string{p}, false)
-	line := ""
+	res, ok := asked(x, ev.Chat, []string{p}, false)
+	if !ok {
+		res, err = paths(x, ev.Chat, []string{p}, false, false)
+	}
+	found, line := res.Found, ""
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)
@@ -240,15 +365,15 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 // finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
 // of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
-func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
+func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	b, err := t.read(p)
 	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
+		if errors.Is(err, sio.ErrNotFound) && t.se() {
 			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
-	in := state.Read(x, Settings(), chat)
+	in := t.layers(chat)
 	found := []Finding{}
 	if severity, on := level(in, proseRule, ""); on {
 		for _, f := range Prose(b) {
@@ -256,21 +381,21 @@ func prose(x sio.IO, chat, p string, t *treeIndex) ([]Finding, error) {
 			found = append(found, f)
 		}
 	}
-	if state.Mode(x) == "SE" {
-		if err := errors.Join(t.keep(p, []string{toolRule, proseRule}, found), apply(x, chat, in.Found())); err != nil {
+	if t.se() {
+		if err := t.keep(p, []string{toolRule, proseRule}, found); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
 	return found, nil
 }
 
-// rule is a check of one kind of file. Its level in force comes from C04. A tree rule reads the whole tree too:
+// rule is a check of one kind of file. Its level in force comes from C04. A tree rule asks about the project too:
 // it does not run after a tool call (Q1: hook 0.2 s, trace check 2 s).
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *treeIndex, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
-	tree  bool                                                       // it reads the run's tree index (CK1.6)
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding // checkFile sets Rule, Path and Severity
+	tree  bool                                                      // it asks the item index, or reads the tree
 }
 
 // fileRules are the rules that read one file: the checks built so far.
@@ -280,7 +405,7 @@ func fileRules(formats map[string]string) []rule {
 	return []rule{
 		{id: "des-004", reads: contracts, find: noUsers},
 		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *treeIndex, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
 		{id: "doc-001", reads: md, find: brokenLinks},
 		{id: "tpl-001", reads: md, find: templateGap},
 		{id: "mod-001", reads: isCode, find: blockUse},
@@ -337,31 +462,26 @@ func Settings() map[string]any {
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
-	m[releaseBranch] = "release"  // E8 declares it too (land.Settings): the guard reads it
-	m["guard."+outside] = "block" // the sentinel rule of the checks manifest whose check is the guard's code (#2943)
-	for k, v := range stepDefaults() {
-		m[k] = v
-	}
 	return m
 }
 
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
-// project, with the findings of its settings read. ok is false when no rule reads p. A deleted file has no
-// findings of these rules: they are removed, and the error is sio.ErrNotFound.
-func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Finding, ok bool, err error) {
+// project. ok is false when no rule reads p. A deleted file has no findings of these rules: they are removed, and the
+// error is sio.ErrNotFound.
+func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules(t.formats) {
-		if r.reads(p) && !planted(p) && (tree || !r.tree) {
+		if r.reads(p) && !items.Planted(p) && (tree || !r.tree) {
 			rules, ids = append(rules, r), append(ids, r.id)
 		}
 	}
 	if len(rules) == 0 {
 		return nil, false, nil
 	}
-	in := state.Read(x, Settings(), chat) // the settings, read once
+	in := t.layers(chat)
 	b, err := t.read(p)
-	if errors.Is(err, sio.ErrNotFound) && state.Mode(x) == "SE" {
+	if errors.Is(err, sio.ErrNotFound) && t.se() {
 		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
 	if err != nil {
@@ -372,21 +492,21 @@ func checkFile(x sio.IO, chat, p string, tree bool, t *treeIndex) (found []Findi
 		if !on {
 			continue
 		}
-		for _, f := range r.find(x, t, p, b) {
+		for _, f := range r.find(t.x, t, p, b) {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			found = append(found, f)
 		}
 	}
-	if state.Mode(x) == "SE" {
-		err = errors.Join(t.keep(p, ids, found), apply(x, chat, in.Found()))
+	if t.se() {
+		err = t.keep(p, ids, found)
 	}
 	return found, true, err
 }
 
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
-func issueRefs(rule string) func(x sio.IO, _ *treeIndex, p string, b []byte) []Finding {
-	return func(_ sio.IO, _ *treeIndex, p string, b []byte) []Finding {
+func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
+	return func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
 		var out []Finding
 		for _, f := range issuerefs.Check(p, b) {
 			if f.Rule == rule {
@@ -398,7 +518,7 @@ func issueRefs(rule string) func(x sio.IO, _ *treeIndex, p string, b []byte) []F
 }
 
 // noUsers is des-004: a contract that no element uses.
-func noUsers(_ sio.IO, _ *treeIndex, _ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
@@ -424,6 +544,32 @@ func lineOf(b []byte, s string) int {
 		return 0
 	}
 	return strings.Count(string(b[:i]), "\n") + 1
+}
+
+// summary is the answer of a run: a count that lacks rules says so in the same line, for a caller may read no other.
+// CI reads the count from this line (check.yml).
+func (r Result) summary() string {
+	n := 0
+	for _, m := range r.Missed {
+		n += len(m.Rules)
+	}
+	head, rest, more := strings.Cut(summary(r.Found), "\n")
+	head += leftOut(n)
+	if more {
+		head += "\n" + rest
+	}
+	return head
+}
+
+// leftOut gives what a count of findings adds when n rules did not run; "" for none.
+func leftOut(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return ", 1 rule not checked"
+	}
+	return fmt.Sprintf(", %d rules not checked", n)
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.

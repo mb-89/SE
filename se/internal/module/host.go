@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -36,7 +38,8 @@ type Host struct {
 	// the daemon does not stop idle (HUB1.11).
 	Session func(id string, open bool)
 	// Each runs start for each workspace bus the daemon opens, now and later, before the bus is given out (PS3.7).
-	// The stop that start gives runs when the part's process ends.
+	// The stop that start gives runs before start runs again for the workspace, whose folder or values are new, and in
+	// the daemon also at its end.
 	Each func(start func(top string, h sio.Hub) (stop func()))
 	// Env is the environment of the part's process (MOD1.9.2).
 	Env map[string]string
@@ -59,12 +62,17 @@ const (
 	FindingSubject    = "host.finding" // Host.Finding
 	ClearSubject      = "host.clear"   // Host.Clear
 	SessionSubject    = "host.session" // Host.Session
+	// StandSubject carries what the hub has open: the module host keeps the last one, and gives it to the hub that it
+	// starts after a crash. It means nothing to the module host.
+	StandSubject = "host.stand"
 )
 
 // The operations on a workspace's bus: host.<op>.<workspace>.
 const (
 	OpRead     = "read"
+	OpCount    = "count"
 	OpWrite    = "write"
+	OpChange   = "change"
 	OpWatch    = "watch"
 	OpUnwatch  = "unwatch"
 	OpCall     = "call"
@@ -74,7 +82,7 @@ const (
 
 // Ops gives the operations the hub forwards.
 func Ops() []string {
-	return []string{OpRead, OpWrite, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
+	return []string{OpRead, OpCount, OpWrite, OpChange, OpWatch, OpUnwatch, OpCall, OpAnswer, OpUnanswer}
 }
 
 // OpSubject gives the subject of op in workspace: host.<op>.<workspace>.
@@ -89,11 +97,12 @@ func AskSubject(id string) string { return "host.ask." + id }
 // HostWait is how long the module host waits for the hub's answer: longer than a part's call (hub.PartWait).
 const HostWait = 3 * time.Second
 
-// Op is the ask of an operation: the instance whose port acts, the name, the messages and the id of a watch or a
-// responder.
+// Op is the ask of an operation: the instance whose port acts, the name, the groups of a set, the messages and the
+// id of a watch or a responder.
 type Op struct {
 	Instance string            `json:"instance"`
 	Name     string            `json:"name"`
+	Groups   []string          `json:"groups,omitempty"`
 	Messages []json.RawMessage `json:"messages,omitempty"`
 	ID       string            `json:"id,omitempty"`
 }
@@ -102,17 +111,23 @@ type Op struct {
 // refusal or the error.
 type OpReply struct {
 	Messages []json.RawMessage `json:"messages,omitempty"`
+	Counts   map[string]int    `json:"counts,omitempty"`
 	Provided bool              `json:"provided,omitempty"`
 	Unknown  bool              `json:"unknown,omitempty"`
+	Missing  []string          `json:"missing,omitempty"`
 	Fixture  string            `json:"fixture,omitempty"`
 	Refused  *msg.Refusal      `json:"refused,omitempty"`
 	Error    string            `json:"error,omitempty"`
 }
 
-// Opened names a workspace: its top folder and its name.
+// Opened names a workspace: its top folder and its name. Run counts the starts of its parts: a higher one starts them
+// again, as the folder or the values of the workspace are new. Waits are the waits that the contracts declare for the
+// requests of the workspace, by name; a request that declares none is not in it.
 type Opened struct {
-	Top       string `json:"top"`
-	Workspace string `json:"workspace"`
+	Top       string                   `json:"top"`
+	Workspace string                   `json:"workspace"`
+	Run       int                      `json:"run,omitempty"`
+	Waits     map[string]time.Duration `json:"waits,omitempty"`
 }
 
 // Session is the message on SessionSubject.
@@ -178,7 +193,7 @@ func (r OpReply) Err() error {
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, seen: map[string]bool{}, prefix: hex.EncodeToString(b)}
+	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
@@ -196,10 +211,9 @@ func Remote(l Link, env map[string]string) Host {
 // remote is the module host's side of Host.
 type remote struct {
 	l      Link
-	mu     sync.Mutex
+	mu     sync.Mutex // held for a moment only: no starter runs under it
 	starts []func(top string, h sio.Hub) func()
-	opens  []Opened
-	seen   map[string]bool
+	opens  map[string]*openPlace // the workspaces open now, by name
 	once   sync.Once
 	prefix string       // makes the ids of this process unique on the machine
 	ids    atomic.Int64 // numbers the watches and responders
@@ -218,7 +232,7 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 	if err != nil || json.Unmarshal(b, &o) != nil || o.Workspace == "" {
 		return nil, false
 	}
-	return remoteHub{r: r, ws: o.Workspace}, true
+	return remoteHub{r: r, ws: o}, true
 }
 
 // each adds start and runs it for each workspace open now and later. The first call listens for the
@@ -226,10 +240,11 @@ func (r *remote) workspace(top string) (sio.Hub, bool) {
 func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	r.mu.Lock()
 	r.starts = append(r.starts, start)
-	for _, o := range r.opens {
-		start(o.Top, remoteHub{r: r, ws: o.Workspace})
-	}
+	opens := slices.Collect(maps.Values(r.opens))
 	r.mu.Unlock()
+	for _, w := range opens {
+		r.start(w)
+	}
 	r.once.Do(func() {
 		_, _ = r.l.Subscribe(WorkspacesSubject, func(b []byte) []byte {
 			var o Opened
@@ -248,24 +263,59 @@ func (r *remote) each(start func(top string, h sio.Hub) func()) {
 	})
 }
 
-// opened runs every starter for the workspace o, once.
+// openPlace is a workspace in the module host.
+type openPlace struct {
+	now   Opened     // the last word of the hub (remote.mu held)
+	mu    sync.Mutex // held while its starters or its stops run
+	run   int        // the run of the starters that ran
+	ran   int        // how many of remote.starts ran in it
+	stops []func()
+}
+
+// opened runs every starter for the workspace o, once for each run of it.
 func (r *remote) opened(o Opened) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if o.Workspace == "" || r.seen[o.Workspace] {
+	w := r.opens[o.Workspace]
+	if o.Workspace == "" || w != nil && o.Run <= w.now.Run {
+		r.mu.Unlock()
 		return
 	}
-	r.seen[o.Workspace] = true
-	r.opens = append(r.opens, o)
-	for _, start := range r.starts {
-		start(o.Top, remoteHub{r: r, ws: o.Workspace})
+	if w == nil {
+		w = &openPlace{}
+		r.opens[o.Workspace] = w
 	}
+	w.now = o
+	r.mu.Unlock()
+	r.start(w)
+}
+
+// start runs the starters that did not run in the last run of the workspace w; those of an older run stop first. It
+// waits for them as long as the hub does: a project on a disk that does not answer holds no other project.
+func (r *remote) start(w *openPlace) {
+	AtMost(HostWait, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		r.mu.Lock()
+		o, starts := w.now, slices.Clone(r.starts)
+		r.mu.Unlock()
+		if o.Run != w.run {
+			for _, stop := range slices.Backward(w.stops) {
+				stop()
+			}
+			w.stops, w.ran, w.run = nil, 0, o.Run
+		}
+		for ; w.ran < len(starts); w.ran++ {
+			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
+				w.stops = append(w.stops, stop)
+			}
+		}
+	})
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
 type remoteHub struct {
 	r  *remote
-	ws string
+	ws Opened
 }
 
 func (h remoteHub) Port(instance string) (sio.HubPort, error) {
@@ -277,14 +327,18 @@ func (remoteHub) Close() {}
 // remotePort is an instance's port in a workspace through the forwarded subjects.
 type remotePort struct {
 	r        *remote
-	ws       string
+	ws       Opened
 	instance string
 }
 
-// do asks the hub for op and gives its reply.
+// do asks the hub for op and gives its reply. A call waits longer than the hub waits for the answer.
 func (p remotePort) do(op string, o Op) (OpReply, error) {
 	o.Instance = p.instance
-	b, err := p.r.l.Request(OpSubject(op, p.ws), mustJSON(o), HostWait)
+	wait := HostWait
+	if op == OpCall {
+		wait += p.ws.Waits[o.Name]
+	}
+	b, err := p.r.l.Request(OpSubject(op, p.ws.Workspace), mustJSON(o), wait)
 	if err != nil {
 		return OpReply{}, err
 	}
@@ -296,20 +350,45 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 }
 
 func (p remotePort) Write(name string, ms ...msg.Message) error {
+	return p.write(OpWrite, Op{Name: name}, ms)
+}
+
+// write asks the hub for op with ms.
+func (p remotePort) write(op string, o Op, ms []msg.Message) error {
 	raw, err := EncodeAll(ms)
 	if err != nil {
 		return err
 	}
-	_, err = p.do(OpWrite, Op{Name: name, Messages: raw})
+	o.Messages = raw
+	_, err = p.do(op, o)
 	return err
 }
 
-func (p remotePort) Read(name string) (sio.Value, error) {
-	r, err := p.do(OpRead, Op{Name: name})
+func (p remotePort) Change(name string, groups []string, fn func([]msg.Message) ([]msg.Message, error)) error {
+	v, err := p.Read(name, groups...)
+	if err != nil {
+		return err
+	}
+	ms, err := fn(v.Messages)
+	if err != nil {
+		return err
+	}
+	return p.write(OpChange, Op{Name: name, Groups: groups}, ms)
+}
+
+func (p remotePort) Read(name string, groups ...string) (sio.Value, error) {
+	return p.value(OpRead, Op{Name: name, Groups: groups})
+}
+
+func (p remotePort) Count(name string) (sio.Value, error) { return p.value(OpCount, Op{Name: name}) }
+
+// value asks the hub for op and gives the value in its reply.
+func (p remotePort) value(op string, o Op) (sio.Value, error) {
+	r, err := p.do(op, o)
 	if err != nil {
 		return sio.Value{}, err
 	}
-	return valueOf(name, r)
+	return valueOf(o.Name, r)
 }
 
 func (p remotePort) Call(name string, ask msg.Message) ([]msg.Message, error) {
@@ -342,7 +421,10 @@ func (p remotePort) Answer(name string, fn func(ask msg.Message) ([]msg.Message,
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}
-		ms, err := fn(ask)
+		var ms []msg.Message
+		if broke := Caught(func() { ms, err = fn(ask) }); broke != nil { // one bad ask ends no other part
+			err = broke
+		}
 		if err != nil {
 			return mustJSON(ErrorReply(err))
 		}
@@ -376,7 +458,7 @@ func valueOf(name string, r OpReply) (sio.Value, error) {
 	if err != nil {
 		return sio.Value{}, err
 	}
-	return sio.Value{Name: name, Messages: ms, Provided: r.Provided, Unknown: r.Unknown, Fixture: r.Fixture}, nil
+	return sio.Value{Name: name, Messages: ms, Counts: r.Counts, Provided: r.Provided, Unknown: r.Unknown, Missing: r.Missing, Fixture: r.Fixture}, nil
 }
 
 // ValueReply gives the reply that carries the value v.
@@ -385,22 +467,29 @@ func ValueReply(v sio.Value) OpReply {
 	if err != nil {
 		return ErrorReply(err)
 	}
-	return OpReply{Messages: raw, Provided: v.Provided, Unknown: v.Unknown, Fixture: v.Fixture}
+	return OpReply{Messages: raw, Counts: v.Counts, Provided: v.Provided, Unknown: v.Unknown, Missing: v.Missing, Fixture: v.Fixture}
 }
 
 // RunHost is the module host's main (MOD1.9.2): lock, join the hub as the module HostName, start the named parts
 // with a Host from the forwarded subjects, say hello, and wait for the end of the connection. A name that parts
 // lacks ends it. It gives the exit code as Run does.
-func RunHost(s Sys, parts map[string]Part, names []string) int {
+//
+// orphan (nil: none) is called when the hub ended and left this process: a hub that ends in order ends it first. It
+// gets the last word of StandSubject.
+func RunHost(s Sys, parts map[string]Part, names []string, orphan func(stand []byte)) int {
 	for _, n := range names {
 		if parts[n] == nil {
 			return ExitNoHub
 		}
 	}
-	return join(s, func(e Endpoints, hello Hello) (func(), error) {
+	var stand atomic.Pointer[[]byte]
+	code := join(s, func(e Endpoints, hello Hello) (func(), error) {
 		l, ok := e.(Link)
 		if !ok {
 			return nil, errors.New("the connection of the module host is no Link")
+		}
+		if _, err := l.Subscribe(StandSubject, func(b []byte) []byte { stand.Store(&b); return nil }); err != nil {
+			return nil, err
 		}
 		h := Remote(l, s.Env)
 		var stops []func()
@@ -418,4 +507,12 @@ func RunHost(s Sys, parts map[string]Part, names []string) int {
 		}
 		return stopAll, e.Publish(HelloSubject, mustJSON(hello))
 	})
+	if code == 0 && orphan != nil {
+		var b []byte
+		if p := stand.Load(); p != nil {
+			b = *p
+		}
+		orphan(b)
+	}
+	return code
 }

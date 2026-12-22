@@ -2,11 +2,11 @@ package checks
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -29,20 +29,20 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	return withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
-		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}}
+		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}})
 }
 
 // rulesOf runs the checks of p and gives its findings as "rule:line" words, se-001 left out.
 func rulesOf(t *testing.T, x sio.IO, p string) string {
 	t.Helper()
-	found, _, err := Paths(x, "", []string{p})
+	res, err := Paths(x, "", []string{p})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out []string
-	for _, f := range found {
+	for _, f := range res.Found {
 		if f.Rule != toolRule {
 			out = append(out, f.Rule+":"+f.Cause)
 		}
@@ -50,7 +50,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	return strings.Join(out, "; ")
 }
 
-// trc-001 (C30): a code file with no traces line; an item whose traces name no item; a story traces to nothing by
+// trc-001 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
 // module. Test data is read by no rule.
 func TestTraces(t *testing.T) {
@@ -66,7 +66,7 @@ func TestTraces(t *testing.T) {
 		"design/D5.md": "---\nid: D5\nkind: audit\nserves: [DEC-U81]\n---\n", // a record in a page of records
 		"design/D6.md": "---\nid: D6\nkind: element\nstate: backlogged\n---\n",
 		"records.md":   "# Records\n\n### DEC-U81 Every error has an ID\n",
-		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement. |\n",
+		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement:<br>a. Design. |\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
 		"m/m.go":                        "package m\n",
 		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
@@ -80,12 +80,40 @@ func TestTraces(t *testing.T) {
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
 		"design/D4.md": "trc-001:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
-		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no traces line",
-		"src/b.go":               "trc-001:src/b.go has no traces line",
-		"src/c.go":               "trc-001:src/c.go traces to nothing (no item D9)",
+		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line",
+		"src/b.go":               "trc-001:src/b.go has no serves line",
+		"src/c.go":               "trc-001:src/c.go serves nothing (no item D9)",
 		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
+		}
+	}
+}
+
+// trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
+// starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
+func TestMentionIsNoItem(t *testing.T) {
+	seed := map[string]string{
+		"reqs/all.md": "| ID | Text |\n|---|---|\n| US-1 | The tool runs:<br>a. Fast. |\n\n### DEC-8g 8g Contracts\n\na. Once.\n",
+		"reqs/R1.md":  "---\nid: R1\nkind: story\n---\n# R1\n\n- b. Slow.\n",
+		"changes.md":  "| Item | What |\n|---|---|\n| US-98 | removed |\n\n| Bug | Place |\n|---|---|\n| US-97 | |\n",
+		"report.md":   "## Q4 2025 results\n\n## R2 bucket setup\n\n## V1.2 notes\n",
+		"example.md":  "```\n| ID | Text |\n| US-93 | x |\n## DEC-92\n```\n",
+	}
+	known, unknown := []string{"US-1", "US-1.a", "US-1a", "DEC-8g", "DEC-8g.a", "R1.b"},
+		[]string{"US-98", "US-97", "Q4", "R2", "V1.2", "US-93", "DEC-92", "US-1z", "US-1.b", "R1.z", "F99"}
+	for _, id := range append(slices.Clone(known), unknown...) {
+		seed["d/"+id+".md"] = "---\nid: D " + id + "\nkind: element\ntraces: [" + id + "]\n---\n"
+	}
+	x := ruleWorld(t, seed)
+	for _, id := range known {
+		if got := rulesOf(t, x, "d/"+id+".md"); got != "" {
+			t.Errorf("%s is an item: %s", id, got)
+		}
+	}
+	for _, id := range unknown {
+		if got := rulesOf(t, x, "d/"+id+".md"); got != "trc-001:D "+id+" traces to nothing (no item "+id+")" {
+			t.Errorf("%s is no item: %q", id, got)
 		}
 	}
 }
@@ -138,41 +166,5 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "trc-001") {
 		t.Fatal(a.Result)
-	}
-}
-
-// C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se
-// --chat <id>`, C39 door), every other command as it was; a line with no se call is not rewritten, so the person's
-// permission rules (Bash(git:*)) see it as typed. A harness that cannot rewrite gets no shell; a foreign project
-// gets no rewrite.
-func TestGuardAddsChat(t *testing.T) {
-	x := ruleWorld(t, nil)
-	for line, want := range map[string]string{
-		"se config show":                           "se --chat c1 config show",
-		"git status":                               "",
-		"cd sub && se check a.md | cat":            "cd sub && se --chat c1 check a.md | cat",
-		"FOO=1 se state; git log -1":               "FOO=1 se --chat c1 state; git log -1",
-		"/usr/local/bin/se state && se  explain x": "/usr/local/bin/se --chat c1 state && se --chat c1  explain x",
-		"(se state)":                               "(se --chat c1 state)",
-		"echo se state":                            "",
-	} {
-		args, _ := json.Marshal(map[string]string{"command": line})
-		ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: string(args)}
-		a := Guard(x, ev)
-		var in struct{ Command string }
-		_ = json.Unmarshal([]byte(a.Input), &in)
-		if in.Command != want {
-			t.Errorf("%q: %+v", line, a)
-		}
-	}
-	ev := sio.Event{Kind: "pre-tool", Dialect: "claude", Chat: "c1", Name: "Bash", Args: `{"command": "se config show"}`}
-	ev.Dialect = "copilot"
-	if a := Guard(x, ev); a.Kind != cli.Refusal || a.Note.Remedy != "run SE's commands through the tools of se mcp" {
-		t.Fatalf("copilot: %+v", a)
-	}
-	x.Files.(*files.Fake).Delete("se.yaml")
-	ev.Dialect = "claude"
-	if a := Guard(x, ev); a.Input != "" {
-		t.Fatalf("foreign: %+v", a)
 	}
 }

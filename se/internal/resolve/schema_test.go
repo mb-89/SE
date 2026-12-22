@@ -93,3 +93,6 @@ func TestSchemaAllowedKeepsChoicesOutsideTheRange(t *testing.T) {
 		t.Errorf("Allowed %q; want %q", got, "auto or 1 to 8")
 	}
 }
+
+// CompileSchema compiles one schema expression with a compiler of its own.
+func CompileSchema(expr string) (*Schema, error) { return NewCompiler().Compile(expr) }

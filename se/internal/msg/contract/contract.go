@@ -15,6 +15,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
@@ -38,14 +41,33 @@ const (
 	IDAbsent  = "msg.rule.absent"      // a field that a rule of #types forbids here (a step's state)
 )
 
-// Checker holds the compiled contracts.
+// renewAfter is how many checks one CUE context serves, and renewBytes how many bytes of messages. A context keeps every
+// value compiled in it for as long as it lives, about 80 KB per message and 15 times the bytes of a big one or more, so
+// a process that lives long takes a fresh one from time to time.
+const (
+	renewAfter = 500
+	renewBytes = 1 << 19
+)
+
+// Checker holds the compiled contracts. One check runs at a time: a CUE context is not for many goroutines.
 type Checker struct {
+	src   string
+	mu    sync.Mutex
+	used  int           // the checks since the last renewal
+	bytes int           // the bytes of their messages
+	fresh bool          // the fresh contracts are on their way
+	next  chan *Checker // the fresh contracts, once they are compiled
+	now   *Checker      // the contracts that check now; nil: this one's own
 	ctx   *cue.Context
 	root  cue.Value
 	types cue.Value
 	keeps map[string][2][]string // type -> the stamp fields it keeps: always, in an answer (MOD1.10)
 	hash  string                 // of the source it was compiled from
+	runs  atomic.Int64           // how many messages were checked
 }
+
+// Runs gives the number of messages checked so far: a test holds the cost of a step with it.
+func (c *Checker) Runs() int64 { return c.runs.Load() }
 
 // Hash gives the hash of the contracts the checker holds: two checkers with one hash accept the same messages.
 func (c *Checker) Hash() string { return c.hash }
@@ -67,7 +89,7 @@ func Compile(src string) (*Checker, error) {
 			Link:        msg.Contracts}
 	}
 	sum := sha256.Sum256([]byte(src))
-	c := &Checker{ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
+	c := &Checker{src: src, next: make(chan *Checker, 1), ctx: ctx, root: root, types: root.LookupPath(cue.ParsePath("#types")), keeps: map[string][2][]string{},
 		hash: hex.EncodeToString(sum[:])}
 	it, _ := root.LookupPath(cue.ParsePath("keeps")).Fields()
 	for it != nil && it.Next() {
@@ -82,6 +104,31 @@ func Compile(src string) (*Checker, error) {
 // Check checks one encoded message against the CUE definition of its type. It gives nil, or a *msg.Refusal that
 // names the first field, in the order of the definition, that breaks a rule.
 func (c *Checker) Check(data []byte) error {
+	c.runs.Add(1)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.used++
+	if c.bytes += len(data); !c.fresh && (c.used >= renewAfter || c.bytes >= renewBytes) {
+		c.fresh = true
+		go func() {
+			if n, err := Compile(c.src); err == nil {
+				c.next <- n
+			}
+		}()
+	}
+	select {
+	case c.now = <-c.next:
+		c.used, c.bytes, c.fresh = 0, 0, false
+	default:
+	}
+	if c.now != nil {
+		return c.now.check(data)
+	}
+	return c.check(data)
+}
+
+// check is Check in the context of c itself.
+func (c *Checker) check(data []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return frame("the message is not a JSON object: " + err.Error())
@@ -324,8 +371,14 @@ func frame(cause string) error {
 // and answers.
 func (c *Checker) Names() (msg.Names, error) {
 	var doc struct {
-		Values   map[string]struct{ Type string }          `json:"values"`
-		Requests map[string]struct{ Asks, Answers string } `json:"requests"`
+		Values map[string]struct {
+			Type, Group, Count string
+			Event              bool
+		} `json:"values"`
+		Requests map[string]struct {
+			Asks, Answers string
+			Wait, Stuck   int
+		} `json:"requests"`
 	}
 	for _, part := range []string{"values", "requests"} {
 		b, err := c.root.LookupPath(cue.ParsePath(part)).MarshalJSON()
@@ -340,7 +393,7 @@ func (c *Checker) Names() (msg.Names, error) {
 	}
 	out := msg.Names{}
 	for n, v := range doc.Values {
-		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type}
+		out[n] = msg.Name{Kind: msg.KindValue, Type: v.Type, Group: v.Group, Count: v.Count, Event: v.Event}
 	}
 	for n, r := range doc.Requests {
 		if _, twice := out[n]; twice {
@@ -348,7 +401,8 @@ func (c *Checker) Names() (msg.Names, error) {
 				Expectation: "a name is either a value or a request", Remedy: "rename one of the two in contracts.cue",
 				Link: msg.Contracts}
 		}
-		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers}
+		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
+			Wait: time.Duration(r.Wait) * time.Second, Stuck: time.Duration(r.Stuck) * time.Second}
 	}
 	return out, nil
 }

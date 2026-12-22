@@ -39,8 +39,10 @@ package msg
 	tool:   #Text @go(,type=string)
 	args:   [...string]
 	paths:  [...string]
+	cwd?:   #Text @go(,type=string) // the folder the tool runs in
 	act?:   #Text @go(,type=string)
 	proof?: "page button" | "shell prompt" | "typed command"
+	session?: #Text @go(,type=string) // the chat the action comes from
 }
 
 #Verdict: {
@@ -104,7 +106,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -117,6 +119,7 @@ package msg
 	by:     #Text @go(,type=string)
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
+	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 
 #Step: {
@@ -189,16 +192,6 @@ package msg
 	tokens?: int & >=0 @go(,type=*int)
 }
 
-// A question to a note store that names no note: list asks for the kept notes, refresh for a new read of the notes
-// artifact (LN1.6). Go writes the id and the session of such an ask empty.
-#NoteQuery: {
-	#Stamp...
-	type:     "note"
-	id?:      ""
-	session?: string
-	op:       "list" | "refresh"
-}
-
 #Note: {
 	#Stamp...
 	type:         "note"
@@ -208,7 +201,7 @@ package msg
 	path?:        #Text                        @go(,type=string)
 	text?:        string
 	disposition?: #Text                        @go(,type=string) // a name of the Learn element's dispositions table (LN1.4)
-	op?:          "keep" | "return" | "delete"                   // an ask to a note store
+	op?:          "keep" | "return" | "delete" | "list"          // an ask to a note store
 }
 
 // The rules of a type that its Go type cannot hold live here, not in the type: cue exp gengotypes makes a Go
@@ -234,7 +227,7 @@ package msg
 	result:  #Result
 	package: #Package
 	log:     #Log
-	note:    #Note | #NoteQuery
+	note:    #Note
 } @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -272,6 +265,8 @@ package msg
 	answers:  string
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
+	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
+	stuck?:   int & >0 // seconds after its wait at which a responder that has not come back is ended and started again; else 30
 	act:      _
 	if !reserved {act: null}
 	if reserved {act: {...}}
@@ -291,6 +286,9 @@ package msg
 	holds:     string                  // text for people
 	many:      *"one" | "set" | "list" // open point 2: a value of many records is a set keyed by its ID field
 	key?:      string
+	group?:    string // the field that groups the members of a set: the hub keeps each group as an entry of its own
+	count?:    string // the field whose values the hub counts: who needs the numbers reads no member
+	event?:    true   // each write is news: the hub publishes an equal one too
 	invariant: _
 	default:   #Fixture | #Unknown | *#Empty | invariant // * : an empty set meets #Empty and the invariant alike (CUE v0.18)
 	// The examples, error cases and story lists of a name: in its module's examples.cue (MOD1.4), shaped by
@@ -312,7 +310,6 @@ package msg
 #Results:     {[string]~(K,_): #Result & {test: K}}
 #Packages:    {[string]~(K,_): #Package & {id: K}}
 #Notes:       {[string]~(K,_): #Note & {id: K}}
-#NoteAsk:     #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -321,6 +318,7 @@ package msg
 	type:      "session"
 	many:      "set"
 	key:       "session"
+	event:     true
 	holds:     "start, resume, compaction and end of each agent session, with its id, role (main or worker) and package"
 	invariant: #Sessions
 	default:   #Empty // no session
@@ -330,16 +328,24 @@ package msg
 	type:      "item"
 	many:      "set"
 	key:       "path"
-	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash"
+	event:     true
+	holds:     "each item that changed on disk or whose shown values changed, with its path, template version and hash; and each file of the process that changed or is gone, whatever its kind: the model and the paths that the steps own (a file that is gone has the hash of no bytes)"
 	invariant: #Items
 	default:   #Empty // no change
+}
+
+#values: "files/changed": {
+	type:      "state"
+	holds:     "the mark of the last change of the project's files that the item index saw; who needs the paths asks files/since"
+	invariant: #State & {kind: "files", values: close({mark: #Text})}
+	default:   #Empty // the index did not start yet
 }
 
 #values: "settings/effective": {
 	type:  "settings"
 	many:  "set"
 	key:   "key"
-	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it"
+	holds: "every registered parameter with its effective value, its source (default, project, session) and who set it; after them, each chat's own values, with their session"
 	invariant: #SettingsSet & {
 		// cfg/set: a guard needs --why
 		[string]~(K,_): {let R = self, if K =~ "^guard\\." && R.source != "default" {why!: #Text}}
@@ -383,6 +389,8 @@ package msg
 	type:      "finding"
 	many:      "set"
 	key:       "id"
+	group:     "path"
+	count:     "severity"
 	holds:     "the open findings of one module: of the monitors, the prose check and the tests (checks); the items that cannot be read (items); of the process (process); of the installation (install); of the machine that the hub daemon runs on with (hub)"
 	invariant: #Findings
 	default:   #Unknown // shown as "?", never as no findings
@@ -447,6 +455,7 @@ package msg
 		C:                                         _
 		project?:                                  #Text                                           // no iteration: SE names versions (WQ1.8)
 		step?:                                     #Text
+		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
@@ -461,15 +470,6 @@ package msg
 	holds:     "the open notes the collectors can reach, with their count; never the text outside the private store"
 	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}} // never the text; an open note has no disposition
 	default:   #Unknown                                                       // shown as "N?"
-}
-
-#values: "notes/mirror": {
-	type:      "note"
-	many:      "set"
-	key:       "id"
-	holds:     "the notes the agent binding saw in the project's notes artifact, with their sessions; never the text (LN1.6)"
-	invariant: #Notes & {[string]: {text?: _|_, op?: _|_, disposition?: _|_}}
-	default:   #Unknown // shown as unknown until the binding has read the artifact
 }
 
 #values: "benchmark/advice": {
@@ -507,6 +507,7 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
+	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
 	assume:    #Action
 	guarantee: #Verdict
 }
@@ -515,6 +516,7 @@ package msg
 	asks:     "request"
 	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
+	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
@@ -643,8 +645,9 @@ package msg
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "runs the overhaul first when one is due, then the retro; writes the retro report page"
-	assume: args: close({})
+	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
+	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
+	assume: args: close({overhaul?: bool})
 	guarantee: #Answer
 }
 
@@ -662,6 +665,14 @@ package msg
 	does:    "the verdict for a tree and a target (CK1 D3): dev refuses on any open error or critical finding; release also on a warning; a verdict for the same tree is reused"
 	assume: args: close({tree: #Text, target: "dev" | "release"})
 	guarantee: #Verdict
+}
+
+#requests: "checks/run": {
+	asks:     "request"
+	answers:  "item"
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text]} | {all: true})
+	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _}}
 }
 
 #requests: "release/start": {
@@ -701,7 +712,7 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): merges the base into the package branch work/<id>, asks checks/verdict for the merged tree, pushes work/<id> with the remote's id as the lease, up to three tries (DEC26, DEC-U24, DEC-U75)"
+	does:     "the agent's push (DEC-U10): merges onto main, asks checks/verdict for the merged tree, pushes (DEC26, DEC-U24)"
 	assume: args: close({})
 	guarantee: #Verdict
 }
@@ -823,6 +834,21 @@ package msg
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
+#requests: "items/ids": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which of the IDs asked for the project holds, and which of them two items name; with a prefix, also which are in use and how many IDs the prefix has"
+	assume: args: close({ids?: [...string], prefix?: #Text})
+	guarantee: #Item & {fields: {known: [...string], twice: [string]: [...string], used?: [...string], count?: int}}
+}
+
+#requests: "files/since": {
+	asks:    "request"
+	answers: "item"
+	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give"
+	assume: args: close({mark?: string})
+	guarantee: #Item & {fields: {mark: #Text, all: bool, new: bool, paths: _, ids: _, twice: _}}
+}
 
 #requests: "items/put": {
 	asks:    "request"
@@ -843,8 +869,9 @@ package msg
 #requests: "vc/read": {
 	asks:    "request"
 	answers: "item"
-	does:    "log, show, files, changed, remotes (DEC-U11)"
-	assume: args: close({op: "log" | "head" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, remotes (DEC-U11)"
+	wait:    10 // git reads each file of a big or cold tree
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 
@@ -879,14 +906,6 @@ package msg
 	guarantee: #Item
 }
 
-#requests: "plan/publish": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
-	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
-	guarantee: #Answer
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"
@@ -906,16 +925,16 @@ package msg
 #requests: "notes/artifact": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter. refresh queues a read of the project's notes in the agent's next hint and answers nothing; the binding writes what it reads to the value notes/mirror"
-	assume:    #NoteAsk | #NoteQuery & {op: "refresh"}
+	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter"
+	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
 	guarantee: #Note
 }
 
 #requests: "notes/local": {
 	asks:      "note"
 	answers:   "note"
-	does:      "keeps, returns, deletes and lists private notes in the local log, outside the repository; Learn's fallback adapter. list answers each kept note's id and session, never its text"
-	assume:    #NoteAsk | #NoteQuery & {op: "list"}
+	does:      "keeps, returns, deletes and lists private notes in the state folder, outside the repository; a list gives one note per kept note, never its text (LN1.6)"
+	assume:    #Note & {op: "keep" | "return" | "delete" | "list", if op == "keep" {text!: #Text}} // a list names no note: its id and session are "*"
 	guarantee: #Note
 }
 
@@ -943,7 +962,7 @@ choices: [
 	"Errors and warnings: the agent writes each refusal in the Q5 form; where a story gives the refusal text, it is the cause.",
 	"settings: `was` gives the value before a change (story 3.1, \"was error\").",
 	"action: `proof` carries the proof of a person; guard/check refuses a reserved act without it.",
-	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store; list and refresh carry no id; notes/open and notes/mirror never carry `text`.",
+	"note: `op` (keep, return, delete) on an ask to a note store; notes/open never carries `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`; a step is not started, in work, green, out of date or unknown; a gate is not ready, open, passed or failed.",
@@ -982,6 +1001,8 @@ requests: {for n, r in #requests {
 		answers: r.answers
 		does: r.does
 		reserved: r.reserved
+		if r.wait != _|_ {wait: r.wait}
+		if r.stuck != _|_ {stuck: r.stuck}
 	}
 }}
 
@@ -991,6 +1012,9 @@ values: {for n, v in #values {
 		holds: v.holds
 		many: v.many
 		if v.many == "set" {key: v.key}
+		if v.group != _|_ {group: v.group}
+		if v.count != _|_ {count: v.count}
+		if v.event != _|_ {event: v.event}
 
 		default: v.default
 	}
@@ -1013,7 +1037,5 @@ values: {for n, v in #values {
 #Results:         _ @go(-)
 #Packages:        _ @go(-)
 #Notes:           _ @go(-)
-#NoteAsk:         _ @go(-)
-#NoteQuery:       _ @go(-)
 #Q5Finding:       _ @go(-)
 #Findings:        _ @go(-)

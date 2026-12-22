@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/golden"
 )
 
 // dump gives the wiring as text lines: each port with its direction, types, relies and names; each name with its
@@ -58,7 +59,7 @@ func followers(line string) string {
 // move (testdata/wiring.golden.json, written from it with SE_WRITE_WIRING=1 before it went).
 func TestBuiltinPlanEqualsWiring(t *testing.T) {
 	got := dump(fakehub.Contracts(t).Plan())
-	if os.Getenv("SE_WRITE_WIRING") == "1" {
+	if golden.Renew() {
 		b, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile("testdata/wiring.golden.json", append(b, '\n'), 0o644); err != nil {
 			t.Fatal(err)
@@ -73,11 +74,11 @@ func TestBuiltinPlanEqualsWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(got) != len(want) {
-		t.Errorf("%d lines, want %d", len(got), len(want))
+		t.Errorf("%d lines, want %d; remedy: %s", len(got), len(want), golden.Remedy(t))
 	}
 	for i := range min(len(got), len(want)) {
 		if followers(got[i]) != followers(want[i]) {
-			t.Errorf("line %d:\n got  %s\n want %s", i+1, got[i], want[i])
+			t.Errorf("line %d; remedy: %s\n got  %s\n want %s", i+1, golden.Remedy(t), got[i], want[i])
 		}
 	}
 }

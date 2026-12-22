@@ -145,7 +145,7 @@ func strip(c command) command {
 }
 
 // prefixValues are the short options of each prefix program that take a value in the next word (ported from
-// prefixes of se/internal/checks/guard.go).
+// grammars of se/internal/process/guards/line).
 func prefixValues() map[string]string {
 	return map[string]string{"env": "uCS", "sudo": "ugCDhprtU", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
 		"command": "", "time": "fo", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}

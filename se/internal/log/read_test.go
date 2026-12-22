@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/io/logfile"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -14,16 +15,17 @@ import (
 const readAsk = "request/the-overrides-since-the-last-retro.yaml"
 
 // file is a session's file of s-41 with an operation, two overrides and a finding.
-const file = "2026-12-14T09:12:03.120Z\ts-41\tguard\toperation\tpush dev refused\tstep=6.3\ttokens=1200\n" +
+const file = Head + "\n" +
+	"2026-12-14T09:12:03.120Z\ts-41\tguard\toperation\tpush dev refused\tstep=6.3\ttokens=1200\n" +
 	"2026-12-14T09:13:40.002Z\ts-41\tperson\toverride\tguard=push.dev why=\"hotfix for the demo\"\n" +
 	"2026-12-14T09:14:00.000Z\ts-41\tsettings\tfinding\tlinks.missing\n" +
 	"2026-12-14T09:15:00.500Z\ts-41\tperson\toverride\tguard=push.main why=\"release\"\n"
 
 // readOn gives the Log element on a fake hub with the fake store holding the file of session s-41.
-func readOn(t *testing.T, content string) (*fakehub.Hub, *store) {
+func readOn(t *testing.T, content string) (*fakehub.Hub, *logfile.Fake) {
 	t.Helper()
 	h, store, _ := served(t)
-	store.Tear("s-41", content)
+	store.Tear("s-41", strings.TrimPrefix(content, Head+"\n"))
 	return h, store
 }
 
@@ -78,7 +80,7 @@ func TestContractReadRefusesNewer(t *testing.T) {
 	}
 	ask := readAskOf(t)
 	ask.V = 2
-	_, err = New(newStore(t), clock.NewFake(at)).Read(ask)
+	_, err = New(logfile.NewFake(Head), clock.NewFake(at)).Read(ask)
 	kit.Refused(t, err)
 }
 
@@ -145,7 +147,7 @@ func TestCutLinesSkippedAndCounted(t *testing.T) {
 
 // R-5: a gap line of LOG1.1 comes back as a finding of the Log.
 func TestGapLineIsAFinding(t *testing.T) {
-	content := "2026-12-14T09:00:03.000Z\ts-41\tlog\tgap\t2 log lines not written since 2026-12-14T09:00:01.000Z\n"
+	content := Head + "\n2026-12-14T09:00:03.000Z\ts-41\tlog\tgap\t2 log lines not written since 2026-12-14T09:00:01.000Z\n"
 	got := Parse(content)
 	if len(got.Entries) != 1 {
 		t.Fatalf("Parse: %+v", got)
@@ -163,7 +165,7 @@ func TestGapLineIsAFinding(t *testing.T) {
 // R-6: escapes are undone; "-" is empty.
 func TestEscapesAndDashes(t *testing.T) {
 	e := &msg.Log{Session: "s-41", Kind: "note", Text: "a\tb\nc\rd\\t"}
-	got := Parse(Line("2026-12-14T09:00:00.000Z", e) + "\n")
+	got := Parse(Head + "\n" + Line("2026-12-14T09:00:00.000Z", e) + "\n")
 	if len(got.Entries) != 1 {
 		t.Fatalf("Parse: %+v", got)
 	}

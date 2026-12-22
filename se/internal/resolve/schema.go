@@ -39,9 +39,6 @@ type Schema struct {
 	def any
 }
 
-// CompileSchema compiles one schema expression with a compiler of its own.
-func CompileSchema(expr string) (*Schema, error) { return NewCompiler().Compile(expr) }
-
 // Compile compiles one schema expression. It refuses an expression that does not compile, and one with no default
 // (no * mark). The same expression compiles once.
 func (c *Compiler) Compile(expr string) (*Schema, error) {
@@ -102,9 +99,6 @@ func (e *SchemaError) Error() string { return e.Msg }
 
 // Default gives the default value of the schema: the value that carries the * mark.
 func (s *Schema) Default() any { return s.def }
-
-// Source gives the expression as it was written.
-func (s *Schema) Source() string { return s.src }
 
 // ErrNotAllowed is what Check gives for a value that the schema does not take.
 var ErrNotAllowed = errors.New("the value is not allowed by the schema")

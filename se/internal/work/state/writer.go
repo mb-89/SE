@@ -2,6 +2,8 @@ package state
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -10,39 +12,67 @@ import (
 // Name is the value the writer writes: the status summary (DEC-U17).
 const Name = "work/state"
 
-// Writer writes work/state: the seven counts of the status bar from the values it reads, the step in work, each
-// step's state and the out-of-date steps (W7). A count with no source is "?".
-type Writer struct {
-	Port    sio.HubPort
-	States  func() (States, error) // the derived states; nil: not known
-	Project string                 // the project's name; "" leaves it out
-	Foreign string                 // a foreign project: its name; SE keeps no state there
+// Findings is the family of the findings. Its writers' counts make I, W, E and C, so no finding is read.
+const Findings = "findings/*"
+
+// checksName is the member of Findings that the checks of the tree write.
+const checksName = "findings/checks"
+
+// treePath is the path of the notes that a check of the whole tree leaves in checksName, one per rule that it left out
+// (checks.TreePath).
+const treePath = "the whole tree"
+
+// Part says why the counts of the findings are not those of the whole tree with every rule; "" when they are, and when
+// none is known: each ? says it by itself.
+func Part(p sio.HubPort, counts map[string]any) (string, error) {
+	known := false
+	for _, l := range []string{"I", "W", "E", "C"} {
+		known = known || counts[l] != nil && counts[l] != "?"
+	}
+	if !known {
+		return "", nil
+	}
+	v, err := p.Read(checksName, treePath)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("read %s: %w", checksName, err)
+	case !v.Provided:
+		return "findings of a part of the files only: se check --all checks them all", nil
+	}
+	switch n := len(v.Messages); n {
+	case 0:
+		return "", nil
+	case 1:
+		return "1 rule not checked", nil
+	default:
+		return fmt.Sprintf("%d rules not checked", n), nil
+	}
 }
 
-// Write reads the inputs, writes work/state and gives the message it wrote.
-func (w Writer) Write() (*msg.State, error) {
-	v := map[string]any{"Q": "?", "N": "?", "S": "?", "I": "?", "W": "?", "E": "?", "C": "?"}
-	vals := map[string]sio.Value{}
-	for _, name := range []string{"work/packages", "notes/open", "trace/current", "findings/*"} {
-		val, err := w.Port.Read(name)
-		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", name, err)
-		}
-		if err := newer(val); err != nil {
-			return nil, err
-		}
-		vals[name] = val
-	}
-	var err error
-	if v["Q"], err = Queue(vals["work/packages"]); err != nil {
+// Counted are the values whose change changes only the counts of work/state, not the step states.
+func Counted() []string { return []string{"work/packages", "notes/open", "trace/current", Findings} }
+
+// Counts gives the counts of the status bar that the value v makes, "?" for a value no writer gave. A message of a
+// newer version is refused with Q5.
+func Counts(v sio.Value) (map[string]any, error) {
+	if err := newer(v); err != nil {
 		return nil, err
 	}
-	if val := vals["notes/open"]; val.Provided {
-		v["N"] = len(val.Messages)
-	}
-	if val := vals["trace/current"]; val.Provided {
+	switch v.Name {
+	case "work/packages":
+		q, err := Queue(v)
+		return map[string]any{"Q": q}, err
+	case "notes/open":
+		if v.Provided {
+			return map[string]any{"N": len(v.Messages)}, nil
+		}
+		return map[string]any{"N": "?"}, nil
+	case "trace/current":
+		if !v.Provided {
+			return map[string]any{"S": "?"}, nil
+		}
 		n := 0
-		for _, m := range val.Messages {
+		for _, m := range v.Messages {
 			if tr, ok := m.(*msg.Trace); ok {
 				n += len(tr.Orphans) + len(tr.Clipped)
 				for _, s := range tr.Suspects {
@@ -50,20 +80,59 @@ func (w Writer) Write() (*msg.State, error) {
 				}
 			}
 		}
-		v["S"] = n
+		return map[string]any{"S": n}, nil
 	}
-	// The open findings of the family findings/*, every writer present (MOD1 D13), make I, W, E and C.
-	if val := vals["findings/*"]; val.Provided {
-		by := map[string]int{}
-		for _, m := range val.Messages {
-			if f, ok := m.(*msg.Finding); ok {
-				by[f.Severity]++
-			}
+	// A zero needs the checks of the tree: a family where only another writer answered says nothing about the tree.
+	out := map[string]any{}
+	for l, severity := range map[string]string{"I": "info", "W": "warning", "E": "error", "C": "critical"} {
+		out[l] = "?"
+		if n := v.Counts[severity]; n > 0 || v.Provided && !slices.Contains(v.Missing, checksName) {
+			out[l] = n
 		}
-		v["I"], v["W"], v["E"], v["C"] = by["info"], by["warning"], by["error"], by["critical"]
 	}
+	return out, nil
+}
+
+// ReadCounts gives the counts of every value of Counted on the port.
+func ReadCounts(p sio.HubPort) (map[string]any, error) {
+	out := map[string]any{}
+	for _, name := range Counted() {
+		read := p.Count
+		if name != Findings {
+			read = func(name string) (sio.Value, error) { return p.Read(name) }
+		}
+		v, err := read(name)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", name, err)
+		}
+		c, err := Counts(v)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, c)
+	}
+	return out, nil
+}
+
+// Writer writes work/state: the seven counts of the status bar, the step in work, each step's state and the
+// out-of-date steps (W7).
+type Writer struct {
+	Port    sio.HubPort
+	Counts  map[string]any         // the seven counts (ReadCounts, Counts)
+	States  func() (States, error) // the derived states; nil: not known
+	Project string                 // the project's name; "" leaves it out
+	Part    string                 // why the counts of the findings are not whole (Part); "" leaves it out
+	Foreign string                 // a foreign project: its name; SE keeps no state there
+}
+
+// Write writes work/state and gives the message it wrote.
+func (w Writer) Write() (*msg.State, error) {
+	v := maps.Clone(w.Counts)
 	if w.Project != "" {
 		v["project"] = w.Project
+	}
+	if w.Part != "" && w.Foreign == "" {
+		v["part"] = w.Part
 	}
 	if w.Foreign != "" {
 		v["foreign"] = w.Foreign
@@ -73,8 +142,11 @@ func (w Writer) Write() (*msg.State, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(st.Open) > 0 {
+		switch { // the step in work; between two steps, the next one: the status bar and the agent's guidance follow it
+		case len(st.Open) > 0:
 			v["step"] = st.Open[0]
+		case st.Next != "":
+			v["step"] = st.Next
 		}
 		if len(st.OutOfDate) > 0 {
 			v["out_of_date"] = st.OutOfDate

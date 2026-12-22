@@ -15,6 +15,7 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/ast"
+	"cuelang.org/go/cue/cuecontext"
 	"cuelang.org/go/cue/format"
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
@@ -289,11 +290,10 @@ func (d *Derivation) Eval(in map[string]Value, unit string) (Value, error) {
 	return Value{Kind: Number, Value: r, Unit: shown, Guess: guess, Derive: d.text}, nil
 }
 
-// compute lets CUE evaluate the field out of src and gives it as a float64.
+// compute lets CUE evaluate the field out of src and gives it as a float64. Each calculation has a context of its own:
+// a context keeps every source compiled in it, and the checker lives as long as the daemon.
 func (c *Checker) compute(src string) (float64, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	root := c.ctx.CompileString(src, cue.Filename("derivation.cue"))
+	root := cuecontext.New().CompileString(src, cue.Filename("derivation.cue"))
 	if err := root.Err(); err != nil {
 		return 0, errors.New("CUE cannot read it: " + err.Error())
 	}

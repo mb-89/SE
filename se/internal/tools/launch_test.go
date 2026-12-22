@@ -141,6 +141,24 @@ func TestChangedSourceRebuildsOnce(t *testing.T) {
 	}
 }
 
+// The key of a build holds each file's name and content, not only its size: else se tool would go on with the old
+// program after an edit that keeps the length, or after a file got another name.
+func TestSameSizeChangeRebuilds(t *testing.T) {
+	r := newRig(t)
+	call := func(what string, builds int) {
+		t.Helper()
+		if _, _, _, err := r.launch(t, "demo"); err != nil || len(r.builds) != builds {
+			t.Errorf("%s: %v, %d builds; want %d", what, err, len(r.builds), builds)
+		}
+	}
+	call("first", 1)
+	_ = r.files.Seed("tools/demo/sub/x.go", []byte("package bus\n"))
+	call("the same length, another text", 2)
+	r.files.Delete("tools/demo/sub/x.go")
+	_ = r.files.Seed("tools/demo/sub/y.go", []byte("package bus\n"))
+	call("the same text, another name", 3)
+}
+
 // T4: arguments with blanks reach the tool unchanged, and its exit code is the launcher's.
 func TestArgsAndExitPass(t *testing.T) {
 	r := newRig(t)
@@ -174,6 +192,31 @@ func TestNoGoRefused(t *testing.T) {
 	}
 	if b, n := r.counts(); code != 0 || b != 0 || n != 0 || len(r.cached()) != 0 {
 		t.Errorf("%d; %d builds, %d runs, cache %q; want nothing", code, b, n, r.cached())
+	}
+}
+
+// The refusal says why Go cannot run, in the words of the machine: that it is missing, or what it printed. A person
+// repairs the two in different ways.
+func TestNoGoSaysWhy(t *testing.T) {
+	r := newRig(t)
+	r.programs.Missing("go")
+	_, _, _, err := r.launch(t, "demo")
+	if f := refusal(t, err); !strings.Contains(f.Cause, "side tool demo") || !strings.Contains(f.Cause, "go is not installed") {
+		t.Errorf("no go: %q", f.Cause)
+	}
+	r = newRig(t)
+	r.programs.TeachProgram("go", func([]string, string) sio.Result {
+		return sio.Result{Exit: 1, Stderr: "\ngo: cannot find GOROOT directory\nmore\n"}
+	})
+	_, _, _, err = r.launch(t, "demo")
+	if f := refusal(t, err); !strings.HasSuffix(f.Cause, "cannot run: go: cannot find GOROOT directory") {
+		t.Errorf("a broken go: %q", f.Cause)
+	}
+	r = newRig(t)
+	r.version = "" // go env gives two words, not three
+	_, _, _, err = r.launch(t, "demo")
+	if f := refusal(t, err); !strings.Contains(f.Cause, "go env gave") || len(r.builds) != 0 {
+		t.Errorf("a go env that cannot be read: %q, %d builds", f.Cause, len(r.builds))
 	}
 }
 

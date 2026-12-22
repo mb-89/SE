@@ -2,7 +2,7 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se push release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "text": "se release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
   "serves": [
    "C32.u1",
    "Q9.v"
@@ -48,7 +48,7 @@
    }
   ],
   "run": {
-   "cmd": "se push release",
+   "cmd": "se release",
    "stdin": "y\n",
    "by": "agent"
   },
@@ -69,7 +69,6 @@
    }
   },
   "status": "ready",
-  "todo": "RG1.2: iteration 2 moved se push release to se release (checks.yaml, release/start). The package that builds the release (CK) ports this case.",
   "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b.",
   "wave": 3
  }

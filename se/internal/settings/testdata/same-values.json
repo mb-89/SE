@@ -105,6 +105,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.files.link-outside",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.files.outside",
   "Value": "block",
   "Source": "default",
@@ -112,7 +119,21 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.dev-branch",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.handover",
   "Value": "block",
   "Source": "default",
   "By": "se",
@@ -133,11 +154,32 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.push-release",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
   "By": "person",
   "Why": "the old requirements have no examples yet"
+ },
+ {
+  "Key": "guard.settings.agent-change",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.settings.files",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
  },
  {
   "Key": "guard.shell.here-string",
@@ -203,18 +245,15 @@
   "Why": ""
  },
  {
-  "Key": "plan.deadline",
-  "Value": "2027-01-31",
-  "Source": "project",
-  "By": "person",
+  "Key": "guard.tools.replaced",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
-  "Key": "plan.repos",
-  "Value": [
-   "mb-89/SE",
-   "mb-89/other"
-  ],
+  "Key": "plan.deadline",
+  "Value": "2027-01-31",
   "Source": "project",
   "By": "person",
   "Why": ""
@@ -235,9 +274,9 @@
  },
  {
   "Key": "release.branch",
-  "Value": "next",
-  "Source": "session",
-  "By": "person",
+  "Value": "release",
+  "Source": "default",
+  "By": "se",
   "Why": ""
  },
  {
@@ -251,6 +290,13 @@
   "Key": "tests.quiet",
   "Value": 7,
   "Source": "project",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "release.branch",
+  "Value": "next",
+  "Source": "session",
   "By": "person",
   "Why": ""
  }

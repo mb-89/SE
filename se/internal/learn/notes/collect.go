@@ -231,10 +231,9 @@ func count(n int, one, more string) string {
 func (l *Learn) Open() []*msg.Note {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	all := l.view()
-	out := make([]*msg.Note, 0, len(all))
-	for _, id := range slices.Sorted(maps.Keys(all)) {
-		n := *all[id]
+	out := make([]*msg.Note, 0, len(l.open))
+	for _, id := range slices.Sorted(maps.Keys(l.open)) {
+		n := *l.open[id]
 		out = append(out, &n)
 	}
 	return out

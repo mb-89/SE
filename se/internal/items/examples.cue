@@ -9,6 +9,13 @@ package msg
 	}
 }
 
+#values: "files/changed": {
+	examples: "an edit of a.go": {
+		outside: "project-files": {"src/a.go": "edited by hand"}
+		then: {kind: "files", values: mark: "5d2a9c1e.7"}
+	}
+}
+
 #values: "findings/*": {
 	examples: "bad YAML in F12": {
 		member: "findings/items"
@@ -50,6 +57,27 @@ package msg
 		outside: "project-files": "docs/requirements/"
 		ask: {args: {template: "requirement", filter: "kind: Interface"}, actor: "agent", session: "s-41"}
 		answer: [string]: template: =~"^requirement"
+	}
+}
+
+#requests: "items/ids": {
+	examples: "two items with one ID": {
+		outside: "project-files": "docs/requirements/"
+		ask: {args: {ids: ["REQ-7K3MQ", "F31", "F99"]}, actor: "agent", session: "s-41"}
+		answer: fields: {known: ["F31", "REQ-7K3MQ"], twice: "REQ-7K3MQ": ["docs/requirements/a.md", "docs/requirements/b.md"]}
+	}
+	examples: "new IDs of a prefix": {
+		outside: "project-files": "docs/requirements/"
+		ask: {args: {prefix: "REQ", ids: ["REQ-7K3MQ", "REQ-9ZZZZ"]}, actor: "agent", session: "s-41"}
+		answer: fields: {known: ["REQ-7K3MQ"], twice: {}, used: ["REQ-7K3MQ"], count: 1}
+	}
+}
+
+#requests: "files/since": {
+	examples: "an item that another names goes": {
+		outside: "project-files": {"docs/requirements/F12.md": "deleted"}
+		ask: {args: mark: "5d2a9c1e.7", actor: "agent", session: "s-41"}
+		answer: fields: {mark: "5d2a9c1e.8", paths: ["docs/requirements/F12.md"], ids: ["F12"], twice: [], all: false, new: false}
 	}
 }
 

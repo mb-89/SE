@@ -1,6 +1,8 @@
 // core is the wasm core of the bridgehead placement. The index lives natively in the Go bridgehead. The core
 // takes a request, checks it, asks the bridgehead through the host function se.index, and shapes the answer.
 // It holds no index state, so a swap of the core keeps the index.
+//go:build wasip1
+
 package main
 
 import (

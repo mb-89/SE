@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // CI1.1 (SE_REAL=1), the install on the live path, as the Windows runner runs it for HUB1.10 and HUB1.12: install a
@@ -60,9 +61,7 @@ func TestRealInstallOverRunningHub(t *testing.T) {
 	r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() {
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	sh := func(stdin, name string, args ...string) (string, error) {

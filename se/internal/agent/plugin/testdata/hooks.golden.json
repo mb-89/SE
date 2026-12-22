@@ -2,6 +2,7 @@
   "hooks": {
     "PostToolUse": [
       {
+        "matcher": "Write|Edit|MultiEdit",
         "hooks": [
           {
             "type": "command",
@@ -42,14 +43,6 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "/i/bin/se-hook --se hook PreToolUse"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
             "type": "http",
             "url": "http://127.0.0.1:27190/hook/claude",
             "timeout": 2,
@@ -68,6 +61,7 @@
     ],
     "SessionEnd": [
       {
+        "matcher": "clear",
         "hooks": [
           {
             "type": "command",
@@ -108,16 +102,6 @@
           {
             "type": "command",
             "command": "/i/bin/se-hook --harness claude"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/i/bin/se hook Stop"
           }
         ]
       }

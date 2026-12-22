@@ -3,6 +3,7 @@ package app
 import (
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/mcp"
 	"se/internal/state"
 )
@@ -10,34 +11,21 @@ import (
 // serveMCP is `se mcp` (C28 use 3): the agent tools of the manifests as an MCP server on stdin and stdout (RG1.3).
 // se mcp is the server, not a tool. The harness starts it, so the session is the chat its environment names.
 func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
-	return mcpWith(x, args, t, realPlanHost)
-}
-
-// mcpWith is serveMCP with the forge door of plan/publish given.
-func mcpWith(x sio.IO, args []string, t cli.Term, host planHost) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse("se mcp takes no arguments", "se mcp, started by the harness as an MCP server")
 	}
 	if t.In == nil {
 		return cli.Result("")
 	}
+	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
+		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
+	}
 	line, err := commandLine(x)
 	if err != nil {
 		return cli.Fail(err.Error(), "repair the manifest the cause names (its module.yaml in the element folder)")
 	}
-	answered, stop, err := serveWork(x, host)
-	if err != nil {
-		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
-	}
-	defer stop()
-	cockpit, stopCockpit, err := serveCockpit(x)
-	if err != nil {
-		return cli.Fail(err.Error(), "restart the MCP server; if it fails again, check that the hub runs")
-	}
-	defer stopCockpit()
-	answered = append(append(append(answered, cockpit...), documentRequests(x)...), idRequests(x)...)
-	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(answered), Hub: x.Hub, Clock: x.Clock, Session: x.Harness.Caller(x.Env).Chat,
-		Version: state.Version}
+	s := mcp.Server{Tools: line.Tools, Answered: answeredBy(daemonRequests()), Here: here(x, "mcp"), Hub: x.Hub, Clock: x.Clock,
+		Session: x.Harness.Starter(x.Env), Version: state.Version}
 	if err := s.Serve(t.In, t.Out); err != nil {
 		return cli.Fail(err.Error(), "restart the MCP server")
 	}

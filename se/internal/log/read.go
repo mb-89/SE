@@ -1,7 +1,9 @@
 package log
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,7 +15,7 @@ import (
 // ReadName is the request read.go answers.
 const ReadName = "log/read"
 
-// Lines is a session's log as read: its entries in stream order and the count of cut lines skipped.
+// Lines is a session's log as read: its entries in file order and the count of cut lines skipped.
 type Lines struct {
 	Entries []*msg.Log
 	Cut     int
@@ -22,7 +24,7 @@ type Lines struct {
 // unflat undoes the escapes of Line.
 var unflat = strings.NewReplacer(`\\`, `\`, `\t`, "\t", `\n`, "\n", `\r`, "\r")
 
-// Read answers log/read: the lines of a session's log that the filter matches, as log messages in stream order. Each
+// Read answers log/read: the lines of a session's log that the filter matches, as log messages in file order. Each
 // keeps the time (`at`) and source of its line. A gap line is a finding of the Log; when lines were cut, a last
 // finding counts them (LOG1.2 R2 to R5).
 func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
@@ -74,31 +76,25 @@ func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
 	return out, nil
 }
 
-// Lines reads the log of session from the stream: every entry of its subject, in order, up to the last at the ask
-// (LOG1.4 L3). A session with no entry is refused with Q5.
+// Lines reads the log of session through the store. A missing log is refused with Q5.
 func (l *Log) Lines(session string) (Lines, error) {
-	var b strings.Builder
 	l.mu.Lock()
-	err := l.stream.Read(Subject(session), func(line string) error {
-		b.WriteString(line)
-		b.WriteString("\n")
-		return nil
-	})
+	file, err := l.store.Read(session)
 	l.mu.Unlock()
-	if err != nil {
-		return Lines{}, &msg.Refusal{Cause: fmt.Sprintf("the log of session %s cannot be read: %v", session, err),
-			Expectation: "the hub's log stream is readable",
-			Remedy:      stateRemedy}
-	}
-	if b.Len() == 0 {
+	if errors.Is(err, fs.ErrNotExist) {
 		return Lines{}, &msg.Refusal{Cause: "no log of session " + session,
 			Expectation: "a session that wrote to the log in this workspace",
-			Remedy:      "name a session of this workspace; old lines may have gone past the log's limit"}
+			Remedy:      "name a session of this workspace; old logs may have been removed"}
 	}
-	return Parse(b.String()), nil
+	if err != nil {
+		return Lines{}, &msg.Refusal{Cause: fmt.Sprintf("the log of session %s cannot be read: %v", session, err),
+			Expectation: "the log files in the state folder are readable",
+			Remedy:      stateRemedy}
+	}
+	return Parse(file), nil
 }
 
-// Parse reads the lines of a session's log (one per line). A line that starts with "#" is a comment. A line with fewer than five
+// Parse reads the lines of a session's file. A line that starts with "#" is a comment. A line with fewer than five
 // fields, or whose first field is no time, is the remnant of a cut write: it is skipped and counted. A gap line
 // (source log, kind gap) becomes a finding of the Log. "-" is an empty field; escapes are undone.
 func Parse(file string) Lines {

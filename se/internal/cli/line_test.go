@@ -102,11 +102,10 @@ func words(line string) []string {
 // L1 (card): every story command runs, and prints its help with -h.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
-	// removed names a story command that a record removed; the story is not this package's to change. Remove the
-	// entry once the story follows (UN1 Open).
-	removed := map[string]string{"tool undo": "DEC-U83"}
+	// The stories name commands that SE does not offer (the map removed of internal/resolve/stories_test.go).
+	removed := func(w []string) bool { return w[0] == "benchmark" || w[0] == "tool" }
 	for _, w := range shellLines(t) {
-		if _, ok := removed[strings.Join(w, " ")]; ok {
+		if removed(w) {
 			continue
 		}
 		h := fakehub.New(t, "shell")
@@ -149,10 +148,18 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 			}
 		}
 	}
+	// Each command of SE has the shell today, so the refusal is asked of a manifest made for the test.
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "shell", Commands: []resolve.Command{
+		{Name: "only tool", Purpose: "for the agent", Places: map[string]string{resolve.PlaceTool: "does it"}},
+		{Name: "only chat", Purpose: "for a chat", Places: map[string]string{resolve.PlaceSession: "does it"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l = cli.Line{Tools: reg}
 	refused := 0
 	for _, tool := range reg.Tools() {
 		if tool.In(resolve.PlaceShell) {
-			continue
+			t.Errorf("%s declares the shell; the test wants commands that do not", tool.Name)
 		}
 		refused++
 		for _, w := range [][]string{strings.Fields(tool.Name), append(strings.Fields(tool.Name), "-h")} {
@@ -169,8 +176,8 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 			}
 		}
 	}
-	if refused == 0 {
-		t.Fatal("every tool declares the shell; the test checks no refusal")
+	if refused != 2 {
+		t.Fatalf("%d refusals checked, want 2", refused)
 	}
 }
 
@@ -178,7 +185,7 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
 	reg := tools(t)
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"next", "cockpit", "tool call-listener stop"} {
+	for _, name := range []string{"next", "cockpit"} {
 		code, out, errs := run(l, strings.Fields(name)...)
 		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
 		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
@@ -200,7 +207,7 @@ func TestParserIsGenerated(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		args, err := cli.Parse(tool, ex.words[len(strings.Fields(name)):])
+		args, _, err := cli.ParseCorrected(tool, ex.words[len(strings.Fields(name)):])
 		if err != nil {
 			t.Errorf("%s: %v", ex.line, err)
 			continue
@@ -216,15 +223,15 @@ func TestParserIsGenerated(t *testing.T) {
 	for _, c := range []struct{ line, cause string }{
 		{"cfg set finding.no-example", "value"},
 		{"cfg set a b --color red", "--color"},
-		{"benchmark history --head three", "--head"},
-		{"benchmark history --head", "--head"},
+		{"id RSK three", "<n> takes"},
+		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
 	} {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
 		tool, _ := reg.Get(name)
-		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
+		_, _, err := cli.ParseCorrected(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
 		}
@@ -262,11 +269,18 @@ func shellExamples(t *testing.T) []example {
 		t.Fatal(err)
 	}
 	_ = names
+	offered := map[string]bool{}
+	for _, tool := range tools(t).Tools() {
+		offered[tool.Request] = true
+	}
 	w := c.Wiring
 	var out []example
 	for req, r := range doc.Requests {
 		if !slices.ContainsFunc(w.Followers(req), func(p msg.PortRef) bool { return p.Instance == "shell" }) {
-			continue // the shell does not call it: the line is another place's (se push is the agent's)
+			continue // the shell does not call it: the line is another place's
+		}
+		if !offered[req] {
+			continue // a port of a part that is not started yet: SE offers no command for it
 		}
 		for name, ex := range r.Examples {
 			w := words(ex.From.Line)
@@ -276,6 +290,9 @@ func shellExamples(t *testing.T) []example {
 			var ask msg.Request
 			if err := json.Unmarshal(ex.Ask, &ask); err != nil {
 				t.Fatalf("%s %s: %v", req, name, err)
+			}
+			if ask.Actor != "person" {
+				continue // an agent's ask, which its tool sends
 			}
 			out = append(out, example{req, name, ex.From.Line, w[1:], ask, r.Answers})
 		}
@@ -390,7 +407,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	code, out, errs := run(l, "status")
-	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "no element writes work/state yet") {
+	if code != 0 || out != "Q ? N ? S ? I ? W ? E ? C ?\n" || !strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 	h = fakehub.New(t, "shell")
@@ -460,8 +477,8 @@ func TestStatusFilter(t *testing.T) {
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
-		"     no findings\n" ||
-		!strings.Contains(errs, "no element writes work/state yet") {
+		"     not known: no check of the whole tree ran; se check --all runs it\n" ||
+		!strings.Contains(errs, "not checked: work/state is missing") {
 		t.Errorf("the default: %d %q %q", code, out, errs)
 	}
 }
@@ -489,6 +506,15 @@ func TestStatusListsTheFindings(t *testing.T) {
 	}
 }
 
+// A count that is not whole says so beside the numbers: work/state gives the words.
+func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"I": 0, "W": 3, "E": 0, "C": 0, "part": "2 rules not checked"}})
+	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status"); out != "Q ? N ? S ? I 0 W 3 E 0 C 0 (2 rules not checked)\n" {
+		t.Errorf("%q", out)
+	}
+}
+
 // L6.2 (AB5.2): the status command is a slash command too, and its help names the filter and the short form.
 func TestStatusIsASlashCommand(t *testing.T) {
 	st, ok := tools(t).Get("status")
@@ -510,10 +536,6 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	if code != 0 || errs != "" || !strings.Contains(out, "\n  cfg get  ") || !strings.Contains(out, "\n  cfg set  ") {
 		t.Errorf("se cfg -h: %d %q %q", code, out, errs)
 	}
-	code, out, errs = run(l, "tool", "call-listener", "--help")
-	if code != 0 || !strings.Contains(out, "tool call-listener start") || strings.Contains(out, "tool undo") {
-		t.Errorf("se tool call-listener --help: %d %q %q", code, out, errs)
-	}
 	if code, _, errs := run(l, "cfg"); code != 2 || !strings.Contains(errs, "se cfg get") {
 		t.Errorf("se cfg: %d %q", code, errs)
 	}
@@ -523,7 +545,7 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 			t.Errorf("se %v: taken by the line: %q %q", w, o.String(), e.String())
 		}
 	}
-	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "status") || slices.Contains(names, "push") {
+	if names := l.Names(); !slices.Contains(names, "cfg") || !slices.Contains(names, "push") || slices.Contains(names, "plan") {
 		t.Errorf("the first words of the shell commands: %v", names)
 	}
 }

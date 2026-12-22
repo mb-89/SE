@@ -1,0 +1,355 @@
+package hub
+
+import (
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/module"
+	"se/internal/msg"
+	"se/internal/msg/contract"
+)
+
+// The values of a workspace come over to the daemon that takes the place of the old one. What wins there is what wins
+// for any other build that opens the bucket (HUB1.5 V6): the values, while the defaults are the same, also when the
+// contracts changed; the defaults of the new build, when they changed. A part of the values counts as nothing.
+func TestValuesComeOver(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := portOf(t, old, "checks").Write(findingsSet, found("a.md", 1, "error")); err != nil {
+		t.Fatal(err)
+	}
+	all, err := bucketOf(t, old).All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := maps.Clone(all)
+	delete(part, seedKey)
+	for _, x := range []struct {
+		what   string
+		build  Contracts
+		left   map[string][]byte
+		values bool
+	}{{"the same build", embedded(t), all, true}, {"other contracts, the same defaults", otherShape(t), all, true},
+		{"other defaults", otherDefaults(t), all, false}, {"a part of the values", embedded(t), part, false}} {
+		f := NewFake(c)
+		next := machine{m: f, c: c}
+		if err := f.Spawn(); err != nil {
+			t.Fatal(err)
+		}
+		Left{Values: map[string]map[string][]byte{"a": x.left}}.take(func(ws string) (Conn, error) {
+			conn, _, err := Start(f, c, ws)
+			return conn, err
+		})
+		b := openOn(t, next, "a", x.build)
+		if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || v.Provided != x.values {
+			t.Errorf("%s: clock/minute %+v %v; want the old value %v", x.what, v, err, x.values)
+		}
+		n := 0
+		if x.values {
+			n = 1
+		}
+		if v, err := portOf(t, b, "checks").Read(findingsSet); err != nil || len(v.Messages) != n {
+			t.Errorf("%s: %s %+v %v; want %d findings", x.what, findingsSet, v, err, n)
+		}
+	}
+}
+
+// otherShape gives contracts that differ from the embedded ones in a text, not in a default.
+func otherShape(t *testing.T) Contracts {
+	t.Helper()
+	c := embedded(t)
+	ck, err := contract.Compile(msg.ContractsCUE + "\n#OnlyInThisBuild: string\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ck.Hash() == c.Checker.Hash() {
+		t.Fatal("the two builds have the same contracts")
+	}
+	c.Checker = ck
+	return c
+}
+
+// A part that does not come back from its stop does not hold the daemon: another one waits for its place.
+func TestAStuckStopDoesNotHoldTheDaemon(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	r.ph.starts.each(func(string, sio.Hub) func() { return func() { <-never } })
+	r.findings(t, "/w/a")
+	done := make(chan struct{})
+	go func() { r.ph.close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the daemon still waits for the stop of a part")
+	}
+}
+
+// The hub starts again by itself at most three times within a minute: a fault at every start ends the tries.
+func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	env := []string{"HOME=/h", WhyEnv + "=an old reason"}
+	for i := range maxFaults {
+		var ok bool
+		if env, ok = AgainEnv(env, "it crashed", now.Add(time.Duration(i)*time.Second)); !ok {
+			t.Fatalf("start %d refused; want three", i+1)
+		}
+	}
+	if !slices.Contains(env, "HOME=/h") || !slices.Contains(env, WhyEnv+"=it crashed") || len(env) != 3 {
+		t.Errorf("the environment is %v; want the old one, one reason and the times", env)
+	}
+	if _, ok := AgainEnv(env, "it crashed", now.Add(10*time.Second)); ok {
+		t.Error("a fourth start within a minute; want none")
+	}
+	if _, ok := AgainEnv(env, "it crashed", now.Add(2*time.Minute)); !ok {
+		t.Error("no start after a quiet minute")
+	}
+}
+
+// A stuck part of the daemon asks for a new daemon; a stuck part of the module host ends that process only. Both
+// are critical findings, and a panic that cost one ask is a warning.
+func TestAStuckPartIsEnded(t *testing.T) {
+	r := newMachineRig(t)
+	var ended []string
+	r.ph.hosted = func(_, name string) bool { return name == "doc/get" }
+	r.ph.endHost = func() { ended = append(ended, "modules") }
+	r.ph.again = make(chan stuck, 1)
+	r.findings(t, "/w/a")
+	ws := Workspace("/w/a")
+	r.ph.fault(ws)(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
+	if len(ended) != 1 || len(r.ph.again) != 0 {
+		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
+	}
+	r.ph.fault(ws)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	select {
+	case s := <-r.ph.again:
+		if s.workspace != ws {
+			t.Errorf("stuck in %q; want %q", s.workspace, ws)
+		}
+	default:
+		t.Error("a stuck guard asks for no new daemon")
+	}
+	r.ph.fault(ws)(Fault{Name: "vc/read", Cause: "panic: planted"})
+	var got []string
+	for _, f := range r.ph.machine.list {
+		got = append(got, f.ID+" "+f.Severity)
+	}
+	slices.Sort(got)
+	want := []string{"hub.part.panic@vc/read warning", "hub.part.stuck@doc/get critical", "hub.part.stuck@guard/check critical"}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %v; want %v", got, want)
+	}
+}
+
+// Only a new build and a stuck part hand over to another daemon.
+func TestWhoHandsOver(t *testing.T) {
+	for _, err := range []error{ErrReplaced, ErrStuck} {
+		if !HandsOver(err) {
+			t.Errorf("%v: no handover", err)
+		}
+	}
+	for _, err := range []error{nil, errors.New("x"), error(&msg.Refusal{})} {
+		if HandsOver(err) {
+			t.Errorf("%v: a handover", err)
+		}
+	}
+}
+
+// What the hub had open outlives a crash of it in the module host, and the next hub opens it: the workspaces whose
+// folder is still there, so that their writers start. A hub that ends in order leaves no module host behind.
+func TestAFreshHubOpensWhatTheCrashedOneHad(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	old := newMachineRig(t).ph
+	old.setTell(func(l Left) { _ = h.fwd.conn.Publish(module.StandSubject, mustJSON(l)) })
+	for _, top := range []string{"/w/a", "/w/gone", "/w/b"} {
+		if _, ok := old.workspace(top); !ok {
+			t.Fatal(top)
+		}
+	}
+	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	old.session("s-1", true, now)
+	h.f.Kill()
+	var left Left
+	select {
+	case b := <-h.orphan:
+		if err := json.Unmarshal(b, &left); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("the module host did not see the crash")
+	}
+	r := newMachineRig(t)
+	r.ph.sessions.take(left.Sessions)
+	r.ph.reopen(left.Open, func(top string) bool { return top != "/w/gone" })
+	if r.started["/w/a"] != 1 || r.started["/w/b"] != 1 || r.started["/w/gone"] != 0 {
+		t.Errorf("the writers started: %v; want those of a and b once", r.started)
+	}
+	if !r.ph.sessions.live(now) {
+		t.Error("the open session is not known: the hub would stop idle under it")
+	}
+}
+
+// A project whose start never ends, as on a disk that does not answer, holds no other project and not the end of the
+// daemon.
+func TestAHungProjectHoldsNoOther(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	r.ph.starts.each(func(top string, _ sio.Hub) func() {
+		if top == "/w/hung" {
+			<-never
+		}
+		return nil
+	})
+	within := func(what string, fn func()) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() { defer close(done); fn() }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second): // a hang guard only
+			t.Fatalf("%s hangs", what)
+		}
+	}
+	within("the hung project", func() {
+		if _, ok := r.ph.workspace("/w/hung"); ok {
+			t.Error("the hung project is given out before its starters ran")
+		}
+	})
+	within("another project", func() {
+		if _, ok := r.ph.workspace("/w/b"); !ok {
+			t.Error("another project does not open")
+		}
+	})
+	within("a new part", func() {
+		n := 0
+		r.ph.starts.each(func(string, sio.Hub) func() { n++; return nil })
+		if n == 0 {
+			t.Error("the new part did not start in the other project")
+		}
+	})
+	within("a finding", func() { r.ph.finding(portTaken) })
+	within("the end of the daemon", r.ph.close)
+}
+
+// An open project whose folder does not answer any more is given out no more, and holds no other and no new part.
+func TestAFolderThatStopsToAnswerHoldsNoOther(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	var hangs atomic.Bool
+	r.ph.starts.folder = func(top string) string {
+		if top == "/w/hung" && hangs.Load() {
+			<-never
+		}
+		return "project"
+	}
+	for _, top := range []string{"/w/hung", "/w/b"} {
+		if _, ok := r.ph.workspace(top); !ok {
+			t.Fatalf("%s does not open", top)
+		}
+	}
+	hangs.Store(true)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.ph.starts.renewAll()
+		if _, ok := r.ph.workspace("/w/b"); !ok {
+			t.Error("the other project is not given out")
+		}
+		if _, ok := r.ph.workspace("/w/hung"); ok {
+			t.Error("the hung project is given out: its parts would wait for the disk")
+		}
+		r.ph.close()
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second): // a hang guard only
+		t.Error("the hung project holds the daemon")
+	}
+}
+
+// A project whose folder does not answer after a crash holds none of the others that were open.
+func TestAHungProjectHoldsNoOtherAfterACrash(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	go r.ph.reopen([]string{"/w/hung", "/w/b"}, func(top string) bool {
+		if top == "/w/hung" {
+			<-never
+			return false
+		}
+		return true
+	})
+	if err := waitFor(func() bool { return slices.Equal(r.ph.starts.tops(), []string{"/w/b"}) }); err != nil {
+		t.Errorf("open are %v; want /w/b", r.ph.starts.tops())
+	}
+}
+
+// A project that does not open is a critical finding until it opens.
+func TestAProjectThatDoesNotOpenIsTold(t *testing.T) {
+	r := newMachineRig(t)
+	ready, limit := make(chan struct{}), make(chan time.Time)
+	done := make(chan struct{})
+	go func() { r.ph.late("/w/hung", ready, limit); close(done) }()
+	limit <- time.Time{}
+	if err := waitFor(func() bool { return len(r.findings(t, "/w/b")) == 1 }); err != nil {
+		t.Error("nobody told of the project that does not open")
+	}
+	close(ready)
+	<-done
+	if got := r.findings(t, "/w/b"); len(got) != 0 {
+		t.Errorf("the project opened, and the findings are %v", got)
+	}
+}
+
+// A lock that a hub holds while it ends is taken once it is free; a hub that stands is left alone.
+func TestAStartWaitsForAHubThatEnds(t *testing.T) {
+	c := &tickClock{Fake: clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))}
+	f := NewFake(c)
+	unlock, err := lockHub(f.tryLock, "/run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stands := true
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); !HubRuns(err) || c.slept != 0 {
+		t.Errorf("a hub that stands: %v after %d waits; want the refusal at once", err, c.slept)
+	}
+	stands = false
+	c.at = func() {
+		if c.slept == 3 {
+			unlock()
+		}
+	}
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); err != nil {
+		t.Errorf("a hub that ends: %v; want its lock", err)
+	}
+	if _, err := waitLock(f.tryLock, "/run", c, func() bool { return stands }); !HubRuns(err) {
+		t.Errorf("a hub that does not end: %v; want the refusal", err)
+	}
+}
+
+// tickClock runs at after each sleep.
+type tickClock struct {
+	*clock.Fake
+	slept int
+	at    func()
+}
+
+func (c *tickClock) Sleep(d time.Duration) {
+	c.Fake.Sleep(d)
+	if c.slept++; c.at != nil {
+		c.at()
+	}
+}

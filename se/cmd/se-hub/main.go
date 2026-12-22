@@ -60,7 +60,7 @@ func run(env map[string]string) int {
 	dir := hub.Dir(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Folder: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Lock: osdoor.Real{}.TryLock, Modules: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial,
 		Program: func() string { return programs.StampOf(start) }, Env: env,
 		ModuleHost: []string{hostProgram(start), "modules"}}
 	err := hub.Serve(dir, idle, done, doors, modules)

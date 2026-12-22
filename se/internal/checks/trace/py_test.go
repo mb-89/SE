@@ -1,7 +1,8 @@
 package trace
 
-// The adapter of the parity test (D7): it reads the inputs that tools/trace.py reads, as the script reads them, and
-// gives the nodes of the trace. It also reads the script's printed lines as marks. The rules themselves are SE's.
+// The adapter of the parity test (D7): it reads the inputs of the script tools/trace.py, which Git keeps, as the
+// script read them, and gives the nodes of the trace. It also reads the script's printed lines as marks. The rules
+// themselves are SE's.
 
 import (
 	"encoding/json"

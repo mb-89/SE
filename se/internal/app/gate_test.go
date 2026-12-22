@@ -51,9 +51,6 @@ func TestNoTextNamesCheckpoint(t *testing.T) {
 		default:
 			return nil
 		}
-		if strings.HasSuffix(p, filepath.Join("resolve", "old-tools.yaml")) {
-			return nil // the record of what became of each old tool: "checkpoint, dropped"
-		}
 		b, err := os.ReadFile(p)
 		if err == nil && named.Match(b) {
 			t.Errorf("%s names se checkpoint", p)

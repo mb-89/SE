@@ -1,6 +1,6 @@
 // Package log is the Log element (LOG1): one log for every element. Each element's log lines reach it as
-// log/append on the hub; it keeps them in one JetStream stream per workspace, one subject per session, on disk in
-// the hub's store folder (LOG1.4). The local notes are one key-value bucket of the same hub (notes.go).
+// log/append on the hub; it writes one plain-text file per session in the user's state folder, outside the
+// repository (LOG1 D1). The files are behind the door Store (se/internal/io/logfile).
 package log
 
 import (
@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -17,53 +16,42 @@ import (
 // Name is the request this file answers.
 const Name = "log/append"
 
+// Head is the first line of every session's file (the format of the lines, as op-log/1 had).
+const Head = "# format: se-log/1"
+
 // TimeFormat is the time of a line: the clock port's time in UTC with milliseconds (Q14, LOG1 open point 1).
 const TimeFormat = "2006-01-02T15:04:05.000Z"
 
-// StreamLimit is the size of a workspace's log stream: the oldest lines go past it, never by age (LOG1.4 L1).
-const StreamLimit = hub.StreamMax
-
-// StreamName is the stream of the log of workspace (LOG1.4 L1).
-func StreamName(workspace string) string { return "LOG_" + workspace }
-
-// NotesBucket is the key-value bucket of the local notes of workspace (LOG1.4 L4).
-func NotesBucket(workspace string) string { return "notes_" + workspace }
-
-// Subject is the subject of the log of session in the stream.
-func Subject(session string) string { return "log." + session }
-
-// OpenStream opens the log stream of workspace on the connection conn, or makes it (LOG1.4 L1).
-func OpenStream(conn hub.Conn, workspace string) (hub.Stream, error) {
-	return conn.Stream(StreamName(workspace), []string{"log.>"}, hub.StreamLimits{MaxBytes: StreamLimit})
-}
-
-// OpenNotes opens the notes bucket of workspace on the connection conn, or makes it: on disk (LOG1.4 L4).
-func OpenNotes(conn hub.Conn, workspace string) (hub.Bucket, error) {
-	return conn.Bucket(NotesBucket(workspace), hub.File)
+// Store is the door of the log files: Append adds one line and its line break to the file of a session in one
+// write; a file that ends in a part line gets a line break first; a new file starts with Head.
+type Store interface {
+	Append(session, line string) error
+	// Read gives the whole file of session; a missing file is fs.ErrNotExist.
+	Read(session string) (string, error)
 }
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape (ported from
 // learn/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
 var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
 
-// Log is the Log element's append: it turns each log message into one line, one entry of its session's subject.
+// Log is the Log element's append: it turns each log message into one line of its session's file.
 type Log struct {
-	stream hub.Stream
-	clock  sio.Clock
+	store Store
+	clock sio.Clock
 
 	mu   sync.Mutex       // one line at a time, so the file order is the time order
 	lost map[string]*loss // per session: the lines not written since the last line written
 }
 
-// loss is the lines of a session that the stream did not take: the time of the first and their count.
+// loss is the lines of a session that the store did not take: the time of the first and their count.
 type loss struct {
 	since string
 	n     int
 }
 
-// New gives the element on the log stream of its workspace and the clock port.
-func New(stream hub.Stream, clock sio.Clock) *Log {
-	return &Log{stream: stream, clock: clock, lost: map[string]*loss{}}
+// New gives the element on the door store and the clock port.
+func New(store Store, clock sio.Clock) *Log {
+	return &Log{store: store, clock: clock, lost: map[string]*loss{}}
 }
 
 // Serve answers log/append and log/read on the port of the instance log until stop.
@@ -90,8 +78,8 @@ func (l *Log) AppendRaw(data []byte) ([]msg.Message, error) {
 	return l.Append(&e)
 }
 
-// Append writes the log message ask as one entry of its session's subject, and answers an empty answer. When lines of
-// the session were lost before, a gap line comes first and the answer's text warns of them. A line the stream does
+// Append writes the log message ask as one line of its session's file and answers an empty answer. When lines of
+// the session were lost before, a gap line comes first and the answer's text warns of them. A line the store does
 // not take is refused with Q5 and kept as a loss for the next line.
 func (l *Log) Append(ask msg.Message) ([]msg.Message, error) {
 	if err := checkAsk(Name, "log", "a log message", ask); err != nil {
@@ -108,13 +96,13 @@ func (l *Log) Append(ask msg.Message) ([]msg.Message, error) {
 	if g := l.lost[e.Session]; g != nil {
 		text := fmt.Sprintf("%d log lines not written since %s", g.n, g.since)
 		gap := strings.Join([]string{now, e.Session, "log", "gap", text}, "\t")
-		if _, err := l.stream.Append(Subject(e.Session), gap); err != nil {
+		if err := l.store.Append(e.Session, gap); err != nil {
 			return nil, l.refuse(e.Session, now, err)
 		}
 		delete(l.lost, e.Session)
 		warn = "warning: " + text
 	}
-	if _, err := l.stream.Append(Subject(e.Session), Line(now, e)); err != nil {
+	if err := l.store.Append(e.Session, Line(now, e)); err != nil {
 		return nil, l.refuse(e.Session, now, err)
 	}
 	return []msg.Message{&msg.Answer{Text: warn}}, nil
@@ -130,9 +118,9 @@ func (l *Log) refuse(s, now string, err error) error {
 	g.n++
 	return &msg.Refusal{
 		Cause:       fmt.Sprintf("the log line of session %s was not written: %v", s, err),
-		Expectation: "each log line is kept by the hub's log stream",
-		Remedy: "start the hub again and check the room in its state folder (XDG_STATE_HOME, HOME or " +
-			"LOCALAPPDATA); the next line written names the gap since " + g.since,
+		Expectation: "each log line is written to its session's file in the state folder",
+		Remedy: "make the state folder writable (XDG_STATE_HOME, HOME or LOCALAPPDATA); the next line written " +
+			"names the gap since " + g.since,
 	}
 }
 
@@ -155,10 +143,9 @@ func Line(now string, e *msg.Log) string {
 	return strings.Join(fields, "\t")
 }
 
-// session refuses a session name that is no subject token of the stream: only letters, digits, ".", "_" and "-", and
-// no empty part between dots.
+// session refuses a session name that is no file name: only letters, digits, ".", "_" and "-", and not "." or "..".
 func session(s string) error {
-	ok := s != "" && !strings.HasPrefix(s, ".") && !strings.HasSuffix(s, ".") && !strings.Contains(s, "..")
+	ok := s != "" && s != "." && s != ".."
 	for _, r := range s {
 		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-') {
 			ok = false
@@ -167,7 +154,7 @@ func session(s string) error {
 	if ok {
 		return nil
 	}
-	return &msg.Refusal{Cause: fmt.Sprintf("the session %q is no subject of the log", s),
+	return &msg.Refusal{Cause: fmt.Sprintf("the session %q is no file name", s),
 		Expectation: "a session of letters, digits, \".\", \"_\" and \"-\"",
 		Remedy:      "send the session id of the harness"}
 }
@@ -188,6 +175,5 @@ func checkAsk(name, want, what string, ask msg.Message) error {
 	return nil
 }
 
-// stateRemedy is the remedy of a hub fault: the hub keeps the log and the notes in its store folder, in the state folder.
-const stateRemedy = "check that the hub runs, and the room and rights of the state folder " +
-	"(XDG_STATE_HOME, HOME or LOCALAPPDATA)"
+// stateRemedy is the remedy of a store fault: the files are in the state folder.
+const stateRemedy = "check the state folder (XDG_STATE_HOME, HOME or LOCALAPPDATA) and its rights"

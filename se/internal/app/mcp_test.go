@@ -5,10 +5,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"se/internal/io/vcs"
 )
 
-// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A call whose
-// element is not built gives the not-built refusal as a tool error. The protocol is tested in internal/mcp.
+// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A tool
+// runs what its shell command runs, and a refusal is a tool error. The protocol is tested in internal/mcp.
 func TestMCP(t *testing.T) {
 	x, _ := world(t, true)
 	in := strings.Join([]string{
@@ -54,10 +56,32 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.Contains(c.Content[0].Text, "holds no package") {
-		t.Errorf("se_push (the Work module answers; this session claimed no package): %+v", c)
+	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: refused: ") || !strings.Contains(c.Content[0].Text, "se push on the work branch") {
+		t.Errorf("se_push: %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])
+	}
+}
+
+// Claude Code names its session to the MCP server, so se_push is the agent's in its chat: the merge commit names the
+// settings of the chat that were in force (C18).
+func TestMCPPushNamesTheChatSettings(t *testing.T) {
+	x, tree := world(t, true)
+	g := x.VCS.(*vcs.Fake)
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("a.md", []byte("One line.\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
+	run(x, "", "check", "--all")
+	x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "c1"}
+	_, out, errs := run(x, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"se_push","arguments":{}}}`, "mcp")
+	log, err := g.Log("main")
+	if err != nil || len(log) == 0 || log[0].Trailers.Get("SE-Chat-Setting") != "rule.tst-002.level=warning" {
+		t.Errorf("%s %s; the log of main: %+v %v", out, errs, log, err)
 	}
 }

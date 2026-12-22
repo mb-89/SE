@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/resolve"
+	"se/internal/testkit/golden"
 )
 
 // T1 (MOD1.3, card): the commands from the moved files equal the golden list, taken from the old shared folder
@@ -29,12 +30,18 @@ func TestHelpListsTheSameCommands(t *testing.T) {
 		lines = append(lines, fmt.Sprintf("%s|%s|%s|%s", tl.Element, tl.Name, tl.Purpose, strings.Join(ps, ";")))
 	}
 	slices.Sort(lines)
+	got := strings.Join(lines, "\n") + "\n"
+	if golden.Renew() {
+		if err := os.WriteFile("testdata/commands.golden", []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want, err := os.ReadFile("testdata/commands.golden")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(lines, "\n") + "\n"; got != string(want) {
-		t.Errorf("the commands differ from the golden list:\n got %s\nwant %s", got, want)
+	if got != string(want) {
+		t.Errorf("the commands differ from the golden list; remedy: %s\n got %s\nwant %s", golden.Remedy(t), got, want)
 	}
 }
 
@@ -62,7 +69,7 @@ func TestEveryModuleFileLoads(t *testing.T) {
 		"internal/help/module.yaml", "internal/hub/module.yaml", "internal/installed/module.yaml",
 		"internal/io/browser/module.yaml", "internal/io/clock/module.yaml", "internal/io/files/module.yaml",
 		"internal/io/forge/module.yaml", "internal/io/harness/module.yaml", "internal/io/localdoor/module.yaml",
-		"internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",
+		"internal/io/logfile/module.yaml", "internal/io/osdoor/module.yaml", "internal/io/programs/module.yaml",
 		"internal/io/releases/module.yaml", "internal/io/statedir/module.yaml", "internal/io/vcs/module.yaml",
 		"internal/io/watch/module.yaml", "internal/items/module.yaml", "internal/learn/module.yaml",
 		"internal/log/module.yaml", "internal/pages/module.yaml", "internal/process/module.yaml", "internal/sedoc/module.yaml",

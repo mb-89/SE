@@ -12,6 +12,7 @@ import (
 
 	"se/internal/hub"
 	"se/internal/io/clock"
+	"se/internal/io/logfile"
 	selog "se/internal/log"
 	"se/internal/msg"
 	"se/internal/testkit/shipped"
@@ -37,7 +38,7 @@ func events(t *testing.T) []byte {
 // logOf gives a session log of s-41 in the format se-log/1 with the lines given (time, source, kind, text).
 func logOf(lines ...[4]string) string {
 	var b strings.Builder
-	b.WriteString("# format: se-log/1\n")
+	b.WriteString(selog.Head + "\n")
 	for _, l := range lines {
 		b.WriteString(l[0] + "\ts-41\t" + l[1] + "\t" + l[2] + "\t" + l[3] + "\n")
 	}
@@ -90,13 +91,9 @@ func (s *steps) Now() time.Time {
 	return s.Fake.Now()
 }
 
-// options gives the options of a test replay: fake clocks, a fake log stream, version 0.4.0.
-func options(rs ...Responder) (Options, hub.Stream) {
-	conn := hub.NewStatic(clock.NewFake(at)).Conn()
-	store, err := selog.OpenStream(conn, "replay")
-	if err != nil {
-		panic(err)
-	}
+// options gives the options of a test replay: fake clocks, a fake log store, version 0.4.0.
+func options(rs ...Responder) (Options, *logfile.Fake) {
+	store := logfile.NewFake(selog.Head)
 	return Options{Modules: shipped.FS(), Clock: &steps{Fake: clock.NewFake(at)}, BusClock: clock.NewFake(at), Store: store,
 		Version: "0.4.0", Responders: rs}, store
 }
@@ -138,8 +135,7 @@ func TestSameVerdicts(t *testing.T) {
 		t.Errorf("events %d; want the 14 of the recording", r.Events)
 	}
 	// B9: one log/append line records the replay, as an operation.
-	var f string
-	_ = store.Read(selog.Subject("replay-s-41"), func(l string) error { f += l + "\n"; return nil })
+	f := store.File("replay-s-41")
 	if n := strings.Count(f, "\toperation\t"); n != 1 || !strings.Contains(f, "replay of s-41") {
 		t.Errorf("the replay's log: %q; want one operation line that names the replay of s-41", f)
 	}

@@ -1,25 +1,17 @@
-benchmark|benchmark history|list and compare the benchmark runs|shell=prints one row per run;tool=gives the agent the runs
-benchmark|benchmark run|run the benchmark on the person's yes|shell=asks y/N, then runs the benchmark in its own sessions;tool=runs the benchmark for the agent
-benchmark|benchmark|ask the agent whether to run the benchmark|session=the agent recommends a run or not; a yes runs it
-checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; exit 1 while anything fails, then asks y/N;tool=starts the release for the agent
+checks|release|start a release - run every check at full strictness, then ask to release|session=runs the release and lists what passes and what fails;shell=runs the release; it is refused while anything fails, then asks y/N;tool=runs the release for the agent up to the person's yes
 help|help|answer a question about SE from the help entries|session=the agent shows the matching entry, or answers from the project and says that no entry exists;shell=searches the entries and prints the match or the list; starts no agent;tool=gives the agent the entries that match the question
 learn|note|record a note with its source, and go on|session=records the note from this chat and says "noted";shell=records the note from the shell;tool=records a note for the agent
-learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;tool=runs the retro for the agent
+learn|retro|run the retro, and the overhaul first when one is due|session=runs the retro and gives the link to the report;shell=writes the report and prints its bottom line and its place;tool=runs the retro for the agent
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
-pages|review import|bring the comments of returned copies of a page back onto today's page|session=takes the copies and gives the same answer in the chat;shell=takes the copies and prints the copies taken and refused, the authors, the counts, and each comment that moved or lost its place;tool=takes the copies for the agent
-pages|snapshot|make a static snapshot of a page, to keep or send|session=writes the snapshot and gives its path in the chat;shell=writes the snapshot and prints its path;tool=writes the snapshot for the agent
-process|new|make a new SE project|shell=makes the project in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
+process|new|make a new SE project|shell=makes the project in a new folder, or makes this repository an SE project;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
 sedoc|doc get|read an SE document with its hash|shell=prints the document as JSON with its hash;tool=gives the agent the document and its hash
 sedoc|doc patch|change an SE document by a JSON Patch, all or nothing|shell=applies the patch and prints the new hash, or the wrong fields;tool=applies the patch; a wrong value is refused with the allowed values
 sedoc|doc render|write the standalone HTML page of an SE document|shell=writes the page and prints its path;tool=writes the page and gives its path
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
-settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=changes a chat setting for the agent; a project setting or a guard is refused
-shell|tool call-listener start|let the agent follow a video call|shell=sets up the recording device for the call
-shell|tool call-listener stop|stop following the call|shell=restores the audio settings
+settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
 vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
 work|next|propose the next step toward the goal, with its reason|session=proposes the step; a yes starts it;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role
-work|plan publish|keep the package issues of the forge in step with the blessed plan|tool=publishes the plan to the package issues, or counts what it would write
-work|push|push the agent's package to its own branch, once the checks pass|tool=merges the base, asks the checks and pushes the package branch
+work|push|push the work onto the default branch, once the checks pass|shell=merges, checks and pushes the work;tool=merges, checks and pushes the agent's work
 work|status|print the status summary, or the counts and items a filter selects|session=shows the status summary, or the counts and items the filter selects;shell=prints the status summary as one line; with a filter, one line per count and item

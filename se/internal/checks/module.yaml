@@ -4,12 +4,13 @@ element: checks
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
-    help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
+    help: Merges into the release branch, and runs every check and the release suite at full strictness. It lists what passes and what fails. Once all pass, it asks for your yes in a terminal, then pushes and tags.
     places:
-      shell: runs the release; exit 1 while anything fails, then asks y/N
+      shell: runs the release; it is refused while anything fails, then asks y/N
       session: runs the release and lists what passes and what fails
-      tool: starts the release for the agent
+      tool: runs the release for the agent up to the person's yes
     request: release/start
+    needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
     schema: '"off" | "info" | "warn" | *"error" | "critical"'
@@ -52,7 +53,7 @@ parameters:
     help: the level of the finding that Vale, the prose checker, does not run
   - key: checks.background
     schema: '"off" | *"on"'
-    help: whether SE checks the changed files by itself in the background once they are quiet, so the status bar shows the findings (a project setting)
+    help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
   - key: tests.background
     schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
@@ -76,6 +77,10 @@ sentinel:
     help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
+  - name: files.link-outside
+    help: A link in the repository to a file outside it lets a later write leave the repository.
+    expectation: a link in the repository leads to a file of the repository
+    remedy: copy the file into the repository, or leave it where it is
 help:
   - topic: finding
     kind: term
@@ -157,6 +162,75 @@ help:
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
     see: [release]
+  - topic: ids-001
+    kind: rule
+    text: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file. Give that file a new ID with se id, and change the links to it.
+    see: [id]
+  - topic: ids-002
+    kind: rule
+    text: Each item ID comes from the ID service, so that no two items get one ID. An ID made by hand can be in use on another branch. Take an ID with se id, and give it to the item.
+    see: [id]
+  - topic: trc-001
+    kind: rule
+    text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
+  - topic: des-004
+    kind: rule
+    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out.
+  - topic: doc-001
+    kind: rule
+    text: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises. Correct the link, or add the file.
+  - topic: doc-003
+    kind: rule
+    text: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English). Split the sentence, or use the word that the finding names.
+  - topic: tpl-001
+    kind: rule
+    text: Each output of a step has every heading of the step's template, so that a reviewer finds each part. Add the heading that the finding names.
+  - topic: mod-001
+    kind: rule
+    text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
+  - topic: tst-001
+    kind: rule
+    text: Every test passes before the work is pushed. Read the failure, fix the code or the test, and run se test again.
+  - topic: tst-002
+    kind: rule
+    text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.
+  - topic: tst-003
+    kind: rule
+    text: The tests of an I/O module run against the real thing after its code or its contract changed, so that the stand-in of the other tests stays true. Run se test.
+  - topic: se-001
+    kind: rule
+    text: A check tool that a rule needs did not run, so the rule checked nothing. Install the tool that the finding names, then check again.
+  - topic: se-002
+    kind: rule
+    text: Every file that SE stores starts with its format line, so that a later SE can read it. Restore the file from Git, or add the line that the finding names.
+  - topic: se-003
+    kind: rule
+    text: SE writes every operation to its log, which the retro reads. The finding says why a line was not written.
+    see: [retro]
+  - topic: se-005
+    kind: rule
+    text: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
+  - topic: se-006
+    kind: rule
+    text: A command of SE failed by its own fault, not yours. Run it again as the finding says; the finding closes when the command works. A push to dev shows the open ones.
+  - topic: se-007
+    kind: rule
+    text: A check needed test results, and the tests did not run. Run se test.
+  - topic: se-008
+    kind: rule
+    text: SE's hooks and installed files must be in force, or its checks do not run. Run the setup of SE again as the finding says.
+  - topic: se-009
+    kind: rule
+    text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
+  - topic: trace.orphan
+    kind: rule
+    text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
+  - topic: trace.unknown
+    kind: rule
+    text: Every ID in a trace names an item that exists. Correct the ID, or add the item.
+  - topic: trace.clipped
+    kind: rule
+    text: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on. Take the requirement out of the backlog, or remove the link.
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -176,10 +250,14 @@ ports:
   settings: {port: in settings, name: settings/effective}
   clock: {port: in state, name: clock/minute}
   verdict: {port: answer request verdict, name: checks/verdict}
+  run-files: {port: answer request item, name: checks/run}
+  files: {port: in state, name: files/changed}
+  since: {port: call request item, name: files/since}
   start: {port: answer request answer, name: release/start}
   confirm: {port: answer request verdict, name: release/confirm}
   guard: {port: call action verdict, name: guard/check}
   query: {port: call request item, name: items/query}
+  ids: {port: call request item, name: items/ids}
   vc-read: {port: call request item, name: vc/read}
   vc-write: {port: call request answer, name: vc/write}
   run: {port: call request answer, name: programs/run}
@@ -196,5 +274,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel]
+code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
 part: true

@@ -14,6 +14,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // schema is the key schema of the tests.
@@ -66,7 +67,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, _ := project(t, "main")
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "tst-002") {
@@ -125,6 +126,12 @@ func TestStartAddsNoReport(t *testing.T) {
 	}
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "session start") {
 		t.Errorf("op log %q; want the session start logged", b)
+	}
+	_ = tree.Seed(stepsFile, []byte("no process"))
+	for _, src := range []string{"startup", "resume", "compact"} { // each start says that the process cannot be read
+		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) != 1 {
+			t.Errorf("%s with a broken process: got %+v; want one warning", src, a)
+		}
 	}
 }
 
@@ -191,7 +198,7 @@ func TestAgentCallNamesTheChat(t *testing.T) {
 func TestUnknownKeyClosest(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for args, want := range map[string]string{
-		"learn.retro_evry 5":      "/se-config set learn.retro_every 5",
+		"learn.retro_evry 5":      "se config set learn.retro_every 5",
 		"rule.tst-002.levl loud":  "use rule.tst-002.level",
 		"rule.doc-003.of 1":       "use rule.doc-003.on",
 		"learn.retro_every.x yes": "use learn.retro_every",
@@ -299,6 +306,62 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 	}
 }
 
+// A guard away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies
+// none without it (settings.take), so /se-config writes none and its reader applies none. The two give one value.
+func TestGuardNeedsItsReason(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	schema := NewSchema(schema, map[string]any{"guard.files.outside": "block"})
+	typed := func(args string) cli.Answer {
+		return Typed(x, schema, sio.Event{Kind: "prompt", Name: "se-config", Chat: "c1", Args: args})
+	}
+	level := func() any { v, _ := Read(x, schema, "c1").Get("guard.files.outside"); return v.Value }
+	if a := typed("set guard.files.outside off"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "needs a reason") ||
+		a.Note.Remedy != "/se-config set guard.files.outside off --reason \"why\"" {
+		t.Errorf("with no reason: %+v", a)
+	}
+	if a := Config(x, schema, []string{"set", "guard.files.outside", "off"}); a.Kind != cli.Refusal || // a terminal has no chat
+		a.Note.Remedy != "se config set guard.files.outside off --project --reason \"why\"" {
+		t.Errorf("in a terminal with no reason: %+v", a)
+	}
+	if a := typed("set guard.files.outside loud --reason r"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "off, warn, block") {
+		t.Errorf("no level: %+v", a)
+	}
+	if a := typed("set guard.files.outside off --reason \"a spike\""); a.Kind != cli.Done || level() != "off" {
+		t.Errorf("for the chat: %+v, level %v", a, level())
+	}
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "guard.files.outside: {value: off, why: a spike, by: person}\n" {
+		t.Errorf("chat layer %q", b)
+	}
+	if a := typed("reset guard.files.outside"); a.Kind != cli.Done || level() != "block" {
+		t.Errorf("reset: %+v, level %v", a, level())
+	}
+	if a := typed("set guard.files.outside warn --project --reason r"); a.Kind != cli.Done || level() != "warn" {
+		t.Errorf("for the project: %+v, level %v", a, level())
+	}
+	if es, _ := settings.ParseProject(read1(t, tree, "se.yaml")); es["guard.files.outside"].Why != "r" {
+		t.Errorf("se.yaml keeps no reason: %+v", es["guard.files.outside"])
+	}
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: \"off\"\n"))
+	if v, err := Read(x, schema, "c1").Get("guard.files.outside"); v.Value != "warn" || err == nil {
+		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
+	}
+	tree.Delete(".se/sessions/c1.yaml") // a restart of the machine: the transcript gives the reason too
+	x.Harness.(*harness.Fake).Chats["c1"] = []string{
+		`{"type":"user","message":{"content":"/se-config set guard.files.outside off --reason \"a spike\""}}`}
+	if a := Start(x, schema, startEvent("resume")); a.Kind != cli.Done || level() != "off" {
+		t.Errorf("after a restart: %+v, level %v", a, level())
+	}
+}
+
+func read1(t *testing.T, tree *files.Fake, p string) []byte {
+	t.Helper()
+	b, err := tree.Read(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 // Finding 5 of the wave 5 review, on YAML since ST1.5: se.yaml is read by ST1.1's reader: quoted keys, the long
 // form and nested maps count. A file that is no YAML map has no keys: show names the cause, and set refuses with it.
 func TestSettingsAreYAML(t *testing.T) {
@@ -356,9 +419,9 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 	}
 }
 
-// C04 error 4 (A14): with no chat file the chat layer is rebuilt from the person's /se-config commands in the chat's
-// transcript, in order; a refused command, a project set and the agent's words count for nothing. A later set
-// keeps what was rebuilt.
+// C04 error 4 (A14): when the chat file is gone, a resumed session writes it from the person's /se-config commands in
+// the chat's transcript, in order; a refused command, a project set and the agent's words count for nothing. se config
+// does the same when no resume came between, and a later set keeps what was rebuilt.
 func TestChatLayerFromTheTranscript(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	user := func(text string) string {
@@ -373,6 +436,9 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 		`{"type":"assistant","message":{"role":"assistant","content":"/se-config set rule.tst-002.level info"}}`,
 		user("<command-name>/se-config</command-name>\n<command-args>set learn.retro_every 9</command-args>"),
 	}
+	if a := Start(x, schema, startEvent("resume")); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		t.Fatalf("resume: %+v", a)
+	}
 	in := Read(x, schema, "c1")
 	for key, want := range map[string]Value{"rule.tst-002.level": {"warning", "chat"}, "learn.retro_every": {9, "chat"},
 		"rule.doc-003.on": {false, "project"}} {
@@ -380,6 +446,7 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 			t.Errorf("%s: %+v %v", key, v, err)
 		}
 	}
+	tree.Delete(".se/sessions/c1.yaml")
 	if a := config(x, schema, "c1", "prompt", "/se-config set", []string{"set", "rule.tst-002.level", "info"}); a.Kind != cli.Done {
 		t.Fatalf("set: %+v", a)
 	}

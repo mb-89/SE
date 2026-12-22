@@ -11,6 +11,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // rule is the restate rule: what is picked, the order, the caps and the words (D3). Go holds none of them.
@@ -36,6 +37,10 @@ func Restate(p sio.HubPort, source, pkg string) ([]string, error) {
 		in["known"] = true
 		in["state"] = v.Messages[0]
 	}
+	picked, err := severities([]byte(rule))
+	if err != nil {
+		return nil, err
+	}
 	findings := []any{}
 	for _, name := range findingNames() {
 		v, err := p.Read(name)
@@ -47,11 +52,24 @@ func Restate(p sio.HubPort, source, pkg string) ([]string, error) {
 		}
 		in["known"] = true
 		for _, m := range v.Messages {
-			findings = append(findings, m)
+			if f, ok := m.(*msg.Finding); ok {
+				if _, ok := picked[f.Severity]; ok {
+					findings = append(findings, m)
+				}
+			}
 		}
 	}
 	in["findings"] = findings
 	return Rule([]byte(rule), in)
+}
+
+// severities gives the severities that the restate rule picks.
+func severities(rule []byte) (map[string]int, error) {
+	var out map[string]int
+	if err := cuecontext.New().CompileBytes(rule).LookupPath(cue.ParsePath("severities")).Decode(&out); err != nil {
+		return nil, fmt.Errorf("restate.cue: %w", err)
+	}
+	return out, nil
 }
 
 // Rule gives the lines of the restate rule for in, the JSON input of restate.cue (its field in).

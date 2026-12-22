@@ -77,7 +77,7 @@ func Installed(fsys fs.FS, dir string) ([]*Manifest, error) {
 // Core gives the manifests of the hub and of its doors: what the hub needs to run at all. They are part of the hub
 // and in every plan; no component list names them (MOD1.11).
 func Core() ([]*Manifest, error) {
-	ms, err := Load(se.Core(), "se")
+	ms, err := load(se.Core(), "se", false)
 	for _, m := range ms {
 		m.core = true
 	}

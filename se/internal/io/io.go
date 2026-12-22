@@ -130,14 +130,24 @@ type VersionControl interface {
 
 	// Log gives the commits of ref and its ancestors, newest first.
 	Log(ref string) ([]Commit, error)
+	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
+	// length of the history. The zero time gives them all.
+	LogSince(ref string, since time.Time) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
+	// Trailed gives the commits of ref and its ancestors that have a trailer with the key, newest first, each with its ID
+	// and its trailers only: no file list is read. ref may be a range "a..b", the commits of b that a lacks. from says
+	// where the commits begin: for a range the commits outside it that it builds on, so from is a alone when b holds a
+	// and no commit of the range is older; else the oldest commit.
+	Trailed(ref, key string) (cs []Commit, from []string, err error)
 	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
 	Show(ref, path string) ([]byte, error)
-	// Files gives the paths of the files committed at ref (the release tree), sorted.
+	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives
+	// the path itself when it is a file, those below it when it is a folder, and ErrNotFound when it is not there.
 	Files(ref string) ([]string, error)
-	// Changed gives the paths where the working tree differs from base, untracked files included.
+	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
+	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
@@ -150,10 +160,14 @@ type VersionControl interface {
 	Branch() (string, error)
 	// Branches gives the local branches, sorted.
 	Branches() ([]string, error)
+	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
+	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
+	Shallow() (bool, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.
@@ -200,15 +214,8 @@ type VersionControl interface {
 	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
 	// folder or a branch that is there already is refused, and nothing changes.
 	AddWorktree(dir, branch, base string) error
-	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
-	// Git's global settings keep theirs. "" means no hooks at all.
-	WorktreeHooks(dir, hooks string) error
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
-	// WorktreeHooksPath gives the core.hooksPath Git uses in the working tree in dir, from any scope (WE1.2): the
-	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
-	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
-	WorktreeHooksPath(dir string) (string, error)
 
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
@@ -338,13 +345,16 @@ type Harness interface {
 	Transcript(chat string) ([]string, error)
 	// Transcripts gives the entries of every chat of the project since the time, by chat: the entries with a time
 	// before it are left out, and a chat with none after it. at is the transcript a hook event named, or "": the
-	// chats next to it are the project's too. None: the error of Transcript.
+	// chats next to it are the project's too. A subagent's chat is "<session>/<agent>". None: the error of Transcript.
 	Transcripts(since time.Time, at string) (map[string][]string, error)
 	// Export gives the file of Copilot CLI's OpenTelemetry file export under env, or ErrNoExport, which names the
 	// setting, when the setting is unset or names no file (C31, C39).
 	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
+	// Starter gives the session that started the program with the environment env, such as the agent's MCP server; ""
+	// when none did, or the harness does not say.
+	Starter(env map[string]string) string
 	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat) with the command cmd in
 	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
 	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.
@@ -386,6 +396,9 @@ type Watcher interface {
 	// Changes gives each change: a path relative to the root (with /), or Lost when events were lost. The channel
 	// closes at Close.
 	Changes() <-chan Change
+	// Mark sends a Change with Mark n, 1 or more, after each change that was made before the call: a reader that got it
+	// knows them all.
+	Mark(n uint64) error
 	// Close stops the watcher.
 	Close() error
 }
@@ -394,7 +407,8 @@ type Watcher interface {
 type Change struct {
 	Path string
 	Lost bool
-	Err  error // why events were lost, with Lost
+	Err  error  // why events were lost, with Lost
+	Mark uint64 // not a change: the mark of a call of Mark
 }
 
 // OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process
@@ -503,12 +517,22 @@ type Hub interface {
 // HubPort is one element instance's port on the hub. It works by standard name (contracts.cue); the wiring decides
 // what the instance may do with each name. Every refusal is a *msg.Refusal.
 type HubPort interface {
-	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type.
+	// Write makes ms the value of name. Only the one writer of name writes; ms have the name's type. A write equal to
+	// the value now is not published.
 	Write(name string, ms ...msg.Message) error
-	// Read gives the value of name: the last write, or the default, not provided, while no writer answers.
-	Read(name string) (Value, error)
+	// Change gives fn the members of the groups of the set name and makes the members that fn gives theirs. It reads,
+	// checks and writes these groups only, and nothing when nothing changed. No groups stand for the whole set, as in
+	// Read: only that change, or a Write, makes a set known whose default is unknown. The counts hold for any number of
+	// writers, and fn may run again for them; two that change the same group hold a lock around it.
+	Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error
+	// Read gives the value of name: the last write, or the default, not provided, while no writer answers. With
+	// groups, it gives only the members of these groups of a set.
+	Read(name string, groups ...string) (Value, error)
+	// Count gives the counts of a set in groups, and no member.
+	Count(name string) (Value, error)
 	// Watch calls fn with the writes of name after the call, in order, until stop. Writes close together may reach
-	// fn as one, the last; the last write always reaches it (HUB1.13).
+	// fn as one, the last; the last write always reaches it (HUB1.13). A set in groups gives its counts, no
+	// member: a watcher that needs members reads the groups it needs.
 	Watch(name string, fn func(Value)) (stop func(), err error)
 	// Call asks the one responder of name and gives its answer, or its refusal. An answer is one message or a list
 	// (log/read gives log lines); one message comes as a list of one.
@@ -523,10 +547,16 @@ type Value struct {
 	Name string
 	// Messages hold the value: one message, or the members of a set or list. None for an empty value.
 	Messages []msg.Message
-	// Provided is false while no writer answers: Messages then hold the default of contracts.cue.
+	// Counts are the numbers of members of a set in groups (Count, Watch), by the field its contract counts.
+	Counts map[string]int
+	// Provided is false while no writer answers: Messages then hold the default of contracts.cue. It is false too for
+	// a set that a writer gave some groups of and never the whole: Messages and Counts then hold these groups.
 	Provided bool
-	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none".
+	// Unknown marks the default that no writer can know yet: a reader shows "?", never "none". It is true too for
+	// a set of which a writer gave some groups only: the rest is unknown.
 	Unknown bool
+	// Missing names the members of a family that have a writer and no whole value yet.
+	Missing []string
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string

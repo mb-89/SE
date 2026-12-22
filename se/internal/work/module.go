@@ -3,11 +3,14 @@ package work
 import (
 	"cmp"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/vc"
 	"se/internal/work/state"
 )
 
@@ -22,12 +25,8 @@ const (
 	notDerived   = "the step states are not derived yet: work/state holds none"
 	waitDerived  = "wait until the Work queue has read the repository, then ask again"
 	stepsUnknown = "the step definitions are not known: steps/resolved has no writer yet"
+	stepsNone    = "the process of the project defines no step: a file of process/ does not load"
 )
-
-// counted are the values whose change changes only the counts of work/state, not the step states.
-func counted() []string {
-	return []string{"findings/*", "notes/open", "trace/current", "work/packages"}
-}
 
 // Module is the Work queue's module on the hub (N3, N4). It writes work/state with WQ1.1's writer, now and after
 // each change it sees, and answers next/get from the states it derived last. It keeps those states as its private
@@ -37,31 +36,38 @@ type Module struct {
 	Files sio.Files   // the working tree, read only: the input files of the steps
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
-	// Base is the branch the push merges into the package; "" means main.
-	Base string
 
-	mu    sync.Mutex
-	last  *state.States // the states of the last derivation; nil: none yet
-	fault *Fault        // why the last derivation failed; nil: it did not
-	head  string        // the head commit of the last derivation
+	mu     sync.Mutex
+	counts map[string]any // the counts of the values as they came last; nil: none read yet
+	defs   []state.Step   // the step definitions of the last derivation
+	last   *state.States  // the states of the last derivation; nil: none yet
+	fault  *Fault         // why the last derivation failed; nil: it did not
+	past   readGit        // what is known of the history
 }
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
 
-// Run writes work/state now and again after each change: a write of items/changed or steps/resolved derives the
-// step states again; a write of a counted value writes the counts; each minute of clock/minute checks the head
-// commit, and a new one derives the states again. It runs until stop.
+// Run writes work/state now and again after each change: a write of steps/resolved, or one of items/changed that names
+// a file that a step owns, derives the step states again; a write of a counted value writes its counts, from what the
+// watch brought; each minute of clock/minute checks the head commit, and a new one derives the states again. So does a
+// minute after a derivation that failed. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
-	derive := func() { _ = m.Refresh(true) }
-	count := func() { _ = m.Refresh(false) }
-	watches := map[string]func(){itemsName: derive, stepsName: derive, settingsName: count, minuteName: func() {
-		if m.moved() {
-			derive()
-		}
-	}}
-	for _, name := range counted() {
-		watches[name] = count
+	derive := func(sio.Value) { _ = m.Refresh(true) }
+	watches := map[string]func(sio.Value){stepsName: derive,
+		itemsName: func(v sio.Value) {
+			if m.touched(v) {
+				derive(v)
+			}
+		},
+		settingsName: func(sio.Value) { _ = m.Refresh(false) },
+		minuteName: func(v sio.Value) {
+			if m.moved() {
+				derive(v)
+			}
+		}}
+	for _, name := range state.Counted() {
+		watches[name] = m.count
 	}
 	var stops []func()
 	stopAll := func() {
@@ -70,7 +76,7 @@ func (m *Module) Run() (stop func(), err error) {
 		}
 	}
 	for name, fn := range watches {
-		s, err := m.Port.Watch(name, func(sio.Value) { fn() })
+		s, err := m.Port.Watch(name, fn)
 		if err != nil {
 			stopAll()
 			return nil, err
@@ -84,16 +90,41 @@ func (m *Module) Run() (stop func(), err error) {
 	return stopAll, nil
 }
 
-// moved says whether the head commit differs from the one of the last derivation.
-func (m *Module) moved() bool {
-	c, err := HubGit{m.Port}.Head("HEAD") // one commit, not the history (VC1.5)
-	head := ""
-	if err == nil {
-		head = c.ID
+// count writes work/state with the counts of v, a counted value that changed. It reads no other counted value again.
+func (m *Module) count(v sio.Value) {
+	c, err := state.Counts(v)
+	if err != nil {
+		return // a value of a newer version: the counts stay as they are
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return head != m.head
+	if m.counts == nil {
+		return // the first refresh reads each value
+	}
+	maps.Copy(m.counts, c)
+	_ = m.refresh(false)
+}
+
+// touched says whether the files of v, a write of items/changed, can change the state of a step: one of them is owned
+// by a step. A write with no file says that the index starts to follow the tree, which may have changed before.
+func (m *Module) touched(v sio.Value) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(v.Messages) == 0 || slices.ContainsFunc(v.Messages, func(x msg.Message) bool {
+		it, ok := x.(*msg.Item)
+		return ok && state.Owned(m.defs, it.Path)
+	})
+}
+
+// moved says whether the states of the last derivation are not of the head commit, or the last derivation gave none.
+func (m *Module) moved() bool {
+	if m.foreign() {
+		return false
+	}
+	c, _ := HubGit{m.Port}.Head("HEAD") // one commit, not the history (VC1.5)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.last == nil || c.ID != m.past.head
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
@@ -101,9 +132,21 @@ func (m *Module) moved() bool {
 func (m *Module) Refresh(derive bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w := state.Writer{Port: m.Port}
+	return m.refresh(derive)
+}
+
+// refresh is Refresh with the lock held.
+func (m *Module) refresh(derive bool) error {
+	if m.counts == nil {
+		c, err := state.ReadCounts(m.Port)
+		if err != nil {
+			return err
+		}
+		m.counts = c
+	}
+	w := state.Writer{Port: m.Port, Counts: m.counts}
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
-		m.last, m.fault, m.head = nil, nil, ""
+		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
 		_, err := w.Write()
 		return err
@@ -114,11 +157,15 @@ func (m *Module) Refresh(derive bool) error {
 		}
 	}
 	w.Project = m.project()
+	var err error
+	if w.Part, err = state.Part(m.Port, m.counts); err != nil {
+		return err
+	}
 	if m.last != nil {
 		st := *m.last
 		w.States = func() (state.States, error) { return st, nil }
 	}
-	_, err := w.Write()
+	_, err = w.Write()
 	return err
 }
 
@@ -147,22 +194,92 @@ func (m *Module) project() string {
 	return ""
 }
 
-// derive sets the private state: the states, or the fault that stopped the derivation, and the head commit.
+// history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
+// the last one, only the commits after that one are read. The caller holds the lock.
+func (m *Module) history() (readGit, error) {
+	g := HubGit{m.Port}
+	c, err := g.Head("HEAD")
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return readGit{}, err
+	}
+	if c.ID == m.past.head && m.past.between != nil {
+		return m.past, nil
+	}
+	now := readGit{HubGit: g, head: c.ID, between: map[string][]string{}, held: map[string]error{}}
+	if c.ID != "" {
+		if now.marks, now.from, now.held, err = m.past.upTo(g, c.ID); err != nil {
+			return readGit{}, err
+		}
+	}
+	m.past = now
+	return now, nil
+}
+
+// readGit is HubGit that asks once what cannot change while the head commit is head: its checkpoints, the files that
+// differ between two commits, and whether a commit holds a path.
+type readGit struct {
+	HubGit
+	head    string // "": no commit
+	marks   []sio.Commit
+	from    []string
+	between map[string][]string
+	held    map[string]error // "<commit>:<path>" -> what Files said of it
+}
+
+// upTo gives the checkpoints of head from h, where its history begins, and what is known of its commits.
+func (g readGit) upTo(h HubGit, head string) (marks []sio.Commit, from []string, held map[string]error, err error) {
+	if g.head != "" {
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log.
+		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
+		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0) {
+			return append(more, g.marks...), g.from, g.held, nil
+		}
+	}
+	marks, from, err = h.Trailed(head, vc.TrailerStep)
+	return marks, from, map[string]error{}, err
+}
+
+func (g readGit) Head(string) (sio.Commit, error) {
+	if g.head == "" {
+		return sio.Commit{}, sio.ErrNotFound
+	}
+	return sio.Commit{ID: g.head}, nil
+}
+
+func (g readGit) Trailed(string, string) ([]sio.Commit, []string, error) { return g.marks, g.from, nil }
+
+// Files says only whether ref is there: the derivation asks no more.
+func (g readGit) Files(ref string) ([]string, error) {
+	err, known := g.held[ref]
+	if !known {
+		if _, err = g.HubGit.Files(ref); err == nil || errors.Is(err, sio.ErrNotFound) {
+			g.held[ref] = err
+		}
+	}
+	return nil, err
+}
+
+func (g readGit) Changed(base string) ([]string, error) {
+	if ps, ok := g.between[base]; ok {
+		return ps, nil
+	}
+	ps, err := g.HubGit.Changed(base)
+	if err == nil && strings.Contains(base, "..") {
+		g.between[base] = ps
+	}
+	return ps, err
+}
+
+// derive sets the private state: the states, or the fault that stopped the derivation.
 func (m *Module) derive() error {
-	m.last, m.fault, m.head = nil, nil, ""
-	steps, known, err := m.steps()
-	if err != nil || !known {
+	m.defs, m.last, m.fault = nil, nil, nil
+	steps, _, err := m.steps()
+	if err != nil || len(steps) == 0 {
 		return err
 	}
-	g := HubGit{m.Port}
-	log, err := g.Log("HEAD")
-	var r *msg.Refusal
-	switch {
-	case err == nil && len(log) > 0:
-		m.head = log[0].ID
-	case errors.As(err, &r) && strings.HasPrefix(r.Cause, "log failed"):
-		// no commit yet: no step is done
-	case err != nil:
+	m.defs = steps
+	g, err := m.history()
+	if err != nil {
 		m.fault = &Fault{Cause: "version control did not answer: " + err.Error(),
 			Remedy: "check that the Version control element runs, then ask again"}
 		return nil
@@ -235,6 +352,10 @@ func (m *Module) answer() (Answer, error) {
 	if !known {
 		return Answer{Broken: []Fault{{Cause: stepsUnknown,
 			Remedy: "start the Process element, which writes steps/resolved, then ask again"}}}, nil
+	}
+	if len(steps) == 0 {
+		return Answer{Broken: []Fault{{Cause: stepsNone,
+			Remedy: "se status E names the file and the fault: correct it, then ask again"}}}, nil
 	}
 	m.mu.Lock()
 	last, fault := m.last, m.fault
@@ -313,19 +434,23 @@ func (m *Module) handover() string {
 	if head == "" {
 		return HandoverPath
 	}
-	log, err := HubGit{m.Port}.Log("HEAD")
+	m.mu.Lock()
+	g, err := m.history()
+	m.mu.Unlock()
 	if err != nil {
 		return ""
 	}
-	for _, c := range log { // newest first: whichever comes first is the newer
-		if c.ID == head {
-			return HandoverPath
-		}
-		if c.Trailers.Get("SE-Step") != "" {
-			return ""
-		}
+	if g.head == head {
+		return HandoverPath
 	}
-	return HandoverPath // the commit is not on this branch: the note may still help
+	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
+	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
+		later = g.marks
+	}
+	if len(later) > 0 {
+		return ""
+	}
+	return HandoverPath
 }
 
 // noteHead gives the head: line of the note's front matter, or "".

@@ -14,7 +14,7 @@ commands:
     inputs:
       - name: query
         type: text
-        help: a key, or a pattern with *; * gives every setting
+        help: a key, a pattern with *, or a filter; * gives every setting
         positional: true
         required: true
   - name: cfg set
@@ -23,7 +23,7 @@ commands:
     places:
       shell: changes a project setting; the shell has no chat
       session: changes a setting for this chat, or for the project when the person typed it
-      tool: changes a chat setting for the agent; a project setting or a guard is refused
+      tool: refuses the agent, because only the person changes settings, and gives the command that the person types
     request: cfg/set
     inputs:
       - name: key
@@ -59,6 +59,23 @@ parameters:
   - key: component.release-notes
     schema: '*"on" | "off"'
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
+sentinel:
+  - name: settings.files
+    help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+    writes:
+      - {pattern: se.yaml, cause: only se config changes the settings (C04)}
+      - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
+    expectation: a settings file changes only through se config
+    remedy: tell the person to type /se-config set <key> <value>
+  - name: settings.agent-change
+    help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+    match:
+      - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
+      - {pattern: se config set, cause: "only the person changes settings: type /se-config set {args}", remedy: "/se-config set {args}"}
+      - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
+    expectation: the person changes settings
+    remedy: tell the person to type /se-config
 help:
   - topic: source
     kind: term
@@ -68,6 +85,10 @@ help:
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
     see: [cfg set]
+  - topic: settings.not-in-force
+    kind: rule
+    text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
+    see: [cfg get]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -77,6 +98,7 @@ outside:
   se-yaml: {what: "se.yaml at the top of the project (DEC-U13)"}
 ports:
   effective: {port: out settings, name: settings/effective}
+  findings: {port: out finding, name: findings/settings}
   manifests: {port: in item, name: registry/manifests}
   install: {port: in item, name: install/record}
   get: {port: answer request settings, name: cfg/get}
@@ -86,8 +108,10 @@ ports:
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
+  - {path: "se.yaml"}
+  - {path: ".se/sessions/", local: true}
   - {path: "se.lock"}
   - {path: "se.local.yaml", local: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/settings]
+code: [internal/settings, internal/state]

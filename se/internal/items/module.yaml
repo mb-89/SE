@@ -1,21 +1,62 @@
 # The manifest of the element Items (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: items
+help:
+  - topic: items.link-missing
+    kind: rule
+    text: Every link names an item that exists, so that a reader and the trace reach what the link promises. Correct the link, or add the item.
+  - topic: items.link-ambiguous
+    kind: rule
+    text: Every link names exactly one item. The finding names the files that share the name. Write the link with the folder.
+  - topic: items.unreadable
+    kind: rule
+    text: The front matter of every item is YAML; SE cannot read the fields of an item that breaks it. Correct the front matter. A text with a colon needs quotes.
+  - topic: items.template-unknown
+    kind: rule
+    text: Every item names a template that the project has, so that SE can check its fields. Correct the field template, or add the template.
+  - topic: items.field-value
+    kind: rule
+    text: Every field of an item holds a value that its template allows. The finding names the values. se help and the name of the template, such as se help requirement template, lists the fields.
+  - topic: items.field-unknown
+    kind: rule
+    text: An item has only the fields of its template, so that a wrong field name does not go unseen. Correct the name that the finding gives, or take the field out.
+  - topic: items.field-missing
+    kind: rule
+    text: Every item has the fields that its template requires. Add the field that the finding names.
+  - topic: values.missing
+    kind: rule
+    text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.
+  - topic: values.clash
+    kind: rule
+    text: A name stands for one value in an item. Give one of the two values another name.
+  - topic: values.bad
+    kind: rule
+    text: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
+  - topic: values.flow
+    kind: rule
+    text: A derived value only calculates with other values. Take out what the finding names.
+  - topic: values.derive
+    kind: rule
+    text: A derived value can be calculated. The finding says what stops it - a missing input, units that do not fit, a division by zero, or a value that uses itself.
+
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Items"
-io: ["project-files", "state-folder"]
+io: ["project-files"]
 outside:
   project-files: {what: "the files of the project's working tree, except se.yaml"}
-  state-folder: {what: "the user's state folder: machine state, outside the repository"}
 ports:
   changed: {port: out item, name: items/changed}
   findings: {port: out finding, name: findings/items}
   get: {port: answer request item, name: items/get}
   query: {port: answer request item, name: items/query}
   put: {port: answer request item, name: items/put}
+  ids: {port: answer request item, name: items/ids}
+  files: {port: out state, name: files/changed}
+  since: {port: answer request item, name: files/since}
   vc-read: {port: call request item, name: vc/read}
   log: {port: call log answer, name: log/append}
+  steps: {port: in step, name: steps/resolved}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/items]

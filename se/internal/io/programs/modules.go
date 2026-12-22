@@ -62,10 +62,16 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// last gives the last line that is not empty.
+// last gives what the program said at its end: the line of a panic or a fatal error, else the last line that is not
+// empty.
 func (t *tailBuffer) last() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	lines := bytes.Split(bytes.TrimSpace(t.b), []byte("\n"))
+	for _, l := range lines {
+		if bytes.HasPrefix(l, []byte("panic: ")) || bytes.HasPrefix(l, []byte("fatal error: ")) {
+			return strings.TrimSpace(string(l))
+		}
+	}
 	return strings.TrimSpace(string(lines[len(lines)-1]))
 }

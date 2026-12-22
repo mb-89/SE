@@ -34,7 +34,8 @@ How you use SE:
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:
-  `/se-config set <key> <value>`. A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
+  `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
+  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
   `se config show` lists the keys, and the settings that differ from their defaults.
 
 How you work:
@@ -44,6 +45,11 @@ How you work:
 - Where the input leaves open only how to read it, take the reading the project's records support. A change record
   names the items it changes, in its `changes:` list. Then write your proposal into the output as an assumption, and
   say so in your answer.
+- A requirement is a line, a table row or a heading with an ID (`- R1: <text>`). Each test names the requirement it
+  checks in a comment line of its own: `serves: R1`.
+- The person changes the text of a requirement by hand, often without a word. Then its test and the code do not fit the
+  text any more. Change its test and the code to the text now, also when the person asked for something else, and say so.
+  The work is not done while a requirement and its test do not agree.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,

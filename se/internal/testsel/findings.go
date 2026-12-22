@@ -42,7 +42,7 @@ func findings(tests []Result) []api.Finding {
 		switch t.Result {
 		case "fail":
 			out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error",
-				Cause: name + " failed", Remedy: "fix it, then se test"})
+				Cause: name + failed, Remedy: "fix it, then se test"})
 		case "pending":
 			out = append(out, api.Finding{Rule: AffectedRule, Path: file, Line: t.line, Severity: "error",
 				Cause: name + " has no pass since a change it builds from", Remedy: "se test " + file})
@@ -103,7 +103,7 @@ const ResultsName = "results/tests"
 func PublishResults(port sio.HubPort, tests []Result) error {
 	ms := []msg.Message{}
 	for _, t := range tests {
-		if t.Result != "pass" && t.Result != "fail" {
+		if t.Inputs == "" || t.Result != "pass" && t.Result != "fail" { // with no inputs known, it is a result of nothing
 			continue
 		}
 		ms = append(ms, &msg.Result{Test: t.ID, Inputs: t.Inputs, Pass: t.Result == "pass", Duration: max(t.took, 0)})

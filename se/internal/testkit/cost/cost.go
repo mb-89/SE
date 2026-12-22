@@ -35,7 +35,7 @@ const (
 )
 
 // Factor is the conversion factor between time and instructions on the reference machine, with the time of the
-// reference task there. The benchmark measures both (overhaul_test.go, SE_OVERHAUL=1 with -update).
+// reference task there. The benchmark measures both (overhaul_test.go, SE_OVERHAUL=1 se test --update).
 type Factor struct {
 	InstructionsPerMs float64            `json:"instructions_per_ms"`
 	ReferenceTaskMs   float64            `json:"reference_task_ms"`

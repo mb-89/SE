@@ -161,18 +161,15 @@ func (r *Real) Delete(n string) error {
 	return err
 }
 
-// List gives the names of the files in the folder, sorted. A folder that is gone gives none.
+// List gives the names of the files in the folder, sorted.
 func (r *Real) List() ([]string, error) {
 	es, err := os.ReadDir(r.dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, e := range es {
-		if e.Type().IsRegular() && name(e.Name()) == nil {
+		if e.Type().IsRegular() {
 			out = append(out, e.Name())
 		}
 	}

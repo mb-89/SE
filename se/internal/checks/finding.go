@@ -1,6 +1,6 @@
 // finding.go is CK1.1: every check speaks one finding shape, msg.Finding of MSG1.1, with a severity and four parts
 // (cause, expectation, remedy, link; Q5). It gives the id rule, the link rule, a constructor, the shape
-// of the rules of levels(), and the writer of findings/checks.
+// of the rules of levels(), and the messages of findings/checks.
 package checks
 
 import (
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -143,15 +142,15 @@ func ShapeAll(fs []Finding) ([]msg.Finding, error) {
 	return out, nil
 }
 
-// Publish writes fs as the findings value name (FindingsName, FaultsName). Two findings with one id are refused with
-// Q5, and nothing is written. A finding out of the shape is refused by the port (MSG1.4).
-func Publish(port sio.HubPort, name string, fs []msg.Finding) error {
+// messages gives fs as the messages of the set name (FindingsName, FaultsName), or the refusal of two findings with
+// one id. A finding out of the shape is refused by the port (MSG1.4).
+func messages(name string, fs []msg.Finding) ([]msg.Message, error) {
 	seen := map[string]bool{}
 	ms := make([]msg.Message, 0, len(fs))
 	for i := range fs {
 		f := fs[i]
 		if seen[f.ID] {
-			return &msg.Refusal{
+			return nil, &msg.Refusal{
 				Cause:       "two findings have the id " + f.ID,
 				Expectation: name + " is a set keyed by id",
 				Remedy:      "give each finding its own id: a line or a part (checks.ID)"}
@@ -159,5 +158,5 @@ func Publish(port sio.HubPort, name string, fs []msg.Finding) error {
 		seen[f.ID] = true
 		ms = append(ms, &f)
 	}
-	return port.Write(name, ms...)
+	return ms, nil
 }

@@ -25,6 +25,11 @@
     "Type": "request",
     "Answers": "settings"
   },
+  "checks/run": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
   "checks/verdict": {
     "Kind": "request",
     "Type": "request",
@@ -60,6 +65,17 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
+  },
+  "files/changed": {
+    "Kind": "value",
+    "Type": "state",
+    "Answers": "",
+    "Default": {}
+  },
+  "files/since": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
   },
   "findings/*": {
     "Kind": "value",
@@ -109,6 +125,11 @@
     "Default": {}
   },
   "items/get": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "item"
+  },
+  "items/ids": {
     "Kind": "request",
     "Type": "request",
     "Answers": "item"
@@ -163,14 +184,6 @@
     "Type": "note",
     "Answers": "note"
   },
-  "notes/mirror": {
-    "Kind": "value",
-    "Type": "note",
-    "Answers": "",
-    "Default": {
-      "unknown": true
-    }
-  },
   "notes/open": {
     "Kind": "value",
     "Type": "note",
@@ -203,11 +216,6 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "verdict"
-  },
-  "plan/publish": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "plan/schedule": {
     "Kind": "value",

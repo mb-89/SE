@@ -34,8 +34,8 @@ func (*harness) manifests(t *testing.T) sio.Value {
 	return v
 }
 
-// refused gives the one refusal of project (se.yaml text) against the built-in parameters.
-func refused(t *testing.T, yaml string) *msg.Refusal {
+// refusedProject gives the one refusal of project (se.yaml text) against the built-in parameters.
+func refusedProject(t *testing.T, yaml string) *msg.Refusal {
 	t.Helper()
 	_, probs := Resolve(builtinParams(t), project(t, yaml), nil)
 	if len(probs) != 1 {
@@ -49,7 +49,7 @@ const quiet = "components:\n  se:\n    config:\n      checks:\n        tests:\n 
 // T2 (card): the range of an int is in its schema: tests.quiet: 500 is refused and names 1 to 120.
 func TestRangeFromCUE(t *testing.T) {
 	for _, v := range []string{"500", "0", "-3", "2.5", "many"} {
-		r := refused(t, strings.Replace(quiet, "%s", "quiet: "+v, 1))
+		r := refusedProject(t, strings.Replace(quiet, "%s", "quiet: "+v, 1))
 		if !strings.Contains(r.Expectation, "1 to 120") || !strings.Contains(r.Remedy, "1 to 120") {
 			t.Errorf("quiet: %s is refused with %q / %q; want 1 to 120 named", v, r.Expectation, r.Remedy)
 		}
@@ -66,7 +66,7 @@ func TestRangeFromCUE(t *testing.T) {
 
 // T3 (card): the allowed values are in the schema: tests.background: maybe names off, on.
 func TestAllowedValuesFromCUE(t *testing.T) {
-	r := refused(t, strings.Replace(quiet, "%s", "background: maybe", 1))
+	r := refusedProject(t, strings.Replace(quiet, "%s", "background: maybe", 1))
 	if !strings.Contains(r.Expectation, "off, on") || !strings.Contains(r.Remedy, "off, on") {
 		t.Errorf("refusal %q / %q; want off, on named", r.Expectation, r.Remedy)
 	}
@@ -113,4 +113,14 @@ func TestGuardSchemaFromTheRule(t *testing.T) {
 	if n == 0 {
 		t.Error("no guard parameter")
 	}
+}
+
+// Default gives the value SE uses when nobody sets the key: the * value of its schema; nil for a schema that does
+// not compile (Params refuses such a schema).
+func (p Param) Default() any {
+	p, r := p.compile(resolve.NewCompiler())
+	if r != nil {
+		return nil
+	}
+	return p.compiled.Default()
 }

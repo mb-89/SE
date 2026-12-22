@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/tests/sandbox"
 )
 
@@ -49,6 +51,8 @@ type memory struct {
 	releases *releases.Fake
 	// hub is the hub on a fake machine: each command closes its bus, the values stay (HUB1.5, CK1.5)
 	hub *hub.Lazy
+	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
+	settings *settings.Service
 }
 
 func newMemory(t *testing.T) *memory {
@@ -68,6 +72,17 @@ func newMemory(t *testing.T) *memory {
 		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(m.hub.Close)
+	daemon, err := hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(daemon.Close)
+	port, err := daemon.Port(settings.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.settings = &settings.Service{Port: port, Files: m.files}
+	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
 }
 
@@ -101,6 +116,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
+	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
 	return sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
 		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
 }
@@ -335,6 +351,9 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 		return m.se(c, nil, stdin, args)
 	case r.Hook != "":
 		args, stdin := hookStdin(t, c, r, memRoot)
+		if r.Hook == "PreToolUse" {
+			return toolCall(t, m.io(c, nil), stdin)
+		}
 		return m.se(c, nil, stdin, args)
 	case r.Suite != "":
 		return runSuite(r.Suite, r.Test, false)
@@ -397,7 +416,7 @@ func (m *memory) state() *state {
 			st.Files[p] = string(b)
 		}
 	}
-	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && o.Known {
+	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
 		b, _ := json.Marshal(o.Findings)
 		st.Files[hubFindings] = string(b)
 	}

@@ -7,18 +7,21 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 	"time"
 
 	"se/internal/agent"
 	"se/internal/agent/doors"
 	"se/internal/agent/start"
-	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/resolve"
 	"se/internal/settings"
 )
@@ -32,41 +35,35 @@ const Wait = 2 * time.Second
 // The names the client uses.
 const (
 	EventsName = "session/events"
-	GuardName  = doors.GuardName
+	GuardName  = "guard/check"
 )
 
 // Run answers one hook event on h, with fs to read the files of the identity at a session start (AB1.3): the exit
 // code, standard output and standard error for the harness.
 func Run(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader) (int, string, string) {
-	return RunWith(stdin, env, h, fs, nil, nil)
+	return RunAt(stdin, env, Place{Hub: h, Files: fs})
 }
 
-// RunWith is Run with notes, the state folder door of the agent's note (AB6 T5), and feed, the files port of the
-// status band's feed (AB5). nil: the agent is not told, and no feed is written.
-func RunWith(stdin []byte, env map[string]string, h sio.Hub, fs start.Reader, notes typed.Notes, feed *statusbar.Writer) (int, string, string) {
-	return RunAt(stdin, env, Place{Hub: h, Files: fs, Notes: notes, Feed: feed})
-}
-
-// RunAt is Run in the place pl: its hub, files, notes, feed and guide. The guide (AB1.4) adds the step context at a
-// session start, and at a prompt whose step changed in that chat.
-func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) {
-	h, fs, notes, feed := pl.Hub, pl.Files, pl.Notes, pl.Feed
+// RunAt is Run at the place p of the event's workspace. Its guide (AB1.4) adds the step context at a session start, and
+// at a prompt whose step changed in that chat.
+func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
+	h, fs := p.Hub, p.Files
 	ad := harness.Real{}
 	ev, err := ad.Event(stdin)
 	if err != nil { // no event SE reads: it passes (C29)
 		return 0, "", ""
 	}
-	if feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
-		_ = feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
+	if p.Feed != nil && (ev.Kind == "session-start" || ev.Kind == "prompt") && project(fs) {
+		_ = p.Feed.Refresh(h) // the band shows what it can; a failure never stalls the agent (C25)
 	}
-	if a, ok := typedAnswer(ev, h, notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
+	if a, ok := typedAnswer(ev, h, p.Notes); ok { // AB6: typed commands, the agent's note, and the senders of a prompt
 		if ev.Kind == "prompt" {
-			a.Context = join(a.Context, guide(ev, h, pl.Guide))
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		return ad.Answer(a)
 	}
 	if ev.Kind == "prompt" {
-		if lines := guide(ev, h, pl.Guide); len(lines) > 0 {
+		if lines := guide(ev, h, p.Guide); len(lines) > 0 {
 			return ad.Answer(sio.Answer{Event: ev.Kind, Context: join("", lines)})
 		}
 		return 0, "", ""
@@ -78,21 +75,68 @@ func RunAt(stdin []byte, env map[string]string, pl Place) (int, string, string) 
 			if lines, err := restate(ev, env, h); err == nil && len(lines) > 0 {
 				a.Context = join(a.Context, lines)
 			}
-			a.Context = join(a.Context, guide(ev, h, pl.Guide))
+			a.Context = join(a.Context, guide(ev, h, p.Guide))
 		}
 		if a.Context == "" && a.Notice == "" {
 			return 0, "", ""
 		}
 		return ad.Answer(a)
 	}
-	p, err := h.Port(Instance)
-	if err != nil { // no hub: the call passes (DEC-U84)
+	a, ok := Action(ev)
+	if !ok {
 		return 0, "", ""
 	}
-	if a, ok := doors.Ask(p, ev); ok { // the verdict, a warning, or a refusal of the ask (AB4.1)
-		return ad.Answer(a)
+	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
+		if p.Foreign != nil {
+			if v := p.Foreign(a); v != nil {
+				return ad.Answer(refusal(ev, v))
+			}
+		}
+		return 0, "", ""
 	}
-	return 0, "", ""
+	out := sio.Answer{Event: ev.Kind}
+	v, err := check(h, a)
+	switch {
+	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
+		out = unchecked(ev.Kind, err.Error(), p.Missed)
+	case !v.Allow:
+		return ad.Answer(refusal(ev, v))
+	case cli.Warning(v) != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
+		out.Context = v.Reason
+	}
+	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
+		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+	}
+	if out.Context == "" && out.Input == "" {
+		return 0, "", ""
+	}
+	return ad.Answer(out)
+}
+
+// refusal gives the answer of a verdict that refuses the call.
+func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
+	reason := v.Cause
+	if v.Guard != "" {
+		reason = v.Guard + ": " + reason
+	}
+	if v.Expectation != "" {
+		reason += "; expected: " + v.Expectation
+	}
+	return sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy}
+}
+
+// unchecked is the answer of a tool call that no rule looked at. The call passes: with a broken SE the agent must be
+// able to repair it (the person, PS3.7 S11). The daemon runs, so the band does not show the fault: this text does, to
+// the agent and to the person. A call that was not checked never looks like one that was. missed counts the call; nil:
+// nobody counts.
+func unchecked(event, cause string, missed func()) sio.Answer {
+	if missed != nil {
+		missed()
+	}
+	return sio.Answer{Event: event, Notice: "SE did not check this tool call, and let it pass: " + cause,
+		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
+			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +
+			"and blesses nothing, and tell the person when it did."}
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
@@ -113,8 +157,9 @@ func typedAnswer(ev sio.Event, h sio.Hub, notes typed.Notes) (sio.Answer, bool) 
 	return sio.Answer{}, false
 }
 
-// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). The band's
-// feed is written only there; SE keeps no file in a foreign project, so the band shows ?? there.
+// project says whether the client runs in an SE project: se.yaml in the repository's root (DEC-U13). Only there the
+// sentinel judges a call, and the band's feed is written; SE keeps no file in a foreign project, so the band shows ??
+// there.
 func project(fs start.Reader) bool {
 	if fs == nil {
 		return false
@@ -169,7 +214,7 @@ func restate(ev sio.Event, env map[string]string, h sio.Hub) ([]string, error) {
 // guide gives the step context of the event (AB1.4): at a session start, and at a prompt whose step changed in the
 // chat. No hub port: none.
 func guide(ev sio.Event, h sio.Hub, g *agent.Guide) []string {
-	if ev.Kind != "session-start" && ev.Kind != "prompt" {
+	if h == nil || ev.Kind != "session-start" && ev.Kind != "prompt" {
 		return nil
 	}
 	p, err := h.Port(Instance)
@@ -189,11 +234,37 @@ func join(context string, lines []string) string {
 
 // write writes the session message on session/events.
 func write(h sio.Hub, s *msg.Session) error {
+	if h == nil {
+		return errors.New("the hub does not open this workspace")
+	}
 	p, err := h.Port(Instance)
 	if err != nil {
 		return err
 	}
 	return p.Write(EventsName, s)
+}
+
+// check asks guard/check for the verdict of a.
+func check(h sio.Hub, a *msg.Action) (*msg.Verdict, error) {
+	if h == nil {
+		return nil, errors.New("the hub does not open this workspace")
+	}
+	p, err := h.Port(Instance)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := p.Call(GuardName, a)
+	if err != nil {
+		return nil, err
+	}
+	if len(ms) != 1 {
+		return nil, errors.New("guard/check gave " + strconv.Itoa(len(ms)) + " messages, want one verdict")
+	}
+	v, ok := ms[0].(*msg.Verdict)
+	if !ok {
+		return nil, errors.New("guard/check gave no verdict")
+	}
+	return v, nil
 }
 
 // session gives the session message of a session event, or false (A3). The role and package come from env (A5).
@@ -220,5 +291,30 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
 }
 
-// Action gives the action of a PreToolUse event, or false (A4): the door's (AB4.1).
-func Action(ev sio.Event) (*msg.Action, bool) { return doors.Action(ev) }
+// shells maps a shell tool of Claude Code to the shell of the action (SH1.1's finding).
+func shells() map[string]string { return map[string]string{"Bash": "bash", "PowerShell": "pwsh"} }
+
+// Action gives the action of a PreToolUse event, or false (A4).
+func Action(ev sio.Event) (*msg.Action, bool) {
+	if ev.Kind != "pre-tool" {
+		return nil, false
+	}
+	var in struct {
+		Command  string `json:"command"`
+		File     string `json:"file_path"`
+		Path     string `json:"path"`
+		Notebook string `json:"notebook_path"`
+	}
+	_ = json.Unmarshal([]byte(ev.Args), &in)
+	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
+		Args: []string{}, Paths: []string{}, Cwd: ev.Cwd, Session: ev.Chat}
+	if sh, ok := shells()[ev.Name]; ok {
+		a.Tool, a.Args = sh, []string{in.Command}
+	}
+	for _, p := range []string{in.File, in.Path, in.Notebook} {
+		if p != "" {
+			a.Paths = append(a.Paths, p)
+		}
+	}
+	return a, true
+}

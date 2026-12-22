@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -36,9 +35,7 @@ type hub struct {
 }
 
 var (
-	oneIssue  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)$`)
 	allIssues = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues$`)
-	oneLabel  = regexp.MustCompile(`^/repos/([^/]+/[^/]+)/issues/(\d+)/labels/(.+)$`)
 )
 
 func newHub(t *testing.T, f *issues.Fake) *hub {
@@ -51,7 +48,7 @@ func newHub(t *testing.T, f *issues.Fake) *hub {
 // door gives the real door on this hub, with the token t0ken.
 func (h *hub) door(t *testing.T) *forge.Real {
 	now := time.Unix(1_700_000_000, 0)
-	d, err := forge.New(map[string]string{forge.TokenEnv: "t0ken"}, func() time.Time { return now })
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: "t0ken"}, nil, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +75,7 @@ func asJSON(i issues.Issue) map[string]any {
 	}
 	return map[string]any{"number": i.Number, "id": i.ID, "title": i.Title, "body": i.Body, "state": i.State,
 		"labels": ls, "comments": i.Comments, "repository_url": "https://api.github.com/repos/" + i.Repo,
-		"issue_dependencies_summary": map[string]any{"total_blocked_by": i.BlockedBy}}
+		"issue_dependencies_summary": map[string]any{"total_blocked_by": i.BlockedBy, "blocked_by": i.OpenBlockers}}
 }
 
 func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
@@ -91,38 +88,7 @@ func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out any
-	if m := oneLabel.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodDelete {
-		n, _ := strconv.Atoi(m[2])
-		if err := h.fake.RemoveLabel(m[1], n, m[3]); err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message":"Label does not exist"}`))
-			return
-		}
-		h.count()
-		_, _ = w.Write([]byte(`[]`))
-		return
-	}
-	if m := oneIssue.FindStringSubmatch(r.URL.Path); m != nil {
-		n, _ := strconv.Atoi(m[2])
-		if n < 1 || n > len(h.fake.All(m[1])) {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
-			return
-		}
-		if r.Method == http.MethodPatch {
-			var in struct{ Body string }
-			_ = json.NewDecoder(r.Body).Decode(&in)
-			i, err := h.fake.Update(m[1], n, issues.Change{Body: in.Body})
-			if err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
-				return
-			}
-			h.count()
-			_ = json.NewEncoder(w).Encode(asJSON(i))
-			return
-		}
-		out = asJSON(h.fake.Now(m[1], n))
-	} else if m := allIssues.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodGet {
+	if m := allIssues.FindStringSubmatch(r.URL.Path); m != nil && r.Method == http.MethodGet {
 		list := []map[string]any{}
 		want := strings.Split(r.URL.Query().Get("labels"), ",")
 		for _, i := range h.fake.All(m[1]) {
@@ -190,25 +156,25 @@ func each(t *testing.T, run func(t *testing.T, host issues.Host, f *issues.Fake)
 	})
 }
 
-// H1: Get gives the fields of the issue protocol.
-func TestGetGivesTheIssue(t *testing.T) {
+// twelve gives issue 12 of a read of the packages.
+func twelve(host issues.Host) (issues.Issue, error) {
+	is, err := host.List(repo, []string{"se:package"})
+	if err != nil {
+		return issues.Issue{}, err
+	}
+	return is[len(is)-1], nil
+}
+
+// H1: a read gives the fields of the issue protocol.
+func TestReadGivesTheIssue(t *testing.T) {
 	each(t, func(t *testing.T, host issues.Host, _ *issues.Fake) {
-		i, err := host.Get(repo, 12)
+		i, err := twelve(host)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if i.Repo != repo || i.Number != 12 || i.Title != "WP-12" || i.Body != "plan of WP-12" || i.State != "open" ||
-			strings.Join(i.Labels, ",") != "se:package,se:iter-2" || i.BlockedBy != 1 {
+			strings.Join(i.Labels, ",") != "se:package,se:iter-2" || i.BlockedBy != 1 || i.OpenBlockers != 1 {
 			t.Fatalf("got %+v", i)
-		}
-	})
-}
-
-// H8: a missing issue is ErrNotFound.
-func TestGetMissingIsNotFound(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, _ *issues.Fake) {
-		if _, err := host.Get(repo, 99); !errors.Is(err, issues.ErrNotFound) {
-			t.Fatalf("want ErrNotFound, got %v", err)
 		}
 	})
 }
@@ -230,127 +196,16 @@ func TestListGivesThePackages(t *testing.T) {
 	})
 }
 
-// H5: write once. A write after a read sets the body; after an outside change it is refused and writes nothing.
-func TestWriteOnce(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		o := &issues.Once{Host: host}
-		if _, err := o.Read(repo, 12); err != nil {
-			t.Fatal(err)
-		}
-		i, err := o.Write(repo, 12, "plan of WP-12, with its field report", "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if i.Body != "plan of WP-12, with its field report" || f.Now(repo, 12).Body != i.Body {
-			t.Fatalf("answer %q, host %q", i.Body, f.Now(repo, 12).Body)
-		}
-		f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "the person's edit" })
-		_, err = o.Write(repo, 12, "the worker's second write", "")
-		var c *issues.Changed
-		if !errors.As(err, &c) || c.Ref != repo+"#12" {
-			t.Fatalf("want Changed for %s#12, got %v", repo, err)
-		}
-		if f.Now(repo, 12).Body != "the person's edit" {
-			t.Fatalf("a refused write wrote: %q", f.Now(repo, 12).Body)
-		}
-	})
-}
-
-// H5b: a label change by another writer does not block a write of the body.
-func TestWriteOnceIgnoresLabels(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		o := &issues.Once{Host: host}
-		if _, err := o.Read(repo, 12); err != nil {
-			t.Fatal(err)
-		}
-		f.Edit(repo, 12, func(i *issues.Issue) { i.Labels = append(i.Labels, "se:build") })
-		if _, err := o.Write(repo, 12, "new body", ""); err != nil {
-			t.Fatal(err)
-		}
-	})
-}
-
-// H6: a write with no earlier read reads, then writes.
-func TestWriteWithNoReadBefore(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		o := &issues.Once{Host: host}
-		if _, err := o.Write(repo, 12, "field report of WP-12", ""); err != nil {
-			t.Fatal(err)
-		}
-		if f.Now(repo, 12).Body != "field report of WP-12" {
-			t.Fatalf("body %q", f.Now(repo, 12).Body)
-		}
-	})
-}
-
-// H7: 65,536 two-byte characters are written; 65,537 characters are refused before any request.
-func TestWriteRefusesALongBody(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		o := &issues.Once{Host: host}
-		if _, err := o.Write(repo, 12, strings.Repeat("ä", issues.Limit), ""); err != nil {
-			t.Fatal(err)
-		}
-		n := len(f.Writes())
-		_, err := o.Write(repo, 12, strings.Repeat("a", issues.Limit+1), "")
-		var long *issues.TooLong
-		if !errors.As(err, &long) || long.Chars != issues.Limit+1 {
-			t.Fatalf("want TooLong with %d, got %v", issues.Limit+1, err)
-		}
-		if len(f.Writes()) != n {
-			t.Fatalf("a refused write wrote: %v", f.Writes()[n:])
-		}
-	})
-}
-
-// H11 (MSG1.6 D5): RemoveLabel removes one label and keeps the others.
-func TestRemoveLabel(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		if err := host.RemoveLabel(repo, 12, "se:iter-2"); err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Join(f.Now(repo, 12).Labels, ","); got != "se:package" {
-			t.Fatalf("labels %q", got)
-		}
-	})
-}
-
-// H12 (MSG1.6 D4): a write that names the hash it read is refused when the body changed, also through a new Once
-// (a hub restart keeps no hash); with the hash of the body on the forge it writes.
-func TestWriteWithHashAfterRestart(t *testing.T) {
-	each(t, func(t *testing.T, host issues.Host, f *issues.Fake) {
-		read, err := (&issues.Once{Host: host}).Read(repo, 12)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "the person's edit" })
-		restarted := &issues.Once{Host: host}
-		_, err = restarted.Write(repo, 12, "field report", issues.Hash(read.Body))
-		var c *issues.Changed
-		if !errors.As(err, &c) {
-			t.Fatalf("want Changed, got %v", err)
-		}
-		if f.Now(repo, 12).Body != "the person's edit" {
-			t.Fatalf("a refused write wrote: %q", f.Now(repo, 12).Body)
-		}
-		if _, err := (&issues.Once{Host: host}).Write(repo, 12, "field report", issues.Hash("the person's edit")); err != nil {
-			t.Fatal(err)
-		}
-		if f.Now(repo, 12).Body != "field report" {
-			t.Fatalf("body %q", f.Now(repo, 12).Body)
-		}
-	})
-}
-
-// H2: a second read of an unchanged issue sends If-None-Match and costs no rate (the card's test).
-func TestUnchangedIssueCostsNoRate(t *testing.T) {
+// H2: a second read of unchanged issues sends If-None-Match and costs no rate (the card's test).
+func TestUnchangedIssuesCostNoRate(t *testing.T) {
 	h := newHub(t, world())
 	d := h.door(t)
-	if _, err := d.Get(repo, 12); err != nil {
+	if _, err := twelve(d); err != nil {
 		t.Fatal(err)
 	}
 	before := h.Rate()
 	for range 20 {
-		i, err := d.Get(repo, 12)
+		i, err := twelve(d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -374,11 +229,11 @@ func TestNoLocalCache(t *testing.T) {
 	f := world()
 	h := newHub(t, f)
 	d := h.door(t)
-	if _, err := d.Get(repo, 12); err != nil {
+	if _, err := twelve(d); err != nil {
 		t.Fatal(err)
 	}
 	f.Edit(repo, 12, func(i *issues.Issue) { i.Body = "changed" })
-	i, err := d.Get(repo, 12)
+	i, err := twelve(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,15 +245,15 @@ func TestNoLocalCache(t *testing.T) {
 // H10: GITHUB_TOKEN serves when GH_TOKEN is not set; with neither, the door is refused.
 func TestTokenFromEither(t *testing.T) {
 	now := func() time.Time { return time.Unix(0, 0) }
-	d, err := forge.New(map[string]string{"GITHUB_TOKEN": "t2"}, now)
+	d, err := forge.NewFrom(map[string]string{"GITHUB_TOKEN": "t2"}, nil, now)
 	if err != nil || d.Token != "t2" {
 		t.Fatalf("GITHUB_TOKEN: %v %+v", err, d)
 	}
-	d, err = forge.New(map[string]string{"GITHUB_TOKEN": "t2", forge.TokenEnv: "t1"}, now)
+	d, err = forge.NewFrom(map[string]string{"GITHUB_TOKEN": "t2", forge.TokenEnv: "t1"}, nil, now)
 	if err != nil || d.Token != "t1" {
 		t.Fatalf("GH_TOKEN first: %v", err)
 	}
-	if _, err := forge.New(map[string]string{}, now); err == nil {
+	if _, err := forge.NewFrom(map[string]string{}, nil, now); err == nil {
 		t.Fatal("no token: want a refusal")
 	}
 }

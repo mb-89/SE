@@ -5,7 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"testing/fstest"
+
+	"se/internal/testkit/golden"
 )
 
 // sampleProject is a se.yaml that sets one key of each type, in the place of its module (ST1.8).
@@ -25,7 +26,6 @@ const sampleProject = `components:
             why: the old requirements have no examples yet
       work:
         plan:
-          repos: [mb-89/SE, mb-89/other]
           deadline: "2027-01-31"
       learn:
         private:
@@ -39,8 +39,8 @@ const sameValuesGolden = "testdata/same-values.json"
 // snapshot resolves the built-in manifests with the sample se.yaml and one session setting.
 func snapshot(t *testing.T) []byte {
 	t.Helper()
-	files := fstest.MapFS{ProjectFile: {Data: []byte(sampleProject)}}
-	x := fakeWriter(t, files, []Override{{Key: "release.branch", Value: "next", By: "person"}})
+	x := owner(t, map[string]string{ProjectFile: sampleProject,
+		ChatFile("c1"): "release.branch: {value: next, by: person}\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	type row struct {
 		Key    string
@@ -64,7 +64,7 @@ func snapshot(t *testing.T) []byte {
 // se.yaml (the all-defaults fixture, TestContractWritesTheDefault), with a sample se.yaml and with a session setting.
 func TestSameValuesAndSources(t *testing.T) {
 	got := snapshot(t)
-	if *update {
+	if golden.Renew() {
 		if err := os.WriteFile(filepath.FromSlash(sameValuesGolden), got, 0o644); err != nil {
 			t.Fatal(err)
 		}

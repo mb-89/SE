@@ -1,9 +1,11 @@
 package app
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/state"
@@ -26,7 +28,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
 	case len(st.Changed[s.ID]) > 0:
-		return state.CommitStep(x, s.ID)
+		return checked(x, state.CommitStep(x, s.ID))
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -56,4 +58,40 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
 		", then se " + s.ID + done)
+}
+
+// namedFindings is how many findings the answer of a step names.
+const namedFindings = 3
+
+// checked checks the files that the end of a step committed, and names what it found: an agent writes files with shell
+// commands too, and no hook sees those.
+func checked(x sio.IO, a cli.Answer) cli.Answer {
+	if a.Kind != cli.Done {
+		return a
+	}
+	head, err := x.VCS.Log("HEAD")
+	if err != nil || len(head) == 0 {
+		return a
+	}
+	var ps []string
+	if len(head) > 1 {
+		ps, err = x.VCS.Changed(head[1].ID)
+	} else {
+		ps, err = x.VCS.Files("HEAD")
+	}
+	if err != nil {
+		return a.Warn("cannot list the files of the step ("+err.Error()+")", "se check")
+	}
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, ps)
+	if err != nil {
+		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
+	}
+	for i, f := range r.Found {
+		if i == namedFindings {
+			a.Result += fmt.Sprintf("\nand %d more findings: se findings --open", len(r.Found)-i)
+			break
+		}
+		a.Result += fmt.Sprintf("\n%s:%d: %s %s (%s); remedy: %s", f.Path, f.Line, f.Severity, f.Cause, f.Rule, f.Remedy)
+	}
+	return a
 }

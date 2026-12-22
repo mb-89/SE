@@ -106,43 +106,6 @@ func TestSwitchedOffGuardLetsThrough(t *testing.T) {
 	}
 }
 
-// V5: the match syntax of blocklist/1 (git's own options, abbreviations, `*`, order) and `+*`; cases ported from
-// TestRead of se/internal/checks/guard_test.go.
-func TestMatchSyntax(t *testing.T) {
-	for _, c := range []struct {
-		match, line string
-		want        bool
-	}{
-		{"git push --no-verify", "git push --no-verify", true},
-		{"git push --no-verify", "git push origin HEAD --no-verify", true},
-		{"git push --no-verify", "git push --no-verif origin work", true},
-		{"git push --no-verify", "git push --no-veri", true},
-		{"git push --no-verify", "git push --no-verbose origin work", false},
-		{"git push --no-verify", "git push origin work", false},
-		{"git push --no-verify", "git -C sub push --no-verify", true},
-		{"git push --no-verify", "/usr/bin/git push --no-verify", true},
-		{"git push --force", "git push --force-with-lease", false},
-		{"git push --force-with-lease", "git push --force-with-lease=main:abc origin main", true},
-		{"git push -f", "git push -F", true},
-		{"git push +*", "git push origin +main:main", true},
-		{"git push +*", "git push origin main", false},
-		{"git -c core.hooksPath", "git -c core.hooksPath=/dev/null push origin work", true},
-		{"git -c core.hooksPath", "git -c core.hookspath=x commit -m x", true},
-		{"git -c core.hooksPath", "git --config-env=core.hooksPath=X push", true},
-		{"git -c core.hooksPath", "git -c user.name=x push", false},
-		{"git config core.hooksPath *", "git config core.hooksPath /dev/null", true},
-		{"git config core.hooksPath *", "git config --local core.hooksPath /dev/null", true},
-		{"git config core.hooksPath *", "git config core.hooksPath", false},
-		{"git config core.hooksPath *", "git config --get core.hooksPath", false},
-		{"git config core.hooksPath *", "git config --unset core.hooksPath", false},
-		{"git push --force", "gitk push --force", false},
-	} {
-		if got := Match(c.match, strings.Fields(c.line)); got != c.want {
-			t.Errorf("Match(%q, %q) = %v; want %v", c.match, c.line, got, c.want)
-		}
-	}
-}
-
 // V6: a new module's sentinel rules join the combined list from its manifest alone, with the level its manifest
 // gives; nothing else changes.
 func TestNewModuleRuleJoins(t *testing.T) {
@@ -167,6 +130,7 @@ sentinel:
 		t.Fatalf("Parse: %v", err)
 	}
 	h := fakehub.New(t, Instance)
+	h.Given(SettingsName, "settings/a-session-setting.yaml")
 	e := NewFrom(h.Port(), session, append(manifests(t), m))
 	stop, err := e.Serve()
 	if err != nil {
@@ -243,5 +207,39 @@ func TestActWithProofAllowed(t *testing.T) {
 	a.Act, a.Proof = "bless", "page button"
 	if v := verdict(t, h, a); !v.Allow {
 		t.Errorf("the verdict: %+v; want allowed", v)
+	}
+}
+
+// C28 use 6: a hand step that a command of a manifest replaces passes with a warning that names the tool; at block it
+// is refused.
+func TestReplacedStepNamesTheTool(t *testing.T) {
+	m, err := resolve.Parse("mod/sample.yaml", []byte(`template: manifest/1
+element: sample
+commands:
+  - name: vet-build
+    purpose: vet and build the code
+    places:
+      shell: vets and builds the code
+    replaces: [go vet ./...]
+`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	h := fakehub.New(t, Instance)
+	e := NewFrom(h.Port(), session, append(manifests(t), m))
+	stop, err := e.Serve()
+	if err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	t.Cleanup(stop)
+	for line, warns := range map[string]bool{"go vet ./...": true, "cd se && go vet ./... -v": true, "go vet": false, "go build ./...": false} {
+		v := verdict(t, h, action("agent", "hook", "bash", line))
+		if told := v.Guard == "tools.replaced" && v.Remedy == "se vet-build"; !v.Allow || told != warns {
+			t.Errorf("%s: %+v; want a warning: %t", line, v, warns)
+		}
+	}
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.tools.replaced", Value: "block", Source: "project", By: "person"})
+	if v := verdict(t, h, action("agent", "hook", "bash", "go vet ./...")); v.Allow || v.Remedy != "se vet-build" {
+		t.Errorf("at block: %+v; want refused with the tool as its remedy", v)
 	}
 }

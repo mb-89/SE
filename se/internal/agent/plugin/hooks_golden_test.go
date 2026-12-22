@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"se/internal/resolve"
+	"se/internal/testkit/golden"
 )
 
 // eventEntries gives each event's entries of a hooks.json as a sorted list of JSON lines: the order of one
@@ -35,14 +36,14 @@ func eventEntries(t *testing.T, b []byte) map[string][]string {
 	return out
 }
 
-// T1 of MOD1.7 (card): the generated hooks.json holds, per event, the entries of today's hooks.json, written before
-// the hook rows moved into the modules (SE_WRITE_HOOKS=1).
+// T1 of MOD1.7 (card): the generated hooks.json holds, per event, the entries of the golden file, first written
+// before the hook rows moved into the modules.
 func TestHooksJSONHoldsTodaysRows(t *testing.T) {
 	b, err := HooksFile(Hooks(resolve.BuiltinTable().Hooks, "/i", ""), Door{Port: 27190, Token: strings.Repeat("ab", 32)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if os.Getenv("SE_WRITE_HOOKS") == "1" {
+	if golden.Renew() {
 		if err := os.WriteFile("testdata/hooks.golden.json", b, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -52,13 +53,13 @@ func TestHooksJSONHoldsTodaysRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	g, w := eventEntries(t, b), eventEntries(t, want)
-	if len(w) < 8 {
+	if len(w) < 7 {
 		t.Fatalf("%d events in the golden file", len(w))
 	}
 	gb, _ := json.Marshal(g)
 	wb, _ := json.Marshal(w)
 	if string(gb) != string(wb) {
-		t.Errorf("hooks.json per event\n got  %s\n want %s", gb, wb)
+		t.Errorf("hooks.json per event; remedy: %s\n got  %s\n want %s", golden.Remedy(t), gb, wb)
 	}
 }
 
