@@ -1524,7 +1524,7 @@
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses the agent's writes to se.yaml (C36 notes, C29.u5). The same change typed by the person is S3.1.r4.",
+  "note": "The sentinel rule settings.files refuses the agent's writes to se.yaml (C29.u5). The same change typed by the person is S3.1.r4.",
   "wave": 2
  },
  {
@@ -3414,7 +3414,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F28.v: with the setting at refuse, a recorded manual step that a tool replaces is refused before it runs, naming the tool"
+   "F28.v: with the setting at block, a recorded manual step that a tool replaces is refused before it runs, naming the tool"
   ],
   "level": "system",
   "reqs": [
@@ -3431,11 +3431,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.push-dev.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.push-dev.manual = refuse"
+    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {
@@ -3473,7 +3473,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F28.v: with the setting at refuse, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too"
+   "F28.v: with the setting at block, a push to the dev branch by hand in the refspec form (HEAD:main) is refused too"
   ],
   "level": "system",
   "reqs": [
@@ -3490,11 +3490,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.push-dev.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      process:\n        guard.git.dev-branch: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.push-dev.manual = refuse"
+    "commit": "settings: guard.git.dev-branch = block"
    }
   ],
   "run": {
@@ -3532,7 +3532,7 @@
    "C29.u1"
   ],
   "claims": [
-   "F28.v: a push of the release branch by hand is refused (step.push-release.manual defaults to refuse), remedy se push release"
+   "F28.v: a push of the release branch by hand is refused (guard.git.push-release defaults to block), remedy se push release"
   ],
   "level": "system",
   "reqs": [
@@ -3562,7 +3562,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: "
+    "push to release by hand"
    ],
    "remedy": "se push release",
    "unchanged": [
@@ -3612,7 +3612,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "se: refused: "
+    "push to release by hand"
    ],
    "remedy": "se push release",
    "unchanged": [
@@ -3632,7 +3632,7 @@
    "C29.u2"
   ],
   "claims": [
-   "F29.v: a direct test command is refused (with step.test.manual = refuse), naming se test"
+   "F29.v: a direct test command is refused (with guard.tests.direct = block), naming se test"
   ],
   "level": "system",
   "reqs": [
@@ -3649,11 +3649,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.test.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      checks:\n        guard.tests.direct: {value: block, why: a test}\n"
     }
    },
    {
-    "commit": "settings: step.test.manual = refuse"
+    "commit": "settings: guard.tests.direct = block"
    }
   ],
   "run": {
@@ -3676,7 +3676,7 @@
    ]
   },
   "status": "ready",
-  "note": "At the default (warn) the call passes with a warning naming se test: F29.vb (CR-13 part 2 #38).",
+  "note": "Block is the default too: F29.vb.",
   "wave": 3
  },
  {
@@ -3726,7 +3726,7 @@
   },
   "status": "ready",
   "wave": 3,
-  "note": "CK3.1: the default of step.test.manual is refuse (F29.a); before, a direct test command passed with a warning."
+  "note": "CK3.1: the default of guard.tests.direct is block (F29.a)."
  },
  {
   "id": "F29.vc",

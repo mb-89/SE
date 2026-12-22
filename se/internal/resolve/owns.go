@@ -24,9 +24,6 @@ type Table struct {
 	Doors   map[string][]string // door folder -> the outside things it leads to
 	NoDoor  map[string]string   // outside thing -> the reason it has no door
 	Git     map[string]string   // file (from se/) -> the reason it may run git
-	// Blocklists are the doors' shell block lists (MOD1.6), in the order of the modules: the files door's lists
-	// paths, the others commands.
-	Blocklists []Blocklist
 	// Hooks are the rows of the hook table H, in the order of the modules; Agents the agent files: name -> the path
 	// of the file below se/ (MOD1.7).
 	Hooks  []Hook
@@ -74,9 +71,6 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)
-		}
-		if m.Blocklist != nil {
-			t.Blocklists = append(t.Blocklists, *m.Blocklist)
 		}
 		if m.Door != nil {
 			t.Doors[m.Element] = slices.Clone(m.Door.Leads)

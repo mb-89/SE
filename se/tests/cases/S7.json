@@ -343,7 +343,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project's own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.",
-  "note": "The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); step.vet-build.manual is at its default, warn.",
+  "note": "The tool is a project component (E4.b5) that states the command it replaces (C28.u6, CR-13 #17); guard.tools.replaced is at its default, warn.",
   "wave": 2
  },
  {
@@ -356,7 +356,7 @@
    "F28.v"
   ],
   "claims": [
-   "S7.r3: with step.vet-build.manual = refuse, the hand command is refused, naming the tool (C28.u6)"
+   "S7.r3: with guard.tools.replaced = block, the hand command is refused, naming the tool (C28.u6)"
   ],
   "level": "system",
   "reqs": [
@@ -375,7 +375,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "step.vet-build.manual: refuse\n"
+     "text": "components:\n  se:\n    config:\n      process:\n        guard.tools.replaced: {value: block, why: a test}\n"
     }
    },
    {
@@ -412,7 +412,7 @@
   },
   "status": "ready",
   "todo": "RG1.2: the component/1 registry (registry/*.toml of a project) went with the old TOML registry. A project's own tool needs a manifest of manifest/1; the package that installs components (IN) ports this case.",
-  "note": "The refuse setting of the tool's manual step (C28.u6; lookback-3 #10).",
+  "note": "The rule at block (C28.u6; lookback-3 #10).",
   "wave": 2
  },
  {

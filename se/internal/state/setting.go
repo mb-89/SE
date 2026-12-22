@@ -50,8 +50,6 @@ func choices(key string) []string {
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
 		return []string{"info", "warning", "error"}
-	case "manual":
-		return []string{"allow", "refuse"}
 	}
 	return nil
 }

@@ -1,12 +1,8 @@
 package app
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
-
-	sio "se/internal/io"
-	"se/internal/resolve"
 )
 
 // The old commands of iteration 1 (RG1.2 L9). The command line comes from the manifests now (internal/cli, Line);
@@ -62,32 +58,4 @@ func oldTools() []oldTool {
 func (c oldTool) purpose() string {
 	p, _, _ := strings.Cut(c.Help, ": se ")
 	return p
-}
-
-// replacedCall is the call E4.replaced: each hand step a registered tool replaces, as its words, with the tool's
-// name and how to call it instead (C28 use 6). The guard reads it. The manifests declare the steps (RG1.1).
-func replacedCall(sio.IO, json.RawMessage) (any, error) {
-	type entry struct {
-		Words []string `json:"words"`
-		ID    string   `json:"id"`
-		Tool  string   `json:"tool"`
-	}
-	reg, err := resolve.Default()
-	if err != nil {
-		return nil, err
-	}
-	out := []entry{}
-	for _, r := range reg.Replaced() {
-		t, _ := reg.Get(r.Tool)
-		use := "se " + t.Name
-		switch {
-		case t.In(resolve.PlaceShell):
-		case t.In(resolve.PlaceTool):
-			use = "the tool " + t.AgentName()
-		default:
-			use = "/se:" + t.Name
-		}
-		out = append(out, entry{r.Words, t.Name, use})
-	}
-	return out, nil
 }

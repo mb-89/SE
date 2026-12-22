@@ -1,8 +1,7 @@
-package checks
+package guard_test
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -33,49 +32,26 @@ func door(t *testing.T, _ map[string]*string) sio.IO {
 }
 
 // call runs the door on one shell line of the agent's chat c1.
-func call(x sio.IO, line string) cli.Answer {
+func call(t *testing.T, x sio.IO, line string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"command": line})
-	return Guard(x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Chat: "c1", Args: string(args)})
+	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Chat: "c1", Args: string(args)})
 }
 
-// C29 use 1 (CR-11 K3, MOD1.6): the door has no rules of its own; it applies the doors' block lists, built into se
-// from their module.yaml. A list built in cannot go missing, so the door gives no se-008 for one, even with no
-// installed checks/ folder.
-func TestDoorAppliesTheDoorsLists(t *testing.T) {
+// C29 use 1 (CR-11 K3): the door has no rules of its own; it applies the sentinel rules of the modules.
+func TestDoorAppliesTheModulesRules(t *testing.T) {
 	x := door(t, nil)
-	if a := call(x, "git push --no-verify origin work"); a.Kind != cli.Refusal {
+	if a := call(t, x, "git push --no-verify origin work"); a.Kind != cli.Refusal {
 		t.Errorf("the version control door's entry does not refuse: %+v", a)
 	}
-	if a := call(x, "se hook prompt"); a.Kind != cli.Refusal {
+	if a := call(t, x, "se hook prompt"); a.Kind != cli.Refusal {
 		t.Errorf("the harness door's entry does not refuse: %+v", a)
-	}
-	for _, f := range call(x, "go test ./...").Findings {
-		if f.Rule == "se-008" {
-			t.Errorf("a finding se-008 with the lists built in: %+v", f)
-		}
-	}
-}
-
-// C29 use 8: each refusal and warning is logged with its module and entry, so the retro can count the false ones.
-// A direct go test is refused by default (F29.a, CK3.1).
-func TestDoorLogsModuleAndEntry(t *testing.T) {
-	x := door(t, nil)
-	call(x, "git push --no-verify origin work")
-	call(x, "go test ./...")
-	call(x, "echo x > /etc/a")
-	b, _ := x.Files.Read(".se/op.log")
-	for _, want := range []string{"\trefused\tmodule=git\tentry=git push --no-verify\n",
-		"\trefused\tmodule=programs\tentry=go test\n", "\trefused\tmodule=files\tentry=outside the repository\n"} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("no %q in the op log:\n%s", want, b)
-		}
 	}
 }
 
 // C04 error 2: {args} in an entry's remedy is the rest of the command, so the remedy is what the person types.
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
-	a := call(x, "env -u SE_CHAT se config set rule.tst-002.level warning")
+	a := call(t, x, "env -u SE_CHAT se config set rule.tst-002.level warning")
 	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set rule.tst-002.level warning" {
 		t.Errorf("%+v", a)
 	}
@@ -84,7 +60,7 @@ func TestDoorRemedyNamesTheCommand(t *testing.T) {
 // CR-13 #815: se's own --chat before the command does not hide the command from the lists.
 func TestDoorReadsPastChat(t *testing.T) {
 	x := door(t, nil)
-	if a := call(x, "se --chat other config set rule.x off"); a.Kind != cli.Refusal {
+	if a := call(t, x, "se --chat other config set rule.x off"); a.Kind != cli.Refusal {
 		t.Errorf("%+v", a)
 	}
 }

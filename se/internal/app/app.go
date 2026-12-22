@@ -66,7 +66,7 @@ func commands() map[string]command {
 func benchUses() []learn.Use {
 	return []learn.Use{
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
-			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PreToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
+			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
 				answer(x, ev) // the answer is timed, not used
 			}
@@ -137,7 +137,6 @@ func calls() sio.Calls {
 		"E2.step":         state.StepCall,
 		"E2.gates":        state.GatesCall,
 		"E3.step_context": guidance.StepContextCall,
-		"E4.replaced":     replacedCall,
 		"E5.delegate":     delegate.DelegateCall,
 		"E7.results_for":  testsel.ResultsCall,
 		"E7.io_stale":     testsel.IOStaleCall,
@@ -455,8 +454,6 @@ func answer(x sio.IO, ev sio.Event) cli.Answer {
 		return state.End(x, ev)
 	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
-	case "pre-tool":
-		return checks.Guard(x, ev)
 	case "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
 	}

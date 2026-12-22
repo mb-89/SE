@@ -192,9 +192,9 @@ func TestHookInTheEventsFolder(t *testing.T) {
 		asked = append(asked, dir)
 		return project
 	}
-	ev := `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PreToolUse", "tool_name": "Bash", ` +
+	ev := `{"session_id": "c1", "cwd": "/w/repo/ch6", "hook_event_name": "PostToolUse", "tool_name": "Bash", ` +
 		`"tool_input": {"command": "python x.py"}}`
-	if code, _, errs := run(x, ev, "hook", "PreToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
+	if code, _, errs := run(x, ev, "hook", "PostToolUse"); code != 0 || len(asked) != 1 || asked[0] != "/w/repo/ch6" {
 		t.Fatalf("%d %q; asked %v", code, errs, asked)
 	}
 }
@@ -548,16 +548,13 @@ func TestAgentNewInAForeignProject(t *testing.T) {
 	}
 }
 
-// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project the hooks before and after a tool call allow it
-// and write no file of SE's: no op log, no findings, nothing else.
+// CR-9 K1 (C29 use 9, E6 b2 and b3; UC6, Q3): in a foreign project the hook after a tool call allows it
+// and writes no file of SE's: no op log, no findings, nothing else.
 func TestHooksInAForeignProject(t *testing.T) {
 	x, tree := world(t, false)
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C12": {"users": []}}}`))
 	before := tree.Snapshot()
 	for _, c := range []struct{ hook, tool, in string }{
-		{"PreToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
-		{"PreToolUse", "Bash", `{"command": "python tools/gen.py > out.txt"}`},
-		{"PreToolUse", "Bash", `{"command": "git push --no-verify"}`},
 		{"PostToolUse", "Write", `{"file_path": "ch6/contracts.json", "content": "x"}`},
 	} {
 		ev := `{"session_id": "c1", "hook_event_name": "` + c.hook + `", "tool_name": "` + c.tool + `", "tool_input": ` + c.in + `}`
@@ -592,28 +589,13 @@ func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
 	}
 }
 
-// Finding 1 of the CR-9 review (C13 error 1, C29 use 9, CR-9 K1): the mode is SE only in a Git repository with
-// se.yaml at its root. With no repository, se.yaml or not, and in a foreign repository, the guard does not fire: a
-// call an SE project refuses is allowed with no output, and SE writes no file.
+// Finding 1 of the CR-9 review (C13 error 1, CR-9 K1): the mode is SE only in a Git repository with se.yaml at its
+// root. The guard's own tests show that it passes each call of a foreign project.
 func TestNoRepositoryIsForeign(t *testing.T) {
 	for name, make := range places(t) {
-		x, tree := make()
+		x, _ := make()
 		if _, out, _ := run(x, "", "mode"); (out == "SE\n") != (name == "SE project") {
 			t.Errorf("%s: se mode %q", name, out)
-		}
-		before := tree.Snapshot()
-		for _, line := range []string{"echo x > /etc/x", "git push --no-verify"} {
-			ev := `{"session_id": "c1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "` + line + `"}}`
-			code, out, errs := run(x, ev, "hook", "PreToolUse")
-			switch {
-			case name == "SE project" && code != 2:
-				t.Errorf("%s, %s: not refused: %d %q %q", name, line, code, out, errs)
-			case name != "SE project" && (code != 0 || out != "" || errs != ""):
-				t.Errorf("%s, %s: %d %q %q", name, line, code, out, errs)
-			}
-		}
-		if after := tree.Snapshot(); name != "SE project" && !maps.EqualFunc(before, after, bytes.Equal) {
-			t.Errorf("%s: SE wrote files: %v", name, slices.Sorted(maps.Keys(after)))
 		}
 	}
 }
