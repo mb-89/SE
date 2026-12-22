@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   work:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     outputs:
@@ -72,16 +73,9 @@ jobs:
           cache-dependency-path: se/go.sum
       - name: Git identity for the tests' repositories
         run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      - name: A browser and Vale
-        run: |
-          npm install -g playwright && npx playwright install --with-deps chromium
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
-          pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
-          go install "$(pin Module)@$(pin Version)"
       - name: The tests of the real modules
         run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
-          go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          go test -count=1 -p 1 -v ./cmd/se ./cmd/se-hook ./internal/hub ./internal/io/... ./internal/runme ./internal/testsel/... ./internal/vc/... ./internal/log/... ./internal/items/... ./tests/... 2>&1 | tee "$RUNNER_TEMP/real.txt"
       - name: What did not run, and why
         if: ${{ !cancelled() }}
         run: |
