@@ -154,6 +154,7 @@ type Writer struct {
 	States  func() (States, error) // the derived states; nil: not known
 	Project string                 // the project's name; "" leaves it out
 	Part    string                 // why the counts of the findings are not whole (Part); "" leaves it out
+	Flow    bool                   // se-flow manages the project: it has the next step, so no step of SE is in work
 	Foreign string                 // a foreign project: its name; SE keeps no state there
 	Queued  time.Time              // when the queue that Q counts was read from GitHub; zero leaves it out
 }
@@ -200,12 +201,14 @@ func (w Writer) Write() (*msg.State, error) {
 			return nil, err
 		}
 		switch { // the step in work; between two steps, the next one: the status bar and the agent's guidance follow it
+		case w.Flow:
+			v["flow"] = true
 		case len(st.Open) > 0:
 			v["step"] = st.Open[0]
 		case st.Next != "":
 			v["step"] = st.Next
 		}
-		if len(st.OutOfDate) > 0 {
+		if len(st.OutOfDate) > 0 && !w.Flow {
 			v["out_of_date"] = st.OutOfDate
 		}
 		if len(st.Of) > 0 {
