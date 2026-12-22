@@ -6,6 +6,8 @@ package items
 // derive, and the items that changed are written to items/changed.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -30,11 +32,13 @@ type WatchOptions struct {
 	Port    sio.HubPort // the port of the instance items: vc/read, and the writer of items/changed
 	Tree    sio.Files   // the working tree, read only
 	Session string      // the session of the asks; "" gives "se"
-	Source  sio.Watcher // the file watcher door
+	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
 	Clock   sio.Clock   // the clock port: the timer of a burst
 	Window  time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
 	Reporter *Reporter
+	// Also, when set, says of a file that is no Markdown whether items/changed names it too: a reader follows it.
+	Also func(p string) bool
 	// OnBurst, when set, is called after each burst, in the watcher's goroutine.
 	OnBurst func(Burst)
 
@@ -60,12 +64,20 @@ type Watcher struct {
 	stop chan struct{}
 	done chan struct{}
 	once sync.Once
+
+	flushing sync.Mutex // one flush at a time: the watcher's, or a rescan of Fresh
+	marks    sync.Mutex
+	last     uint64                // the last mark that Fresh asked for
+	waits    map[uint64]chan error // a mark to the Fresh that waits for it
 }
+
+// markWait is how long Fresh waits for its mark before it reads what Git says changed.
+const markWait = 2 * time.Second
 
 // Watch writes the empty items/changed (no change yet) and starts the watcher on x.
 func Watch(x *Index, o WatchOptions) (*Watcher, error) {
-	if x == nil || o.Port == nil || o.Tree == nil || o.Source == nil || o.Clock == nil {
-		return nil, errors.New("items: Watch needs an index, a port, the working tree, a watcher and a clock")
+	if x == nil || o.Port == nil || o.Tree == nil || o.Clock == nil {
+		return nil, errors.New("items: Watch needs an index, a port, the working tree and a clock")
 	}
 	if o.Session == "" {
 		o.Session = "se"
@@ -74,7 +86,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		o.Window = Window
 	}
 	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
-		seen: map[string]string{}, stop: make(chan struct{}), done: make(chan struct{})}
+		seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
 	x.mu.RLock()
 	for p, e := range x.entries {
 		w.seen[p] = e.Hash
@@ -87,8 +99,47 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		// A failed write is written again after the next burst.
 		_ = o.Reporter.Index(x)
 	}
+	if o.Source == nil {
+		close(w.done)
+		return w, nil
+	}
 	go w.run()
 	return w, nil
+}
+
+// Fresh returns once the index holds every change of the working tree that was made before the call: an answer from
+// the index is then the answer that a read of the files gives.
+func (w *Watcher) Fresh() error {
+	if w.o.Source != nil {
+		w.marks.Lock()
+		w.last++
+		n, got := w.last, make(chan error, 1)
+		w.waits[n] = got
+		w.marks.Unlock()
+		defer func() {
+			w.marks.Lock()
+			delete(w.waits, n)
+			w.marks.Unlock()
+		}()
+		if w.o.Source.Mark(n) == nil {
+			select {
+			case err := <-got:
+				return err
+			case <-w.done:
+			case <-w.o.Clock.After(markWait):
+			}
+		}
+	}
+	return w.flush(nil, true).Err
+}
+
+// reached ends the wait of the Fresh that asked for the mark n.
+func (w *Watcher) reached(n uint64, err error) {
+	w.marks.Lock()
+	defer w.marks.Unlock()
+	if got, ok := w.waits[n]; ok {
+		got <- err
+	}
 }
 
 // Close stops the watcher and waits for its goroutine. It does not close the watcher door.
@@ -101,8 +152,22 @@ func (w *Watcher) run() {
 	defer close(w.done)
 	pending, lost := map[string]bool{}, false
 	var timer <-chan time.Time
+	flush := func() error {
+		if timer == nil { // nothing came since the last burst
+			return nil
+		}
+		b := w.flush(pending, lost)
+		pending, lost, timer = map[string]bool{}, false, nil
+		if w.o.OnBurst != nil {
+			w.o.OnBurst(b)
+		}
+		return b.Err
+	}
+	var marks []uint64 // the marks that came while a burst was read from the channel
 	add := func(c sio.Change) {
-		if c.Lost {
+		if c.Mark > 0 {
+			marks = append(marks, c.Mark)
+		} else if c.Lost {
 			lost = true
 		} else {
 			pending[c.Path] = true
@@ -116,6 +181,10 @@ func (w *Watcher) run() {
 		case c, ok := <-src:
 			if !ok {
 				return
+			}
+			if c.Mark > 0 { // a Fresh waits: the burst ends now
+				w.reached(c.Mark, flush())
+				continue
 			}
 			add(c)
 			if timer == nil {
@@ -138,23 +207,34 @@ func (w *Watcher) run() {
 					break drain
 				}
 			}
-			b := w.flush(pending, lost)
-			pending, lost, timer = map[string]bool{}, false, nil
-			if w.o.OnBurst != nil {
-				w.o.OnBurst(b)
+			err := flush()
+			for _, n := range marks {
+				w.reached(n, err)
 			}
+			marks = nil
 		}
 	}
 }
 
 // flush reads the paths of a burst, puts them in the index with one derive and writes items/changed.
 func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
+	w.flushing.Lock()
+	defer w.flushing.Unlock()
 	var b Burst
 	fail := func(err error) { b.Err = errors.Join(b.Err, err) }
-	paths := map[string]bool{}
+	paths, also := map[string]bool{}, map[string]bool{}
+	var others []string // the paths that are no Markdown
 	for p := range pending {
-		if markdown(p) && !strings.HasPrefix(p, ".git/") {
+		if strings.HasPrefix(p, ".git/") {
+			continue
+		}
+		if markdown(p) {
 			paths[p] = true
+			continue
+		}
+		others = append(others, p)
+		if w.o.Also != nil && w.o.Also(p) {
+			also[p] = true
 		}
 	}
 	w.x.mu.RLock()
@@ -164,17 +244,20 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
 	changedAtBase := func() map[string]bool {
 		if moved == nil {
-			moved = w.c.pathSet("changed", base, fail)
+			moved = w.c.pathSet("changed", at(base), fail)
 		}
 		return moved
 	}
 	if lost {
 		b.Rescan = true
-		if base != "" {
-			for p := range changedAtBase() {
-				if markdown(p) {
-					paths[p] = true
-				}
+		for p := range changedAtBase() {
+			if markdown(p) {
+				paths[p] = true
+				continue
+			}
+			others = append(others, p)
+			if w.o.Also != nil && w.o.Also(p) {
+				also[p] = true
 			}
 		}
 		for _, p := range working {
@@ -206,11 +289,11 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 			fresh = append(fresh, e)
 		}
 	}
-	if len(fresh) > 0 && base != "" {
+	if len(fresh) > 0 {
 		ok := changedAtBase()
 		var atBase map[string]bool
 		for _, e := range fresh {
-			if !ok[e.Path] && atBase == nil {
+			if !ok[e.Path] && atBase == nil && base != "" {
 				atBase = w.c.pathSet("files", base, fail)
 			}
 			if ok[e.Path] || atBase[e.Path] {
@@ -232,10 +315,21 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 		b.Changed = append(b.Changed, e.Path)
 		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
+	for _, p := range slices.Sorted(maps.Keys(also)) {
+		data, _ := w.o.Tree.Read(p) // a file that is gone has the hash of no bytes
+		h := sha256.Sum256(data)
+		if at := hex.EncodeToString(h[:]); w.seen[p] != at {
+			w.seen[p] = at
+			items = append(items, &msg.Item{Path: p, Hash: at, Fields: map[string]any{}})
+		}
+	}
 	var was map[string]string // what the items with a value link show, before the burst (IT2.2)
 	if len(apply) > 0 || len(b.Gone) > 0 {
 		was = w.x.views()
 	}
+	w.x.mu.Lock()
+	w.x.names(others)
+	w.x.mu.Unlock()
 	w.x.apply(apply, b.Gone)
 	if was != nil {
 		items = append(items, w.shown(&b, was)...)
@@ -253,23 +347,23 @@ func (w *Watcher) flush(pending map[string]bool, lost bool) Burst {
 	return b
 }
 
-// apply puts the entries in the index and takes the gone paths out, with one derive. A path from the working
-// tree differs from the base until the next re-base. No entry and no path: no derive.
+// apply puts the entries in the index and takes the gone paths out, as one change. A path from the working tree
+// differs from the base until the next re-base. No entry and no path: no change.
 func (x *Index) apply(es []Entry, gone []string) {
 	if len(es) == 0 && len(gone) == 0 {
 		return
 	}
 	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.gen++
 	for i := range es {
-		x.entries[es[i].Path] = &es[i]
+		x.put(&es[i])
 		x.working[es[i].Path] = true
 	}
 	for _, p := range gone {
-		delete(x.entries, p)
+		x.drop(p)
 		x.working[p] = true
 	}
-	x.mu.Unlock()
-	x.derive()
 }
 
 // kept is a derived value and the generation of the index it was computed at.

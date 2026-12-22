@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
 	"testing"
@@ -81,6 +82,7 @@ func newMemory(t *testing.T) *memory {
 		t.Fatal(err)
 	}
 	m.settings = &settings.Service{Port: port, Files: m.files}
+	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
 }
 

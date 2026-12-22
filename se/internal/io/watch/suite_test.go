@@ -1,8 +1,11 @@
 package watch
 
 import (
+	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -85,6 +88,29 @@ func suite(t *testing.T, open func(t *testing.T) disk) {
 			}
 		}
 	})
+	t.Run("D6 a mark comes after each change that was made before it", func(t *testing.T) {
+		d := open(t)
+		for n := uint64(1); n <= 30; n++ {
+			p := fmt.Sprintf("docs/f%d.md", n)
+			d.write(t, p)
+			if got := until(t, d, n); !slices.ContainsFunc(got, func(c sio.Change) bool { return c.Path == p }) {
+				t.Fatalf("the changes before mark %d: %v; want %s", n, got, p)
+			}
+		}
+	})
+	t.Run("D7 a moved folder: its files are named, or the reader is told to rescan", func(t *testing.T) {
+		d := open(t)
+		d.write(t, "old/deep/a.md")
+		until(t, d, 1)
+		d.rename(t, "old", "new")
+		if got := until(t, d, 2); !slices.ContainsFunc(got, func(c sio.Change) bool { return c.Lost || c.Path == "old/deep/a.md" }) {
+			t.Errorf("a moved folder gave %v; want its old file or Lost", got)
+		}
+		d.write(t, "new/deep/a.md")
+		if got := until(t, d, 3); !slices.ContainsFunc(got, func(c sio.Change) bool { return c.Path == "new/deep/a.md" }) {
+			t.Errorf("a write in the moved folder gave %v; want new/deep/a.md", got)
+		}
+	})
 	t.Run("D5 Close closes the channel", func(t *testing.T) {
 		d := open(t)
 		if err := d.Close(); err != nil {
@@ -102,6 +128,29 @@ func suite(t *testing.T, open func(t *testing.T) disk) {
 			}
 		}
 	})
+}
+
+// until gives the changes up to the mark n, or fails after within.
+func until(t *testing.T, d disk, n uint64) (got []sio.Change) {
+	t.Helper()
+	if err := d.Mark(n); err != nil {
+		t.Fatalf("Mark: %v", err)
+	}
+	deadline := time.After(within)
+	for {
+		select {
+		case c, ok := <-d.Changes():
+			if !ok {
+				t.Fatalf("the channel closed before the mark %d; got %v", n, got)
+			}
+			if c.Mark == n {
+				return got
+			}
+			got = append(got, c)
+		case <-deadline:
+			t.Fatalf("no mark %d within %v; got %v", n, within, got)
+		}
+	}
 }
 
 // drain gives the events that are ready now, and those that come within a short time on the real watcher.
@@ -132,9 +181,15 @@ func contains(ps []string, p string) bool {
 // fakeDisk drives the fake.
 type fakeDisk struct{ *Fake }
 
-func (f fakeDisk) write(_ *testing.T, p string)         { f.Write(p) }
-func (f fakeDisk) remove(_ *testing.T, p string)        { f.Remove(p) }
-func (f fakeDisk) rename(_ *testing.T, from, to string) { f.Rename(from, to) }
+func (f fakeDisk) write(_ *testing.T, p string)  { f.Write(p) }
+func (f fakeDisk) remove(_ *testing.T, p string) { f.Remove(p) }
+func (f fakeDisk) rename(_ *testing.T, from, to string) {
+	if path.Ext(from) == "" { // a folder: the real watcher watches again
+		f.Lose(nil)
+		return
+	}
+	f.Rename(from, to)
+}
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) disk {

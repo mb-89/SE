@@ -220,6 +220,14 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		defer stop()
 		line.Answered = answeredBy(answered)
 	}
+	if args[0] == "help" { // EX1.1: this process answers help/ask
+		answered, stop, err := serveHelp(x)
+		if err != nil {
+			return cli.Fail(err.Error(), "run se help again; if it fails again, check that the hub runs").Write(cmd, stdout, stderr)
+		}
+		defer stop()
+		line.Answered = answeredBy(answered)
+	}
 	if args[0] == "retro" { // LN2: this process measures the logs and writes the report
 		answered, stop, err := serveRetro(x)
 		if err != nil {
@@ -241,10 +249,24 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if x.Files != nil {
 		line.ReadFile = func(p string) ([]byte, error) { return x.Files.Read(x.Path(p)) }
 	}
-	if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
-		return code
+	if !otherDoor(line, args) {
+		if code, ok := line.Run(args, stdout, stderr); ok { // a command of the manifests (RG1.2)
+			return code
+		}
 	}
 	return old(x, args, stdin, stdout, stderr, line)
+}
+
+// otherDoor says whether the first word names a tool that the manifests give to the agent alone and a command that the
+// shell still has (old.go): the name has two doors, and each place gets its own. se push dev is the person's; se_push
+// is the agent's.
+func otherDoor(line cli.Line, args []string) bool {
+	name, ok := line.Find(args)
+	if !ok || commands()[args[0]] == nil {
+		return false
+	}
+	t, _ := line.Tools.Get(name)
+	return !t.In(resolve.PlaceShell) && !t.In(resolve.PlaceSession)
 }
 
 // commandLine gives the command line generated from the manifests built into se (RG1.2). No element answers a
@@ -299,7 +321,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
 		}
 	}
-	if slices.ContainsFunc(args[1:], func(a string) bool { return help(a, true) }) {
+	if slices.ContainsFunc(args[1:], asksHelp) {
 		run = func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return usage(x, args[0]) }
 	}
 	if run == nil { // an old command that was never built
@@ -370,10 +392,8 @@ func tools() []string {
 	return names
 }
 
-// help says whether the word asks for help: "--help" or "-h", and "help" as the command.
-func help(word string, option bool) bool {
-	return word == "--help" || word == "-h" || !option && word == "help"
-}
+// asksHelp says whether a word after a command asks for its usage.
+func asksHelp(word string) bool { return word == "--help" || word == "-h" }
 
 // usage is `se <name> --help` of an old command or a step: the usage line of name, then what it is for.
 func usage(x sio.IO, name string) cli.Answer {

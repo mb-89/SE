@@ -501,6 +501,14 @@ func (f *Fake) Branches() ([]string, error) {
 	return slices.Sorted(maps.Keys(f.under("refs/heads/"))), nil
 }
 
+// Tips gives the branches with their newest commits.
+func (f *Fake) Tips() (map[string]string, error) {
+	if !f.repo {
+		return nil, ErrNoRepo
+	}
+	return f.under("refs/heads/"), nil
+}
+
 // Checkout moves to a branch, or to a commit with no branch. The files of the old commit leave the working tree, the
 // files of the new one come in; files no commit holds stay, as with git.
 func (f *Fake) Checkout(ref string) error {

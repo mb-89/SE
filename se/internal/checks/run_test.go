@@ -75,6 +75,38 @@ func TestTreeReadOnce(t *testing.T) {
 	}
 }
 
+// A check of one file reads that file and never the project: the item index says what the project holds.
+func TestOneFileCostsThatFile(t *testing.T) {
+	x, cf, cv, _ := sample(t, 200)
+	for _, p := range []string{"reqs/R7.md", "src/f7.go"} {
+		cf.reads = map[string]int{}
+		if got := rulesOf(t, x, p); got != "" {
+			t.Errorf("%s: %s", p, got)
+		}
+		for q := range cf.reads {
+			if q != p && (strings.HasSuffix(q, ".md") || strings.HasSuffix(q, ".go")) {
+				t.Errorf("the check of %s read %s", p, q)
+			}
+		}
+		if cv.trees != 0 {
+			t.Errorf("the check of %s listed the committed tree %d times", p, cv.trees)
+		}
+	}
+}
+
+// With no item index, the rules that ask it did not check: the run says so once, and gives no false finding.
+func TestNoIndexIsTold(t *testing.T) {
+	x, _, _, _ := sample(t, 4)
+	x.Hub = kvHub(t) // a hub on which no part answers items/ids
+	res, err := Paths(x, "", []string{"reqs/R1.md", "reqs/R2.md"})
+	if err != nil || len(res.Found) != 0 {
+		t.Fatalf("a run with no index: %v, %v; want no finding", res.Found, err)
+	}
+	if len(res.Missed) != 1 || !slices.Equal(res.Missed[0].Rules, []string{"trc-001", "ids-001"}) || res.Missed[0].Remedy == "" {
+		t.Errorf("missed: %+v; want trc-001 and ids-001 not checked, with a remedy", res.Missed)
+	}
+}
+
 // CK1.6 T2 (card): the findings are the ones of the file-by-file runs, as a set.
 func TestFindingsUnchanged(t *testing.T) {
 	x, _, _, ps := sample(t, 20)

@@ -149,6 +149,8 @@ type VersionControl interface {
 	Branch() (string, error)
 	// Branches gives the local branches, sorted.
 	Branches() ([]string, error)
+	// Tips gives the local branches, each with the id of its newest commit: one read, whatever their number.
+	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
@@ -383,6 +385,9 @@ type Watcher interface {
 	// Changes gives each change: a path relative to the root (with /), or Lost when events were lost. The channel
 	// closes at Close.
 	Changes() <-chan Change
+	// Mark sends a Change with Mark n, 1 or more, after each change that was made before the call: a reader that got it
+	// knows them all.
+	Mark(n uint64) error
 	// Close stops the watcher.
 	Close() error
 }
@@ -391,7 +396,8 @@ type Watcher interface {
 type Change struct {
 	Path string
 	Lost bool
-	Err  error // why events were lost, with Lost
+	Err  error  // why events were lost, with Lost
+	Mark uint64 // not a change: the mark of a call of Mark
 }
 
 // OS (C44): the OS door. Everything that depends on the operating system: paths and separators, starting a process

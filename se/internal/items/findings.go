@@ -9,9 +9,7 @@ package items
 
 import (
 	"maps"
-	"path"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 
@@ -168,7 +166,6 @@ func IndexFindings(x *Index) []msg.Finding {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	byID := map[string]msg.Finding{}
-	var named map[string][]string // file name without .md to its paths; built at the first ambiguous link
 	for p, e := range x.entries {
 		if e.Problem != "" {
 			id := RuleUnreadable + "@" + p
@@ -184,16 +181,8 @@ func IndexFindings(x *Index) []msg.Finding {
 			if name == "" {
 				continue
 			}
-			if p2, ok := x.byName[strings.TrimSuffix(name, ".md")]; ok && p2 == "" {
-				if named == nil {
-					named = map[string][]string{}
-					for q := range x.entries {
-						n := strings.TrimSuffix(path.Base(q), ".md")
-						named[n] = append(named[n], q)
-					}
-				}
-				files := slices.Clone(named[strings.TrimSuffix(name, ".md")])
-				sort.Strings(files)
+			if len(x.byName[strings.TrimSuffix(name, ".md")]) > 1 {
+				files := x.byName[strings.TrimSuffix(name, ".md")]
 				id := RuleLinkAmbiguous + "@" + p + "#" + t // CK1.1, checks.ID
 				byID[id] = finding(RuleLinkAmbiguous, id, p,
 					"link [["+t+"]] names more than one item: "+strings.Join(files, ", "),

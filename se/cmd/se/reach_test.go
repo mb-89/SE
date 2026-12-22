@@ -12,17 +12,11 @@ import (
 func unlinked() map[string]string {
 	return map[string]string{
 		"se/internal/agent/notes":  "no card connects it",
-		"se/internal/help":         "the hub answers help/ask with it: mb-89/SE#2785, OP1",
-		"se/internal/io/watch":     "the hub watches files with it: no card connects it",
-		"se/internal/items":        "the hub runs it: mb-89/SE#2655",
-		"se/internal/items/values": "with items: mb-89/SE#2655",
 		"se/internal/pages/review": "the pages of the hub: mb-89/SE#2785, OP1",
 		"se/internal/pages/save":   "the pages of the hub: mb-89/SE#2785, OP1",
 		"se/internal/pages/view":   "the pages of the hub: mb-89/SE#2785, OP1",
 		"se/internal/process/vale": "no card connects it",
-		"se/internal/templates":    "no card connects it",
 		"se/internal/vc/worktree":  "no card connects it; se-flow makes no worktrees",
-		"se/process/templates":     "se/internal/templates reads them",
 		"se/internal/work/push":    "push/package pushes with it: WQ4.2",
 	}
 }
