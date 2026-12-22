@@ -3,6 +3,8 @@ package state
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -27,6 +29,32 @@ func InRepo(g sio.VersionControl) bool {
 // Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
 // empty folder is a place for a new project.
 func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
+
+// FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
+const FlowTool = ".flow/flow.html"
+
+// Flow says whether se-flow manages the project. Then the work of a card is on the branch work/<id>, and it goes into the
+// default branch only by the merge of the flow, after the person's yes. The commit that is checked out has the tool, or the
+// default branch has it, here or on the remote: a branch from before the flow lacks it.
+func Flow(g sio.VersionControl) bool {
+	refs := []string{"HEAD"}
+	if main, remote, err := g.DefaultBranch(); err == nil {
+		refs = append(refs, "refs/heads/"+main, "refs/remotes/"+remote+"/"+main)
+	}
+	return slices.ContainsFunc(refs, func(ref string) bool {
+		ps, err := g.Files(ref + ":" + FlowTool)
+		return err == nil && len(ps) > 0
+	})
+}
+
+// CardBranch says whether the branch is one that the flow takes a card's work from: work/<id>.
+func CardBranch(branch string) bool { return strings.HasPrefix(branch, "work/") }
+
+// The next steps in a project that se-flow manages.
+const (
+	ToCard = "put the work on the branch of its card (git switch -c work/<id>)"
+	HandIn = "hand the card in with the flow's push: the tool mcp__flow__push, or node " + FlowTool + " push <card> <file>"
+)
 
 // NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
 // repository se new with no name adds SE's missing files to it; with no repository se new <name> makes a new one.

@@ -35,6 +35,9 @@ sentinel:
       - {pattern: git push +*, cause: a refspec with + forces the push and overwrites the branch on the remote}
     expectation: an agent pushes through se push, which merges and checks first
     remedy: call se push
+    flow: # in a project that se-flow manages, the same step for each rule here
+      expectation: an agent pushes the branch of its card through se push, which checks first and never forces
+      remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
   - name: git.no-verify
     help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
     level: block
@@ -42,6 +45,7 @@ sentinel:
       - {pattern: git push --no-verify, cause: --no-verify skips the pre-push checks}
     expectation: every push runs the pre-push checks
     remedy: call se push, which runs the checks
+    flow: {expectation: every push runs the pre-push checks, remedy: *flow}
   - name: git.hooks-path
     help: Another hooks folder skips the tracked hooks and the pre-push checks.
     level: block
@@ -51,6 +55,7 @@ sentinel:
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
     expectation: git runs the tracked hooks of the project
     remedy: leave core.hooksPath as the setup sets it, and call se push
+    flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
     help: The release branch moves only through se release, which checks everything first and asks the person.
     match:
@@ -77,6 +82,22 @@ sentinel:
       - {pattern: "git fetch {dev}", cause: push to dev by hand}
     expectation: the default branch moves only through se push
     remedy: se push
+    flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
+  - name: git.flow-merge
+    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+    level: off
+    match:
+      - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
+      - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
+      - {pattern: "gh api */merge", cause: the API merges past the flow}
+      - {pattern: "gh api */merges", cause: the API merges past the flow}
+      - {pattern: mcp__github__merge_pull_request, cause: the tool merges past the flow}
+    expectation: a project without se-flow merges as it wants
+    remedy: se push
+    flow:
+      level: block
+      expectation: "only the merge of the flow writes the default branch, after the person's yes"
+      remedy: *flow
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file

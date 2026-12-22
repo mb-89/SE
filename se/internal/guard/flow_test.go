@@ -1,0 +1,118 @@
+package guard_test
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
+	"se/internal/resolve"
+	"se/internal/state"
+)
+
+// flowStep is what the guard names in a project that se-flow manages: the push of the card's branch, then the hand-in.
+var flowStep = []string{"se push", "work/<id>", "mcp__flow__push"}
+
+// In a project that se-flow manages, the guard refuses each line that brings work into the default branch of the remote
+// past the merge of the flow. A line that writes the default branch here passes with a warning, as in any project: it
+// reaches no remote. Each of them names the step of the flow.
+func TestGuardFlow(t *testing.T) {
+	loose := level("process", "git.force-push", "off", "shell.nested", "off") // they refuse their lines first
+	check := func(on, line, want, toml string) {
+		t.Helper()
+		a := guardProject(t, line, on, toml, true)
+		got, text := "allow", ""
+		switch {
+		case a.Kind == cli.Refusal:
+			got, text = "refuse", a.Note.Remedy
+		case len(a.Warnings) > 0:
+			got, text = "warn", a.Warnings[0].Remedy
+		}
+		if got != want {
+			t.Errorf("on %s, %s: %s, want %s (%+v)", on, line, got, want, a)
+			return
+		}
+		for _, w := range flowStep {
+			if got != "allow" && !strings.Contains(text, w) {
+				t.Errorf("on %s, %s: the remedy %q names no %q", on, line, text, w)
+			}
+		}
+	}
+	for _, c := range devLines() {
+		want := "allow"
+		switch {
+		case c.lands && strings.Contains(c.line, "push"):
+			want = "refuse"
+		case c.lands:
+			want = "warn"
+		}
+		check(c.on, c.line, want, loose)
+	}
+	for _, c := range []struct{ line, want string }{
+		{"git push origin HEAD:work/12", "allow"},
+		{"git pull && git push origin HEAD:main", "refuse"}, // the refusal wins over the warning
+		{"gh pr merge 12 --squash", "refuse"},
+		{"gh pr view 12", "allow"},
+		{"gh api -X PUT repos/o/r/pulls/12/merge", "refuse"},
+		{"gh api -X POST /repos/o/r/merges -f base=main -f head=work/12", "refuse"},
+		{"gh api repos/o/r/pulls/12", "allow"},
+		{"git push --force origin work/12", "refuse"},
+		{"git push --no-verify origin work/12", "refuse"},
+		{"git -c core.hooksPath=x push origin work/12", "refuse"},
+		{"node .flow/flow.html push 12 card.md", "allow"},
+		{"node .flow/flow.html round", "allow"}, // it starts the merge job of the flow
+		{"se push", "allow"},
+	} {
+		check("main", c.line, c.want, "{}\n")
+	}
+	tree := alone(t)
+	if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__github__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
+		t.Errorf("the merge tool of GitHub: %+v", a)
+	}
+	// A setting of the person for the project holds, as for every rule (DEC-U6).
+	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
+}
+
+// A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
+func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
+	for line, want := range map[string]string{"git push origin HEAD:main": "refuse", "git push origin HEAD:master": "refuse",
+		"git push origin HEAD": "allow", "git push origin HEAD:side": "allow"} {
+		x := alone(t)
+		args, _ := json.Marshal(map[string]string{"command": line})
+		if got := kind(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})); !strings.HasPrefix(got, want) {
+			t.Errorf("%s: %s, want %s", line, got, want)
+		}
+	}
+}
+
+// alone is a project that se-flow manages, in a clone with the branch work/12 only.
+func alone(t *testing.T) sio.IO {
+	t.Helper()
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(state.FlowTool, []byte("the tool"))
+	g := vcs.NewFake(tree)
+	g.Init("work/12")
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+}
+
+// Without the flow the lines of the flow's rule pass, and the texts are SE's own.
+func TestGuardNoFlow(t *testing.T) {
+	for _, line := range []string{"gh pr merge 12 --squash", "gh api -X PUT repos/o/r/pulls/12/merge"} {
+		if a := guardProject(t, line, "work", "{}\n", false); a.Kind != cli.Done || len(a.Warnings) > 0 {
+			t.Errorf("%s: %+v", line, a)
+		}
+	}
+	if a := guardProject(t, "git push --force origin work", "work", "{}\n", false); a.Kind != cli.Refusal || strings.Contains(a.Note.Remedy, "flow") {
+		t.Errorf("a force push: %+v", a)
+	}
+}

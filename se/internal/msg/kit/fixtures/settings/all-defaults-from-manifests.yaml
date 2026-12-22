@@ -127,6 +127,12 @@
   v: 1
   value: warn
 - by: se
+  key: guard.git.flow-merge
+  source: default
+  type: settings
+  v: 1
+  value: "off"
+- by: se
   key: guard.git.force-push
   source: default
   type: settings

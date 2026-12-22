@@ -147,6 +147,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.flow-merge",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.force-push",
   "Value": "block",
   "Source": "default",
