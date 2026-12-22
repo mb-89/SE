@@ -275,3 +275,22 @@ serves nothing:
 		t.Errorf("the file is gone: %s", a)
 	}
 }
+
+// F57.a: what only looks like a requirement is none. A decision whose title speaks of requirements names no list of them; the
+// page of a decision matrix restates what its options are judged by; and a row that begins with "Backlogged:" is out of the
+// work, as an item with state: backlogged, but its ID is known.
+func TestWhatIsNoRequirement(t *testing.T) {
+	fs := map[string]string{
+		"docs/requirements.md": "| ID | Requirement |\n|---|---|\n| F1 | It pumps. |\n| F2 | Backlogged: not defined yet. It shines. |\n| F3 | A backlogged: word inside. |\n",
+		"docs/records.md":      "# Records\n\n### DEC-U38 Time in the requirements\n\n- **Change:** none.\n",
+		"docs/pugh.md":         "# Matrix\n\n```pugh\noptions: []\n```\n\n## Requirements\n\n| # | Requirement |\n|---|---|\n| R1 | Hot swap |\n",
+		"pump.py":              "# serves: F1\n",
+	}
+	if got := foundBy(unserved(graphOf(fs))); got != "docs/requirements.md:5 docs/requirements.md: 1 requirement has no design, no code and no test: F3" {
+		t.Error(got)
+	}
+	fs["light.py"] = "# serves: F1, F2\n"
+	if got := rulesOf(t, ruleWorld(t, fs), "light.py"); got != "" {
+		t.Errorf("a link into the backlog: %s", got)
+	}
+}
