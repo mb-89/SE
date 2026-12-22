@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ type door interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
 	Delete(name string) error
+	List() ([]string, error)
 }
 
 // suite is the door suite, run on the fake always and on the real module when SE_REAL=1.
@@ -58,6 +60,11 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 		}
 		if _, err := d.Read("n-1.json"); !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("Read after Delete: %v; want ErrNotFound", err)
+		}
+		_ = d.Write("b.json", []byte("b"))
+		_ = d.Write("a.json", []byte("a"))
+		if got, err := d.List(); err != nil || !slices.Equal(got, []string{"a.json", "b.json", "n-2.json"}) {
+			t.Errorf("List: %v %v; want the three files that are there", got, err)
 		}
 		if got, err := d.Read("n-2.json"); err != nil || string(got) != "n-2.json" {
 			t.Errorf("the other file: %q %v", got, err)

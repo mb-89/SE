@@ -1479,6 +1479,7 @@
         help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         key: private.list
         type: text
+    part: true
     ports:
       accept:
         name:
@@ -1546,7 +1547,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: cb483389e140
+  hash: f7079c541200
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1564,6 +1565,7 @@
       state-folder:
         what: 'the user''s state folder: logs and local notes, outside the repository'
     parameters: []
+    part: true
     ports:
       append:
         name:
@@ -1579,7 +1581,7 @@
         port: answer request log
     sentinel: []
     title: Log
-  hash: d3db75a11796
+  hash: 6c5c2d708352
   path: se/internal/log/module.yaml
   template: manifest/1
   type: item

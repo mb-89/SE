@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -145,6 +147,21 @@ func (r *Real) Write(n string, data []byte) error {
 	return files.Replace(filepath.Join(r.dir, n), data, 0o600)
 }
 
+// List gives the names of the files of the folder, sorted. The temp file of a write that is not done is none.
+func (r *Real) List() ([]string, error) {
+	es, err := os.ReadDir(r.dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es {
+		if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
+			out = append(out, e.Name())
+		}
+	}
+	return out, nil
+}
+
 // Delete removes the file name, or gives sio.ErrNotFound.
 func (r *Real) Delete(n string) error {
 	if err := name(n); err != nil {
@@ -195,6 +212,16 @@ func (f *Fake) Write(n string, data []byte) error {
 	}
 	f.files[n] = append([]byte(nil), data...)
 	return nil
+}
+
+// List: see Real.List.
+func (f *Fake) List() ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return slices.Sorted(maps.Keys(f.files)), nil
 }
 
 // Delete: see Real.Delete.
