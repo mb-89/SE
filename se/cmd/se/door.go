@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
@@ -54,7 +55,7 @@ func localDoor(env map[string]string) hub.Part {
 				return bridgehead.Place{}, false
 			}
 			fs := disk(env, top)
-			p = bridgehead.Place{Hub: hb, Files: fs, Foreign: !inRepo(top), Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: untilYes(func() bool { return inRepo(top) }), Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 					defer func() {
@@ -104,6 +105,18 @@ func inRepo(top string) bool {
 	g := &vcs.Real{Dir: top} // it keeps a git process for its reads
 	defer func() { _ = g.Close() }()
 	return state.InRepo(g)
+}
+
+// untilYes gives a question that asks again until the answer is yes: se new may make the repository while the daemon
+// runs, and the sentinel then judges its calls.
+func untilYes(ask func() bool) func() bool {
+	var yes atomic.Bool
+	return func() bool {
+		if !yes.Load() {
+			yes.Store(ask())
+		}
+		return yes.Load()
+	}
 }
 
 // disk is the files port of the repository at top, with the home folder and the installed SE (~/.se); the route

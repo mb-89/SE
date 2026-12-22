@@ -71,7 +71,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	a, ok := Action(ev)
-	if !ok || p.Foreign || !project(fs) { // SE judges no call of a foreign project (C13)
+	if !ok || !p.project() { // SE judges no call of a foreign project (C13)
 		return 0, "", ""
 	}
 	out := sio.Answer{Event: ev.Kind}

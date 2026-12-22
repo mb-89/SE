@@ -73,7 +73,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	}
 	defer stop()
 	missed := &bridgehead.Missed{Tell: func(int) { t.Errorf("the sentinel gave no verdict on %s", event) }}
-	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, Foreign: !state.InRepo(x.VCS), Missed: missed})
+	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) }, Missed: missed})
 	return code, out, errs, log
 }
 

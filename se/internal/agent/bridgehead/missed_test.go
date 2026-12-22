@@ -23,6 +23,19 @@ func TestForeignProjectPasses(t *testing.T) {
 			t.Errorf("%s: %d %q %q; want a silent pass", ev, code, out, errs)
 		}
 	}
+	m.Read = func(string, int64) (int, int64, error) {
+		t.Error("the transcript of a foreign project is read")
+		return 0, 0, nil
+	}
+	for name, p := range map[string]Place{"no se.yaml": {Hub: h.Hub(), Files: foreign},
+		"no repository": {Hub: h.Hub(), Files: barWorld(), InRepo: func() bool { return false }}} {
+		b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return p, true }}
+		if got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/w","transcript_path":"/t/s-1.jsonl","hook_event_name":"PreToolUse",`+
+			`"tool_name":"Bash","tool_input":{"command":"git push -f"}}`), barHeaders().Get); string(got) != `{}` {
+			t.Errorf("%s: %s; want {}", name, got)
+		}
+	}
+	m.scans.Wait()
 	h.Done()
 }
 
@@ -32,10 +45,12 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 	var told []int
 	var reads []int64
 	size, found, broken := int64(100), 3, false
+	answered := make(chan bool, 1) // the answer of a call does not wait for the read
 	m := &Missed{Tell: func(n int) { told = append(told, n) }, Read: func(p string, from int64) (int, int64, error) {
 		if p != "/t/s-1.jsonl" {
 			t.Errorf("the transcript %q; want the event's", p)
 		}
+		<-answered
 		reads = append(reads, from)
 		if broken {
 			return 0, from, errors.New("no file")
@@ -50,15 +65,21 @@ func TestCallsWithNoVerdictAreCounted(t *testing.T) {
 			barHeaders().Get); string(got) != `{}` {
 			t.Errorf("%s: %s; want {}", event, got)
 		}
+		answered <- true
+		m.scans.Wait()
+		select { // an event with no read
+		case <-answered:
+		default:
+		}
 	}
 	bash := `,"tool_name":"Bash","tool_input":{"command":"git push -f"}`
-	route("PreToolUse", bash) // 3 of the transcript, then this one
+	route("PreToolUse", bash) // this one, then 3 of the transcript
 	route("PreToolUse", bash) // this one; the transcript is not read again
 	size, found = 180, 2
 	route("UserPromptSubmit", `,"prompt":"go on"`)
 	broken = true
 	route("UserPromptSubmit", `,"prompt":"go on"`)
-	if want := []int{3, 4, 5, 7}; !slices.Equal(told, want) {
+	if want := []int{1, 4, 5, 7}; !slices.Equal(told, want) {
 		t.Errorf("told %v; want %v", told, want)
 	}
 	if want := []int64{0, 100, 180}; !slices.Equal(reads, want) {

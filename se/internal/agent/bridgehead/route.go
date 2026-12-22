@@ -42,14 +42,18 @@ type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
-	// Foreign says that the folder is in no Git repository: no SE project, with se.yaml or not (C13).
-	Foreign bool
-	Feed    *statusbar.Writer
+	Feed  *statusbar.Writer
+	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
+	// se.yaml or not (C13).
+	InRepo func() bool
 
 	Prompt func(chat, prompt string) (string, bool)
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed *Missed
 }
+
+// project says whether the place is an SE project, whose calls the sentinel judges (C13).
+func (p Place) project() bool { return project(p.Files) && (p.InRepo == nil || p.InRepo()) }
 
 // Bridge is the hook route of the local door (H1): the daemon's environment, and the workspace of a folder.
 type Bridge struct {
@@ -95,7 +99,9 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		}
 		return pass()
 	}
-	b.Missed.scan(m.Record, m.Hook)
+	if p.project() {
+		b.Missed.scan(m.Record, m.Hook)
+	}
 	p.Missed = b.Missed
 	env := map[string]string{}
 	for k, v := range b.Env {
