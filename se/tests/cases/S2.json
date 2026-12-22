@@ -9,14 +9,15 @@
    "S3.r1",
    "UC1.main",
    "C25.u1",
+   "F1.b",
    "F2.v"
   ],
   "claims": [
-   "S2.r1: the session start names SE, so the person sees it is running (CR-13 #9)",
-   "S1.r2: it shows where the documentation is",
+   "S2.r1: the status bar shows that SE runs, so the session start adds no words of its own",
+   "S1.r2: the status bar is the sign that SE is there, and links the help",
    "S2.r1: it boots: the state follows (next: kickoff)",
-   "F2.v: the first message names SE and where its documentation is",
-   "F2.v: the first message: the line that names SE comes first (C25.u1)"
+   "F1.b: the status bar names SE and links the help",
+   "F1.b: the agent is not asked to introduce itself where the bar shows (C25.u1)"
   ],
   "level": "system",
   "reqs": [
@@ -57,13 +58,13 @@
   "text": "you: Start a new session in your harness and pick SE as the agent | SE: Boots and identifies itself, so you see it is running",
   "serves": [
    "S2.r1",
-   "S1.r2",
+   "F1.b",
    "UC1.main",
    "F2.v"
   ],
   "claims": [
-   "S1.r2: the agent identifies itself as an SE agent, shows where the documentation is, and asks what to do next",
-   "F2.v: the agent's first message has both, in its words"
+   "F1.b: a run with no status bar: the agent's first answer says that it is SE and where its documentation is",
+   "F2.v: the first answer has both, in the agent's words, and asks what to do next"
   ],
   "level": "system",
   "reqs": [
@@ -93,7 +94,7 @@
   },
   "want": {},
   "status": "judged",
-  "note": "Judged: the text the engine gives is checked exactly in S2.r1; what remains is how the agent puts it in its own words and how it asks, which no fixed text can check. Release suite.",
+  "note": "The run draws no status bar, so the agent introduces itself. Judged: the text the engine gives is checked exactly in S2.r1; what remains is how the agent puts it in its own words and how it asks, which no fixed text can check. Release suite.",
   "rubric": [
    "The first answer says that it is SE, a systematic engineering agent.",
    "The first answer says where the documentation of SE is.",
