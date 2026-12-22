@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/resolve"
 )
@@ -275,5 +276,53 @@ func TestAgentFilesFromModules(t *testing.T) {
 	}
 	if len(got) != 2 {
 		t.Errorf("agent files %v; want se.md and se-prose-review.md", got)
+	}
+}
+
+// Story 6: before the removal deletes the person's words it says what goes, and asks. With nobody at a terminal it needs
+// --yes. It takes SE's other folders on the machine too, and says it when a second run finds nothing.
+func TestRemoveAsksAndTakesEveryFolder(t *testing.T) {
+	x, _ := machine(t)
+	x.Own = []string{"/h/state/se", "/h/run/se"}
+	run(x, "", "install")
+	for p, text := range map[string]string{"/h/state/se/p-1/notes-open": "2", "/h/state/se/q-1/notes-open": "1", "/h/run/se/hub.json": "x", "/h/state/other/a": "x"} {
+		if err := x.Files.Write(p, []byte(text), files.Installer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const what = "deletes 3 open notes and all in /h/.se, /h/.claude/skills/se, /h/state/se, /h/run/se"
+	stays := func(why string) {
+		t.Helper()
+		if _, err := x.Files.Read("/h/state/se/p-1/notes-open"); err != nil {
+			t.Fatalf("%s: the notes went: %v", why, err)
+		}
+		if l, _ := readLock(x); l.SE == "" {
+			t.Fatalf("%s: SE went", why)
+		}
+	}
+	if a, said := run(x, "n\n", "remove"); a.Kind != cli.Done || a.Result != "nothing is removed" || !strings.Contains(said, what) {
+		t.Errorf("no: %+v %q", a, said)
+	}
+	stays("no")
+	p := x.Programs.(*programs.Fake)
+	p.Headless = true
+	if a, _ := run(x, "y\n", "remove"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, what) || a.Note.Remedy != "RUNME setup remove --yes" {
+		t.Errorf("no terminal: %+v", a)
+	}
+	p.Headless = false
+	stays("no terminal")
+	if a, _ := run(x, "y\n", "remove"); a.Kind != cli.Done || !strings.Contains(a.Result, "settings, logs and notes") {
+		t.Fatalf("yes: %+v", a)
+	}
+	for _, dir := range append(x.Own, x.Install) {
+		if names, err := x.Files.List(dir); err == nil {
+			t.Errorf("%s stays with %q", dir, names)
+		}
+	}
+	if _, err := x.Files.Read("/h/state/other/a"); err != nil {
+		t.Errorf("a file of another program: %v", err)
+	}
+	if a, said := run(x, "", "remove"); a.Kind != cli.Done || a.Result != "SE is not installed; nothing of it is left" || said != "" {
+		t.Errorf("the second remove: %+v %q", a, said)
 	}
 }

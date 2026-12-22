@@ -150,3 +150,32 @@ func TestOnlyChangedChecked(t *testing.T) {
 		t.Errorf("findings/items: %d; want 1000 (verification is now required)", len(fs))
 	}
 }
+
+// T5 (SET1.4, W4): an item that names a template of se-std is checked by the write gate's check mode, so a card
+// edited by hand gets the gate's errors as findings of the same rules, with the lines of its fields.
+func TestCardItemChecksThroughTheGate(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/PS2.6.md", "---\nid: PS2.6\ntitle: Work item template\ntemplate: se-std/item/card@1.0.0\nkind: story\nserves: [F56.b]\n"+
+		"in: []\ndo: Write the shapes.\nout: templates\nwhere: [se/x/]\ntest: it checks\ncolor: red\n---\n")
+	w.seed("docs/PS2.7.md", "---\nid: PS2.7\ntitle: Right card\ntemplate: se-std/item/card@1.0.0\nkind: tool\nserves: [F56.b]\n"+
+		"in: []\ndo: Write the shapes.\nout: templates\nwhere: [se/x/]\ntest: it checks\nestimate_min: 30\n---\n")
+	w.commit()
+	r, _ := templateRig(t, w)
+	fs, _ := r.findings()
+	want := []string{"items.field-missing@docs/PS2.6.md#estimate_min", "items.field-unknown@docs/PS2.6.md#color",
+		"items.field-value@docs/PS2.6.md#kind"}
+	if !slices.Equal(ids(fs), want) {
+		t.Fatalf("findings/items: %v; want %v", ids(fs), want)
+	}
+	for id, line := range map[string]int{want[1]: 12, want[2]: 5} {
+		if fs[id].Line != line {
+			t.Errorf("%s: line %d; want %d", id, fs[id].Line, line)
+		}
+	}
+	if f := fs[want[2]]; !strings.Contains(f.Cause, `"story"`) || !strings.Contains(f.Remedy, "kind") {
+		t.Errorf("the value finding: %q / %q; want what the item has, and a remedy", f.Cause, f.Remedy)
+	}
+	for _, f := range fs {
+		q5(t, f)
+	}
+}

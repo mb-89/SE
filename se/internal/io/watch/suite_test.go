@@ -18,6 +18,7 @@ type disk interface {
 	write(t *testing.T, p string)
 	remove(t *testing.T, p string)
 	rename(t *testing.T, from, to string)
+	replace(t *testing.T) // deletes the root, and makes it again once the watcher let it go
 }
 
 // within is how long the suite waits for an event. The real watcher must report within half of Q21.d's second.
@@ -111,6 +112,18 @@ func suite(t *testing.T, open func(t *testing.T) disk) {
 			t.Errorf("a write in the moved folder gave %v; want new/deep/a.md", got)
 		}
 	})
+	t.Run("D8 a root that was deleted and made again is another folder", func(t *testing.T) {
+		d := open(t)
+		d.write(t, "docs/a.md")
+		until(t, d, 1)
+		if !d.Here() {
+			t.Error("the watched folder is not here, and nobody touched it")
+		}
+		d.replace(t)
+		if d.Here() {
+			t.Error("the new folder counts as the watched one")
+		}
+	})
 	t.Run("D5 Close closes the channel", func(t *testing.T) {
 		d := open(t)
 		if err := d.Close(); err != nil {
@@ -190,6 +203,25 @@ func (f fakeDisk) rename(_ *testing.T, from, to string) {
 	}
 	f.Rename(from, to)
 }
+func (f fakeDisk) replace(t *testing.T) {
+	f.Replace(true)
+	ends(t, f)
+}
+
+// ends waits until the channel of d closes.
+func ends(t *testing.T, d disk) {
+	t.Helper()
+	for end := time.After(within); ; {
+		select {
+		case _, open := <-d.Changes():
+			if !open {
+				return
+			}
+		case <-end:
+			t.Fatal("the watched folder went, and the channel is open: a reader hears nothing more and does not know it")
+		}
+	}
+}
 
 func TestFake(t *testing.T) {
 	suite(t, func(t *testing.T) disk {
@@ -242,6 +274,43 @@ func (r realDisk) rename(t *testing.T, from, to string) {
 	t.Helper()
 	if err := os.Rename(r.abs(from), r.abs(to)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func (r realDisk) replace(t *testing.T) {
+	t.Helper()
+	if err := os.RemoveAll(r.root); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, r)
+	_ = r.Close() // Windows keeps the path of a folder that a program holds
+	r.write(t, "docs/a.md")
+}
+
+// A folder that moved is no more at its path, and the one that comes there is another, also when no event told it.
+func TestRealMovedRoot(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	above := filepath.Join(t.TempDir(), "above")
+	d := openAt(t, filepath.Join(above, "w"), "docs").(realDisk)
+	if err := os.Rename(d.root, d.root+"2"); err != nil {
+		t.Fatal(err)
+	}
+	d.write(t, "docs/a.md")
+	if d.Here() {
+		t.Error("the folder at the path counts as the one that moved")
+	}
+	e := openAt(t, d.root, "docs").(realDisk)
+	if err := os.Rename(above, above+"2"); err != nil { // Windows lets nobody move a folder with a watched one in it
+		if _, there := os.Stat(d.root); there != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	e.write(t, "docs/a.md")
+	if err := e.Mark(1); err == nil {
+		t.Error("a mark in the watch of a folder that moved gave no error: its reader takes the index for fresh")
 	}
 }
 

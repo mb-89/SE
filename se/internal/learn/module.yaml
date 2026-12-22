@@ -31,8 +31,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list
-    type: text
-    default: ~/.se/private.local
+    schema: 'string | *"~/.se/private.local"'
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
 help:
   - topic: note
@@ -50,6 +49,7 @@ title: "Learn"
 io: []
 ports:
   notes: {port: out note, name: notes/open}
+  mirror: {port: in note, name: notes/mirror}
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
@@ -77,3 +77,4 @@ owns:
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/learn]
+part: true

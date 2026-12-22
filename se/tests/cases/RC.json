@@ -381,7 +381,7 @@
    ]
   },
   "want": {
-   "exit": 0,
+   "exit": 1,
    "stdout_contains": [
     "2 passed"
    ],
@@ -390,7 +390,7 @@
    }
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 0: a failed test is a result, not a refusal (C43.u1).",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 1: a test failed. It is a result, not a refusal (C43.u1).",
   "wave": 3
  }
 ]

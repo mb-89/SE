@@ -60,6 +60,7 @@ type Rules struct {
 	Owners  Owners
 	Local   []string // the machine-local paths of the modules' owns: (MOD1.5), never committed
 	Install string   // absolute path of the installation; "" for none
+	Own     []string // absolute paths of SE's other folders on the machine (sio.IO.Own)
 	Home    string   // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
 	Temp    string   // absolute path of the temp folder; "" for none
 	Repo    string   // absolute path of the repository: an absolute path in it is a path of the repository
@@ -100,10 +101,15 @@ func (r Rules) where(p string) (string, area, error) {
 	// harness files (~/.claude). On a tie (the repository is the home folder) the other area wins (gate 8 r2, error 1)
 	rel, inRepo := r.under(q, r.Repo)
 	best, bestRel, found := area(0), "", false
-	for _, a := range []struct {
+	type root struct {
 		root string
 		area area
-	}{{r.Install, install}, {r.Temp, temp}, {r.Home, home}} {
+	}
+	roots := []root{{r.Install, install}, {r.Temp, temp}, {r.Home, home}}
+	for _, o := range r.Own {
+		roots = append(roots, root{o, install})
+	}
+	for _, a := range roots {
 		if sub, ok := r.under(q, a.root); ok && (!inRepo || len(sub) <= len(rel)) {
 			if !found || len(sub) < len(bestRel) {
 				best, bestRel, found = a.area, sub, true
@@ -203,6 +209,21 @@ func oneLine(p, line string) error {
 		return &sio.Refused{Msg: "an append to " + p + " is one line"}
 	}
 	return nil
+}
+
+// whole checks the removal of the folder dir with all in it by the element by: only of a folder outside the repository, and
+// never the person's home or the temp folder.
+func (r Rules) whole(dir, by string) (string, error) {
+	q, err := r.canWrite(dir, by)
+	if err != nil {
+		return "", err
+	}
+	home, _ := r.under(q, r.Home)
+	temp, _ := r.under(q, r.Temp)
+	if !abs(q) || home == "." || temp == "." || path.Dir(q) == q {
+		return "", &sio.Refused{Msg: dir + " is no folder that SE removes with all in it"}
+	}
+	return q, nil
 }
 
 // canWrite checks a write of p by the element by.

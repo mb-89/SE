@@ -58,19 +58,20 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	defer unlock()
 	b, _ := files.Read(bookFile)
 	a := &auth{accounts: newAccounts(loadBook(b)), sys: newToken(), imported: map[string]bool{}}
-	// JetStream keeps the values in memory only (HUB1.5, DEC-U73); no account may store a file. The server still
-	// wants a store folder: it gets jsFolder, emptied at each start, so a killed hub leaves nothing for the next.
-	store := filepath.Join(dir, jsFolder)
-	if err := files.Write(jsMark, nil, owner); err != nil {
-		return err
-	}
-	if err := emptyFolder(files, jsFolder); err != nil {
-		return err
+	// JetStream keeps the values in memory and the records (the log, the local notes) on disk (HUB1.5, LOG1.4 L5). The
+	// store folder is not emptied at a start: it holds the records. d.Store names it; without one it is jsFolder in
+	// the runtime folder.
+	store := d.Store
+	if store == "" {
+		store = filepath.Join(dir, jsFolder)
+		if err := files.Write(jsMark, nil, owner); err != nil { // the files door makes it private to the user
+			return err
+		}
 	}
 	s, err := server.NewServer(&server.Options{
 		Host: "127.0.0.1", Port: server.RANDOM_PORT, NoLog: true, NoSigs: true,
 		MaxPayload: 8 << 20, CustomClientAuthentication: a,
-		JetStream: true, StoreDir: store, JetStreamMaxStore: 0,
+		JetStream: true, StoreDir: store, JetStreamMaxStore: noLimit, JetStreamMaxMemory: noLimit,
 	})
 	if err != nil {
 		return err
@@ -355,25 +356,6 @@ func users(s *server.Server) []string {
 	return out
 }
 
-// emptyFolder removes everything in the folder dir of files and keeps the folder: a file at once, a folder after
-// its contents. A file is no folder to list, so its List fails and it is removed as it is.
-func emptyFolder(files sio.Files, dir string) error {
-	names, err := files.List(dir)
-	if err != nil {
-		return nil // nothing to empty: a missing folder, or a file the caller removes
-	}
-	for _, n := range names {
-		p := dir + "/" + n
-		if err := emptyFolder(files, p); err != nil {
-			return err
-		}
-		if err := files.Remove(p, owner); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
 // without them, and the installer repairs the record.
 func readRecordFile(d Doors, path string) Record {
@@ -444,8 +426,8 @@ func (a *auth) values(ws string) error {
 	if acc.JetStreamEnabled() {
 		return nil
 	}
-	// The limits: memory only, no file store (HUB1.5 V2, DEC-U73).
-	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: 0,
+	// The limits: memory for the values; up to MaxStore on disk for the records (HUB1.5 V2, LOG1.4 L5).
+	return acc.EnableJetStream(map[string]server.JetStreamAccountLimits{"": {MaxMemory: -1, MaxStore: MaxStore,
 		MaxStreams: -1, MaxConsumers: -1}})
 }
 

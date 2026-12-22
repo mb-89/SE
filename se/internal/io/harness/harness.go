@@ -183,12 +183,16 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
+// withinVar is set in each program that a Claude Code session starts.
+const withinVar = "CLAUDECODE"
+
+// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
+// session started with no chat says so (Within).
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person"}
+	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
 }
 
 // sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
@@ -218,16 +222,13 @@ func version(entries []string) string {
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
-// homeOf gives the person's home folder: HOME, or USERPROFILE, which Windows sets in its place.
-func homeOf(env map[string]string) string { return cmp.Or(env["HOME"], env["USERPROFILE"]) }
-
 // folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
 func folders(env map[string]string) []string {
 	var out []string
 	if c := env[configVar]; c != "" {
 		out = append(out, c)
 	}
-	if h := homeOf(env); h != "" {
+	if h := sio.Home(env); h != "" {
 		out = append(out, filepath.Join(h, ".claude"))
 	}
 	return out
@@ -255,7 +256,7 @@ type Real struct {
 // NewReal gives the adapter of the repository root under the environment env.
 func NewReal(root string, env map[string]string) Real {
 	c := env[configVar]
-	if h := homeOf(env); c == "" && h != "" {
+	if h := sio.Home(env); c == "" && h != "" {
 		c = filepath.Join(h, ".claude")
 	}
 	return Real{Root: root, Config: c}
@@ -332,7 +333,7 @@ func (r Real) WorkFolders(env map[string]string) []string {
 		if err != nil {
 			continue
 		}
-		out = append(out, workFolders(b, r.Root, homeOf(env))...)
+		out = append(out, workFolders(b, r.Root, sio.Home(env))...)
 	}
 	return out
 }

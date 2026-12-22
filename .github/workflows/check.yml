@@ -35,6 +35,10 @@ jobs:
       - name: Vet on Linux and Windows
         working-directory: se
         run: go vet ./... && GOOS=windows go vet ./...
+      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
+      - name: go mod tidy changes nothing
+        working-directory: se
+        run: go mod tidy -diff
       - name: Tests
         working-directory: se
         run: go test -count=1 ./...
@@ -85,7 +89,7 @@ jobs:
           go install "$(pin Module)@$(pin Version)"
       - name: The tests of the real modules
         run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/real' . | xargs -n1 dirname | sort -u)
+          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
           go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind

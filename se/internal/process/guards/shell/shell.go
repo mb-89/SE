@@ -240,8 +240,13 @@ func nested(prog string, c command) *msg.Verdict {
 			}
 		}
 	case "pwsh", "powershell":
-		for _, w := range c[1:] {
+		for i := 1; i < len(c); i++ {
+			w := c[i]
 			t := strings.ToLower(w.text)
+			if pwshValued(t) {
+				i++
+				continue
+			}
 			if !strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "/") {
 				if prog == "powershell" { // Windows PowerShell takes a bare argument as a command, pwsh as a file
 					return hit("(a command as a bare argument)")
@@ -265,6 +270,17 @@ func nested(prog string, c command) *msg.Verdict {
 		}
 	}
 	return nil
+}
+
+// pwshValued says whether the option t of PowerShell takes its value in the next word: that word is no script file.
+func pwshValued(t string) bool {
+	switch t {
+	case "-ep", "-ex", "-wd", "-w", "-o", "-of", "-inp", "-if", "-config", "-settings", "-v":
+		return true
+	}
+	return slices.ContainsFunc([]string{"-executionpolicy", "-workingdirectory", "-windowstyle", "-outputformat", "-inputformat",
+		"-configurationname", "-configurationfile", "-custompipename", "-settingsfile", "-psconsolefile"},
+		func(full string) bool { return prefixOf(t, full, 4) })
 }
 
 // prefixOf is whether t is a prefix of the option full, at least n runes long (PowerShell takes abbreviations).

@@ -71,6 +71,8 @@ wires:
   process.notes: notes/open
   pages.notes: notes/open
   agent.notes: notes/open
+  agent.mirror: notes/mirror
+  learn.mirror: notes/mirror
   benchmark.advice: benchmark/advice
   agent.advice: benchmark/advice
   shell.advice: benchmark/advice

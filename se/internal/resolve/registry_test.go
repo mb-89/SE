@@ -54,7 +54,7 @@ func TestStoryToolsAreRegisteredOnce(t *testing.T) {
 		if n != 1 {
 			t.Errorf("%s: the tool %q is registered %d times, want 1", l, tool.Name, n)
 		}
-		if !tool.In(l.place) {
+		if _, declared := tool.Places[l.place]; !declared { // a command that waits for its element is registered too
 			t.Errorf("%s: the tool %q is not registered in the place %s", l, tool.Name, l.place)
 		}
 		if tool.Purpose == "" {

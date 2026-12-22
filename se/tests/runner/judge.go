@@ -166,6 +166,8 @@ func Skip(m Mode, c *Case, r Run) (list, why string) {
 	switch t := Tier(c, r); {
 	case c.Todo != "":
 		return "todo", "todo: " + c.Todo
+	case r.Story != "":
+		return "story", "a walk on the installed program judges it: se/tests/stories"
 	case t == "release" && (!TierRuns(t, m.Suite, m.Overhaul) || m.Red):
 		return "release", "judged test or agent run, release tier: set SE_SUITE=1 (it costs model calls)"
 	case t == "overhaul" && (!TierRuns(t, m.Suite, m.Overhaul) || m.Red):

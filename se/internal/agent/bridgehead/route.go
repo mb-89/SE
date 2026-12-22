@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -41,13 +42,17 @@ func filters() map[string]bool {
 func Caught(event string) bool { return filters()[event] }
 
 // Place is what the route needs of the workspace of an event: its hub, its files, its state folder's notes, the
-// files port of the status band's feed (AB5; nil: no feed is written), and Prompt, which applies a typed prompt that
-// SE's shell commands answer (/se-config) and gives its text; false or nil: the prompt is the agent's alone.
+// files port of the status band's feed (AB5; nil: no feed is written), the guide of its chats (AB1.4), and Prompt,
+// which applies a typed prompt that SE's shell commands answer (/se-config) and gives its text; false or nil: the
+// prompt is the agent's alone.
 type Place struct {
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
 	Feed  *statusbar.Writer
+	// Clock says how old the state is that a session start gives back; nil: nobody says it.
+	Clock interface{ Now() time.Time }
+	Guide *agent.Guide // the step context of the workspace's chats (AB1.4); nil: given at each session start only
 	// InRepo says whether the folder is in a Git repository; nil: it is. Without one there is no SE project, with
 	// se.yaml or not (C13).
 	InRepo func() bool

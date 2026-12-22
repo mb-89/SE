@@ -96,7 +96,7 @@ func (b *between) Swap(key string, data []byte, rev uint64) (uint64, error) {
 // bucketOf gives the value bucket of the bus b.
 func bucketOf(t *testing.T, b *Bus) Bucket {
 	t.Helper()
-	bk, err := b.conn.Bucket(BucketName(b.workspace))
+	bk, err := b.conn.Bucket(BucketName(b.workspace), Memory)
 	if err != nil {
 		t.Fatalf("the bucket of %s: %v", b.workspace, err)
 	}

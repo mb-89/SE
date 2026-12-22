@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/process"
 	"se/internal/resolve"
 )
 
@@ -67,7 +68,7 @@ func TestProjectProcessCUE(t *testing.T) {
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old)
-	inst, _ := installedModel()
+	inst, _ := installedModel(process.Small)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

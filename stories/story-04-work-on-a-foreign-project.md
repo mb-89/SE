@@ -20,12 +20,14 @@ As a user, I want SE's help in a project that SE does not manage. Then I can wor
 ### Start SE in a repository without SE's marker file
 ```shell
 cd someone-elses-repo && claude --agent se
-# expect: the status bar shows "foreign project"; the project's house rules win
+# expect: the status bar stays, with "?" for each count, and says "No SE marker found: SE does not manage this project"; the project's house rules win
 # expect: findings are advice only: the counts show, and no guard refuses
 ```
-A folder without `se.yaml` is foreign.
+A repository is foreign when it has no `se.yaml`, or when its `se.yaml` holds only sections of other tools, such as `runme:`.
 
 ### Remove the marker file from one of your SE projects
+Does `se.yaml` hold sections of other tools, such as `runme:`? Then keep the file, and remove the key `project:` and SE's
+other keys from it. Else delete it:
 ```shell
 git rm se.yaml && git commit -m "leave SE"
 git push

@@ -7,21 +7,28 @@
    "S6.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S6.u1.e1"
-   },
-   "call": "pending"
+   "story": "story-06-remove-se",
+   "look": [
+    {
+     "ran": 1
+    },
+    {
+     "ran": 3
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "removed every SE component",
+    "SE's settings, logs and notes",
+    "SE is not installed; nothing of it is left"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "With nobody at a terminal the command needs --yes; at one it says what goes and asks. A command that fails stops the walk. The line runs again on a machine with no SE: it is no error."
  },
  {
   "id": "S6.u1.e2",
@@ -31,21 +38,31 @@
    "S6.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S6.u1.e2"
-   },
-   "call": "pending"
+   "story": "story-06-remove-se",
+   "look": [
+    {
+     "ran": 2
+    },
+    {
+     "cmd": "ls -A .."
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "no SE component installed",
+    "p"
+   ],
+   "stdout_not_contains": [
+    "claude;",
+    ".se\n"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The test compares each file and folder of the home with those before the install: none of SE is left but the person's Git identity, and no program of SE runs."
  },
  {
   "id": "S6.u1.e3",
@@ -55,20 +72,29 @@
    "S6.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S6.u1.e3"
-   },
-   "call": "pending"
+   "story": "story-06-remove-se",
+   "look": [
+    {
+     "cmd": "git status --short"
+    },
+    {
+     "cmd": "git log --format=%s"
+    },
+    {
+     "cmd": "cat se.yaml docs/a.md"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "se new p",
+    "# A page"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The test compares each file of the project with the one before the command."
  }
 ]

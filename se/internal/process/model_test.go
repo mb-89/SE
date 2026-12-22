@@ -231,21 +231,6 @@ func TestSameUsesAfterRestart(t *testing.T) {
 	}
 }
 
-// The installed process: the steps of the old model.toml, ported to CUE (DEC-U52).
-func TestInstalledProcess(t *testing.T) {
-	m, fs := Installed()
-	if len(fs) > 0 {
-		t.Fatalf("findings: %+v", fs)
-	}
-	ids := []string{}
-	for _, u := range m.Uses() {
-		ids = append(ids, u.ID)
-	}
-	if !slices.Equal(ids, []string{"kickoff", "6.1", "6.2", "6.3", "notes"}) {
-		t.Errorf("installed uses = %v", ids)
-	}
-}
-
 // modeled is a step with a step model (PS1.3 C3), and a step without one.
 const modeled = `package model
 

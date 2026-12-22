@@ -32,7 +32,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 		}
 		here = at(x, x.Temp)
 	}
-	if a := state.New(here, []string{name}); a.Kind != cli.Done {
+	if a := state.Make(here, name, false); a.Kind != cli.Done {
 		return a
 	}
 	fmt.Fprintln(t.Out, "showcase project: "+folder)

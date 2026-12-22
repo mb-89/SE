@@ -124,10 +124,12 @@ func TestBrokenRuleIsRefused(t *testing.T) {
 		{"bad input type", "", "    inputs:\n      - {name: n, type: step-id, help: h}\n", "step-id"},
 		{"input without help", "", "    inputs:\n      - {name: n, type: text}\n", "help"},
 		{"default not a value", "", "    inputs:\n      - {name: n, type: text, help: h, values: [a, b], default: c}\n", "values"},
-		{"parameter without default", "", "parameters:\n  - {key: sample.cap, type: int, help: h}\n", "default"},
-		{"parameter default not in values", "", "parameters:\n  - {key: sample.mode, type: text, help: h, default: x, values: [warn]}\n", "values"},
-		{"parameter key a guard", "", "parameters:\n  - {key: guard.x, type: text, help: h, default: on}\n", "guard."},
-		{"parameter twice", "", "parameters:\n  - {key: a.b, type: int, help: h, default: 1}\n  - {key: a.b, type: int, help: h, default: 2}\n", "a.b"},
+		{"parameter without schema", "", "parameters:\n  - {key: sample.cap, help: h}\n", "schema"},
+		{"parameter schema without default", "", "parameters:\n  - {key: sample.cap, schema: int & >=1, help: h}\n", "default"},
+		{"parameter schema that does not compile", "", "parameters:\n  - {key: sample.cap, schema: 'int & >= | *1', help: h}\n", "compile"},
+		{"parameter with the old type", "", "parameters:\n  - {key: sample.cap, type: int, schema: int | *1, help: h}\n", "type"},
+		{"parameter key a guard", "", "parameters:\n  - {key: guard.x, schema: '\"on\" | *\"off\"', help: h}\n", "guard."},
+		{"parameter twice", "", "parameters:\n  - {key: a.b, schema: int | *1, help: h}\n  - {key: a.b, schema: int | *2, help: h}\n", "a.b"},
 		{"rule without remedy", "", "sentinel:\n  - {name: g, help: h, expectation: e}\n", "remedy"},
 		{"rule with prefix", "", "sentinel:\n  - {name: guard.g, help: h, expectation: e, remedy: r}\n", "guard."},
 		{"rule pattern without cause", "", "sentinel:\n  - {name: g, help: h, match: [{pattern: rm}], expectation: e, remedy: r}\n", "cause"},
@@ -167,7 +169,7 @@ func TestClashIsRefused(t *testing.T) {
 		want  string
 	}{
 		{"command", map[string]string{"a.yaml": minimal, "b.yaml": other("other", "commands:\n  - {name: sample run, purpose: p, places: {tool: t}}\n")}, "sample run"},
-		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, type: int, help: h, default: 1}\n")}, "k.x"},
+		{"parameter", map[string]string{"a.yaml": minimal + "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n", "b.yaml": other("other", "parameters:\n  - {key: k.x, schema: int | *1, help: h}\n")}, "k.x"},
 		{"sentinel rule", map[string]string{"a.yaml": minimal + "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n", "b.yaml": other("other", "sentinel:\n  - {name: g, help: h, expectation: e, remedy: r}\n")}, "guard.g"},
 		{"element", map[string]string{"a.yaml": minimal, "b.yaml": other("sample", "")}, "sample"},
 		{"see", map[string]string{"a.yaml": minimal + "help:\n  - {topic: t, kind: term, text: x, see: [sample walk]}\n"}, "sample walk"},
@@ -302,5 +304,19 @@ func TestReservedIsReadStrictly(t *testing.T) {
 	}
 	if len(m.Commands[0].Reserved) == 0 {
 		t.Error("testdata/example.yaml has no reserved condition")
+	}
+}
+
+// ST1.8 T1 and T2: the refusal of a schema carries the ID of its rule.
+func TestParameterSchemaRefusalIDs(t *testing.T) {
+	for _, c := range []struct{ schema, id string }{
+		{"int & >=1", resolve.IDParamNoDefault},
+		{"'int & >= | *1'", resolve.IDParamSchema},
+	} {
+		_, err := resolve.Parse("x.yaml", []byte(minimal+"parameters:\n  - {key: sample.cap, schema: "+c.schema+", help: h}\n"))
+		var r *msg.Refusal
+		if !errors.As(err, &r) || r.ID != c.id {
+			t.Errorf("%s: %v; want a refusal with the ID %s", c.schema, err, c.id)
+		}
 	}
 }

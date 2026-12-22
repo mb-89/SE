@@ -4,6 +4,8 @@ package main
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	sio "se/internal/io"
@@ -14,6 +16,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
+	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/runme"
@@ -24,12 +27,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := environment()
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := runme.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened))
 	for _, g := range opened {
@@ -38,19 +36,32 @@ func main() {
 	os.Exit(code)
 }
 
+// environment gives the environment that SE was given, and takes out of it what RUNME.cmd set for its own way to this
+// program: on Windows these two stop the bash from making a path of a word such as /x. The agent that SE starts must not
+// get them: its own bash would hand /c/... to a Windows program as it is.
+func environment() map[string]string {
+	for _, k := range []string{"MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL"} {
+		osdoor.Real{}.Forget(k)
+	}
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
+}
+
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
-	home := env["HOME"]
-	if home == "" {
-		home = env["USERPROFILE"]
-	}
-	install, top := home+"/.se", vcs.Top(dir)
+	home := sio.Home(env)
+	install, top, own := home+"/.se", vcs.Top(dir), own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc := &vcs.Real{Dir: top, Local: owned.Local}
 	*opened = append(*opened, vc)
 	return sio.IO{
-		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home},
 			Clock: clock.Real{}},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{},
@@ -61,10 +72,28 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Releases: releases.Real{},
 		Home:     home,
 		Install:  install,
+		Own:      own,
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
 		At:       func(d string) sio.IO { return modules(d, env, opened) },
 		Answers:  localdoor.Answers,
 	}
+}
+
+// own gives SE's folders on this machine beside the installation: the runtime folder of the hub, the state with the logs
+// and the notes, and the settings. A hub of its own folder (SE_HUB_DIR: a test or development hub) is not the machine's.
+func own(env map[string]string, home string) []string {
+	if env[sio.HubDirEnv] != "" {
+		return nil
+	}
+	run := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
+	if filepath.Base(run) == "run" { // <cache>/se/run
+		run = filepath.Dir(run)
+	}
+	out := []string{run, filepath.Dir(filepath.FromSlash(localdoor.ConfigPath(env, runtime.GOOS, home)))}
+	if state, err := statedir.Root(osdoor.Real{}, "hub"); err == nil {
+		out = append(out, filepath.Dir(state))
+	}
+	return out
 }

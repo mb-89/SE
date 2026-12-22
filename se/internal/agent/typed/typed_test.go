@@ -304,3 +304,33 @@ func TestProjectCommandPasses(t *testing.T) {
 	}
 	h.Done()
 }
+
+// warnHub is a hub whose every call answers one message. No contract has a session command answer with a verdict yet, so
+// the fake hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
+type warnHub struct {
+	sio.HubPort
+	answer msg.Message
+}
+
+func (h warnHub) Port(string) (sio.HubPort, error) { return h, nil }
+func (warnHub) Close()                             {}
+func (h warnHub) Call(string, msg.Message) ([]msg.Message, error) {
+	return []msg.Message{h.answer}, nil
+}
+
+// Y-warn (PS3.6, card): a warn verdict in the answer of a typed command is shown as the warning line, reaches the
+// agent as context, and the agent's note holds it too.
+func TestTypedShowsAWarning(t *testing.T) {
+	v := &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}
+	notes := statedir.NewFake()
+	a, ok := Hook{Tools: tools(t), Hub: warnHub{answer: v}, Notes: notes}.Typed(typedEvent(t, "se:note", "check the chamber"))
+	line := "warning: git.no-verify: --no-verify skips the pre-push checks"
+	shown(t, a, ok, line)
+	if !strings.Contains(a.Context, line) {
+		t.Errorf("the answer's context %q lacks %q", a.Context, line)
+	}
+	if kept, _ := notes.Read("typed-s-41.txt"); !strings.Contains(string(kept), line) {
+		t.Errorf("the agent's note %q lacks %q", kept, line)
+	}
+}

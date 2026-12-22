@@ -64,8 +64,9 @@ type Island struct {
 
 // Comment is one comment or reply of an island. Target is nil for a reply.
 type Comment struct {
-	ID, Author, Created, State, MediaType, Text, InReplyTo string
-	Target                                                 json.RawMessage
+	ID, Author, Created, Modified, State, MediaType, Text, InReplyTo string
+	Target                                                           json.RawMessage
+	Raw                                                              json.RawMessage // the entry as obs wrote it, compact
 }
 
 // Checker holds obs's schema and SE's rules, compiled by CUE once. Build it with New and keep it: compiling takes
@@ -321,19 +322,27 @@ func (c *Checker) Read(page []byte) (Island, error) {
 		return Island{}, err
 	}
 	var raw struct {
-		Files, Names []string
-		Comments     []struct {
-			ID, Author, Created, State, InReplyTo string
-			Body                                  struct{ MediaType, Text string }
-			Target                                json.RawMessage
-		}
+		Files, Names      []string
+		Comments          []json.RawMessage
 		Decisions, States []json.RawMessage
 	}
 	if err := json.Unmarshal(found[0], &raw); err != nil {
 		return Island{}, err
 	}
 	is := Island{Files: raw.Files, Names: raw.Names, Decisions: raw.Decisions, States: raw.States}
-	for _, c := range raw.Comments {
+	for _, entry := range raw.Comments {
+		var c struct {
+			ID, Author, Created, Modified, State, InReplyTo string
+			Body                                            struct{ MediaType, Text string }
+			Target                                          json.RawMessage
+		}
+		if err := json.Unmarshal(entry, &c); err != nil {
+			return Island{}, err
+		}
+		var whole bytes.Buffer
+		if err := json.Compact(&whole, entry); err != nil {
+			return Island{}, err
+		}
 		var target json.RawMessage
 		if len(c.Target) > 0 {
 			var buf bytes.Buffer
@@ -342,8 +351,9 @@ func (c *Checker) Read(page []byte) (Island, error) {
 			}
 			target = buf.Bytes()
 		}
-		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: c.Author, Created: c.Created, State: c.State,
-			MediaType: c.Body.MediaType, Text: c.Body.Text, InReplyTo: c.InReplyTo, Target: target})
+		is.Comments = append(is.Comments, Comment{ID: c.ID, Author: c.Author, Created: c.Created, Modified: c.Modified,
+			State: c.State, MediaType: c.Body.MediaType, Text: c.Body.Text, InReplyTo: c.InReplyTo, Target: target,
+			Raw: whole.Bytes()})
 	}
 	return is, nil
 }

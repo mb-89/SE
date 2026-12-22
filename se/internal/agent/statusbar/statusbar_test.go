@@ -118,10 +118,10 @@ func TestStepWordsVerbatim(t *testing.T) {
 	}
 }
 
-// T5: a foreign project: the state text names it, and no count shows, since SE keeps no state there.
+// T5: a foreign project: the state text says that there is no marker, and no count shows, since SE keeps no state there.
 func TestForeignProject(t *testing.T) {
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"Q": "?", "foreign": "their-app"})}, Provided: true}, sio.Value{})
-	if err != nil || f.Step != "foreign project their-app: SE keeps no state here" || len(f.Counts) != 0 {
+	if err != nil || f.Step != msg.NoMarker || len(f.Counts) != 0 {
 		t.Errorf("feed %+v, %v", f, err)
 	}
 }
@@ -131,6 +131,20 @@ func TestOutOfDateSteps(t *testing.T) {
 	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"step": "3.2", "out_of_date": []any{"2.4", "3.1"}})}, Provided: true}, sio.Value{})
 	if err != nil || f.Step != "3.2; out of date: 2.4, 3.1" {
 		t.Errorf("feed %+v, %v", f, err)
+	}
+}
+
+// With every step green there is no step in work: the band says so, and shows no unknown state.
+func TestEveryStepGreen(t *testing.T) {
+	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
+		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
+		if err != nil || f.Step != "every step is green" {
+			t.Errorf("feed %+v, %v", f, err)
+		}
+	}
+	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
+	if err != nil || f.Step != "" {
+		t.Errorf("a step is not known: feed %+v, %v", f, err)
 	}
 }
 
@@ -199,7 +213,7 @@ func TestModEmbedded(t *testing.T) {
 		t.Errorf("mod files %v; want hooks/register.tsx types/index.d.ts", got)
 	}
 	b, _ := fs.ReadFile(m, "hooks/register.tsx")
-	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "no project here yet"} {
+	for _, want := range []string{"'" + File + "'", "plugin: 'se'", "AbovePrompt", "s.update", "const VERSION = ''", "const NO_MARKER = ''", "'/se:help'", "no project here yet"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("register.tsx has no %q", want)
 		}
@@ -255,20 +269,6 @@ type fixed struct{ t time.Time }
 
 func (f fixed) Now() time.Time { return f.t }
 
-// With every step green there is no step in work: the band says so, and shows no unknown state.
-func TestEveryStepGreen(t *testing.T) {
-	for _, steps := range []any{map[string]any{"need": "green", "shape": "green"}, map[string]string{"need": "green", "shape": "green"}} {
-		f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": steps})}, Provided: true}, sio.Value{})
-		if err != nil || f.Step != "every step is green" {
-			t.Errorf("feed %+v, %v", f, err)
-		}
-	}
-	f, err := Render(sio.Value{Messages: []msg.Message{state(map[string]any{"steps": map[string]any{"need": "green", "shape": "unknown"}})}, Provided: true}, sio.Value{})
-	if err != nil || f.Step != "" {
-		t.Errorf("a step is not known: feed %+v, %v", f, err)
-	}
-}
-
 // The band shows one sign when the counts of the findings are not whole.
 func TestPartOnTheBand(t *testing.T) {
 	for want, vs := range map[bool]map[string]any{true: {"W": 3, "part": "2 rules not checked"}, false: {"W": 3}} {
@@ -276,6 +276,17 @@ func TestPartOnTheBand(t *testing.T) {
 		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
 		if f, err := feed(t, h); err != nil || f.Part != want {
 			t.Errorf("%v: part %v %v; want %v", vs, f.Part, err, want)
+		}
+	}
+}
+
+// The band says how old Q is from one hour on.
+func TestAnOldQueueOnTheBand(t *testing.T) {
+	for age, want := range map[time.Duration]string{50 * time.Minute: "3.2", 3 * time.Hour: "3.2; Q is 3 h old"} {
+		h := fakehub.New(t, Instance)
+		h.GivenMessages("work/state", state(map[string]any{"Q": 2, "step": "3.2", "queued": beatAt.Add(-age).UTC().Format(time.RFC3339)}))
+		if f, err := feed(t, h); err != nil || f.Step != want {
+			t.Errorf("%s old: %q, %v; want %q", age, f.Step, err, want)
 		}
 	}
 }

@@ -11,11 +11,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/forge"
-	"se/internal/io/programs"
 	"se/internal/issues"
-	"se/internal/msg"
 )
 
 // server is a GitHub on loopback: it records each request and answers from handlers.
@@ -35,12 +32,7 @@ func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Real) {
 	}))
 	t.Cleanup(s.srv.Close)
 	now := time.Unix(1_700_000_000, 0)
-	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: "t0ken"}, nil, func() time.Time { return now })
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.Base, d.Client = s.srv.URL, s.srv.Client()
-	return s, d
+	return s, &forge.Real{Base: s.srv.URL, Token: "t0ken", Client: s.srv.Client(), Now: func() time.Time { return now }}
 }
 
 func issueJSON(n int, title string, labels ...string) map[string]any {
@@ -79,7 +71,7 @@ func TestListPagesAndETags(t *testing.T) {
 	})
 	base = s.srv.URL
 	for round := 0; round < 2; round++ {
-		is, err := d.List("acme/app", []string{"se:package", "se:iter-2"})
+		is, err := d.Blockers("acme/app", 7)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -96,8 +88,8 @@ func TestListPagesAndETags(t *testing.T) {
 			t.Errorf("%s: %q, want %q", h, got, want)
 		}
 	}
-	if q := first.URL.Query(); q.Get("labels") != "se:package,se:iter-2" || q.Get("state") != "all" || q.Get("per_page") != "100" {
-		t.Errorf("query %v", q)
+	if u := first.URL; u.Path != "/repos/acme/app/issues/7/dependencies/blocked_by" || u.Query().Get("per_page") != "100" {
+		t.Errorf("asked %v", u)
 	}
 	if got := s.reqs[2].Header.Get("If-None-Match"); got != `W/"one"` {
 		t.Errorf("the weak ETag went back as %q", got)
@@ -203,39 +195,33 @@ func TestWriteRoutes(t *testing.T) {
 	}
 }
 
-// R1: no token is a refusal.
-func TestNoTokenIsRefused(t *testing.T) {
-	if _, err := forge.NewFrom(map[string]string{}, nil, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
-		t.Fatalf("err %v", err)
-	}
-}
-
-// --- the real suite: only with SE_REAL=1 (DEC-U43: the sandbox holds tests).
-
-// MS1.6 T1: the token comes from GH_TOKEN, else GITHUB_TOKEN, else gh auth token; with none, the refusal
-// forge.token.none names each source.
-func TestTokenSources(t *testing.T) {
-	gh := programs.NewFake()
-	gh.Teach("gh auth token", sio.Result{Stdout: "from-gh\n"})
-	for _, c := range []struct {
-		what string
-		env  map[string]string
-		p    sio.Programs
-		want string
-	}{
-		{"GH_TOKEN first", map[string]string{forge.TokenEnv: "a", forge.OtherTokenEnv: "b"}, gh, "a"},
-		{"then GITHUB_TOKEN", map[string]string{forge.OtherTokenEnv: "b"}, gh, "b"},
-		{"then gh", map[string]string{}, gh, "from-gh"},
-	} {
-		f, err := forge.NewFrom(c.env, c.p, time.Now)
-		if err != nil || f.Token != c.want {
-			t.Errorf("%s: %v; want the token %q", c.what, err, c.want)
+// VC1.4 N2: CreateRepo posts a private repository with no first commit, and gives its full name and clone URL; a
+// taken name is *Error 422. No test writes to GitHub: the server is on loopback.
+func TestCreateRepo(t *testing.T) {
+	var got map[string]any
+	var path, auth string
+	s, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+		path, auth = r.Method+" "+r.URL.Path, r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		if got["name"] == "taken" {
+			w.WriteHeader(422)
+			_, _ = w.Write([]byte(`{"message":"name already exists on this account"}`))
+			return
 		}
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"full_name":"acme/rig","clone_url":"https://github.com/acme/rig.git"}`))
+	})
+	_ = s
+	r, err := d.CreateRepo("rig")
+	if err != nil || r.FullName != "acme/rig" || r.CloneURL != "https://github.com/acme/rig.git" {
+		t.Fatalf("%+v, %v", r, err)
 	}
-	_, err := forge.NewFrom(map[string]string{}, programs.NewFake(), time.Now) // gh gives none
-	var r *msg.Refusal
-	if !errors.As(err, &r) || r.ID != forge.NoTokenID || !strings.Contains(r.Cause, "gh auth token") ||
-		!strings.Contains(r.Remedy, forge.TokenEnv) || !strings.Contains(r.Remedy, "gh auth login") {
-		t.Errorf("no source: %v; want %s with each source", err, forge.NoTokenID)
+	if path != "POST /user/repos" || auth != "Bearer t0ken" || got["private"] != true || got["auto_init"] != false || got["name"] != "rig" {
+		t.Fatalf("%s %s %v", path, auth, got)
+	}
+	_, err = d.CreateRepo("taken")
+	var e *forge.Error
+	if !errors.As(err, &e) || e.Status != 422 {
+		t.Fatalf("want a 422, got %v", err)
 	}
 }

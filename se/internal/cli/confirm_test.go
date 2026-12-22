@@ -30,7 +30,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 		if yes {
 			h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
 		}
-		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 			Stdin: strings.NewReader(answer), Terminal: terminal}
 		code, out, errs := run(l, projectSetting...)
 		h.Done()
@@ -52,7 +52,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	reply, _ := sample(t, "settings")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Stdin: strings.NewReader(""), Terminal: piped}
 	code, _, errs := run(l, "cfg", "set", "finding.no-example", "warn")
 	h.Done()
@@ -70,7 +70,7 @@ func TestPipedInputIsRefused(t *testing.T) {
 		"no check": {Stdin: strings.NewReader("y\n")},
 	} {
 		h := fakehub.New(t, "shell")
-		l.Tools, l.Hub, l.Answered = tools(t), h.Hub(), func(string) bool { return true }
+		l.Tools, l.Hub = tools(t), h.Hub()
 		var out, errs strings.Builder
 		code, _ := l.Run(projectSetting, &out, &errs)
 		h.Done()
@@ -130,7 +130,7 @@ func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	reply, _ := sample(t, "settings")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
 	run(l, "cfg", "set", "finding.no-example", "warn")
 	h.Done()

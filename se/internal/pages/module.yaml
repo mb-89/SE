@@ -40,6 +40,7 @@ ports:
   advice: {port: in answer, name: benchmark/advice}
   open: {port: answer request answer, name: pages/open}
   snapshot: {port: answer request answer, name: pages/snapshot}
+  review-import: {port: answer request answer, name: pages/import}
   note: {port: call request answer, name: notes/add}
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}

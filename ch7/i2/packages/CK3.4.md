@@ -52,7 +52,7 @@ No design input was written for this card; the worker wrote this short one with 
 ### Findings
 
 - Live, the count cell shows `C??`, while the list holds one finding: no writer of work/state runs in a project
-  without a queue. → mb-89/SE#2779
+  without a queue (mb-89/SE#2779).
 - The bus sets a finding's source to its writer, so a machine finding shows "hub" as its place. → no issue: the
   writer is a fair place for a finding that has no file
 

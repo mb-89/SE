@@ -22,11 +22,17 @@ import (
 	"se/internal/pages/review/comments"
 )
 
-// Page is what the review needs of a page: its name and the map from note slug to item ID (PG1.4).
+// Page is what the review needs of a page: its name and the map from note slug to item ID (PG1.4). The import (PG3.3)
+// also needs the page's file name, as a saved copy lists it in its files, and today's nodes in the page's order.
 type Page struct {
 	Name  string
 	Items map[string]string
+	File  string
+	Nodes []Node
 }
+
+// Node is one block of today's page: its id, as a comment's target names it, and its text.
+type Node struct{ ID, Text string }
 
 // Result counts the entries of one model: new, changed, removed by the author, and the same as stored.
 type Result struct{ Added, Changed, Deleted, Same int }
@@ -96,6 +102,26 @@ func (in *Intake) Take(p Page, model []byte) (Result, error) {
 		return Result{}, err
 	}
 
+	res, texts := diffEntries(p, own, m, union)
+	if res.Added+res.Changed+res.Deleted == 0 {
+		return res, nil
+	}
+	for _, t := range texts {
+		if err := in.Notes.Add(t); err != nil {
+			return Result{}, fmt.Errorf("a comment of %s on %s is not kept as a note, and the store is unchanged: %w",
+				m.names[0], p.Name, err)
+		}
+	}
+	b, err := m.file()
+	if err != nil {
+		return Result{}, err
+	}
+	return res, in.Store.Write(fileName(m.principal), b)
+}
+
+// diffEntries counts the entries of m against the author's stored set own (nil if none) and gives one note text
+// for each added or changed entry. union holds every set, for the notes' items.
+func diffEntries(p Page, own, m *overlay, union []*overlay) (Result, []string) {
 	old := map[string]entry{}
 	if own != nil {
 		for _, e := range own.entries {
@@ -127,20 +153,7 @@ func (in *Intake) Take(p Page, model []byte) (Result, error) {
 		}
 	}
 	res.Deleted = len(old)
-	if res.Added+res.Changed+res.Deleted == 0 {
-		return res, nil
-	}
-	for _, t := range texts {
-		if err := in.Notes.Add(t); err != nil {
-			return Result{}, fmt.Errorf("a comment of %s on %s is not kept as a note, and the store is unchanged: %w",
-				m.names[0], p.Name, err)
-		}
-	}
-	b, err := m.file()
-	if err != nil {
-		return Result{}, err
-	}
-	return res, in.Store.Write(fileName(m.principal), b)
+	return res, texts
 }
 
 // read gives every stored overlay by principal.

@@ -162,18 +162,32 @@ func TestIdentifyCost(t *testing.T) {
 	})
 }
 
-// T11: the agent file asks for the identity only when the session start asks for it (I7).
-func TestAgentFileAsksOnlyWhenTold(t *testing.T) {
+// T11: story 1 makes the status bar the sign that SE is there. The agent file asks for an introduction only when the session
+// start asks for it, which is where no bar shows (I7).
+func TestTheBarIsTheSignOfSEAsStory1Says(t *testing.T) {
+	story, err := os.ReadFile("../../../../stories/story-01-first-run.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(story); !strings.Contains(s, "The status bar shows that SE is there") || strings.Contains(s, "identifies itself") {
+		t.Error("story 1 names another sign than the status bar: compare it with the agent file again")
+	}
 	b, err := os.ReadFile("../agents/se.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if strings.Contains(l, "first answer, say that you are SE") {
-			t.Errorf("agent file line %q; want the identity only when the session start asks for it", l)
-		}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Only when the session start asks for it (no status bar there), introduce yourself") {
+		t.Error("the agent file has the agent introduce itself where the bar shows")
 	}
-	if !strings.Contains(string(b), "when the session start asks") {
-		t.Error("agent file has no line that says the identity when the session start asks for it")
+}
+
+// Story 3: SE asks where it lacks something. An example that the agent makes up is no example of the person.
+func TestTheAgentAsksForAnExample(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Never make up an example of your own and go on") {
+		t.Error("the agent file does not make the agent ask for the example of a requirement")
 	}
 }

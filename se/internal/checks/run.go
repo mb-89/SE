@@ -54,6 +54,7 @@ type project struct {
 	modsRead bool
 	model    []state.Step // the process model; none when it cannot be read
 	read     bool         // model is read
+	some     *bool        // whether the project holds an item; nil while nobody asked
 }
 
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
@@ -62,6 +63,7 @@ type rests struct {
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
 	suite string   // the I/O module that holds it
+	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
 }
@@ -213,6 +215,20 @@ func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
 }
 
+// anItem says whether the project holds an item to trace to. An index that does not answer counts as one that has some.
+func (t *checkRun) anItem() bool {
+	t.rests.none = true
+	if t.some == nil {
+		n, err := items.AskItems(t.x.Hub, ModuleName)
+		some := err != nil || n > 0
+		if err != nil {
+			return true
+		}
+		t.some = &some
+	}
+	return *t.some
+}
+
 // same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.
 func (t *checkRun) same(rule, id string) []string {
 	t.rests.twice = vc.NormalID(id)
@@ -222,7 +238,9 @@ func (t *checkRun) same(rule, id string) []string {
 	if len(ps) > 1 {
 		t.rests.git = true
 		if t.ages == nil {
-			t.ages = vc.FirstCommits(t.x.VCS)
+			var err error
+			t.ages, err = vc.FirstCommits(t.x.VCS)
+			t.miss(rule, err)
 		}
 	}
 	return vc.Oldest(t.ages, ps)

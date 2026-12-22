@@ -1,0 +1,123 @@
+package checks
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+)
+
+// oldFiles are the files of a project that lived without SE: its own forms at the places that SE uses too, and long
+// sentences.
+func oldFiles() map[string]string {
+	fs := map[string]string{"docs/decisions/0001-use-go.md": "# Use Go\n\nWe use Go.\n", "README.md": "[gone](gone.md)\n"}
+	for i := range 30 {
+		fs[fmt.Sprintf("docs/%s/p%02d.md", []string{"guide", "guide", "api"}[i%3], i)] = strings.Repeat(strings.Repeat("word ", 30)+"end.\n\n", 2)
+		fs[fmt.Sprintf("src/f%02d.go", i)] = "package src\n"
+	}
+	return fs
+}
+
+// Every rule holds for every file from the first check on, also in a project that was there before SE. The answer can be
+// read: the rules with the most findings first, some examples, the folders, and what to run next.
+func TestTheFirstCheckOfAnOldProject(t *testing.T) {
+	x := ruleWorld(t, oldFiles())
+	a := Check(x, []string{"--all"})
+	ls := strings.Split(a.Result, "\n")
+	if a.Kind != cli.Done || len(ls) > 25 || ls[0] != "checked 62 files: 63 findings, 2 rules not checked" || !strings.HasPrefix(ls[1], "60 doc-003 warning in 30 files; ") {
+		t.Fatalf("%d lines:\n%s", len(ls), a.Result)
+	}
+	for _, want := range []string{"  where: docs/guide 40, docs/api 20", "1 doc-001 warning; se help", "1 se-002 error; se help",
+		"1 trc-001 warning; se help", "30 code files with no serves line, such as src/f00.go", "for example: se check doc-003 docs/api", "a release needs every finding closed"} {
+		if !strings.Contains(a.Result, want) {
+			t.Errorf("no %q in:\n%s", want, a.Result)
+		}
+	}
+	for _, c := range []struct{ args, first, has string }{
+		{"doc-003 docs/api", "checked 10 files: 20 findings", "docs/api/p02.md:1: doc-003 warning"},
+		{"docs/decisions", "checked 1 files: 1 finding", "docs/decisions/0001-use-go.md:1: se-002 error"},
+		{"se-002", "checked 62 files: 1 finding", "se-002 error"},
+		{"mod-001 src", "checked 30 files: 0 findings, 1 rule not checked", ""},
+	} {
+		a := Check(x, strings.Fields(c.args))
+		if first, _, _ := strings.Cut(a.Result, "\n"); a.Kind != cli.Done || first != c.first || !strings.Contains(a.Result, c.has) {
+			t.Errorf("se check %s: %+v; want %q with %q", c.args, a, c.first, c.has)
+		}
+	}
+	if o, err := Open(x); err != nil || len(o.Findings) != 63 {
+		t.Errorf("%d open findings, %v; want all 63", len(o.Findings), err)
+	}
+}
+
+// A comment that names nothing with the form of an ID is no trace, whatever the age of its file: the file has no serves line.
+func TestACommentThatIsNoTrace(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/S1.md": "---\nid: S1\nkind: story\n---\n", "a/a.go": "// serves: static files\npackage a\n",
+		"a/b.go": "// serves: R9\npackage a\n"})
+	for p, want := range map[string]string{"a/a.go": "trc-001:a/a.go has no serves line", "a/b.go": "trc-001:a/b.go serves nothing (no item R9)"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q; want %q", p, got, want)
+		}
+	}
+}
+
+// A modules.yaml of another tool is not SE's list, which is missing then: no rule reads it, and the check of the tree goes on.
+func TestModulesYamlOfAnotherTool(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"modules.yaml": "modules:\n  - src: a.wasm\n", "a.go": "package a\n"})
+	a := Check(x, []string{"--all"})
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "mod-001, tst-003 not checked") ||
+		!strings.Contains(a.Warnings[0].Cause, "of another tool") || strings.Contains(a.Result, "modules.yaml") {
+		t.Errorf("%+v; want an answer with one warning, and no finding on the file", a)
+	}
+}
+
+// A picture beside the decisions is no text, so it lacks no format line; a page beside them does.
+func TestAPictureHasNoFormatLine(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/decisions/a.png": "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "docs/decisions/a.md": "# A\n"})
+	if got := rulesOf(t, x, "docs/decisions/a.png"); got != "" {
+		t.Errorf("the picture: %q; want nothing", got)
+	}
+	if got := rulesOf(t, x, "docs/decisions/a.md"); !strings.HasPrefix(got, "se-002:") {
+		t.Errorf("the page: %q; want se-002", got)
+	}
+}
+
+// A page of a docs site has an id and links of its own: its address in the site is no ID of an item, and an address of the
+// site is no file. A file that it names is found from the top of the site too; a file that is nowhere is a finding.
+func TestPagesOfADocsSite(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"site/docs/intro.md":     "---\nid: intro\n---\n[a](/docs/start) [b](../start?tab=2#x) [c](guide/use.md) [d](/img/x.png)\n",
+		"site/v1/docs/intro.md":  "---\nid: intro\ntitle: Intro\n---\n[gone](guide/gone.md)\n",
+		"site/docs/guide/use.md": "# Use\n",
+		"site/docs/guide/b.md":   "---\nid: 1_b\n---\n[from the top](guide/use.md)\n",
+		"README.md":              "[no ending](site/docs/intro) [gone](docs/none.md) [gone too](/site/none.md) [and this](none)\n",
+	})
+	for p, want := range map[string]string{"site/docs/intro.md": "", "site/docs/guide/b.md": "",
+		"site/v1/docs/intro.md": "doc-001:the link guide/gone.md does not resolve: no site/v1/docs/guide/gone.md",
+		"README.md": "doc-001:the link docs/none.md does not resolve: no docs/none.md; " +
+			"doc-001:the link /site/none.md does not resolve: no site/none.md; doc-001:the link none does not resolve: no none"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q; want %q", p, got, want)
+		}
+	}
+}
+
+// The first edit of a central file reaches every test of the project. The answer names some and counts the rest, and all are
+// kept.
+func TestAnEditThatReachesManyTests(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"a/a.go": "package a\n"})
+	many := func(sio.IO, string, string) (fs []Finding, line string) {
+		for i := range 279 {
+			fs = append(fs, Finding{Rule: "tst-001", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
+		}
+		return fs, "tests: 279 open"
+	}
+	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "a/a.go"}`}, many)
+	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of tst-001; remedy: se test\ntests: 279 open") {
+		t.Errorf("%d lines:\n%s", n, a.Result)
+	}
+	if o, err := Open(x); err != nil || len(o.Findings) != 279 {
+		t.Errorf("%d open findings, %v; want 279", len(o.Findings), err)
+	}
+}

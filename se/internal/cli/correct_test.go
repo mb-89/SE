@@ -41,7 +41,7 @@ func TestShellCorrectsAndReports(t *testing.T) {
 		h := fakehub.New(t, "shell")
 		reply, _ := sample(t, "settings")
 		h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-		l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+		l := cli.Line{Tools: reg, Hub: h.Hub()}
 		code, out, errs := run(l, c.words...)
 		h.Done()
 		line := strings.Join(c.words, " ")

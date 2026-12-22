@@ -319,6 +319,11 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 		{"git -C /opt/other for-each-ref", "allow"},
 		{"git -C /opt/other describe --tags", "allow"},
 		{"git -C /opt/other ls-tree HEAD", "allow"},
+		{"git -C /opt/other branch --sort committerdate", "allow"},
+		{"git -C /opt/other branch --contains HEAD work", "allow"},
+		{"git -C /opt/other branch --unset-upstream", "refuse Q16"},
+		{"git -C /opt/other branch -- work", "refuse Q16"},
+		{"git -C /opt/other config --get-regexp user .", "allow"},
 		{"git -C /opt/other branch work", "refuse Q16"},
 		{"git -C /opt/other branch -D work", "refuse Q16"},
 		{"git -C /opt/other remote add o /x", "refuse Q16"},
@@ -330,7 +335,7 @@ func TestGuardGitReadsElsewhere(t *testing.T) {
 		{"git -C /opt/other stash", "refuse Q16"},
 		{"git -C /opt/other stash pop", "refuse Q16"},
 	})
-	if strings.Count("\n"+log, "\nfinding ") != 10 { // each refusal is logged once
+	if strings.Count("\n"+log, "\nfinding ") != 12 { // each refusal is logged once
 		t.Errorf("log:\n%s", log)
 	}
 }
@@ -549,6 +554,9 @@ func TestGuardPushDev(t *testing.T) {
 		{"git pull", "main", true},
 		{"git pull --rebase origin main", "main", true},
 		{"git rebase work", "main", true},
+		{"git rebase work main", "work", true},
+		{"git rebase main work", "work", false},
+		{"git push origin HEAD:refs/for/refs/heads/main", "work", false},
 		{"git cherry-pick abc123", "main", true},
 		{"git revert HEAD", "main", true},
 		{"git reset --hard HEAD~1", "main", true},

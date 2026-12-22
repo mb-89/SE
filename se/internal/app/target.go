@@ -8,7 +8,9 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // target is `se <step>`, the step target generated from the process model (C42; E4 keeps no copy of the step
@@ -26,9 +28,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	}
 	switch {
 	case st.Is(s.ID, "green"):
-		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint)")
+		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
+	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
+		return cli.Refuse("step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
-		return checked(x, state.CommitStep(x, s.ID))
+		return checked(x, passed(x, s, state.CommitStep(x, s.ID)))
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -37,7 +41,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		}
 		for _, m := range model {
 			if m.ID == in {
-				paths = append(paths, m.Owns...)
+				paths = append(paths, state.Places(m))
 			}
 		}
 	}
@@ -56,8 +60,36 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + strings.Join(s.Owns, ", ") +
-		", then se " + s.ID + done)
+	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
+		", then se " + s.ID + done + holdText(s))
+}
+
+// holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
+func holdText(s state.Step) string {
+	if ls := state.HoldLines(s); len(ls) > 0 {
+		return "\n" + strings.Join(ls, "\n")
+	}
+	return ""
+}
+
+// passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test
+// command of the project just ran, and they passed.
+func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
+	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
+		return a
+	}
+	o, err := checks.Open(x)
+	if err != nil {
+		return a.Warn("cannot read the findings of the tests ("+err.Error()+")", "se test")
+	}
+	for _, f := range o.Findings {
+		if f.Rule == testsel.TestRule {
+			if err := checks.Resolve(x, f.Rule, f.Path); err != nil {
+				return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
+			}
+		}
+	}
+	return a
 }
 
 // namedFindings is how many findings the answer of a step names.
@@ -73,16 +105,7 @@ func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if err != nil || len(head) == 0 {
 		return a
 	}
-	var ps []string
-	if len(head) > 1 {
-		ps, err = x.VCS.Changed(head[1].ID)
-	} else {
-		ps, err = x.VCS.Files("HEAD")
-	}
-	if err != nil {
-		return a.Warn("cannot list the files of the step ("+err.Error()+")", "se check")
-	}
-	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, ps)
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, head[0].Files)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

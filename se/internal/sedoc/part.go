@@ -23,10 +23,7 @@ func start(env map[string]string, top string, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	home := env["HOME"]
-	if home == "" {
-		home = env["USERPROFILE"]
-	}
+	home := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	fs := files.Real{Root: top, Rules: files.Rules{Owners: Owners(files.Owners(owned.Owners)), Local: owned.Local,
 		Temp: tempDir(env), Install: home + "/.se", Home: home}, Clock: clock.Real{}}

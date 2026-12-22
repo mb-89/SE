@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// Fake is an in-memory Host for the tests (IS1.1 D3). It logs each write with the time of its clock, can keep new
-// issues out of the list for some lists (the host's lag), and can refuse writes for the rate limit.
+// Fake is an in-memory Host for the tests (IS1.1 D3). It logs each write with the time of its clock, and
+// can refuse writes for the rate limit.
 type Fake struct {
 	mu     sync.Mutex
 	now    func() time.Time
@@ -20,11 +20,10 @@ type Fake struct {
 	nextID int64
 	// Log holds one line per write: "<time> <op> <repo>#<n> ...".
 	Log []Entry
-	// Lag keeps a new issue out of the next Lag lists of its repository.
-	Lag int
 	// Reads counts the calls that read.
 	Reads    int
 	refusals []time.Duration
+	fs       *forgeState // pull requests, releases and pages (VC3.2)
 }
 
 // Entry is one write in the fake's log.
@@ -42,7 +41,6 @@ func (w Entry) String() string {
 
 type fakeIssue struct {
 	Issue
-	hidden   int
 	blockers []int64
 }
 
@@ -55,10 +53,10 @@ func NewFake(now func() time.Time) *Fake {
 func (f *Fake) Add(i Issue) Issue {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.add(i, 0).Issue
+	return f.add(i).Issue
 }
 
-func (f *Fake) add(i Issue, hidden int) *fakeIssue {
+func (f *Fake) add(i Issue) *fakeIssue {
 	if i.State == "" {
 		i.State = "open"
 	}
@@ -66,7 +64,7 @@ func (f *Fake) add(i Issue, hidden int) *fakeIssue {
 	i.ID = f.nextID
 	i.Number = len(f.issues[i.Repo]) + 1
 	i.Labels = slices.Clone(i.Labels)
-	fi := &fakeIssue{Issue: i, hidden: hidden}
+	fi := &fakeIssue{Issue: i}
 	f.issues[i.Repo] = append(f.issues[i.Repo], fi)
 	return fi
 }
@@ -193,34 +191,13 @@ func (f *Fake) byID(id int64) *fakeIssue {
 	return nil
 }
 
-func (f *Fake) List(repo string, labels []string) ([]Issue, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.Reads++
-	var out []Issue
-	for _, fi := range f.issues[repo] {
-		if fi.hidden > 0 {
-			fi.hidden--
-			continue
-		}
-		all := true
-		for _, l := range labels {
-			all = all && fi.Has(l)
-		}
-		if all {
-			out = append(out, f.get(repo, fi.Number))
-		}
-	}
-	return out, nil
-}
-
 func (f *Fake) Create(repo string, in NewIssue) (Issue, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.write("create", repo, len(f.issues[repo])+1, in.Title); err != nil {
 		return Issue{}, err
 	}
-	fi := f.add(Issue{Repo: repo, Title: in.Title, Body: in.Body, Labels: in.Labels}, f.Lag)
+	fi := f.add(Issue{Repo: repo, Title: in.Title, Body: in.Body, Labels: in.Labels})
 	return f.get(repo, fi.Number), nil
 }
 
@@ -246,7 +223,7 @@ func (f *Fake) Update(repo string, number int, c Change) (Issue, error) {
 func (f *Fake) AddLabels(repo string, number int, labels []string) error {
 	return f.change("labels", repo, number, strings.Join(labels, ","), func(fi *fakeIssue) {
 		for _, l := range labels {
-			if !fi.Has(l) {
+			if !slices.Contains(fi.Labels, l) {
 				fi.Labels = append(fi.Labels, l)
 			}
 		}

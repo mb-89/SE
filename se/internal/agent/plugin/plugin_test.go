@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"se/internal/agent/statusbar"
+	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -238,8 +240,10 @@ func TestThePluginCarriesTheBand(t *testing.T) {
 	m := statusbar.Mod()
 	for _, p := range []string{"hooks/register.tsx", "types/index.d.ts"} {
 		want, err := fs.ReadFile(m, p)
-		if err != nil || len(want) == 0 || string(out[p]) != string(want) {
-			t.Errorf("%s: %d bytes; want the embedded mod's file (%v)", p, len(out[p]), err)
+		if err != nil || len(want) == 0 || string(out[p]) != strings.NewReplacer("const VERSION = ''", "const VERSION = '"+input(t).Version+"'",
+			"const NO_MARKER = ''", "const NO_MARKER = '"+msg.NoMarker+"'",
+			"const MARKER = ''", "const MARKER = '"+sio.MarkLine+"'").Replace(string(want)) {
+			t.Errorf("%s: %d bytes; want the embedded mod's file with SE's version (%v)", p, len(out[p]), err)
 		}
 	}
 	if _, ok := out["skills/status/SKILL.md"]; !ok {

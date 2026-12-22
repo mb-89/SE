@@ -123,7 +123,10 @@ func (f *Fake) SetConfig(key, value string) { f.config[key] = value }
 func (f *Fake) SetRemoteHEAD(remote, branch string) { f.heads[remote] = branch }
 
 // Init makes the folder a repository on the branch, with no commit yet.
-func (f *Fake) Init(branch string) { f.repo, f.head = true, branch }
+func (f *Fake) Init(branch string) error {
+	f.repo, f.head = true, branch
+	return nil
+}
 
 // InitBare makes a bare repository at url, for AddRemote.
 func (f *Fake) InitBare(url string) *Bare {
@@ -695,9 +698,9 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
-func (f *Fake) Stash() (bool, error) {
+func (f *Fake) Stash() error {
 	if !f.repo {
-		return false, ErrNoRepo
+		return ErrNoRepo
 	}
 	head := f.treeOf(f.tip())
 	now := f.Tree.Snapshot()
@@ -708,11 +711,11 @@ func (f *Fake) Stash() (bool, error) {
 		}
 	}
 	if len(aside) == 0 {
-		return false, nil
+		return nil
 	}
 	f.put(head, slices.Collect(maps.Keys(aside)))
 	f.stashes = append(f.stashes, aside)
-	return true, nil
+	return nil
 }
 
 // Unstash: see sio.VersionControl.

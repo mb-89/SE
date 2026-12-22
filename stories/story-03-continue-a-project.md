@@ -40,7 +40,7 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
 - `I2 W1 E0 C0`: the open information, warnings, errors and criticals. Each is a link to its list. A part of SE that
   does not run properly is a critical.
 - What is in work: the project, the iteration and the step, or a short text the agent sets when it starts other work.
-- `?` at the right border: a link that shows `/se:help <question>` and the link to the documentation.
+- `[?]` at the right border of the second line, under `[+]`: a link that shows `/se:help <question>` and the link to the documentation.
 
 The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 

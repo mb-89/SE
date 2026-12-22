@@ -40,7 +40,7 @@ func TestShellReportsProgress(t *testing.T) {
 	reply, _ := sample(t, "settings")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
 	c := clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
-	l := cli.Line{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Answered: func(string) bool { return true }, Clock: c}
+	l := cli.Line{Tools: tools(t), Hub: slowHub{h.Hub(), c, 2 * time.Second}, Clock: c}
 	code, out, errs := run(l, "cfg", "set", "k", "v")
 	h.Done()
 	if code != 0 || errs != "se: progress: cfg set, 1 s\n" || !strings.Contains(out, " = ") {

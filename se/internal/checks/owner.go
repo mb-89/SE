@@ -42,7 +42,8 @@ const (
 // the hub. Every command and hook asks it, and reads no file.
 type Owner struct {
 	x sio.IO
-	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due (tests).
+	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due of what
+	// it took in (tests).
 	told func(checked []string)
 
 	mu   sync.Mutex // guards what follows, and makes one run at a time
@@ -51,10 +52,11 @@ type Owner struct {
 	files   map[string]followed          // what the owner knows of each file of the tree that a rule reads
 	inputs  map[string][sha256.Size]byte // the files that the project is read from (restsOn)
 	outside map[string]bool              // files that Git ignores
+	se      bool                         // the tree is an SE project (C13)
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
 	head    string                       // the commit at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
-	left    *keptFile                    // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
+	left    []keptFile                   // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
 	trace   *graph                       // the trace of the files; nil: a file with a node changed
@@ -135,9 +137,11 @@ func (o *Owner) nudge() {
 func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	o.mu.Lock()
 	var err error
+	was := o.mark
 	if o.mark == "" || o.heard.Load() != any(o.mark) { // an index without a watcher gives a new mark at each ask
 		err = o.pull()
 	}
+	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
 	if err != nil {
 		return false // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
@@ -149,14 +153,15 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 		default:
 		}
 		o.mu.Lock() // an ask gets in between two batches
-		more, err = o.step()
+		more, err = o.step(news)
 		o.mu.Unlock()
 	}
 	return err == nil
 }
 
-// step checks a batch of the files that are due, and says whether more can be due. The caller holds o.mu.
-func (o *Owner) step() (more bool, err error) {
+// step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
+// had something to take in. The caller holds o.mu.
+func (o *Owner) step(news bool) (more bool, err error) {
 	batch := make([]string, 0, passBatch)
 	for p := range o.due {
 		if batch = append(batch, p); len(batch) == passBatch {
@@ -169,7 +174,7 @@ func (o *Owner) step() (more bool, err error) {
 		err = cmp.Or(o.leave(), o.look())
 	}
 	o.tell(cmp.Or(err, o.failure()))
-	if len(batch) == 0 && o.told != nil {
+	if len(batch) == 0 && news && o.told != nil {
 		o.told(nil)
 	}
 	return len(batch) > 0, err
@@ -183,15 +188,19 @@ func (o *Owner) leave() error {
 	}
 	var res Result
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
-		res.add(Result{Missed: o.files[p].res.Missed})
+		one := o.files[p].res
+		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return f.Remedy != noItem })})
 	}
-	now := res.left()
-	if o.left != nil && reflect.DeepEqual(*o.left, now) {
+	code, err := res.folded()
+	if err != nil {
+		return err
+	}
+	now := []keptFile{res.left(), code}
+	if o.left != nil && reflect.DeepEqual(o.left, now) {
 		return nil
 	}
-	err := keepAll(o.x, []keptFile{now}, o.left == nil)
-	if err == nil {
-		o.left = &now
+	if err = keepAll(o.x, now, o.left == nil); err == nil {
+		o.left = now
 	}
 	return err
 }
@@ -202,7 +211,7 @@ func (o *Owner) look() error {
 	if len(o.due) > 0 || len(o.bad) > 0 {
 		return nil
 	}
-	if o.inputs[settings.ProjectFile] == ([sha256.Size]byte{}) { // no SE project (C13)
+	if !o.se {
 		return nil
 	}
 	base, err := settled(o.x)
@@ -358,6 +367,16 @@ func (o *Owner) pull() error {
 		}
 		o.due[p] = o.due[p]
 	}
+	if len(ch.IDs) > 0 && o.project.some != nil { // the first item of the project came, or the last one went
+		n, err := items.AskItems(o.x.Hub, ModuleName)
+		if err != nil {
+			return err
+		}
+		if some := n > 0; some != *o.project.some {
+			o.project.some = &some
+			o.dueWhere(func(f followed) bool { return f.rests.none })
+		}
+	}
 	ids, twice := setOfAll(ch.IDs), setOfAll(ch.Twice)
 	o.dueWhere(func(f followed) bool {
 		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
@@ -405,7 +424,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	o.project = newProject()
+	o.project, o.se = newProject(), sio.IsProject(o.x.Files)
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
 	o.suites, o.due, o.bad, o.left, o.trace = map[string]bool{}, map[string]bool{}, map[string]error{}, nil, nil
 	for p := range tree {
@@ -575,7 +594,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			if !o.x.Clock.Now().Before(until) {
 				return items.Record(RunName, Result{Due: len(o.due)})
 			}
-			if _, err := o.step(); err != nil {
+			if _, err := o.step(true); err != nil {
 				return nil, err
 			}
 		}
@@ -609,7 +628,9 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 	t := newRun(o.x)
 	t.project = o.project
 	if !maps.Equal(levelsIn(t.layers(chat)), levelsIn(t.layers(""))) { // in this order: the project keeps its own levels
-		return t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
+		res, err = t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
+		res.fold()
+		return res, err
 	}
 	var due, other []string
 	for _, p := range ps {
@@ -626,7 +647,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 		o.tell(o.failure())
 	}
 	if len(other) > 0 {
-		if res, err = paths(o.x, chat, other, true, false); err != nil {
+		if res, err = unfolded(o.x, chat, other, true, false); err != nil {
 			return res, err
 		}
 	}
@@ -635,6 +656,7 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 			res.add(f.res)
 		}
 	}
+	res.fold()
 	return res, nil
 }
 

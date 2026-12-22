@@ -25,3 +25,15 @@ package msg
 		reply: refused: {cause: "the page plan has no snapshot rule", expectation: "a page gives the rule of what its snapshot holds", remedy: "snapshot another page, or give the page plan a rule in its page package"}
 	}
 }
+
+#requests: "pages/import": {
+	examples: "se review import a.html b.html": {
+		ask: {args: {files: "a.html b.html"}, actor: "person", proof: "typed command"}
+		answer: text: =~"^took 2 of 2 copies of "
+	}
+	errors: "no copy names its page": {
+		ask:            {args: {files: "bare.html"}, actor: "person", proof: "typed command"}
+		outside_assume: false
+		reply: refused: {cause: "no copy names its page", expectation: "a copy that SE made, or the page named", remedy: "name the page of the copies"}
+	}
+}

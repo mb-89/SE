@@ -14,6 +14,7 @@ import (
 type target struct {
 	Chapter string `json:"chapter"`
 	Node    string `json:"node"`
+	Quote   string `json:"quote"`
 }
 
 // raw is one entry of any kind, checked before, as JSON gives it.

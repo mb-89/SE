@@ -46,7 +46,8 @@ func oldTables(t *testing.T) (old struct {
 func TestOwnsKeepsTodaysTable(t *testing.T) {
 	old := oldTables(t)
 	got := resolve.BuiltinTable()
-	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks"}
+	want := map[string]string{"se.local.yaml": "settings", ".se/ids.local": "vc", ".se/faults": "checks",
+		"docs/manifest.md": "work"} // the list of the documents (Story 8)
 	for p, l := range old.Owners {
 		want[p] = label[l]
 	}

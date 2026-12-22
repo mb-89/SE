@@ -162,7 +162,7 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 		if err != nil {
 			continue // this workspace starts at the defaults, as after a crash
 		}
-		if bk, err := c.Bucket(BucketName(ws)); err == nil {
+		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
 			if es, err := bk.All(); err == nil {
 				k.Values[ws] = es
 			}
@@ -179,7 +179,7 @@ func (k Left) take(open func(ws string) (Conn, error)) {
 		if err != nil {
 			continue
 		}
-		if bk, err := c.Bucket(BucketName(ws)); err == nil {
+		if bk, err := c.Bucket(BucketName(ws), Memory); err == nil {
 			if _, _, err := bk.Get(seedKey); errors.Is(err, ErrNoKey) {
 				_ = putAll(bk, es)
 			}

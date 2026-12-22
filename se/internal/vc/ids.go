@@ -8,15 +8,17 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"iter"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -151,11 +153,15 @@ func Take(w Workspace, prefix string, n int, description string) ([]string, erro
 	return out, nil
 }
 
-// Taken gives the IDs of the ledger, and whether the ledger exists.
-func Taken(f sio.Files) (map[string]bool, bool) {
+// Taken gives the IDs of the ledger; nil when there is no ledger.
+func Taken(f sio.Files) (map[string]bool, error) {
 	b, err := f.Read(Ledger)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, false
+		return nil, refuse("the ledger "+Ledger+" cannot be read: "+firstLine(err), "it holds the IDs that se id gave on this machine",
+			"check the folder .se of the project")
 	}
 	out := map[string]bool{}
 	for _, l := range strings.Split(string(b), "\n") {
@@ -163,7 +169,7 @@ func Taken(f sio.Files) (map[string]bool, bool) {
 			out[NormalID(l)] = true
 		}
 	}
-	return out, true
+	return out, nil
 }
 
 // NormalID gives id in its one written form: upper case, with I and L read as 1 and O as 0 in the body (U1).
@@ -251,20 +257,17 @@ func flatten(at string, v any, out map[string]any) {
 
 // addPrefix adds the dotted key ids.prefixes.<prefix> to the end of se.yaml (U7). The calling step commits it.
 func addPrefix(w Workspace, prefix, description string) error {
+	if !sio.IsProject(w.Files) { // SE writes nothing into the se.yaml of another tool (C13)
+		return refuse("the prefix "+prefix+" is new, and this repository is no SE project", "an SE project keeps its new prefixes in "+settingsFile,
+			"run se new to make it one, or use a prefix of SE")
+	}
 	v, err := yaml.Marshal(description)
 	if err != nil {
 		return err
 	}
 	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
 	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
-		s := string(old)
-		if s == "{}\n" || strings.TrimSpace(s) == "{}" {
-			s = ""
-		}
-		if s != "" && !strings.HasSuffix(s, "\n") {
-			s += "\n"
-		}
-		return []byte(s + line), nil
+		return sio.AddKeys(old, line)
 	})
 	if err != nil {
 		return refuse("the prefix "+prefix+" cannot be added to "+settingsFile+": "+firstLine(err),
@@ -287,7 +290,10 @@ func NewBranchIDs() *BranchIDs { return &BranchIDs{tips: map[string]bool{}, ids:
 // known gives the IDs that this machine knows outside its working tree, in their normal form: those that it gave
 // (Ledger) and those of the local branches. git is false where there is no repository, so no index and no branch.
 func known(w Workspace) (ids map[string]bool, git bool, err error) {
-	out, _ := Taken(w.Files)
+	out, err := Taken(w.Files)
+	if err != nil {
+		return nil, false, err
+	}
 	if out == nil {
 		out = map[string]bool{}
 	}
@@ -335,10 +341,13 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 				b.ids[id] = true
 			}
 			if path.Ext(p) == ".md" && !here[p] {
-				if text, err := w.VCS.Show(tip, p); err == nil {
-					if id := frontID(text); id != "" {
-						b.ids[NormalID(id)] = true
-					}
+				text, err := w.VCS.Show(tip, p)
+				if err != nil && !errors.Is(err, sio.ErrNotFound) {
+					return refuse(p+" of the branch "+br+" cannot be read: "+firstLine(err), "an ID is unique in every local branch",
+						"check the branch with git log "+br)
+				}
+				if id := frontID(text); id != "" {
+					b.ids[NormalID(id)] = true
 				}
 			}
 		}
@@ -377,6 +386,11 @@ func NameID(p string) string {
 	return ""
 }
 
+// IDText is the form of the ID of a requirement.
+const IDText = `[A-Z][A-Za-z]*(?:[-_][A-Z]+)*[-_]?\d+(?:[.-]\d+)*(?:\.?[a-z])?`
+
+var numbered = regexp.MustCompile(`^` + IDText + `$`)
+
 func isBody(s string) bool {
 	for _, r := range strings.ToUpper(s) {
 		if !strings.ContainsRune(crockford+"ILO", r) {
@@ -386,19 +400,64 @@ func isBody(s string) bool {
 	return true
 }
 
-// frontID gives the id of a Markdown file's front matter, or "".
+// frontID gives the id of the item that a Markdown file is, by its front matter, or "". A page of a docs site has an id
+// too, its address there (intro, 1_simple_cli): it names an item only when it has the form of an item's ID or is in
+// capitals, or when the page says what the item is.
 func frontID(b []byte) string {
-	s, ok := strings.CutPrefix(string(b), "---\n")
-	if !ok {
-		return ""
-	}
-	s, _, _ = strings.Cut(s, "\n---")
-	for _, l := range strings.Split(s, "\n") {
-		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimRight(k, " ") == "id" { // an indented one is of something in the page
-			return strings.Trim(strings.TrimSpace(v), `"'`)
+	id := ""
+	said := false
+	for k, v := range frontKeys(b) {
+		switch k {
+		case "id":
+			id = v
+		case "kind", "template", "state", "traces", "serves":
+			said = true
 		}
 	}
+	if said || ItemForm(id) || id != "" && id[0] >= 'A' && id[0] <= 'Z' && id == strings.ToUpper(id) {
+		return id
+	}
 	return ""
+}
+
+// ItemForm says whether id has the form of an item's ID, which no word of a text has: that of a requirement (R1), or a
+// prefix with a body from the ID service (REQ-7K3MQ), in lower case only with a prefix of SE.
+func ItemForm(id string) bool {
+	up := strings.ToUpper(id)
+	prefix, body, _ := strings.Cut(up, "-")
+	return numbered.MatchString(id) || len(body) >= 5 && NameID(up) != "" && (id == up || Prefixes()[prefix] != "")
+}
+
+// SitePage says whether the Markdown file is a page of a docs site: its front matter says how the site shows it, and
+// it is no item.
+func SitePage(b []byte) bool {
+	if frontID(b) != "" {
+		return false
+	}
+	for k := range frontKeys(b) {
+		switch k {
+		case "id", "title", "authors", "slug", "layout", "permalink", "sidebar_label", "sidebar_position", "hide_title", "nav_order":
+			return true
+		}
+	}
+	return false
+}
+
+// frontKeys gives each top-level key of a Markdown file's front matter with its value; an indented one is of something in
+// the page. None for a file with no front matter.
+func frontKeys(b []byte) iter.Seq2[string, string] {
+	return func(yield func(k, v string) bool) {
+		s, ok := strings.CutPrefix(string(b), "---\n")
+		if !ok {
+			return
+		}
+		s, _, _ = strings.Cut(s, "\n---")
+		for _, l := range strings.Split(s, "\n") {
+			if k, v, ok := strings.Cut(l, ":"); ok && !yield(strings.TrimRight(k, " "), strings.Trim(strings.TrimSpace(v), `"'`)) {
+				return
+			}
+		}
+	}
 }
 
 // Oldest gives ps with the oldest file first, by its first commit in ages (FirstCommits); a file of no commit is the
@@ -412,10 +471,16 @@ func Oldest(ages map[string]int, ps []string) []string {
 	return out
 }
 
-// FirstCommits gives each path the index of the first commit that holds it, oldest first.
-func FirstCommits(g sio.VersionControl) map[string]int {
+// FirstCommits gives each path the index of the first commit that holds it, oldest first; none before the first commit.
+func FirstCommits(g sio.VersionControl) (map[string]int, error) {
 	out := map[string]int{}
-	l, _ := g.Log("HEAD")
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
+		return out, nil
+	}
+	l, err := g.Log("HEAD")
+	if err != nil {
+		return nil, err
+	}
 	for i := len(l) - 1; i >= 0; i-- {
 		for _, p := range l[i].Files {
 			if _, ok := out[p]; !ok {
@@ -423,7 +488,7 @@ func FirstCommits(g sio.VersionControl) map[string]int {
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 func rank(age map[string]int, p string) int {
@@ -460,15 +525,12 @@ func TakeAsk(w Workspace, ask msg.Message) ([]msg.Message, error) {
 func ItemID(b []byte) string { return frontID(b) }
 
 // TakenPrefix says whether id has the form of an ID that Take gives, of a prefix SE or the project knows.
-func TakenPrefix(f sio.Files, id string) bool {
+func TakenPrefix(f sio.Files, id string) (bool, error) {
 	pre, body, ok := strings.Cut(NormalID(id), "-")
 	if !ok || !prefixForm(pre) || !isBody(body) || len(body) < 5 {
-		return false
+		return false, nil
 	}
 	known, err := projectPrefixes(f)
-	if err != nil {
-		return false
-	}
 	_, ok = known[pre]
-	return ok
+	return ok, err
 }

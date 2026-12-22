@@ -140,12 +140,12 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	return e, cli.Result("")
 }
 
-// source names the caller: its chat, else the person.
+// source names the caller: its chat, or the session that started it, else the person.
 func source(x sio.IO) string {
-	if c := x.Harness.Caller(x.Env); c.Chat != "" {
-		return "chat " + c.Chat
+	if s := x.Harness.Starter(x.Env); s != "" {
+		return "chat " + s
 	}
-	return "person"
+	return x.Harness.Caller(x.Env).Said()
 }
 
 // insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.

@@ -20,7 +20,7 @@ type Answer struct {
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
-	// Foreign is the folder of a foreign project (no se.yaml, DEC-U13): SE keeps no state there (WQ1.7).
+	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
 	Foreign string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
@@ -76,6 +76,8 @@ func Next(st state.States, steps []state.Step) Answer {
 // reason says why the step is out of date. States read back from work/state carry no reason: "".
 func reason(st state.States, id string) string {
 	switch {
+	case len(st.Missing[id]) > 0:
+		return "its output is not enough: " + strings.Join(st.Missing[id], "; ")
 	case len(st.Changed[id]) > 0:
 		return "changed: " + strings.Join(st.Changed[id], ", ")
 	case st.Changed == nil:
@@ -150,7 +152,7 @@ func (a Answer) Text() string {
 	switch {
 	case a.Foreign != "":
 		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
-			"remedy: add se.yaml at the top of the repository to make it an SE project")
+			"remedy: se new makes this folder an SE project")
 	case len(a.Broken) > 0:
 		for _, f := range a.Broken {
 			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)

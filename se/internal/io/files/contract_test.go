@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -154,6 +155,30 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("remove of a missing file: %v", err)
 		}
 	})
+	t.Run("remove all: the folder goes with all in it; the same owners; no folder of the repository, no home", func(t *testing.T) {
+		f, r := make(t)
+		for _, p := range []string{"/a/b.md", "/a/c/d.md", "/ab.md"} {
+			if err := f.Write(r.Install+p, []byte("x"), Installer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := f.RemoveAll(r.Install+"/a", "work"); err == nil {
+			t.Error("the folder of the installation went by E2")
+		}
+		for _, dir := range []string{"docs", ".", r.Home, "/"} {
+			if err := f.RemoveAll(dir, Installer); err == nil {
+				t.Errorf("remove all of %q was not refused", dir)
+			}
+		}
+		for range 2 { // a missing folder is no error
+			if err := f.RemoveAll(r.Install+"/a", Installer); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if names, err := f.List(r.Install); err != nil || !slices.Equal(names, []string{"ab.md"}) {
+			t.Errorf("left: %v %v; want ab.md", names, err)
+		}
+	})
 	t.Run("a folder of the repository: its own paths, the same rules", func(t *testing.T) {
 		f, _ := make(t)
 		in, err := f.In("demo")
@@ -254,6 +279,15 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		if _, err := f.Head(".se/op.log", "x", "work"); err == nil {
 			t.Fatal("head by another element passed")
+		}
+		if _, err := f.Head(".se/op.log", "two\nlines", "learn"); err == nil {
+			t.Fatal("a first line of two lines passed")
+		}
+		if err := f.Write(".se/op.log", nil, "learn"); err != nil {
+			t.Fatal(err)
+		}
+		if first, err := f.Head(".se/op.log", "other", "learn"); err != nil || first != "" {
+			t.Fatalf("a file with nothing in it: %q %v", first, err)
 		}
 	})
 	t.Run("update: updates at the same time lose no change", func(t *testing.T) {
@@ -394,6 +428,13 @@ func TestRealPrivateModes(t *testing.T) {
 	}
 	if err := f.Write("c", []byte("x"), "hub"); err == nil {
 		t.Error("a file nobody owns was written")
+	}
+	open := Real{Root: filepath.Join(filepath.Dir(dir), "project"), Rules: Rules{Owners: owned()}} // a file of the project is for all
+	if err := open.Write("modules.yaml", nil, "checks"); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(filepath.Join(open.Root, "modules.yaml")); err != nil || st.Mode().Perm() != 0o644 {
+		t.Errorf("a file of the project: %v %v", st, err)
 	}
 }
 

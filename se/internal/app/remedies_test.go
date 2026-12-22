@@ -19,6 +19,7 @@ import (
 	"se/internal/help"
 	"se/internal/io/localdoor"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/resolve"
 )
 
@@ -139,7 +140,7 @@ func (s source) rules() []string {
 			out = append(out, strings.TrimSuffix(id, ".on"))
 		}
 	}
-	for dir, fs := range s.files {
+	for _, fs := range s.files {
 		links := false
 		var found []string
 		for _, f := range fs {
@@ -160,7 +161,7 @@ func (s source) rules() []string {
 				return true
 			})
 		}
-		if links && filepath.Base(dir) != "designinput" { // the check on SE's own design inputs: only its tests run it
+		if links {
 			out = append(out, found...)
 		}
 	}
@@ -208,6 +209,7 @@ func TestEachHelpLinkLeadsToItsEntry(t *testing.T) {
 func TestEachCommandOfARemedyRuns(t *testing.T) {
 	x, _ := world(t, true)
 	daemon(t, x)
+	defer answering(t, x)()
 	line, err := commandLine(x)
 	if err != nil {
 		t.Fatal(err)
@@ -331,6 +333,13 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	var old []string
 	for _, c := range oldTools() {
 		old = append(old, strings.Fields(c.Name)[0])
+	}
+	small, probs := process.Installed(process.Small)
+	if len(probs) > 0 {
+		t.Fatal(probs)
+	}
+	for _, u := range small.Uses() { // the agent file names the steps of a new project
+		old = append(old, u.ID)
 	}
 	seen := 0
 	check := func(where, text string) {

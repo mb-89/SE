@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -138,7 +138,7 @@ func TestContractManifestsReadsTheExample(t *testing.T) {
 // C7, settings/effective: writes example "a session setting". Here the chat's file holds what the
 // cfg/set of the example writes.
 func TestContractWritesExampleASessionSetting(t *testing.T) {
-	x := owner(t, map[string]string{ProjectFile: "", ChatFile("s-41"): "finding.no-example: {value: warn, by: person}\n"})
+	x := owner(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-41"): "finding.no-example: {value: warn, by: person}\n"})
 	x.h.Given("registry/manifests", "item/registry-finding-no-example.yaml")
 	ss := x.write(t)
 	s := ss[len(ss)-1]
@@ -168,7 +168,7 @@ func TestContractWritesTheDefault(t *testing.T) {
 
 // C9, settings/effective: the kit checks every message the instance writes, and the invariant holds.
 func TestContractWritesWithinTheInvariant(t *testing.T) {
-	x := owner(t, map[string]string{ChatFile("s-41"): "finding.no-example: {value: warn, by: person}\n", ProjectFile: "components:\n  se:\n    config:\n      checks:\n        guard:\n          no-example:\n            value: \"off\"\n            why: old requirements\n      work:\n        plan.deadline: 2027-03-01\n"})
+	x := owner(t, map[string]string{ChatFile("s-41"): "finding.no-example: {value: warn, by: person}\n", ProjectFile: "project:\ncomponents:\n  se:\n    config:\n      checks:\n        guard:\n          no-example:\n            value: \"off\"\n            why: old requirements\n      work:\n        plan.deadline: 2027-03-01\n"})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
 	ss := x.write(t)
 	invariant(t, ss)

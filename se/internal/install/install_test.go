@@ -50,8 +50,8 @@ func TestRefusals(t *testing.T) {
 	}{
 		{[]string{"install", "nothing"}, "unknown component: nothing", "one of: git"},
 		{[]string{"install", "--version", "6.0.0"}, "6.0.0 is not a release of SE", "one of: 7.2.0"},
-		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git, or --all"},
-		{[]string{"remove"}, "RUNME setup remove takes one component or --all", "RUNME setup remove --all"},
+		{[]string{"remove", "nothing"}, "unknown component: nothing", "one of: git; RUNME setup remove removes all of SE"},
+		{[]string{"remove", "git", "se"}, "RUNME setup remove takes one component at most", "RUNME setup remove"},
 		{[]string{"frobnicate"}, "unknown setup command: frobnicate", "RUNME setup install, upgrade, list, repair or remove"},
 	} {
 		if a, _ := run(x, "", c.args...); a.Kind != cli.Refusal || a.Note.Cause != c.cause || a.Note.Remedy != c.remedy {
@@ -424,6 +424,9 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 	}
 	old, _ := x.Files.Read("/h/.se/bin/se")
 	x.Releases.(*releases.Fake).Build = " 2"
+	if a, _ := run(x, "", "list"); !strings.HasSuffix(a.Result, "upgrades: se 7.2.0 -> another build of it; RUNME setup upgrade installs them") {
+		t.Errorf("the list does not name the other build: %q", a.Result)
+	}
 	a, out := run(x, "", "install")
 	if a.Kind != cli.Done {
 		t.Fatalf("install of the new build: %+v", a)
@@ -434,6 +437,9 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 		if string(now) != string(want) {
 			t.Errorf("%s after another build of %s: %q; want the new build %q", p, releases.This, now, want)
 		}
+	}
+	if a, _ := run(x, "", "list"); strings.Contains(a.Result, "upgrades") {
+		t.Errorf("the list after the install names an upgrade: %q", a.Result)
 	}
 	if string(old) == string(want(x)) {
 		t.Fatal("the test's two builds are the same")

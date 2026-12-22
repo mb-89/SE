@@ -19,6 +19,7 @@ ports:
   release: {port: in state, name: release/status}
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
+  mirror: {port: out note, name: notes/mirror}
   advice: {port: in answer, name: benchmark/advice}
   start: {port: answer request session, name: session/start}
   ask: {port: answer request answer, name: person/ask}
@@ -39,6 +40,7 @@ ports:
   push: {port: call request verdict, name: push/package}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
+  review-import: {port: call request answer, name: pages/import}
   doc-create: {port: call request answer, name: doc/create}
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}

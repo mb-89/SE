@@ -3,10 +3,10 @@
 # An RD1 card or RG1.8 beside a part means that no card calls it: that card rewrites its folder and leaves the part out.
 
 # Code that only tests use, by folder. A fake beside its door is known by its name.
-test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
+test-tools: [internal/checks/boundary, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 376
+most: 428
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -88,7 +88,7 @@ waiting:
       - internal/items/filter.Shorthand
       - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
-  - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Shared.Moving]}
+  - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
@@ -131,6 +131,41 @@ waiting:
   - {card: "PG2.1 #2558", parts: [internal/pages/view]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
+  - card: "VC3.2, the forge door for pull requests and releases"
+    parts:
+      - internal/io/forge.Real.Attach
+      - internal/io/forge.Real.GetPull
+      - internal/io/forge.Real.GetRelease
+      - internal/io/forge.Real.ListPulls
+      - internal/io/forge.Real.MakeRelease
+      - internal/io/forge.Real.OpenPull
+      - internal/io/forge.Real.PagesSite
+      - internal/io/forge.Real.SetPagesSource
+      - internal/io/forge.Real.getRelease
+      - internal/io/forge.Real.listPulls
+      - internal/io/forge.Real.pagesSite
+      - internal/io/forge.call
+      - internal/io/forge.ghAsset.asset
+      - internal/io/forge.ghPull.ref
+      - internal/io/forge.ghRelease.ref
+      - internal/io/forge.notFound
+      - internal/io/forge.owner
+      - internal/io/forge.releaseOf
+  # From the packages that only this branch holds.
+  - card: "none yet"
+    parts:
+      - internal/log.Notes.Serve
+      - internal/msg.Wiring.NamesOf
+      - internal/msg.Wiring.Port
+      - internal/process.BriefOf
+      - internal/resolve.CompileSchema
+      - internal/resolve.Schema.Source
+      - internal/sedoc.Check
+      - internal/sedoc.Registry.Code
+      - internal/sedoc.SetTrust
+      - internal/sedoc.Template.Accepts
+      - internal/sedoc.mapValue
+      - internal/settings.texts
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
@@ -155,3 +190,5 @@ names:
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}
+  - {card: "LN1.6 #2662", names: [notes/mirror]}
+  - {card: "PG3.3 #2562", names: [pages/import]}

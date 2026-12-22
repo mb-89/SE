@@ -7,21 +7,28 @@
    "S2.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u1.e1"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "at": "start",
+   "look": [
+    {
+     "cmd": "se status"
+    },
+    {
+     "given": 0
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "no project here yet",
+    "Q ?"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The status bar is drawn by the harness; se status has its words, and a run with no bar gets the start report."
  },
  {
   "id": "S2.u2.e1",
@@ -31,21 +38,29 @@
    "S2.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u2.e1"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "at": "2",
+   "look": [
+    {
+     "says": 1
+    },
+    {
+     "calls": 2
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "?",
+    "{name}",
+    "se new {name}"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The name is the one the agent proposed, or the one the person gave in the answer."
  },
  {
   "id": "S2.u2.e2",
@@ -55,21 +70,31 @@
    "S2.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u2.e2"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "cmd": "git rev-parse --is-inside-work-tree"
+    },
+    {
+     "cmd": "git ls-files"
+    },
+    {
+     "files": "se.yaml"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "true",
+    "se.yaml",
+    "name: \"{name}\""
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The project is in the folder of the session."
  },
  {
   "id": "S2.u2.e3",
@@ -79,21 +104,27 @@
    "S2.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u2.e3"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "answer": "se new"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "new SE project {name} in this folder",
+    "it starts with se need"
+   ],
+   "stdout_not_contains": [
+    "docs/acceptance.md"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "SE names versions, no iterations (WQ1.8), and a new project starts with the small process, whose first step is need."
  },
  {
   "id": "S2.u3.e1",
@@ -103,21 +134,25 @@
    "S2.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u3.e1"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "files": "docs"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "300 bar",
+    "200 bar",
+    "margin"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The small process keeps a decision with its options and its reason in its own documents, not in docs/decisions/."
  },
  {
   "id": "S2.u3.e2",
@@ -127,21 +162,32 @@
    "S2.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u3.e2"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "cmd": "se check docs/need.md"
+    },
+    {
+     "cmd": "se status"
+    },
+    {
+     "cmd": "se next"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "doc-003 warning",
+    "remedy: ",
+    "E 0 C 0",
+    "next: "
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The person asks for one long sentence: a warning, and the work goes on."
  },
  {
   "id": "S2.u4.e1",
@@ -151,21 +197,32 @@
    "S2.r4"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u4.e1"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "calls": 3
+    },
+    {
+     "answer": "se help"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "se help",
+    "follows the step's guidance",
+    "See also: "
+   ],
+   "stdout_not_contains": [
+    "se need",
+    "se step"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The entry names the related entries; the book section comes with the documentation of the release."
  },
  {
   "id": "S2.u5.e1",
@@ -175,21 +232,27 @@
    "S2.r5"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u5.e1"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "cmd": "git status --porcelain"
+    },
+    {
+     "files": "docs/need.md"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "docs/need.md",
+    "housing"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The last words of the person end no step."
  },
  {
   "id": "S2.u5.e2",
@@ -199,20 +262,22 @@
    "S2.r5"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S2.u5.e2"
-   },
-   "call": "pending"
+   "story": "story-02-start-a-project",
+   "look": [
+    {
+     "cmd": "git log -1 --format=%s%n%(trailers:key=SE-Step)"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "step acceptance",
+    "SE-Step: acceptance"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  }
 ]

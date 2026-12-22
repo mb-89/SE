@@ -8,6 +8,6 @@
     element: settings
     commands: []
     parameters: 
-      - {key: component.release-notes, type: text, default: "on", values: ["on", "off"], help: whether the component loads}
+      - {key: component.release-notes, schema: '*"on" | "off"', help: whether the component loads}
     help: []
   body: ""

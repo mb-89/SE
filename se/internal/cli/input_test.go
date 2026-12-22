@@ -131,7 +131,7 @@ func TestShellSendsTheFileText(t *testing.T) {
 		h := fakehub.New(t, "shell")
 		reply, _ := sample(t, "answer")
 		h.Script(fakehub.Call{Name: "notes/add", Reply: reply})
-		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true },
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 			Stdin: strings.NewReader(longText + "\n"), ReadFile: disk(map[string]string{"note.md": longText + "\n"})}
 		code, out, errs := run(l, "note", w)
 		h.Done()

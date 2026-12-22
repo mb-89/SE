@@ -8,6 +8,7 @@ package notes
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 // The names, settings and limits of the port.
 const (
 	ArtifactName = "notes/artifact"
+	MirrorName   = "notes/mirror"      // the value the mirror is written to, for Learn (LN1.6)
 	LinkVar      = "SE_NOTES_ARTIFACT" // the link in a cloud environment (A8)
 	LinkSetting  = "notes.artifact"    // the link in the user settings (A8)
 	Title        = "SE notes"          // the artifact's title (A9, A13)
@@ -43,6 +45,11 @@ type Binding struct {
 	mirror   map[string]*entry
 	sessions map[string]*session
 	refresh  bool // a query of the project's notes is due
+
+	out      sio.HubPort // the port the mirror is written on; nil before Serve
+	shown    string      // the mirror as last written to notes/mirror, as its ids and sessions
+	shownSet bool        // notes/mirror was written once
+	pubMu    sync.Mutex  // one write of notes/mirror at a time, in the order of the changes
 }
 
 // job is one write the agent has to send: a create of a note, or a pinned delete.
@@ -116,7 +123,37 @@ func (b *Binding) Refresh() {
 
 // Serve answers notes/artifact on port until stop.
 func (b *Binding) Serve(port sio.HubPort) (stop func(), err error) {
+	b.mu.Lock()
+	b.out = port
+	b.mu.Unlock()
 	return port.Answer(ArtifactName, b.Answer)
+}
+
+// publish writes the mirror to notes/mirror when it changed since the last write: each note's id and session,
+// never its text (LN1.6). It runs with no lock held on mu, so a watcher of the value may call the binding.
+func (b *Binding) publish() {
+	b.pubMu.Lock()
+	defer b.pubMu.Unlock()
+	b.mu.Lock()
+	port := b.out
+	ids := slices.Sorted(maps.Keys(b.mirror))
+	ms := make([]msg.Message, 0, len(ids))
+	var key strings.Builder
+	for _, id := range ids {
+		n := &msg.Note{Type: "note", V: 1, ID: id, Session: b.mirror[id].doc.Session}
+		ms = append(ms, n)
+		key.WriteString(id + "\x00" + n.Session + "\x00")
+	}
+	same := b.shown == key.String() && b.shownSet
+	b.mu.Unlock()
+	if port == nil || same {
+		return
+	}
+	if port.Write(MirrorName, ms...) == nil {
+		b.mu.Lock()
+		b.shown, b.shownSet = key.String(), true
+		b.mu.Unlock()
+	}
 }
 
 // noArtifacts is the contract's refusal where the session has no artifact tools (A10, A14).
@@ -133,13 +170,16 @@ func (b *Binding) Answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: fmt.Sprintf("notes/artifact got a %s message", msg.NameOf(ask)),
 			Expectation: "a note message with op keep, return or delete", Remedy: "send a note on notes/artifact"}
 	}
-	if n.ID == "" {
+	if n.ID == "" && n.Op != "refresh" {
 		return nil, &msg.Refusal{Cause: "the note has no id", Expectation: "a note with its id",
 			Remedy: "send the note's id (Learn makes it, LN1.1)"}
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	switch n.Op {
+	case "refresh":
+		b.refresh = true
+		return []msg.Message{}, nil
 	case "keep":
 		return b.keep(n)
 	case "return":
@@ -153,8 +193,8 @@ func (b *Binding) Answer(ask msg.Message) ([]msg.Message, error) {
 	case "delete":
 		return b.remove(n.ID)
 	}
-	return nil, &msg.Refusal{Cause: fmt.Sprintf("the op %q is not one of keep, return, delete", n.Op),
-		Expectation: "op keep, return or delete", Remedy: "send the note with one of the three ops"}
+	return nil, &msg.Refusal{Cause: fmt.Sprintf("the op %q is not one of keep, return, delete, refresh", n.Op),
+		Expectation: "op keep, return, delete or refresh", Remedy: "send the note with one of the four ops"}
 }
 
 func (b *Binding) keep(n *msg.Note) ([]msg.Message, error) {
@@ -333,6 +373,7 @@ func (b *Binding) Seen(ev sio.Event) {
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	result := response(ev.Raw)
+	defer b.publish() // after the unlock below: the defers run last in, first out
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	s := b.sessionOf(ev)

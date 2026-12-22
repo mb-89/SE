@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/agent"
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
@@ -66,7 +67,8 @@ func localDoor(env map[string]string, socket *localdoor.Socket) hub.Part {
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+			p = bridgehead.Place{Hub: hb, Files: fs, InRepo: p.InRepo, Foreign: p.Foreign, Notes: stateNotes(env, top), Clock: clock.Real{}, Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
+				Guide: &agent.Guide{},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
 					open := func() (sio.IO, func()) {
@@ -139,7 +141,7 @@ func untilYes(ask func() bool) func() bool {
 // disk is the files port of the repository at top, or of no repository when top is "", with the home folder and the installed SE (~/.se); the route
 // reads through it (AB1.3), and writes the status band's feed (AB5).
 func disk(env map[string]string, top string) sio.Files {
-	h := bridgehead.Home(env)
+	h := sio.Home(env)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
 		Clock: clock.Real{}}

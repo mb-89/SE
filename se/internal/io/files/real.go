@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -114,14 +113,13 @@ func (r Real) Owner(p string) string { return r.Rules.Owners.Owner(p) }
 
 func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, dirs) }
 
-// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by its se.yaml.
+// Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
 	return r.rules().holder(p, func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
-		fi, err := os.Stat(filepath.Join(filepath.FromSlash(dir), "se.yaml"))
-		return true, err == nil && fi.Mode().IsRegular()
+		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir)})
 	})
 }
 
@@ -169,6 +167,15 @@ func (r Real) Remove(p, by string) error {
 		return err
 	}
 	return nil
+}
+
+// RemoveAll removes the folder dir and all in it.
+func (r Real) RemoveAll(dir, by string) error {
+	full, err := r.whole(dir, by)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(full)
 }
 
 func (r Real) replace(full string, data []byte) error {
@@ -397,7 +404,6 @@ func (r Real) List(dir string) ([]string, error) {
 	for _, e := range es {
 		out = append(out, e.Name())
 	}
-	sort.Strings(out)
 	return out, nil
 }
 

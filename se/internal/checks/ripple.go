@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -144,8 +143,19 @@ func lastPush(g sio.VersionControl) (string, error) {
 		return "", err
 	}
 	for i, c := range log {
-		if c.Trailers.Get("SE-Push-Dev") != "" || slices.Contains(c.Files, "se.yaml") && (i+1 == len(log) || !had(g, log[i+1].ID)) {
+		if c.Trailers.Get("SE-Push-Dev") != "" {
 			return c.ID, nil
+		}
+		if !slices.Contains(c.Files, sio.ProjectFile) {
+			continue
+		}
+		is, err := had(g, c.ID)
+		was := false
+		if is && err == nil && i+1 < len(log) {
+			was, err = had(g, log[i+1].ID)
+		}
+		if err != nil || is && !was {
+			return c.ID, err
 		}
 	}
 	return head.ID, nil // se.yaml is not committed yet
@@ -215,9 +225,12 @@ func settled(x sio.IO) (string, error) {
 }
 
 // had says whether the project was an SE project at the commit.
-func had(g sio.VersionControl, rev string) bool {
-	_, err := g.Show(rev, "se.yaml")
-	return err == nil
+func had(g sio.VersionControl, rev string) (bool, error) {
+	b, err := g.Show(rev, sio.ProjectFile)
+	if errors.Is(err, sio.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil && sio.MarkOf(b) != sio.Foreign, err
 }
 
 // looks gives the open looks of the graph g.
@@ -802,7 +815,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		}
 		said = append(said, n+word)
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: cmp.Or(x.Harness.Caller(x.Env).By, "person")})
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail("cannot commit it ("+err.Error()+")", usage)

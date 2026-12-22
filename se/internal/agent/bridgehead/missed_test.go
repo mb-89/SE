@@ -16,6 +16,8 @@ func TestForeignProjectPasses(t *testing.T) {
 	h := fakehub.New(t, Instance) // it has no script: an ask fails the test
 	foreign := barWorld()
 	foreign.Delete("se.yaml")
+	other := barWorld()
+	_ = other.Seed("se.yaml", []byte("runme:\n  run: node $here/x.js\n"))
 	m := &Missed{Tell: func(n int) { t.Errorf("%d missed calls in a foreign project", n) }}
 	for _, ev := range [][]byte{
 		pre("Bash", map[string]any{"command": "git push -f; se state"}),
@@ -30,7 +32,8 @@ func TestForeignProjectPasses(t *testing.T) {
 		return 0, 0, nil
 	}
 	for name, p := range map[string]Place{"no se.yaml": {Hub: h.Hub(), Files: foreign},
-		"no repository": {Hub: h.Hub(), Files: barWorld(), InRepo: func() bool { return false }}} {
+		"a se.yaml of another tool": {Hub: h.Hub(), Files: other},
+		"no repository":             {Hub: h.Hub(), Files: barWorld(), InRepo: func() bool { return false }}} {
 		b := Bridge{Env: idEnv(""), Missed: m, At: func(string) (Place, bool) { return p, true }}
 		if got := b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/w","transcript_path":"/t/s-1.jsonl","hook_event_name":"PreToolUse",`+
 			`"tool_name":"Bash","tool_input":{"command":"git push -f"}}`), barHeaders().Get); string(got) != `{}` {

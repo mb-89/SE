@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,6 +22,8 @@ import (
 // watch of each folder would hold each one open, and then nobody can rename a folder that has folders.
 type Real struct {
 	root string
+	was  os.FileInfo // the folder at root when the watch began
+	gone atomic.Bool // it went: the system can give its number to the next folder there
 	h    windows.Handle
 	stop windows.Handle // the event that ends run
 	// mark is the start of the path of a mark's file, in the .git of the root, else in its .se (a linked worktree has a
@@ -53,14 +56,16 @@ func Open(root string) (*Real, error) {
 	if err != nil {
 		return nil, err
 	}
-	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
+	was, err := os.Stat(abs)
+	if err != nil || !was.IsDir() {
 		return nil, fmt.Errorf("watch: %s is not a folder", root)
 	}
+	os.SameFile(was, was) // Windows reads which folder it is now, not at the first comparison
 	name, err := windows.UTF16PtrFromString(abs)
 	if err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
-	r := &Real{root: abs, dirs: map[string]bool{}, out: make(chan sio.Change, buffer), done: make(chan struct{})}
+	r := &Real{root: abs, was: was, dirs: map[string]bool{}, out: make(chan sio.Change, buffer), done: make(chan struct{})}
 	r.h, err = windows.CreateFile(name, windows.FILE_LIST_DIRECTORY,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OVERLAPPED, 0)
@@ -151,7 +156,8 @@ func (r *Real) run() {
 		}
 		var got uint32
 		if err := windows.GetOverlappedResult(r.h, &r.ov, &got, false); err != nil {
-			r.send(sio.Change{Lost: true, Err: fmt.Errorf("watch: %w", err)}) // the root itself went
+			r.gone.Store(true) // the root itself went
+			r.send(sio.Change{Lost: true, Err: fmt.Errorf("watch: %w", err)})
 			return
 		}
 		if got == 0 {
@@ -209,7 +215,10 @@ func (r *Real) change(action uint32, rel string) {
 	}
 }
 
-// Mark makes the file of the mark n; its event becomes the mark.
+// Here says whether the folder is still the one that is watched.
+func (r *Real) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
+
+// Mark makes the file of the mark n; its event becomes the mark. In another folder at the root its event never comes.
 func (r *Real) Mark(n uint64) error {
 	select {
 	case <-r.done:
