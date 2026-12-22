@@ -1,5 +1,3 @@
-// serves: C21
-
 package install
 
 import (

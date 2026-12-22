@@ -15,7 +15,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
-	"se/internal/testkit/shipped"
 )
 
 // CK3.3 R-1 (card, SE_REAL=1): a real daemon of its own folder; a project with se.yaml (tests.quiet 1, tests.background
@@ -41,7 +40,7 @@ func TestRealBackgroundLive(t *testing.T) {
 			t.Fatalf("go build %s: %v\n%s", p, err, out)
 		}
 	}
-	env := append(os.Environ(), shipped.Env(t), hub.DirEnv+"="+run)
+	env := append(os.Environ(), hub.DirEnv+"="+run)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {

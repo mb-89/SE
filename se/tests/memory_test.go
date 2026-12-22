@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"se/installer/runme"
 	"se/internal/app"
 	"se/internal/checks"
 	"se/internal/hub"
@@ -25,6 +24,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/runme"
 	"se/internal/settings"
 	"se/tests/sandbox"
 )

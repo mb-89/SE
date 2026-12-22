@@ -1,5 +1,3 @@
-// serves: C21
-
 package runme
 
 import (

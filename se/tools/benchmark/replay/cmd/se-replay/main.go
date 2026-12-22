@@ -25,9 +25,7 @@ func main() {
 			"The folder holds events.jsonl (one hook event per line) and <session>.log (the session's log).")
 		os.Exit(2)
 	}
-	modules := hub.InstalledDir(map[string]string{hub.ModulesEnv: os.Getenv(hub.ModulesEnv), "HOME": os.Getenv("HOME"),
-		"USERPROFILE": os.Getenv("USERPROFILE")})
-	o := replay.Options{Modules: files.Folder(modules), Clock: clock.Real{}, Version: version(), Responders: replay.Responders()}
+	o := replay.Options{Clock: clock.Real{}, Version: version(), Responders: replay.Responders()}
 	if s, err := store(); err == nil {
 		o.Store = s
 	} else {

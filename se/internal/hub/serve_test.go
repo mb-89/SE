@@ -13,7 +13,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/shipped"
 )
 
 // served runs Serve in this process with d in the folder dir, and gives its machine, its done channel and its end.
@@ -24,12 +23,7 @@ func served(t *testing.T, dir string, idle time.Duration, d Doors, parts ...Part
 	}
 	done, end := make(chan struct{}), make(chan error, 1)
 	r := Real{Dir: dir, Doors: d}
-	modules := shipped.Folder(t) // the wiring of SE's own modules, as an installation has it
-	var run []ModulePart
-	for _, p := range parts {
-		run = append(run, ModulePart{Run: p})
-	}
-	go func() { end <- Serve(dir, idle, done, d, modules, run...) }()
+	go func() { end <- Serve(dir, idle, done, d, "", parts...) }()
 	if err := waitFor(func() bool { _, err := r.Standing(); return err == nil }); err != nil {
 		t.Fatalf("the hub does not stand: %v", err)
 	}

@@ -20,7 +20,6 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
-	"se/internal/testkit/shipped"
 )
 
 // faultRig is a built se with a machine and a project of its own, whose daemon a SessionStart-like call has started.
@@ -88,7 +87,7 @@ func newFaultRig(t *testing.T) *faultRig {
 		}
 	}
 	run, cfg, home := filepath.Join(tmp, "xdg"), filepath.Join(tmp, "cfg"), filepath.Join(tmp, "home")
-	r.env = append(r.env, shipped.Env(t), "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
+	r.env = append(r.env, "XDG_RUNTIME_DIR="+run, "XDG_CONFIG_HOME="+cfg, "HOME="+home,
 		"LOCALAPPDATA="+run, "APPDATA="+cfg, "USERPROFILE="+home) // the last three on Windows
 	r.hub = hub.Real{Dir: filepath.Join(tmp, "xdg", "se"), Doors: hub.Doors{Files: files.Private, Clock: clock.Real{}}}
 	t.Cleanup(func() { real.StopHub(r.pid()) })

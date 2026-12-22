@@ -15,7 +15,6 @@ import (
 	"se/internal/msg/kit"
 	"se/internal/resolve"
 	"se/internal/testkit/cost"
-	"se/internal/testkit/shipped"
 )
 
 // checker compiles the contracts once per test.
@@ -200,7 +199,7 @@ func TestBrokenContractsRefused(t *testing.T) {
 	}
 }
 
-// W1 of MSG1.3, moved here: the real wiring, the plan of the hub and SE's own modules, loads with the names of the
+// W1 of MSG1.3, moved here: the real wiring, the plan of the built-in modules, loads with the names of the
 // compiled contracts.
 func TestRealWiringLoads(t *testing.T) {
 	names, err := checker(t).Names()
@@ -210,15 +209,7 @@ func TestRealWiringLoads(t *testing.T) {
 	if len(names) != 66 {
 		t.Errorf("%d names, want 18 values (one the family findings/*) and 48 requests", len(names))
 	}
-	ms, err := resolve.Core()
-	if err != nil {
-		t.Fatal(err)
-	}
-	installed, err := resolve.Installed(shipped.FS(), "/m")
-	if err != nil {
-		t.Fatal(err)
-	}
-	plan, errs := resolve.Check(resolve.Project{Components: resolve.Defaults()}, names, append(ms, installed...)) // MOD1.11
+	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {
 		t.Fatal(&resolve.Refused{Errors: errs})
 	}

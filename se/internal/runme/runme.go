@@ -1,16 +1,14 @@
 // Package runme is the program behind the RUNME script (E1, C21): `RUNME setup` is E1's own program; every other
 // RUNME command routes to `se` (`RUNME state` runs `se state`).
-//
-// serves: C21
 package runme
 
 import (
 	"io"
 	"strings"
 
-	"se/installer/install"
 	"se/internal/app"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 )
 

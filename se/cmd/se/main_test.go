@@ -17,7 +17,6 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 	"se/internal/state"
-	"se/internal/testkit/shipped"
 )
 
 // Finding 4 of the wave 2 review (C13): se in a subfolder of a project, and a hook event from one, work on the
@@ -137,7 +136,7 @@ func closeAll(gs []*vcs.Real) {
 func TestHubOffStartsNoHub(t *testing.T) {
 	dir, run := t.TempDir(), t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run, hub.ModulesEnv: shipped.Folder(t)}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(dir, map[string]string{hub.OffEnv: "1", hub.DirEnv: run}, &opened, hub.NewStatic(clock.Real{}))
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	y := x.At(dir)

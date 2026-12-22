@@ -6,7 +6,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
-	"se/internal/installed"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/learn"
@@ -61,5 +61,5 @@ func readNotes(env map[string]string, top string, pushes *learn.Pushes) statusba
 		}
 	}
 	due, _ := pushes.RetroDue(x, every)
-	return statusbar.Notes{Update: len(installed.Upgrades(x)) > 0, RetroDue: due}
+	return statusbar.Notes{Update: len(install.Upgrades(x)) > 0, RetroDue: due}
 }

@@ -902,13 +902,15 @@
 - body: ""
   fields:
     code:
-      - internal/installed
+      - internal/install
+      - cmd/runme
+      - internal/runme
     commands: []
     element: install
     help: []
     io:
       - installation
-    note: the installer, a program outside SE, writes the installation (apm.lock, the installed module folders); SE reads it and publishes the record at start
+    note: RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start
     outside:
       installation:
         readers:
@@ -930,8 +932,8 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: ddf1c8323ffb
-  path: se/internal/installed/module.yaml
+  hash: 07899e76340a
+  path: se/internal/install/module.yaml
   template: manifest/1
   type: item
   v: 1

@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 433
+most: 427
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -29,6 +29,7 @@ waiting:
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
+      - internal/resolve.BuiltinPlan
       - internal/resolve.Manifest.Hash
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
@@ -66,7 +67,7 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
-  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
+  - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:
       - internal/items.Index.Backlinks
@@ -138,11 +139,6 @@ waiting:
       - internal/sedoc.Registry.Code
       - internal/sedoc.SetTrust
       - internal/sedoc.Template.Accepts
-  - card: "MOD1.11 #2759"
-    parts:
-      - internal/msg.Wiring.NamesOf
-      - internal/msg.Wiring.Port
-      - internal/resolve.Manifest.Dir
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:

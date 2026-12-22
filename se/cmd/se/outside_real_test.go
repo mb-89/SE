@@ -14,7 +14,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
-	"se/internal/testkit/shipped"
 )
 
 // Q3.a, IT35 (SE_REAL=1): the built se on a clean machine, in a project,
@@ -43,7 +42,7 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		k, _, _ := strings.Cut(kv, "=")
 		return strings.HasPrefix(k, "XDG_") || strings.HasPrefix(k, "GIT_") || strings.HasPrefix(k, "SE_")
 	})
-	env = append(env, shipped.Env(t), "HOME="+home, "USERPROFILE="+home, "LOCALAPPDATA="+filepath.Join(home, "local"), "TMPDIR="+filepath.Join(tmp, "temp"),
+	env = append(env, "HOME="+home, "USERPROFILE="+home, "LOCALAPPDATA="+filepath.Join(home, "local"), "TMPDIR="+filepath.Join(tmp, "temp"),
 		"TMP="+filepath.Join(tmp, "temp"), "TEMP="+filepath.Join(tmp, "temp"), hub.DirEnv+"="+run)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}

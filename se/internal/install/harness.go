@@ -1,5 +1,3 @@
-// serves: C21
-
 package install
 
 import (
@@ -14,12 +12,19 @@ import (
 
 	"se"
 	"se/internal/agent/plugin"
-	"se/internal/installed"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/resolve"
 )
+
+// Agent gives the name of SE's agent in the harness h: Claude Code names an agent of a plugin <plugin>:<agent>.
+func Agent(h string) string {
+	if h == "claude" {
+		return plugin.Name + ":se"
+	}
+	return "se"
+}
 
 // pluginDir gives the folder of SE's plugin for Claude Code: se in the skills folder of its config folder
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
@@ -115,44 +120,38 @@ func ensureDoor(x sio.IO, renew bool) error {
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
 func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
 
-// register writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an
-// older plugin; for Copilot the agent files. It gives what it wrote, with the sums, for the lockfile: SE verifies
-// the harness against them (se/internal/installed).
-func register(x sio.IO, h, version string) (installed.Registration, error) {
-	r := installed.Registration{Files: map[string]string{}}
+// register writes the files of SE at version for the harness h: for Claude Code the plugin, whole, and no file of an older plugin;
+// for Copilot the agent files.
+func register(x sio.IO, h, version string) error {
 	if h != "claude" {
 		for name, b := range agents() {
-			p := x.Home + agentDir(h) + name
-			if err := x.Files.Write(p, b, files.Installer); err != nil {
-				return r, err
+			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
+				return err
 			}
-			r.Files[p] = installed.Sum(b)
 		}
-		return r, nil
+		return nil
 	}
 	want, err := generated(x, version)
 	if err != nil {
-		return r, err
+		return err
 	}
 	dir := pluginDir(x)
-	for _, p := range installed.Below(x, dir) {
+	for _, p := range below(x, dir) {
 		if _, keep := want[p]; !keep {
 			if err := x.Files.Remove(dir+p, files.Installer); err != nil {
-				return r, err
+				return err
 			}
 		}
 	}
-	r.Dir = dir
 	for p, b := range want {
 		if err := x.Files.Write(dir+p, b, files.Installer); err != nil {
-			return r, err
+			return err
 		}
-		r.Files[dir+p] = installed.Sum(b)
 	}
 	if x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
-		return r, x.OS.Mode(dir+"hooks/hooks.json", 0o600)
+		return x.OS.Mode(dir+"hooks/hooks.json", 0o600)
 	}
-	return r, nil
+	return nil
 }
 
 // unregister removes SE's files for the harness h; the person's own files stay.
@@ -170,7 +169,7 @@ func unregister(x sio.IO, h string) error {
 	}
 	dir := pluginDir(x)
 	seen := map[string]bool{strings.TrimSuffix(dir, "/"): true}
-	for _, p := range installed.Below(x, dir) {
+	for _, p := range below(x, dir) {
 		if err := x.Files.Remove(dir+p, files.Installer); err != nil {
 			return err
 		}
@@ -189,4 +188,52 @@ func unregister(x sio.IO, h string) error {
 		}
 	}
 	return nil
+}
+
+// registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
+// is generated, and no other file.
+func registered(x sio.IO, h, version string) bool {
+	if h != "claude" {
+		for name := range agents() {
+			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {
+				return false
+			}
+		}
+		return true
+	}
+	want, err := generated(x, version)
+	if err != nil {
+		return false
+	}
+	have := below(x, pluginDir(x))
+	if len(have) != len(want) {
+		return false
+	}
+	for _, p := range have {
+		if b, err := x.Files.Read(pluginDir(x) + p); err != nil || string(b) != string(want[p]) {
+			return false
+		}
+	}
+	return true
+}
+
+// below gives the files below dir, relative to it; none for no folder.
+func below(x sio.IO, dir string) []string {
+	var out []string
+	var walk func(rel string)
+	walk = func(rel string) {
+		names, err := x.Files.List(dir + rel)
+		if err != nil {
+			return
+		}
+		for _, n := range names {
+			if _, err := x.Files.Read(dir + rel + n); err == nil {
+				out = append(out, rel+n)
+			} else {
+				walk(rel + n + "/")
+			}
+		}
+	}
+	walk("")
+	return out
 }

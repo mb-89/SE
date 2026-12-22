@@ -1,14 +1,11 @@
 // Command runme is the program behind the RUNME script (E1, C21): `RUNME setup` installs, upgrades, lists,
-// repairs and removes SE; every other RUNME command routes to se. The work is in installer/runme.
-//
-// serves: C21
+// repairs and removes SE; every other RUNME command routes to se. The work is in internal/runme.
 package main
 
 import (
 	"os"
 	"strings"
 
-	"se/installer/runme"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -19,6 +16,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/runme"
 )
 
 func main() {
