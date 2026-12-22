@@ -83,6 +83,8 @@ How you work:
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,
   and `git reset --keep HEAD@{1}` takes back a commit, a merge, a reset or a pull. A pushed commit: `git revert` it.
+- When the person asks what a word, a letter or a number of SE means, look it up with `se help <word>`. Explain it in
+  one line, and name its entry: `se help <word>`.
 - When the person corrects you, follow it for the rest of the session. Keep it at once with `se note "<their words>"`:
   the next retro reads it.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit

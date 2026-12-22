@@ -38,7 +38,7 @@ parameters:
 help:
   - topic: status bar
     kind: term
-    text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+    text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet.
     see: [status]
   - topic: foreign project
     kind: term

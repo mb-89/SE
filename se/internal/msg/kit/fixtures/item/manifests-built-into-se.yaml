@@ -1713,6 +1713,34 @@
       - kind: term
         see:
           - next
+        text: 'The step need of the process holds who needs what, and why. Each requirement has a check: what you do and what you must see. It is in docs/need.md.'
+        topic: need step
+      - kind: term
+        see:
+          - next
+        text: 'The step shape of the process holds the form of the solution: its main idea, its parts and what each part does. It is in docs/shape.md.'
+        topic: shape step
+      - kind: term
+        see:
+          - next
+        text: The step red of the process holds the tests, before the code. They fail, or are red, because the code is not there yet.
+        topic: red step
+      - kind: term
+        see:
+          - next
+        text: The step build of the process holds the code, until the tests pass.
+        topic: build step
+      - kind: term
+        see:
+          - next
+        text: The step acceptance of the process holds each check of the need, run on the real result. It is in docs/acceptance.md.
+        topic: acceptance step
+      - kind: term
+        text: To uninstall SE, run RUNME setup remove. It deletes all that SE installed, with its settings, logs and notes. It keeps your projects.
+        topic: remove SE
+      - kind: term
+        see:
+          - next
         text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
         topic: step
       - kind: topic
@@ -1993,7 +2021,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: e7fc9557dd8c
+  hash: ee99eff783b0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2490,7 +2518,7 @@
       - kind: term
         see:
           - status
-        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work.
+        text: The status bar above the prompt shows that SE runs - its version, the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings (I W E C) and what is in work. The digits are the number of items, and ?? means that SE does not know the number yet.
         topic: status bar
       - kind: term
         see:
@@ -2644,7 +2672,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 66a40bc7c3d7
+  hash: 3833c0badcab
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item
