@@ -51,7 +51,7 @@ func newHub(t *testing.T, f *issues.Fake) *hub {
 // door gives the real door on this hub, with the token t0ken.
 func (h *hub) door(t *testing.T) *forge.Real {
 	now := time.Unix(1_700_000_000, 0)
-	d, err := forge.New(map[string]string{forge.TokenEnv: "t0ken"}, func() time.Time { return now })
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: "t0ken"}, nil, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,15 +286,15 @@ func TestNoLocalCache(t *testing.T) {
 // H10: GITHUB_TOKEN serves when GH_TOKEN is not set; with neither, the door is refused.
 func TestTokenFromEither(t *testing.T) {
 	now := func() time.Time { return time.Unix(0, 0) }
-	d, err := forge.New(map[string]string{"GITHUB_TOKEN": "t2"}, now)
+	d, err := forge.NewFrom(map[string]string{"GITHUB_TOKEN": "t2"}, nil, now)
 	if err != nil || d.Token != "t2" {
 		t.Fatalf("GITHUB_TOKEN: %v %+v", err, d)
 	}
-	d, err = forge.New(map[string]string{"GITHUB_TOKEN": "t2", forge.TokenEnv: "t1"}, now)
+	d, err = forge.NewFrom(map[string]string{"GITHUB_TOKEN": "t2", forge.TokenEnv: "t1"}, nil, now)
 	if err != nil || d.Token != "t1" {
 		t.Fatalf("GH_TOKEN first: %v", err)
 	}
-	if _, err := forge.New(map[string]string{}, now); err == nil {
+	if _, err := forge.NewFrom(map[string]string{}, nil, now); err == nil {
 		t.Fatal("no token: want a refusal")
 	}
 }

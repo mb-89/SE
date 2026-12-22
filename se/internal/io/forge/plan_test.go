@@ -35,7 +35,7 @@ func newServer(t *testing.T, h http.HandlerFunc) (*server, *forge.Real) {
 	}))
 	t.Cleanup(s.srv.Close)
 	now := time.Unix(1_700_000_000, 0)
-	d, err := forge.New(map[string]string{forge.TokenEnv: "t0ken"}, func() time.Time { return now })
+	d, err := forge.NewFrom(map[string]string{forge.TokenEnv: "t0ken"}, nil, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestWriteRoutes(t *testing.T) {
 
 // R1: no token is a refusal.
 func TestNoTokenIsRefused(t *testing.T) {
-	if _, err := forge.New(map[string]string{}, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
+	if _, err := forge.NewFrom(map[string]string{}, nil, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
 		t.Fatalf("err %v", err)
 	}
 }

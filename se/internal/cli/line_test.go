@@ -199,7 +199,7 @@ func TestParserIsGenerated(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		args, err := cli.Parse(tool, ex.words[len(strings.Fields(name)):])
+		args, _, err := cli.ParseCorrected(tool, ex.words[len(strings.Fields(name)):])
 		if err != nil {
 			t.Errorf("%s: %v", ex.line, err)
 			continue
@@ -223,7 +223,7 @@ func TestParserIsGenerated(t *testing.T) {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
 		tool, _ := reg.Get(name)
-		_, err := cli.Parse(tool, w[len(strings.Fields(name)):])
+		_, _, err := cli.ParseCorrected(tool, w[len(strings.Fields(name)):])
 		if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, c.cause) {
 			t.Errorf("se %s: the cause %q does not name %s", c.line, r.Cause, c.cause)
 		}
