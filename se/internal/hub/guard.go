@@ -78,7 +78,8 @@ func (g *Guard) close() {
 }
 
 // look starts a hub when none answers since guardGrace, or at once when the program file did not start and is another one
-// now, the same at two looks. With no program file it starts nothing. A hub that hangs holds its lock, so another one could not start.
+// now, the same at two looks. With no program file it starts nothing. A hub that hangs holds its lock, so another one
+// could not start.
 func (g *Guard) look() {
 	if g.conn != nil {
 		if !errors.Is(g.conn.Flush(), ErrClosed) {

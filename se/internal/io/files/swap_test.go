@@ -13,12 +13,14 @@ type lockedDisk struct {
 	files   map[string]string
 	running map[string]bool
 	scanned bool          // another program holds the new file, .tmp, as a virus scanner does
-	held    time.Duration // how long another program holds .tmp, or a file that is no program
+	pinned  string        // another program holds this file, so it cannot move, as a scanner does with one that just started
+	lives   bool          // the program that runs does not end
+	held    time.Duration // how long another program holds .tmp, pinned, or a file that is no program
 	waited  time.Duration
 }
 
 func (d *lockedDisk) rename(from, to string) error {
-	if d.running[to] || d.scanned && from == ".tmp" {
+	if d.running[to] || d.scanned && from == ".tmp" || from == d.pinned {
 		return &fs.PathError{Op: "rename", Path: to, Err: fs.ErrPermission}
 	}
 	if _, there := d.files[from]; !there {
@@ -35,8 +37,10 @@ func (d *lockedDisk) rename(from, to string) error {
 func (d *lockedDisk) disk() disk {
 	return disk{d.rename, func(err error) bool { return errors.Is(err, fs.ErrPermission) }, func(w time.Duration) {
 		if d.waited += w; d.waited >= d.held { // the reader lets go
-			clear(d.running)
-			d.scanned = false
+			if !d.lives {
+				clear(d.running)
+			}
+			d.scanned, d.pinned = false, ""
 		}
 	}}
 }
@@ -52,6 +56,16 @@ func TestSwapPastARunningProgram(t *testing.T) {
 	d.files[".tmp"] = "build C"
 	if err := d.disk().swap(".tmp", "se.exe"); err != nil || d.files["se.exe"] != "build C" || d.files["se.exe.old1"] != "build B" {
 		t.Fatalf("second swap: %v, files %v; want se.exe build C and se.exe.old1 build B", err, d.files)
+	}
+}
+
+// A scanner holds the program that runs for a moment, so it cannot move aside at once: the swap goes on until it can. To
+// wait for the end of the program would not help.
+func TestSwapPastARunningProgramThatIsHeld(t *testing.T) {
+	d := &lockedDisk{files: map[string]string{"se.exe": "build A", ".tmp": "build B"}, running: map[string]bool{"se.exe": true},
+		pinned: "se.exe", lives: true, held: 30 * time.Millisecond}
+	if err := d.disk().swap(".tmp", "se.exe"); err != nil || d.files["se.exe"] != "build B" || d.files["se.exe.old"] != "build A" {
+		t.Errorf("swap: %v after %v, files %v; want se.exe build B and se.exe.old build A", err, d.waited, d.files)
 	}
 }
 
