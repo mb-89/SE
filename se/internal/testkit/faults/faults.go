@@ -5,6 +5,7 @@ package faults
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,11 +33,14 @@ func (d *Doors) fails(name string) error {
 	return Err
 }
 
-// Wrap gives x with its files, its Git and its operating system behind d.
+// Wrap gives x with its files, its Git, its operating system and its programs behind d.
 func (d *Doors) Wrap(x sio.IO) sio.IO {
 	x.Files, x.VCS = files{x.Files, d}, git{x.VCS, d}
 	if x.OS != nil {
 		x.OS = system{x.OS, d}
+	}
+	if x.Programs != nil {
+		x.Programs = programs{x.Programs, d}
 	}
 	return x
 }
@@ -58,8 +62,7 @@ func Each(t *testing.T, run func(d *Doors)) {
 
 // Command runs a command once for each call that it makes, with that call failing, and then once more with none. world
 // makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
-// already after the first when its answer says "done" with no warning more than a run with no fault. Any other answer must
-// name the fault.
+// already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
 func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer) {
 	t.Helper()
 	x, _ := world()
@@ -70,7 +73,7 @@ func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) erro
 	Each(t, func(d *Doors) {
 		x, check := world()
 		a := command(d.Wrap(x))
-		if a.Kind == cli.Done && len(a.Warnings) == len(good.Warnings) {
+		if a.Kind == cli.Done && !slices.ContainsFunc(a.Warnings, func(w cli.Note) bool { return strings.Contains(w.Cause, Err.Error()) }) {
 			if err := check(a); err != nil {
 				t.Errorf("%s fails, and the answer does not say it: %v\n%+v", d.Last, err, a)
 			}
@@ -441,4 +444,24 @@ func (g system) Packages() (map[string]string, error) {
 		return nil, err
 	}
 	return g.OS.Packages()
+}
+
+// programs is the door of the programs: one that starts and then breaks ends with exit 2 and its error on stderr.
+type programs struct {
+	sio.Programs
+	d *Doors
+}
+
+func (g programs) Run(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Run(name, args, stdin)
+}
+
+func (g programs) Sealed(name string, args []string, stdin string) (sio.Result, error) {
+	if err := g.d.fails("Run of " + name); err != nil {
+		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
+	}
+	return g.Programs.Sealed(name, args, stdin)
 }
