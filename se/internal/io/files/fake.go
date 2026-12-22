@@ -1,6 +1,7 @@
 package files
 
 import (
+	"bytes"
 	"maps"
 	"path"
 	"slices"
@@ -11,29 +12,39 @@ import (
 )
 
 // Fake is the files module as a map of path to bytes: what a test writes, it reads back. It checks the same rules
-// as Real. Seed, Mkdir and Delete are for the test that builds the world; they check no owner.
+// as Real. Seed, Mkdir and Delete are for the test that builds the world; they check no owner. It takes calls at the same
+// time, as a disk does: SE writes in the background too.
 type Fake struct {
 	Rules
 	m     map[string][]byte
 	dirs  map[string]bool
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
-	mu    *sync.Mutex       // Update's lock
-	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder).
+	mu    *sync.Mutex       // Update's lock; its change may call the fake
+	disk  *sync.RWMutex     // guards m, dirs and links for the time of one look or change; at and canWrite take it
+	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder). The test
+	// sets them before the first call.
 	Repos map[string]bool
 }
 
 func NewFake(r Rules) *Fake {
-	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{}}
+	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
+		disk: &sync.RWMutex{}}
 	f.real = f.resolve
 	return f
 }
 
 // Link makes the absolute path link a symbolic link to the absolute path target, as the world does.
-func (f *Fake) Link(link, target string) { f.links[clean(link)] = clean(target) }
+func (f *Fake) Link(link, target string) {
+	f.disk.Lock()
+	defer f.disk.Unlock()
+	f.links[clean(link)] = clean(target)
+}
 
 // resolve gives the absolute path p with the links resolved (a link to a link too, up to 40, as the disk does).
 func (f *Fake) resolve(p string) string {
+	f.disk.RLock()
+	defer f.disk.RUnlock()
 	for range 40 {
 		next := p
 		for l, target := range f.links {
@@ -77,7 +88,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, Repos: f.Repos}, nil
+	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -101,6 +112,8 @@ func (f *Fake) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	f.disk.RLock()
+	defer f.disk.RUnlock()
 	b, ok := f.m[q]
 	if !ok {
 		return nil, sio.ErrNotFound
@@ -113,8 +126,7 @@ func (f *Fake) Write(p string, data []byte, by string) error {
 	if err != nil {
 		return err
 	}
-	q, _ = f.at(q)
-	return f.put(q, data)
+	return f.Seed(q, data)
 }
 
 // Update changes the file under a lock that every Update of the fake shares.
@@ -125,12 +137,15 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	q, _ = f.at(q)
-	data, err := change(f.m[q])
+	k, _ := f.at(q)
+	f.disk.RLock()
+	old := bytes.Clone(f.m[k])
+	f.disk.RUnlock()
+	data, err := change(old)
 	if err != nil || data == nil {
 		return err
 	}
-	return f.put(q, data)
+	return f.Seed(q, data)
 }
 
 func (f *Fake) Append(p, line, by string) error {
@@ -144,6 +159,8 @@ func (f *Fake) Append(p, line, by string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q, _ = f.at(q)
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	return f.put(q, append(f.m[q], line+"\n"...))
 }
 
@@ -158,6 +175,8 @@ func (f *Fake) Head(p, first, by string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q, _ = f.at(q)
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	if _, ok := f.m[q]; !ok {
 		if err := f.put(q, []byte(first+"\n")); err != nil {
 			return "", err
@@ -167,6 +186,7 @@ func (f *Fake) Head(p, first, by string) (string, error) {
 	return l, nil
 }
 
+// put writes the file with the key q (f.disk held).
 func (f *Fake) put(q string, data []byte) error {
 	if f.isDir(q) {
 		return &sio.Refused{Msg: q + " is a directory"}
@@ -175,6 +195,7 @@ func (f *Fake) put(q string, data []byte) error {
 	return nil
 }
 
+// isDir says whether q is a folder (f.disk held).
 func (f *Fake) isDir(q string) bool {
 	if f.dirs[q] {
 		return true
@@ -202,6 +223,8 @@ func (f *Fake) List(dir string) ([]string, error) {
 			seen[strings.SplitN(strings.TrimPrefix(p, prefix), "/", 2)[0]] = true
 		}
 	}
+	f.disk.RLock()
+	defer f.disk.RUnlock()
 	for p := range f.m {
 		add(p)
 	}
@@ -220,6 +243,8 @@ func (f *Fake) Seed(p string, data []byte) error {
 	if err != nil {
 		return err
 	}
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	return f.put(q, data)
 }
 
@@ -229,6 +254,8 @@ func (f *Fake) Mkdir(p string) error {
 	if err != nil {
 		return err
 	}
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	if _, ok := f.m[q]; ok {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
@@ -238,13 +265,14 @@ func (f *Fake) Mkdir(p string) error {
 	return nil
 }
 
-// Delete removes a file.
 // Remove removes the file or the empty folder, as Write checks the owner.
 func (f *Fake) Remove(p, by string) error {
 	if _, err := f.canWrite(p, by); err != nil {
 		return err
 	}
 	k, _ := f.at(p)
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	if _, file := f.m[k]; !file && f.isDir(k) {
 		inside := func(q string) bool { return strings.HasPrefix(q, k+"/") }
 		if slices.ContainsFunc(slices.Collect(maps.Keys(f.dirs)), inside) || slices.ContainsFunc(slices.Collect(maps.Keys(f.m)), inside) {
@@ -252,7 +280,7 @@ func (f *Fake) Remove(p, by string) error {
 		}
 		delete(f.dirs, k)
 	}
-	f.Delete(p)
+	delete(f.m, k)
 	return nil
 }
 
@@ -263,19 +291,26 @@ func (f *Fake) RemoveAll(dir, by string) error {
 		return err
 	}
 	in := func(q string) bool { return q == k || strings.HasPrefix(q, k+"/") }
+	f.disk.Lock()
+	defer f.disk.Unlock()
 	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return in(q) })
 	maps.DeleteFunc(f.dirs, func(q string, _ bool) bool { return in(q) })
 	return nil
 }
 
+// Delete removes a file.
 func (f *Fake) Delete(p string) {
 	if q, err := f.at(p); err == nil {
+		f.disk.Lock()
+		defer f.disk.Unlock()
 		delete(f.m, q)
 	}
 }
 
 // Snapshot copies every file of the repository (path to bytes); folders are left out.
 func (f *Fake) Snapshot() map[string][]byte {
+	f.disk.RLock()
+	defer f.disk.RUnlock()
 	out := make(map[string][]byte, len(f.m))
 	for k, v := range f.m {
 		if f.base != "" {
