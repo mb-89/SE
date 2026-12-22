@@ -73,7 +73,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if err != nil {
 		return cli.Fail("cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	page, err := list(x, model, step)
+	page, err := list(x, model, step, later)
 	if err != nil {
 		return cli.Fail("cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}

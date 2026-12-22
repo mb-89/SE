@@ -21,8 +21,9 @@ var listed = regexp.MustCompile(`^\s*- \[\[([^\]|#]+)`)
 
 // list writes the manifest anew at the end of the step, when the step has a document in docs/, and gives its path; "" when
 // there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
-// steps first; the line of a document that is gone goes.
-func list(x sio.IO, model []Step, step Step) (string, error) {
+// steps first; the line of a document that is gone goes. later are the changed files that this commit leaves out: the list
+// names none of them yet.
+func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 	in := func(p string) bool { return strings.HasPrefix(p, docsDir) }
 	if !slices.ContainsFunc(step.Owns, in) {
 		return "", nil
@@ -34,6 +35,7 @@ func list(x sio.IO, model []Step, step Step) (string, error) {
 		}
 		return "", err
 	}
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) })
 	docs := map[string]string{} // the link of a document -> its title
 	var order []string
 	add := func(name, title string) {

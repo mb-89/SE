@@ -39,6 +39,7 @@ func TestTheManifestListsEachDocument(t *testing.T) {
 	if _, err := x.VCS.Commit("words", nil, []string{"docs/glossary.md"}); err != nil {
 		t.Fatal(err)
 	}
+	_ = tree.Seed("docs/shape.md", []byte("# Shape\n")) // it waits for its own step, so this commit does not list it
 	end("need")
 	if got, want := manifest(), "- [[need|Need and checks]]\n- [[glossary|glossary]]\n"; got != want {
 		t.Errorf("%q; want %q", got, want)
