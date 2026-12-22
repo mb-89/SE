@@ -385,6 +385,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
+	t.Run("a whole repository is not shallow", func(t *testing.T) {
+		r := make(t)
+		if on, err := r.g.Shallow(); on || err != nil {
+			t.Fatalf("%v %v", on, err)
+		}
+		if _, err := r.norepo(t).Shallow(); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
 	t.Run("commit with nothing changed fails", func(t *testing.T) {
 		r := make(t)
 		if _, err := r.g.Commit("empty", nil, nil); err == nil || !strings.Contains(err.Error(), "nothing to commit") {

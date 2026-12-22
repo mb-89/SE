@@ -73,6 +73,7 @@ type Fake struct {
 	Made      map[string]string
 	identity  *[2]string
 	graph     *graph
+	shallow   bool // SetShallow
 	repo      bool
 	head      string              // the current branch, or "HEAD" when detached: the ref "HEAD" then holds the commit
 	refs      map[string]string   // full ref name -> commit
@@ -578,6 +579,17 @@ func (f *Fake) CheckoutNew(branch string) error {
 	f.head = branch
 	return nil
 }
+
+// Shallow: see sio.VersionControl. SetShallow sets it.
+func (f *Fake) Shallow() (bool, error) {
+	if !f.repo {
+		return false, ErrNoRepo
+	}
+	return f.shallow, nil
+}
+
+// SetShallow makes the repository a shallow clone, or no more one.
+func (f *Fake) SetShallow(on bool) { f.shallow = on }
 
 // DefaultBranch: see sio.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
