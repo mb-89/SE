@@ -1,0 +1,60 @@
+{
+  "id": "FS-1",
+  "title": "Functions of the record",
+  "bottom_line": "Two functions: take the values and show them.",
+  "overview": "The record takes values from the car and shows them.",
+  "serves": [
+    "F12"
+  ],
+  "element": "record",
+  "functions": [
+    {
+      "id": "FN1",
+      "function": "record a test",
+      "serves": [
+        "F12"
+      ]
+    },
+    {
+      "id": "FN2",
+      "function": "take values",
+      "parent": "FN1",
+      "serves": [
+        "F12"
+      ]
+    },
+    {
+      "id": "FN3",
+      "function": "show values",
+      "parent": "FN1",
+      "serves": [
+        "F12"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "FL1",
+      "kind": "signal",
+      "from": "boundary",
+      "to": "FN2",
+      "what": "speed and distance",
+      "outside_party": "the car"
+    },
+    {
+      "id": "FL2",
+      "kind": "signal",
+      "from": "FN2",
+      "to": "FN3",
+      "what": "checked values"
+    },
+    {
+      "id": "FL3",
+      "kind": "signal",
+      "from": "FN3",
+      "to": "boundary",
+      "what": "the page",
+      "outside_party": "the driver"
+    }
+  ]
+}
