@@ -11,8 +11,7 @@ import (
 	"testing"
 )
 
-// T1 (ST1.9, DEC-U57, DEC-U66): SE reads no .toml file but the release tool's cliff.toml: no non-test Go file holds
-// a string that names another .toml file.
+// T1 (ST1.9, DEC-U57, DEC-U66): SE reads no .toml file: no non-test Go file holds a string that names one.
 func TestNoTOMLRead(t *testing.T) {
 	root := filepath.Join("..", "..")
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -31,7 +30,7 @@ func TestNoTOMLRead(t *testing.T) {
 				return true
 			}
 			s, _ := strconv.Unquote(lit.Value)
-			if strings.Contains(strings.ReplaceAll(s, "cliff.toml", ""), ".toml") {
+			if strings.Contains(s, ".toml") {
 				t.Errorf("%s names a TOML file: %q", p, s)
 			}
 			return true

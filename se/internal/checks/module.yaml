@@ -283,7 +283,6 @@ owns:
   - {path: ".se/io-suites.yaml", format: io-suites/1}
   - {path: ".se/releases/", format: release/1}
   - {path: ".se/results/", format: results/1, local: true}
-  - {path: "cliff.toml"}
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

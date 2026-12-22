@@ -189,7 +189,7 @@ func TestRunExitAndMissing(t *testing.T) {
 // T7: no shell on the element's list; the old list holds only the named sh (RAID check lines, F22).
 func TestNoShellOnTheLists(t *testing.T) {
 	shells := []string{"sh", "bash", "zsh", "dash", "ksh", "fish", "cmd", "cmd.exe", "powershell", "pwsh"}
-	want := []string{"go", "vale", "git-cliff"}
+	want := []string{"go", "vale"}
 	if got := RunList(); strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("RunList %v; want %v", got, want)
 	}
