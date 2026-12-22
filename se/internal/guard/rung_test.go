@@ -129,7 +129,14 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	if v := verdict(t, h, action("agent", "hook", "pwsh", "gh issue close 7")); v.Allow || v.Guard != "rung" {
 		t.Errorf("in pwsh: %+v; want refused", v)
 	}
-	for _, a := range []*msg.Action{action("person", "shell", "bash", "gh issue close 7"),
+	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=closed"), action("agent", "hook", "mcp__gh__update_issue_status", "status=Not planned"),
+		action("agent", "hook", "mcp__gh__close_issue")} {
+		if v := verdict(t, h, a); v.Allow || v.Guard != "rung" {
+			t.Errorf("%s %v: %+v; want refused", a.Tool, a.Args, v)
+		}
+	}
+	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"), action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
+		action("agent", "hook", "mcp__gh__update_issue_status", "status=In progress"), action("person", "shell", "bash", "gh issue close 7"),
 		action("agent", "hook", "bash", "gh issue view 7")} {
 		if v := verdict(t, h, a); !v.Allow {
 			t.Errorf("%s %v: %+v; want allowed", a.Actor, a.Args, v)
