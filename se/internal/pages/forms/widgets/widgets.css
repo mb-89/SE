@@ -20,6 +20,7 @@
 .se-form .row { display: flex; gap: var(--size-space); align-items: start; }
 .se-form .row > :first-child { flex: 1; }
 .se-form .btn { font: inherit; font-size: 0.875rem; min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--se-line); border-radius: var(--size-radius); background: var(--color-background); color: var(--color-text); cursor: pointer; margin: 0.25rem 0; flex: none; }
+.se-form .list:empty::before { content: "No entry"; display: block; font-size: 0.875rem; color: var(--color-muted); }
 .se-form .item > .btn { margin-bottom: var(--se-pad); }
 .se-form .err { border-left: 3px solid var(--color-worse); padding: 0.125rem 0 0.125rem 0.625rem; color: var(--color-worse); font-size: 0.875rem; margin: 0.25rem 0; }
 .se-form .err p { margin: 0; }

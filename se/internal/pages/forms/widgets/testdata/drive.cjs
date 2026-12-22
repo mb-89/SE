@@ -12,19 +12,21 @@ const step = async (page, s) => {
     if (s.do === "check") await at.check();
     if (s.do === "select") await at.selectOption(s.text);
     if (s.do === "click") await at.click();
+    if (s.do === "seen") return at.evaluate(e => getComputedStyle(e, "::before").content);
 };
 
 const run = async (browser, job) => {
     const context = await browser.newContext({viewport: {width: job.width || 412, height: 900}});
     await context.setOffline(true);
     const page = await context.newPage();
-    const out = {read: [], errors: []};
+    const out = {read: [], errors: [], seen: []};
     page.on("pageerror", e => out.errors.push(String(e)));
     const read = async p => out.read.push(await p.evaluate(() => JSON.stringify(window.SEForm.read())));
     await page.goto("file://" + job.page);
     await read(page);
     for (const s of job.steps || []) {
-        await step(page, s);
+        const seen = await step(page, s);
+        if (seen !== undefined) out.seen.push(seen);
         await read(page);
     }
     out.block = await page.evaluate(() => document.getElementById("se-answers").textContent);
