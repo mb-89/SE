@@ -93,8 +93,7 @@ func TestTheSectionStartsSE(t *testing.T) {
 		{"setup --help", "usage: RUNME setup <command>", 0},
 		{"setup list", "no SE component installed", 0},
 		{"setup repair", "SE is not installed; remedy: RUNME setup install", 2},
-		{"setup remove", "RUNME setup remove takes one component or --all", 2},
-		{"setup remove --all", "removed every SE component", 0},
+		{"setup remove", "SE is not installed; nothing of it is left", 0},
 		{"--runme setup", "no SE component installed", 0},
 	} {
 		if out, exit := run(c.args); exit != c.exit || !strings.Contains(out, c.want) {

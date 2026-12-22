@@ -48,6 +48,11 @@ type Host struct {
 	Memory *files.Memory
 }
 
+// IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
+func (h Host) IsProject(top string) bool {
+	return sio.IsProject(files.Real{Root: top, Memory: h.Memory})
+}
+
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.
 type Part func(h Host) (stop func(), err error)
 

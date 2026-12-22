@@ -7,7 +7,6 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/learn/notes"
 	"se/internal/module"
 	"se/internal/msg"
@@ -23,7 +22,7 @@ const (
 // Run is the part of the Learn module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it starts the note
 // capture, so that notes/add is answered and notes/open holds what the local store keeps.
 func Run(h module.Host) (func(), error) {
-	h.Each(Starter(isProject))
+	h.Each(Starter(h.IsProject))
 	return func() {}, nil
 }
 
@@ -109,6 +108,3 @@ func countOpen(p sio.HubPort, done <-chan struct{}) {
 		}
 	}
 }
-
-// isProject says whether top holds an SE project (C13).
-func isProject(top string) bool { return sio.IsProject(files.Real{Root: top}) }

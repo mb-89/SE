@@ -6,7 +6,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/module"
 	"se/internal/msg"
 )
@@ -20,21 +19,21 @@ func Part(open func(top string, n int)) module.Part {
 	return func(h module.Host) (func(), error) { return run(h, open) }
 }
 
-func run(h module.Host, told func(top string, n int)) (func(), error) {
-	h.Each(Starter(told, func(top string, h sio.Hub) (hub.Bucket, bool) {
+func run(host module.Host, told func(top string, n int)) (func(), error) {
+	host.Each(Starter(told, func(top string, h sio.Hub) (hub.Bucket, bool) {
 		c, ok := h.(interface{ Conn() hub.Conn })
-		if !ok || !isProject(top) {
+		if !ok || !host.IsProject(top) {
 			return nil, false
 		}
 		b, err := OpenNotes(c.Conn(), hub.Workspace(top))
 		return b, err == nil
 	}))
-	h.Each(func(top string, hb sio.Hub) func() {
-		c, ok := hb.(interface{ Conn() hub.Conn })
-		if !ok || !isProject(top) {
+	host.Each(func(top string, h sio.Hub) func() {
+		c, ok := h.(interface{ Conn() hub.Conn })
+		if !ok || !host.IsProject(top) {
 			return func() {}
 		}
-		return serveLog(hb, c.Conn(), hub.Workspace(top))
+		return serveLog(h, c.Conn(), hub.Workspace(top))
 	})
 	return func() {}, nil
 }
@@ -97,6 +96,3 @@ func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub
 		return stop
 	}
 }
-
-// isProject says whether top holds an SE project (C13).
-func isProject(top string) bool { return sio.IsProject(files.Real{Root: top}) }

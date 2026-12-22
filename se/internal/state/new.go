@@ -40,10 +40,15 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		return cli.Refuse("se new takes one name", "se new <name>")
 	}
-	if Mode(x) == "SE" {
+	inRepo := InRepo(x.VCS)
+	mark, err := x.Files.Read(sio.ProjectFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return cli.Fail("cannot tell whether this folder is an SE project ("+err.Error()+")", "se new "+args[0]+" again")
+	}
+	if err == nil && inRepo && sio.MarkOf(mark) != sio.Foreign {
 		return cli.Refuse("this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
 	}
-	return Make(x, args[0], !InRepo(x.VCS) && empty(x.Files), starters...)
+	return Make(x, args[0], !inRepo && empty(x.Files), starters...)
 }
 
 // Make is New for the project name: here, in the folder of the call, or in the new folder name.
