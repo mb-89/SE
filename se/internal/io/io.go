@@ -138,6 +138,9 @@ type VersionControl interface {
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.
 	LogSince(ref string, since time.Time) ([]Commit, error)
+	// Newest gives the newest n commits of ref, newest first, with no files: git reads n commits, whatever the length
+	// of the history. A ref with no commit gives ErrNotFound.
+	Newest(ref string, n int) ([]Commit, error)
 	// Head gives the newest commit of ref, with no files: one commit, whatever the length of the history (VC1.5). A
 	// ref with no commit gives ErrNotFound.
 	Head(ref string) (Commit, error)
