@@ -1027,7 +1027,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### items (Items): 26 tests
+### items (Items): 30 tests
 
 - `files/changed`
   - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
