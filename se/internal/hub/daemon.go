@@ -23,24 +23,15 @@ const hostVersion = "1.0.0"
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
 // then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
-// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. modules is the folder of the installed
-// module folders (~/.se/modules, MOD1.11): every module the hub starts comes from there, and a component list names it.
-// The hub starts the programs of the modules that a project names (HUB1.4). At its own start it starts the parts of
-// the modules on the default list. parts are the parts that the program can run in the daemon, each with its module
-// (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes (HUB1.10):
-// ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session
-// while it ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
+// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
+// record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
+// beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
+// (HUB1.10): ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session while it
+// ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
 //
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, modules string, parts ...ModulePart) (end error) {
-	boot, programs, err := bootModules(d.folder(modules), modules)
-	if err != nil {
-		return err
-	}
-	if len(programs) == 0 {
-		d.ModuleHost = nil // no installed module has a part: there is nothing to host
-	}
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
 	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
@@ -111,8 +102,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Stamp},
-		contracts: func() (Contracts, error) { return NewContracts(d.folder(modules), modules) }}
+	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -127,7 +117,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		}
 	}
 	a.mu.Unlock()
-	var always []Component
 	handed, known := false, false // known: something tells which sessions are open
 	var reopen []string           // what the hub before this one had open
 	if d.Left != nil {
@@ -137,13 +126,14 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		reopen = d.Left.Open
 		handed, *d.Left = d.Left.Handed, Left{}
 	}
+	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		always = append(always, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: slices.Concat(d.ModuleHost[1:], programs), Hub: true, Enabled: true})
+		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
-	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Always: always,
-		URL: s.ClientURL(), Locks: dir, Folder: d.folder, Installed: modules,
+	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
+		URL: s.ClientURL(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
@@ -261,10 +251,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, module
 		}
 	}()
 	for _, p := range parts {
-		if !boot[p.Module] {
-			continue
-		}
-		stop, err := p.Run(host)
+		stop, err := p(host)
 		if err != nil {
 			return err
 		}
@@ -369,6 +356,23 @@ func users(s *server.Server) []string {
 		}
 	}
 	return out
+}
+
+// readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
+// without them, and the installer repairs the record.
+func readRecordFile(d Doors, path string) Record {
+	if path == "" {
+		return Record{}
+	}
+	b, err := d.read(path)
+	if err != nil {
+		return Record{}
+	}
+	r, err := ReadRecord(b)
+	if err != nil {
+		return Record{}
+	}
+	return r
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).

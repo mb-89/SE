@@ -273,7 +273,7 @@ func TestMain(m *testing.M) {
 		if d, err := time.ParseDuration(os.Getenv(idleEnv)); err == nil {
 			idle = d
 		}
-		if err := Serve(os.Getenv(DirEnv), idle, nil, realDoors(), os.Getenv(ModulesEnv)); err != nil {
+		if err := Serve(os.Getenv(DirEnv), idle, nil, realDoors(), os.Getenv(RecordEnv)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			if HubRuns(err) { // as se's main does
 				os.Exit(ExitHubRuns)
@@ -288,7 +288,7 @@ func TestMain(m *testing.M) {
 // realDoors are the real doors of the hub, as se's main builds them.
 func realDoors() Doors {
 	return Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
-		Lock: osdoor.Real{}.TryLock, Folder: files.Folder, Procs: &programs.Modules{}, Redial: programs.Redial}
+		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial}
 }
 
 // realMachine is a real machine with its own runtime folder; the daemon is this test binary.

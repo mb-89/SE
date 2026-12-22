@@ -17,7 +17,7 @@ func TestCompleteOffersOnlyMatchingTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	ms := builtinModules(t)
-	got := resolve.Complete(all(resolve.Project{}, ms), names, ms, "work.status")
+	got := resolve.Complete(resolve.Project{}, names, ms, "work.status")
 	if !slices.Contains(got, "work/state") {
 		t.Errorf("work.status (out state): %v; want work/state", got)
 	}
@@ -29,7 +29,7 @@ func TestCompleteOffersOnlyMatchingTypes(t *testing.T) {
 	if slices.Contains(got, "findings/checks") || slices.Contains(got, "notes/open") {
 		t.Errorf("work.status: offers a name of another type: %v", got)
 	}
-	if got := resolve.Complete(all(resolve.Project{}, ms), names, ms, "ghost.port"); got != nil {
+	if got := resolve.Complete(resolve.Project{}, names, ms, "ghost.port"); got != nil {
 		t.Errorf("a key that is no port: %v", got)
 	}
 }
@@ -37,7 +37,7 @@ func TestCompleteOffersOnlyMatchingTypes(t *testing.T) {
 // T2 of MOD1.14: a reader is offered the links to other modules' writers of its type.
 func TestCompleteOffersLinks(t *testing.T) {
 	ms := modules(t, echoMod, showMod, logMod)
-	got := resolve.Complete(all(resolve.Project{}, ms), tinyNames(), ms, "show.last")
+	got := resolve.Complete(resolve.Project{}, tinyNames(), ms, "show.last")
 	if !slices.Contains(got, "echo.last") || !slices.Contains(got, "echo/last") {
 		t.Errorf("show.last: %v; want echo/last and the link echo.last", got)
 	}
@@ -59,9 +59,9 @@ func TestCompleteValuesPassCheck(t *testing.T) {
 	for _, m := range ms {
 		for port := range m.Ports {
 			key := m.Element + "." + port
-			for _, v := range resolve.Complete(all(resolve.Project{}, ms), names, ms, key) {
+			for _, v := range resolve.Complete(resolve.Project{}, names, ms, key) {
 				n++
-				if _, errs := check(resolve.Project{Connect: map[string]string{key: v}}, names, ms); len(errs) > 0 {
+				if _, errs := resolve.Check(resolve.Project{Connect: map[string]string{key: v}}, names, ms); len(errs) > 0 {
 					t.Errorf("%s: %s is offered but fails the check: %v", key, v, errs[0])
 				}
 			}

@@ -4,7 +4,7 @@ element: install
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Installation"
-note: "the installer, a program outside SE, writes the installation (apm.lock, the installed module folders); SE reads it and publishes the record at start"
+note: "RUNME writes the installation before the hub runs; inside the se binary this module publishes the record at start"
 io: ["installation"]
 outside:
   installation: {what: "the installation folder: the se binary, the installed process and templates, the components, the install record; RUNME", readers: [process]}
@@ -14,4 +14,4 @@ ports:
   vc-read: {port: call request item, name: vc/read}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/installed]
+code: [internal/install, cmd/runme, internal/runme]

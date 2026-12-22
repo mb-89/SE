@@ -6,9 +6,9 @@ import (
 	"io"
 	"strings"
 
-	"se/installer/install"
 	"se/internal/app"
 	"se/internal/cli"
+	"se/internal/install"
 	sio "se/internal/io"
 )
 

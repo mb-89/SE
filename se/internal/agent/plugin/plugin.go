@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"se/internal/agent/statusbar"
-	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/resolve"
 )
@@ -222,26 +221,4 @@ func yamlText(s string) string {
 func jsonFile(v any) []byte {
 	b, _ := json.MarshalIndent(v, "", "  ")
 	return append(b, '\n')
-}
-
-// Harnesses are the harness programs SE registers in (C23), in the order of the installer's report.
-func Harnesses() []string { return []string{"claude", "copilot"} }
-
-// Found lists the harnesses that answer `<name> --version` on this machine.
-func Found(p sio.Programs) []string {
-	var out []string
-	for _, h := range Harnesses() {
-		if r, err := p.Run(h, []string{"--version"}, ""); err == nil && r.Exit == 0 {
-			out = append(out, h)
-		}
-	}
-	return out
-}
-
-// AgentName gives the name of SE's agent in the harness h: Claude Code names an agent of a plugin <plugin>:<agent>.
-func AgentName(h string) string {
-	if h == "claude" {
-		return Name + ":se"
-	}
-	return "se"
 }

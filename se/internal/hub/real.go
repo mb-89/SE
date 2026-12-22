@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -52,13 +52,10 @@ type Doors struct {
 	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
 	// first moment on.
 	Runs string
-	// Folder gives the folder dir as a read-only file system (files.Folder); nil: nothing is installed.
-	Folder func(dir string) fs.FS
-	// Stamp gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
+	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
-	Stamp func(top string) string
-	// ModuleHost is the command of the module host, its program and first arguments (MOD1.9.2 H3);
-	// the hub adds the installed modules whose parts it runs (MOD1.11). None: the
+	Folder func(top string) string
+	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
@@ -77,19 +74,10 @@ func (d Doors) files(dir string) sio.Files {
 		jsFolder + "/": owner})
 }
 
-// folder reads the folder dir, outside the runtime folder, as a read-only file system: the installed module folders
-// (MOD1.11). A test gives its own; the real door is the files module's Folder; none gives an empty folder.
-func (d Doors) folder(dir string) fs.FS {
-	if d.Folder != nil {
-		return d.Folder(dir)
-	}
-	return noFolder{}
+// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
+func (d Doors) read(path string) ([]byte, error) {
+	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
 }
-
-// noFolder is the folder of a hub with no door for folders: nothing is installed.
-type noFolder struct{}
-
-func (noFolder) Open(string) (fs.File, error) { return nil, fs.ErrNotExist }
 
 // ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.
 func ForSE(dir string, env map[string]string, d Doors) (Real, error) {

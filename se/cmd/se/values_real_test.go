@@ -14,13 +14,12 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/msg"
-	"se/internal/testkit/shipped"
 )
 
 // values gives how each value of the wiring stands in the hub that runs: true when its writer wrote it. It asks as
 // no client that names a folder, so the hub opens no workspace for it.
 func (r *faultRig) values() map[string]bool {
-	c, err := hub.NewContracts(shipped.FS(), "/m")
+	c, err := hub.Embedded()
 	if err != nil {
 		r.t.Fatal(err)
 	}

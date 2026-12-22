@@ -9,7 +9,6 @@ import (
 	"os"
 	"runtime/debug"
 
-	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/tools/benchmark/replay"
@@ -21,9 +20,7 @@ func main() {
 			"The folder holds events.jsonl (one hook event per line) and <session>.log (the session's log).")
 		os.Exit(2)
 	}
-	modules := hub.InstalledDir(map[string]string{hub.ModulesEnv: os.Getenv(hub.ModulesEnv), "HOME": os.Getenv("HOME"),
-		"USERPROFILE": os.Getenv("USERPROFILE")})
-	o := replay.Options{Modules: files.Folder(modules), Clock: clock.Real{}, Version: version(), Responders: replay.Responders()}
+	o := replay.Options{Clock: clock.Real{}, Version: version(), Responders: replay.Responders()}
 	os.Exit(replay.Command(files.Folder(os.Args[1]), o, os.Stdout, os.Stderr))
 }
 

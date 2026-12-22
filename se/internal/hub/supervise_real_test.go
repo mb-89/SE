@@ -180,11 +180,10 @@ func TestRealMicroInfo(t *testing.T) {
 	}
 }
 
-// hubDaemon gives the command of a real hub daemon (this test binary) in dir, with the installed module folders in
-// modules.
-func hubDaemon(dir, modules string) *exec.Cmd {
+// hubDaemon gives the command of a real hub daemon (this test binary) in dir, with the record record.
+func hubDaemon(dir, record string) *exec.Cmd {
 	c := exec.Command(os.Args[0])
-	c.Env = append(os.Environ(), daemonEnv+"=1", DirEnv+"="+dir, ModulesEnv+"="+modules)
+	c.Env = append(os.Environ(), daemonEnv+"=1", DirEnv+"="+dir, RecordEnv+"="+record)
 	return c
 }
 
@@ -240,39 +239,21 @@ func TestRealHubLock(t *testing.T) {
 	}
 }
 
-// plantEcho plants the installed module folder of echo in modules: its module.yaml and its program, a copy of bin.
-func plantEcho(t *testing.T, modules, bin string) {
-	t.Helper()
-	dir := filepath.Join(modules, "echo")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	prog, err := os.ReadFile(bin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	yml := "template: manifest/1\nelement: echo\nprogram: {file: echo, version: 1.0.0, names: [echo/ask]}\n"
-	if err := os.WriteFile(filepath.Join(dir, "module.yaml"), []byte(yml), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "echo"), prog, 0o755); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// D3: a real hub with a planted module folder starts echo, which answers through the hub; a killed hub leaves no module.
+// D3: a real hub with a test record starts echo, which answers through the hub; a killed hub leaves no module.
 func TestRealModulesStartAndEnd(t *testing.T) {
 	bin := buildEcho(t)
 	dir := filepath.Join(t.TempDir(), "run")
-	modules := filepath.Join(t.TempDir(), "modules") // the installed module folders (MOD1.11)
-	plantEcho(t, modules, bin)
-	prog, _ := os.ReadFile(bin)
-	version := VersionOf("1.0.0", prog)
-	x := realMachine(t, ModulesEnv+"="+modules)
+	record := filepath.Join(t.TempDir(), RecordFile)
+	rec, _ := json.Marshal(Record{Components: []Component{{Name: "echo", Version: "1.0.0+aaaaaaaa", Program: bin,
+		Hub: true, Names: []string{"echo/ask"}, Enabled: true}}})
+	if err := os.WriteFile(record, rec, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	x := realMachine(t, RecordEnv+"="+record)
 	r := x.m.(Real)
 	r.Dir = dir
 	r.Env = append(r.Env, DirEnv+"="+dir)
-	conn, _, err := startAt(r, x.c, "ws-one", "", "", []string{"echo"}) // the project names the component echo
+	conn, _, err := Start(r, x.c, "ws-one")
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -294,7 +275,7 @@ func TestRealModulesStartAndEnd(t *testing.T) {
 	st, _ := r.Standing()
 	p, _ := os.FindProcess(st.Pid)
 	_ = p.Kill()
-	lock := module.LockPath(dir, "echo", version)
+	lock := module.LockPath(dir, "echo", "1.0.0+aaaaaaaa")
 	for end := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		unlock, held, err := osdoor.Real{}.TryLock(lock)
 		if err == nil && !held {

@@ -158,16 +158,14 @@ func Parse(contractsCUE []byte, modules []contract.File, examples ...contract.Fi
 		return Source{}, err
 	}
 	var ms []*resolve.Manifest
-	var p resolve.Project // every module of the source is on the component list
 	for _, f := range modules {
 		m, err := resolve.Parse(f.Name, []byte(f.Src))
 		if err != nil {
 			return Source{}, err
 		}
 		ms = append(ms, m)
-		p.Components = append(p.Components, m.Element)
 	}
-	plan, errs := resolve.Check(p, names, ms)
+	plan, errs := resolve.Check(resolve.Project{}, names, ms)
 	if len(errs) > 0 {
 		return Source{}, &resolve.Refused{Errors: errs}
 	}

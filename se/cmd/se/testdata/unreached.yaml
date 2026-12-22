@@ -28,6 +28,7 @@ waiting:
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.Commands, internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
+      - internal/resolve.BuiltinPlan
       - internal/resolve.Manifest.Hash
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
@@ -65,7 +66,7 @@ waiting:
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
   - {card: "MOD1.14 #2762", parts: [internal/resolve.Complete]}
-  - {card: "ST1.7 #2500", parts: [internal/settings.Pin]}
+  - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:
       - internal/items.Index.Backlinks

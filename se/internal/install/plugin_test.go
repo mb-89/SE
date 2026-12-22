@@ -3,7 +3,6 @@ package install
 import (
 	"fmt"
 	"os"
-	"se/internal/installed"
 	"strings"
 	"testing"
 
@@ -28,7 +27,7 @@ func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
 		t.Fatal(err)
 	}
 	files := map[string][]byte{} // the agent files of the modules (MOD1.7)
-	for n, p := range map[string]string{"se.md": "../../internal/agent/agents/se.md", "se-prose-review.md": "../../internal/process/agents/se-prose-review.md"} {
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
 		files[n], _ = os.ReadFile(p)
 	}
 	b, err := x.Files.Read(hookConfig)
@@ -95,7 +94,7 @@ func TestPersonSettingsUntouched(t *testing.T) {
 	if c3, err := localdoor.Decode(b3); err != nil || c3.Port == c.Port || c3.Token == c.Token {
 		t.Errorf("--new-port: %+v, %v; want another port than %d and a new token", c3, err, c.Port)
 	}
-	if v := installed.Verify(x); len(v) > 0 {
+	if v := Verify(x); len(v) > 0 {
 		t.Errorf("verify after --new-port: %q", v)
 	}
 }
@@ -220,23 +219,23 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
 	_ = x.Files.Write(claudePlugin+"hooks/hooks.json", []byte("{}"), files.Installer)
-	if v := installed.Verify(x); len(v) != 1 || v[0] != "SE is not registered in claude" {
+	if v := Verify(x); len(v) != 1 || v[0] != "SE is not registered in claude" {
 		t.Fatalf("verify: %q", v)
 	}
-	if a, _ := run(x, "", "repair"); a.Result != "repaired: the registration in claude" || len(installed.Verify(x)) > 0 {
-		t.Errorf("repair: %+v %q", a, installed.Verify(x))
+	if a, _ := run(x, "", "repair"); a.Result != "repaired: the registration in claude" || len(Verify(x)) > 0 {
+		t.Errorf("repair: %+v %q", a, Verify(x))
 	}
 	// A file that SE did not generate is a skill or a hook the harness loads too.
 	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), files.Installer)
-	if v := installed.Verify(x); len(v) != 1 {
+	if v := Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a stray file: %q", v)
 	}
 	run(x, "", "repair")
-	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil || len(installed.Verify(x)) > 0 {
-		t.Errorf("after repair: stray %v, verify %q", err, installed.Verify(x))
+	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil || len(Verify(x)) > 0 {
+		t.Errorf("after repair: stray %v, verify %q", err, Verify(x))
 	}
 	_ = x.Files.Remove(claudePlugin+"agents/se-prose-review.md", files.Installer)
-	if v := installed.Verify(x); len(v) != 1 {
+	if v := Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a missing file: %q", v)
 	}
 }
@@ -268,7 +267,7 @@ func TestInstalledBandIsSeenAtStart(t *testing.T) {
 // T3 of MOD1.7: the plugin's agent files are the modules' files, byte for byte.
 func TestAgentFilesFromModules(t *testing.T) {
 	got := agents()
-	for n, p := range map[string]string{"se.md": "../../internal/agent/agents/se.md", "se-prose-review.md": "../../internal/process/agents/se-prose-review.md"} {
+	for n, p := range map[string]string{"se.md": "../agent/agents/se.md", "se-prose-review.md": "../process/agents/se-prose-review.md"} {
 		want, err := os.ReadFile(p)
 		if err != nil || len(want) == 0 || string(got[n]) != string(want) {
 			t.Errorf("%s: %d bytes; want the %d of %s (%v)", n, len(got[n]), len(want), p, err)

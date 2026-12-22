@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strings"
 
-	"se/installer/runme"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -20,6 +19,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/runme"
 )
 
 func main() {

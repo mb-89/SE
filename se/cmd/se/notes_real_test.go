@@ -17,7 +17,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/testkit/real"
-	"se/internal/testkit/shipped"
 )
 
 // F54.a, F54.b (SE_REAL=1): with the built programs and a real daemon, a note from the shell, a typed /se:note and the
@@ -48,7 +47,7 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 		return strings.HasPrefix(k, "XDG_") || strings.HasPrefix(k, "GIT_") || strings.HasPrefix(k, "SE_") || strings.HasPrefix(k, "CLAUDE")
 	})
 	env = append(env, "HOME="+home, "USERPROFILE="+home, "LOCALAPPDATA="+filepath.Join(home, "local"), hub.DirEnv+"="+run,
-		shipped.Env(t), "CLAUDE_CODE_ENTRYPOINT=remote")
+		"CLAUDE_CODE_ENTRYPOINT=remote")
 	daemon := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 	t.Cleanup(func() { // the daemon of this test only
 		if st, err := daemon.Standing(); err == nil {

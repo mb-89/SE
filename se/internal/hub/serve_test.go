@@ -17,23 +17,17 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
-	"se/internal/testkit/shipped"
 )
 
 // served runs Serve in this process with d in the folder dir, and gives its machine, its done channel and its end.
-func served(t *testing.T, dir string, idle time.Duration, d Doors, parts ...func(Host) (func(), error)) (Real, chan struct{}, chan error) {
+func served(t *testing.T, dir string, idle time.Duration, d Doors, parts ...Part) (Real, chan struct{}, chan error) {
 	t.Helper()
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	done, end := make(chan struct{}), make(chan error, 1)
 	r := Real{Dir: dir, Doors: d}
-	var run []ModulePart
-	for _, p := range parts {
-		run = append(run, ModulePart{Module: "log", Run: p})
-	}
-	mods := shipped.Folder(t)
-	go func() { end <- Serve(dir, idle, done, d, mods, run...) }()
+	go func() { end <- Serve(dir, idle, done, d, "", parts...) }()
 	if err := waitFor(func() bool { _, err := r.Standing(); return err == nil }); err != nil {
 		t.Fatalf("the hub does not stand: %v", err)
 	}
@@ -272,7 +266,7 @@ func TestTheStoreFolderIsOfTheHubWithTheLock(t *testing.T) {
 		}
 		return nil, false, errors.New("no lock")
 	}
-	if err := Serve(dir, time.Second, nil, d, shipped.Folder(t)); err == nil || !asked {
+	if err := Serve(dir, time.Second, nil, d, ""); err == nil || !asked {
 		t.Errorf("the hub with no lock ended with %v, asked %v", err, asked)
 	}
 }
@@ -285,7 +279,7 @@ func TestRealTheWordAfterACrashReachesTheHubThatStands(t *testing.T) {
 		t.Skip("real module: set SE_REAL=1")
 	}
 	dir, top := filepath.Join(t.TempDir(), "run"), t.TempDir()
-	d, mods := realDoors(), shipped.Folder(t)
+	d := realDoors()
 	if err := d.files(dir).Write(standingFile, mustJSON(Standing{URL: "nats://127.0.0.1:1", Admin: "gone"}), owner); err != nil {
 		t.Fatal(err)
 	}
@@ -300,17 +294,17 @@ func TestRealTheWordAfterACrashReachesTheHubThatStands(t *testing.T) {
 	}
 	done, end := make(chan struct{}), make(chan error, 1)
 	go func() {
-		end <- Serve(dir, time.Second, done, client, mods, ModulePart{Module: "log", Run: func(h Host) (func(), error) {
+		end <- Serve(dir, time.Second, done, client, "", func(h Host) (func(), error) {
 			h.Each(func(top string, _ sio.Hub) func() { opens <- top; return func() {} })
 			return func() {}, nil
-		}})
+		})
 	}()
 	<-locked
 	late := d
 	late.Env = map[string]string{WhyEnv: "it crashed"}
 	late.Left = &Left{Sessions: map[string]time.Time{"s-1": time.Now()}, Open: []string{top}}
 	lost := make(chan error, 1)
-	go func() { lost <- Serve(dir, time.Second, nil, late, mods) }()
+	go func() { lost <- Serve(dir, time.Second, nil, late, "") }()
 	time.Sleep(100 * time.Millisecond)
 	close(goOn)
 	if err := ended(t, lost); !HubRuns(err) {

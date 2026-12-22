@@ -20,7 +20,6 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/testkit/shipped"
 )
 
 // offer is one thing that SE offers: a command of the shell, a tool of the agent, or a skill (/se:<name>).
@@ -108,7 +107,7 @@ func viaAgent(t *testing.T, o offer) {
 func TestOffersAnswer(t *testing.T) {
 	dir := t.TempDir()
 	var opened []*vcs.Real
-	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir(), hub.ModulesEnv: shipped.Folder(t)}, &opened, hub.NewStatic(clock.Real{}))
+	x := modules(dir, map[string]string{hub.OffEnv: "1", "HOME": t.TempDir()}, &opened, hub.NewStatic(clock.Real{}))
 	defer closeAll(opened)
 	defer x.Hub.Close()
 	owned := resolve.BuiltinTable()
