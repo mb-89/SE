@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"cuelang.org/go/cue"
+	"cuelang.org/go/cue/cuecontext"
 
 	"se/internal/io/programs"
 	"se/internal/sedoc"
@@ -251,4 +252,32 @@ func TestRealAddAndRemove(t *testing.T) {
 	same(t, "one entry less", got[1].Read[1], kinds)
 	kinds["levels"] = []any{2.0}
 	same(t, "a new entry", got[1].Read[5], kinds)
+}
+
+// A list that the template requires and that may be empty is [] once the person worked on the form, so that a card with
+// no input can be finished. One that needs an entry stays missing, and an optional group stays away.
+func TestRealEmptyRequiredList(t *testing.T) {
+	needNode(t)
+	src := `#T: close({
+	title!: string
+	in!: [...string]
+	parts!: [...close({name!: string})]
+	where!: [_, ...] & [...string]
+	more?: close({
+		list!: [...string]
+		note?: string
+	})
+})`
+	schema := cuecontext.New().CompileString(src).LookupPath(cue.ParsePath("#T"))
+	save := filepath.Join(t.TempDir(), "saved.html")
+	got := drive(t, job{Page: page(t, form(t, schema, map[string]any{})), Save: save, Steps: []step{
+		{"fill", w("title") + " textarea", "A"},
+		{"fill", w("note") + " textarea", "n"},
+	}})[0]
+	want := map[string]any{"title": "A", "in": []any{}, "parts": []any{}}
+	same(t, "untouched", got.Read[0], map[string]any{})
+	same(t, "a title", got.Read[1], want)
+	want["more"] = map[string]any{"list": []any{}, "note": "n"}
+	same(t, "a note in the group", got.Read[2], want)
+	same(t, "the saved copy", got.Read[3], want)
 }

@@ -28,6 +28,7 @@ type node struct {
 	unfit bool    // the value is of another type than the widget: an object where a text belongs
 	sub   []*node // of a group: its fields; of a list and of items: one node per entry
 	shape []*node // the fields, as Field.Fields says: also those of an entry that is not there yet
+	bare  bool    // of a list that the template requires: it may be empty
 	one   string  // of items: what one item is called
 }
 
@@ -106,6 +107,9 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 		}
 		n := r.node(append(slices.Clone(p), name), name, v)
 		n.Required = mark == cue.RequiredConstraint || mark == 0 && v.Validate(cue.Concrete(true)) != nil
+		if n.Required && (n.Kind == List || n.Kind == Items) {
+			n.bare = v.Unify(v.Context().CompileString("[]")).Validate() == nil
+		}
 		if mark == 0 && n.Default == nil && len(n.Options) == 1 {
 			n.Default = n.Options[0] // the template sets it
 		}
