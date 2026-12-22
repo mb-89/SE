@@ -77,11 +77,6 @@ func (r *ran) add(o ran) {
 	maps.Copy(r.skipped, o.skipped)
 }
 
-// notRun is the error of a tool that did not run, with a remedy of its own.
-type notRun struct{ cause, remedy string }
-
-func (e notRun) Error() string { return e.cause }
-
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
 // sio.ErrNotImplemented is a part not built (no answer in the fake world).
 type adapter func(x sio.IO, s selection) (ran, error)
@@ -219,12 +214,12 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		case err != nil && !hasTests(x, s, l):
 			continue
 		case err != nil:
-			remedy := "RUNME setup repair"
-			if e := (notRun{}); errors.As(err, &e) {
-				remedy = e.remedy
+			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
+			if !ok {
+				remedy = "RUNME setup repair"
 			}
-			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + err.Error(), Remedy: remedy + ", then se test"})
-			o.failed = append(o.failed, skip{l, err.Error(), remedy})
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
+			o.failed = append(o.failed, skip{l, cause, remedy})
 			continue
 		}
 		all.add(r)

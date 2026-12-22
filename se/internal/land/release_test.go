@@ -200,7 +200,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 	p.Missing("go")
 	commit(t, tree, g, "main.go", "feat: main")
 	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "2 open findings") ||
-		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed; remedy: RUNME setup repair)") {
+		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed)") {
 		t.Fatalf("runner missing: %+v", a)
 	}
 	_ = tree.Seed("se.yaml", []byte("rule.se-007.on: false\n"))

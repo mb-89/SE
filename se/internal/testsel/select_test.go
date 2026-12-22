@@ -159,7 +159,7 @@ func TestNotes(t *testing.T) {
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files)" || len(a.Warnings) != 2 ||
-		a.Warnings[0].Cause != "go tests not run: go is not installed; remedy: RUNME setup repair" ||
+		a.Warnings[0].Cause != "go tests not run: go is not installed" ||
 		a.Warnings[1].Cause != "rust tests not run: SE has no test runner for rust" {
 		t.Fatalf("got %+v", a)
 	}

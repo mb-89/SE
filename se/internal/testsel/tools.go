@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -28,7 +29,7 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 		return ran{}, err
 	}
 	if r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon") {
-		return ran{}, notRun{"pytest-testmon is not installed", "pip install pytest-testmon"}
+		return ran{}, errors.New("pytest-testmon is not installed; remedy: pip install pytest-testmon")
 	}
 	if r.Exit != 0 && r.Exit != 1 && r.Exit != 5 { // 1: tests failed, 5: no test
 		return ran{}, fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))

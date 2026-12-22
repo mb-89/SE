@@ -1,7 +1,6 @@
 package testsel
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -219,9 +218,6 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
 	if err != nil || len(r.tests) != 1 {
 		t.Errorf("%+v %v", r, err)
-	}
-	if _, err := pyTests(x, selection{}); !errors.As(err, &notRun{}) {
-		t.Errorf("%v", err)
 	}
 }
 
