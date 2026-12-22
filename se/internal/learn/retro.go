@@ -837,7 +837,7 @@ func AcceptProposal(x sio.IO, of int, number string, issue int) (string, error) 
 		return "", &msg.Refusal{Cause: fmt.Sprintf("there is no retro %d on this machine", of), Expectation: fmt.Sprintf("a retro up to %d, the newest", newest), Remedy: "leave out --of for the newest"}
 	}
 	dir := fmt.Sprintf("%s/retro-%d/", retrosDir, of)
-	file, again := dir+classesFile, "name a proposal of the newest report; se retro makes a new one"
+	file, again := dir+classesFile, "name a proposal of the newest report; a new one: se retro"
 	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(number)), "G") {
 		file = dir + githubClasses
 	}
