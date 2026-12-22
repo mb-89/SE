@@ -44,7 +44,6 @@ ports:
   query: {port: call request item, name: items/query}
   get: {port: call request item, name: items/get}
   put: {port: call request item, name: items/put}
-  notes-list: {port: call request note, name: notes/list}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
   accept: {port: call request answer, name: retro/accept}

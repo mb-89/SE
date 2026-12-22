@@ -2,6 +2,7 @@ package notes
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -31,18 +32,13 @@ func TestNoteMidStepRecordedWithSource(t *testing.T) {
 	h.Done()
 }
 
-// A-2: the note goes to notes/local with the hash id; notes/artifact is never called (bless).
+// A-2: the note goes to notes/local with the hash id.
 func TestKeptLocallyOnly(t *testing.T) {
 	h := learnOn(t)
 	ask := askOf(t, examplesAsk)
 	h.Script(keepCall(t, "s-41", textOf(ask)))
 	if _, err := h.Ask(AddName, ask); err != nil {
 		t.Fatalf("Ask: %v", err)
-	}
-	for _, c := range h.Made() {
-		if c.Name == "notes/artifact" {
-			t.Errorf("notes/artifact was called: %s", c.Ask)
-		}
 	}
 	id := ID("s-41", textOf(ask))
 	if !strings.HasPrefix(id, "n-") || len(id) != 14 || strings.Trim(id[2:], "0123456789abcdef") != "" {
@@ -104,12 +100,12 @@ func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	noText := askOf(t, climateAsk)
 	delete(noText.Args, "text")
 	for name, ask := range map[string]*msg.Request{"no session": noSession, "blank": blank, "no text": noText} {
-		_, err := New(h.Port(), nil).Add(ask)
+		_, err := New(h.Port(), Local{Port: h.Port()}).Add(ask)
 		if r := kit.Refused(t, err); r == nil {
 			t.Errorf("%s: not refused", name)
 		}
 	}
-	if _, err := New(h.Port(), nil).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
+	if _, err := New(h.Port(), Local{Port: h.Port()}).Add(&msg.Note{ID: "n-1", Session: "s-41"}); kit.Refused(t, err) == nil {
 		t.Error("a note message was not refused")
 	}
 	if m := h.Made(); len(m) != 0 {
@@ -148,7 +144,7 @@ func TestLogLineHasNoText(t *testing.T) {
 	}
 }
 
-// A-7: Learn starts from the saved notes/open; two adds give three entries.
+// A-7: Learn starts from the notes of its store; two adds give three entries.
 func TestOpenSetStartsFromSavedValue(t *testing.T) {
 	saved := &msg.Note{ID: "n-000000000001", Session: "s-40"}
 	h := learnOn(t, saved)
@@ -171,36 +167,18 @@ func TestOpenSetStartsFromSavedValue(t *testing.T) {
 	h.Done()
 }
 
-// fakeStore is a store that is not notes/local: it keeps the notes in memory.
-type fakeStore struct{ kept []*msg.Note }
-
-func (f *fakeStore) Keep(n *msg.Note) (Kept, error) {
-	f.kept = append(f.kept, n)
-	return Kept{Note: &msg.Note{ID: n.ID, Session: n.Session}, Where: "in the test store"}, nil
-}
-
-// A-8: the store is behind one interface: another store gets the note, notes/local is not called, and the log line
-// names the store.
-func TestStoreBehindOneInterface(t *testing.T) {
+// A note that is kept and cannot be counted now is noted all the same: to send it again would be no help.
+func TestKeptButNotCounted(t *testing.T) {
 	h := fakehub.New(t, instance)
-	f := &fakeStore{}
-	stop, err := NewWith(h.Port(), f, nil).Serve()
-	if err != nil {
-		t.Fatalf("Serve: %v", err)
-	}
-	t.Cleanup(stop)
-	ask := askOf(t, climateAsk)
-	if _, err := h.Ask(AddName, ask); err != nil {
-		t.Fatalf("Ask: %v", err)
-	}
-	if len(f.kept) != 1 || f.kept[0].Text != textOf(ask) || f.kept[0].Session != "s-41" {
-		t.Errorf("the store kept %+v; want the note with its text and session", f.kept)
-	}
-	id := ID("s-41", textOf(ask))
-	if l := logLine(t, h); l.Text != id+" kept in the test store" {
-		t.Errorf("the log line %q", l.Text)
-	}
-	if o := open(t, h); len(o) != 1 || o[id] == nil {
-		t.Errorf("notes/open: %+v", o)
+	l := New(h.Port(), blind{})
+	a, err := l.Add(askOf(t, climateAsk))
+	if err != nil || !strings.HasPrefix(a[0].(*msg.Answer).Text, "noted n-") || !strings.Contains(a[0].(*msg.Answer).Text, "cannot count") {
+		t.Errorf("%v %v; want noted, and that the count is not known", a, err)
 	}
 }
+
+// blind is a store that keeps and does not list.
+type blind struct{}
+
+func (blind) Keep(*msg.Note) error       { return nil }
+func (blind) List() ([]*msg.Note, error) { return nil, errors.New("the folder does not read") }

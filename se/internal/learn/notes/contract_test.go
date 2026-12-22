@@ -2,6 +2,7 @@ package notes
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,12 +22,27 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// learnOn serves notes/add on a fake hub as the instance learn, with the saved notes/open and the local store only
-// (the capture tests of LN1.1; the shared store has its own tests, store_test.go).
-func learnOn(t *testing.T, saved ...msg.Message) *fakehub.Hub {
+// listed is the store of the tests: notes/local keeps, as the scripts say, and the list is what was kept.
+type listed struct {
+	Local
+	notes []*msg.Note
+}
+
+func (s *listed) Keep(n *msg.Note) error {
+	err := s.Local.Keep(n)
+	if err == nil && !slices.ContainsFunc(s.notes, func(o *msg.Note) bool { return o.ID == n.ID }) {
+		s.notes = append(s.notes, &msg.Note{ID: n.ID, Session: n.Session})
+	}
+	return err
+}
+
+func (s *listed) List() ([]*msg.Note, error) { return slices.Clone(s.notes), nil }
+
+// learnOn serves notes/add on a fake hub as the instance learn, with the notes saved in its store.
+func learnOn(t *testing.T, saved ...*msg.Note) *fakehub.Hub {
 	t.Helper()
 	h := fakehub.New(t, instance)
-	stop, err := NewWith(h.Port(), Local{Port: h.Port()}, saved).Serve()
+	stop, err := New(h.Port(), &listed{Local: Local{Port: h.Port()}, notes: saved}).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -63,8 +79,7 @@ func open(t *testing.T, h *fakehub.Hub) map[string]*msg.Note {
 	return out
 }
 
-// example runs the ask of fixture, with notes/local scripted in place of the example's notes/artifact call (bless,
-// Open 1), and checks the answer and the write.
+// example runs the ask of fixture, with notes/local scripted, and checks the answer and the write.
 func example(t *testing.T, fixture string) {
 	h := learnOn(t)
 	ask := askOf(t, fixture)
@@ -126,7 +141,7 @@ func TestContractLocalAskAndAnswer(t *testing.T) {
 	if sent.Op != "keep" || sent.Text == "" || sent.ID == "" || sent.Session == "" {
 		t.Errorf("the keep: %+v; want op keep with id, session and text (assume)", sent)
 	}
-	kit.Expects(t, func(m msg.Message) error { _, err := kept(m); return err }, localAnswer, "id", "session")
+	kit.Expects(t, func(m msg.Message) error { return kept([]msg.Message{m}) }, localAnswer, "id", "session")
 }
 
 // C6, C7: the log/append ask is within assume (kind note, a text, the session); the answer of "an operation" is

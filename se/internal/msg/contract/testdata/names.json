@@ -95,11 +95,6 @@
     "Type": "request",
     "Answers": "answer"
   },
-  "host/issues": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "item"
-  },
   "ids/take": {
     "Kind": "request",
     "Type": "request",
@@ -158,21 +153,6 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
-  },
-  "notes/artifact": {
-    "Kind": "request",
-    "Type": "note",
-    "Answers": "note"
-  },
-  "notes/collect": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
-  },
-  "notes/list": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "note"
   },
   "notes/local": {
     "Kind": "request",

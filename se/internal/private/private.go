@@ -21,15 +21,6 @@ import (
 	"se/internal/msg"
 )
 
-// The kinds of text the check takes. A note is refused; the others are scrubbed.
-const (
-	KindFieldReport = "field-report"
-	KindIssue       = "issue"
-	KindCommit      = "commit-message"
-	KindFinding     = "finding"
-	KindNote        = "note"
-)
-
 // LabelPrivate is the label of a term of the private list.
 const LabelPrivate = "private-term"
 
@@ -60,16 +51,10 @@ type pattern struct {
 }
 
 // List is the public list, with the private list's terms and the public labels it switches off.
-type List struct {
-	patterns []pattern
-	terms    int
-}
+type List struct{ patterns []pattern }
 
 // Public gives the public list alone.
 func Public() *List { return &List{patterns: publicPatterns()} }
-
-// Terms gives the number of terms of the private list.
-func (l *List) Terms() int { return l.terms }
 
 // ParseList reads the text of a private list: one regular expression (RE2, matched without case) per line, `#` for a
 // comment line, and `off:<label>` to switch a public label off. A bad line is refused, by its number only.
@@ -99,7 +84,7 @@ func ParseList(text string) (*List, error) {
 		}
 		terms = append(terms, pattern{label: LabelPrivate, re: re})
 	}
-	l := &List{terms: len(terms)}
+	l := &List{}
 	for _, p := range pub {
 		if !off[p.label] {
 			l.patterns = append(l.patterns, p)
@@ -175,29 +160,6 @@ func groups(text string, m []int) []string {
 		}
 	}
 	return out
-}
-
-// Check gives a text of kind clean for the way out of the session. A raw note is refused (Q5), and so is a kind the
-// check does not know.
-func (l *List) Check(kind, text string) (string, []Hit, error) {
-	switch kind {
-	case KindFieldReport, KindIssue, KindCommit, KindFinding:
-		out, hits := l.Scrub(text)
-		return out, hits, nil
-	case KindNote:
-		return "", nil, noteRefusal()
-	}
-	return "", nil, &msg.Refusal{Cause: "the private check knows no kind " + kind,
-		Expectation: "a text that leaves a session is a field report, an issue, a commit message or a finding",
-		Remedy:      "name one of field-report, issue, commit-message, finding"}
-}
-
-// noteRefusal is the refusal of a raw note. It holds nothing of the note.
-func noteRefusal() error {
-	return &msg.Refusal{Cause: "a raw note is about to leave the session",
-		Expectation: "raw notes stay in the session's private store; only the field report and its findings leave, " +
-			"after the private check (F54.d)",
-		Remedy: "map the note to a finding or close it in the field report (LN1.3), then send the field report"}
 }
 
 // Config is what the check reads from the settings.

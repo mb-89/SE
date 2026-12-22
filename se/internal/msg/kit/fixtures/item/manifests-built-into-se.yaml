@@ -139,14 +139,6 @@
         name:
           - notes/open
         port: in note
-      notes-artifact:
-        name:
-          - notes/artifact
-        port: answer note note
-      notes-list:
-        name:
-          - notes/list
-        port: call request note
       push:
         name:
           - push/package
@@ -187,7 +179,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 79dead165f81
+  hash: ba44d3896aac
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -1345,7 +1337,7 @@
         text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
-        text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        text: the path of your private list - one term per line, taken out of the report of the retro; keep it outside every repository
         topic: private.list
       - kind: term
         see:
@@ -1377,7 +1369,7 @@
         path: docs/retro/
     parameters:
       - default: ~/.se/private.local
-        help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+        help: the path of your private list - one term per line, taken out of the report of the retro; keep it outside every repository
         key: private.list
         type: text
     ports:
@@ -1393,18 +1385,6 @@
         name:
           - person/ask
         port: call request answer
-      collect:
-        name:
-          - notes/collect
-        port: answer request answer
-      issues:
-        name:
-          - host/issues
-        port: call request item
-      list:
-        name:
-          - notes/list
-        port: answer request note
       log:
         name:
           - log/append
@@ -1437,17 +1417,13 @@
         name:
           - settings/effective
         port: in settings
-      store-best:
-        name:
-          - notes/artifact
-        port: call note note
       store-local:
         name:
           - notes/local
         port: call note note
     sentinel: []
     title: Learn
-  hash: 4168d2f746c8
+  hash: 707a07ccfee0
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1581,10 +1557,6 @@
         name:
           - notes/open
         port: in note
-      notes-list:
-        name:
-          - notes/list
-        port: call request note
       open:
         name:
           - pages/open
@@ -1653,7 +1625,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 021e37bc8ba9
+  hash: ab03ea1cff62
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1799,10 +1771,6 @@
         name:
           - checks/verdict
         port: call request verdict
-      collect:
-        name:
-          - notes/collect
-        port: call request answer
       findings:
         name:
           - findings/process
@@ -2008,7 +1976,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 966995c9dedb
+  hash: 6dc9880b2b37
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2408,10 +2376,6 @@
         name:
           - items/ids
         port: call request item
-      issues:
-        name:
-          - host/issues
-        port: answer request item
       log:
         name:
           - log/append
@@ -2430,7 +2394,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: 5aa13dadbb13
+  hash: b74e384d28f5
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2524,10 +2488,6 @@
         name:
           - clock/minute
         port: in state
-      collect:
-        name:
-          - notes/collect
-        port: call request answer
       findings:
         name:
           - findings/*
@@ -2540,10 +2500,6 @@
         name:
           - guard/check
         port: call action verdict
-      issues:
-        name:
-          - host/issues
-        port: call request item
       items:
         name:
           - items/changed
@@ -2638,7 +2594,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 6d943001f6cc
+  hash: da5895ece70b
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

@@ -48,18 +48,14 @@ func leftover(text string) []string {
 func TestSeededItemIsRemoved(t *testing.T) {
 	l := seededListT(t)
 	texts := map[string]string{
-		KindFieldReport: "# Field report WP-12\n\nJane Roe ran the rig on KRW-LAB-07 at Kestrel Rotor Works.\n" +
+		"field report": "# Field report WP-12\n\nJane Roe ran the rig on KRW-LAB-07 at Kestrel Rotor Works.\n" +
 			"The log is in C:\\Users\\jroe\\rig\\log.txt; ask jroe@kestrel-rotor.test.\n",
-		KindIssue: "The build fails on krw-lab-07: /home/jroe/se/go.mod is missing. Reported by jane.roe@mailbox.test.",
-		KindCommit: "Fix the rig start for Kestrel Rotor Works\n\nJane Roe saw it.\n\n" +
+		"issue": "The build fails on krw-lab-07: /home/jroe/se/go.mod is missing. Reported by jane.roe@mailbox.test.",
+		"commit": "Fix the rig start for Kestrel Rotor Works\n\nJane Roe saw it.\n\n" +
 			"Co-Authored-By: Claude <noreply@anthropic.com>\n",
 	}
 	for kind, text := range texts {
-		out, hits, err := l.Check(kind, text)
-		if err != nil {
-			t.Errorf("%s: %v", kind, err)
-			continue
-		}
+		out, hits := l.Scrub(text)
 		if left := leftover(out); len(left) > 0 {
 			t.Errorf("%s: %v left in %q", kind, left, out)
 		}
@@ -67,24 +63,9 @@ func TestSeededItemIsRemoved(t *testing.T) {
 			t.Errorf("%s: no hit or no <label> in %q", kind, out)
 		}
 	}
-	out, _, _ := l.Check(KindCommit, texts[KindCommit])
+	out, _ := l.Scrub(texts["commit"])
 	if !strings.Contains(out, "noreply@anthropic.com") {
 		t.Errorf("the service address of the attribution line is gone: %q", out)
-	}
-}
-
-// T2 (card): a raw note is refused; nothing of it comes back.
-func TestRawNoteIsRefused(t *testing.T) {
-	out, hits, err := seededListT(t).Check(KindNote, "Jane Roe says the rig at Kestrel Rotor Works is slow")
-	var r *msg.Refusal
-	if !errors.As(err, &r) || r.Cause == "" || r.Expectation == "" || r.Remedy == "" {
-		t.Fatalf("Check of a note: %v; want a Q5 refusal", err)
-	}
-	if out != "" || hits != nil {
-		t.Errorf("a refused note gives text %q and hits %v", out, hits)
-	}
-	if len(leftover(r.Cause+r.Expectation+r.Remedy)) > 0 {
-		t.Errorf("the refusal holds the note: %+v", r)
 	}
 }
 
@@ -113,9 +94,9 @@ func TestPublicPatterns(t *testing.T) {
 		"key sk-" + strings.Repeat("a1", 18):                          "secret",
 		"-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----": "secret",
 	} {
-		out, hits, err := Public().Check(KindIssue, text)
-		if err != nil || len(hits) == 0 || hits[0].Label != label || !strings.Contains(out, "<"+label+">") {
-			t.Errorf("%q: %q %+v %v; want label %s", text, out, hits, err, label)
+		out, hits := Public().Scrub(text)
+		if len(hits) == 0 || hits[0].Label != label || !strings.Contains(out, "<"+label+">") {
+			t.Errorf("%q: %q %+v; want label %s", text, out, hits, label)
 		}
 		shown := "`" + out + "` |"
 		if again, _ := Public().Scrub(shown); again != shown {
@@ -134,9 +115,9 @@ func TestGenericNamesStay(t *testing.T) {
 		"curl -H 'Authorization: Bearer $TOKEN'", "deploy --token=${TOKEN}", "docker run -u 1000:1000 x",
 		"A token names a session. The secret stays: it has a basic understanding.", "https://example.org:8080/a@b",
 	} {
-		out, hits, err := Public().Check(KindIssue, text)
-		if err != nil || len(hits) != 0 || out != text {
-			t.Errorf("%q: %q %+v %v; want it unchanged", text, out, hits, err)
+		out, hits := Public().Scrub(text)
+		if len(hits) != 0 || out != text {
+			t.Errorf("%q: %q %+v; want it unchanged", text, out, hits)
 		}
 	}
 }
@@ -144,7 +125,7 @@ func TestGenericNamesStay(t *testing.T) {
 // T5: hits and refusals hold no matched text.
 func TestHitsHoldNoText(t *testing.T) {
 	l := seededListT(t)
-	_, hits, _ := l.Check(KindIssue, "line one\nJane Roe at KRW-LAB-07")
+	_, hits := l.Scrub("line one\nJane Roe at KRW-LAB-07")
 	if len(hits) != 2 {
 		t.Fatalf("hits: %+v; want 2", hits)
 	}
@@ -163,7 +144,7 @@ func TestListForm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseList: %v", err)
 	}
-	out, _, _ := l.Check(KindIssue, "mail jane.roe@mailbox.test at kestrel")
+	out, _ := l.Scrub("mail jane.roe@mailbox.test at kestrel")
 	if !strings.Contains(out, "jane.roe@mailbox.test") || strings.Contains(strings.ToLower(out), "kestrel") {
 		t.Errorf("off and a term: %q", out)
 	}
@@ -174,14 +155,6 @@ func TestListForm(t *testing.T) {
 	}
 	if _, err := ParseList("off:no-such-label\n"); err == nil {
 		t.Error("off of an unknown label is taken")
-	}
-}
-
-// T7: an unknown kind is refused.
-func TestUnknownKind(t *testing.T) {
-	var r *msg.Refusal
-	if _, _, err := Public().Check("chat", "x"); !errors.As(err, &r) {
-		t.Errorf("Check of kind chat: %v; want a refusal", err)
 	}
 }
 
@@ -197,11 +170,11 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if out, _, _ := l.Check(KindIssue, "Jane Roe"); out != "<"+LabelPrivate+">" {
+	if out, _ := l.Scrub("Jane Roe"); out != "<"+LabelPrivate+">" {
 		t.Errorf("the loaded list: %q", out)
 	}
 	l, err = Load(Config{List: "/elsewhere"}, "/h/jdoe", read)
-	if err != nil || l.Terms() != 0 {
-		t.Errorf("a missing list: %v, %d terms; want the public list alone", err, l.Terms())
+	if err != nil || len(l.patterns) != len(publicPatterns()) {
+		t.Errorf("a missing list: %v, %+v; want the public list alone", err, l)
 	}
 }

@@ -65,7 +65,7 @@ func startAnswers(env map[string]string, top string, h sio.Hub) func() {
 	}
 	start(log.ModuleName, local.Serve)
 	start(learn.ModuleName, func(p sio.HubPort) (func(), error) {
-		return notes.NewWith(p, notes.Listed{Local: notes.Local{Port: p}}, nil).Serve()
+		return notes.New(p, notes.Local{Port: p}).Serve()
 	})
 	return stop
 }

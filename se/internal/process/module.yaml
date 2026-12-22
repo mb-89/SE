@@ -168,7 +168,6 @@ ports:
   guard: {port: answer action verdict, name: guard/check}
   verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
-  collect: {port: call request answer, name: notes/collect}
   checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}

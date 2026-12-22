@@ -33,7 +33,7 @@ parameters:
   - key: private.list
     type: text
     default: ~/.se/private.local
-    help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
+    help: the path of your private list - one term per line, taken out of the report of the retro; keep it outside every repository
 help:
   - topic: note
     kind: term
@@ -53,14 +53,10 @@ ports:
   settings: {port: in settings, name: settings/effective}
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
-  list: {port: answer request note, name: notes/list}
-  collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   accept: {port: answer request answer, name: retro/accept}
-  store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}
-  issues: {port: call request item, name: host/issues}
   put: {port: call request item, name: items/put}
   ask: {port: call request answer, name: person/ask}
   run: {port: call request answer, name: programs/run}

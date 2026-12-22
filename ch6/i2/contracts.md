@@ -78,7 +78,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `gate/verdict` | request (act) | request → verdict | process | pages | 3 | 1 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 1 | 2 |
 | `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
-| `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
 | `items/changed` | value | item | items | checks, pages, process, work | 1 | 0 |
@@ -90,9 +89,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `log/read` | request | request → log | log | benchmark, learn | 1 | 0 |
 | `next/get` | request | request → answer | work | agent, shell | 3 | 0 |
 | `notes/add` | request | request → answer | learn | agent, pages, shell | 2 | 0 |
-| `notes/artifact` | request | note → note | agent | learn | 1 | 1 |
-| `notes/collect` | request | request → answer | learn | process, work | 1 | 0 |
-| `notes/list` | request | request → note | learn | agent, pages | 1 | 0 |
 | `notes/local` | request | note → note | log | learn | 1 | 0 |
 | `notes/open` | value | note | learn | agent, pages, process, work | 1 | 0 |
 | `pages/open` | request | request → answer | pages | agent, shell | 2 | 0 |
@@ -127,7 +123,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 110 tests
+### agent (Agent binding): 105 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -231,13 +227,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
-- `notes/artifact`
-  - Answers example "Learn stores a note": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the harness has no artifact tools": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/list`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -302,7 +291,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 111 tests
+### pages (Pages): 109 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -381,9 +370,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a note on the climate chamber": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a note on the examples": the fake responder gives it; the caller does not fail
-- `notes/list`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a click on N": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -613,7 +599,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 48 tests
+### process (Process steps): 47 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -656,9 +642,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `log/append`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an operation": the fake responder gives it; the caller does not fail
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -782,14 +765,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "merge WP-12 onto main": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### learn (Learn): 33 tests
+### learn (Learn): 23 tests
 
-- `host/issues`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the field report on the package issue": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the worker sets its state label": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the dispatcher comments": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the body changed since it was read": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/put`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a field report without an issue": the fake responder gives it; the caller does not fail
@@ -804,16 +781,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `notes/add`
   - Answers example "a note on the climate chamber": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
   - Answers example "a note on the examples": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes notes/open
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/artifact`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "Learn stores a note": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the harness has no artifact tools": its cause, expectation and remedy reach the output unchanged (Q5)
-- `notes/collect`
-  - Answers example "a worker finishes WP-12": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/list`
-  - Answers example "a click on N": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `notes/local`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -843,7 +810,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 107 tests
+### work (Work queue): 100 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -882,12 +849,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "an unknown actor or a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a missing proof": its cause, expectation and remedy reach the output unchanged (Q5)
-- `host/issues`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "the field report on the package issue": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the worker sets its state label": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "the dispatcher comments": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "the body changed since it was read": its cause, expectation and remedy reach the output unchanged (Q5)
 - `items/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a hand edit of F12" (MSG1 `Expects`)
@@ -903,9 +864,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "se next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "/se:next with CR-4": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
-- `notes/collect`
-  - Sends within assume: the kit checks every ask the instance sends against assume
-  - Takes the answer of example "a worker finishes WP-12": the fake responder gives it; the caller does not fail
 - `notes/open`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "two open notes" (MSG1 `Expects`)
@@ -998,14 +956,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "work on F12": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### vc (Version control): 18 tests
+### vc (Version control): 13 tests
 
-- `host/issues`
-  - Answers example "the field report on the package issue": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the worker sets its state label": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "the dispatcher comments": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses error case "the body changed since it was read": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `ids/take`
   - Answers example "two requirement IDs": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses error case "an unknown prefix with no description": a refusal with Q5 that meets the case. Nothing is written

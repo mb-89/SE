@@ -57,7 +57,7 @@ func capture(t *testing.T, b *hub.Bus) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop, err := notes.NewWith(p, notes.Listed{Local: notes.Local{Port: p}}, nil).Serve()
+	stop, err := notes.New(p, notes.Local{Port: p}).Serve()
 	if err != nil {
 		t.Fatal(err)
 	}

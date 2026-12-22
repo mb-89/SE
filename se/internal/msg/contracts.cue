@@ -309,7 +309,7 @@ package msg
 #Notes:       {[string]~(K,_): #Note & {id: K}}
 
 // ---------------------------------------------------------------------------------------------------------------
-// Values (17: one of them the family findings/*)
+// Values (18: one of them the family findings/*)
 
 #values: "session/events": {
 	type:      "session"
@@ -613,22 +613,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "notes/list": {
-	asks:    "request"
-	answers: "note"
-	does:    "returns the open notes the person may read, from the private store"
-	assume: args: close({})
-	guarantee: #Note
-}
-
-#requests: "notes/collect": {
-	asks:    "request"
-	answers: "answer"
-	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
-	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
-	guarantee: #Answer
-}
-
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
@@ -870,21 +854,6 @@ package msg
 	guarantee: #Answer
 }
 
-#requests: "host/issues": {
-	asks:    "request"
-	answers: "item"
-	does:    "reads and writes the host's issues and pull requests, with conditional requests (IF6); a write with hash is refused when the body changed since the caller read it; label adds and removes labels; comment adds a comment"
-	assume: args: close({
-		op:      "read" | "write" | "label" | "comment"
-		number?: int & >0
-		body?:   string
-		hash?:   #Text      // write: the hash of the body the caller read (the item's hash)
-		add?:    [...#Text] // label: the labels to add
-		remove?: [...#Text] // label: the labels to remove
-	})
-	guarantee: #Item
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"
@@ -899,14 +868,6 @@ package msg
 	does:    "reads a session's log; takes the filter language"
 	assume: args: close({session?: #Text, filter?: #Text})
 	guarantee: [...#Log]
-}
-
-#requests: "notes/artifact": {
-	asks:      "note"
-	answers:   "note"
-	does:      "keeps, returns and deletes private notes in the project's notes artifact, one document per note, through the agent's artifact tools; refuses where the harness has none (DEC-U9). Learn's first adapter"
-	assume:    #Note & {op: "keep" | "return" | "delete", if op == "keep" {text!: #Text}}
-	guarantee: #Note
 }
 
 #requests: "notes/local": {
