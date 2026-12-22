@@ -102,7 +102,7 @@ The message:
 
 
 def main():
-    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent", "--max-turns", "200"] + (["--model", MODEL] if MODEL else [])
+    extra = prepare() + ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent" + (",mcp__plugin_se_se" if way == "se" else ""), "--max-turns", "200"] + (["--model", MODEL] if MODEL else [])
     row = {"label": LABEL, "way": way, "change": change, "run": number, "dollars": 0, "seconds": 0, "asks": 0, "read": 0, "written": 0, "messages": []}
     start, text, session, dollars, turn = state(), key.CHANGES[change], None, 0.0, 0
     first = sh("git", "rev-parse", "HEAD").strip()
@@ -118,7 +118,8 @@ def main():
             row["stopped"] = "the budget is spent"
             break
         turn += 1
-        if "?" in r["text"] and row["asks"] < ASKS and change != "drafts":
+        waits = "?" in r["text"] or state() == start and change not in ("pictures", "names")  # some ask with no question mark: "Proposed: yes."
+        if waits and row["asks"] < ASKS and change != "drafts":
             row["asks"] += 1
             text = answer(r["text"])
             continue
