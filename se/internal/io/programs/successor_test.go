@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -18,8 +17,12 @@ const takerEnv = "SE_TEST_TAKER"
 const newerEnv = "SE_TEST_NEWER"
 
 // asEnv makes the taker a build that "ends" before its first act, one that "waits" before it, or an "old" one, which does
-// not know the handover: it writes at each start whether it has a mark, and lives on when it has one.
-const asEnv = "SE_TEST_AS"
+// not know the handover: it writes at each start whether it has a mark. It lives on when it has one, and else takes the
+// port of portEnv.
+const (
+	asEnv   = "SE_TEST_AS"
+	portEnv = "SE_TEST_PORT"
+)
 
 // taker is the main of the new build.
 func taker() {
@@ -36,8 +39,13 @@ func taker() {
 			os.Exit(2)
 		case "old":
 			marked := os.Getenv(successorEnv) != ""
+			said := fmt.Sprintln("start", marked)
+			if !marked {
+				_, err := net.Listen("tcp", os.Getenv(portEnv))
+				said += fmt.Sprintln("its port, error", err)
+			}
 			f, _ := os.OpenFile(to, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-			_, _ = fmt.Fprintln(f, "start", marked)
+			_, _ = f.WriteString(said)
 			_ = f.Close()
 			if marked {
 				time.Sleep(time.Minute) // nothing comes before its word
@@ -82,7 +90,8 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	}
 	door := handle()
 	take := func(exe, to, as string) error {
-		return Process{}.Successor(exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as), []byte("the values"), door, nil)
+		return Process{}.Successor(exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as, portEnv+"="+ln.Addr().String()),
+			[]byte("the values"), door, nil)
 	}
 	wrote := func(file string, want string) {
 		t.Helper()
@@ -119,12 +128,14 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	wrote(knows, "the values and a caller, error <nil>")
 	seen := filepath.Join(dir, "seen")
 	door = handle()
+	_ = ln.Close() // now only door holds the port
 	if err := take(os.Args[0], seen, "old"); err != nil {
 		t.Fatal(err)
 	}
-	wrote(seen, "start true\nstart false\n")
-	if _, err := door.Stat(); err == nil || !strings.Contains(err.Error(), "closed") {
-		t.Errorf("the socket is still open for the old build: %v", err)
+	wrote(seen, "start true\nstart false\nits port, error <nil>\n")
+	// Not Stat: on Windows it asks the system about the number that a closed file has, and names no closed file.
+	if err := door.Close(); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("a second close of the socket: %v; want %v", err, os.ErrClosed)
 	}
 }
 
