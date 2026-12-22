@@ -14,7 +14,6 @@ import (
 	processfiles "se/process"
 )
 
-
 // note gives the text of a note file.
 func note(name, kind, tags, text string) string {
 	return fmt.Sprintf("---\nname: %s\ndescription: The note %s.\nkind: %s\ntags: [%s]\n---\n\n%s\n", name, name, kind,

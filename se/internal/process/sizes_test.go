@@ -8,6 +8,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/testkit/outputs"
 	"se/internal/work/state"
 )
 
@@ -119,43 +120,12 @@ func TestNoStepPassesOnNothing(t *testing.T) {
 	}
 }
 
-// filled gives a text that says what a hold asks for, for the test of the way through.
-func filled(h msg.Hold) string {
-	var b strings.Builder
-	for i, s := range h.Sections {
-		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
-	}
-	for _, l := range h.Lines {
-		b.WriteString(l.Name + ": `make test`\n")
-	}
-	if h.Verdict {
-		b.WriteString("Verdict: passed, by Kim\n")
-	}
-	if h.Items != nil {
-		b.WriteString("\n- " + h.Items.Prefix + "1: It finds equal photos.")
-		if h.Items.Results {
-			b.WriteString(" Result: pass.")
-		}
-		for _, l := range h.Items.Labels {
-			b.WriteString(" " + l.Name + ": run it on three photos and see one pair.")
-		}
-		b.WriteString("\n")
-	}
-	for _, n := range h.Names {
-		b.WriteString("\nThis answers " + n.Prefix + "1 with a small part.\n")
-	}
-	if len(h.Sections) == 0 && h.Items == nil {
-		b.WriteString("print the pairs of equal photos\n")
-	}
-	return b.String()
-}
-
 // Every step of both sizes can be done: an output that says what the step asks for has no finding.
 func TestEveryStepCanBeDone(t *testing.T) {
 	for _, size := range []string{Small, Full} {
 		f := files.NewFake(files.Rules{})
 		for _, u := range usesOfSize(t, size) {
-			write(f, u.Holds, filled)
+			write(f, u.Holds, outputs.Text)
 			missing, err := state.Missing(u.Holds, f)
 			if err != nil {
 				t.Fatal(err)

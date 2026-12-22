@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/state"
+	"se/internal/testkit/outputs"
 )
 
 // The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
@@ -220,6 +221,9 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	if !found {
 		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
 	}
+	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), state.OutputRule) {
+		t.Errorf("the finding is not kept: %q %s", errs, findingsOf(x))
+	}
 }
 
 // A project that outgrows the small process gets the full one proposed, in one sentence; the person decides.
@@ -267,5 +271,56 @@ func TestSeveralStepsWrittenAtOnce(t *testing.T) {
 	tests(0, "Ran 2 tests in 0.001s\nOK")
 	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "stray.txt is outside") {
 		t.Errorf("a file of no step: %d %q", code, errs)
+	}
+}
+
+// The full process can be walked from the vision to the last gate with the command line alone: each step is the next
+// one after the step before it, and each gate stands open, then passed.
+func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
+	x, tree := worldWith(t, false, false)
+	if err := tree.Seed("se.yaml", []byte("process:\n  size: full\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	x.Programs = p
+	model, err := state.Model(x.Files)
+	if err != nil || len(model) < 50 {
+		t.Fatalf("%d steps, %v", len(model), err)
+	}
+	for i, s := range model {
+		st, err := state.ReadStatus(x)
+		if err != nil || st.Next == nil || st.Next.ID != s.ID {
+			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
+		}
+		exit := 0
+		for _, h := range s.Holds {
+			path := h.In
+			if strings.HasSuffix(path, "/") {
+				path += "out.md"
+			}
+			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
+				t.Fatal(err)
+			}
+			if h.Tests == "fail" {
+				exit = 1
+			}
+		}
+		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
+		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
+			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
+		}
+	}
+	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
+		t.Errorf("at the end: %d %q", code, out)
+	}
+	// a gate whose review failed is not passed
+	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
+		t.Errorf("a failed gate: %d %q", code, errs)
 	}
 }
