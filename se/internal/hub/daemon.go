@@ -243,7 +243,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if broke.why != "" { // else the tries of this minute are used up: the finding stays, and a later tick tries again
 			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broke.why, c.Now()); ok {
 				_, _ = Real{Dir: dir, Doors: d}.Claim()
-				ph.drop(broke.workspace)
+				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
+					<-c.After(dropAfter)
+					ph.drop(broke.workspace)
+				}()
 				return fmt.Errorf("%w: %s", ErrStuck, broke.why)
 			}
 		}
@@ -262,6 +265,10 @@ func dropClients(s *server.Server) {
 		}
 	}
 }
+
+// dropAfter is how long the bus of a stuck part stays open when the daemon leaves: closed at once, it would tell each
+// hook that the door still takes that nobody checked it, where the next daemon would check it.
+const dropAfter = 100 * time.Millisecond
 
 // users gives the user of each connection of the server: the hub's own (by its name), a module's (by its
 // account), the admin's, or the workspace account of a client.

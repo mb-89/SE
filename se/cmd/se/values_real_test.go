@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -66,12 +67,11 @@ func TestRealTheValuesComeBackByThemselves(t *testing.T) {
 	had := r.values()
 	old := r.pid()
 	kill(t, old)
-	start := time.Now()
-	back := map[string]time.Duration{}
-	for time.Since(start) < 70*time.Second && len(back) < count(had) {
+	back := map[string]int{} // the round of 100 ms in which it was back
+	for round := 0; round < 700 && len(back) < count(had); round++ {
 		for n, ok := range r.values() {
 			if _, seen := back[n]; ok && !seen && had[n] {
-				back[n] = time.Since(start).Round(100 * time.Millisecond)
+				back[n] = round
 			}
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -80,14 +80,14 @@ func TestRealTheValuesComeBackByThemselves(t *testing.T) {
 	for _, n := range slices.Sorted(maps.Keys(had)) {
 		switch at, ok := back[n]; {
 		case ok:
-			lines = append(lines, n+" "+at.String())
+			lines = append(lines, n+" "+strconv.Itoa(at))
 		case had[n]:
 			t.Errorf("%s does not come back", n)
 		default:
 			lines = append(lines, n+" -")
 		}
 	}
-	t.Logf("back after the kill (-: nobody wrote it before): %s", strings.Join(lines, ", "))
+	t.Logf("back in this round of 100 ms after the kill (-: nobody wrote it before): %s", strings.Join(lines, ", "))
 	if p := os.Getenv("SE_KEEP_LOG"); p != "" {
 		_ = os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 	}

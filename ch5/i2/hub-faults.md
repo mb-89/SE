@@ -16,10 +16,10 @@ One run per fault, thirty of the new version, with the integration branch at `4d
 | a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 55 lost |
 | a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 58 lost, longest wait 189 ms |
 | a. Documents hangs or spins | stays stuck for good, not told | host ended after 30 s and started again; critical finding |
-| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.3 to 3.4 s; the other session lost 0 |
+| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 3 hooks pass and say "not checked"; checked again after 3.5 s; the other session lost 0 |
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
-| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
-| c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
+| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 to 6 per session lost; values back by themselves |
+| c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms; values back by themselves |
 | d. New version, 5 times before, 30 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 30 of 30; values stay |
 | d. `se check --all` started while a new version takes over | 5 of 10 end with "connection closed" | 0 of 10 |
 
