@@ -313,10 +313,16 @@ func check(b *box, name, repo string) {
 	if err != nil {
 		panic(string(out))
 	}
+	// the resident's own background check of the clone would run beside the timed one
+	f, err := os.OpenFile(filepath.Join(b.dir, "repo", "se.yaml"), os.O_APPEND|os.O_WRONLY, 0)
+	must(err)
+	_, err = f.WriteString("components:\n  se:\n    config:\n      checks:\n        checks:\n          background: \"off\"\n")
+	must(err)
+	must(f.Close())
 	b.kill()
 	b.se("a", "status")
 	var xs, mem []float64
-	for range 5 {
+	for range 3 {
 		c := exec.Command(filepath.Join(b.bin, "se"), "check", "--all")
 		c.Dir, c.Env = filepath.Join(b.dir, "repo"), b.env
 		t := time.Now()

@@ -1,0 +1,20 @@
+today | memory at rest, 1 workspace | 2 processes | 51.7 MB
+today | memory at rest, 2 workspaces used | 2 processes | 52.8 MB
+today | memory after 3200 hooks from 8 sessions | 2 processes | 1710.9 MB | peak 1743.5 MB
+today | memory of se mcp, one per session | 21.0 MB
+one, before the fix of the checker | memory at rest, 1 workspace | 1 processes | 33.5 MB
+one, before the fix of the checker | memory at rest, 2 workspaces used | 1 processes | 37.1 MB
+one, before the fix of the checker | memory after 3200 hooks from 8 sessions | 1 processes | 626.3 MB | peak 627.7 MB
+one, before the fix of the checker | memory of se mcp, one per session | 16.0 MB
+one | memory at rest, 1 workspace | 1 processes | 32.2 MB
+one | memory at rest, 2 workspaces used | 1 processes | 35.7 MB
+one | memory after 3200 hooks from 8 sessions | 1 processes | 51.8 MB | peak 59.6 MB
+one | memory of se mcp, one per session | 16.5 MB
+today-fix | memory at rest, 1 workspace | 2 processes | 51.0 MB
+today-fix | memory at rest, 2 workspaces used | 2 processes | 52.9 MB
+today-fix | memory after 3200 hooks from 8 sessions | 2 processes | 78.8 MB | peak 116.9 MB
+today-fix | memory of se mcp, one per session | 21.0 MB
+today | a second version in the same folder | its next: "next: kickoff: out of date (no checkpoint yet)\nthen: 6.1 6.2" | status: "b: Q ? N ? S ? I 0 W 0 E 0 C 0\n" | values of a kept true | residents 2 and 0
+today | a second version in its own folder | both answer: true true | 2 and 2 processes | 54.3 and 53.5 MB
+one | a second version in the same folder | its next: "next: kickoff: out of date (no checkpoint yet)\nthen: 6.1 6.2" | status: "b: Q ? N ? S ? I 0 W 0 E 0 C 0\n" | values of a kept true | residents 1 and 0
+one | a second version in its own folder | both answer: true true | 1 and 1 processes | 40.1 and 36.3 MB

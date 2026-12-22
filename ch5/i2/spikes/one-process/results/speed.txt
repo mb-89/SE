@@ -1,0 +1,56 @@
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 5.6 | p95 16.9 | worst 25.4
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 5.9 | p95 10.4 | worst 16.2
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 5.9 | p95 16.9 | worst 30.8
+one | a hook answer, a denied push, HTTP (ms) | n 500 | median 6.1 | p95 13.7 | worst 48.2
+one | a hook answer, git status, HTTP (ms) | n 500 | median 5.1 | p95 14.2 | worst 28.6
+one | a hook answer, git status, HTTP (ms) | n 500 | median 5.8 | p95 10.3 | worst 14.7
+one | a hook answer, git status, HTTP (ms) | n 500 | median 5.9 | p95 16.8 | worst 30.8
+one | a hook answer, git status, HTTP (ms) | n 500 | median 6.1 | p95 10.9 | worst 14.1
+one | cold start to the answer of SessionStart (ms) | n 15 | median 197.3 | p95 209.7 | worst 209.7
+one | cold start to the answer of SessionStart (ms) | n 15 | median 197.5 | p95 209.6 | worst 209.6
+one | cold start to the answer of SessionStart (ms) | n 15 | median 207.4 | p95 219.9 | worst 219.9
+one | cold start to the answer of SessionStart (ms) | n 15 | median 227.6 | p95 242.8 | worst 242.8
+one | cold start to the first answer, se status (ms) | n 15 | median 179.7 | p95 202.3 | worst 202.3
+one | cold start to the first answer, se status (ms) | n 15 | median 185.5 | p95 199.1 | worst 199.1
+one | cold start to the first answer, se status (ms) | n 15 | median 185.6 | p95 193.8 | worst 193.8
+one | cold start to the first answer, se status (ms) | n 15 | median 194.4 | p95 244.4 | worst 244.4
+one | se doc get nope.md (ms) | n 40 | median 19.3 | p95 25.3 | worst 29.4
+one | se doc get nope.md (ms) | n 40 | median 24.3 | p95 28.5 | worst 33.1
+one | se doc get nope.md (ms) | n 40 | median 26.4 | p95 49.5 | worst 60.8
+one | se doc get nope.md (ms) | n 40 | median 26.9 | p95 59.9 | worst 67.9
+one | se next (ms) | n 40 | median 38.0 | p95 48.0 | worst 88.1
+one | se next (ms) | n 40 | median 45.7 | p95 70.8 | worst 112.5
+one | se next (ms) | n 40 | median 47.0 | p95 51.8 | worst 53.5
+one | se next (ms) | n 40 | median 62.6 | p95 115.0 | worst 118.5
+one | se status (ms) | n 40 | median 22.6 | p95 27.7 | worst 31.8
+one | se status (ms) | n 40 | median 23.4 | p95 27.7 | worst 28.6
+one | se status (ms) | n 40 | median 28.0 | p95 29.1 | worst 29.7
+one | se status (ms) | n 40 | median 30.3 | p95 53.6 | worst 66.2
+today | a hook answer, a denied push, HTTP (ms) | n 500 | median 6.2 | p95 18.4 | worst 31.9
+today | a hook answer, a denied push, HTTP (ms) | n 500 | median 6.3 | p95 18.3 | worst 42.4
+today | a hook answer, a denied push, HTTP (ms) | n 500 | median 6.3 | p95 18.5 | worst 50.6
+today | a hook answer, a denied push, HTTP (ms) | n 500 | median 6.7 | p95 19.5 | worst 32.1
+today | a hook answer, git status, HTTP (ms) | n 500 | median 6.2 | p95 17.0 | worst 28.6
+today | a hook answer, git status, HTTP (ms) | n 500 | median 6.3 | p95 15.8 | worst 39.6
+today | a hook answer, git status, HTTP (ms) | n 500 | median 6.3 | p95 17.4 | worst 31.4
+today | a hook answer, git status, HTTP (ms) | n 500 | median 6.6 | p95 16.2 | worst 39.9
+today | cold start to the answer of SessionStart (ms) | n 15 | median 187.3 | p95 201.7 | worst 201.7
+today | cold start to the answer of SessionStart (ms) | n 15 | median 195.8 | p95 213.8 | worst 213.8
+today | cold start to the answer of SessionStart (ms) | n 15 | median 206.1 | p95 217.8 | worst 217.8
+today | cold start to the answer of SessionStart (ms) | n 15 | median 206.3 | p95 224.1 | worst 224.1
+today | cold start to the first answer, se status (ms) | n 15 | median 182.9 | p95 215.2 | worst 215.2
+today | cold start to the first answer, se status (ms) | n 15 | median 199.7 | p95 220.4 | worst 220.4
+today | cold start to the first answer, se status (ms) | n 15 | median 215.8 | p95 237.3 | worst 237.3
+today | cold start to the first answer, se status (ms) | n 15 | median 220.4 | p95 239.6 | worst 239.6
+today | se doc get nope.md (ms) | n 40 | median 60.8 | p95 72.8 | worst 74.2
+today | se doc get nope.md (ms) | n 40 | median 62.4 | p95 70.5 | worst 74.3
+today | se doc get nope.md (ms) | n 40 | median 63.0 | p95 74.3 | worst 77.9
+today | se doc get nope.md (ms) | n 40 | median 67.4 | p95 78.1 | worst 80.8
+today | se next (ms) | n 40 | median 112.7 | p95 129.2 | worst 134.8
+today | se next (ms) | n 40 | median 116.7 | p95 137.0 | worst 141.1
+today | se next (ms) | n 40 | median 123.4 | p95 155.1 | worst 155.8
+today | se next (ms) | n 40 | median 126.0 | p95 141.9 | worst 157.6
+today | se status (ms) | n 40 | median 62.7 | p95 70.2 | worst 73.4
+today | se status (ms) | n 40 | median 64.2 | p95 72.7 | worst 78.0
+today | se status (ms) | n 40 | median 64.6 | p95 74.8 | worst 75.4
+today | se status (ms) | n 40 | median 68.1 | p95 82.8 | worst 85.1
