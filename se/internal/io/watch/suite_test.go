@@ -270,6 +270,26 @@ func TestRealGitFile(t *testing.T) {
 	}
 }
 
+// The watched folder has no .git and no .se, and it goes: a mark after that gives an error or nothing, and no panic.
+func TestRealMarkAfterTheRootWent(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real watcher runs with SE_REAL=1")
+	}
+	root := filepath.Join(t.TempDir(), "w")
+	d := openAt(t, root, ".")
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	for open, end := true, time.After(within); open; {
+		select {
+		case _, open = <-d.Changes():
+		case <-end: // this system's watcher stays open
+			open = false
+		}
+	}
+	_ = d.Mark(1)
+}
+
 // openAt watches the folder root once it has dirs.
 func openAt(t *testing.T, root string, dirs ...string) disk {
 	t.Helper()

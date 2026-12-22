@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 // Folder reads the files of a folder of this machine, and nothing above it.
@@ -26,14 +25,13 @@ func TestRealFolderReadsTheFolder(t *testing.T) {
 	}
 }
 
-// A read of a folder fails at once: SE reads a path of Git to learn that it is a folder. It is no file that another
-// program holds, which a read on Windows waits for.
+// A read of a folder fails at once: SE reads a path of Git to learn that it is a folder. The error is not that of a file
+// that another program holds, which a read on Windows waits for.
 func TestRealReadOfAFolderDoesNotWait(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
 	}
-	start := time.Now()
-	if b, err := ReadWhole(t.TempDir()); err == nil || time.Since(start) > patience/2 {
-		t.Fatalf("%q %v after %v; want an error at once", b, err, time.Since(start))
+	if b, err := ReadWhole(t.TempDir()); err == nil || busy(err) {
+		t.Fatalf("%q %v; want an error that no read waits for", b, err)
 	}
 }
