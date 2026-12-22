@@ -2,8 +2,10 @@ package checks
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +30,7 @@ type owned struct {
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
 	src   *watch.Fake
 	told  chan []string
+	slow  atomic.Bool // each batch takes as long as an ask for every file may take
 }
 
 // newOwned gives the owner of a project with the files fs, after its first check of the tree.
@@ -62,7 +65,12 @@ func (w *owned) start(x sio.IO) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	stop, err := own(&Owner{x: x, told: func(ps []string) { w.told <- ps }}, p)
+	stop, err := own(&Owner{x: x, told: func(ps []string) {
+		if w.slow.Load() {
+			x.Clock.(*clock.Fake).Advance(allWait)
+		}
+		w.told <- ps
+	}}, p)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -289,6 +297,23 @@ func TestCommandsAskTheOwner(t *testing.T) {
 	}
 	if got := w.open(); !slices.Equal(got, []string{"trc-001 docs/a.md"}) {
 		t.Errorf("the open findings are %v", got)
+	}
+}
+
+// IT1.6: an ask for every file ends after a while and says that files are due. The command asks again, until it has the
+// findings of all.
+func TestCheckAllAsksUntilNothingIsDue(t *testing.T) {
+	fs := map[string]string{}
+	for i := range 3 * passBatch {
+		fs[fmt.Sprintf("docs/%d.md", i)] = "[gone](gone.md)\n"
+	}
+	w := newOwned(t, fs)
+	w.slow.Store(true)
+	_ = w.disk().Seed("se.yaml", []byte("rule.doc-001.level: error\n"))
+	w.src.Emit("se.yaml")
+	want := fmt.Sprintf("checked %d files: %d findings", len(fs), len(fs))
+	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, want) {
+		t.Errorf("se check --all: %.100s; want %s", a.Result, want)
 	}
 }
 
