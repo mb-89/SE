@@ -3,11 +3,14 @@ package process
 import (
 	"errors"
 	"path"
+	"slices"
 	"testing/fstest"
 
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/settings"
+	"se/internal/vc"
+	wstate "se/internal/work/state"
 	processfiles "se/process"
 )
 
@@ -21,17 +24,46 @@ const (
 	Full    = "full"  // the chapters with their gates
 )
 
-// SizeOf gives the size of the installed process that se.yaml sets; a project that sets none starts small.
-func SizeOf(f sio.Files) string {
-	b, err := f.Read(settings.ProjectFile)
-	if err != nil {
-		return Small
-	}
-	es, _ := settings.ParseProject(b)
-	if es[SizeKey].Value == Full {
+// SizeOf gives the size of the installed process: the one that se.yaml sets, else full for a project that GoesOn with it.
+// Any other project starts small.
+func SizeOf(f sio.Files, g wstate.Git) string {
+	if size, _ := sizeSet(f); size == Full || GoesOn(f, g) {
 		return Full
 	}
 	return Small
+}
+
+// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
+func sizeSet(f sio.Files) (size string, project bool) {
+	b, err := f.Read(settings.ProjectFile)
+	if err != nil {
+		return "", false
+	}
+	es, _ := settings.ParseProject(b)
+	size, _ = es[SizeKey].Value.(string)
+	return size, true
+}
+
+// GoesOn says whether the project goes on with the full process though its se.yaml sets no size: a commit of it has a
+// step that only the full process has, with the output of that step: the id alone can be of a process before the sizes.
+// With no Git (g nil) SE knows of no such step.
+func GoesOn(f sio.Files, g wstate.Git) bool {
+	if size, project := sizeSet(f); size != "" || !project || g == nil {
+		return false
+	}
+	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	if err != nil || len(marks) == 0 {
+		return false
+	}
+	full, _ := Load(processfiles.Full) // no id of it is one of the small process
+	return slices.ContainsFunc(marks, func(c sio.Commit) bool {
+		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
+		if i < 0 {
+			return false
+		}
+		holds, err := wstate.Holds(g, c.ID, wstate.Step{Owns: full.uses[i].Owns})
+		return err == nil && holds
+	})
 }
 
 // Installed loads the process of the installation of the size, embedded in the binary (C42).
@@ -70,17 +102,17 @@ func knowsStepsOf(m, other *Model) {
 	}
 }
 
-// ProjectSteps gives the steps/resolved of the project whose files f reaches (PS1.5): its process model in
+// ProjectSteps gives the steps/resolved of the project whose files and history f and g reach (PS1.5): its process model in
 // process/*.cue, resolved, else the installed process with its guidance. A model that does not load gives its
 // findings and no steps.
-func ProjectSteps(f sio.Files) ([]msg.Step, []msg.Finding) {
+func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil {
 		return nil, []msg.Finding{finding(ruleModel, ModelDir, 0, "the process files cannot be read: "+err.Error(),
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
-		r, fs := InstalledGuidance(SizeOf(f))
+		r, fs := InstalledGuidance(SizeOf(f, g))
 		if hasError(fs) {
 			return nil, fs
 		}
@@ -94,12 +126,12 @@ func ProjectSteps(f sio.Files) ([]msg.Step, []msg.Finding) {
 	return r.Steps(nil), nil
 }
 
-// ProjectGuidance gives the process of the project whose files f reaches, with the installed notes that the tags of its
+// ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its
 // steps pick: the project's own process, else the installed one.
-func ProjectGuidance(f sio.Files) (*Resolution, []msg.Finding) {
+func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil || len(project) == 0 {
-		return InstalledGuidance(SizeOf(f))
+		return InstalledGuidance(SizeOf(f, g))
 	}
 	m, fs := Load(project)
 	r, _ := Resolve(m, processfiles.Guidance) // a note that this process does not use is no fault of the project

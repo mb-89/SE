@@ -1,6 +1,8 @@
 package testsel
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -42,6 +44,27 @@ func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 			t.Errorf("%+v; want a warning on jest with the test command as its remedy", a)
 		}
 	})
+	t.Run("jest is there and does not start", func(t *testing.T) {
+		x, write, _ := feeWorld(t)
+		dir := t.TempDir()
+		for name, text := range map[string]string{"jest": "#!/no/such/node\n", "jest.cmd": "@node jest.js %*\r\n"} { // Windows takes the batch file
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		x.Programs = programs.Real{Dir: dir, Env: []string{"PATH=" + dir}}
+		write("web/a.test.js", "test('a', () => {});\n")
+		o, err := Select(x, "HEAD", []string{"web/a.test.js"}, "HEAD")
+		if err != nil || len(o.Stopped) > 0 || len(o.Notes) != 1 {
+			t.Fatalf("%+v, %v; want one warning, and nothing that stops a push", o, err)
+		}
+		if n := o.Notes[0]; !strings.HasPrefix(n.Cause, "javascript tests not run: jest ") || !strings.Contains(n.Remedy, command) {
+			t.Errorf("%+v; want a warning that names jest, with the test command as its remedy", n)
+		}
+		if why := o.Unproven([]string{"web/a.test.js"}); !strings.HasPrefix(why, "the tests did not run: jest does not start: ") && !strings.HasPrefix(why, "the tests did not run: jest is the batch file ") {
+			t.Errorf("a push says %q; want the name of the tool", why)
+		}
+	})
 	t.Run("a language with no runner", func(t *testing.T) {
 		if n := noRunner([]string{"rust"}); !strings.Contains(n[0].Remedy, command) {
 			t.Errorf("%+v", n)
@@ -70,5 +93,22 @@ func TestRemedyOfATestThatWaits(t *testing.T) {
 	fs = slices.DeleteFunc(fs, func(f api.Finding) bool { return f.Severity == "" })
 	if len(fs) != 2 || fs[0].Remedy != "se test" || fs[1].Remedy != "fix it, then se test" {
 		t.Errorf("%+v", fs)
+	}
+}
+
+// What a push says of its tests: a run of none does not read like one that passed.
+func TestWhatAPushSaysOfItsTests(t *testing.T) {
+	for _, c := range []struct {
+		o    Outcome
+		want string
+	}{
+		{Outcome{Results: Results{Selected: 3, Passed: 2}}, "2 of 3 selected tests pass"},
+		{Outcome{}, "no test ran"},
+		{Outcome{Left: map[string]string{"a": ReasonPassed}}, "no test ran: each passed before on the same inputs"},
+		{Outcome{Results: Results{Selected: 1, Passed: 1}, SuiteOnly: []string{"b"}}, "1 of 1 selected tests pass, 1 suite-only test left for the release suite"},
+	} {
+		if got := c.o.Said(); got != c.want {
+			t.Errorf("%q; want %q", got, c.want)
+		}
 	}
 }
