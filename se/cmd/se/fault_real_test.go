@@ -280,6 +280,24 @@ func TestRealAFileThatIsNotWholeEndsNoHub(t *testing.T) {
 	r.until("a hook is checked again", 10*time.Second, func() bool { return r.hook() == "deny" })
 }
 
+// The critical finding of a module host that stays down counts in se status: the writer of the counts is down with it.
+func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
+	r := newFaultRig(t)
+	r.until("the counts are there", 20*time.Second, func() bool { return strings.Contains(r.run("status"), " C 0") })
+	for last, n := 0, 0; n < 3; n++ {
+		r.until("a module host runs", 5*time.Second, func() bool {
+			p := real.Child(r.pid(), "se")
+			if p == 0 || p == last {
+				return false
+			}
+			last = p
+			return true
+		})
+		kill(t, last)
+	}
+	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+}
+
 // The parts of the module host answer again after its process ended.
 func TestRealTheModuleHostComesBack(t *testing.T) {
 	r := newFaultRig(t)
