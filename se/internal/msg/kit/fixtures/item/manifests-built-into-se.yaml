@@ -988,6 +988,7 @@
       clock:
         what: the system clock
     parameters: []
+    part: true
     ports:
       minute:
         name:
@@ -995,7 +996,7 @@
         port: out state
     sentinel: []
     title: Clock
-  hash: f92f18d5dedc
+  hash: fc4f8f4eec52
   path: se/internal/io/clock/module.yaml
   template: manifest/1
   type: item
