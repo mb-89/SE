@@ -101,6 +101,11 @@ func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out = list
+	} else if o, ok := h.forgeRoute(w, r); ok {
+		if o == nil {
+			return // the route has answered
+		}
+		out = o
 	} else {
 		w.WriteHeader(http.StatusNotFound)
 		return

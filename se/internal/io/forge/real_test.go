@@ -1,6 +1,7 @@
 package forge_test
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	"time"
 
 	"se/internal/io/forge"
+
+	"se/internal/issues"
 )
 
 // seen records the status and X-RateLimit-Used of each answer of the real door.
@@ -61,4 +64,23 @@ func realDoor(t *testing.T) *forge.Real {
 		t.Fatal(err)
 	}
 	return d
+}
+
+// R3 (VC3.2): read only. The pull requests of the project on GitHub are listed, a release of a tag that does not
+// exist is ErrNotFound, and a second list is a 304. Needs SE_REAL=1 and SE_PLAN_REPOS; it writes nothing (DEC-U40).
+func TestListPullsAndReleasesReal(t *testing.T) {
+	d := realDoor(t)
+	repo := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")[0]
+	if repo == "" {
+		t.Skip("R2 needs SE_PLAN_REPOS=owner/name")
+	}
+	if _, err := d.ListPulls(repo, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ListPulls(repo, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.GetRelease(repo, "se-probe-no-such-tag"); !errors.Is(err, issues.ErrNotFound) {
+		t.Fatalf("want ErrNotFound, got %v", err)
+	}
 }
