@@ -217,7 +217,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | OP1: who pays \| when? goes to chapter 6 | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
+		`| CH1 | point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
 		"Bottom line: the reviewer says passed."} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)

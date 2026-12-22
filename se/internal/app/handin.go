@@ -75,7 +75,7 @@ func issueOf(x sio.IO, s state.Step) (string, error) {
 	if len(points) > 0 {
 		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
 		for i, p := range points {
-			b.WriteString(row("CH"+strconv.Itoa(i+1), p.ID+": "+p.Point+" goes to "+p.Disposition, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
+			b.WriteString(row("CH"+strconv.Itoa(i+1), "point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
 		}
 	}
 	if len(items) > 0 {

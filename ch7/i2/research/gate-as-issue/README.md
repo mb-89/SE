@@ -1,6 +1,6 @@
 # A gate as an issue
 
-**Bottom line.** It works, with less code. The agents hand in a gate as one small issue. Your bless passes it, and the merge
+**Bottom line.** It works, with some 900 lines less code. The agents hand in a gate as one small issue. Your bless passes it, and the merge
 brings the bless into the project. SE asks GitHub nothing. The spike is on `work/gate-issue` (SE) and `work/step-issue`
 (se-flow), both unblessed.
 
@@ -52,4 +52,5 @@ Nobody calls `vc.PushGate` any more. #2804 wants to remove it, so it stands on t
 
 - **A project without GitHub:** no merge writes the lines there, so no gate passes. Proposed: you type y in your own terminal,
   and SE writes the same lines. It is the same question as for a release.
-- **Not built:** the flow tool has not merged a real step issue yet, and nobody has looked at the page of one on a phone.
+- **Not tried:** the flow tool has not merged a real step issue on GitHub yet. A test of its page reads and blesses one at the width of
+  a phone.
