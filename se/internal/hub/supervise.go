@@ -96,6 +96,8 @@ type SuperviseConfig struct {
 	Record Record
 	URL    string // where the hub listens, for the module programs
 	Locks  string // the folder of the module version locks
+	// Wait gives the wait that the contracts declare for a request, 0 for none; nil: no request declares one.
+	Wait func(name string) time.Duration
 }
 
 // The supervisor's times (S11, S13).
@@ -412,8 +414,12 @@ func (s *Supervisor) forward(workspace, name string, comp Component, m *mod, ask
 		err error
 	}
 	res := make(chan result, 1)
+	most := wait
+	if s.c.Wait != nil {
+		most = max(most, s.c.Wait(name))
+	}
 	go func() {
-		b, err := m.conn.Request(module.Subject(workspace, name), ask, wait)
+		b, err := m.conn.Request(module.Subject(workspace, name), ask, most)
 		res <- result{b, err}
 	}()
 	stopped := refused(comp.Name+" stopped while it answered; ask again",

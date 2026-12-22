@@ -14,6 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -738,6 +739,59 @@ func TestRouteNamesNoType(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// waitConn records how long each request may wait.
+type waitConn struct {
+	Conn
+	waits map[string]time.Duration
+}
+
+func (c waitConn) Request(subject string, data []byte, timeout time.Duration) ([]byte, error) {
+	c.waits[subject] = timeout
+	return c.Conn.Request(subject, data, timeout)
+}
+
+// The wait that contracts.cue declares for a request holds on each way it takes: the module host asks the hub, and the
+// hub asks a responder in the module host.
+func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
+	b, _ := openBus(t, func(t *testing.T) machine {
+		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
+		return machine{m: f, c: f.clock, kill: f.Kill}
+	}, Options{})
+	waits := map[string]time.Duration{}
+	hb, stop, err := forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	learn, _ := hb.Port("learn")
+	stopAnswer, err := learn.Answer("retro/run", func(msg.Message) ([]msg.Message, error) {
+		return []msg.Message{&msg.Answer{Text: "the report"}}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stopAnswer()
+	agent, _ := hb.Port("agent")
+	if _, err := agent.Call("retro/run", &msg.Request{Kind: "retro/run", Args: map[string]any{}, Actor: "person", Proof: "shell prompt"}); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	for subject, got := range waits {
+		call, ask := subject == module.OpSubject(module.OpCall, Workspace("/work/test")), strings.HasPrefix(subject, module.AskSubject(""))
+		if call || ask {
+			asked++
+			if got < 10*time.Minute {
+				t.Errorf("%s waits %s; want the 10 minutes of retro/run", subject, got)
+			}
+		} else if got > module.HostWait {
+			t.Errorf("%s waits %s; want at most %s: it is no call", subject, got, module.HostWait)
+		}
+	}
+	if asked != 2 {
+		t.Errorf("the request took %d of the 2 ways: %v", asked, waits)
+	}
 }
 
 // A request that declares its own wait in contracts.cue is waited for that long; any other for the bus's wait.

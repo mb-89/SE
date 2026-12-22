@@ -49,7 +49,22 @@ type partHost struct {
 	sessions sessions
 }
 
-// workspace gives the bus of the workspace of top; the contracts are compiled once, at the first use (DEC-U84).
+// compile compiles the contracts once, at the first use (DEC-U84).
+func (p *partHost) compile() error {
+	p.once.Do(func() { p.c, p.cerr = Embedded() })
+	return p.cerr
+}
+
+// waitOf gives the wait that the contracts declare for the request name; 0 for none.
+func (p *partHost) waitOf(name string) time.Duration {
+	if p.compile() != nil {
+		return 0
+	}
+	names, _ := p.c.Checker.Names()
+	return names[name].Wait
+}
+
+// workspace gives the bus of the workspace of top.
 func (p *partHost) workspace(top string) (sio.Hub, bool) {
 	if top == "" {
 		return nil, false
@@ -65,8 +80,7 @@ func (p *partHost) workspace(top string) (sio.Hub, bool) {
 			return nil, false
 		}
 	}
-	p.once.Do(func() { p.c, p.cerr = Embedded() })
-	if p.cerr != nil {
+	if p.compile() != nil {
 		return nil, false
 	}
 	p.mu.Lock()
