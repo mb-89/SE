@@ -93,7 +93,7 @@ SE: a tool.
 Measure: time.
 
 | F9 | Nine lives. SE shall live:<br>a. Eat: the cat eats.<br>b. Backlogged: two. | Functional | a. Test | It lives | UC1 to UC3, Tools, R1 | x |
-| Q7 | SE shall be fast. | Quality | Analysis | Speed | - | x |
+| Q7 | SE shall be fast. | Quality | Analysis | Speed | - | Fast enough, everywhere |
 | R1 | Risk | It dies | 1 | 5 | F9 | open |
 | R2 | Risk | Nobody names it | 1 | 5 | F9 | open |
 '''
@@ -119,7 +119,7 @@ class Chain(unittest.TestCase):
                                        'why': 'It lives', 'path': 'w.md', 'up': ['UC1', 'UC2', 'Tools', 'R1'],
                                        'way': ['UC1', 'Story 1', 'Tools']})
         self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9'], 'way': ['UC1', 'Story 1', 'Tools']})
-        self.assertNotIn('title', items['Q7'])
+        self.assertEqual(items['Q7']['title'], 'Fast enough', 'no name in the text: the first words of Adds')
         self.assertEqual((items['UC1']['text'], items['UC2']['text']), ('Open the tin.', 'Pet it.'))
         self.assertEqual(items['Story 1']['text'], 'As a user, I want a cat.\nThe goal is joy.')
 

@@ -176,6 +176,8 @@ def items_of(work, files, work_path='board-export/work.md'):
     for rid, c in rows:
         parts = re.split(r'(?:^|<br>)(?=[a-z]\. )', c[1])
         title, text = _named(parts[0], '.')
+        # a requirement whose text starts with no name takes the first words of its Adds column
+        title = title or re.split(r'[,;:.] ', c[6])[0].replace('*', '')
         source, bad = from_cell(c[5])
         errors += [f'{rid}: {e}' for e in bad]
         out[rid] = _item(LEVELS[0], title, text, source.pop(''), work_path, c[4])
