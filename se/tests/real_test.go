@@ -121,7 +121,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 			err = w.git("commit", "-q", "--allow-empty", "-m", "start")
 		}
 		if err == nil && step == "se_project" {
-			if err = w.write("se.yaml", "{}\n"); err == nil {
+			if err = w.write("se.yaml", "project: {}\n"); err == nil {
 				if err = w.git("add", "se.yaml"); err == nil {
 					err = w.git("commit", "-q", "-m", "se project")
 				}
@@ -238,7 +238,7 @@ func (w *realWorld) setup(c *Case, step string, v any) error {
 // home is the scratch home of the case, a folder outside the repository; every run of the case has it as HOME.
 func (w *realWorld) home(c *Case) string {
 	h := filepath.Join(w.harness, "home")
-	c.Extra["HOME"] = h
+	c.Extra["HOME"], c.Extra["USERPROFILE"] = h, h
 	return h
 }
 

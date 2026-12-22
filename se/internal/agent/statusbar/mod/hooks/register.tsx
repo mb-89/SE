@@ -1,18 +1,25 @@
 // SE's status band (DEC-U61): one band above the prompt, always two lines, every slot reserved.
-//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                        [+]
-//   line 2  STATE <state text>
+//   line 1  SE<major><*> Q.. N.. S.. I.. W.. E.. C..                         [+]
+//   line 2  STATE <state text>                                              [?]
 //   [+]     one separator line, then one line per item: what it is and the slash command for more.
 // It reads the feed .se/status.json, which SE's daemon writes at the session start, at each prompt and every 5 s,
 // from work/state and install/record (statusbar.Refresh), with the daemon's time as beat (AB5.4). An old beat:
-// C!! and the hub down on line 2. With no feed, it draws ?? in every slot, so the band shows from
-// the session start. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
+// C!! and the hub down on line 2. A folder that is no SE project has no feed: the band shows the version, ?? in each
+// count, and that no project is here yet; in a repository, that it found no marker of SE (sio.MarkOf). The sign that SE is there is this band: the agent does
+// not introduce itself. [?] puts /se:help in the prompt box, on each surface that has one. Nothing opens on hover; no badge; no row under the prompt. It ships in SE's generated plugin se.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Status } from '../types'
 
 const FILE = '.se/status.json'
+const VERSION = '' // the plugin's generator writes SE's version here
+const HELP = '/se:help'
+const NO_PROJECT = 'no project here yet: say what you want to build'
+const NO_MARKER = '' // the plugin's generator writes the sentence here (msg.NoMarker)
+const MARKER = '' // the plugin's generator writes the pattern of the line that marks an SE project here (sio.MarkLine)
 const status = atom({ plugin: 'se', key: 'status' } as const, {} as Status)
+const theirs = atom({ plugin: 'se', key: 'theirs' } as const, false) // a repository with no feed of SE
 const isOpen = atom({ plugin: 'se', key: 'isOpen' } as const, false)
 
 const KEYS = ['Q', 'N', 'S', 'I', 'W', 'E', 'C'] as const
@@ -41,9 +48,9 @@ const down = (s: Status, now: number) => typeof s.beat === 'number' && now - s.b
 const hubDown = atom({ plugin: 'se', key: 'hubDown' } as const, false)
 
 const newer = (s: Status) => s.update === true
-const NO_PROJECT = 'no project here yet: say what you want to build'
-const noProject = (s: Status) => Object.keys(s).length === 0 // a folder that is no SE project has no feed
-const major = (s: Status) => (s.version && /^\d+/.test(s.version) ? s.version.split('.')[0] : '??')
+const version = (s: Status) => s.version || VERSION
+const major = (s: Status) => (/^\d+/.test(version(s)) ? version(s).split('.')[0] : '??')
+const noProject = (s: Status) => Object.keys(s).length === 0
 // "SE7  ", "SE13*": the major version and the star cell, always five cells.
 const head = (s: Status) => `SE${major(s)}${newer(s) ? '*' : ' '}`.padEnd(5).slice(0, 5)
 
@@ -57,12 +64,30 @@ export const parse = (raw: string): Status => {
   }
 }
 
+// marked says whether se.yaml has the marker of SE. Which project without it is one of SE too, only the program knows: it
+// writes the feed there.
+const marked = async ($: any) => {
+  try { return new RegExp(MARKER, 'm').test(await $.fs.read('se.yaml')) } catch { return false }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     let last: string | null = null
+    let old: string | null = null // the feed from before, while it can be the one of a project that left SE
+    let first = true
     const load = async () => {
       let raw = ''
       try { raw = await $.fs.read(FILE) } catch { raw = '' }
+      if (first && raw && !(await marked($))) old = raw
+      first = false
+      if (raw === old) raw = '' // the daemon takes it away, or writes a new one: then SE manages the project
+      else old = null
+      let git = false
+      for (const f of ['.git/HEAD', '.git']) { // a linked working tree has a file .git
+        if (!raw && !git) try { git = Boolean(await $.fs.read(f)) } catch { git = false }
+      }
+      if (git) git = !(await marked($)) // a fresh clone of an SE project has no feed yet
+      if (git !== (await read($, theirs))) await update($, theirs, () => git)
       const s = parse(raw)
       const isDown = down(s, await $.clock.now())
       if (isDown !== (await read($, hubDown))) await update($, hubDown, () => isDown) // redraws only on a change
@@ -80,7 +105,10 @@ export const register: Register = on => {
     const s = await read($, status)
     const open = await read($, isOpen)
     const isDown = await read($, hubDown)
+    const foreign = await read($, theirs)
     const { Box, Text, Button } = $.ui.resolve(e) as any
+    // The last cell of a line, at the far right: it keeps its place, and the text left of it is cut.
+    const atRight = (cell: any) => <Box flexShrink={0} marginLeft={1}>{cell}</Box>
 
     // One count: its letter and two digits, grey at 0 or unknown, else plain or its colour.
     const count = (k: string) => {
@@ -91,38 +119,47 @@ export const register: Register = on => {
       return COLOR[k] ? <Text key={`n${k}`} color={COLOR[k]}>{text}</Text> : <Text key={`n${k}`}>{text}</Text>
     }
     const countsLine = KEYS.flatMap((k, i) => (i ? [<Text key={`g${k}`}> </Text>, count(k)] : [count(k)]))
-    const step = isDown ? DOWN : noProject(s) ? NO_PROJECT : s.step && s.step.trim() ? s.step : '??'
+    const step = isDown ? DOWN : noProject(s) ? (foreign ? NO_MARKER : NO_PROJECT) : s.step && s.step.trim() ? s.step : '??'
 
     // One dashboard line: a label in the six-cell column, what it is, and the slash command on the right.
     const row = (k: string, label: any, what: string, cmd: string) => (
       <Box key={k} flexDirection="row">
-        <Box width={6}>{typeof label === 'string' ? <Text weight="semibold">{label}</Text> : label}</Box>
-        <Box flexGrow={1}><Text dimColor wrap="truncate-end">{what}</Text></Box>
-        <Text>{cmd}</Text>
+        <Box width={6} flexShrink={0}>{typeof label === 'string' ? <Text weight="semibold">{label}</Text> : label}</Box>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text dimColor wrap="truncate-end">{what}</Text></Box>
+        {atRight(<Text>{cmd}</Text>)}
       </Box>
     )
-    const version = s.version
-      ? `SE ${s.version}${newer(s) ? ', a newer SE is out' : ''}`
+    const versionText = version(s)
+      ? `SE ${version(s)}${newer(s) ? ', a newer SE is out' : ''}`
       : 'SE version not known'
+
+    // The question is the person's: help only begins the line, and never writes over a draft.
+    const help = async () => {
+      const draft = (await $.prompt.read()).text
+      const done = draft.trim() === '' && (await $.prompt.fill({ text: HELP + ' ' })).isFilled
+      if (!done) $.ui.toast(`Help: type ${HELP} <question>`)
+    }
 
     return (
       <Box key="se-band" mono flexDirection="column">
-        <Box flexDirection="row">
-          <Box flexGrow={1}>
+        <Box key="line1" flexDirection="row">
+          <Box flexGrow={1} flexShrink={1} minWidth={0}>
             <Text wrap="truncate-end"><Text weight="semibold">{head(s)}</Text> {countsLine}{s.part ? '+' : ''}</Text>
           </Box>
-          <Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />
+          {atRight(<Button key="more" plain label={open ? '[-]' : '[+]'} onPress={() => update($, isOpen, v => !v)} />)}
         </Box>
-        <Box flexDirection="row">
-          <Box width={6}><Text weight="semibold">STATE</Text></Box>
-          <Box flexGrow={1}>
+        <Box key="line2" flexDirection="row">
+          <Box width={6} flexShrink={0}><Text weight="semibold">STATE</Text></Box>
+          <Box flexGrow={1} flexShrink={1} minWidth={0}>
             {isDown ? <Text wrap="truncate-end" color="error">{step}</Text> : <Text wrap="truncate-end">{step}</Text>}
           </Box>
+          {atRight(<Button key="help" plain label="[?]" onPress={help} />)}
         </Box>
         {open ? (
           <Box flexDirection="column">
             <Text dimColor wrap="clip">{'─'.repeat(240)}</Text>
-            {row('v', head(s).trimEnd(), version, '/se:status')}
+            {row('h', '[?]', 'ask about a word, a letter or a number of SE', HELP)}
+            {row('v', head(s).trimEnd(), versionText, '/se:status')}
             {KEYS.map(k => row(`c${k}`, count(k), k === 'C' && isDown ? DOWN : MEANING[k], `/se:status ${k}`))}
           </Box>
         ) : null}

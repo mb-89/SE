@@ -7,7 +7,6 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/settings"
 )
 
 // Beat is how often the band part writes the feed of each open workspace (AB5.4). The band shows the hub as down
@@ -22,12 +21,25 @@ func band(env map[string]string) hub.Part {
 		notes := bandNotes(env, clock.Real{})
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(env, top) // once, not at each beat: it parses the manifests of the modules
-			return beater(clock.Real{}, notes, func(string) (statusbar.Files, bool) {
-				_, err := fs.Read(settings.ProjectFile) // a foreign project gets no feed: SE keeps no file there (AB5 B2)
-				return fs, err == nil
-			})(top, hb)
+			return beater(clock.Real{}, notes, feedOf(fs))(top, hb)
 		})
 		return func() {}, nil
+	}
+}
+
+// feedOf says whether the folder of fs is an SE project now. A foreign project gets no feed: SE keeps no file there (AB5
+// B2). A project that left SE loses its feed: an old one would show the hub as down there for ever.
+func feedOf(fs sio.Files) func(top string) (statusbar.Files, bool) {
+	left := false // the feed was taken away already
+	return func(string) (statusbar.Files, bool) {
+		if sio.IsProject(fs) {
+			left = false
+			return fs, true
+		}
+		if !left {
+			left = fs.Remove(statusbar.File, statusbar.Instance) == nil
+		}
+		return nil, false
 	}
 }
 

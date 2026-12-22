@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 )
@@ -22,10 +23,14 @@ func formatOf(formats map[string]string, p string) string {
 // a first line `# format: ...`.
 const formatLine = `(?m)(^\s*(#\s*)?format\s*[:=]\s*"?|"format"\s*:\s*")%s/[0-9]+`
 
-// noFormat is se-002 (C41 error 1): a file SE writes that has no format line naming its format.
+// noFormat is se-002 (C41 error 1): a file SE writes that has no format line naming its format. Other tools have a
+// modules.yaml too.
 func noFormat(formats map[string]string, p string, b []byte) []Finding {
 	f := formatOf(formats, p)
 	name, _, _ := strings.Cut(f, "/")
+	if p == modulesPath && otherModules(b) || bytes.IndexByte(b, 0) >= 0 { // a picture holds no line
+		return nil
+	}
 	if regexp.MustCompile(strings.Replace(formatLine, "%s", regexp.QuoteMeta(name), 1)).Match(b) {
 		return nil
 	}

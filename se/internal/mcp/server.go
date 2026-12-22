@@ -32,9 +32,6 @@ func Versions() []string { return []string{"2025-11-25", "2025-06-18", "2025-03-
 type Server struct {
 	// Tools is the registry the agent tools come from.
 	Tools *resolve.Registry
-	// Answered says whether an element of this build answers the request. nil: none does, so every call gives
-	// "not built yet".
-	Answered func(request string) bool
 	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
 	Here map[string]cli.Here
 	// Hub is the machine's hub. nil: this run has none.
@@ -160,7 +157,7 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		a.Write(t.AgentName(), &out, &out)
 		return result(strings.Join(append(lines, strings.TrimSuffix(out.String(), "\n")), "\n"), a.Kind != cli.Done)
 	}
-	if t.Request == "" || s.Answered == nil || !s.Answered(t.Request) {
+	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)
 	}
 	if s.Hub == nil {
@@ -182,6 +179,10 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	}
 	refused := false
 	for _, m := range ms {
+		if v, ok := m.(*msg.Verdict); ok && cli.Warning(v) != "" { // the call went through: the text says why to take care (PS3.6 V2)
+			lines = append(lines, cli.Warning(v))
+			continue
+		}
 		if v, ok := m.(*msg.Verdict); ok && !v.Allow {
 			refused = true
 			lines = append(lines, cli.RefusedLine(&msg.Refusal{Cause: v.Cause, Expectation: v.Expectation, Remedy: v.Remedy}))

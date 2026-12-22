@@ -9,8 +9,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -98,7 +101,8 @@ func words(line string) []string {
 	return out
 }
 
-// L1 (card): every story command runs, and prints its help with -h.
+// L1 (card): every story command is registered, and prints its help with -h. That each one answers is the smoke test of
+// the installed program.
 func TestStoryCommandsRunWithHelp(t *testing.T) {
 	reg := tools(t)
 	// The stories name commands that SE does not offer (the map removed of internal/resolve/stories_test.go).
@@ -107,13 +111,7 @@ func TestStoryCommandsRunWithHelp(t *testing.T) {
 		if removed(w) {
 			continue
 		}
-		h := fakehub.New(t, "shell")
-		l := cli.Line{Tools: reg, Hub: h.Hub()}
-		code, out, errs := run(l, w...)
-		if code != 0 && code != 3 {
-			t.Errorf("se %s: exit %d, want 0 (done) or 3 (not built yet): %q %q", strings.Join(w, " "), code, out, errs)
-			continue
-		}
+		l := cli.Line{Tools: reg}
 		if len(w) == 1 && w[0] == "-h" {
 			continue
 		}
@@ -123,7 +121,7 @@ func TestStoryCommandsRunWithHelp(t *testing.T) {
 			continue
 		}
 		tool, _ := reg.Get(name)
-		code, out, errs = run(l, append(strings.Fields(name), "-h")...)
+		code, out, errs := run(l, append(strings.Fields(name), "-h")...)
 		if code != 0 || errs != "" || !strings.HasPrefix(out, "usage: se "+name) || !strings.Contains(out, tool.Purpose) {
 			t.Errorf("se %s -h: exit %d, %q %q; want the usage and the purpose", name, code, out, errs)
 		}
@@ -180,17 +178,19 @@ func TestCommandAppearsOnlyInItsPlaces(t *testing.T) {
 	}
 }
 
-// L3: a command whose request no element answers prints its help, then a refusal with Q5, exit 3.
+// L3: a command whose manifest names no request prints its help, then a refusal with Q5, exit 3.
 func TestNotBuiltPrintsHelpAndRefuses(t *testing.T) {
-	reg := tools(t)
+	reg, err := resolve.New([]*resolve.Manifest{{Element: "shell", Commands: []resolve.Command{
+		{Name: "later", Purpose: "comes later", Places: map[string]string{resolve.PlaceShell: "does it"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	l := cli.Line{Tools: reg}
-	for _, name := range []string{"next", "cockpit"} {
-		code, out, errs := run(l, strings.Fields(name)...)
-		_, help, _ := run(l, append(strings.Fields(name), "-h")...)
-		if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: "+name+": ") ||
-			!strings.Contains(errs, "not built yet") || !strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
-			t.Errorf("se %s: %d %q %q; want its help, then the refusal, exit 3", name, code, out, errs)
-		}
+	code, out, errs := run(l, "later")
+	_, help, _ := run(l, "later", "-h")
+	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: later: ") ||
+		!strings.Contains(errs, "not built yet") || !strings.Contains(errs, "; expected: ") || !strings.Contains(errs, "; remedy: ") {
+		t.Errorf("se later: %d %q %q; want its help, then the refusal, exit 3", code, out, errs)
 	}
 }
 
@@ -336,17 +336,46 @@ func sample(t *testing.T, typ string) (json.RawMessage, msg.Message) {
 	return json.RawMessage(`{"answer":` + string(b) + `}`), m
 }
 
+// offered gives the examples of a person's line for the commands that SE offers in the shell now.
+func offered(t *testing.T) []example {
+	t.Helper()
+	l := cli.Line{Tools: tools(t)}
+	return slices.DeleteFunc(shellExamples(t), func(ex example) bool {
+		name, _ := l.Find(ex.words)
+		tool, _ := l.Tools.Get(name)
+		return !tool.In(resolve.PlaceShell) || ex.ask.Actor != "person"
+	})
+}
+
+// An answer that is a verdict: an allowed act says what it did; a refusing one is a refusal, exit 2.
+func TestShellShowsAVerdict(t *testing.T) {
+	for _, c := range []struct {
+		v         *msg.Verdict
+		code      int
+		out, errs string
+	}{
+		{&msg.Verdict{Allow: true, Reason: "pushed 1a2b3c4 to origin/main"}, 0, "pushed 1a2b3c4 to origin/main\n", ""},
+		{&msg.Verdict{Cause: "one open error", Expectation: "no open error", Remedy: "fix it"}, 2, "",
+			"se: refused: one open error; expected: no open error; remedy: fix it\n"},
+	} {
+		code, out, errs := run(cli.Line{Tools: tools(t), Hub: warnHub{answer: c.v}}, "push")
+		if code != c.code || out != c.out || errs != c.errs {
+			t.Errorf("se push: %d %q %q; want %d %q %q", code, out, errs, c.code, c.out, c.errs)
+		}
+	}
+}
+
 // L5 (contracts.md, shell): for each example of a shell line, the fake responder answers; the command sends the
 // example's ask, and prints the answer.
 func TestShellTakesTheAnswer(t *testing.T) {
 	reg := tools(t)
-	for _, ex := range shellExamples(t) {
+	for _, ex := range offered(t) {
 		t.Run(ex.request+"/"+ex.name, func(t *testing.T) {
 			h := fakehub.New(t, "shell")
 			reply, answer := sample(t, ex.answers)
 			h.Script(fakehub.Call{Name: ex.request, Reply: reply})
 			// RG1.6: a reserved act asks y/N on a terminal, and the person answers y.
-			l := cli.Line{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true },
+			l := cli.Line{Tools: reg, Hub: h.Hub(),
 				Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
 			name, _ := l.Find(ex.words)
 			tool, _ := reg.Get(name)
@@ -391,7 +420,7 @@ func TestShellPassesOnTheRefusal(t *testing.T) {
 	h := fakehub.New(t, "shell")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a chat setting from the shell",` +
 		`"expectation":"the shell sets project settings","remedy":"add --project and --why"}}`)})
-	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Answered: func(string) bool { return true }}
+	l := cli.Line{Tools: tools(t), Hub: h.Hub()}
 	code, out, errs := run(l, "cfg", "set", "finding.no-example", "warn")
 	h.Done()
 	if code != 2 || out != "" || errs != "se: refused: a chat setting from the shell; expected: the shell sets project "+
@@ -451,10 +480,10 @@ func TestStatusFilter(t *testing.T) {
 		{[]string{"findings and not I and not C"}, w + e},
 		{[]string{"/^[WE]$/"}, "no count matches the filter /^[WE]$/\n"}, // a pattern reads the text, not the kind
 		{[]string{"kind: /^[WE]$/"}, w + e},
-		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n"},
+		{[]string{"notes"}, "N02  open notes; more: se retro (the next retro reads them)\n"},
 		{[]string{"X"}, "no count matches the filter X\n"},
 		{[]string{`kind == "S"`}, s}, // IT3.2: Bases too
-		{[]string{"count >= 2"}, "N02  open notes; more: /se:retro (the next retro reads them)\n"},
+		{[]string{"count >= 2"}, "N02  open notes; more: se retro (the next retro reads them)\n"},
 	} {
 		code, out, errs := run(l, append([]string{"status"}, c.words...)...)
 		if code != 0 || errs != "" || out != c.out {
@@ -473,7 +502,7 @@ func TestStatusFilter(t *testing.T) {
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
 	_, q, _ := run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "Q")
-	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n     not known: no part of SE gave this count\n" {
+	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n"+unknownQ {
 		t.Errorf("Q is not known: %q", q)
 	}
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
@@ -512,6 +541,45 @@ func TestStatusSaysThatItsCountIsNotWhole(t *testing.T) {
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"I": 0, "W": 3, "E": 0, "C": 0, "part": "2 rules not checked"}})
 	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status"); out != "Q ? N ? S ? I 0 W 3 E 0 C 0 (2 rules not checked)\n" {
 		t.Errorf("%q", out)
+	}
+}
+
+// unknownQ is true for each cause: no read yet, an se-flow that saves none or a newer form, no GitHub origin.
+const unknownQ = "     not known: SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE\n"
+
+// In a foreign project SE counts no queue, whatever se-flow saved: no command helps, and the line names none.
+func TestStatusQInAForeignProject(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": "?", "foreign": "other"}})
+	if _, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "Q"); !strings.HasSuffix(out, "\n     not known: this is a foreign project: SE counts no queue there\n") {
+		t.Errorf("%q", out)
+	}
+}
+
+// SE does not read Q itself: se status says how old it is, and who reads it.
+func TestStatusSaysHowOldQIs(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 14, 9, 12, 0, 0, time.UTC))
+	for _, w := range []struct {
+		queued, line, q string
+	}{
+		{"2026-12-14T09:00:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 12 min old)\n", "     Q is 12 min old: se-flow read the cards then\n"},
+		{"2026-12-14T04:10:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 5 h old)\n", ""},
+		{"2026-12-10T09:00:00Z", "Q 2 N ? S ? I ? W ? E ? C ? (Q is 4 days old)\n", ""},
+		{"", "Q ? N ? S ? I ? W ? E ? C ?\n", unknownQ},
+	} {
+		vs := map[string]any{}
+		if w.queued != "" {
+			vs = map[string]any{"Q": 2, "queued": w.queued}
+		}
+		h := fakehub.New(t, "shell")
+		h.GivenMessages("work/state", &msg.State{Kind: "status", Values: vs})
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Clock: c}
+		if _, out, _ := run(l, "status"); out != w.line {
+			t.Errorf("%s: %q; want %q", w.queued, out, w.line)
+		}
+		if _, out, _ := run(l, "status", "Q"); !strings.HasSuffix(out, w.q) {
+			t.Errorf("%s: se status Q: %q; want %q", w.queued, out, w.q)
+		}
 	}
 }
 
@@ -588,6 +656,57 @@ func TestRefusedStartShowsEveryError(t *testing.T) {
 	if len(got) != 2 || !strings.HasPrefix(got[0], "se: refused: "+resolve.IDWriterTwo+": work/state") ||
 		!strings.HasPrefix(got[1], "se: refused: "+resolve.IDNameMissing+": release/status") {
 		t.Errorf("the refusal lines: %q", got)
+	}
+}
+
+// warn is a verdict that lets the action through with a cause: a sentinel rule at warn (PS3.1 R10).
+func warn() *msg.Verdict {
+	return &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}
+}
+
+// T1 (PS3.6): a verdict that allows with a cause gives the warning line; a refusal and a plain allow give "".
+func TestWarningLine(t *testing.T) {
+	if got, want := cli.Warning(warn()), "warning: git.no-verify: --no-verify skips the pre-push checks"; got != want {
+		t.Errorf("a warn verdict gives %q, want %q", got, want)
+	}
+	if got, want := cli.Warning(&msg.Verdict{Allow: true, Cause: "a cause"}), "warning: a cause"; got != want {
+		t.Errorf("a warn verdict with no guard gives %q, want %q", got, want)
+	}
+	for name, v := range map[string]*msg.Verdict{
+		"a refusal":     {Allow: false, Guard: "git.force-push", Cause: "no"},
+		"a plain allow": {Allow: true, Reason: "no guard objects"},
+		"nil":           nil,
+	} {
+		if got := cli.Warning(v); got != "" {
+			t.Errorf("%s gives %q, want none", name, got)
+		}
+	}
+}
+
+// warnHub is a hub whose every call answers one message. No contract has a shell command answer with a verdict yet, so
+// the fake hub, which holds the wiring to the contracts, cannot give this answer (PS3.6 F4).
+type warnHub struct {
+	sio.HubPort
+	answer msg.Message
+}
+
+func (h warnHub) Port(string) (sio.HubPort, error) { return h, nil }
+func (warnHub) Close()                             {}
+func (h warnHub) Call(string, msg.Message) ([]msg.Message, error) {
+	return []msg.Message{h.answer}, nil
+}
+
+// T3 (PS3.6, card): an answer with a warn verdict prints the warning on standard error and exits 0.
+func TestShellShowsAWarning(t *testing.T) {
+	reg := tools(t)
+	ex := offered(t)[0]
+	l := cli.Line{Tools: reg, Hub: warnHub{answer: warn()},
+		Stdin: strings.NewReader("y\n"), Terminal: func(io.Reader) bool { return true }}
+	code, out, errs := run(l, ex.words...)
+	if want := "se: warning: git.no-verify: --no-verify skips the pre-push checks"; code != 0 || !strings.Contains(errs, want) ||
+		strings.Contains(out, "no-verify") {
+		t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q on standard error only", ex.line, code, out, errs, want)
 	}
 }
 

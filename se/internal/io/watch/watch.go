@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	sio "se/internal/io"
 )
@@ -15,6 +16,12 @@ import (
 // buffer is the room of the channel of changes. A full channel blocks the watcher; the system then reports an
 // overflow, which reaches the reader as Lost.
 const buffer = 4096
+
+// here says whether root still leads to the folder that was was read from.
+func here(root string, was os.FileInfo) bool {
+	fi, err := os.Stat(root)
+	return err == nil && os.SameFile(fi, was)
+}
 
 // skip tells whether a path relative to the root is not watched: .git, a folder or a file, and everything in it.
 func skip(rel string) bool {
@@ -26,6 +33,7 @@ type Fake struct {
 	mu     sync.Mutex
 	out    chan sio.Change
 	closed bool
+	gone   atomic.Bool
 }
 
 // NewFake gives a fake watcher.
@@ -57,11 +65,23 @@ func (f *Fake) send(c sio.Change) {
 func (f *Fake) Mark(n uint64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.closed {
+	if f.closed || f.gone.Load() {
 		return os.ErrClosed
 	}
 	f.out <- sio.Change{Mark: n}
 	return nil
+}
+
+// Here says whether the folder is still the one that is watched.
+func (f *Fake) Here() bool { return !f.gone.Load() }
+
+// Replace puts another folder at the path of the watched one: no change of it comes. The channel closes, unless the system
+// told nothing, as for a move of a folder above.
+func (f *Fake) Replace(told bool) {
+	f.gone.Store(true)
+	if told {
+		_ = f.Close()
+	}
 }
 
 // Emit reports the paths as changed, as they are.

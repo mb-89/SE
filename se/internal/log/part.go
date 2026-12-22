@@ -1,0 +1,102 @@
+package log
+
+import (
+	"sync"
+
+	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/module"
+	"se/internal/msg"
+)
+
+// Part is the part of the Log module (MOD1.9.2 H2, LN1.6): in each SE workspace the hub opens, it answers notes/local
+// on the notes bucket of the workspace, so Learn can keep, list and return the local notes live. It runs in the hub's
+// daemon, not in the module host: the bucket is JetStream's (LOG1.4), and only a daemon's bus gives its connection.
+//
+// open learns how many notes of the workspace at top are kept, at the start and after each change; nil: nobody asks.
+func Part(open func(top string, n int)) module.Part {
+	return func(h module.Host) (func(), error) { return run(h, open) }
+}
+
+func run(h module.Host, told func(top string, n int)) (func(), error) {
+	h.Each(Starter(told, func(top string, h sio.Hub) (hub.Bucket, bool) {
+		c, ok := h.(interface{ Conn() hub.Conn })
+		if !ok || !isProject(top) {
+			return nil, false
+		}
+		b, err := OpenNotes(c.Conn(), hub.Workspace(top))
+		return b, err == nil
+	}))
+	h.Each(func(top string, hb sio.Hub) func() {
+		c, ok := hb.(interface{ Conn() hub.Conn })
+		if !ok || !isProject(top) {
+			return func() {}
+		}
+		return serveLog(hb, c.Conn(), hub.Workspace(top))
+	})
+	return func() {}, nil
+}
+
+// serveLog answers log/append and log/read on h, over the log stream of the workspace (LOG1.4), and gives the stop. A
+// stream that does not open leaves them unanswered: the caller of a line is told so.
+func serveLog(h sio.Hub, conn hub.Conn, workspace string) func() {
+	p, err := h.Port(ModuleName)
+	if err != nil {
+		return func() {}
+	}
+	s, err := OpenStream(conn, workspace)
+	if err != nil {
+		return func() {}
+	}
+	stop, err := New(s, clock.Real{}).Serve(p)
+	if err != nil {
+		return func() {}
+	}
+	return stop
+}
+
+// Starter gives the starter of the notes store: in the workspace at top, where open gives a bucket, it answers
+// notes/local on the bucket until its stop. Where open gives none (a foreign workspace), it refuses, and asks open again at
+// the next ask: se new makes a workspace a project while its sessions stay open.
+func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub.Bucket, bool)) func(string, sio.Hub) func() {
+	return func(top string, h sio.Hub) func() {
+		p, err := h.Port(ModuleName)
+		if err != nil {
+			return func() {}
+		}
+		var mu sync.Mutex
+		var kept *Notes
+		store := func() *Notes {
+			mu.Lock()
+			defer mu.Unlock()
+			if kept == nil {
+				if b, ok := open(top, h); ok {
+					kept = NewNotes(b)
+					if told != nil {
+						kept.told = func(n int) { told(top, n) }
+						kept.count()
+					}
+				}
+			}
+			return kept
+		}
+		store()
+		stop, err := p.Answer(NotesName, func(ask msg.Message) ([]msg.Message, error) {
+			n := store()
+			if n == nil {
+				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
+					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project"}
+			}
+			return n.Local(ask)
+		})
+		if err != nil {
+			return func() {}
+		}
+		return stop
+	}
+}
+
+// isProject says whether top holds an SE project (C13).
+func isProject(top string) bool { return sio.IsProject(files.Real{Root: top}) }

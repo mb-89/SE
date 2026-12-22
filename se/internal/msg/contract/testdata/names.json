@@ -72,6 +72,11 @@
     "Type": "request",
     "Answers": "item"
   },
+  "doc/trust": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "findings/*": {
     "Kind": "value",
     "Type": "finding",
@@ -179,6 +184,14 @@
     "Type": "note",
     "Answers": "note"
   },
+  "notes/mirror": {
+    "Kind": "value",
+    "Type": "note",
+    "Answers": "",
+    "Default": {
+      "unknown": true
+    }
+  },
   "notes/open": {
     "Kind": "value",
     "Type": "note",
@@ -186,6 +199,11 @@
     "Default": {
       "unknown": true
     }
+  },
+  "pages/import": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
   },
   "pages/open": {
     "Kind": "request",

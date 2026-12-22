@@ -19,6 +19,7 @@ import (
 var (
 	ErrNotFound       = errors.New("not found")
 	ErrNotImplemented = errors.New("not implemented")
+	ErrNotInstalled   = errors.New("is not installed")
 	// ErrNoRewrite: the harness dialect cannot rewrite the agent's shell call (C39 door); the agent gets no shell
 	// and runs SE's commands through the tools of `se mcp` (C29).
 	ErrNoRewrite = errors.New("this harness cannot rewrite a shell call")
@@ -54,6 +55,9 @@ type Files interface {
 	// Remove removes the file or the empty folder; a missing one is no error, a folder with files in it is. The same
 	// owners as Write.
 	Remove(path, by string) error
+	// RemoveAll removes the absolute folder dir with all that is in it; it follows no link. A missing one is no error.
+	// The same owners as Write. A folder of the repository is refused: SE removes no file of the person at once.
+	RemoveAll(dir, by string) error
 	// In gives the module of the folder dir of the repository (a new project's folder), with the same rules; its
 	// paths are relative to dir.
 	In(dir string) (Files, error)
@@ -64,7 +68,7 @@ type Files interface {
 	// Paths are compared as real paths, as Rel does.
 	Within(p string, dirs []string) bool
 	// Holder gives the Git repository that holds the absolute path p outside this repository: its top folder, p as
-	// a path in it, and whether it is an SE project (se.yaml at its top, C13). ok is false when no repository holds
+	// a path in it, and whether it is an SE project (its se.yaml marks it, C13). ok is false when no repository holds
 	// p. Paths are compared as real paths, as Rel does.
 	Holder(p string) (r Holder, ok bool)
 }
@@ -73,7 +77,7 @@ type Files interface {
 type Holder struct {
 	Top  string // the top folder, absolute
 	Path string // the path in it, relative, with "/"
-	SE   bool   // an SE project: se.yaml at its top
+	SE   bool   // an SE project: its se.yaml marks it (MarkOf)
 }
 
 // Trailer is one "Key: value" line at the end of a commit message (C37).
@@ -115,13 +119,17 @@ type VersionControl interface {
 	// CommitEmpty makes a commit with no change: the message and the trailers only. What is staged stays staged.
 	CommitEmpty(message string, trailers Trailers) (string, error)
 	// Stash puts the tracked changes of the working tree aside, staged or not; untracked files and the local paths
-	// stay. It answers false, and puts nothing aside, when there is none. Unstash gives back what the last Stash put
+	// stay. With no change it puts nothing aside. Unstash gives back what the last Stash put
 	// aside (C18 use 4: a push to dev checks the committed state). Both stay until VC2 removes their one caller.
-	Stash() (bool, error)
+	Stash() error
 	Unstash() error
 	// New makes the folder dir of the working folder a new repository with no commit, on the branch that
 	// init.defaultBranch names, else main, and gives its port.
 	New(dir string) (VersionControl, error)
+
+	// Init makes the working folder a repository with no commit, on branch. A repository there already is left as
+	// it is (VC1.4).
+	Init(branch string) error
 
 	// Read.
 
@@ -192,6 +200,8 @@ type VersionControl interface {
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
+	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
+	AddRemote(name, url string) error
 	// Fetch brings one branch of the remote into refs/remotes/<remote>/<branch>: no other branch and no tag
 	// (DEC-U60). A branch the remote does not have answers ErrNotFound.
 	Fetch(remote, branch string) error
@@ -337,6 +347,17 @@ type Answer struct {
 type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
+	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
+	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	Within bool
+}
+
+// Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
+func (c Caller) Said() string {
+	if c.By == "agent" || c.Within {
+		return "agent"
+	}
+	return "person"
 }
 
 // Harness (C39): one adapter per dialect. Only this module reads the harness's environment variables; the
@@ -402,6 +423,9 @@ type Watcher interface {
 	// Mark sends a Change with Mark n, 1 or more, after each change that was made before the call: a reader that got it
 	// knows them all.
 	Mark(n uint64) error
+	// Here says whether the path of the root still leads to the folder that the watcher follows. A folder that was deleted
+	// and made again, or moved, is another one: its changes do not come, and the channel closes, now or never.
+	Here() bool
 	// Close stops the watcher.
 	Close() error
 }
@@ -466,7 +490,9 @@ type IO struct {
 	Releases Releases // the source of SE's releases (C22); nil where the caller hands none
 	// Home is the person's home folder (the harness files, C23); Install is the installed SE in it (C01).
 	Home, Install string
-	Env           map[string]string // the process environment: the harness module reads it, the guard expands it
+	// Own are the absolute folders of SE beside Install: its state, its settings and the runtime folder of its hub.
+	Own []string
+	Env map[string]string // the process environment: the harness module reads it, the guard expands it
 	// Dir is the working folder of the call (absolute): the process's for a CLI call, the event's cwd for a hook.
 	// "" takes a relative path from the repository root.
 	Dir string
@@ -508,6 +534,9 @@ func WingetID(pkg string) string {
 	}
 	return pkg
 }
+
+// Unanswered is the ID of the refusal of a call that got no answer: nobody answers the request, or not in time.
+const Unanswered = "hub.unanswered"
 
 // The variables that tie a program to a person's hub.
 const (

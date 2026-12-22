@@ -217,3 +217,33 @@ func TestRouteTellsTheSessions(t *testing.T) {
 		t.Errorf("told %q; want %q", told, want)
 	}
 }
+
+// The daemon inherits the variables of the session that started it. A hook of another session that sends none is no
+// worker of that session, and a hook that sends one is what it says.
+func TestTheDaemonsRoleIsNotTheCallers(t *testing.T) {
+	h := fakehub.New(t, Instance)
+	env := idEnv("")
+	for _, v := range headerVars() {
+		env[v] = "of-the-daemon"
+	}
+	b := Bridge{Env: env, At: func(string) (Place, bool) { return Place{Hub: h.Hub(), Files: barWorld()}, true }}
+	for sent, want := range map[string]string{"": "main", "$SE_ROLE": "main", "worker": "worker"} {
+		header := http.Header{}
+		if sent != "" {
+			header.Set(RoleHeader, sent)
+		}
+		b.Route("claude", startEvent("startup"), header.Get)
+		v := h.Read("session/events")
+		if len(v.Messages) != 1 {
+			t.Fatalf("%q: session/events %+v", sent, v)
+		}
+		if s := v.Messages[0].(*msg.Session); s.Role != want || strings.Contains(s.Package, "daemon") {
+			t.Errorf("a hook with the role header %q: role %q, package %q; want %s", sent, s.Role, s.Package, want)
+		}
+	}
+	for v, was := range env { // the route changes no variable of the daemon
+		if v == "SE_ROLE" && was != "of-the-daemon" {
+			t.Errorf("%s of the daemon is %q now", v, was)
+		}
+	}
+}

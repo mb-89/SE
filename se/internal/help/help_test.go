@@ -44,8 +44,7 @@ commands:
     request: push/package
 parameters:
   - key: workers.cap
-    type: int
-    default: 4
+    schema: int | *4
     help: the most workers that run at once
 sentinel:
   - name: git.force-push

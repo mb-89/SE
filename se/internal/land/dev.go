@@ -92,7 +92,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 		return cli.Fail("cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 { // the committed state is checked and pushed (C18 use 4)
-		if _, err := x.VCS.Stash(); err != nil {
+		if err := x.VCS.Stash(); err != nil {
 			return cli.Fail("cannot put the uncommitted changes aside ("+vcs.Line(err)+")", "commit or stash them, then se push")
 		}
 	}
@@ -301,8 +301,11 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (res testse
 			run.Read("merge "+main+" into "+work+", make the tests pass, commit, then se push")).Log(fmt.Sprintf("tests_failed=%d", res.Failed)))
 	}
 	switch why := run.Unproven(changed); {
-	case command != "":
+	case command != "": // it ran the tests, whatever SE's own runner of the language says
 		return res, own, run.Quiet(), nil
+	case len(run.Stopped) > 0: // nobody knows whether the tests pass
+		return stop(cli.Refuse(strings.Join(run.Stopped, "; ")+" (on the merged tree)",
+			"merge "+main+" into "+work+", make se test run them, or name the command that runs them: "+testsel.SetCommand+"; commit, then se push"))
 	case why != "":
 		notes, now, err := run.Quiet(), false, error(nil)
 		if now, err = testsel.Once(x); err != nil {

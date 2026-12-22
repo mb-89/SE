@@ -37,7 +37,7 @@ const (
 
 const (
 	// IDText is the form of the ID of a requirement.
-	IDText = `[A-Z][A-Za-z]*(?:[-_][A-Z]+)*[-_]?\d+(?:[.-]\d+)*(?:\.?[a-z])?`
+	IDText = vc.IDText
 	// marks are the signs of Markdown around an ID: **R1**, [R1], `R1`
 	marksText = "[*_`\\[(]*(" + IDText + ")[*_`\\])]*"
 )

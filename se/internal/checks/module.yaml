@@ -13,82 +13,59 @@ commands:
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
   - key: finding.no-example
-    type: text
-    default: error
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a requirement has no example (an input and the output you expect)
   - key: finding.links.missing
-    type: text
-    default: error
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | *"error" | "critical"'
     help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
+  - key: finding.tst-004
+    schema: '"off" | "info" | "warn" | *"error" | "critical"'
+    help: the level of the finding that a test the change reaches has no pass since the change
+  - key: finding.tst-005
+    schema: '"off" | *"info" | "warn" | "error" | "critical"'
+    help: the level of the note that a test is flaky - a pass and a fail on the same inputs
   - key: release.branch
-    type: text
-    default: release
+    schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
   - key: finding.prose.sentence
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
   - key: finding.prose.paragraph
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that a paragraph has more than 6 sentences
   - key: finding.prose.words
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose uses a word of SE's word list in place of the common word
   - key: finding.prose.guess
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose marks a guess, such as probably or TBD
   - key: finding.prose.foreshadow
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that prose points to later text, such as see below
   - key: finding.prose.enumeration
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that one sentence joins four or more items
   - key: finding.prose.once
-    type: text
-    default: warn
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | *"warn" | "error" | "critical"'
     help: the level of the finding that two items hold the same sentence of 12 or more words
   - key: finding.prose.vale
-    type: text
-    default: critical
-    values: ["off", info, warn, error, critical]
+    schema: '"off" | "info" | "warn" | "error" | *"critical"'
     help: the level of the finding that Vale, the prose checker, does not run
   - key: checks.background
-    type: text
-    default: "on"
-    values: ["off", "on"]
+    schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
   - key: tests.background
-    type: text
-    default: "off"
-    values: ["off", "on"]
+    schema: '*"off" | "on"'
     help: whether SE runs the open tests by itself in the background once their inputs are quiet (a project setting; a session value is ignored)
   - key: tests.quiet
-    type: int
-    default: 5
+    schema: int & >=1 & <=120 | *5
     help: the minutes that every input of an open test stays unchanged before a background run starts it (1 to 120)
   - key: tests.command
-    type: text
-    default: ""
+    schema: 'string | *""'
     help: the command that runs the project's own tests, in any language, such as npm test. se push runs it on the merged tree and refuses while it fails or cannot run; the same code that passed does not run twice (a project setting)
   - key: tests.exit
-    type: text
-    default: "off"
-    values: ["off", "on"]
-    help: whether the exit code tells the result, for a CI job. off - se test and se check --trace end with 0 and a warning. on - 1 for a failed test or a requirement that is not fine, 5 for tests that did not run
+    schema: '*"off" | "on"'
+    help: whether the exit code tells also that tests did not run, for a CI job. off - se test ends with 1 for a failed test only, and se check --trace with 0 and a warning. on - se test ends with 5 for tests that did not run, and se check --trace with 1 for a requirement that is not fine
 sentinel:
   - name: no-example
     help: Work reaches the default branch only while each requirement has an example, so that each requirement can be tested.
@@ -111,6 +88,9 @@ sentinel:
     expectation: a link in the repository leads to a file of the repository
     remedy: copy the file into the repository, or leave it where it is
 help:
+  - topic: no-example
+    kind: rule
+    text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
   - topic: finding
     kind: term
     text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
@@ -123,6 +103,14 @@ help:
     kind: rule
     text: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has. Fix the link, or add the item. The push verdict refuses dev while such a finding is an error.
     see: [cfg get]
+  - topic: tst-004
+    kind: rule
+    text: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change. Run it with se test; a pass closes the finding.
+    see: [cfg get]
+  - topic: tst-005
+    kind: rule
+    text: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
+    see: [cfg get]
   - topic: boundary.import
     kind: rule
     text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
@@ -130,6 +118,14 @@ help:
   - topic: boundary.git
     kind: rule
     text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
+    see: [release]
+  - topic: dep-001
+    kind: rule
+    text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
+    see: [release]
+  - topic: dep-002
+    kind: rule
+    text: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding. Move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go.
     see: [release]
   - topic: prose.sentence
     kind: rule
@@ -159,6 +155,18 @@ help:
     kind: rule
     text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
     see: [release]
+  - topic: issuerefs
+    kind: topic
+    text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
+    see: [release]
+  - topic: issuerefs.defers
+    kind: rule
+    text: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away. Say in the sentence what the issue says, and keep the reference only as a pointer, as in "Values live in memory (#2649)."
+    see: [release]
+  - topic: issuerefs.bare
+    kind: rule
+    text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
+    see: [release]
   - topic: prose.vale
     kind: rule
     text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
@@ -180,7 +188,7 @@ help:
     text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
   - topic: des-004
     kind: rule
-    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out.
+    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out. SE reads each contracts.json as its own. For the file of another tool, a person switches the rule off.
   - topic: doc-001
     kind: rule
     text: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises. Correct the link, or add the file.
@@ -195,7 +203,7 @@ help:
     text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
   - topic: tst-001
     kind: rule
-    text: Every test passes before the work is pushed. Read the failure, fix the code or the test, and run se test again.
+    text: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it. Read the failure, fix the code or the test, and run se test again.
   - topic: tst-002
     kind: rule
     text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.

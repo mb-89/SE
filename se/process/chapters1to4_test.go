@@ -16,11 +16,14 @@ import (
 )
 
 // chapters1to4 loads chapters/kickoff.cue and chapters/1-4/ only, so files of other chapters do not count.
-func chapters1to4(t *testing.T) []process.Use {
+func chapters1to4(t *testing.T) []process.Use { return loadChapters(t, "chapters/1-4/") }
+
+// loadChapters loads chapters/kickoff.cue and the given folders of chapters/, so files of other chapters do not count.
+func loadChapters(t *testing.T, dirs ...string) []process.Use {
 	t.Helper()
 	fsys := fstest.MapFS{}
 	err := fs.WalkDir(processfiles.Chapters, "chapters", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !strings.HasPrefix(p, "chapters/1-4/")) {
+		if err != nil || d.IsDir() || (p != "chapters/kickoff.cue" && !slices.ContainsFunc(dirs, func(d string) bool { return strings.HasPrefix(p, d) })) {
 			return err
 		}
 		b, err := fs.ReadFile(processfiles.Chapters, p)
@@ -97,15 +100,15 @@ var rowField = map[string]string{"Suppliers": "suppliers", "Inputs": "inputs", "
 
 var modelHead = regexp.MustCompile(`^\| (\d+)\.(\d+) .* \| Step model: `)
 
-// boardModels gives the step model tables of chapters 1 to 4: step id, then field, then the row's lines.
-func boardModels(t *testing.T, text string) map[string]map[string][]string {
+// boardModels gives the step model tables of chapters from to to: step id, then field, then the row's lines.
+func boardModels(t *testing.T, text string, from, to int) map[string]map[string][]string {
 	t.Helper()
 	out := map[string]map[string][]string{}
 	var cur map[string][]string
 	for _, l := range strings.Split(text, "\n") {
 		if m := modelHead.FindStringSubmatch(l); m != nil {
 			cur = nil
-			if n, _ := strconv.Atoi(m[1]); n >= 1 && n <= 4 {
+			if n, _ := strconv.Atoi(m[1]); n >= from && n <= to {
 				cur = map[string][]string{}
 				out[m[1]+"."+m[2]] = cur
 			}
@@ -189,7 +192,7 @@ func TestChapters1to4Resolve(t *testing.T) {
 // P-2 (the card): each row of each step model table is, line by line, in exactly one use's step model.
 func TestStepModelRowsInOneStep(t *testing.T) {
 	uses := chapters1to4(t)
-	tables := boardModels(t, export(t))
+	tables := boardModels(t, export(t), 1, 4)
 	for id, rows := range tables {
 		for f, want := range rows {
 			var in []string

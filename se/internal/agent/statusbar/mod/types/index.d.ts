@@ -10,6 +10,6 @@ export type Status = {
 
 declare module 'claude-code' {
   interface PluginState {
-    se: { status: Status; isOpen: boolean; hubDown: boolean }
+    se: { status: Status; isOpen: boolean; hubDown: boolean; theirs: boolean }
   }
 }

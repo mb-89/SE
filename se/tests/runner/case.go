@@ -67,6 +67,8 @@ type Run struct {
 	Shell string `json:"shell"`
 	NoSE  bool   `json:"no_se"`
 	Steps []Run  `json:"steps"`
+	// Story: the case looks at a walk of a story on the installed program (se/tests/stories), which runs it
+	Story string `json:"story"`
 	// Suite and Test: one case of an I/O module's contract suite
 	Suite string `json:"suite"`
 	Test  string `json:"test"`

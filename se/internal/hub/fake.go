@@ -28,6 +28,7 @@ type Fake struct {
 	locks   map[string]bool // the OS locks of the machine (osdoor.TryLock): the hub lock
 	refused []error         // the daemons that stopped at the hub lock
 	sup     *Supervisor
+	files   *memDisk // the file storage of the machine's disk: streams and buckets that outlive a hub (LOG1.4 L6)
 }
 
 // tryLock is the machine's TryLock: a lock is held until its unlock.
@@ -129,6 +130,10 @@ func (f *Fake) Spawn() error {
 		return nil // the daemon started and stopped at its lock; the caller does not wait for it
 	}
 	h := newFakeHub()
+	if f.files == nil {
+		f.files = &memDisk{}
+	}
+	h.router.disk = f.files
 	h.url, h.accounts = fmt.Sprintf("fake://hub/%d", f.spawns), newAccounts(loadBook(f.disk))
 	h.unlock = func() { f.mu.Lock(); unlock(); f.mu.Unlock() }
 	h.subs[adminAccount+" "+registerSubject] = []*sub{{fn: func(ask []byte) []byte {

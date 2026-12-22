@@ -1,0 +1,317 @@
+[
+ {
+  "Key": "checks.background",
+  "Value": "on",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "component.release-notes",
+  "Value": "on",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.links.missing",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.no-example",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.enumeration",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.foreshadow",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.guess",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.once",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.paragraph",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.sentence",
+  "Value": "error",
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.vale",
+  "Value": "critical",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.prose.words",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.tst-004",
+  "Value": "error",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "finding.tst-005",
+  "Value": "info",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.card.direct-write",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.files.link-outside",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.files.outside",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.dev-branch",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.force-push",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.handover",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.hooks-path",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.no-verify",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.git.push-release",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.no-example",
+  "Value": "warn",
+  "Source": "project",
+  "By": "project",
+  "Why": "the old requirements have no examples yet"
+ },
+ {
+  "Key": "guard.settings.agent-change",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.settings.files",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.here-string",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.inline-code",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.long-text",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.nested",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.old-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.ps-expanding",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.unparsed",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.shell.wrong-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.tests.direct",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.tools.replaced",
+  "Value": "warn",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "plan.deadline",
+  "Value": "2027-01-31",
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "private.list",
+  "Value": "~/.se/other.local",
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "process.size",
+  "Value": "small",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "project.name",
+  "Value": "Sample",
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "release.branch",
+  "Value": "next",
+  "Source": "session",
+  "By": "person",
+  "Why": ""
+ },
+ {
+  "Key": "tests.background",
+  "Value": "on",
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ },
+ {
+  "Key": "tests.command",
+  "Value": "",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "tests.exit",
+  "Value": "off",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "tests.quiet",
+  "Value": 7,
+  "Source": "project",
+  "By": "project",
+  "Why": ""
+ }
+]

@@ -76,6 +76,9 @@
   "setup": [
    {
     "se_project": {}
+   },
+   {
+    "sh": "git init -q --bare .git/remote.git && git remote add origin .git/remote.git"
    }
   ],
   "run": {

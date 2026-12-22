@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"se/internal/agent/bridgehead"
 	"se/internal/agent/statusbar"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -44,7 +43,7 @@ func readNotes(env map[string]string, top string, pushes *learn.Pushes) statusba
 	if !ok {
 		return statusbar.Notes{}
 	}
-	home := bridgehead.Home(env)
+	home := sio.Home(env)
 	x.Releases, x.Home, x.Install = releases.Real{}, home, home+"/.se"
 	every := 20
 	if d, ok := learn.Settings()["learn.retro_every"].(int); ok {

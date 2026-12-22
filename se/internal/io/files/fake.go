@@ -256,6 +256,18 @@ func (f *Fake) Remove(p, by string) error {
 	return nil
 }
 
+// RemoveAll removes the folder dir and all in it.
+func (f *Fake) RemoveAll(dir, by string) error {
+	k, err := f.whole(dir, by)
+	if err != nil {
+		return err
+	}
+	in := func(q string) bool { return q == k || strings.HasPrefix(q, k+"/") }
+	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return in(q) })
+	maps.DeleteFunc(f.dirs, func(q string, _ bool) bool { return in(q) })
+	return nil
+}
+
 func (f *Fake) Delete(p string) {
 	if q, err := f.at(p); err == nil {
 		delete(f.m, q)

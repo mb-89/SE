@@ -1,12 +1,13 @@
-// Package issues is the port to the issues of a repository host. The real door is se/internal/io/forge, and the fake
-// Fake runs every normal test. se-flow writes the package issues.
+// Package issues is the port to the issues of a repository host. The real door is se/internal/io/forge. se-flow reads and
+// writes the package issues.
 package issues
 
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"time"
+
+	sio "se/internal/io"
 )
 
 // Issue is one issue of a repository, as the host lists it.
@@ -27,9 +28,6 @@ type Issue struct {
 	// Assignees are the logins of the people the issue is assigned to: the package's taker (WQ2.1, DEC18).
 	Assignees []string
 }
-
-// Has says whether the issue carries the label.
-func (i Issue) Has(label string) bool { return slices.Contains(i.Labels, label) }
 
 // Ref gives owner/name#number.
 func (i Issue) Ref() string { return fmt.Sprintf("%s#%d", i.Repo, i.Number) }
@@ -52,9 +50,6 @@ type Change struct {
 
 // Host is the port to the issues of a repository host (IS1.1 D3). Each call names its repository as owner/name.
 type Host interface {
-	// List gives all issues, open and closed, that carry every one of labels, oldest first. Pull requests are not
-	// issues.
-	List(repo string, labels []string) ([]Issue, error)
 	Create(repo string, in NewIssue) (Issue, error)
 	Update(repo string, number int, c Change) (Issue, error)
 	// AddLabels adds labels to the issue and keeps its other labels.
@@ -76,43 +71,40 @@ func (r *RateLimited) Error() string {
 	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
 }
 
-// StateLabels gives the state labels of the issue protocol (CP1) in the order of se-flow's
-// flow.json (the state labels); an open issue has at most one.
-func StateLabels() []string {
-	return []string{"se:design", "se:wait-input", "se:input-blessed", "se:build", "se:wait-output", "se:sent-back",
-		outputBlessed}
-}
-
-// outputBlessed is the state of a blessed design output (CP1.7).
-const outputBlessed = "se:output-blessed"
-
-// StatesIn gives the labels of known among labels, once each, in the order of labels. An old name of a state
-// label, which older issues carry, counts as its new name: it is the same state, for good (DEC-U89, item-checks:
-// OLD_NAMES). SE never writes an old name.
-func StatesIn(labels, known []string) []string {
-	var out []string
-	for _, l := range labels {
-		if l == "se:accepted" {
-			l = outputBlessed
-		}
-		if slices.Contains(known, l) && !slices.Contains(out, l) {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
+// The forms of a GitHub remote URL: the one of GitHub, SSH or HTTPS, and the one of the Git proxy of a cloud session,
+// http://<proxy>/git/<owner>/<name>.
 var (
-	sshForm  = regexp.MustCompile(`^(?:ssh://)?[^@/]+@github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$`)
-	httpForm = regexp.MustCompile(`^https?://(?:[^@/]+@)?github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$`)
+	hubForm   = regexp.MustCompile(`github\.com[/:]([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
+	proxyForm = regexp.MustCompile(`/git/([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
 )
 
-// RepoOf gives owner/name of a GitHub remote URL, SSH or HTTPS.
+// RepoOf gives owner/name of a GitHub remote URL. The rule is the one of se-flow (its src/node/github-write.js: repoOf): SE
+// finds the file that se-flow writes for a repository only when both find the same name.
 func RepoOf(url string) (string, bool) {
-	for _, f := range []*regexp.Regexp{sshForm, httpForm} {
+	for _, f := range []*regexp.Regexp{hubForm, proxyForm} {
 		if m := f.FindStringSubmatch(url); m != nil {
-			return m[1] + "/" + m[2], true
+			return m[1], true
 		}
 	}
 	return "", false
+}
+
+// Origin gives owner/name of the remote origin of g on GitHub; "" for none. An error says that git did not answer.
+func Origin(g interface{ Remotes() ([]sio.Remote, error) }) (string, error) {
+	if g == nil {
+		return "", nil
+	}
+	rs, err := g.Remotes()
+	if err != nil {
+		return "", err
+	}
+	for _, r := range rs {
+		if r.Name != "origin" {
+			continue
+		}
+		if repo, ok := RepoOf(r.URL); ok {
+			return repo, nil
+		}
+	}
+	return "", nil
 }

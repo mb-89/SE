@@ -1,0 +1,1 @@
+{"title": "Which rig", "criteria": [{"key": "precision", "label": "Precision", "weight": 3}], "candidates": [{"key": "a", "label": "A", "marks": {"precision": {"mark": 0}}}, {"key": "b", "label": "B", "marks": {"precision": {"mark": 1}}}], "datum": "a"}

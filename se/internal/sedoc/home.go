@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // Doc is one document: its template reference, its ID, its state and its instance.
@@ -36,12 +36,15 @@ func Hash(inst any) string {
 
 // TemplateName gives the template name of a reference: se-std/pugh@1.0.0 gives pugh.
 func TemplateName(ref string) string {
-	name, _, _ := strings.Cut(strings.TrimPrefix(ref, Module+"/"), "@")
+	_, name, _ := splitRef(ref)
 	return name
 }
 
 // Home writes the document d of the template t as its Markdown home.
 func (t *Template) Home(d Doc) ([]byte, error) {
+	if t.HomeForm == HomeFrontMatter {
+		return t.frontMatterHome(d)
+	}
 	node, err := t.node(d.Instance, nil, d.Instance)
 	if err != nil {
 		return nil, err
@@ -111,6 +114,9 @@ func ReadHome(b []byte) (Doc, error) {
 	fm, body, ok := strings.Cut(rest, "\n---\n")
 	if !ok {
 		return Doc{}, fmt.Errorf("the front matter of the home does not end with ---")
+	}
+	if !strings.Contains(fm, "\nse:") && !strings.HasPrefix(fm, "se:") {
+		return readFrontMatter(fm, body)
 	}
 	var head struct {
 		SE struct {

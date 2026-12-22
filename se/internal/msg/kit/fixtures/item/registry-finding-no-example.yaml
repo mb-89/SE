@@ -11,9 +11,7 @@
     guards: []
     parameters:
       - key: finding.no-example
-        type: text
-        default: error
-        values: ["off", info, warn, error, critical]
+        schema: '"off" | "info" | "warn" | *"error" | "critical"'
         help: the level of the finding that a requirement has no example
     help: []
   body: ""

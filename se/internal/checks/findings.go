@@ -183,6 +183,11 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			r.Found = append(r.Found, f)
 		}
 	}
+	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
+		if f.Path == codePath && (f.Severity == "error" || f.Severity == "critical") {
+			r.Blocking = append(r.Blocking, f)
+		}
+	}
 	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)
@@ -341,6 +346,28 @@ func checked(x sio.IO) (bool, error) {
 	return known(v), err
 }
 
+// SmallTree is the most files of a tree that SE checks unasked: well under a second of work.
+const SmallTree = 300
+
+// First checks the whole tree of an SE project when no check of it ran since the hub started, so that the status bar and
+// a push know the findings. A tree with more files than most is left to se check --all, which the refusal of a push
+// names; most 0 takes any tree.
+func First(x sio.IO, most int) error {
+	if state.Mode(x) != "SE" {
+		return nil
+	}
+	if ok, err := checked(x); ok || err != nil {
+		return err
+	}
+	ps, err := Tree(x.VCS)
+	if err != nil || most > 0 && len(ps) > most {
+		return err
+	}
+	_, err = Whole(x, "", ps)
+	return err
+}
+
+// known says whether a writer gave the set v.
 // known says whether the set v is known: a run over the whole tree wrote it. One checked file does not make it known.
 func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 

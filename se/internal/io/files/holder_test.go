@@ -61,6 +61,10 @@ func TestRealHolder(t *testing.T) {
 	mk("flow/.git", false)
 	mk("other/.git", true)
 	mk("other/se.yaml", true)
+	mk("tool/.git", false)
+	if err := os.WriteFile(filepath.Join(top, "tool", "se.yaml"), []byte("runme:\n  run: x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	r := Real{Root: filepath.Join(top, "proj")}
 	real := realPath(filepath.ToSlash(top))
 	for _, c := range []struct {
@@ -70,6 +74,7 @@ func TestRealHolder(t *testing.T) {
 	}{
 		{"flow/src/a.go", sio.Holder{Top: real + "/flow", Path: "src/a.go"}, true},
 		{"other/notes/a.md", sio.Holder{Top: real + "/other", Path: "notes/a.md", SE: true}, true},
+		{"tool/se.yaml", sio.Holder{Top: real + "/tool", Path: "se.yaml"}, true}, // the se.yaml of another tool
 		{"proj/a.md", sio.Holder{}, false},
 		{"a.md", sio.Holder{}, false},
 	} {

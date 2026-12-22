@@ -208,7 +208,7 @@ func TestEachToolIsReachableWithItsSchema(t *testing.T) {
 			reply, show := sample(t, types[tl.Request])
 			h.Script(fakehub.Call{Name: tl.Request, Reply: reply})
 			give, args := sampleArgs(tl)
-			s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }, Session: "s-41"}
+			s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: "s-41"}
 			got, out := serve(t, s, call(1, tl.AgentName(), give))
 			h.Done()
 			if len(got) != 1 || got[0].Error != nil || !strings.Contains(text(got[0]), show) {
@@ -281,7 +281,7 @@ func TestArgumentsAreChecked(t *testing.T) {
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			got, out := serve(t, mcp.Server{Tools: reg, Answered: func(string) bool { return true }}, call(1, c.name, c.args))
+			got, out := serve(t, mcp.Server{Tools: reg}, call(1, c.name, c.args))
 			if name == "list" {
 				if len(got) != 1 || got[0].Error == nil || got[0].Error.Code != -32602 {
 					t.Fatalf("%s", out)
@@ -301,7 +301,7 @@ func TestArgumentsAreChecked(t *testing.T) {
 	h := fakehub.New(t, mcp.Instance)
 	reply, _ := sample(t, "settings")
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
-	s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	if got, out := serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b"})); len(got) != 1 || got[0].Result.IsError {
 		t.Fatalf("a good call: %s", out)
 	}
@@ -345,7 +345,7 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 				h := fakehub.New(t, mcp.Instance)
 				reply, show := sample(t, r.Answers)
 				h.Script(fakehub.Call{Name: req, Reply: reply})
-				s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }, Session: ask.Session}
+				s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: ask.Session}
 				got, out := serve(t, s, call(1, tl.AgentName(), ask.Args))
 				h.Done()
 				if len(got) != 1 || !strings.Contains(text(got[0]), show) {
@@ -367,18 +367,18 @@ func TestAgentCallsTheContractExamples(t *testing.T) {
 	}
 }
 
-// M5: a request no element answers is the not-built refusal of RG1.2; a responder's refusal and a verdict that
+// M5: a command that waits for its element is no tool of the agent; a responder's refusal and a verdict that
 // refuses are se: refused. Each is a tool error, not a protocol error.
 func TestNotBuiltAndRefused(t *testing.T) {
 	reg := tools(t)
-	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_next", nil))
-	if len(got) != 1 || !got[0].Result.IsError || !strings.HasPrefix(text(got[0]), "se: not implemented: next: not built yet: no element of this build answers next/get; expected: ") {
-		t.Errorf("not built: %s", out)
+	got, out := serve(t, mcp.Server{Tools: reg}, call(1, "se_snapshot", nil))
+	if len(got) != 1 || got[0].Error == nil || got[0].Error.Code != -32602 {
+		t.Errorf("a tool that waits for its element is no tool: %s", out)
 	}
 	h := fakehub.New(t, mcp.Instance)
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"cause":"a project setting by the agent",` +
 		`"expectation":"only a person sets the project","remedy":"ask the person"}}`)})
-	s := mcp.Server{Tools: reg, Hub: h.Hub(), Answered: func(string) bool { return true }}
+	s := mcp.Server{Tools: reg, Hub: h.Hub()}
 	got, out = serve(t, s, call(1, "se_cfg_set", map[string]any{"key": "a", "value": "b", "scope": "project"}))
 	h.Done()
 	if len(got) != 1 || !got[0].Result.IsError || text(got[0]) != "se: refused: a project setting by the agent; expected: "+
@@ -394,7 +394,7 @@ func TestNotBuiltAndRefused(t *testing.T) {
 	if len(got) != 1 || !got[0].Result.IsError || !strings.HasPrefix(text(got[0]), "se: refused: ") {
 		t.Errorf("a verdict that refuses: %s", out)
 	}
-	got, out = serve(t, mcp.Server{Tools: reg, Answered: func(string) bool { return true }}, call(1, "se_next", nil))
+	got, out = serve(t, mcp.Server{Tools: reg}, call(1, "se_next", nil))
 	if len(got) != 1 || !got[0].Result.IsError || !strings.Contains(text(got[0]), "no hub") {
 		t.Errorf("no hub: %s", out)
 	}
@@ -482,5 +482,24 @@ func TestToolRequestsAreTheAgents(t *testing.T) {
 		if !slices.ContainsFunc(w.Followers(tl.Request), func(p msg.PortRef) bool { return p.Instance == mcp.Instance }) {
 			t.Errorf("%s sends %s, which the instance %s does not call (its module.yaml)", tl.AgentName(), tl.Request, mcp.Instance)
 		}
+	}
+}
+
+// T2 (PS3.6, card): an answer with a warn verdict gives a text with the warning line, and the call is no error.
+func TestMCPShowsAWarning(t *testing.T) {
+	reg := tools(t)
+	tl, _ := reg.Get("push") // its request, push/package, answers a verdict
+	h := fakehub.New(t, mcp.Instance)
+	b, _ := json.Marshal(map[string]any{"answer": &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify",
+		Cause:       "--no-verify skips the pre-push checks",
+		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}})
+	h.Script(fakehub.Call{Name: tl.Request, Reply: b})
+	give, _ := sampleArgs(tl)
+	s := mcp.Server{Tools: reg, Hub: h.Hub(), Session: "s-41"}
+	got, out := serve(t, s, call(1, tl.AgentName(), give))
+	h.Done()
+	if len(got) != 1 || got[0].Error != nil || got[0].Result.IsError ||
+		!strings.Contains(text(got[0]), "warning: git.no-verify: --no-verify skips the pre-push checks") {
+		t.Errorf("call: %s; want the warning line and isError false", out)
 	}
 }

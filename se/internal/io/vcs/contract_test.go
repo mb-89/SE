@@ -1187,15 +1187,15 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, err := r.g.Commit("two", nil, []string{"a.md", "b.md"}); err != nil {
 			t.Fatal(err)
 		}
-		if put, err := r.g.Stash(); put || err != nil {
-			t.Fatalf("nothing to put aside: %v %v", put, err)
+		if err := errors.Join(r.g.Stash(), r.g.Unstash()); !errors.Is(err, sio.ErrNotFound) {
+			t.Fatalf("nothing to put aside: %v", err)
 		}
 		r.write("a.md", "changed\n")
 		r.remove("b.md")
 		r.write("new.md", "new\n")
 		r.write(".se/op.log", "x\n")
-		if put, err := r.g.Stash(); !put || err != nil {
-			t.Fatalf("put aside: %v %v", put, err)
+		if err := r.g.Stash(); err != nil {
+			t.Fatalf("put aside: %v", err)
 		}
 		if ch, err := r.g.Changed("HEAD"); err != nil || strings.Join(ch, " ") != "new.md" || r.read("a.md") != "a\n" ||
 			r.read("b.md") != "b\n" || r.read(".se/op.log") != "x\n" {
@@ -1325,7 +1325,7 @@ func TestFake(t *testing.T) {
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
 			stage:  func(string) {},
-			orphan: f.Init,
+			orphan: func(b string) { _ = f.Init(b) },
 			join: func(ref string) string {
 				id, _, err := f.Merge(ref, "join", nil)
 				if err != nil {

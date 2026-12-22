@@ -1,14 +1,18 @@
 package hub
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/nats-io/nats.go/jetstream"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -38,6 +42,40 @@ func ended(t *testing.T, end chan error) error {
 	case <-time.After(10 * time.Second): // a hang guard only
 		t.Fatal("the hub does not end")
 		return nil
+	}
+}
+
+// Each workspace may keep 1 GB, and few machines have that free for each one they ever saw: the hub starts all the same.
+func TestRealManyWorkspaces(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := filepath.Join(t.TempDir(), "run")
+	k := book{}
+	for i := range 1000 {
+		k["ws-"+strconv.Itoa(i)] = newToken()
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, bookFile), k.bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done, end := make(chan struct{}), make(chan error, 1)
+	go func() { end <- Serve(dir, time.Minute, done, realDoors(), "") }()
+	for r := (Real{Dir: dir, Doors: realDoors()}); ; {
+		if _, err := r.Standing(); err == nil {
+			break
+		}
+		select {
+		case err := <-end:
+			t.Fatalf("the hub ended: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	close(done)
+	if err := ended(t, end); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -180,6 +218,71 @@ func TestRealAPartThatCameBackIsLeftAlone(t *testing.T) {
 	case <-time.After(4 * time.Second):
 		close(done)
 	}
+}
+
+// A record that is deleted leaves no text in the hub's store: a note is private, and the retro that took it deletes it.
+func TestRealADeletedRecordLeavesTheDisk(t *testing.T) {
+	d := realDoors()
+	dir, store := filepath.Join(t.TempDir(), "run"), t.TempDir()
+	d.Store = store
+	r, done, end := served(t, dir, 10*time.Second, d)
+	b, err := Open(r, d.Clock, "ws-one", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds := func() (n int) {
+		_ = filepath.WalkDir(store, func(p string, e fs.DirEntry, err error) error {
+			if err == nil && !e.IsDir() {
+				raw, _ := os.ReadFile(p)
+				n += bytes.Count(raw, []byte("quince"))
+			}
+			return nil
+		})
+		return n
+	}
+	kept, err := b.conn.Bucket("notes_ws-one", File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"n-1", "n-2"} {
+		if _, err := kept.Put(k, []byte("quince "+k)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := waitFor(func() bool { return holds() == 2 }); err != nil {
+		t.Fatalf("the store holds the text %d times; want 2", holds())
+	}
+	for _, k := range []string{"n-1", "n-1", "none"} { // a record that is gone is no error
+		if err := kept.Delete(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := waitFor(func() bool { return holds() == 1 }); err != nil {
+		t.Errorf("after the delete the store holds the text %d times; want the other note alone", holds())
+	}
+	if got, _, err := kept.Get("n-2"); err != nil || string(got) != "quince n-2" {
+		t.Errorf("the other note: %q %v", got, err)
+	}
+	js, err := jetstream.New(b.conn.(*lasting).conn.(natsConn).nc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := js.CreateKeyValue(t.Context(), jetstream.KeyValueConfig{Bucket: "old_ws-one", MaxBytes: 1 << 20}); err != nil {
+		t.Fatal(err)
+	}
+	old, err := b.conn.Bucket("old_ws-one", File) // as an earlier SE made it
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Put("n-1", []byte("text")); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Delete("n-1"); err != nil {
+		t.Errorf("a delete in a bucket of an earlier SE: %v", err)
+	}
+	b.Close()
+	close(done)
+	_ = ended(t, end)
 }
 
 // A hub that does not have the lock yet leaves the store folder alone: the hub that has it empties the folder.

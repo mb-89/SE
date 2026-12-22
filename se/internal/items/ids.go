@@ -25,6 +25,7 @@ const (
 	FieldKnown = "known" // the IDs that the project holds, sorted
 	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
 	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
+	FieldAll   = "all"   // how many items the project holds
 	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
 
@@ -134,6 +135,13 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 	return slices.Compact(known), twice
 }
 
+// Items gives how many IDs name an item of the project.
+func (x *Index) Items() int {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	return len(x.items)
+}
+
 // Used gives those of ids, in their normal form, that the working tree uses or used since the index started, in an item
 // or in the name of a file, and how many IDs of the prefix there are. Of a branch, the ID service knows (vc.BranchIDs).
 func (x *Index) Used(prefix string, ids []string) (used []string, count int) {
@@ -158,6 +166,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 	case []string: // an ask inside the process
 		asked = l
 	case []any:
+		asked = []string{} // an empty list asks how many items there are
 		for _, v := range l {
 			if id, ok := v.(string); ok {
 				asked = append(asked, id)
@@ -169,7 +178,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 			"give ids or prefix")
 	}
 	known, twice := s.x.Known(asked)
-	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice}
+	fields := map[string]any{FieldKnown: orNone(known), FieldTwice: twice, FieldAll: s.x.Items()}
 	if prefix != "" {
 		used, count := s.x.Used(prefix, asked)
 		fields[FieldUsed], fields[FieldCount] = orNone(used), count
@@ -190,6 +199,12 @@ func AskIDs(h sio.Hub, by string, ids []string) (known []string, twice map[strin
 	return f.Known, f.Twice, err
 }
 
+// AskItems asks items/ids on the hub h, as the element by, how many items the project holds.
+func AskItems(h sio.Hub, by string) (int, error) {
+	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"ids": []string{}})
+	return f.Items, err
+}
+
 // AskUsed asks items/ids on the hub h, as the element by, which of ids are in use, and how many IDs of the prefix are.
 func AskUsed(h sio.Hub, by, prefix string, ids []string) (used []string, count int, err error) {
 	f, err := AskRecord[idsAnswer](h, by, "se", IDsName, map[string]any{"prefix": prefix, "ids": ids})
@@ -201,6 +216,7 @@ type idsAnswer struct {
 	Known []string            `json:"known"`
 	Twice map[string][]string `json:"twice"`
 	Used  []string            `json:"used"`
+	Items int                 `json:"all"`
 	Count int                 `json:"count"`
 }
 

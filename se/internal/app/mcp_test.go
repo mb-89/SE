@@ -13,6 +13,7 @@ import (
 // runs what its shell command runs, and a refusal is a tool error. The protocol is tested in internal/mcp.
 func TestMCP(t *testing.T) {
 	x, _ := world(t, true)
+	defer answering(t, x)()
 	in := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":0,"method":"server/discover"}`,
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
@@ -56,8 +57,8 @@ func TestMCP(t *testing.T) {
 		slices.Contains(names, "checkpoint") || slices.Contains(names, "se_mcp") || slices.Contains(names, "se_status") {
 		t.Errorf("tools: %v", names)
 	}
-	if c := got[3].Result; !c.IsError || !strings.HasPrefix(c.Content[0].Text, "se: refused: ") || !strings.Contains(c.Content[0].Text, "se push on the work branch") {
-		t.Errorf("se_push: %+v", c)
+	if c := got[3].Result; !c.IsError || !strings.Contains(c.Content[0].Text, "has no remote") {
+		t.Errorf("se_push (the Work module answers; this project has no remote): %+v", c)
 	}
 	if got[4].Error == nil || got[4].Error.Code != -32602 {
 		t.Errorf("an old command is no tool: %+v", got[4])

@@ -28,7 +28,7 @@ func TestHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"check", "-h"}, "usage: se check <path> | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)\ncheck files\n"},
+		{[]string{"check", "-h"}, "usage: se check <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)\ncheck files\n"},
 		{[]string{"config", "show", "--help"}, "usage: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>\n"},
 		{[]string{"trace", "--help"}, "usage: se trace <id>\ntell what an item, a code file or a test rests on, and what a change of it touches\n"},
 		{[]string{"version", "--help"}, "usage: se version\nshow the version of SE\n"},
@@ -63,6 +63,11 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 		"what is a guardrail?": "A guardrail is a check that SE runs on your work",
 		"guard.files.outside":  "A write outside the repository is refused",
 		"zebra":                "no help entry for",
+		"N01":                  "status bar (term)", // as the status bar writes a count
+		"W??":                  "status bar (term)",
+		"shape":                "shape step (term)",
+		"red step":             "the tests, before the code",
+		"uninstall":            "RUNME setup remove",
 	} {
 		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" {
 			t.Errorf("se help %s: %d %q %q; want %q", q, code, out, errs, want)

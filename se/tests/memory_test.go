@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
+	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
@@ -53,6 +54,9 @@ type memory struct {
 	hub *hub.Lazy
 	// settings is the owner of settings/effective, on a bus that stays open as the daemon's does
 	settings *settings.Service
+	// daemon is that bus, and stops ends the answers that run on it: they follow the variables of each command
+	daemon *hub.Bus
+	stops  []func()
 }
 
 func newMemory(t *testing.T) *memory {
@@ -81,6 +85,8 @@ func newMemory(t *testing.T) *memory {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.settings, m.daemon = &settings.Service{Port: port, Files: m.files}, daemon
+	t.Cleanup(m.quiet)
 	m.settings = &settings.Service{Port: port, Files: m.files}
 	itemindex.Serve(t, daemon, m.files, m.git)
 	return m
@@ -117,8 +123,32 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 		env[k] = v
 	}
 	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
-	return sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
+	x := sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
 		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub}
+	m.answer(x)
+	return x
+}
+
+// answer runs the answers that the daemon runs in a workspace (app.Answerers), over the modules of x.
+func (m *memory) answer(x sio.IO) {
+	m.quiet()
+	x.Hub = hub.Kept(m.daemon)
+	for _, a := range app.Answerers() {
+		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
+			continue
+		}
+		if stop, err := a.Serve(x); err == nil {
+			m.stops = append(m.stops, stop)
+		}
+	}
+}
+
+// quiet ends them.
+func (m *memory) quiet() {
+	for _, s := range m.stops {
+		s()
+	}
+	m.stops = nil
 }
 
 func (m *memory) setup(c *Case, step string, v any) error {
@@ -133,7 +163,8 @@ func (m *memory) setup(c *Case, step string, v any) error {
 			return err
 		}
 		if step == "se_project" {
-			if err := m.files.Seed("se.yaml", []byte("{}\n")); err != nil {
+			_ = m.files.Seed(fivesteps.Path, []byte(fivesteps.CUE)) // the cases name its steps
+			if err := m.files.Seed("se.yaml", []byte("project: {}\n")); err != nil {
 				return err
 			}
 			_, err := m.git.CommitAll("se project", false)

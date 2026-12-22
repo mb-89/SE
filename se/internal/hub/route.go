@@ -231,7 +231,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
 func (b *Bus) connect(conn Conn) (*Bus, error) {
-	bk, err := conn.Bucket(BucketName(b.workspace))
+	bk, err := conn.Bucket(BucketName(b.workspace), Memory)
 	if err == nil {
 		b.seed = seedOf(b.defaults, b.checker.Hash())
 		err = b.fill(bk)
@@ -645,8 +645,8 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
 			first = "look whether the change is there; if not, "
 		}
-		return nil, refused(cause, lead.Instance+" answers "+name+" while se runs",
-			first+"run the command again; if it fails again, check that "+lead.Instance+" runs")
+		return nil, refusedID(sio.Unanswered, cause, lead.Instance+" answers "+name+" while se runs",
+			first+"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
 	}
 	return p.b.reply(name, n.Answers, raw)
 }

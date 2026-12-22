@@ -42,6 +42,7 @@ agent:
     release: in state
     install: in item
     notes: in note
+    mirror: out note
     advice: in answer
     start: answer request session
     ask: answer request answer
@@ -187,6 +188,7 @@ learn:
   io: []
   ports:
     notes: out note
+    mirror: in note
     settings: in settings
     sessions: in session
     add: answer request answer

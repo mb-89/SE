@@ -100,7 +100,9 @@ type Outcome struct {
 	Notes  []cli.Note
 	Took   time.Duration
 	NotRun []string
-	Found  []api.Finding
+	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
+	Stopped []string
+	Found   []api.Finding
 	// Reused counts the tests of Tests that did not run: they passed before on the same inputs (F15).
 	Reused int
 	// SuiteOnly names the tests that run only in the release suite (C6, Q2).
@@ -154,7 +156,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 func noRunner(langs []string) []cli.Note {
 	var out []cli.Note
 	for _, l := range langs {
-		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand"})
+		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand, or name the command that runs them: " + SetCommand})
 	}
 	return out
 }
@@ -229,15 +231,21 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
-		case err != nil && !hasTests(x, s, l):
+		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
-			if !ok {
+			switch {
+			case tools()[l] != "" && cause == tools()[l]+" is not installed": // a tool of the project, which SE does not bring
+				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
+			case !ok:
 				remedy = "RUNME setup repair"
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
 			o.failed = append(o.failed, skip{l, cause, remedy})
+			if !errors.Is(err, sio.ErrNotInstalled) {
+				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
+			}
 			all.add(r) // what it ran before it stopped
 			continue
 		}
@@ -287,8 +295,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. A long
-// run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it. The exit
+// code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate := AskAll(), false, false
@@ -311,6 +319,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
+		if _, none := x.VCS.Head("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
+			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
+		}
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
 	}
 	if mutate {
@@ -389,10 +400,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if red != nil {
 		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
 	}
-	if checks.ExitsRed(x) {
-		if a.Exit = o.exit(x, ask, changed); red != nil {
-			a.Exit = 1
-		}
+	switch {
+	case o.Failed > 0 || red != nil: // a script and a chain with && stop here
+		a.Exit = exitFailed
+	case checks.ExitsRed(x):
+		a.Exit = o.exit(x, ask, changed)
 	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
@@ -468,15 +480,14 @@ func findings(tests []Result) []api.Finding {
 	}
 	for _, t := range tests {
 		file, name, _ := strings.Cut(t.ID, "::")
-		cause := name + failed
+		cause, remedy := name+failed, "fix it, then se test"
 		switch {
 		case t.Result == "pending":
-			cause = name + noPass
+			cause, remedy = name+noPass, "se test"
 		case t.Result != "fail":
 			continue
 		}
-		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause,
-			Remedy: "fix it, then se test"})
+		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause, Remedy: remedy})
 	}
 	return out
 }

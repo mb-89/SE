@@ -1,7 +1,10 @@
 package state
 
 import (
-	"gopkg.in/yaml.v3"
+	"errors"
+	"fmt"
+
+	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
 )
@@ -19,10 +22,20 @@ type UnderWay struct {
 	Aside  []string `yaml:"aside"`  // the files whose uncommitted changes are put aside
 }
 
-// ReadUnderWay gives the record; ok is false when no command has the tree.
-func ReadUnderWay(f sio.Files) (u UnderWay, ok bool) {
+// ReadUnderWay gives the record; ok is false when no command has the tree. With an error nobody knows: uncommitted
+// changes may be put aside.
+func ReadUnderWay(f sio.Files) (u UnderWay, ok bool, err error) {
 	b, err := f.Read(UnderWayPath)
-	return u, err == nil && yaml.Unmarshal(b, &u) == nil && u.Branch != ""
+	if errors.Is(err, sio.ErrNotFound) {
+		return u, false, nil
+	}
+	if err == nil {
+		err = yaml.Unmarshal(b, &u)
+	}
+	if err != nil {
+		return UnderWay{}, false, fmt.Errorf("cannot read %s, which says whether uncommitted changes are put aside: %w", UnderWayPath, err)
+	}
+	return u, u.Branch != "", nil
 }
 
 // Said tells what the record means to a person, and the command that puts all back.

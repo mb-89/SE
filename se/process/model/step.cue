@@ -12,7 +12,7 @@ package model
 	name: string | *""
 	// Tags pick guidance (DEC-6e). A set, not a list: a derived step adds tags by unification.
 	tags: [string]: true
-	// The paths the step owns; a path that ends in "/" is a folder.
+	// The paths the step owns; a path that ends in "/" is a folder, and "*.<ext>" each file with that ending at the top.
 	owns: [...string]
 	// The uses or paths the step takes.
 	inputs: [...string]
@@ -23,9 +23,39 @@ package model
 	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
 	// that each output item of a finished step has it (PS2.2); "" for no check.
 	template: string | *""
+	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
+	// "{}" and "x" say nothing.
+	holds: [...#Hold]
 	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
 	model?: #StepModel
 }
+
+// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue).
+#Hold: close({
+	// An owned file, or an owned folder: every text file in it counts.
+	in!: string & !=""
+	// The headings, of any level, each with what stands below it.
+	sections?: [...#Named]
+	// The lines "<name>: <value>".
+	lines?: [...#Named]
+	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
+	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
+	// only the person can do.
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
+	// The items of another file or folder that this output names, each at least once: the trace.
+	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
+	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model).
+	skip?: bool
+	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
+	verdict?: bool
+	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
+	// names it, in a line "Test command: ...".
+	tests?:   "fail" | "pass"
+	command?: string & !=""
+})
+
+// #Named is a part with a name. short: an id, a name or a number is enough for its value.
+#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({
@@ -54,3 +84,9 @@ _useIDs: close({for id, _ in uses {(id): true}})
 uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
 	(i): _useIDs[i]
 }}
+
+// #Code are the paths of a project's code: src/, the files that tools and people look for at the top, and a program at the
+// top (*.py is each such file there, not below). A data file at the top is no code: it may be the person's own.
+#Code: ["src/", "README.md", "LICENSE", "Makefile", "go.mod", "go.sum", "package.json", "package-lock.json",
+	"tsconfig.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "Cargo.lock",
+	"*.py", "*.js", "*.mjs", "*.ts", "*.go", "*.rs", "*.rb", "*.sh", "*.ps1", "*.html", "*.css"]

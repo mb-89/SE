@@ -145,7 +145,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 type missing struct{ sio.Programs }
 
 func (missing) Run(name string, _ []string, _ string) (sio.Result, error) {
-	return sio.Result{}, errors.New(name + " is not installed")
+	return sio.Result{}, fmt.Errorf("%s %w", name, sio.ErrNotInstalled)
 }
 
 // A package that did not build and builds again closes its finding, also after the commit, and with tests of its own.

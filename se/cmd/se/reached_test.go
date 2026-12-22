@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/resolve"
 )
@@ -463,7 +463,7 @@ func readList(t *testing.T) unreached {
 // card that will connect it. The list only gets shorter.
 //
 // Every name is given: each request that a manifest declares has a part of a program that answers it, and each value that
-// a manifest reads has one that writes it. TestOffersAnswer asks the requests of the commands for real.
+// a manifest reads has one that writes it. No program asks GitHub. TestOffersAnswer asks the requests of the commands for real.
 func TestEveryPartIsReached(t *testing.T) {
 	c, l := readCode(t, "../..", "se"), readList(t)
 	faults, waiting := c.judge(l)
@@ -474,6 +474,9 @@ func TestEveryPartIsReached(t *testing.T) {
 		t.Errorf("%d functions have no caller, and most: says %d; call a new one from a program or delete it, "+
 			"and set most: to the number once it is lower", waiting, l.Most)
 	}
+	for _, f := range c.asksGitHub() {
+		t.Error(f)
+	}
 	reg, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		t.Fatal(err)
@@ -481,6 +484,19 @@ func TestEveryPartIsReached(t *testing.T) {
 	for _, f := range c.unnamed(reg, l) {
 		t.Error(f)
 	}
+}
+
+// asksGitHub gives the functions of the forge door that a program in cmd/ reaches. GitHub counts the calls of one account
+// together, so a call that SE makes by itself can stop the tools of the person: se-flow alone asks GitHub.
+func (c *code) asksGitHub() (faults []string) {
+	_, live := c.reach(c.programs())
+	for o := range live {
+		if f, ok := o.(*types.Func); ok && c.decls[o] != nil && c.decls[o].pkg == "internal/io/forge" && f.Name() != "Error" {
+			faults = append(faults, "internal/io/forge."+c.decls[o].name+" is reached by a program: SE asks GitHub nothing")
+		}
+	}
+	slices.Sort(faults)
+	return faults
 }
 
 // given gives the names that the reached code answers or writes: those that it gives to a call of the hub port, or to a

@@ -27,8 +27,8 @@ type meter struct {
 	c *cost
 }
 
-func (m meter) Bucket(name string) (hub.Bucket, error) {
-	b, err := m.Conn.Bucket(name)
+func (m meter) Bucket(name string, st hub.Storage) (hub.Bucket, error) {
+	b, err := m.Conn.Bucket(name, st)
 	return meterBucket{b, m.c}, err
 }
 

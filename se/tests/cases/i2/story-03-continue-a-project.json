@@ -7,21 +7,27 @@
    "S3.r1"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u1.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "start",
+   "look": [
+    {
+     "cmd": "se status",
+     "until": " W 0"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "brake-test-rig",
+    "step shape",
+    "I 0 W 0 E 0 C 0"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The status bar is drawn by the harness; se status has its words. SE names versions, no iterations (WQ1.8)."
  },
  {
   "id": "S3.u2.e1",
@@ -31,21 +37,27 @@
    "S3.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u2.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "calls": 1
+    },
+    {
+     "answer": "se help"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "se help",
+    "design structure matrix",
+    "se help DSM"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u2.e2",
@@ -55,25 +67,22 @@
    "S3.r2"
   ],
   "level": "system",
-  "kind": "cli",
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
+  "kind": "installed",
+  "setup": [],
   "run": {
-   "cmd": "se -h"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "cmd": "se -h"
+    }
+   ]
   },
   "want": {
-   "exit": 0,
-   "stdout_starts": "usage: se <command>",
    "stdout_contains": [
+    "usage: se <command>",
     "  next ",
-    "  status ",
-    "  cfg set ",
-    "  help "
-   ],
-   "stderr_empty": true
+    "  status "
+   ]
   },
   "status": "ready"
  },
@@ -85,19 +94,21 @@
    "S3.r2"
   ],
   "level": "system",
-  "kind": "cli",
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
+  "kind": "installed",
+  "setup": [],
   "run": {
-   "cmd": "se help DSM"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "cmd": "se help DSM"
+    }
+   ]
   },
   "want": {
-   "exit": 0,
-   "stdout_starts": "DSM, the design structure matrix",
-   "stderr_empty": true
+   "stdout_contains": [
+    "design structure matrix",
+    "se help DSM"
+   ]
   },
   "status": "ready"
  },
@@ -109,22 +120,21 @@
    "S3.r2"
   ],
   "level": "system",
-  "kind": "cli",
-  "setup": [
-   {
-    "se_project": {}
-   }
-  ],
+  "kind": "installed",
+  "setup": [],
   "run": {
-   "cmd": "se help gate"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "cmd": "se help gate"
+    }
+   ]
   },
   "want": {
-   "exit": 0,
    "stdout_contains": [
-    "no exact help entry for \"gate\"; ",
-    "\ngate review (term): "
-   ],
-   "stderr_empty": true
+    "no exact help entry for \"gate\"",
+    "gate review (term): "
+   ]
   },
   "status": "ready"
  },
@@ -136,21 +146,27 @@
    "S3.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u3.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "calls": 2
+    },
+    {
+     "answer": "se help what do we do next?"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "Proposes one step with its reason",
+    "se next in the shell, /se:next in a session",
+    "Help does not run it"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u3.e2",
@@ -160,21 +176,23 @@
    "S3.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u3.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "answer": "se next"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "next: shape: ",
+    "no checkpoint yet"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u3.e3",
@@ -184,21 +202,30 @@
    "S3.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u3.e3"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "3",
+   "look": [
+    {
+     "cmd": "git status --porcelain"
+    },
+    {
+     "cmd": "git log -1 --format=%s"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "step need"
+   ],
+   "stdout_not_contains": [
+    "M ",
+    "??"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u4.e1",
@@ -232,21 +259,35 @@
    "S3.r4"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u4.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "4",
+   "look": [
+    {
+     "files": "docs/glossary.md"
+    },
+    {
+     "cmd": "git status --porcelain"
+    },
+    {
+     "cmd": "se status"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "newton",
+    "step shape"
+   ],
+   "stdout_not_contains": [
+    "M ",
+    "??"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The step waits: the glossary is fixed and committed, and the shape is still next."
  },
  {
   "id": "S3.u5.e1",
@@ -256,21 +297,25 @@
    "S3.r5"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u5.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "says": 6
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "200 bar",
+    "example",
+    "xpect"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "It asks for an example, with the input and what to expect. The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
  },
  {
   "id": "S3.u5.e2",
@@ -280,21 +325,26 @@
    "S3.r5"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u5.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "at": "6",
+   "look": [
+    {
+     "cmd": "se status W",
+     "until": "no-example"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "open findings: warnings",
+    "no-example  docs/need.md"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The count W of the status bar holds it. The level is the setting finding.no-example, warn by default."
  },
  {
   "id": "S3.u6.e1",
@@ -304,21 +354,26 @@
    "S3.r6"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u6.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "says": 8
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "test rig"
+   ],
+   "stdout_not_contains": [
+    "test bench"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The turn after the correction. The words are the agent's, as in S3.u8."
  },
  {
   "id": "S3.u6.e2",
@@ -328,21 +383,27 @@
    "S3.r6"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u6.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "calls": 7
+    },
+    {
+     "cmd": "se status N"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "se note",
+    "N01 "
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The next retro reads the open notes; that it lists them is a test of the retro."
  },
  {
   "id": "S3.u7.e1",
@@ -376,21 +437,23 @@
    "S3.r7"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u7.e2"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "cmd": "git push origin main"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "up-to-date"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "After se push, with no error open."
  },
  {
   "id": "S3.u7.e3",
@@ -400,21 +463,27 @@
    "S3.r7"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u7.e3"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "calls": 9
+    },
+    {
+     "answer": "se push"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_starts": "se push\n",
+   "stdout_contains": [
+    "pushed ",
+    "to main: checks 0 error"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S3.u7.e4",
@@ -448,21 +517,33 @@
    "S3.r8"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u8"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "says": 5
+    },
+    {
+     "says": 7
+    },
+    {
+     "says": 9
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "needed from you"
+   ],
+   "stdout_not_contains": [
+    "leverage",
+    "utilize"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The words of the answers are the agent's: the recorded walk shows the form, the real one the agent."
  },
  {
   "id": "S3.u9.e1",
@@ -472,20 +553,33 @@
    "S3.r9"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S3.u9.e1"
-   },
-   "call": "pending"
+   "story": "story-03-continue-a-project",
+   "look": [
+    {
+     "cmd": "se next"
+    },
+    {
+     "cmd": "se status"
+    },
+    {
+     "cmd": "git push origin main"
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "brake-test-rig",
+    "up-to-date"
+   ],
+   "stdout_not_contains": [
+    "refused",
+    "??"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "How far the work is depends on the agent; the three commands answer with no agent."
  }
 ]

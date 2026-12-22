@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 const BAND = {
   plugin: 'se',
@@ -15,10 +15,13 @@ const BAND = {
 } as const
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
-// start raises session.start with the words file given (undefined: no file), as the engine does.
-const start = async ($: any, on: any, file?: string, now = 0) => {
+// start raises session.start with the words file given (undefined: no file), as the engine does. git: the folder is a
+// repository; se: it is an SE project, or the text of its se.yaml.
+const start = async ($: any, on: any, file?: string, now = 0, git = false, se: boolean | string = file !== undefined) => {
   on('clock.now', () => ({ value: now }))
-  on('fs.read', () => {
+  on('fs.read', (_: unknown, e: any) => {
+    if (String(e?.path ?? e).includes('.git')) return { value: git ? 'ref: refs/heads/main' : '' }
+    if (String(e?.path ?? e).includes('se.yaml')) return { value: typeof se === 'string' ? se : se ? 'project:\n  name: demo\n' : '' }
     if (file === undefined) throw new Error('ENOENT: no such file or directory')
     return { value: file }
   })
@@ -31,12 +34,70 @@ test('with no words file, the band shows ?? in every slot, on every surface', as
   await start($, on)
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /^SE\?\?/ }))?.text).toBe('SE??  Q?? N?? S?? I?? W?? E?? C??')
+    expect((await ui.find({ type: 'Text', text: /^SE/ }))?.text).toMatch(/^SE(\d+|\?\?) +Q\?\? N\?\? S\?\? I\?\? W\?\? E\?\? C\?\?$/)
     for (const k of ['Q', 'N', 'S', 'I', 'W', 'E', 'C']) expect(await ui.find({ type: 'Text', text: k + '??' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: 'STATE' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: '??' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'no project here yet: say what you want to build' })).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('a repository with no marker of SE: the band stays, with ?? in each count, and says what it found', async ($, on) => {
+  await start($, on, undefined, 0, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'No SE marker found: SE does not manage this project' })).toBeDefined()
+  for (const k of ['Q', 'N', 'S', 'I', 'W', 'E', 'C']) expect(await ui.find({ type: 'Text', text: k + '??' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a fresh clone of an SE project has no feed yet, and is not somebody else\'s', async ($, on) => {
+  await start($, on, undefined, 0, true, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a project whose se.yaml went: the band does not show its old feed, not even for a moment', async ($, on) => {
+  await start($, on, '{ "version": "7.2.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, false)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'N??' })).toBeDefined()
+  await ui.unmount()
+})
+
+// The words of a se.yaml with a section of another tool only: it is no SE project (sio.MarkOf).
+const OTHER = 'runme:\n  need: git\n  run: x\n'
+
+test('a se.yaml of other tools is no marker of SE', async ($, on) => {
+  await start($, on, undefined, 0, true, OTHER)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a project that left SE, with a se.yaml of other tools: its old feed does not show', async ($, on) => {
+  await start($, on, '{ "version": "7.2.0", "step": "every step is green", "counts": { "N": 1 } }', 0, true, OTHER)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'every step is green' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^No SE marker/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a project of SE from before the marker: the feed shows once the program writes it anew', async ($, on) => {
+  const clock = mock.clock(on)
+  let feed = '{ "version": "7.2.0", "step": "an old step" }'
+  on('fs.read', (_: unknown, e: any) => {
+    const path = String(e?.path ?? e)
+    return { value: path.includes('.git') ? 'ref: refs/heads/main' : path.includes('se.yaml') ? 'steps: {}\n' : feed }
+  })
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  feed = '{ "version": "7.2.0", "step": "a new step" }'
+  await clock.advance(2000)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'a new step' })).toBeDefined()
+  await ui.unmount()
 })
 
 test('a feed with the version only: the major version, the rest ??', async ($, on) => {
@@ -95,6 +156,67 @@ test('[+] opens the dashboard with the slash command for each count', async ($, 
   expect(await ui.find({ type: 'Text', text: '/se:status' })).toBeDefined()
   const band = await ui.find({ type: 'Box', key: 'se-band' })
   expect(JSON.stringify(band).split('"STATE"').length - 1).toBe(1)
+  await ui.unmount()
+})
+
+// The last cell of a line holds its button. It never shrinks, so the text before it is cut, and both stand in one column.
+const lastCell = async (ui: any, line: string) => {
+  const cells = (await ui.find({ type: 'Box', key: line })).children
+  const cell = JSON.parse(JSON.stringify(cells[cells.length - 1]))
+  return { label: /"label":"(...)"/.exec(JSON.stringify(cell))?.[1], place: cell.props, before: JSON.stringify(cells.slice(0, -1)) }
+}
+
+test('[?] stands under [+] at the far right, also with the dashboard open, a long state and no marker', async ($, on) => {
+  const long = 'a long state '.repeat(40)
+  const feed = JSON.stringify({ version: '7.2.0', step: long, counts: {} })
+  const see = async (surface: (typeof SURFACES)[number], state: string) => {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    for (const more of ['[+]', '[-]']) {
+      const [one, two] = [await lastCell(ui, 'line1'), await lastCell(ui, 'line2')]
+      expect([one.label, two.label]).toEqual([more, '[?]'])
+      expect(one.place).toEqual(two.place)
+      expect(two.place.flexShrink).toBe(0)
+      expect(one.before).not.toContain('[?]')
+      expect(two.before).toContain(state)
+      expect(two.before).toContain('truncate-end')
+      await ui.press({ key: 'more' }) // opens it, then closes it again
+    }
+    await ui.unmount()
+  }
+  await start($, on, feed)
+  for (const surface of SURFACES) await see(surface, long.trim())
+})
+
+test('[?] stands there in a repository with no marker too', async ($, on) => {
+  await start($, on, undefined, 0, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const line = await lastCell(ui, 'line2')
+  expect(line.label).toBe('[?]')
+  expect(line.before).toContain('No SE marker found')
+  await ui.unmount()
+})
+
+test('[?] puts /se:help in the prompt box, on every surface, and keeps a draft', async ($, on) => {
+  let draft = ''
+  let filled: string[] = []
+  let toasts = 0
+  on('prompt.read', () => ({ value: { text: draft, cursor: 0 } }))
+  on('prompt.fill', (_: unknown, e: any) => { filled.push(e.text); return { isFilled: true } })
+  on('ui.toast', () => { toasts++; return { value: undefined } })
+  await start($, on, '{ "version": "7.2.0", "counts": {} }')
+  for (const surface of SURFACES) {
+    filled = []
+    const ui = await $.ui.mount({ ...BAND, surface })
+    await ui.press({ key: 'help' })
+    expect(filled).toEqual(['/se:help '])
+    await ui.unmount()
+  }
+  draft = 'half a sentence'
+  filled = []
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'help' })
+  expect(filled).toEqual([])
+  expect(toasts).toBe(1)
   await ui.unmount()
 })
 

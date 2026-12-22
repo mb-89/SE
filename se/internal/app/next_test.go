@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -27,7 +28,13 @@ func TestStatusNeedsNoNext(t *testing.T) {
 func TestSeNext(t *testing.T) {
 	x, tree := world(t, true)
 	daemon(t, x)
-	snap := tree.Snapshot()
+	defer answering(t, x)()
+	shared := func() int { // .se/results/ is the place of the checks, which run beside it
+		got := tree.Snapshot()
+		maps.DeleteFunc(got, func(p string, _ []byte) bool { return strings.HasPrefix(p, ".se/results/") })
+		return len(got)
+	}
+	before := shared()
 	code, out, errs := run(x, "", "next")
 	if code != 0 || !strings.HasPrefix(out, "next: ") || !strings.Contains(out, "no checkpoint yet") {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
@@ -36,8 +43,8 @@ func TestSeNext(t *testing.T) {
 	if again != out {
 		t.Fatalf("the second ask gave %q, the first %q", again, out)
 	}
-	if got := tree.Snapshot(); len(got) != len(snap) {
-		t.Fatalf("se next changed the files: %d, before %d", len(got), len(snap))
+	if got := shared(); got != before {
+		t.Fatalf("se next changed the files: %d, before %d", got, before)
 	}
 }
 
@@ -59,6 +66,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	daemon(t, x)
+	defer answering(t, x)()
 	if code, out, errs := run(x, "", "next"); code != 0 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
@@ -72,6 +80,7 @@ func TestStatusNamesTheProject(t *testing.T) {
 func TestStatusSaysForeign(t *testing.T) {
 	x, _ := world(t, false)
 	x.Dir = "/work/their-repo"
+	defer answering(t, x)()
 	t.Cleanup(work.Start(x.Dir, x.Files, x.Hub))
 	if code, out, errs := run(x, "", "next"); code == 1 {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
@@ -108,5 +117,20 @@ func TestSchemaKnowsTheManifestParameters(t *testing.T) {
 		if strings.Contains(k, "iteration") {
 			t.Errorf("the settings schema has %s; want no iteration (WQ1.8: SE names versions)", k)
 		}
+	}
+}
+
+// A file that changed and is not committed yet makes its step the next one: each ask reads the files anew.
+func TestNextSeesAFileThatIsNotCommitted(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	daemon(t, x)
+	if code, out, errs := run(x, "", "next"); code != 0 || !strings.HasPrefix(out, "next: shape: ") {
+		t.Fatalf("se next: %d %q %q", code, out, errs)
+	}
+	write("docs/need.md", goodNeed+"\nOne more line.\n")
+	if code, out, errs := run(x, "", "next"); code != 0 || !strings.HasPrefix(out, "next: need: ") {
+		t.Errorf("after the edit: %d %q %q; want the need", code, out, errs)
 	}
 }

@@ -30,6 +30,7 @@ type owned struct {
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
 	src   *watch.Fake
 	told  chan []string
+	o     *Owner
 	slow  atomic.Bool // each batch takes as long as an ask for every file may take
 }
 
@@ -65,12 +66,13 @@ func (w *owned) start(x sio.IO) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	stop, err := own(&Owner{x: x, told: func(ps []string) {
+	w.o = &Owner{x: x, told: func(ps []string) {
 		if w.slow.Load() {
 			x.Clock.(*clock.Fake).Advance(allWait)
 		}
 		w.told <- ps
-	}}, p)
+	}}
+	stop, err := own(w.o, p)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -160,6 +162,17 @@ func TestOwnerFollowsAFile(t *testing.T) {
 	}
 }
 
+// IT1.6: the start wakes the owner twice, by itself and by the first mark of the index. The second wake brings nothing, so
+// it does not say that the work on the next edit is done.
+func TestOwnerWokenForNothing(t *testing.T) {
+	w := newOwned(t, map[string]string{"docs/a.md": "A.\n"})
+	w.o.nudge()
+	time.Sleep(50 * time.Millisecond) // the owner takes the wake
+	if got := w.edit("docs/a.md", "B.\n"); !slices.Equal(got, []string{"docs/a.md"}) {
+		t.Errorf("the edit checked %v; want docs/a.md", got)
+	}
+}
+
 // IT1.6: a change of one file can alter the findings of others. After each edit the open findings are those that a
 // check of the whole tree gives, and only the files that the edit alters are checked.
 func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
@@ -233,7 +246,7 @@ func (w *owned) tree() []string {
 // IT1.6: a change of the settings, the modules or what Git ignores makes the owner check the whole tree again; a write of
 // the same bytes does not. After lost events it finds what changed.
 func TestOwnerReadsTheTreeAgain(t *testing.T) {
-	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "package src\n", "docs/b.md": "B.\n"})
+	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "// serves: Q9\npackage src\n", "docs/b.md": "B.\n"})
 	if got := w.open(); !slices.Equal(got, []string{"doc-001 docs/a.md", "trc-001 src/f.go"}) {
 		t.Fatalf("at the start: %v", got)
 	}
@@ -255,6 +268,23 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	}
 	if got := w.open(); !slices.Equal(got, []string{"trc-001 docs/new.md"}) {
 		t.Errorf("after lost events: %v", got)
+	}
+}
+
+// trc-001: all code with no serves line is one finding while the project has no item, and one for each file from the first
+// item on.
+func TestOwnerFollowsTheFirstItem(t *testing.T) {
+	w := newOwned(t, map[string]string{"app.py": "x = 1\n", "docs/a.md": "A.\n", "modules.yaml": "format: modules/1\nmodule: []\n"})
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) || !slices.Equal(got, w.tree()) {
+		t.Fatalf("a project with no item: %v, and a check of the tree gives %v", got, w.tree())
+	}
+	w.edit("docs/a.md", "---\nid: S1\nkind: story\n---\n")
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 app.py"}) {
+		t.Errorf("with the first item: %v", got)
+	}
+	w.edit("docs/a.md", "A.\n")
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) {
+		t.Errorf("without it again: %v", got)
 	}
 }
 

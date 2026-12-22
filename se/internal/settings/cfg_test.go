@@ -20,11 +20,11 @@ import (
 func types() msg.Message {
 	return &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
 		"parameters": []any{
-			map[string]any{"key": "finding.level", "type": "text", "default": "error", "values": []any{"off", "warn", "error"}},
-			map[string]any{"key": "rule.links.level", "type": "text", "default": "error"},
-			map[string]any{"key": "tests.quiet", "type": "int", "default": 5},
-			map[string]any{"key": "tests.on", "type": "bool", "default": false},
-			map[string]any{"key": "plan.deadline", "type": "text", "default": ""},
+			map[string]any{"key": "finding.level", "schema": `"off" | "warn" | *"error"`},
+			map[string]any{"key": "rule.links.level", "schema": `string | *"error"`},
+			map[string]any{"key": "tests.quiet", "schema": "int | *5"},
+			map[string]any{"key": "tests.on", "schema": "bool | *false"},
+			map[string]any{"key": "plan.deadline", "schema": `string | *""`},
 		},
 		"sentinel": []any{map[string]any{"name": "git.force-push", "level": "block"}}}}
 }
@@ -400,7 +400,7 @@ func TestOwnerFollowsItsSources(t *testing.T) {
 
 // A value that SE cannot apply is a finding that names the file; the fix closes it.
 func TestValueNotInForceIsAFinding(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "tests.quiet: 7\nnope: 1\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\ntests.quiet: 7\nnope: 1\n"})
 	fs := x.h.Read(FindingsName).Messages
 	if len(fs) != 2 {
 		t.Fatalf("%d findings; want the moved key and the unknown key", len(fs))
@@ -410,7 +410,7 @@ func TestValueNotInForceIsAFinding(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	x.put(t, ProjectFile, "")
+	x.put(t, ProjectFile, "project:\n")
 	if err := x.s.Follow(); err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +421,7 @@ func TestValueNotInForceIsAFinding(t *testing.T) {
 
 // A chat's value that is not in force names the chat's file, not only "the session".
 func TestAChatValueNotInForceNamesItsFile(t *testing.T) {
-	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\n", ChatFile("s-1"): "guard.git.force-push: \"off\"\n"})
 	fs := x.h.Read(FindingsName).Messages
 	if len(fs) != 1 || !strings.Contains(fs[0].(*msg.Finding).Cause, ChatFile("s-1")) {
 		t.Errorf("%+v; want one finding that names %s", fs, ChatFile("s-1"))
@@ -458,4 +458,38 @@ func TestOwnerTriesAFailedWriteAgain(t *testing.T) {
 	c := x.serve(t)
 	d.up.Store(true)
 	eventually(t, c, "the hub answers again, and settings/effective never comes", func() bool { return x.h.Read(Name).Provided })
+}
+
+// C13: a se.yaml of another tool gives no settings, no finding and takes no set; the section of RUNME in a project's
+// se.yaml is no setting.
+func TestAnotherToolsSectionIsNoSetting(t *testing.T) {
+	const runme = "runme:\n  need: git\n  run: node $here/x.js\n"
+	x, _ := serving(t, map[string]string{ProjectFile: runme, ChatFile("s-1"): "tests.quiet: 9\n"})
+	if fs := x.h.Read(FindingsName).Messages; len(fs) != 0 {
+		t.Errorf("a finding in the se.yaml of another tool: %+v", fs[0])
+	}
+	if _, err := x.ask("s-1", SetName, session("tests.quiet", 8)); err == nil || !strings.Contains(err.Error(), "no SE project") {
+		t.Errorf("a set there: %v; want a refusal", err)
+	}
+	x, _ = serving(t, map[string]string{ProjectFile: "project:\n" + runme})
+	if fs := x.h.Read(FindingsName).Messages; len(fs) != 0 {
+		t.Errorf("a finding of the section runme: %+v", fs[0])
+	}
+}
+
+// C13: a project from before the key project: goes on, and one finding says what to add.
+func TestAProjectWithNoMarkIsAFinding(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "guard.git.force-push: {value: warn, why: x}\n"})
+	var got []string
+	for _, m := range x.h.Read(FindingsName).Messages {
+		if f := m.(*msg.Finding); f.Rule == RuleNoMark {
+			got = append(got, f.Cause+"; "+f.Remedy)
+			if err := kit.Check(t, m); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0], "no key project:") || !strings.Contains(got[0], "se new") {
+		t.Errorf("%q; want one line with the remedy se new", got)
+	}
 }

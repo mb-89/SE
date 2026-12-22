@@ -18,6 +18,8 @@ in: {
 		Q?:           _
 		...
 	}
+	// age: how old Q is, such as "Q is 4 days old"; "" when not known
+	age: string | *""
 	findings: *[] | [...{
 		rule:     string
 		severity: string
@@ -108,7 +110,7 @@ _q: [if in.state != _|_ if in.state.values.Q != _|_ if (in.state.values.Q & int)
 out: lines: [
 	_head + [if len(_tail) > 0 {": " + strings.Join(_tail, "; ")}, ""][0],
 	if len(_where) > 0 {strings.Join(_where, "; ")},
-	for q in _q {"waiting for you: \(q) " + [if q == 1 {"item"}, "items"][0]},
+	for q in _q {"waiting for you: \(q) " + [if q == 1 {"item"}, "items"][0] + [if in.age != "" {" (\(in.age))"}, ""][0]},
 	if len(_sorted) > 0 {"open: " + (#more & {
 		xs: [for f in _sorted {
 			"\([for k, v in severities if v == f.rank {

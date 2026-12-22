@@ -4,6 +4,7 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -14,7 +15,9 @@ import (
 	"strings"
 
 	"se/internal/agent/statusbar"
+	sio "se/internal/io"
 	"se/internal/io/localdoor"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -85,7 +88,12 @@ func Generate(in Input) (map[string][]byte, error) {
 	// The status band (AB5): its mod is the plugin's hooks module, named in hooks.json.
 	_ = fs.WalkDir(statusbar.Mod(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			out[p], _ = fs.ReadFile(statusbar.Mod(), p)
+			b, _ := fs.ReadFile(statusbar.Mod(), p)
+			// the band names SE's version, and says that there is no marker, also in a folder with no feed
+			for name, v := range map[string]string{"VERSION": in.Version, "NO_MARKER": msg.NoMarker, "MARKER": sio.MarkLine} {
+				b = bytes.Replace(b, []byte("const "+name+" = ''"), []byte("const "+name+" = '"+v+"'"), 1)
+			}
+			out[p] = b
 		}
 		return nil
 	})

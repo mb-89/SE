@@ -15,6 +15,7 @@ func TestRetroCommandWritesTheReport(t *testing.T) {
 	p.Missing("copilot")
 	p.Missing("obs-document")
 	x.Programs = p
+	defer answering(t, x)()
 	code, out, errs := run(x, "", "retro")
 	if code != 0 || !strings.Contains(out, "Retro #1: ") || !strings.Contains(out, "report: .se/retros/retro-1/manifest.md") {
 		t.Fatalf("se retro: %d %q %q", code, out, errs)

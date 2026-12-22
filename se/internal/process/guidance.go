@@ -56,10 +56,10 @@ type Resolution struct {
 	uses  map[string]Resolved
 }
 
-// InstalledGuidance resolves the installed process with the installed guidance and pins (se/process/guidance/,
+// InstalledGuidance resolves the installed process of the size with the installed guidance and pins (se/process/guidance/,
 // se/process/pins.cue).
-func InstalledGuidance() (*Resolution, []msg.Finding) {
-	m, fs := Installed()
+func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
+	m, fs := Installed(size)
 	r, more := Resolve(m, processfiles.Guidance)
 	return r, append(fs, more...)
 }
@@ -290,7 +290,8 @@ func (r *Resolution) Uses() []Resolved {
 	return out
 }
 
-// Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined. A step carries
+// Steps gives the value steps/resolved: one step per use, in the model's order, as it is defined, with its step model
+// and the text of each of its notes (AB1.4: a session gets the texts, never a file to read). A step carries
 // no state: the Work queue owns the step states (work/state, WQ1.1). A gate keeps its gate state here until PS5.1:
 // gates gives it per gate id, and a gate it does not name is not ready.
 func (r *Resolution) Steps(gates map[string]string) []msg.Step {
@@ -298,14 +299,21 @@ func (r *Resolution) Steps(gates map[string]string) []msg.Step {
 	for _, u := range r.Uses() {
 		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Kind: u.Kind,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
-			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom}
+			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
 		if u.Kind == "gate" {
 			s.State = "not ready"
 			if st, ok := gates[u.ID]; ok {
 				s.State = st
 			}
 		}
+		s.Model = u.Model.Rows()
 		for _, n := range u.Notes {
+			if n.Text != "" {
+				if s.Texts == nil {
+					s.Texts = map[string]string{}
+				}
+				s.Texts[n.Name] = n.Text
+			}
 			if n.Kind == "tool" {
 				s.Tools = append(s.Tools, n.Name)
 			} else {

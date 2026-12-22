@@ -7,6 +7,8 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/io/clock"
+	"se/internal/io/files"
+	"se/internal/resolve"
 )
 
 // beats is a feed's files port that hands each write to the test.
@@ -76,5 +78,30 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 	case f := <-feeds:
 		t.Errorf("a foreign project got the feed %+v", f)
 	default:
+	}
+}
+
+// A project that leaves SE (its se.yaml goes, story 4) loses its feed, and gets one again when it comes back.
+func TestAProjectThatLeavesLosesItsFeed(t *testing.T) {
+	owned := resolve.BuiltinTable()
+	fs := files.NewFake(files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local})
+	_ = fs.Seed("se.yaml", []byte("{}\n"))
+	_ = fs.Seed(statusbar.File, []byte("{}"))
+	feed := feedOf(fs)
+	if _, ok := feed("/w"); !ok {
+		t.Fatal("an SE project has no feed")
+	}
+	fs.Delete("se.yaml")
+	for range 2 {
+		if _, ok := feed("/w"); ok {
+			t.Error("a foreign project gets the feed")
+		}
+	}
+	if _, err := fs.Read(statusbar.File); err == nil {
+		t.Error("the old feed stays")
+	}
+	_ = fs.Seed("se.yaml", []byte("{}\n"))
+	if _, ok := feed("/w"); !ok {
+		t.Error("the project came back and has no feed")
 	}
 }

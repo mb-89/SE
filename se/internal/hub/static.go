@@ -66,12 +66,13 @@ type router struct {
 	wild    []*sub            // subscriptions with a wildcard
 	conns   []*memConn        // the open connections
 	buckets memBuckets        // the value buckets (HUB1.5)
+	disk    *memDisk          // the file storage: the fake machine keeps it across a stopped hub (LOG1.4 L6)
 	claims  *tally            // the claims of every account (HUB1.7)
 	clock   sio.Clock         // set: a request runs its responder in a goroutine and waits by it (S4)
 }
 
 func newRouter(name string, closed error) *router {
-	return &router{name: name, closed: closed, subs: map[string][]*sub{}, claims: newTally()}
+	return &router{name: name, closed: closed, subs: map[string][]*sub{}, claims: newTally(), disk: &memDisk{}}
 }
 
 // sub is one subscription: its connection and its handler; a wildcard subscription has its pattern and a handler
@@ -285,12 +286,26 @@ func (c *memConn) Close() {
 	c.r.conns = slices.DeleteFunc(c.r.conns, func(x *memConn) bool { return x == c })
 }
 
-// Bucket gives the bucket name of the connection's account, in the router's memory. It lives as long as the
-// router: a killed hub loses it (DEC-U73), and the values of a process with the hub off outlive a closed bus of that
-// process (HUB1.5 V12).
-func (c *memConn) Bucket(name string) (Bucket, error) {
+// Bucket gives the bucket name of the connection's account, in the router's memory. A bucket of Memory lives as long
+// as the router: a killed hub loses it (DEC-U73), and the values of a process with the hub off outlive a closed bus
+// of that process (HUB1.5 V12). A bucket of File lives as long as the router's disk, which the fake machine keeps
+// across a stopped hub (LOG1.4 L6).
+func (c *memConn) Bucket(name string, st Storage) (Bucket, error) {
 	if _, err := c.subs(""); err != nil {
 		return nil, err
 	}
-	return memView{b: c.r.buckets.get(c.account + " " + name), open: c.Flush}, nil
+	b := &c.r.buckets
+	if st == File {
+		b = &c.r.disk.buckets
+	}
+	return memView{b: b.get(c.account + " " + name), open: c.Flush}, nil
+}
+
+// Stream gives the stream name of the connection's account: file storage, so the fake machine keeps it across a
+// stopped hub (LOG1.4 L6). The subjects are the real hub's concern: here every subject is taken.
+func (c *memConn) Stream(name string, subjects []string, l StreamLimits) (Stream, error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	return memStreamView{s: c.r.disk.streams.get(c.account+" "+name, l), open: c.Flush}, nil
 }

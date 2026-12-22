@@ -1,45 +1,42 @@
-// Package forge is the forge door (DEC-U67): GitHub's REST API, for the issues of the plan (IS1.1 D4). It is
-// the only code of IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
+// Package forge is the forge door (DEC-U67): GitHub's REST API, for the issues of the plan (IS1.1 D4). No program opens
+// it: se-flow reads the cards. It is the only code of IS1.1 that meets the network. It keeps no HTTP cache of its own: it sends If-None-Match on lists with the ETag it
 // last saw, so an unchanged list costs no rate (SP4), and it reads the body length back after each write, because
 // GitHub cuts a long body silently (SP4 finding 2).
 package forge
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/issues"
-	"se/internal/msg"
 )
 
 const (
 	// API is GitHub's REST API.
 	API = "https://api.github.com"
+	// UploadAPI is the address of the file uploads of releases.
+	UploadAPI = "https://uploads.github.com"
 	// Version is the REST API version the door speaks.
 	Version = "2022-11-28"
-	// TokenEnv names the variable that holds the token; OtherTokenEnv serves when it is empty (VC3.1 D3).
-	TokenEnv      = "GH_TOKEN"
-	OtherTokenEnv = "GITHUB_TOKEN"
 )
 
 // Real is the forge door on GitHub: the real issues.Host.
 type Real struct {
 	// Base is the API's address: API, or a test server.
-	Base   string
-	Token  string
-	Client *http.Client
+	Base string
+	// UploadBase is the address of the file uploads of releases: UploadAPI, or a test server.
+	UploadBase string
+	Token      string
+	Client     *http.Client // with a Timeout: a request that gets no answer must end
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
 
@@ -53,39 +50,6 @@ type page struct {
 	etag string
 	body []byte
 	next string
-}
-
-// requestWait ends a request that gets no answer: a hanging one would keep its caller, and its data, waiting for good.
-const requestWait = 30 * time.Second
-
-// NewFrom gives the door with the first token it finds: GH_TOKEN, else GITHUB_TOKEN, else the login of gh (gh auth
-// token) through the programs door p, when p is not nil (MS1.6). No token is the refusal NoToken. The token stays in
-// memory only: it is never written to a file or a log.
-func NewFrom(env map[string]string, p sio.Programs, now func() time.Time) (*Real, error) {
-	t := cmp.Or(env[TokenEnv], env[OtherTokenEnv])
-	if t == "" && p != nil {
-		if r, err := p.Run("gh", []string{"auth", "token"}, ""); err == nil && r.Exit == 0 {
-			t = strings.TrimSpace(r.Stdout)
-		}
-	}
-	if t == "" {
-		return nil, NoToken(p != nil)
-	}
-	return &Real{Base: API, Token: t, Client: &http.Client{Timeout: requestWait}, Now: now}, nil
-}
-
-// NoTokenID is the ID of the refusal, and of the finding, that SE found no GitHub token (MS1.6).
-const NoTokenID = "forge.token.none"
-
-// NoToken is the refusal that no source gave a GitHub token; withGH says whether gh was asked too.
-func NoToken(withGH bool) *msg.Refusal {
-	where, remedy := TokenEnv+" or "+OtherTokenEnv, "set "+TokenEnv+" to a GitHub token"
-	if withGH {
-		where += ", and gh auth token gave none"
-		remedy += ", or log in with gh auth login"
-	}
-	return &msg.Refusal{ID: NoTokenID, Cause: "no GitHub token in " + where,
-		Expectation: "a token that may read and write the issues of the repository", Remedy: remedy}
 }
 
 var _ issues.Host = (*Real)(nil)
@@ -144,16 +108,23 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("GitHub answered %d: %s", e.Status, e.Message) }
 
-// do sends one request and gives the answer's body. etag, when set, goes as If-None-Match; a 304 gives a nil body.
+// do sends one request with a JSON body and gives the answer's body. etag, when set, goes as If-None-Match; a 304
+// gives a nil body.
 func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
 	var body io.Reader
+	ctype := ""
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return nil, nil, 0, err
 		}
-		body = bytes.NewReader(b)
+		body, ctype = bytes.NewReader(b), "application/json"
 	}
+	return d.send(method, u, body, ctype, etag)
+}
+
+// send sends one request with a body of the content type ctype (none when body is nil).
+func (d *Real) send(method, u string, body io.Reader, ctype, etag string) ([]byte, http.Header, int, error) {
 	req, err := http.NewRequest(method, u, body)
 	if err != nil {
 		return nil, nil, 0, err
@@ -162,8 +133,8 @@ func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, i
 	req.Header.Set("X-GitHub-Api-Version", Version)
 	req.Header.Set("Authorization", "Bearer "+d.Token)
 	req.Header.Set("User-Agent", "se")
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", ctype)
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
@@ -271,14 +242,6 @@ func (d *Real) issues(repo, u string) ([]issues.Issue, error) {
 		}
 	}
 	return out, nil
-}
-
-func (d *Real) List(repo string, labels []string) ([]issues.Issue, error) {
-	q := url.Values{"state": {"all"}, "sort": {"created"}, "direction": {"asc"}, "per_page": {"100"}}
-	if len(labels) > 0 {
-		q.Set("labels", strings.Join(labels, ","))
-	}
-	return d.issues(repo, d.repoURL(repo, "/issues?"+q.Encode()))
 }
 
 // written checks a written issue: GitHub must keep the whole body (SP4 finding 2).

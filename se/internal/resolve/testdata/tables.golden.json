@@ -21,9 +21,6 @@
       "harness",
       "local-door"
     ],
-    "logfile": [
-      "state-folder"
-    ],
     "osdoor": [
       "installation"
     ],

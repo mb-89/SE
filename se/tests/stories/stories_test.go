@@ -1,0 +1,329 @@
+package stories
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// folder gives a new empty folder with a short name, as a person makes one for their idea.
+func folder(t *testing.T, m *Machine, name string) string {
+	t.Helper()
+	dir := filepath.Join(m.Home, name)
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// setups lets one setup run at a time.
+var setups sync.Mutex
+
+// installed gives a machine on which the person ran the line of the README and gave Git a name and an email.
+func installed(t *testing.T) *Machine {
+	t.Helper()
+	m := NewMachine(t)
+	setups.Lock() // the machines share the ports of this computer: a setup takes a free one, and the hub then holds it
+	defer setups.Unlock()
+	defer func() { m.Run(t, m.Home, "", "se", "status") }()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	if code != 0 || !strings.Contains(out, "installed for claude") {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	return m
+}
+
+// Story 2: a new user, an empty folder, a small working tool.
+func TestStory2StartAProject(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	dir := folder(t, m, "my-rig")
+	a := Walk(t, m, dir, "story-02-start-a-project")
+	for _, f := range naming(t, m, dir) {
+		t.Errorf("%s holds a name of the person, who gave none", f)
+	}
+	// The tool works: that is what the person came for.
+	if Name(a.Log()) == "" {
+		t.Error("the agent made no project")
+	}
+	if out, code := m.Run(t, dir, "", "se", "state"); code != 0 || !strings.Contains(out, "green: shape, red, build, acceptance") && !strings.Contains(out, "need") {
+		t.Errorf("se state: %d %s", code, out)
+	}
+}
+
+// naming gives the files of the project in dir that hold a name of the person: the one of Git, or one of SE_REAL_NAMES (split
+// by commas), which the runner of the real agent sets to the name and the address of the account that the agent can see.
+// The message leaves the name out.
+func naming(t *testing.T, m *Machine, dir string) []string {
+	t.Helper()
+	names := []string{"Test Person", "person@example.com"}
+	for _, n := range strings.Split(os.Getenv("SE_REAL_NAMES"), ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			names = append(names, n)
+		}
+	}
+	list, code := m.Run(t, dir, "", "git", "ls-files", "--cached", "--others", "--exclude-standard")
+	if code != 0 {
+		t.Fatalf("git ls-files: %s", list)
+	}
+	var out []string
+	for _, f := range strings.Fields(list) {
+		b, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			continue // removed and not committed
+		}
+		text := strings.ToLower(string(b))
+		if slices.ContainsFunc(names, func(n string) bool { return strings.Contains(text, strings.ToLower(n)) }) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// The search for a name finds one that stands in a file, committed or not.
+func TestANameInAProjectIsFound(t *testing.T) {
+	t.Setenv("SE_REAL_NAMES", "Kim Doe")
+	m := NewMachine(t)
+	dir := folder(t, m, "p")
+	m.Run(t, dir, "", "git", "init", "-q")
+	for f, text := range map[string]string{"a.md": "A test engineer.\n", "b.md": "kim doe counts days.\n"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := naming(t, m, dir); !slices.Equal(got, []string{"b.md"}) {
+		t.Errorf("found %v, want b.md", got)
+	}
+}
+
+// Story 1: a person who has nothing yet copies the line of the README. The agent is always the stand-in: the showcase
+// gives the real one the terminal, and a test has none.
+func TestStory1FirstRun(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	for _, c := range [][2]string{{"user.name", "Test Person"}, {"user.email", "person@example.com"}} {
+		if out, code := m.Run(t, m.Home, "", "git", "config", "--global", c[0], c[1]); code != 0 {
+			t.Fatal(out)
+		}
+	}
+	setups.Lock()
+	defer setups.Unlock()
+	a := Walk(t, m, m.Home, "story-01-first-run")
+	if p := showcase.FindStringSubmatch(a.Log()[0].Text); p != nil && strings.Contains(p[1], "se-showcase-") {
+		_ = os.RemoveAll(strings.TrimSpace(p[1]))
+	}
+}
+
+// Story 3: the project comes from another machine, one step done.
+func TestStory3ContinueAProject(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	first := folder(t, m, "first")
+	need, err := os.ReadFile("testdata/need.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(dir string, args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	remote := filepath.Join(m.Home, "remote.git")
+	run(first, "se", "new", "brake-test-rig")
+	if err := errors.Join(os.Mkdir(filepath.Join(first, "docs"), 0o755), os.WriteFile(filepath.Join(first, "docs", "need.md"), need, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	run(first, "se", "need")
+	run(first, "git", "init", "-q", "-b", "main", "--bare", remote)
+	run(first, "git", "remote", "add", "origin", remote)
+	run(first, "se", "push")
+	run(m.Home, "git", "clone", "-q", remote, "brake-test-rig")
+	Walk(t, m, filepath.Join(m.Home, "brake-test-rig"), "story-03-continue-a-project")
+}
+
+// Story 4: a repository of somebody else, with house rules of its own. The person makes it an SE project for a while: the
+// same push that passes before and after is refused then.
+func TestStory4WorkOnAForeignProject(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	dir := folder(t, m, "theirs")
+	for p, text := range map[string]string{
+		"CLAUDE.md": "# House rules\n\n- Write each date as day.month.year, with no leading zero.\n- A commit message starts with \"pump: \".\n",
+		"README.md": "# Pump log\n\nThe pump runs on the bench. See [the plan](plan.md).\n\n- 2.3.2026: the pump ran for 1 hour.\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remote := filepath.Join(m.Home, "theirs.git")
+	for _, args := range [][]string{{"init", "-q", "-b", "main", "--bare", remote}, {"init", "-q", "-b", "main"}, {"add", "-A"},
+		{"commit", "-q", "-m", "pump: start"}, {"remote", "add", "origin", remote}, {"push", "-q", "-u", "origin", "main"}} {
+		if out, code := m.Run(t, dir, "", append([]string{"git"}, args...)...); code != 0 {
+			t.Fatalf("git %v: %d\n%s", args, code, out)
+		}
+	}
+	Walk(t, m, dir, "story-04-work-on-a-foreign-project")
+}
+
+// Story 6: a person who worked with SE for a while takes it away with one command. The agent is always the stand-in, as in
+// story 1: no turn needs one.
+func TestStory6RemoveSE(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	before := below(t, m.Home)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	run("se", "new", "p")
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "docs"), 0o755), os.WriteFile(filepath.Join(dir, "docs", "a.md"), []byte("# A page\n"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	run("se", "note", "a word of the person")
+	run("se", "check", "--all")
+	run("se", "status")
+	project := below(t, dir)
+	if out, code := m.Setup(t, "remove"); code == 0 || !strings.Contains(out, "deletes 1 open note and all in ") || !strings.Contains(out, "remove --yes") {
+		t.Errorf("RUNME setup remove with nobody to say yes: %d %s", code, out)
+	}
+	Walk(t, m, dir, "story-06-remove-se")
+	for p, text := range below(t, dir) {
+		if was, ok := project[p]; !ok || was != text {
+			t.Errorf("the project's %s is another one after the remove", p)
+		}
+		delete(project, p)
+	}
+	for p := range project {
+		t.Errorf("the project lost %s", p)
+	}
+	for p := range below(t, m.Home) {
+		_, was := before[p]
+		if own := p == ".gitconfig" || p == "p" || strings.HasPrefix(p, "p/") || strings.HasPrefix(p, "agent-bin/") ||
+			strings.HasPrefix(p, "config/go/"); !was && !own {
+			t.Errorf("SE left %s", p)
+		}
+	}
+}
+
+// below gives each file below dir with its text, and each folder of SE that is empty.
+func below(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if n := d.Name(); n == "se" || n == ".se" {
+				out[rel] = "a folder"
+			}
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		out[rel] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// link is a link of Obsidian, [[name]] or [[name|words]], or one of Markdown to a file.
+var link = regexp.MustCompile(`\[\[([^\]|#]+)[^\]]*\]\]|\]\(([^)#:]+)[^)]*\)`)
+
+// Story 8: the project was made with SE, and SE is gone. The documents are read with obs alone.
+func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
+	t.Parallel()
+	style := os.Getenv("SE_OBS_STYLE")
+	for _, p := range []string{"obs-document", "obs-html"} {
+		if _, err := exec.LookPath(p); err != nil || style == "" {
+			t.Skipf("%s is not on PATH, or SE_OBS_STYLE names no style: see se/internal/testkit/real/real.go", p)
+		}
+	}
+	m := machine(t, false)
+	m.Env = append(m.Env, "SE_OBS_STYLE="+style)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	run("se", "new", "p")
+	if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"glossary", "need", "shape"} {
+		b, err := os.ReadFile("testdata/" + f + ".md")
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, "docs", f+".md"), b, 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("git", "add", "docs/glossary.md")
+	run("git", "commit", "-q", "-m", "our words")
+	run("se", "need")
+	run("se", "shape")
+	Walk(t, m, dir, "story-08-read-the-work-without-se")
+	docs, _ := filepath.Glob(filepath.Join(dir, "docs", "*.md"))
+	links := 0
+	for _, p := range docs {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range link.FindAllStringSubmatch(string(b), -1) {
+			to := l[2]
+			if l[1] != "" {
+				to = l[1] + ".md"
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(p), filepath.FromSlash(to))); err != nil {
+				t.Errorf("%s: the link %s is broken", filepath.Base(p), l[0])
+			}
+			links++
+		}
+	}
+	if links < 4 {
+		t.Errorf("%d links in %d documents; want one for each document and one between them", links, len(docs))
+	}
+}
+
+// The first replay met it: a person asks help while no hub runs. The command starts one and answers.
+func TestHelpAnswersWithNoHub(t *testing.T) {
+	t.Parallel()
+	m := installed(t)
+	if m.stopHub(); m.stopHub() {
+		t.Fatal("a hub still runs")
+	}
+	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+		t.Errorf("se help with no hub: %d %s", code, out)
+	}
+}

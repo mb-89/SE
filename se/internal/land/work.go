@@ -1,0 +1,85 @@
+package land
+
+import (
+	"fmt"
+	"strings"
+
+	"se/internal/checks"
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/vcs"
+	"se/internal/state"
+	"se/internal/testsel"
+)
+
+// PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
+// branch as Push does. On the default branch, the work of a project that had no remote until now, it checks the
+// files that the remote lacks and pushes the branch. With no remote it says how to add one.
+func PushWork(x sio.IO, schema state.Schema) cli.Answer {
+	if state.Mode(x) != "SE" {
+		return state.Foreign(x, "SE does not push here", "push with git")
+	}
+	main, remote, err := x.VCS.DefaultBranch()
+	if err != nil {
+		return cli.Refuse(vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
+	}
+	if work, err := x.VCS.Branch(); err != nil || work != main {
+		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
+		return left(x, Push(x, schema), remote, main)
+	}
+	if remote == "" {
+		return cli.Refuse("the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+	}
+	head, err := x.VCS.Head("HEAD")
+	if err != nil {
+		return cli.Refuse("no commit to push", "end a step with se <step>, then se push")
+	}
+	far, err := x.VCS.Head(remote + "/" + main)
+	if err == nil && far.ID == head.ID {
+		return left(x, cli.Result("nothing to push"), remote, main)
+	}
+	paths, err := x.VCS.Files("HEAD")
+	if err == nil && far.ID != "" {
+		paths, err = x.VCS.Changed(far.ID)
+	}
+	if err != nil {
+		return cli.Fail("cannot list the files to push ("+vcs.Line(err)+")", "se push again")
+	}
+	if err := checks.First(x, 0); err != nil {
+		return cli.Fail("cannot check the project ("+err.Error()+")", "se check --all, then se push")
+	}
+	r, err := checks.Blocking(x, paths)
+	if err != nil {
+		return cli.Fail("cannot check the work ("+err.Error()+")", "se push again")
+	}
+	if len(r.Blocking) > 0 {
+		return cli.RefuseAll("stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
+	}
+	if err := x.VCS.Push(remote, main); err != nil {
+		return cli.Refuse(fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
+	}
+	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main)
+}
+
+// left adds to the answer of a push what an agent asks Git for otherwise: what the remote holds, the branch that is
+// checked out, what is not committed, and that nothing is left to do.
+func left(x sio.IO, a cli.Answer, remote, main string) cli.Answer {
+	if a.Kind != cli.Done || remote == "" {
+		return a
+	}
+	work, err := x.VCS.Branch()
+	if err != nil {
+		return a
+	}
+	untracked, dirty, err := local(x.VCS)
+	if err != nil {
+		return a
+	}
+	files := "every file is committed"
+	if open := append(dirty, untracked...); len(open) > 0 {
+		files = "not committed, so not pushed: " + testsel.Brief(open)
+	}
+	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; nothing is left to do for this push",
+		strings.TrimSpace(a.Result), remote, main, work, work, files)
+	return a
+}

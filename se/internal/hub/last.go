@@ -100,9 +100,9 @@ type lasting struct {
 	closed bool   // the client closed it
 	subs   map[int]*lastSub
 	next   int
-	bucket Bucket // of conn, by the one name a client uses
-	name   string
-	fill   func(Bucket) error // fills a bucket with the defaults (seed)
+	open   map[string]Bucket  // the buckets of conn that are open, by name
+	values string             // the bucket of the values, which ends with its hub; "": not opened yet
+	fill   func(Bucket) error // fills the bucket of the values with the defaults (seed)
 	after  []func()           // what onReconnect gave
 }
 
@@ -186,7 +186,7 @@ func (l *lasting) follow(epoch int) error {
 		l.clock.Sleep(poll) // it still answers what it took
 	}
 	l.conn.Close()
-	l.bucket = nil
+	l.open = nil
 	if err := l.renew(); err != nil {
 		l.conn.Close()
 		l.mu.Unlock()
@@ -201,13 +201,13 @@ func (l *lasting) follow(epoch int) error {
 	return nil
 }
 
-// renew joins the next hub, fills its bucket and starts there what runs (l.mu held).
+// renew joins the next hub, fills the bucket of the values and starts there what runs (l.mu held).
 func (l *lasting) renew() error {
 	if err := l.join(); err != nil {
 		return err
 	}
-	if l.name != "" && l.fill != nil {
-		bk, err := l.raw(l.name)
+	if l.values != "" && l.fill != nil {
+		bk, err := l.raw(l.values, Memory)
 		if err == nil {
 			err = l.fill(bk)
 		}
@@ -226,15 +226,21 @@ func (l *lasting) renew() error {
 }
 
 // raw gives the bucket of the connection (l.mu held).
-func (l *lasting) raw(name string) (Bucket, error) {
-	if l.bucket == nil || l.name != name {
-		bk, err := l.conn.Bucket(name)
-		if err != nil {
-			return nil, err
-		}
-		l.bucket, l.name = bk, name
+func (l *lasting) raw(name string, st Storage) (Bucket, error) {
+	if bk := l.open[name]; bk != nil {
+		return bk, nil
 	}
-	return l.bucket, nil
+	bk, err := l.conn.Bucket(name, st)
+	if err != nil {
+		return nil, err
+	}
+	if l.open == nil {
+		l.open = map[string]Bucket{}
+	}
+	if l.open[name] = bk; st == Memory {
+		l.values = name
+	}
+	return bk, nil
 }
 
 // keep starts a subscription on the hub, and on each next one, until its stop.
@@ -322,8 +328,8 @@ func (l *lasting) onReconnect(fn func()) {
 	l.after = append(l.after, fn)
 }
 
-func (l *lasting) Bucket(name string) (Bucket, error) {
-	b := &lastBucket{l: l, name: name, read: map[string]int{}}
+func (l *lasting) Bucket(name string, st Storage) (Bucket, error) {
+	b := &lastBucket{l: l, name: name, st: st, read: map[string]int{}}
 	return b, b.do(func(Bucket, int) error { return nil })
 }
 
@@ -331,6 +337,7 @@ func (l *lasting) Bucket(name string) (Bucket, error) {
 type lastBucket struct {
 	l    *lasting
 	name string
+	st   Storage
 	mu   sync.Mutex
 	read map[string]int // key -> the epoch of the revision that a caller got last
 }
@@ -338,7 +345,7 @@ type lastBucket struct {
 func (b *lastBucket) do(op func(bk Bucket, epoch int) error) error {
 	return b.l.do(func(Conn, int) error {
 		b.l.mu.Lock()
-		bk, err := b.l.raw(b.name)
+		bk, err := b.l.raw(b.name, b.st)
 		epoch := b.l.epoch
 		b.l.mu.Unlock()
 		if err != nil {
@@ -404,10 +411,42 @@ func (b *lastBucket) All() (es map[string][]byte, err error) {
 
 func (b *lastBucket) Watch(key string, fn func([]byte)) (func(), error) {
 	return b.l.keep(func() (func(), error) {
-		bk, err := b.l.raw(b.name)
+		bk, err := b.l.raw(b.name, b.st)
 		if err != nil {
 			return nil, err
 		}
 		return bk.Watch(key, fn)
 	})
+}
+
+// Stream gives a stream that goes on with the next hub: the disk keeps its entries.
+func (l *lasting) Stream(name string, subjects []string, limits StreamLimits) (Stream, error) {
+	s := lastStream{l, func(c Conn) (Stream, error) { return c.Stream(name, subjects, limits) }}
+	return s, s.do(func(Stream) error { return nil })
+}
+
+// lastStream is a stream of a lasting connection: each act opens it on the hub of now.
+type lastStream struct {
+	l    *lasting
+	open func(Conn) (Stream, error)
+}
+
+// do runs op on the hub of now, and on the next one when nothing was sent: an entry is written once.
+func (s lastStream) do(op func(Stream) error) error {
+	return s.l.do(func(c Conn, _ int) error {
+		st, err := s.open(c)
+		if err != nil {
+			return err
+		}
+		return op(st)
+	}, func(err error) bool { return errors.Is(err, ErrClosed) })
+}
+
+func (s lastStream) Append(subject, data string) (seq uint64, err error) {
+	err = s.do(func(st Stream) (err error) { seq, err = st.Append(subject, data); return err })
+	return seq, err
+}
+
+func (s lastStream) Read(subject string, fn func(data string) error) error {
+	return s.do(func(st Stream) error { return st.Read(subject, fn) })
 }
