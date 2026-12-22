@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -120,7 +121,7 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	}
 	refuses(t, x, "", "5.2", `the entry n-1 has the disposition ""`, `the entry n-2 has the disposition ""`)
 	filled := strings.Replace(string(b), "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: a new pump comes", 1)
-	filled = strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: decision\nquestion: who pays\nstate: open", 1)
+	filled = strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: open point\npoint: who pays\nproblem: no budget names it\nneeds: decision\nwhy_not: we pay or the customer pays\nproposal: the customer pays\ncriticality: high", 1)
 	write(report, filled)
 	refuses(t, x, "", "5.2", "does not hand over the open questions n-2")
 	if len(open) != 2 {
@@ -131,17 +132,17 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	if _, err := x.VCS.Show("HEAD", report); err != nil || len(open) != 0 {
 		t.Errorf("the report is not in the commit (%v), or notes are left: %v", err, open)
 	}
-	write("ch5/gate/r.md", "The review.\n\nVerdict: passed, by the reviewer\n")
+	write("ch5/gate/r.md", review("passed"))
 	refuses(t, x, "", "none-such")
 	code, _, errs := run(x, "y\n", "gate-5")
 	if code != 2 || !strings.Contains(errs, "gate-5 cannot pass: these open points have no place to go: n-2") {
 		t.Fatalf("the verdict with an open question: %d %q", code, errs)
 	}
-	write("ch5/gate/r.md", "The review.\n\n- OP1: who pays (n-2)?\n\nVerdict: passed, by the reviewer\n")
-	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "no place to go: OP1") {
+	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", ""))
+	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
 		t.Fatalf("an open point with no place: %d %q", code, errs)
 	}
-	write("ch5/gate/r.md", "The review.\n\n- OP1: who pays (n-2)? To: the backlog\n\nVerdict: passed, by the reviewer\n")
+	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", "backlog"))
 	ends(t, x, "y\n", "gate-5", "gate-5: passed, by SE Test")
 }
 
@@ -172,7 +173,7 @@ func TestPointsForALaterChapter(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", "The review.\n\n- OP1: name the unit. To: chapter 7\n- OP2: test the cold start. To: chapter 6\n\nVerdict: passed, by the reviewer\n")
+	write("ch5/gate/r.md", review("passed", "name the unit", "chapter 7", "test the cold start", "chapter 6"))
 	ends(t, x, "y\n", "gate-5", "passed, by")
 	write("ch6/a/a.md", "the next chapter")
 	ends(t, x, "", "6.1", "committed")
@@ -199,7 +200,7 @@ func TestBackloggedItemsAreAsked(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", "The review.\n\nVerdict: passed, by the reviewer\n")
+	write("ch5/gate/r.md", review("passed"))
 	code, out, errs := run(x, "y\nw\n\n", "gate-5")
 	if code != 2 || !strings.Contains(errs, "an item has no answer: F13") || !strings.Contains(out, "F12 Cold start, reason: no customer asks. Keep it backlogged, or work on it? [k/w]") ||
 		!strings.Contains(out, "F13 Cold start, reason: no reason given") {
@@ -228,6 +229,16 @@ func TestAFailedGateAsksNothing(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", "The review.\n\n- OP1: a point with no place\n\nVerdict: failed, by the reviewer\n")
+	write("ch5/gate/r.md", review("failed", "a point with no place", ""))
 	ends(t, x, "y\n", "gate-5", "gate-5: failed, by SE Test")
+}
+
+// review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.
+func review(word string, points ...string) string {
+	var ps []msg.OpenPoint
+	for i := 0; i < len(points); i += 2 {
+		ps = append(ps, msg.OpenPoint{ID: fmt.Sprintf("OP%d", i/2+1), Point: points[i], Problem: "it is not settled", Needs: "decision",
+			WhyNot: "this or that", Proposal: "this", Criticality: "medium", Disposition: points[i+1]})
+	}
+	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
 }

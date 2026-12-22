@@ -113,7 +113,17 @@ const (
 	faultWindow  = time.Minute            // three faults within it make a module broken
 	brokenFor    = time.Minute            // a broken module waits this long before the next start
 	maxFaults    = 3
+	heldMost     = 10 * time.Second // the longest wait before the next start of a copy that another one holds out
 )
+
+// heldWait gives the wait after held starts in a row that found another copy: each try starts a process, which costs a
+// laptop with a virus scanner much, and the other copy may stay for long.
+func heldWait(held int) time.Duration {
+	if held <= 1 {
+		return 0
+	}
+	return min(time.Second<<min(held-1, 8), heldMost)
+}
 
 // Supervisor runs the module processes of one hub.
 type Supervisor struct {
@@ -135,7 +145,9 @@ type mod struct {
 	broken    time.Time    // broken until this time; zero when it is not broken
 	lastExit  string       // the exit text of the last fault
 	refusal   *msg.Refusal // a failed handshake or start: no restart until the installer repairs it
-	retry     bool         // a held copy: start again at the next Tick
+	retry     bool         // a held copy: start again at the first Tick from next on
+	held      int          // how many starts in a row found another copy
+	next      time.Time
 	lastStart time.Duration
 }
 
@@ -264,7 +276,7 @@ func (s *Supervisor) hello(m *mod, b []byte) {
 		}
 		return
 	}
-	r.hello = true
+	r.hello, m.held = true, 0
 	m.lastStart = s.c.Clock.Now().Sub(r.started)
 	r.close()
 	s.mu.Unlock()
@@ -303,7 +315,8 @@ func (s *Supervisor) ended(m *mod, r *run, code int, text string) *string {
 		s.c.Gone(m.comp.Name)
 	}
 	if code == module.ExitHeld {
-		m.retry = true
+		m.held++
+		m.retry, m.next = true, s.c.Clock.Now().Add(heldWait(m.held))
 		return nil
 	}
 	now := s.c.Clock.Now()
@@ -525,7 +538,9 @@ func (s *Supervisor) Tick() {
 			continue
 		}
 		if m.retry {
-			s.start(m)
+			if !now.Before(m.next) {
+				s.start(m)
+			}
 		} else if !m.broken.IsZero() && !now.Before(m.broken) {
 			m.broken, m.faults = time.Time{}, nil
 			s.start(m)

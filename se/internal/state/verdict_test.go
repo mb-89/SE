@@ -40,7 +40,7 @@ func chapter(t *testing.T, line string) (sio.IO, *files.Fake, *vcs.Fake) {
 	}
 	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "the chapter is handed over")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The review of the chapter.\n\n"+line+"\n")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The review of the chapter.\n\n## Open points\n\nnone\n\n"+line+"\n")
 	return x, tree, g
 }
 
@@ -90,7 +90,7 @@ func TestNoVerdictBeforeThePreparation(t *testing.T) {
 	} {
 		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
 		spoil(x, tree)
-		if a := Verdict(x, "gate-1", "passed", nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1.2 is not done") {
+		if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1.2 is not done") {
 			t.Errorf("%s: %+v", name, a)
 		}
 		if st, err := ReadStatus(x); err != nil || len(st.Judge) != 0 || st.Waits["gate-1"] != "1.2 is not done" {
@@ -119,7 +119,7 @@ func TestThreeVerdicts(t *testing.T) {
 	end(t, x, tree, "1.1", "ch1/a/a.md", "the repaired text")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
 	stands(t, x, "repaired", wstate.GateOpen, "gate-1", "older than the gate preparation")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\nVerdict: passed, by the reviewer\n")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
 	stands(t, x, "the second report", wstate.GateOpen, "gate-1", "proposes: passed")
 	if a := Verdict(x, "gate-1", "passed", nil, nil); a.Kind != cli.Done {
 		t.Fatalf("the second verdict: %+v", a)

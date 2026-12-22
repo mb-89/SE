@@ -145,6 +145,11 @@ func notMine(model []Step, left []string) string {
 // is missing. nil: the output says it.
 func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
+	if err == nil {
+		var points []string
+		points, err = wstate.PointFaults(step.Holds, x.Files)
+		missing = append(missing, points...)
+	}
 	if err != nil {
 		a := cli.Fail("cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a

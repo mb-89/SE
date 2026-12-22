@@ -2,6 +2,7 @@ package notes
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -291,4 +292,49 @@ func TestNoArtifactsStillDeletesLocal(t *testing.T) {
 		t.Fatalf("File: %v", err)
 	}
 	h.Done()
+}
+
+// pointFields are the fields of an entry that is a right open point.
+func pointFields() map[string]string {
+	return map[string]string{"point": "Do the examples come first?", "problem": "Two orders are in use.", "needs": "decision",
+		"why_not": "examples first or requirement first", "proposal": "examples first", "criticality": "medium"}
+}
+
+// T3 of PS2.12 (F61.g, F44.d, Q5): a note that stays open is an open point in the one shape. One with a fault is refused with
+// the note, what is wrong and what to do; so is the old word for it. The table at the end is made from the entries.
+func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
+	notes := []*msg.Note{{ID: "n-1", Session: "s-41"}}
+	for what, c := range map[string]struct {
+		disposition, key, value string
+		says                    string // "" for a right entry
+	}{
+		"right":           {OpenPoint, "", "", ""},
+		"with a place":    {OpenPoint, "goes_to", "chapter 6", ""},
+		"no criticality":  {OpenPoint, "criticality", "", "has no criticality"},
+		"a wrong level":   {OpenPoint, "criticality", "huge", `criticality "huge"`},
+		"a wrong need":    {OpenPoint, "needs", "help", `needs "help"`},
+		"to nowhere":      {OpenPoint, "goes_to", "later", `goes to "later"`},
+		"a field of none": {OpenPoint, "state", "open", "the field state"},
+		"the old word":    {"decision", "", "", `write "open point"`},
+	} {
+		fields := pointFields()
+		if c.key != "" {
+			fields[c.key] = c.value
+		}
+		r := Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: c.disposition, Fields: fields}}}
+		fs := Check(r, notes)
+		if c.says == "" {
+			back, err := Parse(r.Render())
+			if len(fs) != 0 || err != nil || len(back.Entries) != 1 || !reflect.DeepEqual(back.Points(), r.Points()) {
+				t.Errorf("%s: %v %v %+v", what, fs, err, back)
+			}
+			continue
+		}
+		if len(fs) != 1 || fs[0].ID != "n-1" || !strings.Contains(fs[0].Cause, c.says) || fs[0].Expectation == "" || fs[0].Remedy == "" {
+			t.Errorf("%s: %+v; want one finding of n-1 that says %q", what, fs, c.says)
+		}
+	}
+	if text := (Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: "dropped", Fields: map[string]string{"reason": "r"}}}}).Render(); strings.Contains(text, "## "+msg.PointsHeading) {
+		t.Errorf("a report with no open point has the table: %s", text)
+	}
 }

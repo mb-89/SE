@@ -475,7 +475,7 @@ uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]
 		if env != "" {
 			x.Env[env] = "c1"
 		}
-		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+		_ = tree.Seed("g/gate.md", []byte("## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"))
 		for _, again := range []bool{false, true} {
 			code, out, errs := run(x, "y\n", "g")
 			st, err := state.ReadStatus(x)
@@ -502,7 +502,7 @@ uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]
 		t.Fatal(err)
 	}
 	x.Env["SE_CHAT"] = "c1"
-	_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+	_ = tree.Seed("g/gate.md", []byte("## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"))
 	if code, _, errs := run(x, "", "g"); code != 0 {
 		t.Fatal(errs)
 	}

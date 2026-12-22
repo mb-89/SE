@@ -56,7 +56,7 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 	t.Helper()
 	write("ch"+chapter+"/gate-prep/p.md", "The chapter is handed over.\n")
 	ends(t, x, "", prep, "committed")
-	write("ch"+chapter+"/gate/r.md", "The review.\n\nVerdict: passed, by the reviewer\n")
+	write("ch"+chapter+"/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
 	ends(t, x, "y\n", "gate-"+chapter, "passed, by SE Test")
 }
 
@@ -147,7 +147,7 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 			t.Errorf("the brief holds %q, which did not change:\n%s", w, out)
 		}
 	}
-	write("ch3/gate/r.md", "The review.\n\nVerdict: passed, by the second reviewer\n")
+	write("ch3/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
 	refuses(t, x, "y\n", "gate-3", `has no part "Change since `, "F1 changed since your verdict")
 	model, _ := state.Model(x.Files)
 	i := 0
@@ -155,7 +155,7 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 		i++
 	}
 	r, _, _ := reviewOf(x, model[i])
-	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nNo finding on films.\n\nVerdict: passed, by the second reviewer\n")
+	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nNo finding on films.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
 	ends(t, x, "y\n", "gate-3", "gate-3: passed, by SE Test")
 	// the change goes on into chapter 5, whose gate is measured from its own verdict
 	write("ch5/dec/d.md", "- D1: One hub for all.\n- D2: Films stay local (serves F1).\n")

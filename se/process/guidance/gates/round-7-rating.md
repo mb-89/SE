@@ -7,5 +7,13 @@ tags: [review]
 
 Give each finding of rounds 1 to 6 its impact and its difficulty (H, M or L), and a proposed repair with its place.
 Blocking is impact H, or impact M with difficulty H. Any other finding is an open point: it does not stop the pass.
-Write each open point as an item with its place: `- OP1: ... To: chapter 6`, or `To: the backlog`, or another place.
-Name each open question of the notes there too. SE brings a point for a later chapter back at the gate of that chapter.
+Write the open points into a section "Open points", or the word none. The section has the table of the issues:
+
+`| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |`
+
+- Problem starts with how much the point matters: `Criticality: high.`, `medium` or `low`, for impact H, M or L.
+- Needs is `decision`, `mechanism`, `access` or `design`.
+- Disposition is where the point goes: an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or `person`. A chapter
+  passes only when no point says `person` or nothing. SE brings a point for a later chapter back at the gate of that chapter.
+
+Name each open question of the notes there too.
