@@ -3,6 +3,7 @@
 package programs
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -33,3 +34,12 @@ func LeadsSession(pid int) (bool, error) {
 // lower gives the process pid a low priority (nice 10), so a background run leaves the machine to the person's work
 // (CK3.3 L5). A failure leaves the priority as it is.
 func lower(pid int) { _ = syscall.Setpriority(syscall.PRIO_PROCESS, pid, 10) }
+
+// passesHandles says whether a detached program gets its starter's handles.
+const passesHandles = true
+
+// inherited gives the first handle beyond the standard streams, closed to the children of this program.
+func inherited() *os.File {
+	syscall.CloseOnExec(3)
+	return os.NewFile(3, "door")
+}

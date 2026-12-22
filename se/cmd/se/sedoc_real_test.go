@@ -15,6 +15,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/sedoc"
+	"se/internal/testkit/real"
 	"se/std"
 )
 
@@ -43,9 +44,7 @@ func TestRealAgentCreateRefuseFix(t *testing.T) {
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	env := append(os.Environ(), hub.DirEnv+"="+run)

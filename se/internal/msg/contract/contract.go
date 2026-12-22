@@ -369,7 +369,7 @@ func (c *Checker) Names() (msg.Names, error) {
 		} `json:"values"`
 		Requests map[string]struct {
 			Asks, Answers string
-			Wait          int
+			Wait, Stuck   int
 		} `json:"requests"`
 	}
 	for _, part := range []string{"values", "requests"} {
@@ -394,7 +394,7 @@ func (c *Checker) Names() (msg.Names, error) {
 				Link: msg.Contracts}
 		}
 		out[n] = msg.Name{Kind: msg.KindRequest, Type: r.Asks, Answers: r.Answers,
-			Wait: time.Duration(r.Wait) * time.Second}
+			Wait: time.Duration(r.Wait) * time.Second, Stuck: time.Duration(r.Stuck) * time.Second}
 	}
 	return out, nil
 }

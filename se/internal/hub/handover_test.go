@@ -1,0 +1,163 @@
+package hub
+
+import (
+	"errors"
+	"maps"
+	"slices"
+	"testing"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/msg"
+	"se/internal/msg/contract"
+)
+
+// The values of a workspace come over to the daemon that takes the place of the old one. What wins there is what wins
+// for any other build that opens the bucket (HUB1.5 V6): the values, while the defaults are the same, also when the
+// contracts changed; the defaults of the new build, when they changed. A part of the values counts as nothing.
+func TestValuesComeOver(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	old := openOn(t, machine{m: NewFake(c), c: c}, "a", embedded(t))
+	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := portOf(t, old, "checks").Write(findingsSet, found("a.md", 1, "error")); err != nil {
+		t.Fatal(err)
+	}
+	all, err := bucketOf(t, old).All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := maps.Clone(all)
+	delete(part, seedKey)
+	for _, x := range []struct {
+		what   string
+		build  Contracts
+		left   map[string][]byte
+		values bool
+	}{{"the same build", embedded(t), all, true}, {"other contracts, the same defaults", otherShape(t), all, true},
+		{"other defaults", otherDefaults(t), all, false}, {"a part of the values", embedded(t), part, false}} {
+		f := NewFake(c)
+		next := machine{m: f, c: c}
+		if err := f.Spawn(); err != nil {
+			t.Fatal(err)
+		}
+		Left{Values: map[string]map[string][]byte{"a": x.left}}.take(func(ws string) (Conn, error) {
+			conn, _, err := Start(f, c, ws)
+			return conn, err
+		})
+		b := openOn(t, next, "a", x.build)
+		if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || v.Provided != x.values {
+			t.Errorf("%s: clock/minute %+v %v; want the old value %v", x.what, v, err, x.values)
+		}
+		n := 0
+		if x.values {
+			n = 1
+		}
+		if v, err := portOf(t, b, "checks").Read(findingsSet); err != nil || len(v.Messages) != n {
+			t.Errorf("%s: %s %+v %v; want %d findings", x.what, findingsSet, v, err, n)
+		}
+	}
+}
+
+// otherShape gives contracts that differ from the embedded ones in a text, not in a default.
+func otherShape(t *testing.T) Contracts {
+	t.Helper()
+	c := embedded(t)
+	ck, err := contract.Compile(msg.ContractsCUE + "\n#OnlyInThisBuild: string\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ck.Hash() == c.Checker.Hash() {
+		t.Fatal("the two builds have the same contracts")
+	}
+	c.Checker = ck
+	return c
+}
+
+// A part that does not come back from its stop does not hold the daemon: another one waits for its place.
+func TestAStuckStopDoesNotHoldTheDaemon(t *testing.T) {
+	r := newMachineRig(t)
+	never := make(chan struct{})
+	defer close(never)
+	r.ph.starts.each(func(string, sio.Hub) func() { return func() { <-never } })
+	r.findings(t, "/w/a")
+	done := make(chan struct{})
+	go func() { r.ph.close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the daemon still waits for the stop of a part")
+	}
+}
+
+// The hub starts again by itself at most three times within a minute: a fault at every start ends the tries.
+func TestTheHubStartsAgainThreeTimesAMinute(t *testing.T) {
+	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	env := []string{"HOME=/h", WhyEnv + "=an old reason"}
+	for i := range maxFaults {
+		var ok bool
+		if env, ok = AgainEnv(env, "it crashed", now.Add(time.Duration(i)*time.Second)); !ok {
+			t.Fatalf("start %d refused; want three", i+1)
+		}
+	}
+	if !slices.Contains(env, "HOME=/h") || !slices.Contains(env, WhyEnv+"=it crashed") || len(env) != 3 {
+		t.Errorf("the environment is %v; want the old one, one reason and the times", env)
+	}
+	if _, ok := AgainEnv(env, "it crashed", now.Add(10*time.Second)); ok {
+		t.Error("a fourth start within a minute; want none")
+	}
+	if _, ok := AgainEnv(env, "it crashed", now.Add(2*time.Minute)); !ok {
+		t.Error("no start after a quiet minute")
+	}
+}
+
+// A stuck part of the daemon asks for a new daemon; a stuck part of the module host ends that process only. Both
+// are critical findings, and a panic that cost one ask is a warning.
+func TestAStuckPartIsEnded(t *testing.T) {
+	r := newMachineRig(t)
+	var ended []string
+	r.ph.hosted = func(_, name string) bool { return name == "doc/get" }
+	r.ph.endHost = func() { ended = append(ended, "modules") }
+	r.ph.again = make(chan stuck, 1)
+	r.findings(t, "/w/a")
+	ws := Workspace("/w/a")
+	r.ph.fault(ws)(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
+	if len(ended) != 1 || len(r.ph.again) != 0 {
+		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
+	}
+	r.ph.fault(ws)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	select {
+	case s := <-r.ph.again:
+		if s.workspace != ws {
+			t.Errorf("stuck in %q; want %q", s.workspace, ws)
+		}
+	default:
+		t.Error("a stuck guard asks for no new daemon")
+	}
+	r.ph.fault(ws)(Fault{Name: "vc/read", Cause: "panic: planted"})
+	var got []string
+	for _, f := range r.ph.machine.list {
+		got = append(got, f.ID+" "+f.Severity)
+	}
+	slices.Sort(got)
+	want := []string{"hub.part.panic@vc/read warning", "hub.part.stuck@doc/get critical", "hub.part.stuck@guard/check critical"}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %v; want %v", got, want)
+	}
+}
+
+// Only a new build and a stuck part hand over to another daemon.
+func TestWhoHandsOver(t *testing.T) {
+	for _, err := range []error{ErrReplaced, ErrStuck} {
+		if !HandsOver(err) {
+			t.Errorf("%v: no handover", err)
+		}
+	}
+	for _, err := range []error{nil, errors.New("x"), error(&msg.Refusal{})} {
+		if HandsOver(err) {
+			t.Errorf("%v: a handover", err)
+		}
+	}
+}

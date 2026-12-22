@@ -54,6 +54,9 @@ type Doors struct {
 	ModuleHost []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
+	// Left is what the last daemon left to this one, and at a handover what this one leaves to the next (HandsOver).
+	// nil: the daemon takes and leaves nothing.
+	Left *Left
 }
 
 // files gives the files module of the runtime folder dir; the hub owns its three files.
@@ -320,10 +323,15 @@ func (b jsBucket) Keys() ([]string, error) {
 }
 
 // Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
-func (b jsBucket) Under(key string) (map[string][]byte, error) {
+func (b jsBucket) Under(key string) (map[string][]byte, error) { return b.entries(key + ".*") }
+
+func (b jsBucket) All() (map[string][]byte, error) { return b.entries(">") }
+
+// entries reads the entries whose key matches pattern.
+func (b jsBucket) entries(pattern string) (map[string][]byte, error) {
 	c, cancel := ctx()
 	defer cancel()
-	w, err := b.kv.Watch(c, key+".*", jetstream.IgnoreDeletes())
+	w, err := b.kv.Watch(c, pattern, jetstream.IgnoreDeletes())
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +341,7 @@ func (b jsBucket) Under(key string) (map[string][]byte, error) {
 		select {
 		case e, ok := <-w.Updates():
 			if !ok { // the connection closed: what came so far is a part of the set
-				return nil, errors.New("the connection closed while the entries of " + key + " were read")
+				return nil, errors.New("the connection closed while the entries of " + pattern + " were read")
 			}
 			if e == nil { // each entry of the start was given
 				return out, nil
