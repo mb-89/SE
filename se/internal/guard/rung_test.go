@@ -28,7 +28,7 @@ func TestOnlyThePersonAtTheTop(t *testing.T) {
 }
 
 // F64.a, F64.c: an agent and a worker are refused each reserved act, with and without a proof. The refusal names the
-// act, the rung and the place where the person does it; it names no switch, and the log has one line.
+// act, the rung and the place where the person does it; it names the setting that switches the rule off, and the log has one line.
 func TestAgentRefusedEachAct(t *testing.T) {
 	for _, act := range Acts() {
 		for _, actor := range []string{"agent", "worker"} {
@@ -37,11 +37,11 @@ func TestAgentRefusedEachAct(t *testing.T) {
 				a := action(actor, "hook", "se", "x")
 				a.Act, a.Proof = act.Name, proof
 				v := verdict(t, h, a)
-				if v.Allow || v.Guard != "rung" || v.Override != "" || !strings.Contains(v.Cause, act.Name) ||
+				if v.Allow || v.Guard != Reserved || v.Override == "" || !strings.Contains(v.Cause, act.Name) ||
 					!strings.Contains(v.Cause, "strategic") || act.Place == "" || !strings.Contains(v.Remedy, act.Place) {
 					t.Errorf("%s by %s with the proof %q: %+v; want refused by the rung, with its place", act.Name, actor, proof, v)
 				}
-				if l := logs(t, h); len(l) != 1 || l[0].Kind != "finding" || l[0].Text != "rung "+act.Name+" by "+actor+" se x" {
+				if l := logs(t, h); len(l) != 1 || l[0].Kind != "finding" || l[0].Text != Reserved+" se x" {
 					t.Errorf("%s by %s: the log %+v; want one finding", act.Name, actor, l)
 				}
 			}
@@ -68,7 +68,7 @@ func TestUnknownActorAndAct(t *testing.T) {
 	h := served(t, "")
 	a := action("person", "page", "se", "x")
 	a.Act, a.Proof = "work/burn", "page button"
-	if v := verdict(t, h, a); v.Allow || v.Guard != "rung" || !strings.Contains(v.Cause, "work/burn is no reserved act") {
+	if v := verdict(t, h, a); v.Allow || v.Guard != Reserved || !strings.Contains(v.Cause, "work/burn is no reserved act") {
 		t.Errorf("an unknown act: %+v; want refused by the rung", v)
 	}
 }
@@ -99,11 +99,10 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	}
 }
 
-// An agent that closes an issue by hand is refused, whatever the settings say. The same line of the person passes, as
+// An agent that closes an issue by hand is refused, until the person switches the rule off. The same line of the person passes, as
 // a call that only reads an issue does.
 func TestAgentClosesNoIssue(t *testing.T) {
 	h := fakehub.New(t, Instance)
-	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.rung", Value: "off", Source: "project", By: "person", Why: "a try"})
 	e, err := New(h.Port(), session)
 	if err != nil {
 		t.Fatal(err)
@@ -122,24 +121,36 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	for _, line := range []string{"gh issue close 7", "cd x && gh issue close 7 --reason completed",
 		"gh api -X PATCH repos/o/r/issues/7 --input done.json"} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
-		if v.Allow || v.Guard != "rung" || !strings.Contains(v.Remedy, "GitHub") {
+		if v.Allow || v.Guard != Reserved || !strings.Contains(v.Remedy, "GitHub") {
 			t.Errorf("%s: %+v; want refused, with the place", line, v)
 		}
 	}
-	if v := verdict(t, h, action("agent", "hook", "pwsh", "gh issue close 7")); v.Allow || v.Guard != "rung" {
+	if v := verdict(t, h, action("agent", "hook", "pwsh", "gh issue close 7")); v.Allow || v.Guard != Reserved {
 		t.Errorf("in pwsh: %+v; want refused", v)
 	}
 	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=closed"), action("agent", "hook", "mcp__gh__update_issue_status", "status=Not planned"),
 		action("agent", "hook", "mcp__gh__close_issue")} {
-		if v := verdict(t, h, a); v.Allow || v.Guard != "rung" {
+		if v := verdict(t, h, a); v.Allow || v.Guard != Reserved {
 			t.Errorf("%s %v: %+v; want refused", a.Tool, a.Args, v)
 		}
 	}
-	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"), action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
+	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"),
+		// se-flow closes an issue by its own rules, and lets an agent do it
+		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node /tmp/flow.html close 7"),
+		action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
 		action("agent", "hook", "mcp__gh__update_issue_status", "status=In progress"), action("person", "shell", "bash", "gh issue close 7"),
 		action("agent", "hook", "bash", "gh issue view 7")} {
 		if v := verdict(t, h, a); !v.Allow {
 			t.Errorf("%s %v: %+v; want allowed", a.Actor, a.Args, v)
 		}
+	}
+	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard." + Reserved, Value: "off", Source: "project", By: "person", Why: "a try"})
+	a := action("agent", "hook", "bash", "gh issue close 7")
+	if v := verdict(t, h, a); !v.Allow || v.Guard != Reserved {
+		t.Errorf("switched off: %+v; want it to pass", v)
+	}
+	a.Act = "work/bless"
+	if v := verdict(t, h, a); !v.Allow {
+		t.Errorf("switched off, an act that the call names: %+v; want it to pass", v)
 	}
 }

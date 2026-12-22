@@ -94,7 +94,7 @@ func guarded() map[string]string {
 		"files.outside":         "cp a.txt /etc/hosts",
 		"files.link-outside":    "ln -s /etc/hosts hosts",
 		"card.direct-write":     "gh issue edit 7 --body-file card.md",
-		"rung issue/close":      "gh issue close 7",
+		"acts.reserved":         "gh issue close 7",
 		"shell.nested":          "bash -c ls",
 		"shell.inline-code":     `python3 -c "print(1)"`,
 		"shell.long-text":       "git commit -m \"a\nb\"",
@@ -141,6 +141,23 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 				t.Errorf("%s in %s: %q", name, f.name, line)
 			}
 			read = len(log)
+		}
+	}
+}
+
+// Each guard is a sentinel rule, so the person has one setting for it (guard.<name>); and each rule of the manifests is in
+// the table above, but for those that judge no command of bash.
+func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
+	rules, _, _ := Join(manifests(t))
+	other := []string{"no-example", "git.handover", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	for name := range guarded() {
+		if _, ok := rules[name]; !ok {
+			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)
+		}
+	}
+	for name := range rules {
+		if _, ok := guarded()[name]; ok == slices.Contains(other, name) {
+			t.Errorf("the rule %s: in the table %v; want it there, or in the list of the others", name, ok)
 		}
 	}
 }

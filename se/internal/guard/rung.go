@@ -1,7 +1,9 @@
 package guard
 
 import (
+	"se/internal/api"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
 )
 
@@ -25,7 +27,7 @@ func (r Rung) String() string {
 	return []string{"blocked", "mechanical", "operational", "tactical", "strategic", "ideation"}[r]
 }
 
-// Defaults gives the rung of each actor (F64.b): only the person is at the top. No setting changes it.
+// Defaults gives the rung of each actor (F64.b): only the person is at the top.
 func Defaults() map[string]Rung {
 	return map[string]Rung{"person": Top, "agent": Strategic, "worker": Strategic}
 }
@@ -37,7 +39,7 @@ type Act struct{ Name, Place string }
 const CloseIssue = "issue/close"
 
 // cockpit is where the person decides on the items of the project.
-const cockpit = "in the cockpit (https://mb-89.github.io/se-flow/dev/), "
+const cockpit = "in the cockpit (" + api.Cockpit + "), "
 
 // Acts gives the reserved acts: each reserved request of contracts.cue by its name, and the close of an issue.
 func Acts() []Act {
@@ -54,8 +56,8 @@ func Acts() []Act {
 	}
 }
 
-// rungGuard names the check in a verdict and in the log. It is no sentinel rule, so no setting switches it off.
-const rungGuard = "rung"
+// Reserved is the sentinel rule of the reserved acts; the setting guard.acts.reserved gives its level, as for each rule.
+const Reserved = "acts.reserved"
 
 // Permit says whether the actor may do the reserved act: nil, or the refusal with the place where the person does it.
 // The rung comes first: a proof makes no agent a person.
@@ -99,24 +101,23 @@ func place(act string) string {
 	return ""
 }
 
-// reserved judges the reserved act of the action a: the one it names, or the close of an issue that one of its commands
-// runs does. nil, nil: it has none, or the act applies. A person's act without a proof is a refusal of the ask.
-func (e *Element) reserved(a *msg.Action, runs []shell.Run, at Place) (*msg.Verdict, error) {
-	act, r := a.Act, (*msg.Refusal)(nil)
+// reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
+// that one of its commands runs does. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// of the ask.
+func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
+	var r *msg.Refusal
 	switch {
-	case act != "":
-		if r = Permit(a.Actor, a.Proof, act); r != nil && a.Proof == "" && below(a.Actor, act) == nil {
+	case a.Act != "":
+		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
 			return nil, r
 		}
 	case closes(runs, at):
-		act = CloseIssue
-		r = below(a.Actor, act)
+		r = below(a.Actor, CloseIssue)
 	}
 	if r == nil {
 		return nil, nil
 	}
-	e.log("finding", rungGuard, " "+act+" by "+a.Actor, a)
-	return &msg.Verdict{Allow: false, Guard: rungGuard, Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy}, nil
+	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

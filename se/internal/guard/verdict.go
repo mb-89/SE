@@ -154,12 +154,14 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		at = p
 	}
 	runs := simple(a, at.Env)
-	if v, err := e.reserved(a, runs, at); err != nil {
+	act, err := reserved(a, runs, at)
+	if err != nil {
 		return nil, err
-	} else if v != nil {
-		return []msg.Message{v}, nil
 	}
 	found := e.verdicts(a, runs, at)
+	if act != nil {
+		found = append([]*msg.Verdict{e.refusal(*act)}, found...)
+	}
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}

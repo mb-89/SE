@@ -98,6 +98,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.acts.reserved",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.card.direct-write",
   "Value": "block",
   "Source": "default",
