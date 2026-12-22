@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -165,6 +166,29 @@ func TestWhatIsOpenComesOverInAVariable(t *testing.T) {
 	}
 	if got := LeftOf([]byte(`{"handed":true,"op`), nil); got.Handed || got.Open != nil {
 		t.Errorf("from a part of the input: %+v; want nothing", *got)
+	}
+	if got := LeftOf([]byte(`{"handed":true,"op`), vars); !slices.Equal(got.Open, k.Open) {
+		t.Errorf("from a part of the input, and the variable: %+v; want the variable", *got)
+	}
+}
+
+// A variable that is too long keeps every program from its start, so a hub that had very much open leaves out the
+// folders first: a hook or a command opens each one again.
+func TestAHubWithManyProjectsStillStartsTheNext(t *testing.T) {
+	k := Left{Handed: true, Sessions: map[string]time.Time{"s-1": time.Unix(0, 0)}}
+	for i := range 5000 {
+		k.Open = append(k.Open, fmt.Sprintf("/home/me/projects/number-%d", i))
+	}
+	_, text, _ := strings.Cut(k.InEnv(nil)[0], "=")
+	if got := LeftOf(nil, map[string]string{LeftEnv: text}); len(text) > maxVar || !got.Handed || len(got.Sessions) != 1 {
+		t.Errorf("%d bytes, handed %v, %d sessions; want %d bytes at most, with the session", len(text), got.Handed, len(got.Sessions), maxVar)
+	}
+	for i := range 5000 {
+		k.Sessions[fmt.Sprintf("session-%d", i)] = time.Unix(0, 0)
+	}
+	_, text, _ = strings.Cut(k.InEnv(nil)[0], "=")
+	if got := LeftOf(nil, map[string]string{LeftEnv: text}); len(text) > maxVar || !got.Handed {
+		t.Errorf("%d bytes, handed %v; want %d bytes at most", len(text), got.Handed, maxVar)
 	}
 }
 

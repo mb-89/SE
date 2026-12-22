@@ -73,22 +73,31 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 // it was started again (programs.Process.Successor). The values do not fit in a variable: their writers make them again.
 const LeftEnv = "SE_HUB_LEFT"
 
-// InEnv gives env with what k has open.
+// maxVar is the longest variable that each system starts a program with.
+const maxVar = 32000
+
+// InEnv gives env with what k has open, as far as it fits: the folders go first, for the next hook opens each again.
 func (k Left) InEnv(env []string) []string {
 	k.Values = nil
-	return append(slices.Clone(env), LeftEnv+"="+string(mustJSON(k)))
+	b := mustJSON(k)
+	for _, cut := range []func(){func() { k.Open = nil }, func() { k.Sessions = nil }} {
+		if len(b) > maxVar {
+			cut()
+			b = mustJSON(k)
+		}
+	}
+	return append(slices.Clone(env), LeftEnv+"="+string(b))
 }
 
 // LeftOf reads what the last hub left: in the program's input, or in the variable LeftEnv.
 func LeftOf(input []byte, env map[string]string) *Left {
-	k := &Left{}
-	if len(input) == 0 {
-		input = []byte(env[LeftEnv])
+	for _, b := range [][]byte{input, []byte(env[LeftEnv])} {
+		k := &Left{}
+		if json.Unmarshal(b, k) == nil { // a part of it counts as nothing
+			return k
+		}
 	}
-	if json.Unmarshal(input, k) != nil {
-		return &Left{} // a part of it counts as nothing
-	}
-	return k
+	return &Left{}
 }
 
 // crashSubject takes, in the admin account, what the hub before this one had.
