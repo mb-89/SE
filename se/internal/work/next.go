@@ -152,7 +152,7 @@ func (a Answer) Text() string {
 	switch {
 	case a.Foreign != "":
 		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
-			"remedy: add se.yaml at the top of the repository to make it an SE project")
+			"remedy: se new makes this folder an SE project")
 	case len(a.Broken) > 0:
 		for _, f := range a.Broken {
 			lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)

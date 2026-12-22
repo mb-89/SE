@@ -36,12 +36,16 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		return cli.Refuse("se new takes one name", "se new <name>")
 	}
-	name := args[0]
+	if Mode(x) == "SE" {
+		return cli.Refuse("this folder is an SE project already", "go on with se next; for another project, se new "+args[0]+" in another folder")
+	}
+	return Make(x, args[0], !InRepo(x.VCS) && empty(x.Files), starters...)
+}
+
+// Make is New for the project name: here, in the folder of the call, or in the new folder name.
+func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
 		return cli.Refuse(name+" is not a folder name", "se new <name>, with a name and no path")
-	}
-	if Mode(x) == "SE" {
-		return cli.Refuse("this folder is an SE project already", "go on with se next; for another project, se new "+name+" in another folder")
 	}
 	if x.Identity != nil { // before anything is written: a project with no first commit helps nobody
 		who, mail, err := x.Identity.Identity()
@@ -53,13 +57,12 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 				`git config --global user.name "<your name>"; git config --global user.email "<your email>"; then se new `+name)
 		}
 	}
-	inPlace := !InRepo(x.VCS) && empty(x.Files)
 	var (
 		g   sio.VersionControl
 		fs  sio.Files
 		err error
 	)
-	if inPlace {
+	if here {
 		g, fs, err = x.VCS, x.Files, x.VCS.Init("main")
 	} else {
 		_, ferr := x.Files.Read(name)
@@ -82,7 +85,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 		return cli.Fail("cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
 	where, next := "in this folder", ""
-	if !inPlace {
+	if !here {
 		where, next = "in the new folder "+name, "; next: cd "+name
 	}
 	return cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +

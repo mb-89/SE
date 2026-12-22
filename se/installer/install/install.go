@@ -200,6 +200,27 @@ type setup struct {
 	newPort  bool // --new-port: the local door takes another port (AB1.5)
 }
 
+// Help is `RUNME setup -h`: the commands of the setup.
+const Help = `usage: RUNME setup <command>
+commands:
+  install [--version <release>] [--git-name <name> --git-email <email>] [--new-port] [<component>]
+           installs SE and what is missing, registers SE in your agent, and starts a session in a terminal
+  upgrade [--version <release>]
+           moves SE and its packages to the newest release, or to the one you name
+  list     lists what is installed, with its version and its source
+  repair   writes the installed files again where they changed
+  remove <component> | --all
+           removes a component, or SE; your projects stay as they are`
+
+// Ready installs SE with no session at the end, for a command that starts one itself (RUNME showcase). A machine that has
+// SE keeps it as it is, and nothing is said.
+func Ready(x sio.IO, t cli.Term, progress io.Writer) cli.Answer {
+	if l, err := readLock(x); err == nil && l.SE != "" {
+		return cli.Result("")
+	}
+	return Setup(x, []string{"upgrade"}, t, progress)
+}
+
 // Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21).
 func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	l, err := readLock(x)
@@ -234,6 +255,9 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 			return s.removeAll()
 		}
 		return s.remove(rest[0])
+	}
+	if verb == "-h" || verb == "--help" || verb == "" && len(args) == 0 {
+		return cli.Result(Help)
 	}
 	return cli.Refuse("unknown setup command: "+strings.Join(args, " "), "RUNME setup install, upgrade, list, repair or remove")
 }

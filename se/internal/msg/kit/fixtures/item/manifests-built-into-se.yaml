@@ -644,11 +644,13 @@
         places:
           shell: sets up the recording device for the call
         purpose: let the agent follow a video call
+        waits_for: the source of the call listener
       - help: Sets every audio default and level back to what it was before the call.
         name: tool call-listener stop
         places:
           shell: restores the audio settings
         purpose: stop following the call
+        waits_for: the source of the call listener
     element: shell
     help:
       - kind: command
@@ -784,7 +786,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ecea397dc201
+  hash: 18a3aa641530
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item

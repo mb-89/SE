@@ -187,6 +187,9 @@ func TestAWaitingCommandSaysWhatItWaitsFor(t *testing.T) {
 				t.Errorf("%s waits for %s and is offered in the %s", tool.Name, tool.WaitsFor, place)
 			}
 		}
+		if strings.HasPrefix(tool.Name, "tool ") {
+			continue // the launcher says it: TestNotBuiltPrintsHelpAndRefuses
+		}
 		code, _, errs := run(cli.Line{Tools: reg}, strings.Fields(tool.Name)...)
 		if code != 3 || !strings.Contains(errs, "it waits for "+tool.WaitsFor) {
 			t.Errorf("se %s: %d %q; want exit 3 and what it waits for", tool.Name, code, errs)
@@ -491,11 +494,11 @@ func TestStatusFilter(t *testing.T) {
 		{[]string{"findings and not I and not C"}, w + e},
 		{[]string{"/^[WE]$/"}, "no count matches the filter /^[WE]$/\n"}, // a pattern reads the text, not the kind
 		{[]string{"kind: /^[WE]$/"}, w + e},
-		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
+		{[]string{"notes"}, "N02  open notes; more: se retro (the next retro reads them)\n" +
 			"     the items are not known yet: work/state holds only the counts\n"},
 		{[]string{"X"}, "no count matches the filter X\n"},
 		{[]string{`kind == "S"`}, s}, // IT3.2: Bases too
-		{[]string{"count >= 2"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
+		{[]string{"count >= 2"}, "N02  open notes; more: se retro (the next retro reads them)\n" +
 			"     the items are not known yet: work/state holds only the counts\n"},
 	} {
 		code, out, errs := run(l, append([]string{"status"}, c.words...)...)
@@ -564,10 +567,6 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 	code, out, errs := run(l, "cfg", "-h")
 	if code != 0 || errs != "" || !strings.Contains(out, "\n  cfg get  ") || !strings.Contains(out, "\n  cfg set  ") {
 		t.Errorf("se cfg -h: %d %q %q", code, out, errs)
-	}
-	code, out, errs = run(l, "tool", "call-listener", "--help")
-	if code != 0 || !strings.Contains(out, "tool call-listener start") || strings.Contains(out, "tool undo") {
-		t.Errorf("se tool call-listener --help: %d %q %q", code, out, errs)
 	}
 	if code, _, errs := run(l, "cfg"); code != 2 || !strings.Contains(errs, "se cfg get") {
 		t.Errorf("se cfg: %d %q", code, errs)

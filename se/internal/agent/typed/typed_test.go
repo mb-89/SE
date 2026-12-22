@@ -126,7 +126,7 @@ func TestTypedNoteIsNoted(t *testing.T) {
 func TestAgentCommandsPass(t *testing.T) {
 	h := fakehub.New(t, instance)
 	hk := Hook{Tools: tools(t), Hub: h.Hub(), Notes: statedir.NewFake()}
-	for _, c := range []string{"se:help", "se:next", "se:retro", "se:benchmark"} {
+	for _, c := range []string{"se:help", "se:next", "se:status"} {
 		if a, ok := hk.Typed(typedEvent(t, c, "what is a gate")); ok || a != (sio.Answer{}) {
 			t.Errorf("/%s: got %+v, want no answer", c, a)
 		}

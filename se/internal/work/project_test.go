@@ -106,7 +106,7 @@ func TestNextNamesAForeignProject(t *testing.T) {
 	x.m.Folder = "their-repo"
 	x.resolved()
 	x.start()
-	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: add se.yaml at the top of the repository to make it an SE project"
+	want := "foreign: their-repo is no SE project: SE keeps no state here\nremedy: se new makes this folder an SE project"
 	if got := x.ask(); got != want {
 		t.Errorf("next/get gave %q; want %q", got, want)
 	}

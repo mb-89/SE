@@ -3,7 +3,6 @@ package programs
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +18,8 @@ func TestStampOfTheRunningProgram(t *testing.T) {
 
 // A daemon outlives the folder of the shell that started it: it runs in the temp folder.
 func TestDetachedLeavesTheCallersFolder(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("needs sh; the folder is set by the same line on each system")
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("needs /bin/sh; the folder is set by the same line on each system")
 	}
 	t.Chdir(t.TempDir())
 	out := filepath.Join(t.TempDir(), "at")

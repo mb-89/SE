@@ -1,0 +1,182 @@
+// Package stories runs the acceptance cases of the user stories on the installed program: SE is set up in a clean home as
+// the README says, and an agent works in an empty folder. The agent is a recorded stand-in, which plays Claude Code: it
+// runs the hooks, the MCP server and the tools as the installed plugin declares them. With SE_REAL=1 and the program
+// claude on PATH the agent is the real one; SE_AGENT=recorded keeps the stand-in.
+//
+// One walk of a story gives the evidence for all its cases (cases/i2, a run with a "story"): the walk runs once, and
+// each case looks at what it left.
+package stories
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// exe is the ending of a program's file name.
+var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
+
+// Machine is a computer of a person who never saw SE: a home of its own, with Git, Go and the agent, and no SE.
+type Machine struct {
+	Home string
+	Env  []string
+	Real bool // the agent is the real one
+	path string
+}
+
+// NewMachine gives a machine with a clean home. It skips t where Git or Go is missing, as in a sealed run of se test.
+func NewMachine(t testing.TB) *Machine {
+	t.Helper()
+	for _, p := range []string{"git", "go"} {
+		if _, err := exec.LookPath(p); err != nil {
+			t.Skipf("the installed program needs %s: SE_REAL=1 SE_AGENT=recorded se test se/tests/stories", p)
+		}
+	}
+	// The home stays short: the hub keeps a socket path below it.
+	home, err := os.MkdirTemp("", "se-home-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Machine{Home: home}
+	bin := filepath.Join(home, "agent-bin")
+	_, err = exec.LookPath("claude")
+	m.Real = os.Getenv("SE_REAL") == "1" && err == nil && os.Getenv("SE_AGENT") != "recorded"
+	if !m.Real { // the setup registers SE with an agent that it finds: a program that answers --version
+		m.build(t, "../fake", filepath.Join(bin, "claude"+exe))
+		if err := os.WriteFile(filepath.Join(bin, "claude.version"), []byte("2.1.0 (Claude Code)\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dirs := []string{filepath.Join(home, ".se", "bin"), bin}
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		if _, err := os.Stat(filepath.Join(d, "se"+exe)); err != nil { // never the SE of the machine that runs the test
+			dirs = append(dirs, d)
+		}
+	}
+	m.path = strings.Join(dirs, string(os.PathListSeparator))
+	m.Env = m.environment(t)
+	t.Cleanup(func() { m.stop(t) })
+	return m
+}
+
+// environment gives the variables of the machine: those of this process without SE's, the harness's session and the
+// tokens of the person who runs the test, with every folder of the person's below the clean home.
+func (m *Machine) environment(t testing.TB) []string {
+	t.Helper()
+	var env []string
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		switch {
+		case strings.HasPrefix(k, "SE_"), strings.HasPrefix(k, "XDG_"), strings.HasPrefix(k, "GIT_"), k == "HOME", k == "USERPROFILE",
+			k == "PATH", k == "LOCALAPPDATA", k == "CLAUDE_CONFIG_DIR", k == "CLAUDE_CODE_SESSION_ID", k == "CLAUDE_CODE_ENTRYPOINT",
+			k == "GH_TOKEN", k == "GITHUB_TOKEN", k == "GOPATH", k == "GOCACHE", k == "GOMODCACHE", k == "GOFLAGS", k == "PWD":
+			continue
+		}
+		env = append(env, kv)
+	}
+	run := filepath.Join(m.Home, "run")
+	if err := os.MkdirAll(run, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env = append(env, "PATH="+m.path, "HOME="+m.Home, "USERPROFILE="+m.Home, "LOCALAPPDATA="+filepath.Join(m.Home, "local"),
+		"XDG_STATE_HOME="+filepath.Join(m.Home, "state"), "XDG_CACHE_HOME="+filepath.Join(m.Home, "cache"),
+		"XDG_CONFIG_HOME="+filepath.Join(m.Home, "config"), "XDG_RUNTIME_DIR="+run)
+	for _, k := range []string{"GOPATH", "GOCACHE", "GOMODCACHE"} { // Go builds with what this machine has already
+		out, err := exec.Command("go", "env", k).Output()
+		if err != nil {
+			t.Fatalf("go env %s: %v", k, err)
+		}
+		env = append(env, k+"="+strings.TrimSpace(string(out)))
+	}
+	return env
+}
+
+func (m *Machine) build(t testing.TB, pkg, out string) {
+	t.Helper()
+	if b, err := exec.Command("go", "build", "-o", out, pkg).CombinedOutput(); err != nil {
+		t.Fatalf("go build %s: %v\n%s", pkg, err, b)
+	}
+}
+
+// stop ends the hub of the machine and removes the home. The hub ends by itself when its program is gone.
+func (m *Machine) stop(t testing.TB) {
+	_ = os.RemoveAll(filepath.Join(m.Home, ".se"))
+	for i := 0; ; i++ {
+		err := os.RemoveAll(m.Home)
+		if err == nil {
+			return
+		}
+		if i == 50 {
+			t.Logf("the home %s stays: %v", m.Home, err)
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// Setup runs the line of the README, `RUNME setup <words>`, from the copy of SE that holds this test, and gives what it
+// prints and its exit code.
+func (m *Machine) Setup(t testing.TB, words ...string) (string, int) {
+	t.Helper()
+	top, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runme := filepath.Join(top, "RUNME.cmd")
+	args := append([]string{runme, "setup"}, words...)
+	if runtime.GOOS == "windows" {
+		args = append([]string{"cmd", "/c"}, args...)
+	} else {
+		args = append([]string{"sh"}, args...)
+	}
+	return m.Run(t, m.Home, "", args...)
+}
+
+// Run runs a program of the machine in the folder dir with stdin, and gives its output, with the errors, and its exit code.
+func (m *Machine) Run(t testing.TB, dir, stdin string, args ...string) (string, int) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	c := exec.CommandContext(ctx, m.find(args[0]), args[1:]...)
+	c.Dir, c.Env, c.Stdin = dir, m.Env, strings.NewReader(stdin)
+	var out bytes.Buffer
+	c.Stdout, c.Stderr = &out, &out
+	err := c.Run()
+	if c.ProcessState == nil {
+		t.Fatalf("%s: %v", strings.Join(args, " "), err)
+	}
+	return out.String(), c.ProcessState.ExitCode()
+}
+
+// find gives the program name on the PATH of the machine, not on the PATH of this process.
+func (m *Machine) find(name string) string {
+	if strings.ContainsAny(name, `/\`) {
+		return name
+	}
+	for _, d := range filepath.SplitList(m.path) {
+		for _, e := range []string{exe, ".cmd", ".bat", ""} {
+			p := filepath.Join(d, name+e)
+			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+				return p
+			}
+		}
+	}
+	return name
+}
+
+// plugin reads a JSON file of the installed plugin into v.
+func (m *Machine) plugin(p string, v any) error {
+	b, err := os.ReadFile(filepath.Join(m.Home, ".claude", "skills", "se", filepath.FromSlash(p)))
+	if err != nil {
+		return fmt.Errorf("the setup installed no plugin: %w", err)
+	}
+	return json.Unmarshal(b, v)
+}

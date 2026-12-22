@@ -26,7 +26,7 @@ const (
 )
 
 // ShellSession is the session of a note that the person writes in a shell of their own.
-const ShellSession = "shell"
+const ShellSession = "own"
 
 // Store is a private note store. Keep keeps the note (id, session, text) and says where it is (LN1.2).
 type Store interface {

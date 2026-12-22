@@ -77,6 +77,13 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	t, _ := l.Tools.Get(name)
 	rest := args[len(strings.Fields(name)):]
+	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
+		if slices.ContainsFunc(rest, helpWord) {
+			fmt.Fprint(stdout, Help(t))
+			return 0, true
+		}
+		return l.side(t, rest, stdout, stderr), true // the launcher says when SE's copy has no source of the tool
+	}
 	if t.WaitsFor != "" {
 		return notBuilt(stderr, t), true
 	}
@@ -86,9 +93,6 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if slices.ContainsFunc(rest, helpWord) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
-	}
-	if strings.HasPrefix(t.Name, "tool ") { // a side tool takes its words as they are: no request, no hub (TL1.1 L2)
-		return l.side(t, rest, stdout, stderr), true
 	}
 	in, fixes, err := Input{Stdin: l.Stdin, ReadFile: l.ReadFile}.Parse(t, rest)
 	if err != nil {
@@ -621,6 +625,9 @@ func summary(s *msg.State) string {
 			where = append(where, strings.TrimSpace(map[string]string{"project": "", "step": "step "}[k]+fmt.Sprint(x)))
 		}
 	}
+	if _, ok := s.Values["foreign"]; ok {
+		return "no project here yet: tell the agent what you want to build, or se new <name>: " + out
+	}
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
@@ -642,7 +649,7 @@ type kind struct{ letter, what, more string }
 func kinds() []kind {
 	return []kind{
 		{"Q", "items wait for you", "/se:cockpit (the queue)"},
-		{"N", "open notes", "/se:retro (the next retro reads them)"},
+		{"N", "open notes", "se retro (the next retro reads them)"},
 		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
 		{"I", "open findings: info", ""},
 		{"W", "open findings: warnings", ""},

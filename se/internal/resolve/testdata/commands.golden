@@ -8,7 +8,7 @@ learn|retro|run the retro, and the overhaul first when one is due|session=runs t
 pages|cockpit|open the cockpit|session=gives the link of the cockpit in the chat;shell=prints the link of the cockpit;tool=gives the agent the link of the cockpit
 pages|review import|bring the comments of returned copies of a page back onto today's page|session=takes the copies and gives the same answer in the chat;shell=takes the copies and prints the copies taken and refused, the authors, the counts, and each comment that moved or lost its place;tool=takes the copies for the agent
 pages|snapshot|make a static snapshot of a page, to keep or send|session=writes the snapshot and gives its path in the chat;shell=writes the snapshot and prints its path;tool=writes the snapshot for the agent
-process|new|make a new SE project|shell=makes the project in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
+process|new|make a new SE project|session=makes the project here, or in a new folder;shell=makes the project here, or in a new folder;tool=makes the project for the agent when you ask for a new one in plain words
 sedoc|doc create|create an SE document from a template, through the write gate|shell=creates the document from JSON and prints its hash, or the wrong fields;tool=creates the document; a wrong value is refused with the allowed values
 sedoc|doc get|read an SE document with its hash|shell=prints the document as JSON with its hash;tool=gives the agent the document and its hash
 sedoc|doc patch|change an SE document by a JSON Patch, all or nothing|shell=applies the patch and prints the new hash, or the wrong fields;tool=applies the patch; a wrong value is refused with the allowed values
@@ -21,5 +21,5 @@ shell|tool call-listener stop|stop following the call|shell=restores the audio s
 vc|id|take new unique IDs of a prefix, such as REQ or RSK|shell=prints the new IDs, one per line;tool=gives the agent new IDs of the prefix
 work|next|propose the next step toward the goal, with its reason|session=proposes the step; a yes starts it;shell=prints the proposed step and its reason;tool=gives the agent the next step for its role
 work|plan publish|keep the package issues of the forge in step with the blessed plan|tool=publishes the plan to the package issues, or counts what it would write
-work|push|push the agent's package to its own branch, once the checks pass|tool=merges the base, asks the checks and pushes the package branch
+work|push|push the committed work, once the checks pass|shell=checks the committed work and pushes it to the remote;tool=checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch
 work|status|print the status summary, or the counts and items a filter selects|session=shows the status summary, or the counts and items the filter selects;shell=prints the status summary as one line; with a filter, one line per count and item

@@ -62,7 +62,7 @@ func TestStoryToolsAreRegisteredOnce(t *testing.T) {
 		if n != 1 {
 			t.Errorf("%s: the tool %q is registered %d times, want 1", l, tool.Name, n)
 		}
-		if !tool.In(l.place) {
+		if _, declared := tool.Places[l.place]; !declared { // a command that waits for its element is registered too
 			t.Errorf("%s: the tool %q is not registered in the place %s", l, tool.Name, l.place)
 		}
 		if tool.Purpose == "" {
@@ -97,8 +97,9 @@ func TestEveryCommandIsOneTool(t *testing.T) {
 			for _, p := range places {
 				_, declared := c.Places[p]
 				listed := slices.ContainsFunc(r.In(p), func(x resolve.Tool) bool { return x.Name == c.Name })
-				if tool.In(p) != declared || listed != declared {
-					t.Errorf("the tool %q in the place %s: In %v, listed %v, want %v", c.Name, p, tool.In(p), listed, declared)
+				offered := declared && c.WaitsFor == ""
+				if tool.In(p) != offered || listed != offered {
+					t.Errorf("the tool %q in the place %s: In %v, listed %v, want %v", c.Name, p, tool.In(p), listed, offered)
 				}
 			}
 		}
