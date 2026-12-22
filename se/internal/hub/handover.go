@@ -9,6 +9,7 @@ package hub
 // that other contracts wrote.
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
@@ -68,18 +69,42 @@ func AgainEnv(env []string, why string, now time.Time) ([]string, bool) {
 	return append(out, WhyEnv+"="+why, againEnv+"="+strings.Join(past, ",")), true
 }
 
-// crashSubject takes, in the admin account, what a crashed hub had open.
+// LeftEnv gives a hub what the last one had open, where a program passes no input on (Windows). The values do not fit in
+// a variable: their writers make them again.
+const LeftEnv = "SE_HUB_LEFT"
+
+// InEnv gives env with what k has open.
+func (k Left) InEnv(env []string) []string {
+	k.Values = nil
+	return append(slices.Clone(env), LeftEnv+"="+string(mustJSON(k)))
+}
+
+// LeftOf reads what the last hub left: in the program's input, or in the variable LeftEnv.
+func LeftOf(input []byte, env map[string]string) *Left {
+	k := &Left{}
+	if len(input) == 0 {
+		input = []byte(env[LeftEnv])
+	}
+	if json.Unmarshal(input, k) != nil {
+		return &Left{} // a part of it counts as nothing
+	}
+	return k
+}
+
+// crashSubject takes, in the admin account, what the hub before this one had.
 const crashSubject = "hub.crashed"
 
-// crash is the word of the module host about a hub that crashed.
+// crash is the word about the hub before the one that stands. Why says how it crashed or what was stuck in it; "" after
+// any other handover.
 type crash struct {
 	Why string `json:"why"`
 	Left
 }
 
-// tellCrash gives k to the hub that stands. A client started that hub before the module host could start one, and it
-// knows nothing. The standing file may be the one of the crashed hub for a moment more.
-func (r Real) tellCrash(k crash) {
+// tell gives k to the hub that stands: another one started it, and it knows nothing. The standing file may be the one
+// of the hub before for a moment more. The values go first, each workspace by itself: one that is too big for a message
+// is lost alone.
+func (r Real) tell(k crash) {
 	for end := r.Clock.Now().Add(claimStale); r.Clock.Now().Before(end); r.Clock.Sleep(10 * poll) {
 		st, err := r.Standing()
 		if err != nil {
@@ -89,6 +114,10 @@ func (r Real) tellCrash(k crash) {
 		if err != nil {
 			continue
 		}
+		for ws, es := range k.Values {
+			_, _ = c.Request(crashSubject, mustJSON(crash{Left: Left{Values: map[string]map[string][]byte{ws: es}}}), leaveWait)
+		}
+		k.Values = nil
 		_, err = c.Request(crashSubject, mustJSON(k), leaveWait)
 		c.Close()
 		if err == nil {
@@ -134,7 +163,7 @@ func leave(wss []string, open func(ws string) (Conn, error), stand Left) Left {
 	return k
 }
 
-// take writes the values that the last daemon left into the buckets of this one, before anybody opens them.
+// take writes the values that the last daemon left into the buckets of this one that nobody has opened yet.
 func (k Left) take(open func(ws string) (Conn, error)) {
 	for ws, es := range k.Values {
 		c, err := open(ws)
@@ -142,7 +171,9 @@ func (k Left) take(open func(ws string) (Conn, error)) {
 			continue
 		}
 		if bk, err := c.Bucket(BucketName(ws)); err == nil {
-			_ = putAll(bk, es)
+			if _, _, err := bk.Get(seedKey); errors.Is(err, ErrNoKey) {
+				_ = putAll(bk, es)
+			}
 		}
 		c.Close()
 	}

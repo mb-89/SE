@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -141,6 +142,29 @@ func TestAStuckPartIsEnded(t *testing.T) {
 	want := []string{"hub.part.panic@vc/read@" + ws + " warning", "hub.part.stuck@doc/get@" + ws + " critical", "hub.part.stuck@guard/check@" + ws + " critical"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
+	}
+}
+
+// What the last hub had open comes over in a variable where a program passes no input on: all but the values. The input
+// wins where there is one, and a part of it counts as nothing.
+func TestWhatIsOpenComesOverInAVariable(t *testing.T) {
+	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	k := Left{Handed: true, Sessions: map[string]time.Time{"s-1": at}, Open: []string{"/w/a"},
+		Values: map[string]map[string][]byte{"a": {"clock/minute": []byte("x")}}}
+	env := k.InEnv([]string{"HOME=/h"})
+	name, text, _ := strings.Cut(env[len(env)-1], "=")
+	if len(env) != 2 || name != LeftEnv {
+		t.Fatalf("the environment is %v", env)
+	}
+	vars := map[string]string{LeftEnv: text}
+	if got := LeftOf(nil, vars); !got.Handed || !got.Sessions["s-1"].Equal(at) || !slices.Equal(got.Open, k.Open) || got.Values != nil {
+		t.Errorf("from the variable: %+v; want what is open", *got)
+	}
+	if got := LeftOf([]byte(`{"open":["/w/b"]}`), vars); !slices.Equal(got.Open, []string{"/w/b"}) {
+		t.Errorf("with an input: %+v; want the input", *got)
+	}
+	if got := LeftOf([]byte(`{"handed":true,"op`), nil); got.Handed || got.Open != nil {
+		t.Errorf("from a part of the input: %+v; want nothing", *got)
 	}
 }
 

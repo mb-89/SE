@@ -115,16 +115,20 @@ func (r Real) Standing() (Standing, error) {
 
 // Claim takes the claim file, whose one line is the claimer's time by the clock and a new token. A claim older
 // than claimStale is left behind: it is removed and taken again.
-func (r Real) Claim() (bool, error) {
+func (r Real) Claim() (bool, error) { return r.claim("") }
+
+// handMark ends the line of the claim that a hub takes for the one that it leaves its place to.
+const handMark = " handover"
+
+func (r Real) claim(mark string) (bool, error) {
 	f := r.files(r.Dir)
-	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken()
+	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken() + mark
 	for range 2 {
 		got, err := f.Head(claimFile, mine, owner)
 		if err != nil || got == mine {
 			return err == nil, err
 		}
-		at, _, _ := strings.Cut(got, " ")
-		if n, err := strconv.ParseInt(at, 10, 64); err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale {
+		if r.fresh(got) {
 			return false, nil
 		}
 		if err := f.Remove(claimFile, owner); err != nil {
@@ -132,6 +136,20 @@ func (r Real) Claim() (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// fresh says whether the claim with this line still counts.
+func (r Real) fresh(line string) bool {
+	at, _, _ := strings.Cut(line, " ")
+	n, err := strconv.ParseInt(at, 10, 64)
+	return err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale
+}
+
+// handing says whether a hub has left its place to another one that does not stand yet.
+func (r Real) handing() bool {
+	b, err := r.files(r.Dir).Read(claimFile)
+	line := strings.TrimSpace(string(b))
+	return err == nil && strings.HasSuffix(line, handMark) && r.fresh(line)
 }
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }

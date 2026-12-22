@@ -32,17 +32,26 @@ const hostVersion = "1.0.0"
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
-	files, c := d.files(dir), d.Clock
+	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
 	}
-	unlock, err := waitLock(d.Lock, dir, c, func() bool { // before the port opens: one hub per machine (S1)
-		_, err := (Real{Dir: dir, Doors: d}).Standing()
+	try := d.Lock
+	if d.Left == nil || !d.Left.Handed {
+		try = func(path string) (func(), bool, error) {
+			if m.handing() { // the place is another hub's, which takes over what the last one had
+				return nil, true, nil
+			}
+			return d.Lock(path)
+		}
+	}
+	unlock, err := waitLock(try, dir, c, func() bool { // before the port opens: one hub per machine (S1)
+		_, err := m.Standing()
 		return err == nil
 	})
 	if err != nil {
-		if why := d.Env[WhyEnv]; HubRuns(err) && why != "" && d.Left != nil {
-			Real{Dir: dir, Doors: d}.tellCrash(crash{Why: why, Left: *d.Left})
+		if why := d.Env[WhyEnv]; HubRuns(err) && d.Left != nil && (why != "" || d.Left.Handed) {
+			m.tell(crash{Why: why, Left: *d.Left})
 		}
 		return err
 	}
@@ -185,8 +194,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
+		k.take(values)
 		ph.sessions.take(k.Sessions)
-		again(k.Why, k.Sessions != nil)
+		if k.Why != "" {
+			again(k.Why, k.Sessions != nil)
+		}
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
 	}); err != nil {
@@ -197,7 +209,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	me := Standing{URL: s.ClientURL(), Pid: d.Process.Pid(), Admin: a.admin}
 	defer func() { // remove the standing file only while it is still this hub's
-		if st, err := (Real{Dir: dir, Doors: d}).Standing(); err == nil && st == me {
+		if st, err := m.Standing(); err == nil && st == me {
 			_ = files.Remove(standingFile, owner)
 		}
 	}()
@@ -229,7 +241,9 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			end = ErrWoken
 		}
 		if HandsOver(end) {
-			_, _ = Real{Dir: dir, Doors: d}.Claim()
+			if d.Left != nil {
+				_, _ = m.claim(handMark)
+			}
 			ph.drop(broken) // no ask waits for a part that is stuck
 			stand = ph.stand()
 			ph.leave()
@@ -250,7 +264,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	if handed { // the last daemon took the claim for this one
-		Real{Dir: dir, Doors: d}.Release()
+		m.Release()
 	}
 	go ph.reopen(reopen, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
