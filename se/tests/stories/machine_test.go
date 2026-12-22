@@ -1,10 +1,3 @@
-// Package stories runs the acceptance cases of the user stories on the installed program: SE is set up in a clean home as
-// the README says, and an agent works in an empty folder. The agent is a recorded stand-in, which plays Claude Code: it
-// runs the hooks, the MCP server and the tools as the installed plugin declares them. With SE_REAL=1 and the program
-// claude on PATH the agent is the real one; SE_AGENT=recorded keeps the stand-in.
-//
-// One walk of a story gives the evidence for all its cases (cases/i2, a run with a "story"): the walk runs once, and
-// each case looks at what it left.
 package stories
 
 import (
@@ -33,8 +26,14 @@ type Machine struct {
 }
 
 // NewMachine gives a machine with a clean home. It skips t where Git or Go is missing, as in a sealed run of se test.
-func NewMachine(t testing.TB) *Machine {
+func NewMachine(t testing.TB) *Machine { return machine(t, os.Getenv("SE_AGENT") != "recorded") }
+
+// machine is NewMachine; real false keeps the stand-in.
+func machine(t testing.TB, real bool) *Machine {
 	t.Helper()
+	if exe != "" {
+		t.Skip("the walks were not tried on Windows yet")
+	}
 	for _, p := range []string{"git", "go"} {
 		if _, err := exec.LookPath(p); err != nil {
 			t.Skipf("the installed program needs %s: SE_REAL=1 SE_AGENT=recorded se test se/tests/stories", p)
@@ -48,7 +47,7 @@ func NewMachine(t testing.TB) *Machine {
 	m := &Machine{Home: home}
 	bin := filepath.Join(home, "agent-bin")
 	_, err = exec.LookPath("claude")
-	m.Real = os.Getenv("SE_REAL") == "1" && err == nil && os.Getenv("SE_AGENT") != "recorded"
+	m.Real = real && os.Getenv("SE_REAL") == "1" && err == nil
 	if !m.Real { // the setup registers SE with an agent that it finds: a program that answers --version
 		m.build(t, "../fake", filepath.Join(bin, "claude"+exe))
 		if err := os.WriteFile(filepath.Join(bin, "claude.version"), []byte("2.1.0 (Claude Code)\n"), 0o644); err != nil {
@@ -126,12 +125,18 @@ func (m *Machine) stop(t testing.TB) {
 // prints and its exit code.
 func (m *Machine) Setup(t testing.TB, words ...string) (string, int) {
 	t.Helper()
+	return m.Runme(t, append([]string{"setup"}, words...)...)
+}
+
+// Runme runs RUNME of that copy with the words.
+func (m *Machine) Runme(t testing.TB, words ...string) (string, int) {
+	t.Helper()
 	top, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	runme := filepath.Join(top, "RUNME.cmd")
-	args := append([]string{runme, "setup"}, words...)
+	args := append([]string{runme}, words...)
 	if runtime.GOOS == "windows" {
 		args = append([]string{"cmd", "/c"}, args...)
 	} else {

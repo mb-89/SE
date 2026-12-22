@@ -106,6 +106,9 @@ func Asks(h msg.Hold) string {
 		for _, l := range i.Labels {
 			t += "; " + l.Name + ": " + l.Says
 		}
+		if i.Results {
+			t += `; "Result: open" for a check that only the person can do, on their own machine: Seen then says what you tried and what the person does`
+		}
 		parts = append(parts, t)
 	}
 	for _, l := range h.Lines {
@@ -134,6 +137,9 @@ func itemFaults(h msg.Hold, text string) []string {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
+	if i.Results && len(openIn(h, text)) == len(ids) {
+		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
+	}
 	for _, id := range ids {
 		body := item(text, i.Prefix, id)
 		lead := body
@@ -152,11 +158,43 @@ func itemFaults(h msg.Hold, text string) []string {
 			switch r := words(label(body, "Result", i.Labels)); {
 			case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
 				out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
-			case len(r) == 0 || !strings.HasPrefix(r[0], "pass"):
-				out = append(out, id+` of `+h.In+` has no "Result: pass" or "Result: fail"`)
+			case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
+				out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
 			}
 		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
 			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+		}
+	}
+	return out
+}
+
+// resultOpen is the result of a check that only the person can do.
+const resultOpen = "open"
+
+// openIn gives the items of a hold whose result is open.
+func openIn(h msg.Hold, text string) []string {
+	var out []string
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		if r := words(label(item(text, h.Items.Prefix, id), "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// Open gives the items that wait for a check of the person: "R4 of docs/acceptance.md".
+func Open(holds []msg.Hold, f sio.Files) []string {
+	var out []string
+	for _, h := range holds {
+		if h.Items == nil || !h.Items.Results {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			continue
+		}
+		for _, id := range openIn(h, text) {
+			out = append(out, id+" of "+h.In)
 		}
 	}
 	return out

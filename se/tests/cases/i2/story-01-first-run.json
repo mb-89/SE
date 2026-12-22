@@ -7,21 +7,23 @@
    "S1.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u2.e1"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 1
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "SE 7.2.0 installed for claude"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The machine has Git and Go; that RUNME installs them is the case of the operating system's fake (C21)."
  },
  {
   "id": "S1.u2.e2",
@@ -31,21 +33,22 @@
    "S1.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u2.e2"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 1
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "showcase project: "
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S1.u2.e3",
@@ -55,21 +58,24 @@
    "S1.r2"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u2.e3"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "started": 1
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "--agent se:se ",
+    "renames photos"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The agent needs a terminal: a program in its place records how it is started."
  },
  {
   "id": "S1.u3.e1",
@@ -79,21 +85,28 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e1"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 2
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "SE 7.2.0 installed for claude"
+   ],
+   "stdout_not_contains": [
+    "progress",
+    "replaced",
+    "installed git"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "One line says what is there; there is no progress line, as nothing is missing."
  },
  {
   "id": "S1.u3.e2",
@@ -127,21 +140,23 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e3"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 3
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "SE 7.2.0 installed"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The version is the one release that this copy offers."
  },
  {
   "id": "S1.u3.e4",
@@ -151,21 +166,26 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e4"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 4
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "usage: RUNME setup",
+    "install",
+    "upgrade",
+    "repair",
+    "remove"
+   ]
   },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "status": "ready"
  },
  {
   "id": "S1.u3.e5",

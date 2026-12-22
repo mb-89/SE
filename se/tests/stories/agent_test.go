@@ -18,9 +18,11 @@ import (
 	"time"
 )
 
-// Turn is one turn of a walk: what the person says, and what the recorded agent does then.
+// Turn is one turn of a walk: what the person says, and what the recorded agent does then; or a command that the person
+// runs, with no agent.
 type Turn struct {
 	Person string `json:"person"`
+	Run    string `json:"run,omitempty"`
 	Agent  []Act  `json:"agent"`
 }
 
@@ -35,7 +37,7 @@ type Act struct {
 // Event is what a case can look at: who did it (a turn's number, from 1), its kind, and its text.
 type Event struct {
 	Turn int
-	Kind string // "given" (SE gives the agent), "says", "call" (an se command as `se <name> <args>`, or another tool), "answer"
+	Kind string // "given" (SE gives the agent), "says", "call" (an se command as `se <name> <args>`, or another tool), "answer", "ran" (what a command of the person prints)
 	Text string
 }
 

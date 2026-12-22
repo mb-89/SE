@@ -12,7 +12,7 @@ package model
 	name: string | *""
 	// Tags pick guidance (DEC-6e). A set, not a list: a derived step adds tags by unification.
 	tags: [string]: true
-	// The paths the step owns; a path that ends in "/" is a folder.
+	// The paths the step owns; a path that ends in "/" is a folder, and "*.<ext>" each file with that ending at the top.
 	owns: [...string]
 	// The uses or paths the step takes.
 	inputs: [...string]
@@ -39,7 +39,8 @@ package model
 	// The lines "<name>: <value>".
 	lines?: [...#Named]
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
-	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step.
+	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
+	// only the person can do.
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
@@ -84,6 +85,8 @@ uses: [string]~(ID,_): _inputs: {for i in uses[ID].inputs if !(i =~ "/") {
 	(i): _useIDs[i]
 }}
 
-// #Code are the paths of a project's code: src/, and the files that tools and people look for at the top.
+// #Code are the paths of a project's code: src/, the files that tools and people look for at the top, and a program at the
+// top (*.py is each such file there, not below). A data file at the top is no code: it may be the person's own.
 #Code: ["src/", "README.md", "LICENSE", "Makefile", "go.mod", "go.sum", "package.json", "package-lock.json",
-	"tsconfig.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "Cargo.lock"]
+	"tsconfig.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "Cargo.lock",
+	"*.py", "*.js", "*.mjs", "*.ts", "*.go", "*.rs", "*.rb", "*.sh", "*.ps1", "*.html", "*.css"]

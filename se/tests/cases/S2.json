@@ -134,15 +134,12 @@
     "photos"
    ],
    "files": {
-    "photos/se.yaml": "",
-    "photos/.gitignore": ".se/"
-   },
-   "unchanged": [
-    "photos"
-   ]
+    "se.yaml": "name: \"photos\"",
+    ".gitignore": ".se/"
+   }
   },
   "status": "ready",
-  "note": "se new <name> makes the folder <name> in the current folder. Its first checkpoint is in the history of photos, which the wants cannot read.",
+  "note": "The folder is empty, so the project is made in it.",
   "wave": 1
  },
  {
@@ -272,12 +269,12 @@
   },
   "want": {
    "exit": 0,
-   "files": {
-    "photos/.git/HEAD": "ref: refs/heads/"
-   },
-   "unchanged": [
-    "photos"
-   ]
+   "commit_files": {
+    "HEAD": {
+     "se.yaml": true,
+     ".gitignore": true
+    }
+   }
   },
   "status": "ready",
   "note": "The git fake keeps no .git folder; the memory world shows .git/HEAD of each repository the fake made (CR-13 #836). That real git writes it is the git suite: TestReal/a new repository in a folder, on init.defaultBranch, else main (lookback-1 #7).",

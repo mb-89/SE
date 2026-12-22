@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"se/tests/runner"
 )
@@ -23,6 +24,11 @@ type Look struct {
 	Calls  *int   `json:"calls,omitempty"`
 	Given  *int   `json:"given,omitempty"`
 	Answer string `json:"answer,omitempty"`
+	// Ran is what the command of a turn printed; Started how it started the agent (the stand-in records it).
+	Ran     *int `json:"ran,omitempty"`
+	Started *int `json:"started,omitempty"`
+	// Until repeats Cmd until its output holds the text, for 10 s at most: what SE works out beside the person's work.
+	Until string `json:"until,omitempty"`
 }
 
 // Sight is the run of a case of a story: what it looks at, and when: before the first turn ("start"), after a turn ("1"),
@@ -78,14 +84,21 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 			seen[c.ID] = strings.Join(out, "\n")
 		}
 	}
-	if m.Real {
+	switch {
+	case slices.ContainsFunc(turns, func(x Turn) bool { return x.Run != "" }):
+		a = &commands{}
+	case m.Real:
 		a = &real{m: m, dir: dir}
-	} else {
+	default:
 		a = newStandIn(t, m, dir, turns)
 	}
 	look("start")
 	for i, turn := range turns {
-		a.Say(t, i+1, turn.Person)
+		if c, ok := a.(*commands); ok {
+			c.run(t, m, dir, i+1, turn.Run)
+		} else {
+			a.Say(t, i+1, turn.Person)
+		}
 		look(string(rune('1' + i)))
 	}
 	a.End(t)
@@ -152,13 +165,29 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 	}
 	switch {
 	case l.Cmd != "":
-		return m.Run(t, dir, "", strings.Fields(l.Cmd)...)
+		out, code := m.Run(t, dir, "", strings.Fields(l.Cmd)...)
+		for end := time.Now().Add(10 * time.Second); !strings.Contains(out, l.Until) && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			out, code = m.Run(t, dir, "", strings.Fields(l.Cmd)...)
+		}
+		return out, code
 	case l.Files != "":
 		return texts(t, filepath.Join(dir, filepath.FromSlash(l.Files))), 0
 	case l.Says != nil:
 		return of("says", l.Says), 0
 	case l.Calls != nil:
 		return of("call", l.Calls), 0
+	case l.Ran != nil:
+		return of("ran", l.Ran), 0
+	case l.Started != nil:
+		project := showcase.FindStringSubmatch(of("ran", l.Started))
+		if project == nil {
+			return "no showcase project", 1
+		}
+		b, err := os.ReadFile(filepath.Join(strings.TrimSpace(project[1]), ".fake", "claude.log"))
+		if err != nil {
+			return err.Error(), 1
+		}
+		return string(b), 0
 	case l.Given != nil:
 		return of("given", l.Given), 0
 	case l.Answer != "":
@@ -173,6 +202,31 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 	}
 	t.Fatalf("a look with nothing to look at: %+v", l)
 	return "", 0
+}
+
+// showcase finds the folder that RUNME showcase names.
+var showcase = regexp.MustCompile(`showcase project: (.*)`)
+
+// commands is a walk with no agent: the person runs commands.
+type commands struct{ log []Event }
+
+func (c *commands) Log() []Event                { return c.log }
+func (c *commands) Say(testing.TB, int, string) {}
+func (c *commands) End(testing.TB)              {}
+func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line string) {
+	t.Helper()
+	words := strings.Fields(line)
+	var out string
+	var code int
+	if words[0] == "RUNME" {
+		out, code = m.Runme(t, words[1:]...)
+	} else {
+		out, code = m.Run(t, dir, "", words...)
+	}
+	if code != 0 {
+		t.Errorf("%s: %d\n%s", line, code, out)
+	}
+	c.log = append(c.log, Event{turn, "ran", out})
 }
 
 // texts gives the text of each file at or below p, with its path.

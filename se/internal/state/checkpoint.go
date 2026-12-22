@@ -71,6 +71,10 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		n = "1 file"
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
+		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
+			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
+	}
 	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
 		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
 			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
@@ -200,7 +204,7 @@ func Places(s Step) string {
 	if len(s.Owns) <= 3 {
 		return strings.Join(s.Owns, ", ")
 	}
-	return s.Owns[0] + " (and " + s.Owns[1] + " and the project files of your language at the top)"
+	return s.Owns[0] + " (and " + s.Owns[1] + " and the programs and project files of your language at the top)"
 }
 
 // HoldLines gives what the output of the step must hold, a line per thing.
@@ -279,7 +283,7 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	case remote == "" && cur == def:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
-		return def + " is the default branch; only se push dev writes it", work, true
+		return def + " is the default branch; only se push writes it", work, true
 	}
 	return "", "", false
 }

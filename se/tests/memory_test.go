@@ -131,6 +131,9 @@ func (m *memory) answer(x sio.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range app.Answerers() {
+		if a.Module == checks.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
+			continue
+		}
 		if stop, err := a.Serve(x); err == nil {
 			m.stops = append(m.stops, stop)
 		}

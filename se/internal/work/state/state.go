@@ -36,9 +36,16 @@ type Step struct {
 }
 
 // ownerOf gives the owned path of the step that holds p, or "".
-func (s Step) ownerOf(p string) string {
-	for _, o := range s.Owns {
-		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
+func (s Step) ownerOf(p string) string { return OwnerOf(s.Owns, p) }
+
+// OwnerOf gives the path of owns that holds p, or "": p itself, a folder that ends in "/", or "*.<ext>", which holds each
+// file with that ending at the top of the project.
+func OwnerOf(owns []string, p string) string {
+	for _, o := range owns {
+		ext, atTop := strings.CutPrefix(o, "*")
+		switch {
+		case p == o, strings.HasSuffix(o, "/") && strings.HasPrefix(p, o),
+			atTop && !strings.Contains(p, "/") && strings.HasSuffix(p, ext):
 			return o
 		}
 	}
@@ -254,7 +261,7 @@ func Holds(g Git, log []sio.Commit, s Step) bool {
 	}
 	for _, c := range log {
 		for _, p := range c.Files {
-			if strings.HasSuffix(s.ownerOf(p), "/") && has(p) {
+			if s.ownerOf(p) != "" && has(p) {
 				return true
 			}
 		}
@@ -279,6 +286,22 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 		lines = append(lines, "definition "+s.DefHash)
 	}
 	for _, p := range paths {
+		if strings.HasPrefix(p, "*") {
+			names, err := f.List(".")
+			if err != nil && !errors.Is(err, sio.ErrNotFound) {
+				return nil, "", err
+			}
+			for _, n := range names {
+				if OwnerOf([]string{p}, n) != "" {
+					got, err := walk(f, n)
+					if err != nil {
+						return nil, "", err
+					}
+					lines = append(lines, got...)
+				}
+			}
+			continue
+		}
 		got, err := walk(f, strings.TrimSuffix(p, "/"))
 		if err != nil {
 			return nil, "", err

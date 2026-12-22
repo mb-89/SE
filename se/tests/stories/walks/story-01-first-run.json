@@ -1,0 +1,18 @@
+[
+ {
+  "person": "the line of the README",
+  "run": "RUNME showcase"
+ },
+ {
+  "person": "the line again",
+  "run": "RUNME setup install"
+ },
+ {
+  "person": "a named version",
+  "run": "RUNME setup install --version 7.2.0"
+ },
+ {
+  "person": "the help",
+  "run": "RUNME setup -h"
+ }
+]

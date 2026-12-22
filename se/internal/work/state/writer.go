@@ -107,8 +107,11 @@ func (w Writer) Write() (*msg.State, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(st.Open) > 0 {
+		switch { // the step in work; between two steps, the next one: the status bar and the agent's guidance follow it
+		case len(st.Open) > 0:
 			v["step"] = st.Open[0]
+		case st.Next != "":
+			v["step"] = st.Next
 		}
 		if len(st.OutOfDate) > 0 {
 			v["out_of_date"] = st.OutOfDate

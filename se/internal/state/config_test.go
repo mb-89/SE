@@ -75,7 +75,7 @@ func TestSetProjectOnDefaultBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.tst-002.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push dev writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "tst-002") {

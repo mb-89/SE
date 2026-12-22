@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	wstate "se/internal/work/state"
 )
 
 // processDir holds a project's own process: its .cue files, in the form of the installed process (ST1.9, PS1.1).
@@ -55,18 +56,11 @@ func Owner(model []Step, p string) (Step, bool) {
 	return Step{}, false
 }
 
-// owned says whether p is in the step's owned paths. An owned path that ends in "/" is a folder.
+// owned says whether p is in the step's owned paths. The paths have the forms of wstate.OwnerOf.
 func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
 
 // ownerOf gives the owned path of the step that holds p, or "".
-func (s Step) ownerOf(p string) string {
-	for _, o := range s.Owns {
-		if p == o || (strings.HasSuffix(o, "/") && strings.HasPrefix(p, o)) {
-			return o
-		}
-	}
-	return ""
-}
+func (s Step) ownerOf(p string) string { return wstate.OwnerOf(s.Owns, p) }
 
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).

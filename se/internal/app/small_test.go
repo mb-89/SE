@@ -202,6 +202,26 @@ func TestAcceptanceNamesWhatFails(t *testing.T) {
 	}
 }
 
+// A check that only the person can do is open: the step ends, and SE names what waits for the person. A result that is
+// open for every check says that nobody looked.
+func TestAnOpenCheckWaitsForThePerson(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/acceptance.md", "- R1: Result: open. Seen: this machine has no desktop; look at the window on yours.\n"+
+		"- R2: Result: open. Seen: this machine has no desktop; look at the window on yours.\n")
+	if code, _, errs := run(x, "", "acceptance"); code != 2 || !strings.Contains(errs, "has only open results") {
+		t.Errorf("only open: %d %q", code, errs)
+	}
+	_ = tests
+	write("docs/acceptance.md", "- R1: Result: open. Seen: this machine has no desktop; look at the window on yours.\n"+
+		"- R2: Result: pass. Seen: \"ls -l photos\" gave the same list before and after the run.\n")
+	code, out, errs := run(x, "", "acceptance")
+	if code != 0 || !strings.Contains(out, "step acceptance") || !strings.Contains(errs, "for the person to check: R1 of docs/acceptance.md") {
+		t.Errorf("one open: %d %q %q", code, out, errs)
+	}
+}
+
 // An output that a hand commit empties makes its step out of date again, with a finding that names what is missing.
 func TestEmptiedOutputIsAFinding(t *testing.T) {
 	x, write, _ := small(t)
@@ -252,6 +272,40 @@ func TestNewNamesTheProcess(t *testing.T) {
 	}
 	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
 		t.Errorf("se new in a repository: %d %q %q", code, out, errs)
+	}
+}
+
+// A tool of one evening may be one program at the top: the build takes it, and a change of it is a change of the build. A
+// data file at the top may be the person's own, so the build refuses it.
+func TestAProgramAtTheTopIsTheBuilds(t *testing.T) {
+	x, write, tests := small(t)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	write("docs/need.md", goodNeed)
+	write("docs/shape.md", goodShape)
+	write("tests/test_dupes.py", goodTest)
+	for _, id := range []string{"need", "shape", "red"} {
+		if code, out, errs := run(x, "", id); code != 0 {
+			t.Fatalf("se %s: %d %q %q", id, code, out, errs)
+		}
+	}
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	write("src/dupes.py", goodCode)
+	write("dupes.py", "import src.dupes\n")
+	write("expenses.txt", "2026-12-03 4.50 coffee\n")
+	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "expenses.txt is outside the owned paths") {
+		t.Fatalf("se build with a data file at the top: %d %q", code, errs)
+	}
+	x.Files.(interface{ Delete(string) }).Delete("expenses.txt")
+	if code, out, errs := run(x, "", "build"); code != 0 || !strings.Contains(out, "step build (2 files)") {
+		t.Fatalf("se build: %d %q %q", code, out, errs)
+	}
+	write("docs/acceptance.md", goodAcceptance)
+	if code, out, errs := run(x, "", "acceptance"); code != 0 {
+		t.Fatalf("se acceptance: %d %q %q", code, out, errs)
+	}
+	write("dupes.py", "import src.dupes  # changed\n")
+	if _, out, _ := run(x, "", "state"); !strings.Contains(out, "build changed after its last checkpoint: dupes.py") {
+		t.Errorf("se state after a change of the program: %q", out)
 	}
 }
 
