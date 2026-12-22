@@ -139,8 +139,8 @@ func lex(s string, ps bool) (line, error) {
 				i++
 			}
 		case ps && r == '&' && !(i+1 < len(rs) && rs[i+1] == '&'):
-			end()
-			cur = append(cur, word{text: "&"}) // the call operator
+			flush()                            // after a command: it runs in the background
+			cur = append(cur, word{text: "&"}) // before one: the call operator
 		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || ps && (r == '{' || r == '}'):
 			flush()
 			if r == '\n' && len(pending) > 0 {
