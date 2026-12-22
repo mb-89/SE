@@ -1,6 +1,7 @@
 package programs
 
 import (
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -16,7 +17,7 @@ const takerEnv = "SE_TEST_TAKER"
 // newerEnv names a newer build, which takes the file of the taker as the taker starts; the taker then writes its stamp.
 const newerEnv = "SE_TEST_NEWER"
 
-// asEnv makes the taker a build that "ends" before its first act, or an "old" one, which does not know the handover: it
+// asEnv makes the taker a build that "ends" before its first act, one that "waits" before it, or an "old" one, which does not know the handover: it
 // writes its mark at each start, and lives on when it has one.
 const asEnv = "SE_TEST_AS"
 
@@ -24,6 +25,13 @@ const asEnv = "SE_TEST_AS"
 func taker() {
 	if to := os.Getenv(takerEnv); to != "" {
 		switch mark := os.Getenv(successorEnv); os.Getenv(asEnv) {
+		case "waits": // it starts, and goes on once the file beside its own is there
+			_ = os.WriteFile(to, nil, 0o600)
+			for _, err := os.Stat(to + ".go"); err != nil; _, err = os.Stat(to + ".go") {
+				time.Sleep(time.Millisecond)
+			}
+			Process{}.Left()
+			time.Sleep(time.Minute)
 		case "ends":
 			os.Exit(2)
 		case "old":
@@ -72,7 +80,7 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	}
 	door, _, on := handle()
 	take := func(exe, to, as string) error {
-		return Process{}.Successor(exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as), []byte("the values"), door)
+		return Process{}.Successor(exe, nil, append(os.Environ(), takerEnv+"="+to, asEnv+"="+as), []byte("the values"), door, nil)
 	}
 	wrote := func(file string, want string) {
 		t.Helper()
@@ -113,5 +121,32 @@ func TestASuccessorGetsWhatItKnows(t *testing.T) {
 	}
 	if _, err := door.Stat(); err == nil || !strings.Contains(err.Error(), "closed") {
 		t.Errorf("the socket is still open for the old build: %v", err)
+	}
+}
+
+// A person who ends a program while its successor starts ends both, and no successor starts after that.
+func TestAStoppedProgramGetsNoSuccessor(t *testing.T) {
+	to, stop := filepath.Join(t.TempDir(), "started"), make(chan struct{})
+	take := func(stop chan struct{}) error {
+		return Process{}.Successor(os.Args[0], nil, append(os.Environ(), takerEnv+"="+to, asEnv+"=waits"), nil, nil, stop)
+	}
+	go func() {
+		for _, err := os.Stat(to); err != nil; _, err = os.Stat(to) {
+			time.Sleep(time.Millisecond)
+		}
+		close(stop)
+		_ = os.WriteFile(to+".go", nil, 0o600)
+	}()
+	if err := take(stop); !errors.Is(err, ErrStopped) { // it comes back once the successor has ended
+		t.Errorf("stopped while the successor starts: %v; want %v", err, ErrStopped)
+	}
+	if err := os.Remove(to); err != nil {
+		t.Fatal(err)
+	}
+	if err := take(stop); !errors.Is(err, ErrStopped) {
+		t.Errorf("stopped before the start: %v; want %v", err, ErrStopped)
+	}
+	if _, err := os.Stat(to); err == nil {
+		t.Error("a program that a person ended started a successor")
 	}
 }

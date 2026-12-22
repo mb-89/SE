@@ -1,6 +1,7 @@
 package programs
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,11 +20,26 @@ const successorEnv = "SE_SUCCESSOR"
 // long an older build may take to end. A new build says it as its first act.
 const takeWait = 3 * time.Second
 
+// ErrStopped is Successor's error when a person ended this program before another one took its place.
+var ErrStopped = errors.New("a person ended the program: nothing takes its place")
+
 // Successor starts exe to take the place of this program, and exe lives on after it: exe gets left on its standard
 // input, and a handle on the socket door (nil: none), which it closes here. When exe does not start, or ends before its
 // first act, door stays open for another try. It gives back once exe has read left. A build that does not know the
-// handover would hold the socket and answer nobody: it is ended and started with neither.
-func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File) error {
+// handover would hold the socket and answer nobody: it is ended and started with neither. Once stop closes, a person has
+// ended this program, and no program takes its place: a start that is on its way ends too, and the error is ErrStopped.
+func (p Process) Successor(exe string, args, env []string, left []byte, door *os.File, stop <-chan struct{}) error {
+	stopped := func() bool {
+		select {
+		case <-stop:
+			return true
+		default:
+			return false
+		}
+	}
+	if stopped() {
+		return ErrStopped
+	}
 	in, out, err := os.Pipe()
 	if err != nil {
 		return err
@@ -44,13 +60,7 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	}
 	ended, said := make(chan struct{}), make(chan error, 1)
 	go func() { defer close(ended); _ = cmd.Wait() }()
-	go func() { _, err := word.Read(make([]byte, 1)); said <- err }() // a pipe of Windows takes no deadline
-	select {
-	case err = <-said:
-		if err != nil { // its end of the pipe is closed, so it has ended
-			return fmt.Errorf("%s ended at once", exe)
-		}
-	case <-time.After(takeWait):
+	finish := func() {
 		if cmd.Process.Signal(syscall.SIGTERM) == nil { // it frees the lock and ends its own programs
 			select {
 			case <-ended:
@@ -59,6 +69,18 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 		}
 		_ = cmd.Process.Kill()
 		<-ended
+	}
+	go func() { _, err := word.Read(make([]byte, 1)); said <- err }() // a pipe of Windows takes no deadline
+	select {
+	case err = <-said:
+		if err != nil { // its end of the pipe is closed, so it has ended
+			return fmt.Errorf("%s ended at once", exe)
+		}
+	case <-time.After(takeWait):
+		finish()
+		if stopped() {
+			return ErrStopped
+		}
 		if door != nil {
 			_ = door.Close() // before the next start: it takes the port anew
 		}
@@ -66,7 +88,12 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	}
 	stuck := time.AfterFunc(takeWait, func() { _ = cmd.Process.Kill() }) // which ends the write
 	defer stuck.Stop()
-	if _, err = out.Write(left); err == nil && door != nil {
+	_, err = out.Write(left)
+	if stopped() {
+		finish()
+		return ErrStopped
+	}
+	if err == nil && door != nil {
 		_ = door.Close()
 	}
 	return err

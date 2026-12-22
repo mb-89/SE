@@ -191,7 +191,7 @@ func serveHub(env map[string]string) int {
 		}
 		b, _ := json.Marshal(left)
 		for try := 1; ; try++ { // a file that is still written does not start; the start claim outlasts these tries
-			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File)
+			err := programs.Process{}.Successor(start, []string{"hub"}, next, b, socket.File, done)
 			if err == nil {
 				return 0
 			}
@@ -224,7 +224,7 @@ func serveHub(env map[string]string) int {
 func reviveHub(start string) func(stand []byte) {
 	return func(stand []byte) {
 		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil)
+			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
 		}
 	}
 }
