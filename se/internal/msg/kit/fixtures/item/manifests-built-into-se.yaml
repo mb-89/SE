@@ -1402,6 +1402,7 @@
       - internal/hub
       - cmd/se-hub
       - internal/api
+      - internal/errid
       - internal/io
       - internal/module
       - internal/msg
@@ -1886,7 +1887,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 07d8d579a589
+  hash: 02f77be4687b
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

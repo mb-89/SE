@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -146,7 +145,7 @@ func TestContractLogAppend(t *testing.T) {
 	}
 	kit.Expects(t, func(m msg.Message) error {
 		if _, ok := m.(*msg.Answer); !ok {
-			return msg.Refuse(errid.ID{}, "not an answer", "an answer", "-")
+			return msg.Refuse(nil, "not an answer", "an answer", "-")
 		}
 		return nil
 	}, "answer/a-log-line-appended.yaml")

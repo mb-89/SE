@@ -144,7 +144,7 @@ func (s *source) doorOf(c *ast.CallExpr) (Door, bool) {
 // Find gives the places of the Go file p that break the shape:
 //   - a msg.Refusal made by hand, where msg.Refuse makes it
 //   - a constant of errid that no manifest registers
-//   - a call of a door with the zero ID, no remedy, or the remedy none without its why
+//   - a call of a door with no ID (nil), no remedy, or the remedy none without its why
 //   - an answer to a request of the hub that is a bare Go error
 //
 // A remedy of any other form than a text is not followed. A file that does not parse has no place.
@@ -164,7 +164,7 @@ func Find(p string, src []byte, of Project) []Place {
 		case *ast.CompositeLit:
 			s.byHand(n)
 		case *ast.SelectorExpr:
-			if x, ok := n.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] == idPath && n.Sel.Name != "ID" && n.Sel.Name != "Name" &&
+			if x, ok := n.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] == idPath && n.Sel.Name != "ID" && n.Sel.Name != "Name" && n.Sel.Name != "Text" && s.in != msgPath &&
 				!s.Registered(n.Sel.Name) {
 				s.place(n, "no module registers the error "+x.Name+"."+n.Sel.Name, Register)
 			}
@@ -231,7 +231,7 @@ func (s *source) byHand(l *ast.CompositeLit) {
 
 // call checks what the call n hands to the door d.
 func (s *source) call(n *ast.CallExpr, d Door) {
-	if l, ok := n.Args[d.ID].(*ast.CompositeLit); ok && s.is(l.Type, idPath, "ID") {
+	if i, ok := n.Args[d.ID].(*ast.Ident); ok && i.Name == "nil" {
 		s.place(n, "the error has no ID", Register)
 	}
 	if d.Remedy < 0 {

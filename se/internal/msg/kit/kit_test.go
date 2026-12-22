@@ -10,7 +10,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -222,11 +221,11 @@ func TestRefusedFailsAPlainError(t *testing.T) {
 	fails(t, run(func(k T) { Refused(k, nil) }), "no refusal")
 	fails(t, run(func(k T) { Refused(k, errors.New("boom")) }), "boom")
 	fails(t, run(func(k T) {
-		Refused(k, msg.Refuse(errid.ID{}, "c", "e", ""))
+		Refused(k, msg.Refuse(nil, "c", "e", ""))
 	}), "remedy")
 	got := (*msg.Refusal)(nil)
 	passes(t, run(func(k T) {
-		got = Refused(k, fmt.Errorf("read: %w", msg.Refuse(errid.ID{}, "c", "e", "r")))
+		got = Refused(k, fmt.Errorf("read: %w", msg.Refuse(nil, "c", "e", "r")))
 	}))
 	if got == nil || got.Remedy != "r" {
 		t.Errorf("Refused gives %v", got)

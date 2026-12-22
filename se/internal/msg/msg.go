@@ -260,6 +260,18 @@ func Refuse(id errid.ID, cause, expectation, remedy string) *Refusal {
 	return &Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
 }
 
+// UnmarshalJSON reads the refusal of another program, whose ID can be one that this SE does not know.
+func (r *Refusal) UnmarshalJSON(b []byte) error {
+	type plain Refusal // without this method
+	in := struct {
+		ID string `json:"id"`
+		*plain
+	}{plain: (*plain)(r)}
+	err := json.Unmarshal(b, &in)
+	r.ID = errid.Read(in.ID)
+	return err
+}
+
 // See gives the refusal with a link to what it is about.
 func (r *Refusal) See(link string) *Refusal {
 	r.Link = link
@@ -275,7 +287,7 @@ func (r *Refusal) With(detail map[string]any) *Refusal {
 // Error gives the refusal as one line.
 func (r *Refusal) Error() string {
 	s := fmt.Sprintf("refused: %s. Expected: %s. Remedy: %s.", r.Cause, r.Expectation, r.Remedy)
-	if r.ID != (errid.ID{}) {
+	if r.ID != nil {
 		s = "refused: " + r.ID.String() + ": " + strings.TrimPrefix(s, "refused: ")
 	}
 	if r.Link != "" {

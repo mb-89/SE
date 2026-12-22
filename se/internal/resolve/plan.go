@@ -174,7 +174,7 @@ func (r *Refused) Error() string {
 			lines[0] += " " + e.Error()
 			continue
 		}
-		lines = append(lines, "- "+e.ID.String()+": "+e.Error())
+		lines = append(lines, "- "+errid.Text(e.ID)+": "+e.Error())
 	}
 	return strings.Join(lines, "\n")
 }

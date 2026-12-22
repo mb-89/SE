@@ -129,10 +129,10 @@ func project(t *testing.T, seYAML string) resolve.Project {
 }
 
 // ids gives the IDs of refusals, in order.
-func ids(rs []*msg.Refusal) []errid.ID {
-	var out []errid.ID
+func ids(rs []*msg.Refusal) []string {
+	var out []string
 	for _, r := range rs {
-		out = append(out, r.ID)
+		out = append(out, r.ID.String())
 	}
 	return out
 }
@@ -220,7 +220,7 @@ func TestDirectLink(t *testing.T) {
 func TestTypeMismatch(t *testing.T) {
 	p := project(t, "components:\n  se:\n    connect:\n      echo.last: echo/note\n")
 	_, errs := resolve.Check(p, tinyNames(), modules(t, echoMod, showMod, logMod))
-	if !slices.Contains(ids(errs), errid.ResolveTypeMismatch) {
+	if !slices.Contains(ids(errs), errid.ResolveTypeMismatch.String()) {
 		t.Errorf("errors %v; want %s", ids(errs), errid.ResolveTypeMismatch)
 	}
 }

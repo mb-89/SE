@@ -69,7 +69,8 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 			if slices.ContainsFunc(found, func(f broken) bool { return f.field == field }) {
 				continue // it is not there
 			}
-			id, bad := errid.SettingsParamSchema, (*SchemaError)(nil)
+			var bad *SchemaError
+			var id errid.ID = errid.SettingsParamSchema
 			if errors.As(err, &bad) {
 				id = bad.ID
 			}
@@ -82,7 +83,7 @@ func (c *Checker) Parse(path string, data []byte) (*Manifest, error) {
 	return m, nil
 }
 
-// broken is a rule that a field of a manifest breaks. id is the ID of a rule that has its own, or the zero one.
+// broken is a rule that a field of a manifest breaks. id is the ID of a rule that has its own, or nil.
 type broken struct {
 	id                   errid.ID
 	field, cause, remedy string
@@ -90,9 +91,10 @@ type broken struct {
 
 // refuse gives the refusal of the file at path with every fault, and each remedy once.
 func refuse(path string, found []broken) error {
-	id, causes, fixes := errid.ID{}, []string(nil), []string(nil)
+	var id errid.ID
+	causes, fixes := []string(nil), []string(nil)
 	for _, f := range found {
-		if id == (errid.ID{}) {
+		if id == nil {
 			id = f.id
 		}
 		causes = append(causes, f.field+": "+f.cause)
@@ -100,7 +102,7 @@ func refuse(path string, found []broken) error {
 			fixes = append(fixes, f.remedy)
 		}
 	}
-	if id == (errid.ID{}) {
+	if id == nil {
 		id = errid.ResolveManifest
 	}
 	return msg.Refuse(id, path+": "+strings.Join(causes, "; "), expectation,

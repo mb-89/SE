@@ -71,5 +71,5 @@ func AsRefusal(err error) (id errid.ID, cause, remedy string, ok bool) {
 		id, cause, remedy = r.Refusal()
 		return id, cause, remedy, true
 	}
-	return errid.ID{}, "", "", false
+	return nil, "", "", false
 }

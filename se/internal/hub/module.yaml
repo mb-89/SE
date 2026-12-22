@@ -254,4 +254,4 @@ ports:
   findings: {port: out finding, name: findings/hub}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/hub, cmd/se-hub, internal/api, internal/io, internal/module, internal/msg, internal/resolve]
+code: [internal/hub, cmd/se-hub, internal/api, internal/errid, internal/io, internal/module, internal/msg, internal/resolve]

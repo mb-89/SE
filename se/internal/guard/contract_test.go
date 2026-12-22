@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -109,7 +108,7 @@ func TestContractRefusesAMissingProof(t *testing.T) {
 	a.Act = "work/bless"
 	_, err := h.Ask(Name, a)
 	r := kit.Refused(t, err)
-	want := *msg.Refuse(errid.ID{}, "a reserved act without the proof of a person",
+	want := *msg.Refuse(nil, "a reserved act without the proof of a person",
 		"a reserved act carries a page button, a shell prompt or a typed command",
 		"press the button on the page, or answer the shell prompt")
 	if r != nil && (r.Cause != want.Cause || r.Expectation != want.Expectation || r.Remedy != want.Remedy) {

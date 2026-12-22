@@ -239,7 +239,7 @@ func TestRequiredListsNotNull(t *testing.T) {
 }
 
 func TestReplyAndRefusalShape(t *testing.T) {
-	r := Refuse(errid.ID{}, "c", "e", "r")
+	r := Refuse(nil, "c", "e", "r")
 	if !strings.Contains(r.Error(), "c") || !strings.Contains(r.Error(), "r") {
 		t.Errorf("Error() = %q", r.Error())
 	}
@@ -258,7 +258,12 @@ func TestRefusalWithID(t *testing.T) {
 	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"tools.no-go","cause":"c"`) {
 		t.Errorf("JSON %s; want the id first", b)
 	}
-	r.ID = errid.ID{}
+	var back Refusal
+	if err := json.Unmarshal([]byte(`{"id":"other.new","cause":"c","expectation":"e","remedy":"r","link":"l"}`), &back); err != nil ||
+		back.ID.String() != "other.new" || back.Cause != "c" || back.Link != "l" {
+		t.Errorf("the refusal of another program: %+v %v", back, err)
+	}
+	r.ID = nil
 	if got, b := r.Error(), mustJSON(t, r); got != "refused: c. Expected: e. Remedy: r." || strings.Contains(b, `"id"`) {
 		t.Errorf("without an ID: %q %s; want no ID", got, b)
 	}

@@ -173,7 +173,7 @@ func levelSchema(def string) string {
 
 // schemaRefusal is the refusal of a parameter whose schema is not usable: it names the key and CUE's message.
 func schemaRefusal(key string, err error) *msg.Refusal {
-	id := errid.SettingsParamSchema
+	var id errid.ID = errid.SettingsParamSchema
 	var se *resolve.SchemaError
 	if errors.As(err, &se) {
 		id = se.ID

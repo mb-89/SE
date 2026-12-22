@@ -8,19 +8,33 @@ package errid
 
 import "strings"
 
-// ID is the ID of an error. The zero one is no ID: that of a warning, or of an answer from a program with no IDs.
-type ID struct{ id string }
+// ID is the ID of an error. Only the constants of this package are one: a text, or a type of another package, is none. nil is
+// no ID: that of a warning, or of an answer from a program with no IDs.
+type ID interface {
+	String() string // as a person reads it, and as se help takes it
+	registered()
+}
 
-// String gives the ID as a person reads it, and as se help takes it.
-func (i ID) String() string { return i.id }
+// known is the type of the constants. It is not exported, so nobody else makes one.
+type known string
 
-// MarshalText gives the ID as a message holds it.
-func (i ID) MarshalText() ([]byte, error) { return []byte(i.id), nil }
+func (k known) String() string { return string(k) }
+func (known) registered()      {}
 
-// UnmarshalText reads the ID of an error that another process made. A module from outside SE registers its own.
-func (i *ID) UnmarshalText(b []byte) error {
-	i.id = string(b)
-	return nil
+// Read gives the ID that a message holds. A module from outside SE registers its own errors. Only msg calls it.
+func Read(s string) ID {
+	if s == "" {
+		return nil
+	}
+	return known(s)
+}
+
+// Text gives the ID as a person reads it, "" for none.
+func Text(i ID) string {
+	if i == nil {
+		return ""
+	}
+	return i.String()
 }
 
 // Name gives the name of the constant of the error id: LandPushBlocked for land.push.blocked.

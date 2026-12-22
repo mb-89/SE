@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/harness"
 	"se/internal/io/statedir"
@@ -159,7 +158,7 @@ func TestRefusalIsShown(t *testing.T) {
 type failing struct{}
 
 func (failing) Port(string) (sio.HubPort, error) {
-	return nil, msg.Refuse(errid.ID{}, "the hub does not start", "a running hub", "run se once")
+	return nil, msg.Refuse(nil, "the hub does not start", "a running hub", "run se once")
 }
 func (failing) Close() {}
 

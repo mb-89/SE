@@ -67,7 +67,7 @@ func TestSameRefusalAsToday(t *testing.T) {
 		if !strings.HasPrefix(got.ID.String(), "msg.rule.") {
 			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
 		}
-		got.ID = errid.ID{}
+		got.ID = nil
 		if !reflect.DeepEqual(got, r.Refusal) {
 			t.Errorf("%s:\n got  %+v\n want %+v", r.Case, got, r.Refusal)
 		}

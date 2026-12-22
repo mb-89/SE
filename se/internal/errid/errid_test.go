@@ -2,7 +2,6 @@ package errid
 
 import (
 	"bytes"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"go/format"
@@ -63,13 +62,13 @@ func register(t *testing.T, dir string) []registered {
 func source(es []registered) ([]byte, error) {
 	var b bytes.Buffer
 	b.WriteString("// Code generated from the errors: lists of the module manifests by se test --update se/internal/errid. DO NOT EDIT.\n\n" +
-		"package errid\n\nvar (\n")
+		"package errid\n\nconst (\n")
 	slices.SortFunc(es, func(a, b registered) int { return strings.Compare(Name(a.ID), Name(b.ID)) })
 	for i, e := range es {
 		if i > 0 && Name(es[i-1].ID) == Name(e.ID) {
 			return nil, fmt.Errorf("%s and %s register %s: an ID names one error", es[i-1].in, e.in, e.ID)
 		}
-		fmt.Fprintf(&b, "\t// %s: %s\n\t%[1]s = ID{%[3]q}\n", Name(e.ID), strings.Join(strings.Fields(e.Description), " "), e.ID)
+		fmt.Fprintf(&b, "\t// %s: %s\n\t%[1]s known = %[3]q\n", Name(e.ID), strings.Join(strings.Fields(e.Description), " "), e.ID)
 	}
 	b.WriteString(")\n")
 	return format.Source(b.Bytes())
@@ -96,24 +95,10 @@ func TestTheConstantsAreCurrent(t *testing.T) {
 func TestTheRegister(t *testing.T) {
 	es := []registered{{ID: "land.nothing", Description: "Nothing\n is new.", in: "a"}, {ID: "hub.key-gone", Description: "No key.", in: "b"}}
 	b, err := source(es)
-	if err != nil || !strings.Contains(string(b), "// LandNothing: Nothing is new.\n\tLandNothing = ID{\"land.nothing\"}") || !strings.Contains(string(b), "HubKeyGone") {
+	if err != nil || !strings.Contains(string(b), "// LandNothing: Nothing is new.\n\tLandNothing known = \"land.nothing\"") || !strings.Contains(string(b), "HubKeyGone") {
 		t.Errorf("%v\n%s", err, b)
 	}
 	if _, err := source(append(es, registered{ID: "land.nothing", in: "c"})); err == nil || !strings.Contains(err.Error(), "a and c register land.nothing") {
 		t.Errorf("twice: %v", err)
-	}
-}
-
-// An ID goes through a message as its text, and none is left out.
-func TestAnIDInAMessage(t *testing.T) {
-	type m struct {
-		ID ID `json:"id,omitzero"`
-	}
-	for want, id := range map[string]ID{`{"id":"land.nothing"}`: {"land.nothing"}, `{}`: {}} {
-		b, err := json.Marshal(m{id})
-		var back m
-		if err != nil || string(b) != want || json.Unmarshal(b, &back) != nil || back.ID != id {
-			t.Errorf("%s %v, back %v; want %s", b, err, back, want)
-		}
 	}
 }

@@ -57,7 +57,7 @@ func first(s string) string {
 }
 
 func (n Note) line(kind string) string {
-	return "se: " + kind + ": " + named(n.ID.String(), n.Cause) + "; remedy: " + n.Remedy
+	return "se: " + kind + ": " + named(errid.Text(n.ID), n.Cause) + "; remedy: " + n.Remedy
 }
 
 // named puts the ID of an error before its cause; "" is no ID.
@@ -163,7 +163,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Refusal:
 		fmt.Fprintln(stderr, a.Note.line("refused"))
 		for i, n := range a.Each {
-			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, named(n.ID.String(), n.Cause), n.Remedy)
+			fmt.Fprintf(stderr, "  %d. %s; remedy: %s\n", i+1, named(errid.Text(n.ID), n.Cause), n.Remedy)
 		}
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
@@ -191,7 +191,7 @@ func (a Answer) Event(event string) sio.Answer {
 		}
 		ans.Context = strings.Join(lines, "\n")
 	case Refusal:
-		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+named(a.Note.ID.String(), a.Note.Cause), a.Note.Remedy
+		ans.Refuse, ans.Reason, ans.Remedy = true, "se: refused: "+named(errid.Text(a.Note.ID), a.Note.Cause), a.Note.Remedy
 	case Critical:
 		ans.Notice = a.Note.line("critical")
 	}

@@ -308,7 +308,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			if ask.(*msg.Action).Tool == "rm" {
 				return nil, errors.New("disk full")
 			}
-			return nil, msg.Refuse(errid.ID{}, "no proof", "a proof", "ask the person")
+			return nil, msg.Refuse(nil, "no proof", "a proof", "ask the person")
 		})
 		if err != nil {
 			t.Fatal(err)

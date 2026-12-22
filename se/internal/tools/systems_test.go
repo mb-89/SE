@@ -2,9 +2,6 @@ package tools
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	sio "se/internal/io"
@@ -52,29 +49,5 @@ func TestToolIDsRenamed(t *testing.T) {
 	}
 	if !errors.Is(notBuilt("x"), sio.ErrNotImplemented) {
 		t.Error("tools.not-built is no longer not built yet")
-	}
-}
-
-// E-4 (DEC-U81): a search of the code for an ID finds the one place that gives it.
-func TestIDsAreWrittenOnce(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var code strings.Builder
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		code.Write(b)
-	}
-	for _, id := range []string{"tools.not-built", "tools.no-go", "tools.build-failed"} {
-		if n := strings.Count(code.String(), `"`+id+`"`); n != 1 {
-			t.Errorf("%q is written %d times in the code of package tools; want once", id, n)
-		}
 	}
 }
