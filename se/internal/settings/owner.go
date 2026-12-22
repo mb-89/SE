@@ -24,7 +24,7 @@ import (
 const FindingsName = "findings/settings"
 
 // RuleNotInForce is the rule of a value in a settings file that SE does not apply.
-const RuleNotInForce = "settings.not-in-force"
+const RuleNotInForce = string(errid.SettingsNotInForce)
 
 // NoMark says what a project with no mark adds: the finding of the owner, and the line at the start of a session.
 func NoMark() *msg.Refusal {
@@ -70,6 +70,7 @@ type Service struct {
 // layers are the settings of the workspace as its files hold them now.
 type layers struct {
 	params  []Param
+	es      []errid.Entry // the register: the errors and the rules of the manifests
 	project map[string]Entry
 	chats   map[string][]Override
 	probs   []*msg.Refusal
@@ -159,6 +160,12 @@ func (o *Service) Follow() error {
 	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
 		found = append(found, finding(errid.SettingsNoMark.String(), NoMark()))
 	}
+	found = slices.DeleteFunc(found, func(m msg.Message) bool {
+		f := m.(*msg.Finding)
+		level, on := LevelOf(sio.Value{Messages: ms}, f.Rule, f.Severity)
+		f.Severity = level
+		return !on
+	})
 	if err := o.Port.Write(FindingsName, found...); err != nil {
 		return err
 	}
@@ -230,6 +237,9 @@ func (o *Service) layers(files []file) (layers, error) {
 	if l.params, err = Params(manifests, install); err != nil {
 		return l, err
 	}
+	if l.es, err = register(manifests); err != nil {
+		return l, err
+	}
 	for _, f := range files {
 		if f.err != nil {
 			l.probs = append(l.probs, msg.Refuse(errid.SettingsFileUnreadable, f.path+" cannot be read: "+f.err.Error(),
@@ -254,7 +264,7 @@ func (o *Service) layers(files []file) (layers, error) {
 
 // in gives the settings in force in the chat; "" is the project with no chat.
 func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
-	return Resolve(l.params, l.project, l.chats[chat])
+	return Resolve(l.params, l.es, l.project, l.chats[chat])
 }
 
 // effective gives settings/effective and the values that are not in force: the settings of the project, then the values
@@ -263,7 +273,7 @@ func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
 	out, probs := l.in("")
 	probs = append(slices.Clone(l.probs), probs...)
 	for _, chat := range sorted(l.chats) {
-		ss, more := Resolve(l.params, nil, l.chats[chat])
+		ss, more := Resolve(l.params, l.es, nil, l.chats[chat])
 		for _, p := range more {
 			p.Cause = ChatFile(chat) + ": " + p.Cause
 		}

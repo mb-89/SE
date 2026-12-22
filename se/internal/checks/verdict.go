@@ -17,6 +17,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // The names the verdict answers and reads (the wiring: checks.verdict, checks.items, checks.settings).
@@ -25,7 +26,7 @@ const (
 	ItemsName    = "items/changed"
 	SettingsName = "settings/effective"
 	// RuleLinksMissing is the link rule: a link names no held item.
-	RuleLinksMissing = "links.missing"
+	RuleLinksMissing = string(errid.LinksMissing)
 	// shown is how many findings a refusal names.
 	shown = 3
 	// keep is how many verdicts the element keeps before it starts again.
@@ -144,17 +145,17 @@ func outsideAsk(cause string) *msg.Refusal {
 		"ask with args {tree: <commit id>, target: dev} or target release")
 }
 
-// judge gives the verdict on items under settings: the kept one when the tree, the target, the items and the levels
+// judge gives the verdict on items under the settings set: the kept one when the tree, the target, the items and the levels
 // are the same; else a new one, which it keeps.
-func (v *Verdicts) judge(tree, target string, items []msg.Message, settings sio.Value) *msg.Verdict {
-	key := keyOf(tree, target, items, settings)
+func (v *Verdicts) judge(tree, target string, items []msg.Message, set sio.Value) *msg.Verdict {
+	key := keyOf(tree, target, items, set)
 	v.mu.Lock()
 	if k, ok := v.kept[key]; ok {
 		v.mu.Unlock()
 		return k
 	}
 	v.mu.Unlock()
-	fs := Leveled(LinkFindings(items), settings)
+	fs := settings.Leveled(LinkFindings(items), set)
 	out := Judge(tree, target, fs)
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -177,7 +178,7 @@ func keyOf(tree, target string, items []msg.Message, settings sio.Value) string 
 	}
 	var levels []string
 	for _, m := range settings.Messages {
-		if s, ok := m.(*msg.Settings); ok && s.Session == "" && strings.HasPrefix(s.Key, "finding.") {
+		if s, ok := m.(*msg.Settings); ok && s.Session == "" && strings.HasPrefix(s.Key, "rule.") {
 			levels = append(levels, fmt.Sprintf("s\x00%s\x00%v\x00", s.Key, s.Value))
 		}
 	}
@@ -186,41 +187,6 @@ func keyOf(tree, target string, items []msg.Message, settings sio.Value) string 
 		h.Write([]byte(l))
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// Leveled gives fs at the levels of settings (Level): a finding set off is dropped.
-func Leveled(fs []msg.Finding, settings sio.Value) []msg.Finding {
-	out := make([]msg.Finding, 0, len(fs))
-	for _, f := range fs {
-		level, ok := Level(settings, f.Rule, f.Severity)
-		if !ok {
-			continue
-		}
-		f.Severity = level
-		out = append(out, f)
-	}
-	return out
-}
-
-// Level gives the level of a finding of rule from settings/effective, key finding.<rule> (CK1.1 K5): off drops the
-// finding (false), warn is warning, the others are as written. With no key, the level the check reported. The level of
-// the project counts, never one of a chat: a push is for everyone.
-func Level(settings sio.Value, rule, reported string) (string, bool) {
-	for _, m := range settings.Messages {
-		s, ok := m.(*msg.Settings)
-		if !ok || s.Session != "" || s.Key != "finding."+rule {
-			continue
-		}
-		switch l := fmt.Sprint(s.Value); l {
-		case "off":
-			return "", false
-		case "warn":
-			return "warning", true
-		case "info", "warning", "error", "critical":
-			return l, true
-		}
-	}
-	return reported, true
 }
 
 // rank orders the levels, the most severe first.
@@ -249,9 +215,9 @@ func Judge(tree, target string, fs []msg.Finding) *msg.Verdict {
 		return cmp.Or(rank(a.Severity)-rank(b.Severity), strings.Compare(a.ID, b.ID))
 	})
 	first := stop[0]
-	lower := fmt.Sprintf("se cfg set finding.%s warning --why <reason>", first.Rule)
+	lower := fmt.Sprintf("se cfg set rule.%s.level warning --why <reason>", first.Rule)
 	if target == "release" {
-		lower = fmt.Sprintf("se cfg set finding.%s info --why <reason>", first.Rule)
+		lower = fmt.Sprintf("se cfg set rule.%s.level info --why <reason>", first.Rule)
 	}
 	out.Allow = false
 	out.Reason = fmt.Sprintf("%s: %d open %s %s (%s)", tree, len(stop), plural(len(stop), "finding blocks",

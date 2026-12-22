@@ -26,9 +26,9 @@ func samples() map[string]Message {
 			Proof: "page button", Session: "s1"},
 		"answer": &Answer{At: at, Source: src, Text: "done", NeedsPerson: true, Link: "se help x", Choices: []string{"yes", "no"},
 			Lines: []string{"one", "two"}},
-		"finding": &Finding{At: at, Source: src, ID: "f1", Rule: "links.missing", Severity: "error", Path: "docs/plan.md", Line: 14,
+		"finding": &Finding{At: at, Source: src, ID: "f1", Rule: "chk-002", Severity: "error", Path: "docs/plan.md", Line: 14,
 			Step: "6.3", Cause: "link [[F99]] names no item", Expectation: "every link names an existing item",
-			Remedy: "fix the link or add F99", Link: "se help links.missing"},
+			Remedy: "fix the link or add F99", Link: "se help chk-002"},
 		"item": &Item{At: at, Source: src, Path: "F12.md", Template: "feature/1", Hash: "abc",
 			Fields: map[string]any{"id": "F12", "tags": []any{"a"}}, Body: "text"},
 		"state":    &State{At: at, Source: src, Kind: "status", Values: map[string]any{"green": 3.0}},
@@ -252,10 +252,10 @@ func TestReplyAndRefusalShape(t *testing.T) {
 // E-5 (TL1.2, DEC-U81): a refusal with an ID gives the ID first, in its text and in JSON; one with none is as before.
 func TestRefusalWithID(t *testing.T) {
 	r := Refuse(errid.ToolsNoGo, "c", "e", "r")
-	if got := r.Error(); got != "refused: tools.no-go: c. Expected: e. Remedy: r." {
+	if got := r.Error(); got != "refused: cli-003: c. Expected: e. Remedy: r." {
 		t.Errorf("Error() = %q; want the ID first", got)
 	}
-	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"tools.no-go","cause":"c"`) {
+	if b, _ := json.Marshal(r); !strings.HasPrefix(string(b), `{"id":"cli-003","cause":"c"`) {
 		t.Errorf("JSON %s; want the id first", b)
 	}
 	var back Refusal

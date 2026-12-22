@@ -333,7 +333,7 @@
    "look": [
     {
      "cmd": "se status W",
-     "until": "no-example"
+     "until": "chk-001"
     }
    ]
   },
@@ -344,7 +344,7 @@
    ]
   },
   "status": "ready",
-  "note": "The count W of the status bar holds it. The level is the setting finding.no-example, warn by default."
+  "note": "The count W of the status bar holds it. The level is the setting rule.chk-001.level, warn by default."
  },
  {
   "id": "S3.u6.e1",

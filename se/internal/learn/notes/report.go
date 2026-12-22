@@ -21,7 +21,7 @@ import (
 
 // The rule of a report finding, the heading of the report on the package issue, and the names the reports call.
 const (
-	RuleIncomplete = "learn.report-incomplete"
+	RuleIncomplete = string(errid.LearnReportIncomplete)
 	ReportHeading  = "## Field report"
 	PutName        = "items/put"
 	IssuesName     = "host/issues"

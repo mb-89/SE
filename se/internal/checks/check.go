@@ -470,8 +470,8 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 }
 
 // prose runs the prose rules on the person's Markdown file in the chat (E6, F32, CR-13 #829): each break is a
-// finding of doc-003 at its level in force (warnings now). They replace the file's earlier findings of doc-003, and
-// of se-001 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
+// finding of chk-031 at its level in force (warnings now). They replace the file's earlier findings of chk-031, and
+// of chk-037 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
 func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 	b, err := t.read(p)
@@ -512,17 +512,17 @@ func fileRules(formats map[string]string) []rule {
 	contracts := func(p string) bool { return path.Base(p) == "contracts.json" }
 	md := func(p string) bool { return path.Ext(p) == ".md" }
 	return []rule{
-		{id: "des-004", reads: contracts, find: noUsers},
-		{id: "se-002", reads: func(p string) bool { return formatOf(formats, p) != "" },
+		{id: string(errid.ContractUnused), reads: contracts, find: noUsers},
+		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }},
-		{id: "doc-001", reads: md, find: brokenLinks},
-		{id: "tpl-001", reads: md, find: templateGap},
-		{id: "mod-001", reads: isCode, find: blockUse},
-		{id: "tst-003", reads: isCode, find: staleSuite},
-		{id: "trc-001", reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
-		{id: "tst-002", reads: contracts, find: untested, tree: true},
-		{id: "ids-001", reads: md, find: duplicateID, tree: true},
-		{id: "ids-002", reads: md, find: notTaken, tree: true},
+		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
+		{id: string(errid.StepHeading), reads: md, find: templateGap},
+		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse},
+		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true},
+		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true},
+		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
 		{id: ExampleRule, reads: md, find: noExample},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
@@ -531,26 +531,20 @@ func fileRules(formats map[string]string) []rule {
 }
 
 // toolRule is SE's rule of a check tool that did not run (C05).
-const toolRule = "se-001"
+const toolRule = string(errid.ToolMissing)
 
 // FailRule is SE's rule of its own failure (C05, CR-7 G5; C43 use 4, F10): a command answered "se: critical". It is
 // a warning (CR-11 K8), on the path "se <command>" ("se state"); the same command working again closes it (app.failed).
-const FailRule = "se-006"
+const FailRule = string(errid.SeFailed)
 
-// levels gives the default levels of the rules (C04); fileRules holds the checks built so far. E6 declares SE's own
-// rules too (C05, CR-6 E3): se-001 a check tool did not run (no check tool runs since Vale went, CR-13 #829: a
-// finding of se-001 left on a prose file closes at its next check); se-002 a stored file without its format line (C41); se-003 the op log not written
-// (C06); se-005 a trailer names an unknown step (C42); se-006 SE failed (C43 use 4); se-007 tests did not run (C32
-// error 2, E7 reports it); se-008 SE's own machinery not in force (C25); se-009 the OS door's suite (C44). No rule is
-// locked (C04): each has rule.<id>.on and .level. A person's level replaces the reporter's severity.
+// levels gives the default level of each rule, by its ID: each entry of the register that is not fixed (ER1.7). No rule is
+// locked (C04): each has rule.<id>.on and .level, for the person. A person's level replaces the reporter's severity.
 func levels() map[string]string {
-	return map[string]string{"des-004": "error", "doc-001": "warning", "doc-003": "warning", "tpl-001": "warning",
-		"trc-001": "warning", lookRule: "error", "mod-001": "error", "tst-002": "error", "tst-003": "error", "ids-001": "error", "ids-002": "warning",
-		issuerefs.Defers: "warning", issuerefs.Bare: "warning",
-		"se-001": "warning", "se-002": "error", "se-003": "warning", "se-005": "warning",
-		"se-006": "warning", "se-007": "warning", "se-008": "critical", "se-009": "warning", "tst-001": "error",
-		"tst-004": "error", "tst-005": "info",
-		"step.output-says": "error", ErrRule: "error", ExampleRule: "warning"}
+	out := map[string]string{}
+	for _, e := range errid.Rules() {
+		out[e.ID.String()] = e.Level
+	}
+	return out
 }
 
 // level gives the severity of the rule id in force (C04), and false when the rule is off. reported is the
@@ -562,6 +556,9 @@ func level(in state.Layers, id, reported string) (string, bool) {
 		}
 	}
 	v, _ := in.Get("rule." + id + ".level")
+	if v.Value == "off" {
+		return "", false
+	}
 	if s, ok := v.Value.(string); ok && (reported == "" || v.Scope != "default") {
 		return s, true
 	}
@@ -632,7 +629,7 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Fi
 	}
 }
 
-// noUsers is des-004: a contract that no element uses.
+// noUsers is chk-029: a contract that no element uses.
 func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {

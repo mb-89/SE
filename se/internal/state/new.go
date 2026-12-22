@@ -114,7 +114,7 @@ func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
 	return a
 }
 
-// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (trc-002):
+// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
 // a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
 const (
 	LookLine = "SE-Looks-From"

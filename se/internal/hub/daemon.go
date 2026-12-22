@@ -13,6 +13,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
 )
@@ -171,7 +172,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
 			ph.sessions.seen("open before the crash", true, c.Now())
 		}
-		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
+		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)

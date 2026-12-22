@@ -580,7 +580,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (se-009)",
+   "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (chk-044)",
    "S1.r4: without stopping you: the session start answers with the state, exit 0",
    "F40.v: on an operating system the release was not tested on, the OS tests run in the background and the result is a finding; work goes on"
   ],
@@ -613,7 +613,7 @@
   "want": {
    "exit": 0,
    "files": {
-    "{hub}/findings/checks": "se-009"
+    "{hub}/findings/checks": "chk-044"
    },
    "stdout_not_contains": [
     "a systematic engineering agent"
@@ -635,7 +635,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: the result of the OS tests is reported: a pass is the finding se-009 at the info level (F40, E7.b2)"
+   "S1.r4: the result of the OS tests is reported: a pass is the finding chk-044 at the info level (F40, E7.b2)"
   ],
   "level": "system",
   "reqs": [
@@ -673,7 +673,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se-009",
+    "chk-044",
     "info"
    ]
   },
@@ -693,7 +693,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no se-009"
+   "S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no chk-044"
   ],
   "level": "system",
   "reqs": [
@@ -724,7 +724,7 @@
   "want": {
    "exit": 0,
    "files_not_contains": {
-    "{hub}/findings/checks": "se-009"
+    "{hub}/findings/checks": "chk-044"
    },
    "stdout_not_contains": [
     "a systematic engineering agent"

@@ -48,8 +48,11 @@ type Manifest struct {
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
 	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
-	// Errors are the errors that the module gives a person or an agent (ER1.0). Each has its help entry.
+	// Short is the prefix of all that the module registers. No other module has it (ER1.7).
+	Short string `yaml:"short" json:"short"`
+	// Errors is the register of the module. Each entry has its help entry. Gone are the numbers that no entry has any more.
 	Errors []Error `yaml:"errors,omitempty" json:"errors,omitempty"`
+	Gone   []int   `yaml:"gone,omitempty" json:"gone,omitempty"`
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
@@ -234,11 +237,16 @@ type Pattern struct {
 	Remedy  string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
 }
 
-// Error is one error of a module: its ID <module>.<what>, what is wrong, and what helps.
+// Error is one entry of a module's register: an error that it gives, or a rule that it checks (#Error in manifest.cue).
 type Error struct {
 	ID          string `yaml:"id" json:"id"`
+	Name        string `yaml:"name" json:"name"`
 	Description string `yaml:"description" json:"description"`
 	Remedy      string `yaml:"remedy" json:"remedy"`
+	Level       string `yaml:"level" json:"level"`
+	Fixed       string `yaml:"fixed,omitempty" json:"fixed,omitempty"`
+	Expects     string `yaml:"expects,omitempty" json:"expects,omitempty"`
+	Was         string `yaml:"was,omitempty" json:"was,omitempty"`
 }
 
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
@@ -333,7 +341,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		if first, ok := owner[key]; ok {
 			errs = append(errs, msg.Refuse(errid.ResolveDeclaredTwice,
 				fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
-				"each element, command, parameter, sentinel rule and error is declared in one manifest",
+				"each element, short name, command, parameter, sentinel rule and error is declared in one manifest",
 				fmt.Sprintf("keep the %s %q in one of the two manifests", what, name)))
 			return
 		}
@@ -341,6 +349,9 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	}
 	for _, m := range ms {
 		clash(m, "element", m.Element)
+		if m.Short != "" { // #Module asks for it; Load does not pay for the rules
+			clash(m, "short name", m.Short)
+		}
 		for _, c := range m.Commands {
 			clash(m, "command", c.Name)
 		}
@@ -352,6 +363,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		for _, e := range m.Errors {
 			clash(m, "error", e.ID)
+			clash(m, "error name", e.Name)
 		}
 	}
 	for _, m := range ms {
@@ -400,7 +412,11 @@ func Items(ms []*Manifest) []*msg.Item {
 			c.Help = append(c.Help, Entry{Topic: "guard." + r.Name, Kind: "guard", Text: r.Help})
 		}
 		for _, e := range m.Errors {
-			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: "error", Text: e.Description + " Remedy: " + e.Remedy + "."})
+			kind := "rule"
+			if e.Fixed != "" {
+				kind = "error"
+			}
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: kind, Text: e.Description + " Remedy: " + e.Remedy + "."})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

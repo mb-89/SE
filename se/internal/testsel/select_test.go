@@ -106,7 +106,7 @@ not an event
 }
 
 // C19 use 2: --all runs every touched test with no pass kept for its inputs (CK3.1: the ask "all" AND the touched
-// set; a go.mod change touches all); a test that fails is named and is the error finding tst-001 (F27); a package
+// set; a go.mod change touches all); a test that fails is named and is the error finding chk-034 (F27); a package
 // that does not build fails its tests; each test runs once (CR-13 #827).
 func TestGoAll(t *testing.T) {
 	x, tree, p, _ := goWorld(t)

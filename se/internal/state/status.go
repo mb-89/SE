@@ -17,7 +17,7 @@ import (
 )
 
 // unknownRule is the rule of the warning finding of a trailer that names a step the model does not know (C42).
-const unknownRule = "se-005"
+const unknownRule = string(errid.TrailerStep)
 
 // Status is the project state (C03): read from the `SE-Step:` trailers of HEAD's history (DEC3) and the process
 // model (C42). There is no state file. Each step is green, unknown or out of date (C42); a repeatable step is
@@ -149,7 +149,7 @@ func unknownFinding(unknown []string) api.Finding {
 }
 
 // OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
-const OutputRule = "step.output-says"
+const OutputRule = string(errid.StepOutputSays)
 
 // outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
 // one that closes it. A step whose input is not green waits for it: its output is judged once the input is done.

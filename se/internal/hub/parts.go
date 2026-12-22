@@ -10,6 +10,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/module"
@@ -81,11 +82,11 @@ func (p *partHost) fault(ws string) func(Fault) {
 	return func(f Fault) {
 		id, part := f.Name+"@"+ws, "the part that serves "+f.Name+" in "+ws
 		if !f.Stuck {
-			p.finding(faultFinding("hub.part.panic", id, "warning", part+" broke: "+f.Cause))
+			p.finding(faultFinding(string(errid.HubPartPanic), id, "warning", part+" broke: "+f.Cause))
 			return
 		}
 		why := part + " is stuck: " + f.Cause
-		told := faultFinding("hub.part.stuck", id, "critical", why)
+		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
 		if p.hosted != nil && p.hosted(ws, f.Name) {
 			p.untilUp(told) // before the end of the process: the next one takes the finding back
 			p.endHost()
@@ -107,10 +108,10 @@ func (p *partHost) fault(ws string) func(Fault) {
 // down tells that the module name ended by itself; broken: it stays down for now.
 func (p *partHost) down(name, text string, broken bool) {
 	if !broken {
-		p.finding(faultFinding("hub.module.down", name, "warning", name+" ended and was started again: "+text))
+		p.finding(faultFinding(string(errid.HubModuleDown), name, "warning", name+" ended and was started again: "+text))
 		return
 	}
-	p.untilUp(faultFinding("hub.module.down", name, "critical", "the parts of "+name+" do not answer now: "+text))
+	p.untilUp(faultFinding(string(errid.HubModuleDown), name, "critical", "the parts of "+name+" do not answer now: "+text))
 }
 
 // up tells that the module host serves again: what was critical because of it is a warning now, for it did happen.
@@ -297,7 +298,7 @@ func (p *partHost) late(top string, ready <-chan struct{}, limit <-chan time.Tim
 		return
 	case <-limit:
 	}
-	f := faultFinding("hub.part.stuck", top, "critical", "the project "+top+" does not open: a part still starts in it")
+	f := faultFinding(string(errid.HubPartStuck), top, "critical", "the project "+top+" does not open: a part still starts in it")
 	f.Remedy = "look whether the disk of the project answers; if it does, report this text as a fault of SE"
 	p.finding(f)
 	<-ready

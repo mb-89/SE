@@ -3,12 +3,14 @@ package checks
 import (
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
 
 // ExampleRule is the rule of a requirement with no example (story 3, F8.c): a warning, so the work goes on.
-const ExampleRule = "no-example"
+const ExampleRule = string(errid.RequirementExample)
 
 // noExample gives a finding for each requirement of the file p that names no concrete input or output. The process model says
 // which items of which file owe one.
@@ -31,10 +33,10 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return out
 }
 
-// level gives the level of the rule in the settings of the project (finding.<rule>), else the given one, and false for off.
+// level gives the level of the rule in the settings of the project (rule.<id>.level), else the given one, and false for off.
 func (t *checkRun) level(rule, given string) (string, bool) { return LevelOf(t.x, rule, given) }
 
-// LevelOf gives the level of the rule in the settings of the project of x (finding.<rule>), else the given one, and false
+// LevelOf gives the level of the rule in the settings of the project of x (rule.<id>.level), else the given one, and false
 // for off.
 func LevelOf(x sio.IO, rule, given string) (string, bool) {
 	p, err := portOf(x)
@@ -45,5 +47,5 @@ func LevelOf(x sio.IO, rule, given string) (string, bool) {
 	if err != nil {
 		return given, true
 	}
-	return Level(v, rule, given)
+	return settings.LevelOf(v, rule, given)
 }

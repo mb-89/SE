@@ -2,7 +2,7 @@
  {
   "id": "C33.u1k",
   "source": "C33 use 1",
-  "text": "se config show rule.doc-003.level -> the value of that key in force and where it comes from",
+  "text": "se config show rule.chk-031.level -> the value of that key in force and where it comes from",
   "serves": [
    "C33.u1"
   ],
@@ -24,13 +24,13 @@
    }
   ],
   "run": {
-   "cmd": "se config show rule.doc-003.level",
+   "cmd": "se config show rule.chk-031.level",
    "by": "agent"
   },
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "rule.doc-003.level = "
+    "rule.chk-031.level = "
    ]
   },
   "status": "ready",

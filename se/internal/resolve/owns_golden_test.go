@@ -83,8 +83,8 @@ func TestEachDoorKeepsItsThings(t *testing.T) {
 
 // T3 of MOD1.5: two modules that own one path give a refusal that names both.
 func TestPathOwnedTwice(t *testing.T) {
-	a, _ := resolve.Parse("a/module.yaml", []byte("template: manifest/1\nelement: a\nowns:\n  - {path: docs/x.md}\n"))
-	b, _ := resolve.Parse("b/module.yaml", []byte("template: manifest/1\nelement: b\nowns:\n  - {path: docs/x.md}\n"))
+	a, _ := resolve.Parse("a/module.yaml", []byte("template: manifest/1\nelement: a\nshort: axx\nowns:\n  - {path: docs/x.md}\n"))
+	b, _ := resolve.Parse("b/module.yaml", []byte("template: manifest/1\nelement: b\nshort: bxx\nowns:\n  - {path: docs/x.md}\n"))
 	_, errs := resolve.Owns([]*resolve.Manifest{a, b})
 	if len(errs) != 1 || errs[0].ID != errid.ResolveOwnsTwo || !strings.Contains(errs[0].Cause, "a and by b") {
 		t.Errorf("errors %v; want one %s that names a and b", errs, errid.ResolveOwnsTwo)

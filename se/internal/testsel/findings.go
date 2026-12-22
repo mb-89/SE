@@ -6,6 +6,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/state"
@@ -14,11 +15,11 @@ import (
 // The findings of the tests (CK3.4, F26.b, F26.c).
 const (
 	// TestRule is the rule of a test that failed (C05, F27).
-	TestRule = "tst-001"
+	TestRule = string(errid.TestFailed)
 	// AffectedRule is the rule of a test that a change reached and that has no pass since.
-	AffectedRule = "tst-004"
+	AffectedRule = string(errid.TestAffected)
 	// FlakyRule is the rule of a test that gave a pass and a fail on the same inputs: a note, no error.
-	FlakyRule = "tst-005"
+	FlakyRule = string(errid.TestFlaky)
 )
 
 // The end of the cause of each finding, after the name of the test: idOf takes it off.
@@ -59,7 +60,7 @@ func findings(tests []Result) []api.Finding {
 	return out
 }
 
-// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (finding.<rule>); one that is off is
+// leveled gives fs with the two rules of CK3.4 at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
 func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 	var out []api.Finding

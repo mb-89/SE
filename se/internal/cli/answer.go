@@ -88,7 +88,7 @@ type Answer struct {
 	Warnings []Note   // Done: stderr
 	Note     Note     // Refusal, Critical
 	Each     []Note   // Refusal: every cause that stops it, each with its remedy; Note says how many
-	Details  []string // what the op log keeps with the command ("rule=tst-002"), C06
+	Details  []string // what the op log keeps with the command ("rule=chk-035"), C06
 	// Logged: the command wrote its op-log line itself, with what only it knows (C06); none is added
 	Logged bool
 	// Findings are the findings the command met, to keep or to close (C05): E4 reports them after the command

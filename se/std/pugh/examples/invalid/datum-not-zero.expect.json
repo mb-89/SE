@@ -1,7 +1,7 @@
 [
   {
     "path": "/candidates/0/marks/speed/mark",
-    "rule": "doc.value",
+    "rule": "sdc-001",
     "observed": "1",
     "allowed": "0"
   }

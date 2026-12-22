@@ -2,6 +2,106 @@
 # tool yet. A side tool declares its commands here, as tool <name> <words>, once its source is in tools/<name>/.
 template: manifest/1
 element: shell
+short: cli # the prefix of all that the module registers
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: cli-001
+    name: se.unexpected
+    description: SE met an error that no part of it names.
+    remedy: report it with the line of the error
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-002
+    name: tools.not-built
+    description: This copy of SE does not hold the side tool.
+    remedy: update SE; se -h lists the commands
+    level: error
+    fixed: what the command needs is not there
+  - id: cli-003
+    name: tools.no-go
+    description: SE builds a side tool with Go on its first call, and Go cannot run.
+    remedy: run RUNME setup install, then call the tool again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-004
+    name: tools.build-failed
+    description: Go could not build the source of the side tool.
+    remedy: repair the source of the tool; the next call builds it again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-005
+    name: cli.usage
+    description: SE does not understand the words after the command.
+    remedy: type the command as the line shows it; with -h it lists what it takes
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: cli-006
+    name: cli.command.unknown
+    description: SE has no command of this name.
+    remedy: use the command that the line proposes; se -h lists them all
+    level: error
+    fixed: what the command needs is not there
+  - id: cli-007
+    name: cli.place
+    description: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
+    remedy: type it where the line says
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-008
+    name: cli.not-built
+    description: The command is known, but this copy of SE does not have the part that does it.
+    remedy: update SE; se -h lists what works
+    level: error
+    fixed: what the command needs is not there
+  - id: cli-009
+    name: cli.terminal
+    description: Only a person may do this, and SE can ask you for your yes only in a terminal.
+    remedy: run the command yourself in a terminal and answer y
+    level: error
+    fixed: only the person decides this
+  - id: cli-010
+    name: cli.declined
+    description: SE asked for a yes and did not get one, so nothing changed.
+    remedy: run the command again and answer y, if you want it
+    level: error
+    fixed: only the person decides this
+  - id: cli-011
+    name: cli.input.twice
+    description: Two parts of the command want to read the same input, and it can be read only once.
+    remedy: give one of them as a text or as a file
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-012
+    name: cli.input.unreadable
+    description: SE cannot read the text that you gave as a file or from another program.
+    remedy: check the path of the file, or write the text into the command
+    level: error
+    fixed: SE cannot read what it needs
+  - id: cli-013
+    name: app.hook
+    description: The agent called SE, and SE could not read what the agent sent.
+    remedy: nothing to do once; if the line comes again and again, run RUNME setup repair
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-014
+    name: app.release.place
+    description: The background part of a release was started in a place where it cannot work.
+    remedy: run se release in the folder of your project
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-015
+    name: app.showcase.agent
+    description: The showcase runs with an AI agent, and SE finds none on this machine.
+    remedy: install Claude Code or Copilot, then run RUNME setup install
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: cli-016
+    name: app.showcase.folder
+    description: SE cannot make the folder for the showcase.
+    remedy: check that the temp folder of your machine has room, then run se showcase again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -40,57 +140,6 @@ ports:
   id: {port: call request answer, name: ids/take}
   check: {port: call request item, name: checks/run}
   guard: {port: call action verdict, name: guard/check}
-
-# The errors of the module (ER1.0). An ID starts with the module's name, or with the last folder of a line of its code:.
-errors:
-  - id: se.unexpected
-    description: SE met an error that no part of it names.
-    remedy: report it with the line of the error
-  - id: tools.not-built
-    description: This copy of SE does not hold the side tool.
-    remedy: update SE; se -h lists the commands
-  - id: tools.no-go
-    description: SE builds a side tool with Go on its first call, and Go cannot run.
-    remedy: run RUNME setup install, then call the tool again
-  - id: tools.build-failed
-    description: Go could not build the source of the side tool.
-    remedy: repair the source of the tool; the next call builds it again
-  - id: cli.usage
-    description: SE does not understand the words after the command.
-    remedy: type the command as the line shows it; with -h it lists what it takes
-  - id: cli.command.unknown
-    description: SE has no command of this name.
-    remedy: use the command that the line proposes; se -h lists them all
-  - id: cli.place
-    description: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
-    remedy: type it where the line says
-  - id: cli.not-built
-    description: The command is known, but this copy of SE does not have the part that does it.
-    remedy: update SE; se -h lists what works
-  - id: cli.terminal
-    description: Only a person may do this, and SE can ask you for your yes only in a terminal.
-    remedy: run the command yourself in a terminal and answer y
-  - id: cli.declined
-    description: SE asked for a yes and did not get one, so nothing changed.
-    remedy: run the command again and answer y, if you want it
-  - id: cli.input.twice
-    description: Two parts of the command want to read the same input, and it can be read only once.
-    remedy: give one of them as a text or as a file
-  - id: cli.input.unreadable
-    description: SE cannot read the text that you gave as a file or from another program.
-    remedy: check the path of the file, or write the text into the command
-  - id: app.hook
-    description: The agent called SE, and SE could not read what the agent sent.
-    remedy: nothing to do once; if the line comes again and again, run RUNME setup repair
-  - id: app.release.place
-    description: The background part of a release was started in a place where it cannot work.
-    remedy: run se release in the folder of your project
-  - id: app.showcase.agent
-    description: The showcase runs with an AI agent, and SE finds none on this machine.
-    remedy: install Claude Code or Copilot, then run RUNME setup install
-  - id: app.showcase.folder
-    description: SE cannot make the folder for the showcase.
-    remedy: check that the temp folder of your machine has room, then run se showcase again
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:

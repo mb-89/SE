@@ -1,113 +1,209 @@
 # The manifest of the element Version control (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: vc
-help:
-  - topic: vc/gate-not-pushed/no-remote
-    kind: rule
-    text: A passed gate is kept on the remote, so that another machine has it. This repository has no remote. Add one with git remote add, then push.
-  - topic: vc/gate-not-pushed/moved
-    kind: rule
-    text: A passed gate is kept on the remote. The branch of the remote moved while SE pushed. Fetch, merge, then push.
-  - topic: vc/gate-not-pushed/not-merged
-    kind: rule
-    text: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks. Fetch, merge, then push. SE never forces a push.
-  - topic: vc/gate-not-pushed/refused
-    kind: rule
-    text: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
-  - topic: vc/gate-not-pushed/failed
-    kind: rule
-    text: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
-  - topic: vc/gate-not-pushed/missing
-    kind: rule
-    text: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate. Push the branch.
+short: vc # the prefix of all that the module registers
 
-# The errors of the module (ER1.0): each ID starts with a word of the module.
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
 errors:
-  - id: vc.git
+  - id: vc-001
+    name: vc.gate.no-remote
+    description: A passed gate is kept on the remote, so that another machine has it. This repository has no remote.
+    remedy: add one with git remote add, then push
+    level: warning
+  - id: vc-002
+    name: vc.gate.moved
+    description: A passed gate is kept on the remote. The branch of the remote moved while SE pushed.
+    remedy: fetch, merge, then push
+    level: warning
+  - id: vc-003
+    name: vc.gate.not-merged
+    description: A passed gate is kept on the remote. The branch of the remote holds commits that yours lacks.
+    remedy: fetch, merge, then push. SE never forces a push
+    level: warning
+  - id: vc-004
+    name: vc.gate.refused
+    description: A passed gate is kept on the remote, and the remote refused the push. The finding gives its reason.
+    remedy: do what the reason in the finding says, then push again
+    level: warning
+  - id: vc-005
+    name: vc.gate.failed
+    description: A passed gate is kept on the remote. SE could not read the branch or the remote. The finding gives the reason.
+    remedy: do what the reason in the finding says, then push again
+    level: warning
+  - id: vc-006
+    name: vc.gate.missing
+    description: A passed gate is kept on the remote, so that another machine has it. The remote lacks the commit of the gate.
+    remedy: push the branch
+    level: warning
+  - id: vc-007
+    name: vc.git
     description: Git could not do a step that SE needs. The line gives the words of Git.
     remedy: do what the words of Git say, then run the command again
-  - id: vc.owner
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-008
+    name: vc.owner
     description: Git does not work in this folder, because it belongs to another user of the machine.
     remedy: if you trust that user, allow the folder with the command that the line gives
-  - id: vc.no-repository
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-009
+    name: vc.no-repository
     description: This folder is in no Git repository, and SE keeps its work in Git.
     remedy: go to the folder of your project, or run se new <name> to make one
-  - id: vc.branch.none
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-010
+    name: vc.branch.none
     description: No branch is checked out, so SE does not know where your work belongs.
     remedy: change to your work branch with git switch <branch>, then run the command again
-  - id: vc.branch.default
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-011
+    name: vc.branch.default
     description: You are on the main branch, and work never goes there directly.
     remedy: change to a work branch with git switch <branch>, then run the command again
-  - id: vc.default.none
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-012
+    name: vc.default.none
     description: Git does not say which branch is the main branch of the project.
     remedy: name it with git config init.defaultBranch <branch>, then run the command again
-  - id: vc.ask
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-013
+    name: vc.ask
     description: A part of SE asked for a Git operation in a form that does not work.
     remedy: run RUNME setup install, so that all parts of SE have one version
-  - id: vc.conflict
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: vc-014
+    name: vc.conflict
     description: Two branches changed the same lines, so Git cannot join them.
     remedy: merge the target into your branch, solve the conflicts, then try again
-  - id: vc.moved
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-015
+    name: vc.moved
     description: Somebody else pushed to this branch in the meantime.
     remedy: fetch and merge the branch, test it again, then push
-  - id: vc.ref.unknown
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-016
+    name: vc.ref.unknown
     description: The project has no branch, tag or commit of this name.
     remedy: check the name; git log lists the commits
-  - id: vc.path.unknown
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-017
+    name: vc.path.unknown
     description: The commit does not hold this file.
     remedy: check the path of the file and the commit
-  - id: vc.id.prefix
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-018
+    name: vc.id.prefix
     description: The first part of an ID is 1 to 4 letters, such as REQ or D.
     remedy: write the prefix in that form
-  - id: vc.id.count
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-019
+    name: vc.id.count
     description: SE gives a limited number of new IDs at once.
     remedy: ask for a number that the line allows
-  - id: vc.id.new
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-020
+    name: vc.id.new
     description: The project does not use IDs with this first part yet.
     remedy: check the spelling; for a new one, say what it is for, as the line shows
-  - id: vc.id.index
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-021
+    name: vc.id.index
     description: SE cannot see which IDs the project uses already, so it gives no new one.
     remedy: run the command again; SE then starts its background program
-  - id: vc.id.random
+    level: error
+    fixed: SE cannot read what it needs
+  - id: vc-022
+    name: vc.id.random
     description: The machine gave no random number, and SE needs one for a new ID.
     remedy: restart the machine; if the line comes again, report it
-  - id: vc.id.ledger
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-023
+    name: vc.id.ledger
     description: SE cannot read or write its list of the IDs that it gave on this machine.
     remedy: check that the disk has room and that you may write in the folder .se
-  - id: vc.decision.incomplete
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-024
+    name: vc.decision.incomplete
     description: A decision needs a title, two or more options, the choice and its reason.
     remedy: add what the line names
-  - id: vc.decision.unknown
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: vc-025
+    name: vc.decision.unknown
     description: The project has no decision with this ID.
     remedy: check the ID in docs/decisions
-  - id: vc.change.incomplete
+    level: error
+    fixed: what the command needs is not there
+  - id: vc-026
+    name: vc.change.incomplete
     description: A request for a change needs a title, and a reason when you close it.
     remedy: add what the line names
-  - id: vc.change.other
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: vc-027
+    name: vc.change.other
     description: The ID belongs to something else than a request for a change.
     remedy: give an ID that starts with CR-
-  - id: vc.create.exists
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-028
+    name: vc.create.exists
     description: This folder is a Git repository already, and SE does not make a second one.
     remedy: start in an empty folder
-  - id: vc.create.no-token
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: vc-029
+    name: vc.create.no-token
     description: SE may not make a repository on GitHub for you, because it has no right to.
     remedy: give SE a token that may make repositories, as the line says
-  - id: vc.create.name-taken
+    level: error
+    fixed: only the person decides this
+  - id: vc-030
+    name: vc.create.name-taken
     description: GitHub does not take the name of the repository. You may have one with this name.
     remedy: choose another name
-  - id: vc.create.local-failed
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: vc-031
+    name: vc.create.local-failed
     description: The repository on GitHub is there, but the one on this machine failed.
     remedy: delete the repository on GitHub, or run se new again in an empty folder with another name
-  - id: private.list
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: vc-032
+    name: private.list
     description: A line of your list of private words is no pattern that SE can read.
     remedy: correct the line that the message names
-  - id: private.kind
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-033
+    name: private.kind
     description: SE does not know what kind of text is about to leave the machine, so it does not check it.
     remedy: name one of the kinds that the line gives
-  - id: private.note
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: vc-034
+    name: private.note
     description: A note of yours was about to leave this machine as you wrote it. SE stopped it.
     remedy: write what matters in the report of the session, and send that
-
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

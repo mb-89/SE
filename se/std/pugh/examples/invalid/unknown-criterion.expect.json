@@ -1,7 +1,7 @@
 [
   {
     "path": "/candidates/2/marks/colour",
-    "rule": "doc.unknown",
+    "rule": "sdc-002",
     "observed": "{\"mark\":1}",
     "allowed": "cost, speed, comfort"
   }

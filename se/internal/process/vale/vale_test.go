@@ -42,7 +42,7 @@ func world(t *testing.T, project map[string]string) *files.Fake {
 
 // P-2: recorded JSON gives findings with every Q5 part and the level of the rule.
 func TestAlertsMapToFindings(t *testing.T) {
-	fs, err := Map(recorded(t), "/tmp/se-vale-rec/files/", Levels{"prose.guess": "error"})
+	fs, err := Map(recorded(t), "/tmp/se-vale-rec/files/", Levels{"chk-012": "error"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,15 +56,15 @@ func TestAlertsMapToFindings(t *testing.T) {
 			t.Errorf("finding %+v: want path docs/plan.md, link se help %s and an expectation", f, f.Rule)
 		}
 	}
-	want := []string{"prose.guess@docs/plan.md:5 error", "prose.sentence@docs/plan.md:3 warning",
-		"prose.words@docs/plan.md#5.21 warning", "prose.words@docs/plan.md#5.4 warning"}
+	want := []string{"chk-009@docs/plan.md:3 warning", "chk-011@docs/plan.md#5.21 warning",
+		"chk-011@docs/plan.md#5.4 warning", "chk-012@docs/plan.md:5 error"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("findings %q; want %q", ids, want)
 	}
-	if !strings.Contains(fs[2].Remedy, "'to'") || !strings.Contains(fs[2].Cause, "in order to") {
+	if !strings.Contains(fs[1].Remedy, "'to'") || !strings.Contains(fs[1].Cause, "in order to") {
 		t.Errorf("the word finding: cause %q, remedy %q; want the match and the common word", fs[2].Cause, fs[2].Remedy)
 	}
-	off, _ := Map(recorded(t), "/tmp/se-vale-rec/files/", Levels{"prose.words": "off", "prose.sentence": "warn"})
+	off, _ := Map(recorded(t), "/tmp/se-vale-rec/files/", Levels{"chk-011": "off", "chk-009": "warn"})
 	if len(off) != 2 || off[1].Severity != "warning" {
 		t.Errorf("with words off and sentence warn: %+v; want 2 findings, the sentence a warning", off)
 	}
@@ -95,8 +95,8 @@ func TestRepeatedSentenceAcrossItems(t *testing.T) {
 		t.Fatalf("findings %+v; want one", fs)
 	}
 	f := fs[0]
-	if f.ID != "prose.once@docs/b.md:5" || f.Severity != "warning" || !strings.Contains(f.Cause, "docs/a.md:3") {
-		t.Errorf("finding %+v; want prose.once@docs/b.md:5, a warning that names docs/a.md:3", f)
+	if f.ID != "chk-015@docs/b.md:5" || f.Severity != "warning" || !strings.Contains(f.Cause, "docs/a.md:3") {
+		t.Errorf("finding %+v; want chk-015@docs/b.md:5, a warning that names docs/a.md:3", f)
 	}
 	if err := kit.Check(t, &f); err != nil {
 		t.Error(err)
@@ -166,8 +166,8 @@ func TestCheckRunsValeThroughPrograms(t *testing.T) {
 	for _, f := range fs {
 		ids = append(ids, f.ID)
 	}
-	want := []string{"prose.guess@docs/plan.md:5", "prose.once@docs/b.md:1", "prose.sentence@docs/plan.md:3",
-		"prose.words@docs/plan.md#5.21", "prose.words@docs/plan.md#5.4"}
+	want := []string{"chk-009@docs/plan.md:3", "chk-011@docs/plan.md#5.21", "chk-011@docs/plan.md#5.4",
+		"chk-012@docs/plan.md:5", "chk-015@docs/b.md:1"}
 	if !slices.Equal(ids, want) {
 		t.Errorf("findings %q; want %q (sorted by id)", ids, want)
 	}
@@ -231,8 +231,7 @@ func TestMissingValeIsCritical(t *testing.T) {
 	}
 }
 
-// V6: each rule registers its level finding.<rule> in the Checks manifest, default warn, with a help entry that
-// the finding's link names.
+// V6: each rule is in the register of Checks, with the level that it has until the person sets another.
 func TestManifestRegistersLevels(t *testing.T) {
 	fsys, _ := resolve.Builtin()
 	b, err := fs.ReadFile(fsys, "internal/checks/module.yaml")
@@ -248,24 +247,19 @@ func TestManifestRegistersLevels(t *testing.T) {
 		names = append(names, r.Name)
 	}
 	for _, n := range names {
-		i := slices.IndexFunc(m.Parameters, func(p resolve.Parameter) bool { return p.Key == "finding."+n })
-		if i < 0 {
-			t.Errorf("no parameter finding.%s in checks.yaml", n)
-		} else if want := map[bool]string{true: "critical", false: "warn"}[n == ToolRule]; m.Parameters[i].Default() != want {
-			t.Errorf("finding.%s defaults to %v; want %s", n, m.Parameters[i].Default(), want)
-		}
-		if !slices.ContainsFunc(m.Help, func(e resolve.Entry) bool { return e.Topic == n && e.Kind == "rule" }) {
-			t.Errorf("no help entry of kind rule for %s in checks.yaml", n)
+		want := map[bool]string{true: "critical", false: "warning"}[n == ToolRule]
+		if !slices.ContainsFunc(m.Errors, func(e resolve.Error) bool { return e.ID == n && e.Level == want && e.Fixed == "" }) {
+			t.Errorf("checks.yaml registers no rule %s at the level %s", n, want)
 		}
 	}
 }
 
-// LevelsOf reads the keys finding.prose.* of settings/effective.
+// LevelsOf reads the levels of the rules in settings/effective.
 func TestLevelsOf(t *testing.T) {
 	v := sio.Value{Provided: true, Messages: []msg.Message{
-		&msg.Settings{Key: "finding.prose.words", Value: "off"}, &msg.Settings{Key: "finding.no-example", Value: "warn"}}}
+		&msg.Settings{Key: "rule.chk-011.level", Value: "off"}, &msg.Settings{Key: "tests.exit", Value: "on"}}}
 	l := LevelsOf(v)
-	if l["prose.words"] != "off" || len(l) != 1 {
-		t.Errorf("levels %v; want prose.words off only", l)
+	if l["chk-011"] != "off" || len(l) != 1 {
+		t.Errorf("levels %v; want chk-011 off only", l)
 	}
 }

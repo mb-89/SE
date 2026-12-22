@@ -1,6 +1,7 @@
 # The manifest of the element Work queue (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: work
+short: wrk # the prefix of all that the module registers
 commands:
   - name: next
     purpose: propose the next step toward the goal, with its reason
@@ -35,6 +36,15 @@ parameters:
   - key: plan.deadline
     schema: 'string | *""'
     help: the date the plan must meet, as YYYY-MM-DD; empty means no deadline
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: wrk-001
+    name: work.ask
+    description: A part of SE asked for the next step in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+    level: error
+    fixed: the request lacks what SE needs to do it
 help:
   - topic: status bar
     kind: term
@@ -44,12 +54,6 @@ help:
     kind: term
     text: A repository with work in it and no marker of SE, the key project in its file se.yaml. SE does not manage it, and its own rules count there. SE keeps no state in it and refuses nothing; se check --all gives advice. se new makes it an SE project.
     see: [new]
-
-# The errors of the module (ER1.0): each ID starts with a word of the module.
-errors:
-  - id: work.ask
-    description: A part of SE asked for the next step in a form that does not work.
-    remedy: run RUNME setup install, so that all parts of SE have one version
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

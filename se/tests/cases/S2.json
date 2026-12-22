@@ -182,7 +182,7 @@
      "interfaces"
     ],
     "rules": [
-     "des-004"
+     "chk-029"
     ],
     "tools": [
      "iface check",
@@ -335,7 +335,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "des-004",
+    "chk-029",
     "remedy"
    ],
    "unchanged": [
@@ -344,7 +344,7 @@
    ]
   },
   "status": "ready",
-  "note": "Assumes des-004 flags a contract with an empty users list (C17.u1: \"C12 has no users\").",
+  "note": "Assumes chk-029 flags a contract with an empty users list (C17.u1: \"C12 has no users\").",
   "wave": 1
  },
  {
@@ -404,7 +404,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "chk-029"
    ],
    "remedy": "",
    "unchanged": [
@@ -501,7 +501,7 @@
    "F31.v"
   ],
   "claims": [
-   "S2.r3: kept lean: code that no requirement needs gets a warning (trc-001, F31)",
+   "S2.r3: kept lean: code that no requirement needs gets a warning (chk-028, F31)",
    "F31.v: an untraced region of code is a warning"
   ],
   "level": "system",
@@ -529,7 +529,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "trc-001"
+    "chk-028"
    ]
   },
   "status": "ready",

@@ -97,10 +97,8 @@ type Entry struct {
 	Module string
 }
 
-// The IDs of the refusals of a setting in the wrong place of se.yaml (MOD1.13).
-
-// Params gives the registered parameters: those of the manifests (parameters, and guard.<name> for each sentinel rule),
-// then one component.<name> for each installed component that no manifest declares.
+// Params gives the registered parameters: those of the manifests (parameters, guard.<name> for each sentinel rule, and
+// rule.<id>.level for each rule of the register), then one component.<name> for each installed component that no manifest declares.
 func Params(manifests, install sio.Value) ([]Param, error) {
 	var out []Param
 	seen := map[string]bool{}
@@ -143,6 +141,13 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			}
 			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
 		}
+	}
+	es, err := register(manifests)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range levelParams(es) {
+		add(p)
 	}
 	for _, m := range install.Messages {
 		it, err := item(installName, m)
@@ -273,7 +278,7 @@ func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.R
 
 // Resolve gives the effective value of each parameter, sorted by key, and the values it could not apply. The first
 // layer that sets a key with a value the parameter takes wins: the session, then the project, then the default.
-func Resolve(params []Param, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
+func Resolve(params []Param, es []errid.Entry, project map[string]Entry, session []Override) ([]*msg.Settings, []*msg.Refusal) {
 	var probs []*msg.Refusal
 	byKey := map[string]Param{}
 	schemas := resolve.NewCompiler()
@@ -293,7 +298,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	for _, k := range slices.Sorted(maps.Keys(project)) {
 		p, ok := byKey[k]
 		if !ok {
-			probs = append(probs, unknown(keys, k, ProjectFile))
+			probs = append(probs, unknown(keys, es, k, ProjectFile))
 			continue
 		}
 		if r := placed(p, project[k], modules); r != nil {
@@ -304,7 +309,7 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	sess := map[string]Override{}
 	for _, o := range session {
 		if _, ok := byKey[o.Key]; !ok {
-			probs = append(probs, unknown(keys, o.Key, "the session"))
+			probs = append(probs, unknown(keys, es, o.Key, "the session"))
 			continue
 		}
 		sess[o.Key] = o
@@ -334,7 +339,6 @@ func Resolve(params []Param, project map[string]Entry, session []Override) ([]*m
 	return out, probs
 }
 
-// unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
 // placed checks that the project's key sits where se.yaml keeps it (MOD1.13): a core key at the top, a module's key
 // under components.se.config.<its module>.
 func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
@@ -360,7 +364,11 @@ func placed(p Param, e Entry, modules map[string]bool) *msg.Refusal {
 	return nil
 }
 
-func unknown(keys []string, key, where string) *msg.Refusal {
+// unknown is the refusal of a key no element registers, with the closest keys (old SE's remedy, C43).
+func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
+	if r := NoLevel(es, key, where); r != nil {
+		return r
+	}
 	remedy := "remove " + key + " from " + where
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy

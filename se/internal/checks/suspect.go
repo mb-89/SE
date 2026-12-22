@@ -398,7 +398,7 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 	return lines, fs, nil
 }
 
-// lookChanges gives the findings to keep and to close so that the rule trc-002 has the open looks and no other.
+// lookChanges gives the findings to keep and to close so that the rule chk-027 has the open looks and no other.
 func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
 	o, err := openAt(x, lookRule)
 	if err != nil {

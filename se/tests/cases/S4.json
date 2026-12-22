@@ -190,7 +190,7 @@
   "want": {
    "exit": 0,
    "stdout_not_contains": [
-    "des-004",
+    "chk-029",
     "remedy",
     "warning"
    ],

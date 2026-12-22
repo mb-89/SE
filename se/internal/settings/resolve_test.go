@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -58,7 +59,7 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 		{"session and default", nil, sess, "warn", "session", "person"},
 	}
 	for _, c := range cases {
-		ss, probs := Resolve(params(), c.proj, c.sess)
+		ss, probs := Resolve(params(), nil, c.proj, c.sess)
 		if len(probs) > 0 {
 			t.Errorf("%s: problems %v", c.name, probs)
 		}
@@ -75,22 +76,22 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 
 // T2 (card): a hand edit of se.yaml applies at the next read.
 func TestHandEditAppliesAtNextRead(t *testing.T) {
-	h := owner(t, map[string]string{ProjectFile: "project:\ncomponents:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: info\n"})
+	h := owner(t, map[string]string{ProjectFile: "project:\nrule:\n  chk-001:\n    level: info\n"})
 	ss := h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "info" || s.Source != "project" {
+	if s := find(t, ss, "rule.chk-001.level"); s.Value != "info" || s.Source != "project" {
 		t.Fatalf("first read: %v (%s); want info (project)", s.Value, s.Source)
 	}
-	h.put(t, ProjectFile, "project:\ncomponents:\n  se:\n    config:\n      checks:\n        finding:\n          no-example: critical\n")
+	h.put(t, ProjectFile, "project:\nrule:\n  chk-001:\n    level: critical\n")
 	ss = h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "critical" {
+	if s := find(t, ss, "rule.chk-001.level"); s.Value != "critical" {
 		t.Errorf("after the hand edit: %v; want critical", s.Value)
 	}
 	if err := h.tree.Remove(ProjectFile, instance); err != nil {
 		t.Fatal(err)
 	}
 	ss = h.write(t)
-	if s := find(t, ss, "finding.no-example"); s.Value != "warn" || s.Source != "default" {
-		t.Errorf("after se.yaml is gone: %v (%s); want warn (default)", s.Value, s.Source)
+	if s := find(t, ss, "rule.chk-001.level"); s.Value != "warning" || s.Source != "default" {
+		t.Errorf("after se.yaml is gone: %v (%s); want warning (default)", s.Value, s.Source)
 	}
 }
 
@@ -110,7 +111,7 @@ steps:
 	if len(probs) > 0 {
 		t.Fatalf("ParseProject: %v", probs)
 	}
-	ss, probs := Resolve(params(), p, nil)
+	ss, probs := Resolve(params(), nil, p, nil)
 	if len(probs) > 0 {
 		t.Errorf("Resolve: %v", probs)
 	}
@@ -135,7 +136,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 	}
 	for _, c := range cases {
 		p, probs := ParseProject([]byte(c.yaml))
-		ss, more := Resolve(params(), p, nil)
+		ss, more := Resolve(params(), nil, p, nil)
 		probs = append(probs, more...)
 		if len(probs) != 1 {
 			t.Errorf("%s: %d problems, want 1: %v", c.name, len(probs), probs)
@@ -149,7 +150,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 	if r := firstProblem(ParseProject([]byte("finding.no-exampel: warn\n"))); r != nil {
 		t.Errorf("an unknown key is a problem of Resolve, not of the parse: %v", r)
 	}
-	_, probs := Resolve(params(), project(t, "finding.no-exampel: warn\n"), nil)
+	_, probs := Resolve(params(), nil, project(t, "finding.no-exampel: warn\n"), nil)
 	if len(probs) == 1 && !strings.Contains(probs[0].Remedy, "finding.no-example") {
 		t.Errorf("the remedy of an unknown key names no close key: %s", probs[0].Remedy)
 	}
@@ -159,7 +160,7 @@ func TestBadValuesAreNotApplied(t *testing.T) {
 	}
 	kit.Refused(t, probs[0])
 	// A bad session value falls back to the project.
-	ss, probs := Resolve(params(), project(t, "finding.no-example: info\n"),
+	ss, probs := Resolve(params(), nil, project(t, "finding.no-example: info\n"),
 		[]Override{{Key: "finding.no-example", Value: "loud", By: "person"}})
 	if s := find(t, ss, "finding.no-example"); len(probs) != 1 || s.Value != "info" {
 		t.Errorf("a bad session value: %v with %d problems; want info with 1", s.Value, len(probs))
@@ -175,11 +176,11 @@ func firstProblem(_ map[string]Entry, probs []*msg.Refusal) *msg.Refusal {
 
 // T5: a guard above the default needs a reason; without one it stays where it was.
 func TestGuardNeedsWhy(t *testing.T) {
-	ss, probs := Resolve(params(), project(t, "guard.no-example: \"off\"\n"), nil)
+	ss, probs := Resolve(params(), nil, project(t, "guard.no-example: \"off\"\n"), nil)
 	if s := find(t, ss, "guard.no-example"); s.Value != "on" || s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a guard off without why: %v (%s) with %d problems; want on (default) with 1", s.Value, s.Source, len(probs))
 	}
-	ss, probs = Resolve(params(), project(t, `guard:
+	ss, probs = Resolve(params(), nil, project(t, `guard:
   no-example:
     value: "off"
     why: the old requirements have no examples yet
@@ -188,7 +189,7 @@ func TestGuardNeedsWhy(t *testing.T) {
 	if len(probs) > 0 || s.Value != "off" || s.Source != "project" || s.Why == "" {
 		t.Errorf("a guard off with why: %+v %v; want off (project) with the reason", s, probs)
 	}
-	ss, probs = Resolve(params(), nil, []Override{{Key: "guard.no-example", Value: "off", By: "person"}})
+	ss, probs = Resolve(params(), nil, nil, []Override{{Key: "guard.no-example", Value: "off", By: "person"}})
 	if s := find(t, ss, "guard.no-example"); s.Source != "default" || len(probs) != 1 {
 		t.Errorf("a session guard without why: %s with %d problems; want the default with 1", s.Source, len(probs))
 	}
@@ -246,8 +247,14 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 			}
 		}
 	}
+	for _, e := range errid.Rules() {
+		n++
+		if !keys["rule."+e.ID.String()+".level"] {
+			t.Errorf("the level of %s is not resolved", e.ID)
+		}
+	}
 	if n == 0 || len(ss) != n {
-		t.Errorf("%d settings for %d parameters and sentinel rules", len(ss), n)
+		t.Errorf("%d settings for %d parameters, sentinel rules and rules of the register", len(ss), n)
 	}
 	for _, key := range []string{"private.list"} { // PC1 reads it
 		if !keys[key] {
@@ -259,8 +266,47 @@ func TestEveryManifestParameterIsResolved(t *testing.T) {
 // ST1.6: the components list of se.yaml is no parameter of this package; the resolver skips it.
 func TestComponentsKeyIsSkipped(t *testing.T) {
 	project, probs := ParseProject([]byte("components:\n  obs: {version: \"^4.0\"}\n"))
-	_, more := Resolve(nil, project, nil)
+	_, more := Resolve(nil, nil, project, nil)
 	if probs = append(probs, more...); len(probs) != 0 {
 		t.Fatalf("components gives %d problems: %+v", len(probs), probs[0])
 	}
 }
+
+// ER1.7: the person sets the level of each rule of the register, also of a module from outside SE. A setting with the ID of
+// before is refused with the new key, and one of an entry that is fixed with the reason why.
+func TestTheLevelOfARule(t *testing.T) {
+	outside := &msg.Item{Type: "item", V: 1, Path: "m/module.yaml", Template: "manifest/1", Fields: map[string]any{"element": "pump", "errors": []any{
+		map[string]any{"id": "pmp-001", "name": "pump.dry", "level": "warning", "was": "dry"},
+		map[string]any{"id": "pmp-002", "name": "pump.gone", "level": "error", "fixed": "there is no pump"}}}}
+	manifests := sio.Value{Messages: []msg.Message{outside}}
+	ps, err := Params(manifests, sio.Value{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	es, err := register(manifests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]string{
+		"rule.pmp-001.level: \"off\"\n": "", "rule.pmp-001.level: loud\n": "one of off, info, warning, error, critical",
+		"rule.dry.level: info\n":     "write rule.pmp-001.level in place of rule.dry.level",
+		"finding.pump.dry: info\n":   "write rule.pmp-001.level in place of finding.pump.dry",
+		"rule.pmp-002.level: info\n": "which is fixed: there is no pump",
+	} {
+		ss, probs := Resolve(ps, es, project(t, text), nil)
+		if want == "" {
+			if s := find(t, ss, "rule.pmp-001.level"); len(probs) != 0 || s.Value != "off" {
+				t.Errorf("%q: %+v %v", text, s, probs)
+			}
+			if fs := Leveled([]msg.Finding{{Rule: "pmp-001", Severity: "warning"}, {Rule: "pmp-009", Severity: "error"}}, messagesOf(ss)); len(fs) != 1 || fs[0].Rule != "pmp-009" {
+				t.Errorf("off drops the finding: %+v", fs)
+			}
+			continue
+		}
+		if len(probs) != 1 || !strings.Contains(probs[0].Error(), want) {
+			t.Errorf("%q: %v; want %q", text, probs, want)
+		}
+	}
+}
+
+func messagesOf(ss []*msg.Settings) sio.Value { return sio.Value{Messages: messages(ss)} }

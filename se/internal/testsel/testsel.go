@@ -24,7 +24,7 @@ import (
 
 // NotRunRule is SE's rule of tests that did not run in the release suite (C05, C32 error 2): a warning, so it stops
 // the tag until the tests run or the person switches it off (F16).
-const NotRunRule = "se-007"
+const NotRunRule = string(errid.TestNotRun)
 
 // languages maps a file extension to its language.
 func languages() map[string]string {
@@ -95,7 +95,7 @@ func adapters() map[string]adapter {
 
 // Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
 // time it took. In the release suite, NotRun names the languages whose tests did not run and Found holds a finding
-// se-007 for each.
+// chk-042 for each.
 type Outcome struct {
 	Results
 	Total  int
@@ -165,7 +165,7 @@ func noRunner(langs []string) []cli.Note {
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
-// se-007 on the language's first file (C32 error 2).
+// chk-042 on the language's first file (C32 error 2).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
@@ -299,8 +299,8 @@ const listed = 50
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
-// Each test that ran reports to E6 (C05, F27): a failed test is the error finding tst-001; a pass closes it, and tst-004 of a
-// test that had none since a change; a test with two results on the same inputs is the note tst-005. The exit
+// Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
+// test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
 // in place of that: which of them no test sees (mutaterun.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {

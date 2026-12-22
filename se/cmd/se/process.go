@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/settings"
 )
 
 // stepsPart is the part of the daemon that writes steps/resolved in each workspace it opens (PS1.5): the process
@@ -44,9 +45,10 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 		for i := range steps {
 			ms[i] = &steps[i]
 		}
-		fs := make([]msg.Message, len(faults))
-		for i := range faults {
-			fs[i] = &faults[i]
+		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
+		var fs []msg.Message
+		for _, x := range settings.Leveled(faults, levels) {
+			fs = append(fs, &x)
 		}
 		_ = p.Write("findings/process", fs...)
 		if p.Write("steps/resolved", ms...) == nil {

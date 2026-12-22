@@ -5,6 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -29,6 +30,7 @@ func builtin(t *testing.T) []Entry {
 // sample is a small manifest set for the search rule (E3, E4, E6).
 const sampleWork = `template: manifest/1
 element: work
+short: wor
 commands:
   - name: next
     purpose: propose the next step
@@ -160,12 +162,12 @@ func TestRuleEntryIsFound(t *testing.T) {
 	if a := Answer(sample(t), "work.rule"); a.Link != "se help work.rule" || !strings.Contains(a.Text, "checks the plan") {
 		t.Errorf("se help work.rule: %+v", a)
 	}
-	if a := Answer(builtin(t), "boundary.git"); a.Link != "se help boundary.git" || !strings.Contains(a.Text, "Git") {
-		t.Errorf("se help boundary.git: %+v; want the rule's entry", a)
+	if a := Answer(builtin(t), "chk-006"); a.Link != "se help chk-006" || !strings.Contains(a.Text, "Git") {
+		t.Errorf("se help chk-006: %+v; want the rule's entry", a)
 	}
 }
 
-// ER1.0 T6, new 6.5 sentence: se help tools.not-built shows the error's description and remedy. The question goes past
+// ER1.0 T6, new 6.5 sentence: se help cli-002 shows the error's description and remedy. The question goes past
 // the settings and the templates, as in Ask.
 func TestHelpShowsAnError(t *testing.T) {
 	ts, err := Templates()
@@ -190,8 +192,8 @@ func TestHelpShowsAnError(t *testing.T) {
 			}
 		}
 	}
-	if a := Answer(builtin(t), "tools.not-built"); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
-		t.Errorf("%d errors; se help tools.not-built: %+v", n, a)
+	if a := Answer(builtin(t), errid.ToolsNotBuilt.String()); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
+		t.Errorf("%d errors; se help cli-002: %+v", n, a)
 	}
 }
 

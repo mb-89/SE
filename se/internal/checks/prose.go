@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"se/internal/errid"
 )
 
 // The prose rules of E6 (F32, CR-13 #829): SE checks the rules that a tool can decide itself. Simple technical English
@@ -14,7 +16,7 @@ import (
 // header row (F32.d).
 
 // proseRule is the rule of each break of the prose rules (F32).
-const proseRule = "doc-003"
+const proseRule = string(errid.ProsePage)
 
 // maxWords is the most words a sentence has (ASD-STE100).
 const maxWords = 25

@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
@@ -32,8 +33,8 @@ const (
 
 // The rules of the package that are not Vale's: the repeated sentence (Go) and a Vale that does not run.
 const (
-	OnceRule = "prose.once"
-	ToolRule = "prose.vale"
+	OnceRule = string(errid.ProseOnce)
+	ToolRule = string(errid.ProseVale)
 )
 
 // The names on the hub.
@@ -62,17 +63,17 @@ type Rule struct {
 // Rules gives the Vale rules of SE's style, one file each in styles/SE.
 func Rules() []Rule {
 	return []Rule{
-		{"prose.sentence", "SE.Sentence", "a sentence has at most 25 words (ASD-STE100)",
+		{string(errid.ProseSentence), "SE.Sentence", "a sentence has at most 25 words (ASD-STE100)",
 			"the sentence that starts with %q has more than 25 words"},
-		{"prose.paragraph", "SE.Paragraph", "a paragraph has at most 6 sentences",
+		{string(errid.ProseParagraph), "SE.Paragraph", "a paragraph has at most 6 sentences",
 			"the paragraph that starts with %q has more than 6 sentences"},
-		{"prose.words", "SE.Words", "prose uses the common word, not a word of SE's word list (ASD-STE100)",
+		{string(errid.ProseWords), "SE.Words", "prose uses the common word, not a word of SE's word list (ASD-STE100)",
 			"%q is a word of SE's word list"},
-		{"prose.guess", "SE.Guess", "prose says what is known, and names what is not as an open point",
+		{string(errid.ProseGuess), "SE.Guess", "prose says what is known, and names what is not as an open point",
 			"%q marks a guess"},
-		{"prose.foreshadow", "SE.Foreshadow", "prose gives a fact where it is needed, or links to it (F32.g)",
+		{string(errid.ProseForeshadow), "SE.Foreshadow", "prose gives a fact where it is needed, or links to it (F32.g)",
 			"%q points to text that comes later"},
-		{"prose.enumeration", "SE.Enumeration", "four or more items stand in a list or a table, not in one sentence (F32.d)",
+		{string(errid.ProseEnumeration), "SE.Enumeration", "four or more items stand in a list or a table, not in one sentence (F32.d)",
 			"%q joins four or more items in one sentence"},
 	}
 }
@@ -83,20 +84,21 @@ func InstallArgs() []string { return []string{"install", Module + "@" + Version}
 // InstallLine gives the command line that installs Vale.
 func InstallLine() string { return "go " + strings.Join(InstallArgs(), " ") }
 
-// Levels maps a rule to its level in force (off, info, warn, error, critical).
+// Levels maps a rule to its level in force (off, info, warning, error, critical).
 type Levels map[string]string
 
-// LevelsOf gives the levels of the prose rules from the value settings/effective (keys finding.prose.*). A file has
+// LevelsOf gives the levels of the rules from the value settings/effective (rule.<id>.level). A file has
 // the levels of the project: the value of one chat does not count.
 func LevelsOf(v sio.Value) Levels {
 	l := Levels{}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
-		if !ok || s.Session != "" || !strings.HasPrefix(s.Key, "finding.prose.") {
+		if !ok || s.Session != "" {
 			continue
 		}
-		if v, ok := s.Value.(string); ok {
-			l[strings.TrimPrefix(s.Key, "finding.")] = v
+		rule, isRule := strings.CutPrefix(s.Key, "rule.")
+		if v, ok := s.Value.(string); ok && isRule {
+			l[strings.TrimSuffix(rule, ".level")] = v
 		}
 	}
 	return l
@@ -109,8 +111,6 @@ func (l Levels) severity(rule, def string) string {
 		return def
 	case "off":
 		return ""
-	case "warn":
-		return "warning"
 	default:
 		return v
 	}

@@ -29,7 +29,7 @@ import (
 // RunName is the request for the findings of the named files, or of every file, as they are now (contracts.cue).
 const RunName = "checks/run"
 
-// SuitesPath is the file of the passes of the I/O modules' suites, which tst-003 rests on.
+// SuitesPath is the file of the passes of the I/O modules' suites, which chk-036 rests on.
 const SuitesPath = ".se/io-suites.yaml"
 
 // TraceName is the value on the hub that holds the trace of the project.

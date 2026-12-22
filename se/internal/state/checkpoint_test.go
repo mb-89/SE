@@ -107,7 +107,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
-	_ = tree.Seed("se.yaml", []byte("rule.des-004.on: false\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.chk-029.on: false\n"))
 	a := CommitStep(x, "kickoff")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files); left as they are: git commits se.yaml") {
 		t.Fatalf("got %+v", a)

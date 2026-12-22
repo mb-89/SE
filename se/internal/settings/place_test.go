@@ -23,22 +23,22 @@ func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 
 // T1 (card, MOD1.13): a module's key under components.se.config.<module> is read; its source is the project.
 func TestCfgGetFromNewPlace(t *testing.T) {
-	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      checks:\n        finding.no-example: warn\n")
+	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      checks:\n        tests.exit: \"on\"\n")
 	if len(probs) > 0 {
 		t.Fatalf("problems %v", probs)
 	}
-	if s := find(t, ss, "finding.no-example"); s.Value != "warn" || s.Source != "project" {
-		t.Errorf("got %v (%s); want warn (project)", s.Value, s.Source)
+	if s := find(t, ss, "tests.exit"); s.Value != "on" || s.Source != "project" {
+		t.Errorf("got %v (%s); want on (project)", s.Value, s.Source)
 	}
 }
 
 // T2 (card, MOD1.13): a key under a module that is no candidate is refused with settings.module.unknown.
 func TestKeyOfNoCandidate(t *testing.T) {
-	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      ghost:\n        finding.no-example: warn\n")
+	ss, probs := placeOf(t, "components:\n  se:\n    config:\n      ghost:\n        tests.exit: \"on\"\n")
 	if len(probs) != 1 || probs[0].ID != errid.SettingsModuleUnknown || !strings.Contains(probs[0].Cause, "no module of the project") {
 		t.Fatalf("problems %v; want one %s", probs, errid.SettingsModuleUnknown)
 	}
-	if s := find(t, ss, "finding.no-example"); s.Source != "default" {
+	if s := find(t, ss, "tests.exit"); s.Source != "default" {
 		t.Errorf("the refused value applies: %+v", s)
 	}
 }
@@ -46,11 +46,11 @@ func TestKeyOfNoCandidate(t *testing.T) {
 // T3 (MOD1.13): a module's key at the top of se.yaml is refused with settings.key.moved, which names the new place;
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
-	ss, probs := placeOf(t, "finding.no-example: warn\nproject.name: demo\n")
+	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
 	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "components.se.config.checks") {
 		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
 	}
-	if s := find(t, ss, "finding.no-example"); s.Source != "default" {
+	if s := find(t, ss, "tests.exit"); s.Source != "default" {
 		t.Errorf("the moved value applies: %+v", s)
 	}
 	if s := find(t, ss, "project.name"); s.Value != "demo" {

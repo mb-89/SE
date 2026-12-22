@@ -33,7 +33,7 @@ type checkRun struct {
 	stale map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
 	*project
 	rests rests // what the findings of the file in work rest on
-	// ledger and changed are the taken IDs and the changed files for ids-002, read once per run
+	// ledger and changed are the taken IDs and the changed files for chk-026, read once per run
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
@@ -324,7 +324,7 @@ func (t *checkRun) element(p string) []Module {
 		return nil
 	}
 	for _, e := range m.Errors {
-		t.errs[errid.Name(e.ID)] = true
+		t.errs[errid.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

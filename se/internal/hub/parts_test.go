@@ -143,7 +143,7 @@ func (r *machineRig) findings(t *testing.T, top string) []string {
 	return out
 }
 
-var portTaken = msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
+var portTaken = msg.Finding{ID: "hub-048", Rule: "hub-048", Severity: "critical",
 	Cause: "the port 27190 of SE's local door is taken", Expectation: "SE's daemon listens on the port of hook.json",
 	Remedy: "RUNME setup install --new-port", Link: "se help hub.port.taken"}
 
@@ -211,7 +211,7 @@ func TestPortTakenIsAFinding(t *testing.T) {
 	again := portTaken
 	again.Cause = "the port 27190 of SE's local door is taken: address in use"
 	r.ph.finding(again)
-	want := []string{"hub.port.taken critical RUNME setup install --new-port"}
+	want := []string{"hub-048 critical RUNME setup install --new-port"}
 	for _, top := range []string{"/w/before", "/w/after"} {
 		if got := r.findings(t, top); !slices.Equal(got, want) {
 			t.Errorf("%s: findings/* %v; want %v", top, got, want)

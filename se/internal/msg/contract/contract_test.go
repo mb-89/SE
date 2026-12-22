@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestSameRefusalAsToday(t *testing.T) {
 		}
 		refused++
 		got := refusalOf(t, err)
-		if !strings.HasPrefix(got.ID.String(), "msg.rule.") {
+		if !slices.Contains([]errid.ID{errid.MsgRuleText, errid.MsgRuleEnum, errid.MsgRuleEntry, errid.MsgRuleGiven, errid.MsgRuleBound, errid.MsgRuleMissing, errid.MsgRuleKind, errid.MsgRuleField, errid.MsgRuleAbsent}, got.ID) {
 			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
 		}
 		got.ID = nil

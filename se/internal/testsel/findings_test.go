@@ -14,8 +14,8 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
-// The element tests of CK3.4 (ch7/i2/packages/CK3.4.md, "Tests"). tst-001 failed, tst-004 affected with no pass,
-// tst-005 flaky: a note (the change at bless).
+// The element tests of CK3.4 (ch7/i2/packages/CK3.4.md, "Tests"). chk-034 failed, chk-003 affected with no pass,
+// chk-004 flaky: a note (the change at bless).
 
 // sequence answers each `go test -json` of TestB with the next action of actions, and records each run.
 func sequence(runs *[]string, actions ...string) func(args []string, _ string) sio.Result {
@@ -43,7 +43,7 @@ func openOf(t *testing.T, x sio.IO, rule string) []string {
 }
 
 // T-1 (the card, F26.c, changed at bless): a deliberately flaky test, fail then pass on unchanged inputs, is the
-// finding tst-005 at level info: a note for the repository, not an error.
+// finding chk-004 at level info: a note for the repository, not an error.
 func TestDeliberatelyFlakyIsNote(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
@@ -58,12 +58,12 @@ func TestDeliberatelyFlakyIsNote(t *testing.T) {
 		t.Fatalf("flaky: %q %q", got, runs)
 	}
 	if got := openOf(t, x, TestRule); len(got) != 0 {
-		t.Fatalf("tst-001 after the pass: %q", got)
+		t.Fatalf("chk-034 after the pass: %q", got)
 	}
 }
 
 // T-2 (F3): a flaky test's pass is not kept as a pass, so it runs again; a third pass on the same inputs keeps
-// tst-005 open. A change of the test file and a pass close it.
+// chk-004 open. A change of the test file and a pass close it.
 func TestFlakyStaysUntilInputsChange(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
@@ -82,7 +82,7 @@ func TestFlakyStaysUntilInputsChange(t *testing.T) {
 	}
 }
 
-// T-3 (F26.b): change a file; the hook gives tst-004 as an error; run the test to a pass; it closes.
+// T-3 (F26.b): change a file; the hook gives chk-003 as an error; run the test to a pass; it closes.
 func TestAffectedNoPassThenCloses(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
@@ -104,7 +104,7 @@ func TestAffectedNoPassThenCloses(t *testing.T) {
 	}
 }
 
-// T-4 (F5): a skip is no result for flakiness: skip then pass gives no tst-005.
+// T-4 (F5): a skip is no result for flakiness: skip then pass gives no chk-004.
 func TestSkipIsNotFlaky(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
@@ -178,14 +178,14 @@ func TestANoteOfAFlakyTestStays(t *testing.T) {
 	}
 }
 
-// The levels that a person sets for the two rules (finding.tst-004, finding.tst-005) hold: off keeps none.
+// The levels that a person sets for the two rules (rule.chk-003.level, rule.chk-004.level) hold: off keeps none.
 func TestLevelsOfTheTestFindings(t *testing.T) {
 	for _, c := range []struct {
 		pending, flaky string
 		want           [2][]string
 	}{
 		{"error", "info", [2][]string{{"b/b_test.go error"}, {"b/b_test.go info"}}},
-		{"warn", "error", [2][]string{{"b/b_test.go warning"}, {"b/b_test.go error"}}},
+		{"warning", "error", [2][]string{{"b/b_test.go warning"}, {"b/b_test.go error"}}},
 		{"off", "off", [2][]string{nil, nil}},
 	} {
 		x, tree, p, _ := goWorld(t)
@@ -194,7 +194,7 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 			t.Fatal(err)
 		}
 		of := func(rule, level string) msg.Message {
-			return &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "finding." + rule, Value: level, Source: "project", By: "person", Why: "x"}
+			return &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: "rule." + rule + ".level", Value: level, Source: "project", By: "person", Why: "x"}
 		}
 		if err := port.Write(SettingsName, of(AffectedRule, c.pending), of(FlakyRule, c.flaky)); err != nil {
 			t.Fatal(err)
@@ -206,12 +206,12 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got := openOf(t, x, AffectedRule); !slices.Equal(got, c.want[0]) {
-			t.Errorf("tst-004 at %s: %q; want %q", c.pending, got, c.want[0])
+			t.Errorf("chk-003 at %s: %q; want %q", c.pending, got, c.want[0])
 		}
 		Test(x, nil, nil)
 		Test(x, nil, nil)
 		if got := openOf(t, x, FlakyRule); !slices.Equal(got, c.want[1]) {
-			t.Errorf("tst-005 at %s: %q; want %q", c.flaky, got, c.want[1])
+			t.Errorf("chk-004 at %s: %q; want %q", c.flaky, got, c.want[1])
 		}
 	}
 }

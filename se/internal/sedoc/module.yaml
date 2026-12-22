@@ -1,6 +1,7 @@
 # The manifest of the element Documents (manifest/1, SET1.1). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: sedoc
+short: sdc # the prefix of all that the module registers
 commands:
   - name: doc create
     purpose: create an SE document from a template, through the write gate
@@ -101,51 +102,113 @@ commands:
     reserved: # M7: only the person trusts code (PS3.5)
       - module: "*"
 
-# The errors of the module (ER1.0): each ID starts with a word of the module.
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
 errors:
-  - id: doc.refused
+  - id: sdc-001
+    name: doc.value
+    description: A field of the document has a value that its form does not allow.
+    remedy: write a value that the finding names
+    level: error
+  - id: sdc-002
+    name: doc.unknown
+    description: The document has a field that its form does not have.
+    remedy: correct the name of the field, or take it out
+    level: error
+  - id: sdc-003
+    name: doc.missing
+    description: The document says that it is complete, and a value that its form requires is not there.
+    remedy: add the value that the finding names
+    level: error
+  - id: sdc-004
+    name: doc.state
+    description: The state of a document is draft or complete.
+    remedy: "write state: draft or state: complete"
+    level: error
+  - id: sdc-005
+    name: doc.refused
     description: The document does not say everything that its form asks for, or says it in a wrong way.
     remedy: correct each field that the line names
-  - id: doc.template
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-006
+    name: doc.template
     description: SE cannot use the form that the document names.
     remedy: check the name and the version of the form as the line says
-  - id: doc.template.conflict
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-007
+    name: doc.template.conflict
     description: A form of your own contradicts the form that it builds on. It may only ask for more.
     remedy: correct the rule that the line names, or give your form its own name
-  - id: doc.code.untrusted
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-008
+    name: doc.code.untrusted
     description: A module of the project brings code of its own, and nobody said yet that you trust it.
     remedy: read the code; if you trust it, run the command that the line gives
-  - id: doc.trust
+    level: error
+    fixed: only the person decides this
+  - id: sdc-009
+    name: doc.trust
     description: You trust a version of a module that the project does not use.
     remedy: trust the version that the line names
-  - id: doc.args
+    level: error
+    fixed: only the person decides this
+  - id: sdc-010
+    name: doc.args
     description: A part of the request for the document is missing or cannot be read.
     remedy: correct what the line names
-  - id: doc.path
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: sdc-011
+    name: doc.path
     description: A document has to be a .md file inside the project, and a page made from it another file beside it.
     remedy: give a path that fits
-  - id: doc.exists
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-012
+    name: doc.exists
     description: There is a document at this path already, and SE does not write over it.
     remedy: choose another path, or change the document that is there
-  - id: doc.missing-home
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-013
+    name: doc.missing-home
     description: The project has no document at this path.
     remedy: check the path, or make the document first
-  - id: doc.patch
+    level: error
+    fixed: what the command needs is not there
+  - id: sdc-014
+    name: doc.patch
     description: The change does not fit the document, so nothing changed.
     remedy: read the document again and make the change to the text that is there now
-  - id: doc.page
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-015
+    name: doc.page
     description: The file is not a page that SE made from a document.
     remedy: make the page again from its document
-  - id: doc.pull.pushonly
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-016
+    name: doc.pull.pushonly
     description: Changes on this kind of page cannot come back into the document.
     remedy: change the document itself, then make the page again
-  - id: doc.adapter
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-017
+    name: doc.adapter
     description: SE makes pages as html or as markdown, and you asked for something else.
     remedy: choose html or markdown
-  - id: doc.write
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: sdc-018
+    name: doc.write
     description: SE cannot write the document or its history.
     remedy: check that the disk has room and that you may write in the folder
-
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Documents"

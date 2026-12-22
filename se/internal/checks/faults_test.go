@@ -19,7 +19,7 @@ import (
 // Whatever call of a door fails during a check, each finding is in the answer, or the answer says what failed: a check
 // that did not look says no "nothing found". (A link to a file that cannot be read is no broken link: the file is there.)
 func TestNoFaultHidesAFinding(t *testing.T) {
-	want := []string{"docs/b.md:0: ids-001", "docs/hand.md:0: ids-002", "docs/a.md:4: doc-003", "ch6/contracts.json:1: des-004"}
+	want := []string{"docs/b.md:0: chk-025", "docs/hand.md:0: chk-026", "docs/a.md:4: chk-031", "ch6/contracts.json:1: chk-029"}
 	for _, args := range [][]string{{"docs/a.md", "docs/b.md", "docs/hand.md", "ch6/contracts.json"}, {"--all"}, {"--changed"}} {
 		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
