@@ -467,5 +467,8 @@ func (d disk) swap(tmp, full string) error {
 		}
 		return err
 	})
-	return errors.Join(err, last)
+	if err != nil {
+		return err
+	}
+	return last
 }
