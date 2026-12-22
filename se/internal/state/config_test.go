@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strconv"
@@ -159,15 +160,37 @@ func TestStartRestatesAfterCompactAndClear(t *testing.T) {
 	}
 }
 
-// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode
-// and the next step, with no identity line (the band shows SE), and nothing is written in the repository.
+// Finding 16 of the wave 3 review (F13, F14), after AB5.5: in a foreign project the session start says the mode, the
+// next step and the house rules (F13.a), with no identity line (the band shows SE), and nothing is written in the
+// repository. A chat that goes on has the rules, and an empty repository has none.
 func TestStartInAForeignProject(t *testing.T) {
+	own, _, _ := project(t, "work")
+	if a := Start(own, schema, startEvent("startup")); strings.Contains(a.Result, "house rules") || strings.Contains(a.Result, "source vault") {
+		t.Fatalf("an SE project gets the rules of a foreign one: %+v", a)
+	}
 	x, tree, _ := project(t, "work")
+	_ = tree.Seed("AGENTS.md", []byte("x"))
 	tree.Delete("se.yaml")
-	a := Start(x, schema, startEvent("startup"))
 	want := "mode: foreign project: SE follows the house rules and writes nothing of its own here\nnext: se new (makes it an SE project)"
-	if a.Kind != cli.Done || a.Result != want || len(a.Warnings) > 0 {
-		t.Fatalf("got %+v, want %q", a, want)
+	for _, src := range []string{"startup", "clear", "compact"} {
+		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) > 0 ||
+			!strings.HasPrefix(a.Result, want+"\nThis project is foreign. Its house rules come first, over SE's guidance.\nRead and follow AGENTS.md.\n") {
+			t.Fatalf("%s: got %+v, want %q and the house rules", src, a, want)
+		}
+	}
+	if a := Start(x, schema, startEvent("resume")); a.Result != want {
+		t.Fatalf("a chat that goes on: got %+v, want %q", a, want)
+	}
+	empty, bare, _ := project(t, "work")
+	bare.Delete("se.yaml")
+	bare.Delete(fivesteps.Path)
+	if a := Start(empty, schema, startEvent("startup")); a.Result != want {
+		t.Fatalf("an empty repository: got %+v, want %q", a, want)
+	}
+	x.VCS = unread{x.VCS}
+	if a := Start(x, schema, startEvent("startup")); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "git broke") ||
+		!strings.Contains(a.Result, "AGENTS.md") {
+		t.Fatalf("a history that does not read: got %+v, want the other rules and a warning", a)
 	}
 	if _, err := tree.Read(".se/op.log"); err == nil {
 		t.Fatal("an op log in a foreign project")
@@ -178,6 +201,11 @@ func TestStartInAForeignProject(t *testing.T) {
 		t.Fatalf("no repository: %+v", a)
 	}
 }
+
+// unread is a repository whose history cannot be read.
+type unread struct{ sio.VersionControl }
+
+func (unread) Newest(string, int) ([]sio.Commit, error) { return nil, errors.New("git broke") }
 
 // AB5.5: where SE cannot run, the start says so: the critical line of a broken installation, with its remedy.
 func TestStartSaysWhenSECannotRun(t *testing.T) {
