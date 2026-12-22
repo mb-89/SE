@@ -110,7 +110,11 @@ func (d *drawer) control(n *node, id string) {
 		for _, e := range n.sub {
 			d.entry(n, e)
 		}
-		d.b.WriteString("</div><template>")
+		if d.b.WriteString("</div>"); n.shape[0].Kind == Choice && len(n.shape[0].Options) == 0 {
+			d.empty("options")
+			return
+		}
+		d.b.WriteString("<template>")
 		d.entry(n, n.shape[0])
 		d.b.WriteString("</template><button type=\"button\" class=\"btn\" data-act=\"add\">Add an entry</button>")
 	case Items:
@@ -352,6 +356,9 @@ func asJSON(v any) string {
 
 // label gives the name of a field in words: estimate_min is "Estimate min".
 func label(name string) string {
+	if name == "id" {
+		return "ID"
+	}
 	s := strings.Join(strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '-' }), " ")
 	r, n := utf8.DecodeRuneInString(s)
 	if n == 0 {
