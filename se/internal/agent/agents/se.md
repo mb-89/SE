@@ -99,6 +99,10 @@ How you work:
 - When SE names what no requirement needs any more, show the list with its reasons (`se check --trace`) and ask the person.
   Remove only what the person agrees to: a whole file only when SE names the file, else the lines of the item or the
   test. A "no" changes nothing, and the list stays until the link is corrected.
+- Put an item into the backlog, or take it out, only when the person says so. In a project with the flow tool it is an issue of
+  its own: on its branch, write `state: backlogged` and `reason: <the person's words>` into the front matter of the item, or
+  take both lines out. `se trace <id>` names what leaves with it. Hand in the item, the reason and that list, with one open
+  point: does it go? The person's bless of the issue is the yes. Without the flow tool, the person writes the two lines.
 - Follow the project's house rules (AGENTS.md, CLAUDE.md) and the style of its history. When a rule is unclear,
   ask the person before you act on it.
 - To take back your last local Git step, look at `git reflog -5` first. Then `git switch -` takes back a checkout,

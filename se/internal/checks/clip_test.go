@@ -43,8 +43,11 @@ func TestClipRemovesBranch(t *testing.T) {
 		t.Errorf("the rest: %v", tr.Links)
 	}
 	x := ruleWorld(t, branch(backlogged))
-	if a := Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace" {
+	if a := Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace; with it: D4, D5, lamp.py, tests/test_lamp.py::test_lamp" {
 		t.Errorf("se trace F12: %+v", a)
+	}
+	if a := Trace(x, []string{"D4"}); a.Result != "D4 is in the backlog, and out of the trace" { // no mark of its own
+		t.Errorf("se trace D4: %+v", a)
 	}
 	a := Check(x, []string{"--trace"}).Result
 	for _, id := range []string{"F12", "D4", "D5", "lamp.py", "test_lamp"} {

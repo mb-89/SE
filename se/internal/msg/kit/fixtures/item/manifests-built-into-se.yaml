@@ -1551,10 +1551,6 @@
         name:
           - benchmark/advice
         port: in answer
-      backlog:
-        name:
-          - work/backlog
-        port: call request verdict
       bless:
         name:
           - work/bless
@@ -1670,10 +1666,6 @@
         name:
           - trace/current
         port: in trace
-      unbacklog:
-        name:
-          - work/unbacklog
-        port: call request answer
       verdict:
         name:
           - gate/verdict
@@ -1682,7 +1674,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 5e79e0144303
+  hash: 12dc8af04093
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -2665,10 +2657,6 @@
         schema: string | *""
     part: true
     ports:
-      backlog:
-        name:
-          - work/backlog
-        port: answer request verdict
       bless:
         name:
           - work/bless
@@ -2769,10 +2757,6 @@
         name:
           - trace/current
         port: in trace
-      unbacklog:
-        name:
-          - work/unbacklog
-        port: answer request answer
       vc-read:
         name:
           - vc/read
@@ -2787,7 +2771,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: fc8b168e4f30
+  hash: a4328f696672
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

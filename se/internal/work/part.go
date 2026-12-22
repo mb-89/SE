@@ -41,20 +41,12 @@ func start(m *Module, top string, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	ends := []func(){end}
-	for name, answer := range map[string]func(msg.Message) ([]msg.Message, error){BacklogName: m.Backlog, UnbacklogName: m.Unbacklog} {
-		if end, err := p.Answer(name, answer); err == nil {
-			ends = append(ends, end)
-		}
-	}
 	stop, err := m.Run()
 	if err != nil {
 		stop = func() {} // next/get still answers: each ask reads anew
 	}
 	return func() {
 		stop()
-		for _, end := range ends {
-			end()
-		}
+		end()
 	}
 }

@@ -38,20 +38,25 @@ type Act struct{ Name, Place string }
 // CloseIssue is the act of closing an issue on GitHub by hand. It is no request of SE: the guard reads it in the line.
 const CloseIssue = "issue/close"
 
+// MoveMark is the act of putting an item into the backlog, or of taking it out: its mark is two lines in its file (F53.a). It
+// is no request of SE: the hook reads it in the tool call. On the branch of an issue it is work that waits for the bless.
+const MoveMark = "item/backlog"
+
 // cockpit is where the person decides on the items of the project.
 const cockpit = "in the cockpit (" + api.Cockpit + "), "
 
-// Acts gives the reserved acts: each reserved request of contracts.cue by its name, and the close of an issue.
+// Acts gives the reserved acts: each reserved request of contracts.cue by its name, the move of the mark of the backlog, and
+// the close of an issue.
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
-		{"work/backlog", cockpit + `press "Backlog" on the item`},
-		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
 		{"gate/verdict", cockpit + `press "Bless" on the gate`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
+		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +
+			`write "state: backlogged" and "reason: <why>" into the front matter of the item, or take both lines out`},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
 }
@@ -107,6 +112,7 @@ func place(act string) string {
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
 	switch {
+	case a.Act == MoveMark && at.card():
 	case a.Act != "":
 		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
 			return nil, r

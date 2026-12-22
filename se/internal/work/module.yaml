@@ -68,8 +68,6 @@ ports:
   push: {port: answer request verdict, name: push/package}
   bless: {port: answer request verdict, name: work/bless}
   send-back: {port: answer request answer, name: work/send-back}
-  backlog: {port: answer request verdict, name: work/backlog}
-  unbacklog: {port: answer request answer, name: work/unbacklog}
   plan-bless: {port: answer request verdict, name: plan/bless}
   verdict: {port: call request verdict, name: checks/verdict}
   guard: {port: call action verdict, name: guard/check}

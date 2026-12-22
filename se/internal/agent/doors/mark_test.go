@@ -26,7 +26,7 @@ func calls() []struct {
 	act        string
 } {
 	type m = map[string]any
-	const put, take = "work/backlog", "work/unbacklog"
+	const put, take = "item/backlog", "item/backlog" // both ways are one act
 	return []struct {
 		name, tool string
 		in         map[string]any
@@ -53,13 +53,17 @@ func calls() []struct {
 	}
 }
 
-// F53.a: an agent neither puts an item into the backlog nor takes it out. The sentinel refuses the call before it runs,
-// names the place where the person does it, and logs one line.
-func TestAnAgentCannotSetTheMark(t *testing.T) {
+// lamp is a project with an item and one in the backlog, on the branch; flow: with the flow tool.
+func lamp(t *testing.T, flow bool, branch string) sio.IO {
+	t.Helper()
 	tree := files.NewFake(files.Rules{})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	for p, s := range map[string]string{"se.yaml": "project: {name: lamp}\n", "docs/F12.md": open, "docs/D4.md": parked} {
+	all := map[string]string{"se.yaml": "project: {name: lamp}\n", "docs/F12.md": open, "docs/D4.md": parked}
+	if flow {
+		all[".flow/flow.html"] = "the flow tool\n"
+	}
+	for p, s := range all {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
 		}
@@ -67,10 +71,45 @@ func TestAnAgentCannotSetTheMark(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
+	if branch != "main" {
+		if err := g.CheckoutNew(branch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return sio.IO{Files: tree, VCS: g, Env: map[string]string{}}
+}
+
+// F53.a: on the branch of an issue the mark is work like any other: it counts after the merge, which the person's bless of
+// the issue brings. On each other branch, and in a project without the flow tool, it is refused.
+func TestTheMarkPassesOnTheBranchOfAnIssue(t *testing.T) {
+	for _, c := range []struct {
+		flow   bool
+		branch string
+		passes bool
+	}{{true, "work/12", true}, {true, "main", false}, {true, "idea", false}, {false, "work/12", false}, {false, "main", false}} {
+		x := lamp(t, c.flow, c.branch)
+		for _, call := range calls() {
+			if call.act == "" {
+				continue
+			}
+			event, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "s-1", "cwd": "",
+				"tool_name": call.tool, "tool_input": call.in})
+			_, out, errs, _ := toolcall.Hook(t, x, string(event))
+			if refused := strings.Contains(out+errs, "reserved act"); refused == c.passes {
+				t.Errorf("%s, with the flow tool %v, on %s: %q", call.name, c.flow, c.branch, out+errs)
+			}
+		}
+	}
+}
+
+// F53.a: elsewhere an agent neither puts an item into the backlog nor takes it out. The sentinel refuses the call before it
+// runs, names the way by an issue and the person's own, and logs one line.
+func TestAnAgentCannotSetTheMark(t *testing.T) {
+	x := lamp(t, false, "main")
 	for _, c := range calls() {
 		event, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "s-1", "cwd": "",
 			"tool_name": c.tool, "tool_input": c.in})
-		_, out, errs, log := toolcall.Hook(t, sio.IO{Files: tree, VCS: g, Env: map[string]string{}}, string(event))
+		_, out, errs, log := toolcall.Hook(t, x, string(event))
 		said := out + errs
 		if c.act == "" {
 			if strings.Contains(said, "reserved act") {
@@ -78,7 +117,7 @@ func TestAnAgentCannotSetTheMark(t *testing.T) {
 			}
 			continue
 		}
-		if !strings.Contains(said, c.act+" is a reserved act") || !strings.Contains(said, "in the cockpit") {
+		if !strings.Contains(said, c.act+" is a reserved act") || !strings.Contains(said, "bless the issue") || !strings.Contains(said, "state: backlogged") {
 			t.Errorf("%s: %q; want %s refused", c.name, said, c.act)
 		}
 		if len(log) != 1 {

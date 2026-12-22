@@ -65,9 +65,13 @@ type Place struct {
 	Handover func() string
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Card says whether the call is on the branch of an issue in a project that se-flow manages; nil: it is not.
+	Card func() bool
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
+
+func (p Place) card() bool { return p.Card != nil && p.Card() }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {

@@ -11,17 +11,15 @@ import (
 	"se/internal/process/guards/line"
 )
 
-// The acts that a tool call does when it moves the mark of the backlog by hand (F53.a).
-const (
-	backlogAct   = "work/backlog"
-	unbacklogAct = "work/unbacklog"
-)
+// moveMark is the act that a tool call does when it moves the mark of the backlog, in or out (F53.a). The guard has it as
+// guard.MoveMark.
+const moveMark = "item/backlog"
 
 // aMark is the line of the mark, as a shell line may write it.
 var aMark = regexp.MustCompile(`state["']?\s*:\s*["'\\]*backlogged\b`)
 
-// Mark gives the reserved act that the tool call ev does on an item of the project with the files f: work/backlog,
-// work/unbacklog, or "" for none. It reads the file that the call writes, and no other.
+// Mark gives the reserved act that the tool call ev does on an item of the project with the files f: item/backlog, or "" for
+// none. It reads the file that the call writes, and no other.
 func Mark(f sio.Files, ev sio.Event) string {
 	var in struct {
 		Command string  `json:"command"`
@@ -66,11 +64,8 @@ func Mark(f sio.Files, ev sio.Event) string {
 	}
 	was, before := items.Backlog(old)
 	is, after := items.Backlog([]byte(text))
-	switch {
-	case after && (!before || is != was):
-		return backlogAct
-	case before && !after:
-		return unbacklogAct
+	if before != after || is != was {
+		return moveMark
 	}
 	return ""
 }
@@ -105,12 +100,8 @@ func marked(f sio.Files, command string, rel func(string) (string, bool)) string
 		if !ok {
 			continue
 		}
-		b, err := f.Read(p)
-		if _, in := items.Backlog(b); in {
-			return unbacklogAct
-		}
-		if err == nil && items.IsItem(b) || aMark.MatchString(command) {
-			return backlogAct
+		if b, err := f.Read(p); err == nil && items.IsItem(b) || aMark.MatchString(command) {
+			return moveMark
 		}
 	}
 	return ""

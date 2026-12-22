@@ -5,36 +5,25 @@ import (
 	"testing"
 )
 
-// F53.a: the mark goes into the front matter and out of it, and nothing else of the file changes.
-func TestTheMarkComesAndGoes(t *testing.T) {
-	const plain = "---\nid: F12\n# a word\nkind: requirement\n---\n\nThe lamp dims.\nstate: of the lamp\n"
-	for _, eol := range []string{"\n", "\r\n"} {
-		in := strings.ReplaceAll(plain, "\n", eol)
-		for _, why := range []string{"not for the first customer", `no: "money" # yet`, "- 12"} {
-			b, err := SetBacklog([]byte(in), why)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, ok := Backlog(b); !ok || got != why {
-				t.Errorf("%q: %q %v\n%s", why, got, ok, b)
-			}
-			if strings.Count(string(b), eol) != strings.Count(string(b), "\n") {
-				t.Errorf("line breaks: %q", b)
-			}
-			if b, _ = SetBacklog(b, "another reason"); strings.Count(string(b), "reason:") != 1 {
-				t.Errorf("a second reason: %s", b)
-			}
-			if b, _ = SetBacklog(b, ""); string(b) != in {
-				t.Errorf("out again: %q; want %q", b, in)
+// F53.a: the mark stands in the front matter of an item, with the reason of the person.
+func TestTheMarkIsRead(t *testing.T) {
+	for _, c := range []struct {
+		name, head, reason string
+		in                 bool
+	}{
+		{"no mark", "id: F12\n", "", false},
+		{"a mark", "id: F12\nstate: backlogged\nreason: not for the first customer\n", "not for the first customer", true},
+		{"a reason in quotes", "id: F12\nstate: backlogged\nreason: 'no: \"money\" # yet'\n", `no: "money" # yet`, true},
+		{"no reason", "id: F12\nstate: backlogged\n", "", true},
+		{"another state", "id: F12\nstate: open\nreason: later\n", "", false},
+		{"a page with no ID is no item", "state: backlogged\n", "", false},
+	} {
+		for _, eol := range []string{"\n", "\r\n"} {
+			b := strings.ReplaceAll("---\n"+c.head+"---\n\nThe lamp dims.\nstate: of the lamp\n", "\n", eol)
+			if reason, in := Backlog([]byte(b)); reason != c.reason || in != c.in {
+				t.Errorf("%s: %q %v; want %q %v", c.name, reason, in, c.reason, c.in)
 			}
 		}
-	}
-	folded := strings.Replace(plain, "# a word\n", "state: backlogged\nreason: >\n  two\n  lines\n# a word\n", 1)
-	if b, _ := SetBacklog([]byte(folded), ""); string(b) != plain {
-		t.Errorf("a reason of more lines: %q", b)
-	}
-	if _, ok := Backlog([]byte("---\nstate: backlogged\n---\n")); ok {
-		t.Error("a page with no ID is no item")
 	}
 }
 

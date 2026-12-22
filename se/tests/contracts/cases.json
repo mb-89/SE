@@ -10488,54 +10488,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.pages.work/backlog.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages work/backlog: Sends proof for an act: an ask that meets act carries proof (page button)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.work/backlog.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.work/backlog.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages work/backlog: Takes the answer of example \"backlog F12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.work/backlog.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.pages.work/bless.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "pages work/bless: Sends proof for an act: an ask that meets act carries proof (page button)",
@@ -10836,54 +10788,6 @@
   "run": {
    "args": {
     "case": "CT.pages.work/state.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.work/unbacklog.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages work/unbacklog: Sends proof for an act: an ask that meets act carries proof (page button)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.work/unbacklog.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.pages.work/unbacklog.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "pages work/unbacklog: Takes the answer of example \"work on F12\": the fake responder gives it; the caller does not fail",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.pages.work/unbacklog.2"
    },
    "call": "pending"
   },
@@ -15672,78 +15576,6 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.work.work/backlog.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/backlog: Answers example \"backlog F12\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/backlog.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.work/backlog.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/backlog: Refuses an agent (F64): example \"backlog F12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Backlog\"\". Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/backlog.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.work/backlog.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/backlog: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/backlog.3"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
   "id": "CT.work.work/bless.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "work work/bless: Answers example \"the design input of WP-12\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes work/packages",
@@ -16212,78 +16044,6 @@
   "run": {
    "args": {
     "case": "CT.work.work/state.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.work/unbacklog.1",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/unbacklog: Answers example \"work on F12\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/unbacklog.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.work/unbacklog.2",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/unbacklog: Refuses an agent (F64): example \"work on F12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Work on it\"\". Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/unbacklog.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.work.work/unbacklog.3",
-  "source": "se/internal/msg/contracts.cue",
-  "text": "work work/unbacklog: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.work.work/unbacklog.3"
    },
    "call": "pending"
   },

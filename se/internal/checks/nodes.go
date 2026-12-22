@@ -264,6 +264,8 @@ type graph struct {
 	below [][]edge // of a node: what rests on it
 	// clipped are the IDs of what is in the backlog, and of what hangs on it alone: they are no nodes (F53.b)
 	clipped []string
+	// hangs gives, for each of them with a mark of its own, those that left with it
+	hangs map[string][]string
 }
 
 // edge is a link that reaches a node.
@@ -332,6 +334,7 @@ func (g *graph) clip() {
 	}
 	index()
 	out := make([]bool, len(g.nodes))
+	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
 	some := false
 	for i, n := range g.nodes {
 		out[i], some = n.Later, some || n.Later
@@ -342,19 +345,27 @@ func (g *graph) clip() {
 			if out[i] {
 				continue
 			}
-			links, all := 0, true
+			var on []int
+			all := true
 			for _, l := range n.On {
 				if to, _, ok := g.find(l.ID); ok && to != i {
-					links, all = links+1, all && out[to]
+					on, all = append(on, to), all && out[to]
 				}
 			}
-			if links > 0 && all {
+			if len(on) > 0 && all {
 				out[i], grew = true, true
+				rests[i] = on
 			}
 		}
 	}
 	if !some {
 		return
+	}
+	g.hangs = map[string][]string{}
+	for i, n := range g.nodes {
+		if n.Later {
+			g.hangs[n.ID] = g.leaves(i, rests)
+		}
 	}
 	var stay []Node
 	for i, n := range g.nodes {
@@ -367,6 +378,23 @@ func (g *graph) clip() {
 	g.nodes = stay
 	slices.Sort(g.clipped)
 	index()
+}
+
+// leaves gives the IDs of what left because the node with the mark did: what hangs on it, step by step, sorted.
+func (g *graph) leaves(marked int, rests map[int][]int) []string {
+	with := map[int]bool{marked: true}
+	var ids []string
+	for grew := true; grew; {
+		grew = false
+		for i, on := range rests {
+			if !with[i] && slices.ContainsFunc(on, func(to int) bool { return with[to] }) {
+				with[i], grew = true, true
+				ids = append(ids, g.nodes[i].ID)
+			}
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // inBacklog says whether the ID names something that is clipped, or a facet of it.

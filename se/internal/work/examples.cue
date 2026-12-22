@@ -145,26 +145,6 @@ package msg
 	}
 }
 
-#requests: "work/backlog": {
-	actions:  ["press \"Backlog\""]
-	examples: "backlog F12": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on F12, press \"Backlog\", reason \"not needed for the first customer\""}
-		given: "trace/current": #Fixture & {fixture: "trace/f12-with-its-branch.yaml"}
-		ask:  {args: {item: "F12", reason: "not needed for the first customer"}, actor: "person", proof: "page button"}
-		acts: true
-		answer: allow: true
-	}
-}
-
-#requests: "work/unbacklog": {
-	actions: ["press \"Work on it\""]
-	examples: "work on F12": {
-		given: "trace/current": #Fixture & {fixture: "trace/f12-backlogged.yaml"}
-		ask:  {args: item: "F12", actor: "person", proof: "page button"}
-		acts: true
-	}
-}
-
 #requests: "plan/bless": {
 	actions:  ["on the plan, press \"Bless\""]
 	examples: "bless the plan": {
