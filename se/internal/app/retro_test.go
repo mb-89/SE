@@ -92,6 +92,14 @@ func TestRetroDocumentFitsItsTemplate(t *testing.T) {
 	if code, _, errs := run(x, "", "retro"); code != 0 {
 		t.Fatal(errs)
 	}
+	if text, isErr := callTool(t, x, "se_retro", `{"findings": "- {class: New, what: a, evidence: b, decision: {today: t, criteria: [{key: k, label: K, weight: 1}], ways: [{name: A, action: a, marks: {k: 1}}, {name: B, action: b, marks: {k: 2}}]}}"}`); isErr || !strings.Contains(text, "1 finding is added to retro #1. ") {
+		t.Errorf("a judged finding: %v %q", isErr, text)
+	}
+	for _, args := range [][]string{{"retro", "--findings", "x"}, {"retro", "--overhaul", "--findings", "x"}} {
+		if code, _, errs := run(x, "", args...); code != 2 || !strings.Contains(errs, "remedy: ") {
+			t.Errorf("%v: %d %q", args, code, errs)
+		}
+	}
 	check("as written")
 	_, ds, err := learn.Decisions(x.Files)
 	if err != nil {
@@ -102,7 +110,7 @@ func TestRetroDocumentFitsItsTemplate(t *testing.T) {
 		all = append(all, learn.Reply{ID: d.ID, Answer: retrospect.Answer{Act: retrospect.Bless, Text: "yes", Version: d.Version(1)}})
 	}
 	out, err := learn.Decide(x, learn.Who{Actor: "person", Proof: "page button", Name: "Kim"}, all)
-	if err != nil || len(out) == 0 || out[0].Refusal != nil {
+	if err != nil || len(out) != 2 || out[0].Refusal != nil {
 		t.Fatalf("%+v %v", out, err)
 	}
 	check("answered")

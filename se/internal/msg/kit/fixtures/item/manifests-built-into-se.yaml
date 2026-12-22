@@ -1343,6 +1343,8 @@
   v: 1
 - body: ""
   fields:
+    agents:
+      - agents/se-retro.md
     code:
       - internal/learn
     commands:
@@ -1365,6 +1367,9 @@
           - help: run an overhaul now, due or not
             name: overhaul
             type: bool
+          - help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
+            name: findings
+            type: text
         name: retro
         needs_agent: true
         places:
@@ -1497,7 +1502,7 @@
         name: git.retro
         remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
     title: Learn
-  hash: 307eb7d0fab8
+  hash: fa54dd82f594
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

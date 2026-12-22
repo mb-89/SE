@@ -453,53 +453,79 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 	}
 }
 
-// serves: F22.e
-// A person's answers stand in the document of the newest retro and in its report. The next retro names what is blessed and
-// not built, until a commit names it in its trailer.
+// serves: F22.d, F22.e
+// Judged findings join the newest retro: no other retro starts, and no file outside its folder changes. The person's answers
+// stand in the document and in the report. The next retro names what is blessed and not built, until a commit names it in its
+// trailer.
 func TestAnsweredDocumentIsTheRecord(t *testing.T) {
 	x, tree, g, h, c := retroWorld(t)
+	x.Home = "/root"
 	me := Who{Actor: "person", Proof: "page button", Name: "Kim"}
 	if _, _, err := Decisions(x.Files); err == nil || !strings.Contains(err.Error(), "there is no retro") {
 		t.Errorf("no retro: %v", err)
 	}
-	h.Chats["c1"] = []string{`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
-		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}
+	if _, err := AddFindings(x, "- {class: a, what: b, evidence: c, action: d}"); err == nil || !strings.Contains(err.Error(), "there is no retro") {
+		t.Errorf("findings with no retro: %v", err)
+	}
+	_ = tree.Seed(".se/corrections.yaml", []byte("format: corrections/1\ncorrection:\n  - {id: c-1, words: no slang, check: ''}\n  - {id: c-2, words: held, check: prose.ste}\n"))
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	before, _ := g.Changed("HEAD")
 	r := mustRetro(t, x, Ask{})
+	if !slices.Equal(r.Report.Corrections, []string{"no slang"}) {
+		t.Errorf("the corrections: %v", r.Report.Corrections)
+	}
+	read := func(p string) string { b, _ := tree.Read(r.Dir + "/" + p); return string(b) }
+	doc := read("retro.yaml")
+	if _, err := AddFindings(x, "- {class: a, what: b, action: d}"); err == nil || !strings.Contains(err.Error(), "no evidence") || read("retro.yaml") != doc {
+		t.Errorf("a finding with a fault: %v", err)
+	}
+	out, err := AddFindings(x, `
+- {class: Corrections without a rule, what: say it once, evidence: note n-1, action: make it a rule}
+- class: Slow checks
+  what: the texts
+  evidence: note n-2 of /root/a
+  decision: {today: all, criteria: [{key: speed, label: Speed, weight: 3}], ways: [{name: One, action: some, marks: {speed: 1}}, {name: Two, action: none, marks: {speed: 2}}]}
+`)
+	if err != nil || out.Dir != r.Dir || !strings.Contains(out.Text, "2 findings are added to retro #1. ") || !strings.Contains(out.Text, "1 is a decision of yours.") {
+		t.Fatalf("%+v %v", out, err)
+	}
+	change := read("what-we-change.md")
+	if !strings.Contains(change, "say it once") || !strings.Contains(change, "no slang") || !strings.Contains(change, `[[decision-01\|your decision]]`) ||
+		!strings.Contains(change, retro.Facts(r.Report)) || !strings.Contains(read("decision-01.md"), "```pugh") || strings.Contains(read("decision-01.md"), "/root/a") ||
+		!strings.Contains(read("manifest.md"), "\n  - [[decision-01|the texts]]\n  - [[anything-else|") {
+		t.Errorf("the report:\n%s\n%s\n%s", change, read("manifest.md"), read("decision-01.md"))
+	}
 	n, ds, err := Decisions(x.Files)
-	if err != nil || n != 1 || len(ds) < 2 {
+	if err != nil || n != 1 || len(ds) != 2 || ds[0].Suggest != "B" {
 		t.Fatalf("%d %+v %v", n, ds, err)
 	}
-	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in " + "/root/a"}}
-	x.Home = "/root"
+	bless := Reply{ds[0].ID, retro.Answer{Act: retro.Bless, Version: ds[0].Version(1), Text: "Yes, in /root/a"}}
 	for _, who := range []Who{{Actor: "agent", Proof: "page button"}, {Actor: "person"}, {}} {
 		if _, err := Decide(x, who, []Reply{bless}); err == nil || !strings.Contains(err.Error(), "reserved act") {
 			t.Errorf("%+v: %v", who, err)
 		}
 	}
-	before, _ := g.Changed("HEAD")
-	out, err := Decide(x, me, []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
-	if err != nil || len(out) != 2 || out[0].Text != "Blessed." || out[0].Refusal != nil || out[1].Refusal == nil {
-		t.Fatalf("one good and one bad answer: %+v %v", out, err)
+	told, err := Decide(x, me, []Reply{bless, {"decision-77", retro.Answer{Act: retro.Bless}}})
+	if err != nil || len(told) != 2 || told[0].Text != "Blessed." || told[0].Refusal != nil || told[1].Refusal == nil {
+		t.Fatalf("one good and one bad answer: %+v %v", told, err)
 	}
 	if _, ds, _ = Decisions(x.Files); ds[0].Answer == nil || ds[0].Answer.By != "Kim" || !ds[0].Answer.At.Equal(c.Now()) || ds[0].Answer.Text != "Yes, in ~/a" {
 		t.Errorf("the document: %+v", ds[0].Answer)
 	}
-	if b, _ := tree.Read(r.Dir + "/" + ds[0].ID + ".md"); !strings.Contains(string(b), "**Blessed.** “Yes, in ~/a”") {
-		t.Errorf("the chapter:\n%s", b)
+	if s := read("decision-01.md"); !strings.Contains(s, "**Blessed.** “Yes, in ~/a”") {
+		t.Errorf("the chapter:\n%s", s)
 	}
 	if after, _ := g.Changed("HEAD"); !slices.Equal(before, after) {
 		t.Errorf("Git sees changes: %v, before %v", after, before)
 	}
-	delete(h.Chats, "c1")
 	c.Advance(time.Hour)
-	want := "blessed: retro-1/" + ds[0].ID + ", " + ds[0].Title
-	if r := mustRetro(t, x, Ask{}); !strings.Contains(r.Text, want) {
-		t.Errorf("%q; want %q", r.Text, want)
+	if r := mustRetro(t, x, Ask{}); r.Report.Number != 2 || !strings.Contains(r.Text, "blessed: retro-1/decision-01, the texts\nthe chosen option: Two: none") {
+		t.Errorf("the next retro: %d %q", r.Report.Number, r.Text)
 	}
-	if out, err := Decide(x, me, []Reply{bless}); err != nil || out[0].Refusal == nil {
-		t.Errorf("an answer from the page of the older retro: %+v %v", out, err)
+	if told, err := Decide(x, me, []Reply{bless}); err != nil || told[0].Refusal == nil {
+		t.Errorf("an answer from the page of the older retro: %+v %v", told, err)
 	}
-	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/" + ds[0].ID}}); err != nil {
+	if _, err := g.CommitEmpty("build it", sio.Trailers{{Key: retro.Trailer, Value: "retro-1/decision-01"}}); err != nil {
 		t.Fatal(err)
 	}
 	if bs := Blessed(x); len(bs) != 0 {
