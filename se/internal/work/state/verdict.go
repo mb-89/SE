@@ -1,6 +1,7 @@
 package state
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -70,29 +71,56 @@ func Backlogged(text string) bool {
 
 var backlogState = regexp.MustCompile(`(?m)^state:\s*backlogged\s*$`)
 
-// Point is an open point of a report: an item OP1 with its text, and the place it goes to ("To: chapter 6").
-type Point struct{ ID, Text, To string }
-
-// Points gives the open points of a report, its items "- OP1: ... To: ...".
-func Points(text string) []Point {
-	to := []msg.Named{{Name: "To"}}
-	var out []Point
-	for _, id := range itemIDs(text, "OP") {
-		body := item(text, "OP", id)
-		out = append(out, Point{ID: id, Text: strings.TrimSpace(body), To: strings.TrimSpace(label(body, "To", to))})
+// Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the
+// section. A report with no such section has none: it was written before the reviews had one.
+func Points(text string) ([]msg.OpenPoint, []string) {
+	body, ok := section(text, msg.PointsHeading)
+	if !ok {
+		return nil, nil
 	}
-	return out
+	return msg.Points(body)
 }
 
-// Chapter gives the chapter that the point goes to, or "".
-func (p Point) Chapter() string {
-	if m := toChapter.FindStringSubmatch(p.To); m != nil {
-		return m[1]
+// PointFaults gives what the open points of a review lack (PS2.12), for each hold with a verdict: each is whole, and a
+// review that lets the chapter pass has none without a place to go. The end of the gate asks for them (Missing does not):
+// a review that has its verdict stays as it is.
+func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
+	var out []string
+	for _, h := range holds {
+		if !h.Verdict {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := section(text, msg.PointsHeading); !ok {
+			out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, msg.PointsHeading, pointsSay))
+			continue
+		}
+		ps, faults := Points(text)
+		for _, x := range faults {
+			out = append(out, fmt.Sprintf("%q of %s %s", msg.PointsHeading, h.In, x))
+		}
+		v, _ := proposal(text)
+		for _, p := range ps {
+			for _, x := range p.Faults() {
+				out = append(out, p.ID+" of "+h.In+" "+x)
+			}
+			if v.Word != Failed && !p.Settled() {
+				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
+				if p.Disposition == "person" {
+					to = "ask the person, and write what they say as its Disposition: an issue, a later chapter or backlog"
+				}
+				out = append(out, p.ID+" of "+h.In+" has no place to go: "+to)
+			}
+		}
 	}
-	return ""
+	return out, nil
 }
 
-var toChapter = regexp.MustCompile(`(?i)^\W*chapter\s+([0-9]+)\b`)
+// pointsSay tells what stands below the heading "Open points" of a review.
+const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with "Criticality: high", "medium" or "low" in Problem, or the word none`
 
 // Line gives the verdict as a line of text: "passed, by Kim".
 func (v Verdict) Line() string { return v.Word + ", by " + v.By }

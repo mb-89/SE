@@ -26,7 +26,7 @@ package msg
 	actions:   ["open the process view"]
 	examples: "gate 6 open": {
 		given: "items/changed": #Fixture & {fixture: "item/project-at-gate-6.yaml"}
-		then: "gate-6":         {state: "open", open_points: 2}
+		then: "gate-6":         {state: "open", open_points: [{id: "OP1", criticality: "high"}, {id: "OP2", disposition: "chapter 7"}]}
 	}
 	examples: "the process view with CR-4": {
 		from: {story: "story-03.2-feed-forward-a-late-idea", line: "cockpit: open the process view"}

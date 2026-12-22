@@ -26,13 +26,17 @@ const (
 	IssuesName     = "host/issues"
 )
 
-// Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, and
-// the values its field state takes (none: it has no state).
+// OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
+const OpenPoint = "open point"
+
+// Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, those it may
+// have, and the values its field state takes (none: it has no state).
 type Disposition struct {
-	Name   string
-	Says   string
-	Needs  []string
-	States []string
+	Name     string
+	Says     string
+	Needs    []string
+	Optional []string
+	States   []string
 }
 
 // Dispositions gives the dispositions table (LN1.4, the person's change at bless: "keep the possible dispositions
@@ -44,8 +48,9 @@ func Dispositions() []Disposition {
 		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
 		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
 		{Name: "backlogged", Says: "parked in backlog.md (DEC-U74)", Needs: []string{"reason"}},
-		{Name: "decision", Says: "an open point: a decision to take", Needs: []string{"question", "state"},
-			States: []string{"open"}},
+		{Name: OpenPoint, Says: "what this work cannot settle; needs is decision, mechanism, access or design, criticality is high, medium or low, " +
+			"goes_to is an issue (#12), a later chapter (chapter 6), backlog or person", Needs: []string{"point", "problem", "needs", "why_not", "proposal", "criticality"},
+			Optional: []string{"goes_to"}},
 	}
 }
 
@@ -54,6 +59,24 @@ type Entry struct {
 	Note        string
 	Disposition string
 	Fields      map[string]string
+}
+
+// point gives the entry as an open point.
+func (e Entry) point(id string) msg.OpenPoint {
+	f := func(k string) string { return strings.TrimSpace(e.Fields[k]) }
+	return msg.OpenPoint{ID: id, Point: f("point"), Problem: f("problem"), Needs: f("needs"), WhyNot: f("why_not"), Proposal: f("proposal"),
+		Criticality: f("criticality"), Disposition: f("goes_to")}
+}
+
+// Points gives the open points of the report, OP1, OP2 and so on in the order of its entries.
+func (r Report) Points() []msg.OpenPoint {
+	var out []msg.OpenPoint
+	for _, e := range r.Entries {
+		if e.Disposition == OpenPoint {
+			out = append(out, e.point(fmt.Sprintf("OP%d", len(out)+1)))
+		}
+	}
+	return out
 }
 
 // Report is the report of one package (Package, the field report) or of one gate or retro (At).
@@ -154,6 +177,9 @@ func names(table []Disposition) string {
 // problems gives what is wrong with e under table, as "has no owner".
 func (e Entry) problems(table []Disposition) []string {
 	i := slices.IndexFunc(table, func(d Disposition) bool { return d.Name == e.Disposition })
+	if i < 0 && e.Disposition == "decision" { // the word for it until PS2.12
+		return []string{`has the disposition "decision"; write "` + OpenPoint + `", with the fields it needs`}
+	}
 	if i < 0 {
 		return []string{fmt.Sprintf("has the disposition %q, not one of %s", e.Disposition, names(table))}
 	}
@@ -168,9 +194,12 @@ func (e Entry) problems(table []Disposition) []string {
 		out = append(out, fmt.Sprintf("has the state %q, not one of %s", v, strings.Join(d.States, ", ")))
 	}
 	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
-		if strings.TrimSpace(e.Fields[k]) != "" && !slices.Contains(d.Needs, k) {
+		if strings.TrimSpace(e.Fields[k]) != "" && !slices.Contains(d.Needs, k) && !slices.Contains(d.Optional, k) {
 			out = append(out, fmt.Sprintf("has the field %s, which %s does not take", k, d.Name))
 		}
+	}
+	if d.Name == OpenPoint && len(out) == 0 {
+		out = e.point("OP1").Faults()
 	}
 	return out
 }
@@ -184,7 +213,7 @@ type front struct {
 
 // Render gives the file of r: front matter {package or at, notes}, a line per disposition of the table, then one
 // section per entry, headed by the note id, with the line "disposition:" and one "key: value" line per field. The
-// agent fills the empty values of a draft. The file never holds the text of a note.
+// agent fills the empty values of a draft. The open points stand at the end once more, as the table of the issues. The file never holds the text of a note.
 func (r Report) Render() string {
 	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
@@ -192,6 +221,9 @@ func (r Report) Render() string {
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
 		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
+		if len(d.Optional) > 0 {
+			b.WriteString("; it may have " + strings.Join(d.Optional, ", "))
+		}
 		if len(d.States) > 0 {
 			b.WriteString("; state " + strings.Join(d.States, " or "))
 		}
@@ -207,6 +239,9 @@ func (r Report) Render() string {
 			b.WriteString(k + ": " + strings.TrimSpace(e.Fields[k]) + "\n")
 		}
 	}
+	if ps := r.Points(); len(ps) > 0 {
+		b.WriteString("\n## " + msg.PointsHeading + "\n\n" + msg.PointTable(ps))
+	}
 	return b.String()
 }
 
@@ -215,7 +250,7 @@ func fieldOrder(e Entry) []string {
 	var out []string
 	for _, d := range Dispositions() {
 		if d.Name == e.Disposition {
-			for _, k := range d.Needs {
+			for _, k := range slices.Concat(d.Needs, d.Optional) {
 				if _, ok := e.Fields[k]; ok {
 					out = append(out, k)
 				}
@@ -245,6 +280,9 @@ func Parse(text string) (Report, error) {
 	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
 	for i, line := range strings.Split(body, "\n") {
+		if strings.TrimSpace(line) == "## "+msg.PointsHeading { // SE makes this part from the entries
+			break
+		}
 		if id, ok := strings.CutPrefix(line, "## "); ok {
 			r.Entries = append(r.Entries, Entry{Note: strings.TrimSpace(id), Fields: map[string]string{}})
 			cur = &r.Entries[len(r.Entries)-1]

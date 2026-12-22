@@ -74,7 +74,7 @@ func settled(x sio.IO, prep string) (notes.Report, error) {
 func questions(r notes.Report) []string {
 	var out []string
 	for _, e := range r.Entries {
-		if e.Disposition == "decision" {
+		if e.Disposition == notes.OpenPoint {
 			out = append(out, e.Note)
 		}
 	}
@@ -199,7 +199,8 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 		if err != nil {
 			return nil, err
 		}
-		for _, p := range wstate.Points(report) {
+		ps, _ := wstate.Points(report)
+		for _, p := range ps {
 			if p.Chapter() != chapter {
 				continue
 			}
@@ -242,8 +243,9 @@ func unsettled(x sio.IO, g state.Step, backlog []wstate.Answer) *cli.Answer {
 		return refuse("the report of "+g.ID+" cannot be read ("+err.Error()+")", "check "+state.Places(g))
 	}
 	var lack []string
-	for _, p := range wstate.Points(report) {
-		if p.To == "" {
+	ps, _ := wstate.Points(report)
+	for _, p := range ps {
+		if !p.Settled() {
 			lack = append(lack, p.ID)
 		}
 	}
@@ -260,7 +262,7 @@ func unsettled(x sio.IO, g state.Step, backlog []wstate.Answer) *cli.Answer {
 	}
 	if len(lack) > 0 {
 		return refuse(g.ID+" cannot pass: these open points have no place to go: "+strings.Join(lack, ", "),
-			`write each into the report as "- OP1: ... To: <chapter, backlog or other place>", with the name of its note`)
+			`write each into the table "Open points" of the report, with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	items, err := backlogged(x)
 	if err != nil {
