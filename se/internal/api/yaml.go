@@ -33,7 +33,7 @@ func YAML(path, want string, b []byte, v any) error {
 var (
 	yamlPrefix  = regexp.MustCompile(`^yaml: (unmarshal errors:\n)?\s*`)
 	yamlUnknown = regexp.MustCompile(`field (\S+) not found in type .*`)
-	yamlUnfit   = regexp.MustCompile("cannot unmarshal !!(\\w+)( `[^`]*`)? into .*")
+	yamlUnfit   = regexp.MustCompile("cannot unmarshal !!(\\w+)((?s: `.*?`)?) into .*")
 	yamlBreak   = regexp.MustCompile(`\n\s*`)
 )
 
