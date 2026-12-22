@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 
+	"se/internal/api"
 	"se/internal/msg"
 	"se/internal/pages/frame"
 )
@@ -83,17 +84,13 @@ func (l *List) unknown(name string) error {
 		Remedy: "ask for one of: " + fmt.Sprint(l.Names())}
 }
 
-// CockpitBase is the address of se-flow's dev page (the person, 21 Dec); the part after # names the repositories it
-// shows.
-const CockpitBase = "https://mb-89.github.io/se-flow/dev/"
-
-// CockpitLink gives the cockpit's link for the repository owner/name; with none, the bare page, which shows the
-// person's stored list.
+// CockpitLink gives the cockpit's link for the repository owner/name, which stands after # (repos); with none, the bare
+// page, which shows the person's stored list.
 func CockpitLink(repo string) string {
 	if repo == "" {
-		return CockpitBase
+		return api.Cockpit
 	}
-	return CockpitBase + "#repos=" + repo
+	return api.Cockpit + "#repos=" + repo
 }
 
 // HoldsAll keeps the whole page: every view and item with all its fields. Documents use it (DEC-U54).

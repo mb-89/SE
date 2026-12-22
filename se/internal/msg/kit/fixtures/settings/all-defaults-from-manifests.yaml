@@ -97,6 +97,12 @@
   v: 1
   value: info
 - by: se
+  key: guard.acts.reserved
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.card.direct-write
   source: default
   type: settings

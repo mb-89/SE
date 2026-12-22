@@ -356,7 +356,7 @@ func (p *problems) value(field, typ string, def any, values []string) {
 // Parse reads one manifest. path is the file's path in the repository; it names the file in a refusal.
 func Parse(path string, data []byte) (*Manifest, error) {
 	p := &problems{path: path}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec := yaml.NewDecoder(bytes.NewReader(bytes.ReplaceAll(data, []byte("{cockpit}"), []byte(api.Cockpit))))
 	dec.KnownFields(true)
 	var m Manifest
 	if err := dec.Decode(&m); err != nil {

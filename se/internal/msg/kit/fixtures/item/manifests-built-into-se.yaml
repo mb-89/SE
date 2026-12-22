@@ -1678,7 +1678,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: ea9b1ce07ce0
+  hash: 5e79e0144303
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1763,6 +1763,9 @@
       - kind: guard
         text: The old shells pass arguments to programs as one string and break quotes and empty arguments.
         topic: guard.shell.old-shell
+      - kind: guard
+        text: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+        topic: guard.acts.reserved
       - kind: guard
         text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         topic: guard.card.direct-write
@@ -2078,6 +2081,12 @@
         match: []
         name: shell.old-shell
         remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: only a person does a reserved act (F64)
+        help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+        level: block
+        match: []
+        name: acts.reserved
+        remedy: the person does it
       - expectation: a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)
         help: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         level: block
@@ -2091,7 +2100,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 3c271fe9c8f4
+  hash: 5228f43fe681
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

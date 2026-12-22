@@ -153,13 +153,15 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		defer done()
 		at = p
 	}
-	runs := simple(a)
-	if v, err := e.reserved(a, runs, at); err != nil {
+	runs := simple(a, at.Env)
+	act, err := reserved(a, runs, at)
+	if err != nil {
 		return nil, err
-	} else if v != nil {
-		return []msg.Message{v}, nil
 	}
 	found := e.verdicts(a, runs, at)
+	if act != nil {
+		found = append([]*msg.Verdict{e.refusal(*act)}, found...)
+	}
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}, nil
 	}
@@ -232,11 +234,11 @@ func (e *Element) refusal(x line.Entry) *msg.Verdict {
 
 // simple gives the simple commands of the action: those of its line for a shell, else the tool with its arguments. A
 // line that cannot be read has none: the rule shell.unparsed refuses it.
-func simple(a *msg.Action) []shell.Run {
+func simple(a *msg.Action, env map[string]string) []shell.Run {
 	if !shell.Shell(a.Tool) {
 		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
 	}
-	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh")
+	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
 	return runs
 }
 
@@ -285,6 +287,7 @@ func (e *Element) shellRules(at Place) shell.Rules {
 	if v, err := e.port.Read(InstallName); err == nil {
 		r, _ = shell.FromInstall(v)
 	}
+	r.Env = at.Env
 	if at.Files != nil {
 		r.Read = at.Files.Read
 	}

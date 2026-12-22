@@ -114,10 +114,15 @@ sentinel:
     help: "The old shells pass arguments to programs as one string and break quotes and empty arguments."
     expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
     remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+  - name: acts.reserved
+    help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+    level: block
+    expectation: only a person does a reserved act (F64)
+    remedy: the person does it
   - name: card.direct-write
     help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
-    remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from https://mb-89.github.io/se-flow/dev/"
+    remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - name: shell.unparsed
     help: "The guard cannot see what the line runs."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"

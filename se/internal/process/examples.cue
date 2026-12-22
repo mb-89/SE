@@ -56,7 +56,7 @@ package msg
 	}
 	examples: "a bless by the agent": {
 		ask:    {actor: "agent", via: "hook", tool: "se", args: ["work", "bless"], paths: [], act: "work/bless"}
-		answer: {allow: false, guard: "rung", expectation: =~"only a person", remedy: =~"press \"Bless\""}
+		answer: {allow: false, guard: "acts.reserved", expectation: =~"only a person", remedy: =~"press \"Bless\""}
 	}
 	errors: "an unknown actor or a missing proof": {
 		ask:            {actor: "robot", via: "hook", tool: "git", args: ["push"], paths: []}

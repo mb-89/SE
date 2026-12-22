@@ -26,7 +26,7 @@ func grammars() map[string]grammar {
 		"line-length size reference iterations random-source"
 	return map[string]grammar{
 		"env": {short: "uCS", long: run, prefix: true}, "timeout": {short: "sk", long: run, prefix: true},
-		"nohup": {long: run, prefix: true}, "nice": {short: "n", long: run, prefix: true},
+		"nohup": {long: run, prefix: true}, "setsid": {long: run, prefix: true}, "nice": {short: "n", long: run, prefix: true},
 		"exec": {short: "a", long: run, prefix: true}, "command": {long: run, prefix: true},
 		"builtin": {long: run, prefix: true}, "time": {short: "fo", long: run, prefix: true},
 		"sudo": {short: "ugCDhprtU", long: run, prefix: true}, "doas": {short: "uC", long: run, prefix: true},
