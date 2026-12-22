@@ -127,8 +127,7 @@ waiting:
       - internal/pages/data.Module.Serve
       - internal/pages/data.ReadBack
       - internal/pages/frame.Frame.Build
-  - {card: "PG2.1 #2558", parts: [internal/pages/view]}
-  - {card: "PG2.3 #2560", parts: [internal/pages/forms/widgets]}
+  - {card: "PG2.3 #2560", parts: [internal/pages/forms/widgets, internal/pages/view]}
   - {card: "PG2.2 #2559", parts: [internal/pages/save]}
   - {card: "PG3.3 #2562", parts: [internal/pages/review, internal/pages/review/comments.Checker.Defines]}
   - card: "VC3.2, the forge door for pull requests and releases"

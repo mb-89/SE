@@ -227,11 +227,11 @@ func TestKinds(t *testing.T) {
 
 	d := form(t, schema, doc)
 	for name, want := range map[string][]string{
-		"title":    {"<textarea", "required"},
+		"title":    {"<textarea", "required", `<span class="help">What was tested, in one line.</span>`},
 		"result":   {`type="radio"`, `value="&#34;passed&#34;" checked`},
 		"status":   {"Not set (SE uses draft)", `value="" checked`},
 		"site":     {"<select", `value="&#34;test track&#34;" selected`, `<option value="">Not set</option>`},
-		"runs":     {`inputmode="numeric" value="3"`},
+		"runs":     {`inputmode="numeric" value="3"`, `<p class="hint">a whole number, at least 1</p>`},
 		"distance": {`inputmode="decimal" value="38.5"`},
 		"repeat":   {">Yes<", `value="false" checked>No<`},
 		"people":   {`value="Ana Lima"`, ">Add an entry<", "<template>"},
@@ -245,6 +245,9 @@ func TestKinds(t *testing.T) {
 			html, _, _ = strings.Cut(html, `data-n="`+order[i+1]+`"`)
 		}
 		holds(t, name, html, want...)
+	}
+	if strings.Contains(part(t, d.HTML, "site"), "required") {
+		t.Error("an optional field says that it is required")
 	}
 	if !slices.Equal(d.ReadOnly, []string{"/readings"}) {
 		t.Errorf("read-only: %v", d.ReadOnly)
@@ -310,6 +313,23 @@ func TestProblemsAtTheirWidget(t *testing.T) {
 	holds(t, "the marks", d.HTML, `data-n="precision"`, ">precision <", ">Mark <", "No field here yet")
 	if strings.Contains(d.HTML, `data-k="gone"`) {
 		t.Errorf("a wrong key takes the marks away:\n%s", d.HTML)
+	}
+}
+
+// W-4 in a list: the problem of an entry and of an item shows there once, with the refused value, and an entry or item of
+// another type than the template wants stays with its value.
+func TestProblemsInLists(t *testing.T) {
+	schema, doc := kinds(t)
+	doc["levels"] = []any{2.0, "nine", map[string]any{"a": 1.0}}
+	doc["marks"] = []any{map[string]any{"grade": 1.0}, "loose"}
+	d := form(t, schema, doc, Problem{"/levels/1", "nine is no level"}, Problem{"/marks/0", "this mark is wrong"}, Problem{"/marks/1", "no mark"})
+	levels := d.HTML[strings.Index(d.HTML, `data-n="levels"`):strings.Index(d.HTML, `data-n="weather"`)]
+	holds(t, "the levels", levels, `value="2"`, `value="nine" aria-invalid="true"`, "<p>nine is no level</p>", `data-v="{&#34;a&#34;:1}"`, "The document holds: {&#34;a&#34;:1}")
+	marks := d.HTML[strings.Index(d.HTML, `data-n="marks"`):strings.Index(d.HTML, `data-n="readings"`)]
+	holds(t, "the marks", marks, "<p>this mark is wrong</p>", "<p>no mark</p>", `data-v="&#34;loose&#34;"`, "The document holds: &#34;loose&#34;")
+	top, _, _ := strings.Cut(d.HTML, `data-n="title"`)
+	if strings.Contains(top, `class="err"`) {
+		t.Errorf("a problem of a list is at the top too:\n%s", top)
 	}
 }
 
