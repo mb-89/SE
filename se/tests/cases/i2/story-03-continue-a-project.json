@@ -311,11 +311,11 @@
    "stdout_contains": [
     "200 bar",
     "go run ./src",
-    "?"
+    "example"
    ]
   },
   "status": "ready",
-  "note": "A concrete input in a question. The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
+  "note": "It asks for an example and proposes a concrete input. The words are the agent's: the recorded walk shows the form, the real one the agent. SE's instructions for the agent ask for it."
  },
  {
   "id": "S3.u5.e2",
