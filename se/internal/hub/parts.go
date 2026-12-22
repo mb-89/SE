@@ -116,6 +116,19 @@ func (p *partHost) untilUp(f msg.Finding) {
 	p.finding(f)
 }
 
+// leave makes every bus of the daemon answer what it took and take no more; the one of a stuck part is closed already.
+func (p *partHost) leave(but string) {
+	p.mu.Lock()
+	buses := maps.Clone(p.buses)
+	p.mu.Unlock()
+	delete(buses, but)
+	var wg sync.WaitGroup
+	for _, b := range buses {
+		wg.Go(func() { b.leave(clock.Real{}) })
+	}
+	wg.Wait()
+}
+
 // drop closes the bus of the workspace ws: the asks that wait for its stuck part get their error at once.
 func (p *partHost) drop(ws string) {
 	p.mu.Lock()

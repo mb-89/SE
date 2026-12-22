@@ -1,0 +1,387 @@
+package hub
+
+// A client outlasts its hub: when another daemon takes over (handover.go), or starts after a crash, a command that
+// works goes on with that one. The hub that leaves first answers what it took, refuses what comes later with
+// idLeaves, and ends its clients' connections before it reads its values. So the client knows what to do again:
+//   - an ask that the hub refused, or never got, goes to the next hub;
+//   - an ask that was cut is not asked again: its responder may have done it;
+//   - a read or a write of a value is done again: it gives the same;
+//   - a swap over two hubs is a lost swap (ErrMoved), as the revisions are others: its caller reads again.
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"sync"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+)
+
+// The errors of a connection whose hub is gone.
+var (
+	// ErrClosed: the connection has ended, and nothing was sent.
+	ErrClosed = errors.New("nats: connection closed")
+	// errCut: the connection ended while an ask waited for its answer.
+	errCut = errors.New("the hub ended while it waited for the answer")
+	// errLeaves: the hub leaves its place and did not take the ask.
+	errLeaves = errors.New("the hub leaves its place to another one")
+)
+
+// idLeaves is the ID of the refusal of a hub that leaves.
+const idLeaves = "hub.leaves"
+
+// leavesReply is the reply of a hub that leaves.
+func leavesReply() []byte {
+	return refusedReply(refusedID(idLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
+		"run the command again"))
+}
+
+// leaves says whether raw is the reply of a hub that leaves.
+func leaves(raw []byte) bool {
+	if !bytes.Contains(raw, []byte(idLeaves)) {
+		return false
+	}
+	var r msg.Reply
+	return json.Unmarshal(raw, &r) == nil && r.Refused != nil && r.Refused.ID == idLeaves
+}
+
+// leaveWait is how long a hub that leaves works on the asks it took: a hook waits 2 s in all.
+const leaveWait = time.Second
+
+// leave makes b refuse each new ask from outside, and waits for the answers to those it took. The daemon's own parts
+// ask on the subject of the bus alone and still get their answers.
+func (b *Bus) leave(c sio.Clock) {
+	b.mu.Lock()
+	b.leaving = true
+	b.mu.Unlock()
+	for end := c.Now().Add(leaveWait); c.Now().Before(end); c.Sleep(poll) {
+		b.mu.Lock()
+		n := b.working
+		b.mu.Unlock()
+		if n == 0 {
+			return
+		}
+	}
+}
+
+// begin counts an ask that a responder of b takes; false: b leaves and takes none from outside.
+func (b *Bus) begin(outside bool) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.leaving && outside {
+		return false
+	}
+	b.working++
+	return true
+}
+
+func (b *Bus) end() { b.mu.Lock(); b.working--; b.mu.Unlock() }
+
+// lastTries is how often one operation goes to another hub.
+const lastTries = 3
+
+// lasting is a client's Conn that goes on with the next hub.
+type lasting struct {
+	m     Machine
+	clock sio.Clock
+	dial  func() (Conn, error) // joins the hub that runs, or starts one
+
+	mu     sync.Mutex // held while the connection changes
+	conn   Conn
+	url    string // where conn's hub listens
+	epoch  int    // counts the hubs
+	closed bool   // the client closed it
+	subs   map[int]*lastSub
+	next   int
+	bucket Bucket // of conn, by the one name a client uses
+	name   string
+	fill   func(Bucket) error // fills a bucket with the defaults (seed)
+	after  []func()           // what onReconnect gave
+}
+
+// lastSub is a subscription, a responder or a watch: how it starts on a connection, and its stop there.
+type lastSub struct {
+	start func() (func(), error)
+	stop  func()
+}
+
+// lastingOver gives the lasting connection that dial makes.
+func lastingOver(m Machine, c sio.Clock, dial func() (Conn, error)) (*lasting, error) {
+	l := &lasting{m: m, clock: c, dial: dial, subs: map[int]*lastSub{}}
+	return l, l.join()
+}
+
+// join dials, again when the hub it found left in that moment (l.mu held, or l not yet given out).
+func (l *lasting) join() (err error) {
+	for range lastTries {
+		was := l.at()
+		if l.conn, err = l.dial(); err == nil {
+			l.url = l.at()
+			return nil
+		}
+		if was == "" || l.at() == was {
+			return err
+		}
+	}
+	return err
+}
+
+// at gives where the hub of the standing file listens; "" for none.
+func (l *lasting) at() string {
+	st, err := l.m.Standing()
+	if err != nil {
+		return ""
+	}
+	return st.URL
+}
+
+// now gives the connection and its epoch.
+func (l *lasting) now() (Conn, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.conn, l.epoch
+}
+
+// moved says whether the hub of the connection has left: its standing file is gone, or another one's.
+func (l *lasting) moved() bool {
+	return l.at() != l.url
+}
+
+// do runs op, and again on the next hub while again says that its error is of a hub that left.
+func (l *lasting) do(op func(c Conn, epoch int) error, again func(error) bool) error {
+	for try := 0; ; try++ {
+		c, epoch := l.now()
+		err := op(c, epoch)
+		if err == nil || try == lastTries || !again(err) {
+			return err
+		}
+		if l.follow(epoch) != nil {
+			return err
+		}
+	}
+}
+
+// follow goes from the hub of epoch to the next one, unless another caller did.
+func (l *lasting) follow(epoch int) error {
+	l.mu.Lock()
+	if l.closed {
+		l.mu.Unlock()
+		return ErrClosed
+	}
+	if l.epoch != epoch {
+		l.mu.Unlock()
+		return nil
+	}
+	for end := l.clock.Now().Add(2 * leaveWait); !l.moved() && l.conn.Flush() == nil && l.clock.Now().Before(end); {
+		l.clock.Sleep(poll) // it still answers what it took
+	}
+	l.conn.Close()
+	err := l.join()
+	l.bucket = nil
+	if err == nil {
+		l.epoch++
+		if l.name != "" && l.fill != nil {
+			var bk Bucket
+			if bk, err = l.raw(l.name); err == nil {
+				err = l.fill(bk)
+			}
+		}
+	}
+	for _, s := range l.subs {
+		if err != nil {
+			break
+		}
+		s.stop, err = s.start()
+	}
+	after := append([]func(){}, l.after...)
+	l.mu.Unlock()
+	if err == nil {
+		for _, fn := range after {
+			fn()
+		}
+	}
+	return err
+}
+
+// raw gives the bucket of the connection (l.mu held).
+func (l *lasting) raw(name string) (Bucket, error) {
+	if l.bucket == nil || l.name != name {
+		bk, err := l.conn.Bucket(name)
+		if err != nil {
+			return nil, err
+		}
+		l.bucket, l.name = bk, name
+	}
+	return l.bucket, nil
+}
+
+// keep starts a subscription on the hub, and on each next one, until its stop.
+func (l *lasting) keep(start func() (func(), error)) (func(), error) {
+	s := &lastSub{start: start}
+	id := 0
+	err := l.do(func(Conn, int) (err error) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if s.stop, err = start(); err == nil {
+			l.next++
+			id = l.next
+			l.subs[id] = s
+		}
+		return err
+	}, l.again)
+	if err != nil {
+		return nil, err
+	}
+	return func() {
+		l.mu.Lock()
+		delete(l.subs, id)
+		stop := s.stop
+		l.mu.Unlock()
+		stop()
+	}, nil
+}
+
+// again says that an operation which gives the same when it is done twice goes to the next hub.
+func (l *lasting) again(err error) bool {
+	if errors.Is(err, ErrNoKey) || errors.Is(err, ErrMoved) {
+		return false
+	}
+	return errors.Is(err, ErrClosed) || errors.Is(err, errCut) || l.moved()
+}
+
+func (l *lasting) Publish(subject string, data []byte) error {
+	return l.do(func(c Conn, _ int) error { return c.Publish(subject, data) }, func(err error) bool { return errors.Is(err, ErrClosed) })
+}
+
+func (l *lasting) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	return l.keep(func() (func(), error) { return l.conn.Subscribe(subject, fn) })
+}
+
+func (l *lasting) Answer(subject string, fn func([]byte) []byte) (func(), error) {
+	return l.keep(func() (func(), error) { return l.conn.Answer(subject, fn) })
+}
+
+func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
+	err = l.do(func(c Conn, _ int) (err error) {
+		if raw, err = c.Request(subject, data, timeout); err == nil && leaves(raw) {
+			return errLeaves
+		}
+		return err
+	}, func(err error) bool { // never one that a responder may have
+		return errors.Is(err, ErrClosed) || errors.Is(err, errLeaves) || errors.Is(err, ErrNoResponders) && l.moved()
+	})
+	if errors.Is(err, errLeaves) {
+		return raw, nil // no next hub came: the refusal says it
+	}
+	return raw, err
+}
+
+func (l *lasting) Flush() error {
+	return l.do(func(c Conn, _ int) error { return c.Flush() }, l.again)
+}
+
+func (l *lasting) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.closed = true
+	l.conn.Close()
+}
+
+// onReconnect runs fn after each change to a next hub (claims.go).
+func (l *lasting) onReconnect(fn func()) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.after = append(l.after, fn)
+}
+
+func (l *lasting) Bucket(name string) (Bucket, error) {
+	b := &lastBucket{l: l, name: name, read: map[string]int{}}
+	return b, b.do(func(Bucket, int) error { return nil })
+}
+
+// lastBucket is a bucket that goes on with the next hub.
+type lastBucket struct {
+	l    *lasting
+	name string
+	mu   sync.Mutex
+	read map[string]int // key -> the epoch of the revision that a caller got last
+}
+
+func (b *lastBucket) do(op func(bk Bucket, epoch int) error) error {
+	return b.l.do(func(Conn, int) error {
+		b.l.mu.Lock()
+		bk, err := b.l.raw(b.name)
+		epoch := b.l.epoch
+		b.l.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		return op(bk, epoch)
+	}, b.l.again)
+}
+
+// saw notes that a caller got a revision of key from the hub of epoch.
+func (b *lastBucket) saw(key string, epoch int) { b.mu.Lock(); b.read[key] = epoch; b.mu.Unlock() }
+
+func (b *lastBucket) Get(key string) (data []byte, rev uint64, err error) {
+	err = b.do(func(bk Bucket, epoch int) (err error) {
+		b.saw(key, epoch)
+		data, rev, err = bk.Get(key)
+		return err
+	})
+	return data, rev, err
+}
+
+func (b *lastBucket) Put(key string, data []byte) (rev uint64, err error) {
+	err = b.do(func(bk Bucket, epoch int) (err error) {
+		b.saw(key, epoch)
+		rev, err = bk.Put(key, data)
+		return err
+	})
+	return rev, err
+}
+
+func (b *lastBucket) Swap(key string, data []byte, rev uint64) (now uint64, err error) {
+	err = b.do(func(bk Bucket, epoch int) (err error) {
+		b.mu.Lock()
+		same := b.read[key] == epoch
+		b.mu.Unlock()
+		if !same { // rev is of another hub
+			return ErrMoved
+		}
+		now, err = bk.Swap(key, data, rev)
+		return err
+	})
+	return now, err
+}
+
+func (b *lastBucket) Delete(key string) error {
+	return b.do(func(bk Bucket, _ int) error { return bk.Delete(key) })
+}
+
+func (b *lastBucket) Keys() (ks []string, err error) {
+	err = b.do(func(bk Bucket, _ int) (err error) { ks, err = bk.Keys(); return err })
+	return ks, err
+}
+
+func (b *lastBucket) Under(key string) (es map[string][]byte, err error) {
+	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.Under(key); return err })
+	return es, err
+}
+
+func (b *lastBucket) All() (es map[string][]byte, err error) {
+	err = b.do(func(bk Bucket, _ int) (err error) { es, err = bk.All(); return err })
+	return es, err
+}
+
+func (b *lastBucket) Watch(key string, fn func([]byte)) (func(), error) {
+	return b.l.keep(func() (func(), error) {
+		bk, err := b.l.raw(b.name)
+		if err != nil {
+			return nil, err
+		}
+		return bk.Watch(key, fn)
+	})
+}

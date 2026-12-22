@@ -21,6 +21,7 @@ One run per fault, ten of the new version, with the integration branch at `4d01e
 | c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
 | c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
 | d. New version, 5 times before, 10 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 10 of 10; values stay |
+| d. `se check --all` started while a new version takes over | 5 of 10 end with "connection closed" | 0 of 10 |
 
 ## What changed
 
@@ -34,6 +35,9 @@ One run per fault, ten of the new version, with the integration branch at `4d01e
 - **Handover.** The old daemon leaves its values, its open sessions and its listening socket to the new one. A hook in
   the gap waits in the socket. The values go through a pipe and are never stored, so DEC-U73 holds. With the same
   defaults the values win, also when the contracts changed. When the defaults changed, the new defaults win.
+- **A command at work.** A hub that leaves answers what it took, for at most 1 s, and refuses each new ask. Then it ends
+  its clients' connections and reads its values last, so no write is lost. A command goes on with the next hub. An ask
+  that was cut is not asked again: its responder may have done it, and the refusal says so.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
@@ -50,6 +54,8 @@ One run per fault, ten of the new version, with the integration branch at `4d01e
 
 ## Not done
 
+- A session's own `se mcp` follows to the next hub at its next call, not before. Until then it answers no other caller.
+- An ask that takes more than 1 s when the hub leaves is cut.
 - Values after a crash of the hub are lost (DEC-U73).
 - Windows passes no socket and no values to the new daemon, and its job object ends the module host with the hub. So
   there a new version loses hooks and values as before, and a crashed hub waits for the next `se` command.
