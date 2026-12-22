@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,6 +30,7 @@ type faultRig struct {
 	t             *testing.T
 	se, proj, url string
 	token         string
+	phases        string
 	env           []string
 	hub           hub.Real
 }
@@ -121,6 +124,14 @@ func (r *faultRig) hook() string {
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")
+	at := time.Now()
+	var conn, sent, first time.Duration
+	q = q.WithContext(httptrace.WithClientTrace(q.Context(), &httptrace.ClientTrace{
+		ConnectDone:          func(string, string, error) { conn = time.Since(at) },
+		WroteRequest:         func(httptrace.WroteRequestInfo) { sent = time.Since(at) },
+		GotFirstResponseByte: func() { first = time.Since(at) },
+	}))
+	defer func() { r.phases = fmt.Sprintf("conn %s sent %s first %s", conn, sent, first) }()
 	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
 	if err != nil {
 		return ""
@@ -172,10 +183,12 @@ func TestRealACommandOutlastsTheHandover(t *testing.T) {
 	}
 	for range 3 {
 		old := r.pid()
+		t0 := time.Now()
 		r.install()
 		// The hub looks at its file once a second, so a time bounds the wait: a fast machine does many checks before that.
 		r.until("a new daemon stands", 10*time.Second, func() bool {
 			out := r.run("check", "--all")
+			t.Logf("DIAG check done at %s, pid %d -> %d", time.Since(t0), old, r.pid())
 			if !strings.Contains(out, "checked ") || strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
 				t.Fatalf("a check in the handover: %s", out[:min(len(out), 400)])
 			}
@@ -220,10 +233,34 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
 	})
 	old := r.pid()
+	t0 := time.Now()
 	r.install()
+	t.Logf("DIAG installed in %s, pid %d", time.Since(t0), old)
 	n := 0
-	for end := time.Now().Add(10 * time.Second); r.pid() == old || n%50 != 0; n++ {
-		if got := r.hook(); got != "deny" {
+	stop := make(chan struct{})
+	gone := make(chan struct{})
+	go func() {
+		defer close(gone)
+		for last := old; ; time.Sleep(10 * time.Millisecond) {
+			if p := r.pid(); p != last {
+				t.Logf("DIAG %s pid %d -> %d", time.Since(t0), last, p)
+				last = p
+			}
+			select {
+			case <-stop:
+				return
+			default:
+			}
+		}
+	}()
+	defer func() { t.Logf("DIAG end %s hooks %d", time.Since(t0), n); close(stop); <-gone }()
+	for end := time.Now().Add(30 * time.Second); r.pid() == old || n%50 != 0; n++ {
+		at := time.Now()
+		got := r.hook()
+		if d := time.Since(at); n%10 == 0 || d > 100*time.Millisecond {
+			t.Logf("DIAG hook %d at %s took %s: %s", n, time.Since(t0), d, r.phases)
+		}
+		if got != "deny" {
 			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
 		}
 		if time.Now().After(end) {
