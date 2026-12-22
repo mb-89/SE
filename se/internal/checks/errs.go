@@ -137,7 +137,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		return nil, err
 	}
 	if t.pushedAt != head.ID {
-		if t.pushed, err = settledFor(t.x, ErrRule); err != nil {
+		if t.pushed, err = settledFor(t.x.VCS, ErrRule); err != nil {
 			return nil, err
 		}
 		t.pushedAt = head.ID

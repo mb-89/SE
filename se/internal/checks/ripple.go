@@ -215,31 +215,24 @@ func settled(x sio.IO) (string, error) {
 		return "", err
 	}
 	line, _, err := Line(x)
-	if err != nil {
+	if err != nil || line == base {
 		return base, err
 	}
-	return later(x.VCS, base, line)
-}
-
-// later gives the commit line where it came after base, else base.
-func later(g sio.VersionControl, base, line string) (string, error) {
-	if line == base {
-		return base, nil
-	}
-	since, err := g.Log(base + "..HEAD")
+	since, err := x.VCS.Log(base + "..HEAD")
 	if slices.ContainsFunc(since, func(c sio.Commit) bool { return c.ID == line }) {
 		base = line
 	}
 	return base, err
 }
 
-// settledFor is settled for one rule: the line of that rule counts too, the oldest one (state.HereFor).
-func settledFor(x sio.IO, rule string) (string, error) {
-	base, err := settled(x)
+// settledFor gives the commit from which one rule asks more than of the code before it: the last push, or the line of that
+// rule where it is newer, the oldest one (state.HereFor). "" with no commit.
+func settledFor(g sio.VersionControl, rule string) (string, error) {
+	base, err := lastPush(g)
 	if err != nil || base == "" {
 		return "", err
 	}
-	cs, _, err := x.VCS.Trailed(base+"..HEAD", state.LookLine)
+	cs, _, err := g.Trailed(base+"..HEAD", state.LookLine)
 	if err != nil {
 		return "", err
 	}
