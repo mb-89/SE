@@ -6,7 +6,7 @@ import (
 	"io"
 	"regexp"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // YAML reads SE's own YAML file path (ST1.9): a strict decode into v, where an unknown key is an error, then the

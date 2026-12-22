@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 415
+most: 423
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -131,6 +131,9 @@ waiting:
       - internal/io/forge.Real.OpenPull
       - internal/io/forge.Real.PagesSite
       - internal/io/forge.Real.SetPagesSource
+  - card: "DEP2 #2657"
+    parts:
+      - internal/checks/deps
   # A page with a field needs dictation (PG16 #2923): the frame has no script for it, and se-flow serves one.
   - card: "PG1.6 #2661"
     parts:

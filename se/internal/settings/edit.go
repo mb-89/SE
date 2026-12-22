@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // SetKey gives the settings file b with key set to v. The key's value changes where it is, nested or dotted. A new key

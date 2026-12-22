@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // LoadWiring builds the wiring of the small layouts of these tests, written as the old ports.yaml and wiring.yaml:
