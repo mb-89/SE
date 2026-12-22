@@ -258,4 +258,5 @@ func TestCheckerKeepsNoMessage(t *testing.T) {
 	if got := heap(); got > 200<<20 { // without the renewal: over 300 MB
 		t.Errorf("the heap after %d checks: %d MB", checks, got>>20)
 	}
+	runtime.KeepAlive(c) // else Go frees the checker before the heap is read, and the test passes without the renewal
 }
