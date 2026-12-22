@@ -847,14 +847,6 @@ package msg
 	guarantee: #Item
 }
 
-#requests: "plan/publish": {
-	asks:     "request"
-	answers:  "answer"
-	does:     "keeps the package issues of the forge in step with the blessed plan: one issue per package, in plan order, with its blocked-by links (IS1.1); a dry run unless write is true"
-	assume: args: close({write?: bool, iter?: #Text, cut?: #Text})
-	guarantee: #Answer
-}
-
 #requests: "log/append": {
 	asks:      "log"
 	answers:   "answer"

@@ -37,7 +37,6 @@ ports:
   benchmark: {port: call request answer, name: benchmark/run}
   history: {port: call request answer, name: benchmark/history}
   push: {port: call request verdict, name: push/package}
-  publish: {port: call request answer, name: plan/publish}
   cockpit: {port: call request answer, name: pages/open}
   snapshot: {port: call request answer, name: pages/snapshot}
   doc-create: {port: call request answer, name: doc/create}
