@@ -1,0 +1,32 @@
+{
+  "id": "SYN-1",
+  "title": "The record and the plan",
+  "bottom_line": "One synergy is taken: the list of cars.",
+  "overview": "The elements of the record against those of the plan.",
+  "inputs": [
+    "ES-1",
+    "ES-2"
+  ],
+  "synergies": [
+    {
+      "id": "S1",
+      "elements": [
+        "record",
+        "plan"
+      ],
+      "shared": "the list of cars",
+      "gain": "one place to change",
+      "cost_or_risk": "both wait for it",
+      "decision": "take"
+    }
+  ],
+  "left_out": [
+    {
+      "elements": [
+        "page",
+        "plan"
+      ],
+      "why": "They have other readers."
+    }
+  ]
+}

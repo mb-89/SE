@@ -1,0 +1,14 @@
+[
+  {"fault": "no inputs",
+   "patch": [{"op": "remove", "path": "/inputs"}],
+   "errors": [{"path": "/inputs", "rule": "doc.missing", "says": ""}]},
+  {"fault": "one element",
+   "patch": [{"op": "remove", "path": "/synergies/0/elements/1"}],
+   "errors": [{"path": "/synergies/0/elements", "rule": "doc.value", "says": ""}]},
+  {"fault": "a decision of its own",
+   "patch": [{"op": "replace", "path": "/synergies/0/decision", "value": "later"}],
+   "errors": [{"path": "/synergies/0/decision", "rule": "doc.value", "says": "\"take\", \"leave\""}]},
+  {"fault": "two synergies S1",
+   "patch": [{"op": "add", "path": "/synergies/-", "value": {"id": "S1", "elements": ["a", "b"], "shared": "c", "gain": "d", "cost_or_risk": "e", "decision": "leave"}}],
+   "errors": [{"path": "/synergies", "rule": "doc.rule", "says": "ID of its own"}]}
+]
