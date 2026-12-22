@@ -12,6 +12,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 )
 
 // Err is the error of the call that fails.
@@ -33,11 +34,14 @@ func (d *Doors) fails(name string) error {
 	return Err
 }
 
-// Wrap gives x with its files, its Git, its operating system and its programs behind d.
+// Wrap gives x with its files, its Git, its operating system, its programs and its hub behind d.
 func (d *Doors) Wrap(x sio.IO) sio.IO {
 	x.Files, x.VCS = files{x.Files, d}, git{x.VCS, d}
 	if x.OS != nil {
 		x.OS = system{x.OS, d}
+	}
+	if x.Hub != nil {
+		x.Hub = hub{x.Hub, d}
 	}
 	if x.Programs != nil {
 		x.Programs = programs{x.Programs, d}
@@ -464,4 +468,58 @@ func (g programs) Sealed(name string, args []string, stdin string) (sio.Result, 
 		return sio.Result{Exit: 2, Stderr: name + ": " + err.Error() + "\n"}, nil
 	}
 	return g.Programs.Sealed(name, args, stdin)
+}
+
+// hub is the hub of the machine: each use of a port can fail.
+type hub struct {
+	sio.Hub
+	d *Doors
+}
+
+func (g hub) Port(instance string) (sio.HubPort, error) {
+	if err := g.d.fails("Port of the hub"); err != nil {
+		return nil, err
+	}
+	p, err := g.Hub.Port(instance)
+	return port{p, g.d}, err
+}
+
+type port struct {
+	sio.HubPort
+	d *Doors
+}
+
+func (g port) Write(name string, ms ...msg.Message) error {
+	if err := g.d.fails("Write of " + name); err != nil {
+		return err
+	}
+	return g.HubPort.Write(name, ms...)
+}
+
+func (g port) Change(name string, groups []string, fn func(now []msg.Message) ([]msg.Message, error)) error {
+	if err := g.d.fails("Change of " + name); err != nil {
+		return err
+	}
+	return g.HubPort.Change(name, groups, fn)
+}
+
+func (g port) Read(name string, groups ...string) (sio.Value, error) {
+	if err := g.d.fails("Read of " + name); err != nil {
+		return sio.Value{}, err
+	}
+	return g.HubPort.Read(name, groups...)
+}
+
+func (g port) Count(name string) (sio.Value, error) {
+	if err := g.d.fails("Count of " + name); err != nil {
+		return sio.Value{}, err
+	}
+	return g.HubPort.Count(name)
+}
+
+func (g port) Call(name string, ask msg.Message) ([]msg.Message, error) {
+	if err := g.d.fails("Call of " + name); err != nil {
+		return nil, err
+	}
+	return g.HubPort.Call(name, ask)
 }

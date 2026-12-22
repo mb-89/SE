@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testkit/faults"
@@ -24,6 +26,33 @@ func TestPushWithAFault(t *testing.T) {
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
 		}, func(x sio.IO) cli.Answer { return Push(x, schema()) })
+	}
+}
+
+// No fault opens the gate: a push that a finding stops is stopped too when a door fails, in each call. The finding is
+// one of the checks of this push, or an open critical one of another file.
+func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
+	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake){
+		"an error of the checks": func(x sio.IO, g *vcs.Fake) {
+			_ = x.Files.(*files.Fake).Seed("ch6/contracts.json", []byte(noUsers))
+			if _, err := g.CommitAll("contracts", false); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an open critical finding": func(x sio.IO, _ *vcs.Fake) {
+			given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
+		},
+	} {
+		faults.Each(t, func(d *faults.Doors) {
+			x, _, g := world(t)
+			b := far(t, g)
+			stop(x, g)
+			was := b.Refs["main"]
+			a := Push(d.Wrap(x), schema())
+			if a.Kind == cli.Done || b.Refs["main"] != was {
+				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
+			}
+		})
 	}
 }
 
