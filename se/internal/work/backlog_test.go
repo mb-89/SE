@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/testkit/itemindex"
 )
@@ -104,7 +103,7 @@ func TestTheMarkIsRefused(t *testing.T) {
 			t.Errorf("%s %s as the %s: %v; want %q, %q", c.name, c.item, c.actor, err, c.cause, c.remedy)
 		}
 	}
-	if _, in := items.Backlog([]byte(r.text("docs/F12.md"))); in || r.text("docs/D4.md") != child || r.text("docs/requirements.md") != table {
+	if r.text("docs/F12.md") != f12 || r.text("docs/D4.md") != child || r.text("docs/requirements.md") != table {
 		t.Error("a refused act wrote something")
 	}
 }
