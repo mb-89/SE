@@ -46,8 +46,8 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   person talks to. It starts one integrator for each repository with work, and the integrator starts a worker for each
   card. Their steps are se-flow's: the MCP tool `how` of the server flow gives them. A worker starts no agent of its own.
 - **A card moves only through the tools of the flow**, and nothing starts by itself. A round of the integrator starts the
-  workers, the runs on API credits and the merge. An output goes into main after the yes of the person, or by the rule:
-  its design is blessed, its checks are green, and nothing the person sees has changed (`visible` in `flow.yaml`).
+  workers, the runs on API credits and the merge. An output goes into main after the yes of the person. It goes by itself
+  where its design is blessed, its checks are green, and it changes nothing the person sees (`visible` in `flow.yaml`).
 - **Harness-neutral.** SE and its benchmark depend on no feature of one harness. Claude is built first; Copilot is
   backlogged (Story 13), not excluded. Windows is debt D1; macOS is untested.
 - **No human tests**, TDD always.
@@ -57,7 +57,7 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
   the corporate side in anything public; describe its ideas generically.
 - No markers of the author's guesses in documents (F32.f): an open matter is an open point; else we are the source.
 - Permanent documents get nothing that only organizes temporary work.
-- Ask the person before a push or a pull request. Gate preparation commits may go to `concept-research`.
+- Ask the person before a push or a pull request. A worker of the flow pushes the branch of its card without asking. Gate preparation commits may go to `concept-research`.
 - Prior art means a real online search, with a link and a date per option.
 - Trivial fixes: make them. Real choices: ask the person. When the person says "let's discuss", do not write it down yet.
 - Gate verdicts: pass; pass once the blocking points are closed; or fail. Blocking is impact H, or impact M with difficulty H.
