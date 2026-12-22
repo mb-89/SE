@@ -1,0 +1,52 @@
+{
+  "id": "CTX",
+  "title": "Context of the brake test record",
+  "bottom_line": "One driver, one car and one store of data.",
+  "overview": "The record takes values from the car and gives them to a store.",
+  "serves": [
+    "F12"
+  ],
+  "element": "record",
+  "inside": [
+    "the record",
+    "its page"
+  ],
+  "outside": [
+    "the sensors"
+  ],
+  "neighbours": [
+    {
+      "id": "N1",
+      "name": "test driver",
+      "kind": "person",
+      "role": "ends the test and reads the record"
+    },
+    {
+      "id": "N2",
+      "name": "the car",
+      "kind": "system",
+      "role": "gives the values"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "X1",
+      "neighbour": "N1",
+      "direction": "both",
+      "what": "the end of the test, and the record"
+    },
+    {
+      "id": "X2",
+      "neighbour": "N2",
+      "direction": "in",
+      "what": "speed and distance"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "K1",
+      "constraint": "The record stays for ten years.",
+      "source": "law"
+    }
+  ]
+}

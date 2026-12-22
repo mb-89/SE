@@ -1,0 +1,23 @@
+[
+  {"fault": "no element",
+   "patch": [{"op": "remove", "path": "/element"}],
+   "errors": [{"path": "/element", "rule": "doc.missing", "says": ""}]},
+  {"fault": "a kind of its own",
+   "patch": [{"op": "replace", "path": "/neighbours/0/kind", "value": "robot"}],
+   "errors": [{"path": "/neighbours/0/kind", "rule": "doc.value", "says": ""}]},
+  {"fault": "an unknown neighbour",
+   "patch": [{"op": "replace", "path": "/interfaces/1/neighbour", "value": "N9"}],
+   "errors": [{"path": "/interfaces/1/neighbour", "rule": "doc.value", "says": "\"N1\", \"N2\""}]},
+  {"fault": "a neighbour with no interface",
+   "patch": [{"op": "remove", "path": "/interfaces/1"}],
+   "errors": [{"path": "/interfaces", "rule": "doc.rule", "says": "has an interface"}]},
+  {"fault": "inside and outside",
+   "patch": [{"op": "replace", "path": "/outside/0", "value": "its page"}],
+   "errors": [{"path": "/outside", "rule": "doc.rule", "says": "both inside"}]},
+  {"fault": "two interfaces X1",
+   "patch": [{"op": "replace", "path": "/interfaces/1/id", "value": "X1"}],
+   "errors": [{"path": "/interfaces", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two neighbours N1",
+   "patch": [{"op": "add", "path": "/neighbours/-", "value": {"id": "N1", "name": "a", "kind": "person", "role": "b"}}],
+   "errors": [{"path": "/neighbours", "rule": "doc.rule", "says": "ID of its own"}]}
+]
