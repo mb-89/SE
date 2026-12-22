@@ -15,6 +15,7 @@ se-std/step/element-structure@1.0.0: 6748cc16b25db612
 se-std/step/function-structure@1.0.0: 227eac067d579a68
 se-std/step/morphological-box@1.0.0: 32c4452ea7cab38d
 se-std/step/option-search@1.0.0: 77fcb4aeba58577f
+se-std/step/package-verification@1.0.0: 81003e18ab3ee2aa
 se-std/step/pitch@1.0.0: e1cf7ccb756572bc
 se-std/step/pr-faq-pressure-test@1.0.0: c910685ab97af017
 se-std/step/prior-art@1.0.0: f7daecb9f6c61119
