@@ -254,6 +254,12 @@
         text: the level of the finding that two items hold the same sentence of 12 or more words
         topic: finding.prose.once
       - kind: parameter
+        text: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
+        topic: finding.prose.ste
+      - kind: parameter
+        text: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
+        topic: finding.prose.baseball
+      - kind: parameter
         text: the level of the finding that Vale, the prose checker, does not run
         topic: finding.prose.vale
       - kind: parameter
@@ -366,6 +372,31 @@
           - release
         text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
         topic: prose.once
+      - kind: rule
+        see:
+          - release
+        text: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early. Move the point to the top.
+        topic: prose.bluf
+      - kind: rule
+        see:
+          - cfg get
+        text: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it. Use common words, no idiom, no long cluster of nouns, and one instruction in each sentence.
+        topic: prose.ste
+      - kind: rule
+        see:
+          - release
+        text: Facts that line up stand in a list or a table, so that a reader can scan them (F32.d). Move them out of the prose.
+        topic: prose.shape
+      - kind: rule
+        see:
+          - release
+        text: A document names its reader, and holds only what that reader can act on or use (F32.e). Name the reader, and take out the rest.
+        topic: prose.reader
+      - kind: rule
+        see:
+          - cfg get
+        text: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f). Say what the reader needs in plain words.
+        topic: prose.baseball
       - kind: topic
         see:
           - release
@@ -519,6 +550,12 @@
       - help: the level of the finding that two items hold the same sentence of 12 or more words
         key: finding.prose.once
         schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
+        key: finding.prose.ste
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
+        key: finding.prose.baseball
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
       - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
         schema: '"off" | "info" | "warn" | "error" | *"critical"'
@@ -659,7 +696,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 84516ace8c6d
+  hash: 7ed45c2905ef
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
