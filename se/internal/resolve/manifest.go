@@ -48,6 +48,8 @@ type Manifest struct {
 	Parameters []Parameter `yaml:"parameters" json:"parameters"`
 	Sentinel   []Rule      `yaml:"sentinel" json:"sentinel"`
 	Help       []Entry     `yaml:"help" json:"help"`
+	// Errors are the errors that the module gives a person or an agent (ER1.0). Each has its help entry.
+	Errors []Error `yaml:"errors,omitempty" json:"errors,omitempty"`
 	// The module's place in the wiring (MOD1.2): its title, its outside things and proofs, and its ports.
 	Title   string             `yaml:"title,omitempty" json:"title,omitempty"`
 	Note    string             `yaml:"note,omitempty" json:"note,omitempty"`
@@ -223,8 +225,15 @@ type Pattern struct {
 	Remedy  string `yaml:"remedy,omitempty" json:"remedy,omitempty"`
 }
 
+// Error is one error of a module: its ID <module>.<what>, what is wrong, and what helps.
+type Error struct {
+	ID          string `yaml:"id" json:"id"`
+	Description string `yaml:"description" json:"description"`
+	Remedy      string `yaml:"remedy" json:"remedy"`
+}
+
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
-// EX1.1 H7), or (in the published value) a command, a parameter or a guard.
+// EX1.1 H7), or (in the published value) a command, a parameter, a guard or an error.
 type Entry struct {
 	Topic string   `yaml:"topic" json:"topic"`
 	Kind  string   `yaml:"kind" json:"kind"`
@@ -261,6 +270,7 @@ var (
 	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	commandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$`)
 	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
+	errorPattern   = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+$`)
 	requestPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$`)
 )
 
@@ -489,6 +499,17 @@ func (m *Manifest) check(p *problems) {
 		p.text(f+".expectation", r.Expectation)
 		p.text(f+".remedy", r.Remedy)
 	}
+	ids := map[string]bool{}
+	for i, e := range m.Errors {
+		f := fmt.Sprintf("errors[%d]", i)
+		p.pattern(f+".id", e.ID, errorPattern, "<module>.<what> (a-z, 0-9, -)")
+		p.once(f+".id", e.ID, ids)
+		if word, _, _ := strings.Cut(e.ID, "."); !slices.Contains(m.words(), word) {
+			p.add(f+".id", fmt.Sprintf("%q starts with no word of the module", e.ID), "start it with one of "+strings.Join(m.words(), ", "))
+		}
+		p.text(f+".description", e.Description)
+		p.text(f+".remedy", e.Remedy)
+	}
 	for i, e := range m.Help {
 		f := fmt.Sprintf("help[%d]", i)
 		p.text(f+".topic", e.Topic)
@@ -500,8 +521,18 @@ func (m *Manifest) check(p *problems) {
 	}
 }
 
+// words gives the words that start the IDs of the module's errors: its element name, and the last folder of each path of
+// its code. So se is the word of the shell alone, whose code is cmd/se.
+func (m *Manifest) words() []string {
+	out := []string{m.Element}
+	for _, c := range m.Code {
+		out = append(out, path.Base(c))
+	}
+	return out
+}
+
 // Load reads every manifest *.yaml at the top of fsys and checks them together: an element, a command, a
-// parameter key or a sentinel rule is declared once over all manifests, and each `see` names a command. root is the folder
+// parameter key, a sentinel rule or an error is declared once over all manifests, and each `see` names a command. root is the folder
 // of fsys in the repository; it starts the path of each manifest.
 func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	names := Files(fsys)
@@ -528,7 +559,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		if first, ok := owner[key]; ok {
 			errs = append(errs, &msg.Refusal{
 				Cause:       fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
-				Expectation: "each element, command, parameter and sentinel rule is declared in one manifest",
+				Expectation: "each element, command, parameter, sentinel rule and error is declared in one manifest",
 				Remedy:      fmt.Sprintf("keep the %s %q in one of the two manifests", what, name),
 			})
 			return
@@ -545,6 +576,9 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		}
 		for _, r := range m.Sentinel {
 			clash(m, "key", "guard."+r.Name)
+		}
+		for _, e := range m.Errors {
+			clash(m, "error", e.ID)
 		}
 	}
 	for _, m := range ms {
@@ -567,8 +601,8 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 }
 
 // Items gives the item of each manifest: the value registry/manifests. The fields hold element, commands,
-// parameters, sentinel and help. help holds one entry per command, parameter and sentinel rule, then the manifest's own
-// entries. No list is null.
+// parameters, sentinel and help. help holds one entry per command, parameter, sentinel rule and error, then the manifest's
+// own entries. No list is null.
 func Items(ms []*Manifest) []*msg.Item {
 	var out []*msg.Item
 	for _, m := range ms {
@@ -592,6 +626,9 @@ func Items(ms []*Manifest) []*msg.Item {
 		}
 		for _, r := range m.Sentinel {
 			c.Help = append(c.Help, Entry{Topic: "guard." + r.Name, Kind: "guard", Text: r.Help})
+		}
+		for _, e := range m.Errors {
+			c.Help = append(c.Help, Entry{Topic: e.ID, Kind: "error", Text: e.Description + " Remedy: " + e.Remedy + "."})
 		}
 		c.Help = append(c.Help, m.Help...)
 		b, _ := json.Marshal(c) // plain data; it cannot fail

@@ -41,6 +41,21 @@ ports:
   check: {port: call request item, name: checks/run}
   guard: {port: call action verdict, name: guard/check}
 
+# The errors of the module (ER1.0). An ID starts with the module's name, or with the last folder of a line of its code:.
+errors:
+  - id: se.unexpected
+    description: SE met an error that no part of it names.
+    remedy: report it with the line that se printed
+  - id: tools.not-built
+    description: This copy of SE does not hold the side tool.
+    remedy: update SE; se -h lists the commands
+  - id: tools.no-go
+    description: SE builds a side tool with Go on its first call, and Go cannot run.
+    remedy: run RUNME setup install, then call the tool again
+  - id: tools.build-failed
+    description: Go could not build the source of the side tool.
+    remedy: repair the source of the tool; the next call builds it again
+
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).
 owns:
   - {path: "registry/", format: component/1}

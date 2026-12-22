@@ -164,6 +164,36 @@ func TestRuleEntryIsFound(t *testing.T) {
 	}
 }
 
+// ER1.0 T6, new 6.5 sentence: se help tools.not-built shows the error's description and remedy. The question goes past
+// the settings and the templates, as in Ask.
+func TestHelpShowsAnError(t *testing.T) {
+	ts, err := Templates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := resolve.Value(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, it := range items {
+		errs, _ := it.Fields["errors"].([]any)
+		for _, e := range errs {
+			n++
+			id, says, remedy := e.(map[string]any)["id"].(string), e.(map[string]any)["description"].(string), e.(map[string]any)["remedy"].(string)
+			if a, ok := Resolve(nil, builtin(t), ts, id); ok {
+				t.Errorf("se help %s is taken for a setting or a field: %+v", id, a)
+			}
+			if a := Answer(builtin(t), id); a.Link != "se help "+id || !strings.Contains(a.Text, says) || !strings.Contains(a.Text, remedy) {
+				t.Errorf("se help %s: %+v", id, a)
+			}
+		}
+	}
+	if a := Answer(builtin(t), "tools.not-built"); n < 4 || a.Text != "This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands." {
+		t.Errorf("%d errors; se help tools.not-built: %+v", n, a)
+	}
+}
+
 // E5: an ask outside assume is refused with Q5.
 func TestBadAskIsRefused(t *testing.T) {
 	for name, args := range map[string]map[string]any{

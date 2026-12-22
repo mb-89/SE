@@ -26,7 +26,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, term, topic or rule
+	Kind    string // command, parameter, guard, error, term, topic or rule
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
