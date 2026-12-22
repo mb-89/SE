@@ -24,7 +24,7 @@ const Version = releases.This
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
-// gates that the step prepares, for a late change: the checkpoint says it, or the verdict stands.
+// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
 func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
@@ -60,10 +60,6 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
-	fixed, a := fixesMade(x, model, step)
-	if a != nil {
-		return *a
-	}
 	ran, a := runTests(x, step)
 	if a != nil {
 		return *a
@@ -88,11 +84,6 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
 	if err != nil {
 		return cli.Fail("checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
-	}
-	for _, g := range fixed { // passed with fixes: they are made, so the verdict stands for the new text
-		if err := g.stands(x, model); err != nil {
-			return cli.Fail("the verdict of "+g.gate.ID+" could not be written again ("+err.Error()+")", "se "+g.gate.ID+", and the person gives it again")
-		}
 	}
 	var stands []string
 	for _, l := range late {

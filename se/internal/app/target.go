@@ -28,8 +28,8 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Fail("cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
 	switch {
-	case slices.Contains(st.Judge, s.ID): // before all else: a step with no change is refused below
-		return verdict(x, s, t)
+	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
+		return handIn(x, s)
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
@@ -39,13 +39,16 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if refused != nil {
 			return *refused
 		}
+		if a := unsettled(x, s); a != nil {
+			return *a
+		}
 		late, refused := reviewed(x, s, model)
 		if refused != nil {
 			return *refused
 		}
 		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, late...))))
-		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.Judge, s.ID) {
-			v := verdict(x, s, t)
+		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
+			v := handIn(x, s)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
@@ -105,7 +108,7 @@ func brief(x sio.IO, s state.Step, early bool) string {
 		for _, e := range r.Edits {
 			changed = append(changed, process.Changed{Name: e.ID, Was: e.Was, Now: e.Now})
 		}
-		b = b.ForChange(r.Base.Commit, r.Part(), r.Paths, changed)
+		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
 	}
 	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text()
 }

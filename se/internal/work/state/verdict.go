@@ -12,65 +12,54 @@ import (
 	"se/internal/vc"
 )
 
-// This file reads the verdicts of the gates (PS5.2). The line "Verdict:" in a report is the proposal of the reviewer. The
-// verdict is a commit of the person with the trailers below, and nothing else passes a gate (F61.d).
+// This file reads how a gate passes. A gate is an issue like every other: the agents write the preparation and the report on
+// a branch and hand it in, the person blesses the issue, and the flow tool merges the branch. The message of that merge says
+// who blessed it and when, and nothing else passes a gate (F61.d). The line "Verdict:" in a report is what the reviewer says.
 
-// The words of a verdict.
+// The words of the reviewer in the line "Verdict:".
 const (
 	Passed    = "passed"
 	WithFixes = "passed with fixes"
 	Failed    = "failed"
 )
 
-// The trailers of the commit of a verdict, beside those of a checkpoint. TrailerOf names the commit of the person's own
-// verdict in a commit of SE that says that this verdict stands for the repaired text.
+// The trailers that the flow tool writes into the message of a merge, beside SE-Step for the step of the issue.
 const (
-	TrailerVerdict = "SE-Verdict"
-	TrailerFix     = "SE-Fix"
-	TrailerOf      = "SE-Verdict-Of"
-	TrailerReview  = "SE-Review"  // in the checkpoint of a gate preparation: the review that a late change asks for
-	TrailerBacklog = "SE-Backlog" // the answer of the person for a backlogged item: "keep F12 <file>" or "work F12 <file>"
+	TrailerIssue   = "SE-Issue"   // owner/name#n
+	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 )
 
-// Verdict is the verdict of the person on a gate: the word, the name, the fixes, and its commit with its time.
-type Verdict struct {
-	Word, By string
-	Fixes    []string
-	Backlog  []Answer // the answer for each backlogged item
-	Commit   string
-	At       time.Time
-	Of       string // the commit of the person's own verdict that this one carries on; "": it is that one
+// TrailerReview stands in the checkpoint of a gate preparation: the review that a late change asks for. In a checkpoint of a
+// gate it says that SE's checks were enough, so what was said of the gate before counts on.
+const TrailerReview = "SE-Review"
+
+// Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
+type Bless struct {
+	By, Issue string
+	Commit    string // the merge
+	At        time.Time
 }
 
-// Answer is what the person said of a backlogged item at a gate (F53.d): keep it backlogged, or work on it.
-type Answer struct {
-	Item, Path string
-	Work       bool
-}
-
-// Text gives the answer as the value of its trailer.
-func (a Answer) Text() string {
-	word := "keep"
-	if a.Work {
-		word = "work"
+// Line gives the bless in words: "blessed by kim on o/r#7".
+func (b Bless) Line() string {
+	if b.Issue == "" {
+		return "blessed by " + b.By
 	}
-	return word + " " + a.Item + " " + a.Path
+	return "blessed by " + b.By + " on " + b.Issue
 }
 
-// answerOf reads the value of the trailer of an answer.
-func answerOf(value string) (Answer, bool) {
-	word, rest, _ := strings.Cut(value, " ")
-	id, p, ok := strings.Cut(rest, " ")
-	return Answer{Item: id, Path: p, Work: word == "work"}, ok && (word == "work" || word == "keep")
+// BlessIn gives the bless that the commit c records; false for none.
+func BlessIn(c sio.Commit) (Bless, bool) {
+	by, at, _ := strings.Cut(strings.TrimSpace(c.Trailers.Get(TrailerBlessed)), " ")
+	if by == "" {
+		return Bless{}, false
+	}
+	b := Bless{By: by, Issue: c.Trailers.Get(TrailerIssue), Commit: c.ID, At: c.Date}
+	if t, err := time.Parse(time.RFC3339, at); err == nil {
+		b.At = t
+	}
+	return b, true
 }
-
-// Backlogged says whether the text of an item's file says that it is in the backlog.
-func Backlogged(text string) bool {
-	head, _, ok := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(text, "\r\n", "\n"), "---\n"), "\n---")
-	return ok && backlogState.MatchString(head)
-}
-
-var backlogState = regexp.MustCompile(`(?m)^state:\s*backlogged\s*$`)
 
 // Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the
 // section. A report with no such section has none: it was written before the reviews had one.
@@ -84,7 +73,7 @@ func Points(text string) ([]msg.OpenPoint, []string) {
 
 // PointFaults gives what the open points of a review lack (PS2.12), for each hold with a verdict: each is whole, and a
 // review that lets the chapter pass has none without a place to go. The end of the gate asks for them (Missing does not):
-// a review that has its verdict stays as it is.
+// a review that has its bless stays as it is.
 func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
 	for _, h := range holds {
@@ -123,54 +112,45 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 // pointsSay tells what stands below the heading "Open points" of a review.
 const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with "Criticality: high", "medium" or "low" in Problem, or the word none`
 
-// Line gives the verdict as a line of text: "passed, by Kim".
-func (v Verdict) Line() string { return v.Word + ", by " + v.By }
+// Said is what the reviewer says in the line "Verdict:" of a report: the word, who, and the fixes.
+type Said struct {
+	Word, By string
+	Fixes    []string
+}
 
 // verdictForm is the value of a line "Verdict:".
 var verdictForm = regexp.MustCompile(`(?i)^[\s*]*(passed with fixes|passed|failed)\b[\s,;.:*-]*(?:by\b)?\s*(.*?)[\s*.]*$`)
 
-// verdictOf reads the value of a line "Verdict:"; false for one with no word of a verdict or no name.
-func verdictOf(value string) (Verdict, bool) {
-	v, ok := givenIn(value)
-	return v, ok && len(words(v.By)) > 0
-}
-
-// givenIn reads the value of the trailer of a verdict, which SE wrote with the name that Git gives: any name counts, also
-// one of a single letter or sign, and one that a report takes for a filler, such as Null.
-func givenIn(value string) (Verdict, bool) {
-	m := verdictForm.FindStringSubmatch(value)
-	if m == nil || m[2] == "" {
-		return Verdict{}, false
-	}
-	return Verdict{Word: strings.ToLower(m[1]), By: m[2]}, true
-}
-
-// fixLine is a fix that a verdict names.
+// fixLine is a line "Fix:" of a report, also in a list.
 var fixLine = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`)
 
-// Proposal gives the verdict that the report of a gate proposes, with its fixes; false when it proposes none.
-func Proposal(holds []msg.Hold, f sio.Files) (Verdict, bool, error) {
+// Proposal gives what the report of a gate says; false when it has no word of a verdict, or no name.
+func Proposal(holds []msg.Hold, f sio.Files) (Said, bool, error) {
 	for _, h := range holds {
 		if h.Verdict {
 			text, err := textOf(f, h.In)
 			if err != nil {
-				return Verdict{}, false, err
+				return Said{}, false, err
 			}
 			v, ok := proposal(text)
 			return v, ok, nil
 		}
 	}
-	return Verdict{}, false, nil
+	return Said{}, false, nil
 }
 
-func proposal(text string) (Verdict, bool) {
-	v, ok := verdictOf(line(text, "Verdict"))
-	if ok && v.Word == WithFixes {
+func proposal(text string) (Said, bool) {
+	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
+	if m == nil || len(words(m[2])) == 0 {
+		return Said{}, false
+	}
+	v := Said{Word: strings.ToLower(m[1]), By: m[2]}
+	if v.Word == WithFixes {
 		for _, m := range fixLine.FindAllStringSubmatch(text, -1) {
 			v.Fixes = append(v.Fixes, m[1])
 		}
 	}
-	return v, ok
+	return v, true
 }
 
 // verdictFaults gives what the line of the verdict in the report text of the hold h lacks.
@@ -180,7 +160,7 @@ func verdictFaults(h msg.Hold, text string) []string {
 	case !ok:
 		return []string{h.In + " has no line " + verdictLines}
 	case v.Word == WithFixes && len(v.Fixes) == 0:
-		return []string{h.In + ` proposes "passed with fixes" and names no fix: write a line "Fix: ..." for each`}
+		return []string{h.In + ` says "passed with fixes" and has no line "Fix: ..." that names one`}
 	}
 	return nil
 }
@@ -188,85 +168,62 @@ func verdictFaults(h msg.Hold, text string) []string {
 // verdictLines are the lines that a report may have for its verdict.
 const verdictLines = `"Verdict: passed, by <who>", "Verdict: passed with fixes, by <who>" with a line "Fix: ..." for each fix, or "Verdict: failed, by <who>"`
 
-// Judged says whether the person gives a verdict on the step: it is a gate whose report has one.
+// Judged says whether the person decides on the step: it is a gate whose report has a verdict.
 func (s Step) Judged() bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
 }
 
-// VerdictIn gives the verdict that the commit c records; false for none.
-func VerdictIn(c sio.Commit) (Verdict, bool) {
-	v, ok := givenIn(c.Trailers.Get(TrailerVerdict))
-	if !ok {
-		return Verdict{}, false
-	}
-	v.Commit, v.At, v.Of = c.ID, c.Date, c.Trailers.Get(TrailerOf)
-	for _, t := range c.Trailers {
-		if t.Key == TrailerFix {
-			v.Fixes = append(v.Fixes, t.Value)
-		}
-		if a, ok := answerOf(t.Value); ok && t.Key == TrailerBacklog {
-			v.Backlog = append(v.Backlog, a)
-		}
-	}
-	return v, true
-}
-
-// judge finds the verdict that counts for each gate, and what waits for one. marks are the checkpoints, newest first, and
-// ids gives the step of a trailer. A verdict counts while neither the report nor the gate preparation has a newer
-// checkpoint: it is on the text that the person saw.
+// judge finds the bless that counts for each gate, and what the others wait for. marks are the checkpoints and the merges of
+// blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
+// preparation has a newer checkpoint: it is on the text that the person saw. A checkpoint of the gate that says that SE's
+// checks were enough lets the older word stand.
 func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
 	for _, s := range steps {
 		if !s.Judged() || !done[s.ID] {
 			continue
 		}
-		newer := "" // the step of the newest checkpoint of the gate and of what it reads
-		review := ""
-		var v Verdict
+		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
+		var b Bless
+		blessed := false
 		for _, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
-			if id != s.ID && !slices.Contains(s.Inputs, id) {
+			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
+				continue
+			}
+			review = c.Trailers.Get(TrailerReview)
+			if id == s.ID && review != "" {
+				carried = true
 				continue
 			}
 			newer = id
 			if id == s.ID {
-				v, _ = VerdictIn(c)
+				b, blessed = BlessIn(c)
 			}
-			review = c.Trailers.Get(TrailerReview)
 			break
 		}
-		if v.Word != "" {
-			st.Verdicts[s.ID] = v
+		if blessed {
+			st.Blessed[s.ID] = b
+			continue
 		}
-		p, ok, err := Proposal(s.Holds, f)
-		if err != nil {
-			return err
-		}
+		p, _, err := Proposal(s.Holds, f)
 		switch {
-		case v.Word == Failed:
-			st.Waits[s.ID] = v.Line()
-			for _, in := range s.Inputs {
-				st.Waits[in] = s.ID + " " + v.Line() + ": repair the chapter, then end " + in + " again"
-			}
-		case v.Word == WithFixes && v.Of == "":
-			for _, in := range s.Inputs {
-				st.Waits[in] = s.ID + " " + v.Line() + ": make each fix, name it in the output of " + in + " with its place, and end " + in + " again: " + strings.Join(v.Fixes, "; ")
-			}
-		case v.Word != "":
-		case newer != s.ID && review != "": // the person passed it before
+		case err != nil:
+			return err
+		case newer != s.ID && review != "": // it was blessed before
 			st.Waits[s.ID] = review
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
-		case ok:
-			st.Judge = append(st.Judge, s.ID)
-			st.Waits[s.ID] = "waits for the verdict of the person; the reviewer proposes: " + p.Word
+		case p.Word == Passed:
+			st.HandIn = append(st.HandIn, s.ID)
+			st.Waits[s.ID] = "waits for the bless of its issue"
+		default: // the reviewer found something: the agents repair it before the person sees the gate
+			st.Waits[s.ID] = "the reviewer says " + strings.Join(append([]string{p.Word}, p.Fixes...), "; ") + ": repair the chapter, and end the gate preparation again"
+			for _, in := range s.Inputs {
+				st.Waits[in] = s.ID + ": " + st.Waits[s.ID]
+			}
 		}
 	}
 	return nil
-}
-
-// Lacking gives the fixes that the text does not name.
-func Lacking(fixes []string, text string) []string {
-	return slices.DeleteFunc(slices.Clone(fixes), func(f string) bool { return strings.Contains(squeeze(text), squeeze(f)) })
 }
 
 // Text gives the text of the file p, or of every text file below the folder p.

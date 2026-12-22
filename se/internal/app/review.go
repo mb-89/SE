@@ -14,10 +14,10 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// This file reviews a late change at a gate that the person passed before (PS5.4): how big the review is (state.ReviewOf), and
-// that the verdict stands when the checks are enough.
+// This file reviews a late change at a gate that was reviewed before (PS5.4): how big the review is (state.ReviewOf), and that
+// what was said stands when the checks are enough.
 
-// reviewOf gives the review of the gate g after a late change; false for a gate that was never passed.
+// reviewOf gives the review of the gate g after a late change; false for a gate that was never reviewed.
 func reviewOf(x sio.IO, g state.Step) (state.Review, bool, error) {
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
@@ -43,7 +43,7 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 	r, ok, err := reviewOf(x, g)
 	switch {
 	case err != nil:
-		return refuse("the change since the verdict on "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
+		return refuse("the change since the last review of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
 	case !ok:
 		return nil, nil
 	case prepares && r.Size == state.SizeTools:

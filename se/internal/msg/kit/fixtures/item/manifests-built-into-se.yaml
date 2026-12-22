@@ -1677,15 +1677,11 @@
         name:
           - work/unbacklog
         port: call request answer
-      verdict:
-        name:
-          - gate/verdict
-        port: call request verdict
     proof:
       - page button
     sentinel: []
     title: Pages
-  hash: 5e79e0144303
+  hash: cb4f5f2a4ded
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1838,7 +1834,7 @@
       - kind: term
         see:
           - cockpit
-        text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+        text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
         topic: reserved act
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
@@ -1884,6 +1880,8 @@
       - format: madr/4
         path: docs/decisions/
       - path: docs/gates/
+      - local: true
+        path: .se/issues/
       - items: true
         path: docs/
         remedy: write under docs/, outside docs/findings/ and docs/retro/
@@ -1960,10 +1958,6 @@
         name:
           - vc/write
         port: call request answer
-      verdict:
-        name:
-          - gate/verdict
-        port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
         flow:
@@ -2147,7 +2141,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9c0ea20c3acd
+  hash: a94334e0a997
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

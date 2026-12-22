@@ -2,23 +2,26 @@ package state
 
 import (
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 )
 
 // serves: F61.d
-// The verdict of the person counts whatever name Git gives them. A report needs a name that says something.
-func TestAVerdictCountsWithAnyName(t *testing.T) {
-	for _, name := range []string{"Kim Example", "J", "J.", "\u674e", "Na", "Null"} {
-		v, ok := VerdictIn(sio.Commit{ID: "c1", Trailers: sio.Trailers{{Key: TrailerVerdict, Value: Verdict{Word: WithFixes, By: name}.Line()}}})
-		if !ok || v.Word != WithFixes || v.By == "" {
-			t.Errorf("%q: %+v, %v", name, v, ok)
+// The merge of a blessed step says who, on which issue and when. A commit with no name blesses nothing.
+func TestBlessIn(t *testing.T) {
+	at := time.Date(2026, 12, 22, 21, 8, 0, 0, time.UTC)
+	c := sio.Commit{ID: "c1", Date: at.Add(time.Hour), Trailers: sio.Trailers{{Key: TrailerIssue, Value: "o/r#7"}, {Key: TrailerBlessed, Value: "kim 2026-12-22T21:08:00Z"}}}
+	if b, ok := BlessIn(c); !ok || b.By != "kim" || b.Issue != "o/r#7" || !b.At.Equal(at) || b.Commit != "c1" || b.Line() != "blessed by kim on o/r#7" {
+		t.Errorf("%+v, %v", b, ok)
+	}
+	c.Trailers = sio.Trailers{{Key: TrailerBlessed, Value: "k"}}
+	if b, ok := BlessIn(c); !ok || b.By != "k" || !b.At.Equal(c.Date) {
+		t.Errorf("a short name, with no time: %+v, %v", b, ok)
+	}
+	for _, ts := range []sio.Trailers{nil, {{Key: TrailerBlessed, Value: " "}}, {{Key: TrailerIssue, Value: "o/r#7"}}} {
+		if b, ok := BlessIn(sio.Commit{Trailers: ts}); ok {
+			t.Errorf("%v: %+v", ts, b)
 		}
-	}
-	if _, ok := VerdictIn(sio.Commit{Trailers: sio.Trailers{{Key: TrailerVerdict, Value: "passed"}}}); ok {
-		t.Error("a verdict of nobody counts")
-	}
-	if _, ok := verdictOf("passed, by tbd"); ok {
-		t.Error("a report with a name to come has a verdict")
 	}
 }

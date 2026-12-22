@@ -37,7 +37,6 @@ func Answerers() []Answerer {
 		on(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return ServeCockpit(p, x.VCS) }),
 		on(help.ModuleName, func(p sio.HubPort, _ sio.IO) (func(), error) { return help.Serve(p) }),
 		on(process.ModuleName, serveNew),
-		on(process.ModuleName, serveVerdict),
 		{checks.ModuleName, serveFirst},
 	}
 }

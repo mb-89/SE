@@ -395,31 +395,9 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if a.Foreign == "" {
-		a.Handover, a.Work, a.Unneeded = m.handover(), m.wanted(), m.unneeded()
+		a.Handover, a.Unneeded = m.handover(), m.unneeded()
 	}
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text()}}, nil
-}
-
-// wanted gives the items that the person said to work on at a gate (F53.d) and that are still in the backlog.
-func (m *Module) wanted() []string {
-	m.mu.Lock()
-	last := m.last
-	m.mu.Unlock()
-	if last == nil || m.Files == nil {
-		return nil
-	}
-	var out []string
-	for _, gate := range slices.Sorted(maps.Keys(last.Verdicts)) {
-		for _, a := range last.Verdicts[gate].Backlog {
-			if !a.Work {
-				continue
-			}
-			if b, err := m.Files.Read(a.Path); err == nil && state.Backlogged(string(b)) {
-				out = append(out, a.Item+" ("+a.Path+"), as the person said at "+gate)
-			}
-		}
-	}
-	return out
 }
 
 // unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework

@@ -13,6 +13,7 @@ import (
 	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testkit/outputs"
 )
 
 // localNotes answers notes/local on the hub of x from the notes open, by id, as the store of this machine does.
@@ -133,17 +134,13 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 		t.Errorf("the report is not in the commit (%v), or notes are left: %v", err, open)
 	}
 	write("ch5/gate/r.md", review("passed"))
-	refuses(t, x, "", "none-such")
-	code, _, errs := run(x, "y\n", "gate-5")
-	if code != 2 || !strings.Contains(errs, "gate-5 cannot pass: these open points have no place to go: n-2") {
-		t.Fatalf("the verdict with an open question: %d %q", code, errs)
-	}
+	refuses(t, x, "", "gate-5", "does not name the open questions n-2")
 	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", ""))
-	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
+	if code, _, errs := run(x, "", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
 		t.Fatalf("an open point with no place: %d %q", code, errs)
 	}
 	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", "backlog"))
-	ends(t, x, "y\n", "gate-5", "gate-5: passed, by SE Test")
+	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue")
 }
 
 // The notes of a second preparation, after a failed gate, join the report; the settled ones stay in it.
@@ -174,7 +171,8 @@ func TestPointsForALaterChapter(t *testing.T) {
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", review("passed", "name the unit", "chapter 7", "test the cold start", "chapter 6"))
-	ends(t, x, "y\n", "gate-5", "passed, by")
+	ends(t, x, "", "gate-5", "as an issue")
+	blesses(t, x, "gate-5")
 	write("ch6/a/a.md", "the next chapter")
 	ends(t, x, "", "6.1", "committed")
 	write("ch6/gate-prep/p.md", "handed over; gate-5 OP2 is known")
@@ -186,51 +184,48 @@ func TestPointsForALaterChapter(t *testing.T) {
 	ends(t, x, "", "6.2", "committed")
 }
 
-// F53.d: with the verdict the person answers for each backlogged item. No answer is no verdict. "Work on it" comes first in
-// se next until the item leaves the backlog.
-func TestBackloggedItemsAreAsked(t *testing.T) {
+// blesses merges the branch of the gate as the flow tool does, once the person blessed its issue.
+func blesses(t *testing.T, x sio.IO, gate string) {
+	t.Helper()
+	if _, err := x.VCS.CommitEmpty("Merge work/"+gate, outputs.Blessed(gate)); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := state.ReadStatus(x); err != nil || st.Gate[gate] != "passed" {
+		t.Fatalf("%s is %q after its bless, %v", gate, st.Gate[gate], err)
+	}
+}
+
+// serves: F61.d, F53.d
+// The text of the issue has all that the person decides on: what the reviewer says, a choice for each open point with its place,
+// and a question for each backlogged item. The flow tool takes it (se-flow, template step).
+func TestTheIssueOfAGate(t *testing.T) {
 	x, write := gates(t, map[string]string{})
-	const item = "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n"
-	write("docs/f12.md", item)
-	write("docs/f13.md", strings.NewReplacer("F12", "F13", "reason: no customer asks\n", "").Replace(item))
-	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md", "docs/f13.md"}); err != nil {
+	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n")
+	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md"}); err != nil {
 		t.Fatal(err)
 	}
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", review("passed"))
-	code, out, errs := run(x, "y\nw\n\n", "gate-5")
-	if code != 2 || !strings.Contains(errs, "an item has no answer: F13") || !strings.Contains(out, "F12 Cold start, reason: no customer asks. Keep it backlogged, or work on it? [k/w]") ||
-		!strings.Contains(out, "F13 Cold start, reason: no reason given") {
-		t.Fatalf("%d %q %q", code, out, errs)
+	write("ch5/gate/r.md", review("passed", "who pays | when?", "chapter 6"))
+	for _, in := range []string{"", "y\n"} { // no answer in the terminal passes a gate
+		ends(t, x, in, "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md with the flow tool")
 	}
-	ends(t, x, "y\nw\nk\n", "gate-5", "gate-5: passed, by SE Test")
-	st, err := state.ReadStatus(x)
-	if v := st.Verdicts["gate-5"]; err != nil || len(v.Backlog) != 2 || !v.Backlog[0].Work || v.Backlog[1].Work || v.Backlog[0].Path != "docs/f12.md" {
-		t.Fatalf("the answers in the record: %+v %v", v, err)
+	b, err := x.Files.Read(".se/issues/gate-5.md")
+	if err != nil {
+		t.Fatal(err)
 	}
-	daemon(t, x)
-	if _, out, _ := run(x, "", "next"); !strings.Contains(out, "work on: F12 (docs/f12.md), as the person said at gate-5") || strings.Contains(out, "F13") {
-		t.Errorf("se next: %q", out)
+	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
+		`| CH1 | OP1: who pays \| when? goes to chapter 6 | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | no customer asks | decision | `it stays` or `into the work` | it stays |  |",
+		"Bottom line: the reviewer says passed."} {
+		if !strings.Contains(string(b), w) {
+			t.Errorf("the text lacks %q:\n%s", w, b)
+		}
 	}
-	write("docs/f12.md", strings.Replace(item, "state: backlogged\n", "", 1))
-	if _, out, _ := run(x, "", "next"); strings.Contains(out, "work on") {
-		t.Errorf("se next after the item left the backlog: %q", out)
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || len(st.Open) > 0 {
+		t.Errorf("the gate is %q, open steps %v, %v; want it to wait, and the text to be no change", st.Gate["gate-5"], st.Open, err)
 	}
-}
-
-// A failed gate needs no answer for the backlog.
-func TestAFailedGateAsksNothing(t *testing.T) {
-	x, write := gates(t, map[string]string{})
-	write("docs/f12.md", "---\nid: F12\nstate: backlogged\n---\nx\n")
-	write("ch5/a/a.md", "the text of the chapter")
-	ends(t, x, "", "5.1", "committed")
-	write("ch5/gate-prep/p.md", "the chapter is handed over")
-	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", review("failed", "a point with no place", ""))
-	ends(t, x, "y\n", "gate-5", "gate-5: failed, by SE Test")
 }
 
 // review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.

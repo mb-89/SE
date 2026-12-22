@@ -51,30 +51,31 @@ func threePassed(t *testing.T) (x sio.IO, write func(p, text string)) {
 	return x, write
 }
 
-// pass prepares the gate of the chapter and gives the verdict of the person on it.
+// pass prepares the gate of the chapter and gives it the bless of the person.
 func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep string) {
 	t.Helper()
 	write("ch"+chapter+"/gate-prep/p.md", "The chapter is handed over.\n")
 	ends(t, x, "", prep, "committed")
 	write("ch"+chapter+"/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
-	ends(t, x, "y\n", "gate-"+chapter, "passed, by SE Test")
+	ends(t, x, "", "gate-"+chapter, "ready for the person, as an issue")
+	blesses(t, x, "gate-"+chapter)
 }
 
 // F37.e: what the change touches decides the size of the review, and no line of the steps with decisions, budgets and
 // contracts is too small for one.
 func TestSizeOfAReview(t *testing.T) {
 	for _, c := range []struct{ name, gate, path, text, want string }{
-		{"a new layout", "gate-3", "ch3/reqs/r.md", "# Requirements\r\n\r\n\r\n- F1: It counts\r\n  the photos.\r\n- F2: It opens the   exit.\r\n", "checks only, the text of the chapter is the one that you passed"},
+		{"a new layout", "gate-3", "ch3/reqs/r.md", "# Requirements\r\n\r\n\r\n- F1: It counts\r\n  the photos.\r\n- F2: It opens the   exit.\r\n", "checks only, the text of the chapter is the one of the last review"},
 		{"a text with no item", "gate-3", "ch3/notes/n.md", "How we all work on it.\n", "checks only, no requirement, interface, budget or decision was touched"},
-		{"a requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n", "review of the change only, F1 changed since your verdict"},
-		{"a new requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n- F2: It opens the exit.\n- F3: It prints.\n", "review of the change only, F3 changed since your verdict"},
-		{"a requirement that goes", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n", "review of the change only, F2 changed since your verdict"},
+		{"a requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n", "review of the change only, F1 changed since the last review"},
+		{"a new requirement", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n- F2: It opens the exit.\n- F3: It prints.\n", "review of the change only, F3 changed since the last review"},
+		{"a requirement that goes", "gate-3", "ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n", "review of the change only, F2 changed since the last review"},
 		{"a story in its place", "gate-3", "ch3/notes/s.md", "---\nid: S1\nkind: story\n---\n\nA day at the desk.\n", "checks only, no requirement, interface, budget or decision was touched"},
-		{"a file of no known form", "gate-3", "ch3/notes/x.yaml", "a: 1\n", "review of the change only, ch3/notes/x.yaml changed since your verdict"},
+		{"a file of no known form", "gate-3", "ch3/notes/x.yaml", "a: 1\n", "review of the change only, ch3/notes/x.yaml changed since the last review"},
 		{"a decision of the gate", "gate-5", "ch5/dec/d.md", "- D1: One hub for each.\n- D2: Files stay local (serves F1).\n", "review of the whole chapter, the decision D1 changed"},
-		{"a budget", "gate-5", "ch5/fit/f.md", "It starts in 3 seconds.\n", "review of the change only, ch5/fit/f.md changed since your verdict"},
-		{"a contract", "gate-6", "ch6/contracts/c.md", "It takes a folder and gives a number.\n", "review of the change only, ch6/contracts/c.md changed since your verdict"},
-		{"another chapter", "gate-6", "ch5/fit/f.md", "It starts in 3 seconds.\n", "checks only, the text of the chapter is the one that you passed"},
+		{"a budget", "gate-5", "ch5/fit/f.md", "It starts in 3 seconds.\n", "review of the change only, ch5/fit/f.md changed since the last review"},
+		{"a contract", "gate-6", "ch6/contracts/c.md", "It takes a folder and gives a number.\n", "review of the change only, ch6/contracts/c.md changed since the last review"},
+		{"another chapter", "gate-6", "ch5/fit/f.md", "It starts in 3 seconds.\n", "checks only, the text of the chapter is the one of the last review"},
 	} {
 		x, write := threePassed(t)
 		write(c.path, c.text)
@@ -92,19 +93,19 @@ func TestSizeOfAReview(t *testing.T) {
 			}
 		}
 	}
-	x, write := gates(t, map[string]string{}) // a gate that was never passed has no smaller review
+	x, write := gates(t, map[string]string{}) // a gate that was never reviewed has no smaller review
 	write("ch5/a/a.md", "the text of the chapter")
 	model, _ := state.Model(x.Files, x.VCS)
 	for _, g := range model {
 		if _, ok, err := reviewOf(x, g); ok || err != nil {
-			t.Errorf("%s was never passed: %v %v", g.ID, ok, err)
+			t.Errorf("%s was never reviewed: %v %v", g.ID, ok, err)
 		}
 	}
 }
 
-// F37.e: when nothing that asks for a review changed, the verdict of the person stands after the checks of SE, and with an
+// F37.e: when nothing that asks for a review changed, the bless of the person stands after the checks of SE, and with an
 // error it does not.
-func TestChecksOnlyLetsTheVerdictStand(t *testing.T) {
+func TestChecksOnlyLetsTheBlessStand(t *testing.T) {
 	x, write := threePassed(t)
 	x.Env["SE_CHAT"] = "c1" // an agent works: no person is needed
 	write("ch3/notes/n.md", "How we all work on it.\n")
@@ -121,21 +122,21 @@ func TestChecksOnlyLetsTheVerdictStand(t *testing.T) {
 	}
 	write("ch3/notes/n.md", "How we all work on it.\n")
 	ends(t, x, "", "3.1", "committed")
-	ends(t, x, "", "3.5", "gate-3: your verdict stands, no requirement, interface, budget or decision was touched")
+	ends(t, x, "", "3.5", "gate-3: no new review, no requirement, interface, budget or decision was touched")
 	st, err := state.ReadStatus(x)
-	if v := st.Verdicts["gate-3"]; err != nil || st.Gate["gate-3"] != "passed" || v.By != "SE Test" || v.Of == "" {
-		t.Errorf("the gate after the checks: %q %+v %v", st.Gate["gate-3"], v, err)
+	if b := st.Blessed["gate-3"]; err != nil || st.Gate["gate-3"] != "passed" || b.By != "kim" {
+		t.Errorf("the gate after the checks: %q %+v %v", st.Gate["gate-3"], b, err)
 	}
 }
 
 // F61.f, F37.e: a late change of a requirement is reviewed at each gate that it reaches, each against the text that the person
-// passed there. The reviewer gets the change alone, its report needs a part on it, and the person gives a verdict again.
+// blessed there. The reviewer gets the change alone, its report needs a part on it, and the person blesses it again.
 func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	x, write := threePassed(t)
 	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
 	ends(t, x, "", "3.2", "committed")
 	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
-	ends(t, x, "", "3.5", "next: gate-3: review of the change only, F1 changed since your verdict")
+	ends(t, x, "", "3.5", "next: gate-3: review of the change only, F1 changed since the last review")
 	_, out, _ := run(x, "", "gate-3")
 	for _, w := range []string{"Review the change of gate-3 since the verdict", "Read only these files: ch3/reqs/r.md, ch3/gate/.", "F1 was:\n> It counts the photos.", "F1 is now:\n> It counts the films."} {
 		if !strings.Contains(out, w) {
@@ -148,7 +149,7 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 		}
 	}
 	write("ch3/gate/r.md", "The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
-	refuses(t, x, "y\n", "gate-3", `has no part "Change since `, "F1 changed since your verdict")
+	refuses(t, x, "", "gate-3", `has no part "Change since `, "F1 changed since the last review")
 	model, _ := state.Model(x.Files, x.VCS)
 	i := 0
 	for model[i].ID != "gate-3" {
@@ -156,8 +157,9 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	}
 	r, _, _ := reviewOf(x, model[i])
 	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nNo finding on films.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
-	ends(t, x, "y\n", "gate-3", "gate-3: passed, by SE Test")
-	// the change goes on into chapter 5, whose gate is measured from its own verdict
+	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
+	blesses(t, x, "gate-3")
+	// the change goes on into chapter 5, whose gate is measured from its own review
 	write("ch5/dec/d.md", "- D1: One hub for all.\n- D2: Films stay local (serves F1).\n")
 	ends(t, x, "", "5.4", "committed")
 	write("ch5/fit/f.md", "It starts in 2 seconds, with films too.\n")

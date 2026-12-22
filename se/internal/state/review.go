@@ -15,17 +15,17 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// This file sizes the review of a late change (F37.e, F61.f). A gate that the person passed is compared with the text of
-// that verdict. What the change touches decides how much a reviewer reads: nothing, the change, or the chapter.
+// This file sizes the review of a late change (F37.e, F61.f). A gate is compared with the text that the person blessed, or that
+// its report was written on while nobody blessed it yet. What the change touches decides how much a reviewer reads: nothing, the change, or the chapter.
 
 // The sizes of a review.
 const (
-	SizeTools = "tools" // the checks of SE alone, and the verdict stands
+	SizeTools = "tools" // the checks of SE alone, and what was said of the gate stands
 	SizeDelta = "delta" // the change alone
 	SizeFull  = "full"  // the whole chapter
 )
 
-// Edit is an item, or a file with no item, whose text is not the one of the verdict.
+// Edit is an item, or a file with no item, whose text is not the one that was reviewed.
 type Edit struct {
 	Item
 	Was, Now string
@@ -34,7 +34,7 @@ type Edit struct {
 // Review is the review of a gate after a late change.
 type Review struct {
 	Size, Why string
-	Base      wstate.Verdict // the verdict that the change is measured from
+	Base      string // the commit that the change is measured from
 	Edits     []Edit
 	Paths     []string // the changed files
 }
@@ -45,7 +45,7 @@ func (r Review) Says() string {
 }
 
 // Part is the heading of the part of the report about the change alone.
-func (r Review) Part() string { return "Change since " + r.Base.Commit[:min(7, len(r.Base.Commit))] }
+func (r Review) Part() string { return "Change since " + r.Base[:min(7, len(r.Base))] }
 
 const kindDecision = "decision"
 
@@ -71,10 +71,10 @@ func sizeOf(gate Step, changed, touched []Item) (size, why string) {
 		return SizeFull, "the decision " + brief(ids) + " changed"
 	}
 	if ids := pick(changed, func(it Item) bool { return reviewed(it.Kind) }); len(ids) > 0 {
-		return SizeDelta, brief(ids) + " changed since your verdict"
+		return SizeDelta, brief(ids) + " changed since the last review"
 	}
 	if ids := pick(touched, func(it Item) bool { return reviewed(it.Kind) }); len(ids) > 0 {
-		return SizeDelta, brief(ids) + " rests on what changed since your verdict"
+		return SizeDelta, brief(ids) + " rests on what changed since the last review"
 	}
 	return SizeTools, "no requirement, interface, budget or decision was touched"
 }
@@ -87,34 +87,36 @@ func brief(ids []string) string {
 	return strings.Join(ids, ", ")
 }
 
-// Base gives the newest verdict with which the gate passed; false for a gate that never did, and for one whose verdict the
-// history does not hold any more, as after a squash.
-func Base(g sio.VersionControl, gate Step) (wstate.Verdict, bool, error) {
+// Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
+// blessed. false for a gate that has none, and for one whose history is gone, as after a squash.
+func Base(g sio.VersionControl, gate Step) (string, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return wstate.Verdict{}, false, nil
+		return "", false, nil
 	}
-	cs, _, err := g.Trailed("HEAD", wstate.TrailerVerdict)
+	cs, _, err := g.Trailed("HEAD", vc.TrailerStep)
 	if err != nil {
-		return wstate.Verdict{}, false, err
+		return "", false, err
 	}
 	for _, c := range cs {
-		id := c.Trailers.Get(vc.TrailerStep)
-		if v, ok := wstate.VerdictIn(c); ok && v.Word != wstate.Failed && (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) {
-			return v, true, nil
+		if id := c.Trailers.Get(vc.TrailerStep); (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" {
+			return c.ID, true, nil
 		}
 	}
-	return wstate.Verdict{}, false, nil
+	return "", false, nil
 }
 
-// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no base. A gate that passed
-// with fixes that are not made yet has none: the end of its preparation says that they are made.
+// ReviewOf gives the review of the gate for the files as they are now; false for a gate with no report yet, and for one whose
+// report says failed.
 func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, error) {
 	base, ok, err := Base(x.VCS, gate)
-	if err != nil || !ok || base.Word == wstate.WithFixes && base.Of == "" {
+	if err != nil || !ok {
+		return Review{}, false, err
+	}
+	if p, _, err := wstate.Proposal(gate.Holds, x.Files); err != nil || p.Word == wstate.Failed { // it failed: the whole chapter again
 		return Review{}, false, err
 	}
 	r := Review{Base: base}
-	files, err := x.VCS.Changed(base.Commit)
+	files, err := x.VCS.Changed(base)
 	if err != nil {
 		return Review{}, false, err
 	}
@@ -124,7 +126,7 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 		if !ok {
 			continue
 		}
-		was, err := x.VCS.Show(base.Commit, p)
+		was, err := x.VCS.Show(base, p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return Review{}, false, err
 		}
@@ -138,7 +140,7 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 		r.Paths, r.Edits = append(r.Paths, p), append(r.Edits, edits(s, p, string(was), string(now))...)
 	}
 	if len(r.Paths) == 0 {
-		r.Size, r.Why = SizeTools, "the text of the chapter is the one that you passed"
+		r.Size, r.Why = SizeTools, "the text of the chapter is the one of the last review"
 		return r, true, nil
 	}
 	all, err := trace(x)
@@ -269,14 +271,16 @@ type Late struct {
 	Review
 }
 
-// Carry writes that the verdict of the person stands for the text of now, which SE checked alone (F37.e), and gives the line
+// Carry writes that what was said of the gate stands for the text of now, which SE checked alone (F37.e), and gives the line
 // that says so.
 func (l Late) Carry(x sio.IO, model []Step) (string, *cli.Answer) {
-	v := l.Base
-	v.Of = cmp.Or(v.Of, v.Commit)
-	if err := record(x, model, l.Gate, v); err != nil {
-		a := cli.Fail("the verdict on "+l.Gate.ID+" could not be written again ("+err.Error()+")", "se "+l.Gate.ID)
+	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, l.Gate)
+	if err == nil {
+		_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(trailers(l.Gate.ID, hash), sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
+	}
+	if err != nil {
+		a := cli.Fail("cannot write that the checks were enough for "+l.Gate.ID+" ("+err.Error()+")", "se "+l.Gate.ID)
 		return "", &a
 	}
-	return l.Gate.ID + ": your verdict stands, " + l.Why, nil
+	return l.Gate.ID + ": no new review, " + l.Why, nil
 }

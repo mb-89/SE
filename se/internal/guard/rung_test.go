@@ -155,20 +155,20 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	}
 }
 
-// F61.d: an agent that writes the verdict of a gate into a commit by hand is refused, as for each reserved act. To read or
-// to name a verdict is none.
-func TestAgentWritesNoVerdictByHand(t *testing.T) {
+// F61.d: an agent that writes a bless into a commit by hand is refused, as for each reserved act. To read or
+// to name one is none.
+func TestAgentWritesNoBlessByHand(t *testing.T) {
 	h := served(t, "")
 	for line, allow := range map[string]bool{
-		`git commit --allow-empty -m x -m "SE-Verdict: passed, by Kim"`:               false,
-		`git commit --allow-empty -m x --trailer "SE-Verdict=passed, by Kim"`:         false,
-		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Verdict: passed, by Kim\nEOF": false,
-		"git log --grep SE-Verdict":     true,
+		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
+		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
+		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
+		"git log --grep SE-Blessed":     true,
 		"git commit -m 'the verdict'":   true,
-		"grep -rn SE-Verdict internal/": true,
+		"grep -rn SE-Blessed internal/": true,
 	} {
 		v := verdict(t, h, action("agent", "hook", "bash", line))
-		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, "terminal")) {
+		if v.Allow != allow || !allow && (v.Guard != Reserved || !strings.Contains(v.Remedy, `press "Bless"`)) {
 			t.Errorf("%s: %+v; want allow %v", line, v, allow)
 		}
 	}

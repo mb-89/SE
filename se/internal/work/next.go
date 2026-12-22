@@ -27,8 +27,6 @@ type Answer struct {
 	Foreign string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
-	// Work are the backlogged items that the person said to work on, with their gate, until their files leave the backlog.
-	Work []string
 	// Unneeded is what no requirement needs any more, once no look at a changed text is open (story 3.2).
 	Unneeded []string
 }
@@ -181,9 +179,6 @@ func (a Answer) Text() string {
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
-	}
-	for _, w := range a.Work {
-		lines = append(lines, "work on: "+w)
 	}
 	if len(a.Unneeded) > 0 && a.Foreign == "" {
 		names := strings.Join(a.Unneeded[:min(len(a.Unneeded), shownUnneeded)], ", ")

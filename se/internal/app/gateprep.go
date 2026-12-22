@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/learn"
@@ -19,7 +18,7 @@ import (
 )
 
 // This file settles at a gate what somebody noted (PS5.3): the open notes and the points of earlier gates before the
-// review, the open points and the backlog with the verdict. The texts of the notes stay on this machine.
+// review, the open questions with its report. The texts of the notes stay on this machine.
 
 // gateOf gives the gate that the step prepares, or false.
 func gateOf(model []state.Step, s state.Step) (state.Step, bool) {
@@ -220,42 +219,20 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 	return out, nil
 }
 
-// backlogged gives the items of the project that are in the backlog.
-func backlogged(x sio.IO) ([]state.Item, error) {
-	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
+// unsettled refuses the end of a gate whose report does not name an open question of the notes.
+func unsettled(x sio.IO, g state.Step) *cli.Answer {
+	if p, _, _ := wstate.Proposal(g.Holds, x.Files); !g.Gate || p.Word == wstate.Failed {
+		return nil
 	}
-	dirs := []string{"docs"}
-	for _, s := range model {
-		dirs = append(dirs, s.Owns...)
+	refuse := func(cause, remedy string) *cli.Answer {
+		a := cli.Refuse("step "+g.ID+" is not done; nothing committed: "+cause, remedy+", then se "+g.ID)
+		return &a
 	}
-	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
-	seen := map[string]bool{}
-	return slices.DeleteFunc(all, func(it state.Item) bool {
-		if seen[it.Path] {
-			return true
-		}
-		seen[it.Path] = true
-		return false
-	}), err
-}
-
-// unsettled refuses a verdict that lets the gate g pass while something has no answer: an open point of the report with no
-// place to go, an open question of the notes that the report does not name, or a backlogged item (F53.d).
-func unsettled(x sio.IO, g state.Step, backlog []wstate.Answer) *cli.Answer {
-	refuse := func(cause, remedy string) *cli.Answer { a := cli.Refuse(cause, remedy); return &a }
 	report, err := outputOf(x, g)
 	if err != nil {
-		return refuse("the report of "+g.ID+" cannot be read ("+err.Error()+")", "check "+state.Places(g))
+		return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(g))
 	}
 	var lack []string
-	ps, _ := wstate.Points(report)
-	for _, p := range ps {
-		if !p.Settled() {
-			lack = append(lack, p.ID)
-		}
-	}
 	for _, in := range g.Inputs {
 		r, err := settled(x, in)
 		if err != nil {
@@ -268,21 +245,8 @@ func unsettled(x sio.IO, g state.Step, backlog []wstate.Answer) *cli.Answer {
 		}
 	}
 	if len(lack) > 0 {
-		return refuse(g.ID+" cannot pass: these open points have no place to go: "+strings.Join(lack, ", "),
-			`write each into the table "Open points" of the report, with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
-	}
-	items, err := backlogged(x)
-	if err != nil {
-		return refuse("the backlogged items cannot be read ("+err.Error()+")", "check the files that the cause names")
-	}
-	var left []string
-	for _, it := range items {
-		if !slices.ContainsFunc(backlog, func(a wstate.Answer) bool { return a.Path == it.Path }) {
-			left = append(left, it.ID)
-		}
-	}
-	if len(left) > 0 {
-		return refuse("an item has no answer: "+strings.Join(left, ", "), "say for each backlogged item whether you keep it there or work on it: se with the name of the gate asks for each, in a terminal of your own")
+		return refuse(state.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
+			`write each into the table "Open points" with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	return nil
 }

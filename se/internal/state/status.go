@@ -32,9 +32,9 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Waits     map[string]string   // what a step waits for: the verdict of the person, its fixes or a repair (PS5.2)
-	Judge     []string            // the gates that wait for the verdict of the person
-	Verdicts  map[string]wstate.Verdict
+	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	HandIn    []string            // the gates whose report is ready for the person
+	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
 	Size      string            // the size of the installed process: small or full
 	Next      *Step             // the earliest out-of-date step; nil: the work is done
@@ -64,7 +64,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
-	st.Missing, st.Waits, st.Judge, st.Verdicts, st.Gate = ws.Missing, ws.Waits, ws.Judge, ws.Verdicts, ws.Gate
+	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
