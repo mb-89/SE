@@ -2,6 +2,7 @@ package land
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"se/internal/checks"
@@ -9,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/testsel"
 )
 
 // PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
@@ -24,7 +26,11 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	if work, err := x.VCS.Branch(); err != nil || work != main {
 		_ = checks.First(x, checks.SmallTree) // PushDev refuses while the findings are not known, and names the check
-		return PushDev(x, schema)
+		a := PushDev(x, schema)
+		if i := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "; not pushed: ") }); i >= 0 {
+			return cli.Refuse(a.Warnings[i].Cause, a.Warnings[i].Remedy)
+		}
+		return left(x, a, remote, main)
 	}
 	if remote == "" {
 		return cli.Refuse("the project has no remote: the work is committed on this machine only", state.RemoteOffer)
@@ -35,7 +41,7 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	}
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {
-		return cli.Result("nothing to push: " + remote + " has every commit of " + main)
+		return left(x, cli.Result("nothing to push"), remote, main)
 	}
 	paths, err := x.VCS.Files("HEAD")
 	if err == nil && far.ID != "" {
@@ -57,5 +63,28 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
-	return r.Tell(cli.Result(strings.TrimSpace(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))))
+	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main)
+}
+
+// left adds to the answer of a push what an agent asks Git for otherwise: what the remote holds, the branch that is
+// checked out, what is not committed, and that nothing is left to do.
+func left(x sio.IO, a cli.Answer, remote, main string) cli.Answer {
+	if a.Kind != cli.Done || remote == "" {
+		return a
+	}
+	work, err := x.VCS.Branch()
+	if err != nil {
+		return a
+	}
+	untracked, dirty, err := local(x.VCS)
+	if err != nil {
+		return a
+	}
+	files := "every file is committed"
+	if open := append(dirty, untracked...); len(open) > 0 {
+		files = "not committed, so not pushed: " + testsel.Brief(open)
+	}
+	a.Result = fmt.Sprintf("%s\n%s/%s holds every commit of %s; you are on %s; %s; nothing is left to do for this push",
+		strings.TrimSpace(a.Result), remote, main, work, work, files)
+	return a
 }
