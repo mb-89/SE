@@ -8,6 +8,7 @@ se-std/step/context@1.0.0: da610febb59a7d9d
 se-std/step/decision-criteria@1.0.0: 2f355705f111e6aa
 se-std/step/decision-record@1.0.0: 554239e48fbb027d
 se-std/step/delta@1.0.0: e403936f4ba38c7a
+se-std/step/element-structure@1.0.0: 6748cc16b25db612
 se-std/step/function-structure@1.0.0: 227eac067d579a68
 se-std/step/morphological-box@1.0.0: 32c4452ea7cab38d
 se-std/step/option-search@1.0.0: 77fcb4aeba58577f
