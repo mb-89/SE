@@ -75,6 +75,7 @@ tests:
   IT10:
     serves: F44.d
     kind: test
+    needs: [CK6.1]
     given: "a requirement item with a wrong type, an unknown field and a missing required field"
     when: "the item check runs from the shell, from a hook and from the language server"
     then: "each gives the same three errors, one per field, with Q5"
@@ -166,6 +167,7 @@ tests:
   IT23:
     serves: IF4.f
     kind: test
+    needs: [PG5, PG6, PG7, PG8, PG9, PG10, PG11, PG12, PG14]
     given: "the built se with its registry and its pages, and the acts of a person in the stories"
     when: "each act is looked up in the typed /se commands se answers and in the page actions the page test kit finds"
     then: "every act runs through a typed /se command or a page action, and each gives its result; none needs only the shell"
@@ -243,6 +245,7 @@ tests:
   IT34:
     serves: Q20
     kind: test
+    needs: [PG5, PG6, PG7, PG8, PG9, PG10, PG11, PG12, PG14]
     given: "a cloud session with no shell, and the command manifests"
     when: "each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act"
     then: "each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page"
@@ -250,6 +253,7 @@ tests:
   IT35:
     serves: Q3.a
     kind: test
+    needs: [LN1.1, WQ4.2]
     given: "a sample session on a clean machine, with a file tree snapshot outside SE's installation and the project"
     when: "the session runs a full step with a note and a log line, a check and a push"
     then: "the note, the log line and the check result are in the project and the push is on the remote; the file tree outside SE's installation and the project's repository is unchanged"

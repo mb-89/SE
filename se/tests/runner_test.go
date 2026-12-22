@@ -29,6 +29,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/tests/cases/casegen"
 	"se/tests/runner"
 )
 
@@ -109,6 +110,10 @@ func TestCases(t *testing.T) {
 	l := runner.NewTally()
 	var judged []judgedResult
 	cases := load(t, m)
+	open, err := casegen.Open(files.Real{Root: "../.."})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range cases {
 		c := c
 		t.Run(c.ID, func(t *testing.T) {
@@ -173,6 +178,11 @@ func TestCases(t *testing.T) {
 				return
 			}
 			v := runner.Judge(m, c, before, after, r)
+			if v.Outcome == runner.NotYet && casegen.Due(open, c.ID, c.Source) {
+				v = runner.Verdict{Outcome: runner.Fail, Fails: []string{fmt.Sprintf("every package it needs is merged, and it is not built "+
+					"yet (%s): write its run in %s, or add the package that is still missing to its needs in %s",
+					strings.TrimSpace(r.Stderr+errText(r.Err)), casegen.TablesDir, casegen.Integration)}}
+			}
 			l.Add(c.ID, v)
 			switch v.Outcome {
 			case runner.EarlyPass:

@@ -14,7 +14,9 @@ each test of `ch6/i2/integration.yaml` gives one (`IT1`). `go run ./tests/cases/
 `pending`, which no element registers. So it is red for the right reason ("not implemented") and, in normal mode,
 not built yet. The package that turns the line green writes its `setup`, `kind`, `run` and `want`, and keeps `id`,
 `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
-the line moved). A changed line puts it back to pending; a line that is gone removes it. `SE_CASES` with the table
+the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
+is red once every package it needs is merged: `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
+packages, and a merged package has its design record in `ch7/i2/packages/`. `SE_CASES` with the table
 names of `cases/i2` runs only these cases.
 
 The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
@@ -33,6 +35,19 @@ loader and the report. It reads no clock. The worlds that set a case up and run 
 
 Neither of the last two runs during work or at gates. Without its variable a case of those tiers is skipped and
 counted, never passed.
+
+## Faults that no test sees
+
+`se test --mutate` breaks each function that differs from HEAD, one break at a time, and runs only the tests that reach
+the break. `se test --mutate <file, folder or file::Func>...` breaks the named ones. There are three
+kinds: a function gives nothing, a condition is always or never true, or a call is left out. The answer names each break that no test sees,
+with its file and line: first those that tests reach and still pass, then the places that no test gets to.
+
+- One build holds every break of a package behind a switch. The files come from `.se/`, so the working tree stays as it
+  is.
+- One call tries breaks for 5 minutes. The tries are kept by the content they build from, so the same command goes on.
+- A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
+  not, leave it. There is no score to reach.
 
 ## Runs
 
@@ -120,7 +135,7 @@ setup put there.
 | `prompt` | `{"prompt": "/se-config set finding.level warn"}`: the typed-command event to `se hook prompt` |
 | `hook` | `{"hook": "PreToolUse", "event": {...}}`: the event as JSON to `se hook <hook>`. `{root}` stands for the case folder, `{tmp}` for the temp folder (C36). |
 | `api` | `{"call": "E2.setting", "args": {...}}`, made as the agent unless `"by": "person"`. As the agent, the call has the chat that the door gives an agent's `se` call (`se --chat <id>`, CR-13 #819) |
-| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
+| `suite` | `{"suite": "files", "test": "write then read"}`: one case of an I/O module's contract suite (`internal/io/<module>/contract_test.go`; modules `files`, `git`, `programs`, `harness`, `clock`, `os`), or of the rules on SE's own code (`boundary`, `contracts`). It runs in memory, against the fake (`TestFake/<test>`). The real module runs the same suite under `SE_REAL=1` (`TestReal/<test>`). A `test` that starts with `Test` names a test function or one of its cases (`TestFakeTold/windows: ...`), the same in both modes. `"test": "all"` is every case of the shared suite (`TestFake` in memory, `TestReal` in real mode). Exit 0: the suite case passed. Exit 1: it failed or does not exist. Exit 3 with "se: not implemented": the module is a stand-in (its suite case skips with "not implemented"). The want is `{"exit": 0}`; the suite case holds the checks. |
 | `agent` | `{"agent": "<prompt>", "max_turns": 10, "allow": ["Write", "Bash(se:*)"]}` (below) |
 | more than one | `{"steps": [run, run, ...]}`: the output wants apply to the last step, the place wants to the end state. Each step before the last must exit 0, or the exit it states (`{"cmd": "...", "exit": 2}`). A step that answers "not implemented" ends the run with that answer (the later steps need what it did not build) |
 | an edit between steps | `{"file": {"path": "a.md", "text": "..."}}` inside `steps`: the agent or the person changes a file between two commands. `{install}` is the installed SE (C01; in real mode `$HOME/.se`), `{home}` the scratch home (in memory `/fake/home` of the files fake) |
