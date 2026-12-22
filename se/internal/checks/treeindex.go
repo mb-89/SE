@@ -39,6 +39,7 @@ type treeIndex struct {
 	mods0    []Module
 	modsErr  error
 	modsRead bool
+	treeErr  error    // why the tree was not read
 	missed   []Missed // the rules that could not do their work
 	broken   error    // an input that is there and cannot be read: the run gives no answer
 }
@@ -106,7 +107,8 @@ func (t *treeIndex) build() {
 	t.built = true
 	t.bytes, t.ids, t.served = map[string][]byte{}, map[string]bool{}, map[string]bool{}
 	tree, err := Tree(headOnce{t.x.VCS, t})
-	t.miss("", err)
+	t.treeErr = err
+	t.miss("trc-001", err)
 	for _, p := range tree {
 		if planted(p) {
 			continue

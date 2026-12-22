@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/vcs"
 )
 
 // The suite of CK1.5: the open findings live in the hub value findings/checks, not in a file. It runs on the fake
@@ -191,4 +192,19 @@ func TestNoFindingsFile(t *testing.T) {
 func openOf(x sio.IO) []Finding {
 	o, _ := Open(x)
 	return o.Findings
+}
+
+// In a folder with no Git repository the rules of one file still check, and the answer names the rules that need the
+// tree. An item that the tree would hold is not said to be missing.
+func TestNoRepositoryIsSaid(t *testing.T) {
+	x, tree := kvIO(t, kvHub(t))
+	x.VCS = vcs.NewFake(tree)
+	_ = tree.Seed("n.md", []byte("---\nid: X-1\ntraces: [Y-1]\n---\n# A\n\nSee [x](nope.md).\n"))
+	res, err := Paths(x, "", []string{"n.md"})
+	if err != nil || len(res.Found) != 1 || res.Found[0].Rule != "doc-001" {
+		t.Fatalf("%+v %v; want the finding of the broken link", res.Found, err)
+	}
+	if len(res.Missed) != 1 || res.Missed[0].Error() != "not checked: the Git repository is missing" {
+		t.Errorf("missed: %+v; want the Git repository", res.Missed)
+	}
 }

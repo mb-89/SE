@@ -135,17 +135,22 @@ func Tree(g sio.VersionControl) ([]string, error) {
 }
 
 // sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
-// file Git would track.
+// file Git would track. A folder with no repository gives sio.NotChecked.
 func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
 	if err == nil {
 		return changed, false, nil
 	}
-	if _, none := g.Head("HEAD"); errors.Is(none, sio.ErrNotFound) {
-		changed, err = g.Untracked()
-		return changed, true, err
+	_, none := g.Head("HEAD")
+	if errors.Is(none, sio.ErrNotFound) {
+		first = true
+		changed, none = g.Untracked()
+		err = none
 	}
-	return nil, false, err
+	if errors.Is(none, vcs.ErrNoRepo) {
+		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
+	}
+	return changed, first, err
 }
 
 // gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
@@ -243,7 +248,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (res Result, er
 		return Result{}, errors.Join(t.broken, t.flush(false))
 	}
 	res.Missed = t.missed
-	return res, t.flush(whole)
+	return res, t.flush(whole && state.Mode(x) == "SE") // only an SE project keeps findings (C13)
 }
 
 // readByTreeRule says whether a rule that reads the whole tree reads p.

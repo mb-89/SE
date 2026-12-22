@@ -184,6 +184,9 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 		}
 	}
 	ks := t.known()
+	if len(to) > 0 && t.treeErr != nil {
+		return nil // with no tree, nobody knows whether the item exists
+	}
 	if slices.ContainsFunc(to, func(id string) bool {
 		m := facetOf.FindStringSubmatch(id)
 		return ks[id] || m != nil && ks[m[1]+"."+m[2]]
