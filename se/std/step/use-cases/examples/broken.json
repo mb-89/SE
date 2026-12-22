@@ -1,0 +1,20 @@
+[
+  {"fault": "no actors",
+   "patch": [{"op": "remove", "path": "/actors"}],
+   "errors": [{"path": "/actors", "rule": "doc.missing", "says": ""}]},
+  {"fault": "no main flow",
+   "patch": [{"op": "remove", "path": "/use_cases/0/main_flow"}],
+   "errors": [{"path": "/use_cases/0/main_flow", "rule": "doc.missing", "says": ""}]},
+  {"fault": "an unknown actor",
+   "patch": [{"op": "replace", "path": "/use_cases/0/actors/0", "value": "A5"}],
+   "errors": [{"path": "/use_cases/0/actors/0", "rule": "doc.value", "says": "\"A1\", \"A2\""}]},
+  {"fault": "an ID with no use case",
+   "patch": [{"op": "add", "path": "/serves/-", "value": "F14"}],
+   "errors": [{"path": "/use_cases", "rule": "doc.rule", "says": "has a use case"}]},
+  {"fault": "two use cases UC1",
+   "patch": [{"op": "replace", "path": "/use_cases/1/id", "value": "UC1"}],
+   "errors": [{"path": "/use_cases", "rule": "doc.rule", "says": "ID of its own"}]},
+  {"fault": "two actors A1",
+   "patch": [{"op": "add", "path": "/actors/-", "value": {"id": "A1", "actor": "x", "role": "y"}}],
+   "errors": [{"path": "/actors", "rule": "doc.rule", "says": "ID of its own"}]}
+]
