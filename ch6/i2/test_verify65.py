@@ -76,11 +76,67 @@ class Trace(unittest.TestCase):
         self.assertEqual(trace['facets'], {'F9.a': 'Test: one works', 'Q7': 'Analysis', 'IF2': 'Test per facet',
                                            'IF2.a': 'Test per facet', 'IF2.b': 'Test per facet'})
 
+    def test_the_letters_of_and_are_no_facets(self):
+        ver, _b, _l = verify65.verification_column(['| Q8 | Eight. a. One.<br>b. Two. | Quality | a and b: Test: both | x |\n'])
+        self.assertEqual(ver, {'Q8.a': 'Test: both', 'Q8.b': 'Test: both'})
+
     def test_the_real_trace_is_written_beside_verification_md(self):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
         facets = json.load(open(path))['facets']
         self.assertIn('F56.a', facets)
         self.assertTrue(all(facets.values()))
+
+
+WORK = '''**Tools**
+Need: routine by hand.
+SE: a tool.
+Measure: time.
+
+| F9 | Nine lives. SE shall live:<br>a. Eat: the cat eats.<br>b. Backlogged: two. | Functional | a. Test | It lives | UC1 to UC3, Tools, R1 | x |
+| Q7 | SE shall be fast. | Quality | Analysis | Speed | - | x |
+| R1 | Risk | It dies | 1 | 5 | F9 | open |
+| R2 | Risk | Nobody names it | 1 | 5 | F9 | open |
+'''
+FILES = {
+    'uc/1.md': '---\nkind: use-case\nid: UC1\ntitle: "Feed"\ntraces: [Story 1]\n---\n# UC1\n\nMain path: open the tin.\nFailures: none.\n',
+    'uc/2.md': '---\nkind: use-case\nid: UC2\ntitle: "Pet"\ntraces: [Story 1]\n---\nMain path, only at home: pet it.\n',
+    'uc/3.md': '---\nkind: use-case\nid: UC3\nstate: backlogged\ntitle: "Later"\n---\n',
+    's/1.md': '---\nkind: story\nid: Story 1\ntitle: "keep a cat"\ntraces: [Tools]\n---\n**Want**\n\nAs a user, I want a cat.\nThe goal is joy.\n\nMore.\n',
+    's/README.md': 'no front matter\n',
+}
+
+
+class Chain(unittest.TestCase):
+    """F31: the chain from a requirement up to its use cases, its stories and its value propositions."""
+
+    def test_each_item_names_what_it_serves(self):
+        items, errors = verify65.items_of(WORK, FILES, 'w.md')
+        self.assertEqual(errors, [])
+        self.assertEqual({k: x['up'] for k, x in items.items()}, {
+            'F9': ['UC1', 'UC2', 'Tools', 'R1'], 'F9.a': ['F9'], 'Q7': [], 'UC1': ['Story 1'], 'UC2': ['Story 1'],
+            'Story 1': ['Tools'], 'Tools': [], 'R1': []})
+        self.assertEqual(items['F9'], {'kind': 'requirement', 'title': 'Nine lives', 'text': 'SE shall live:',
+                                       'why': 'It lives', 'path': 'w.md', 'up': ['UC1', 'UC2', 'Tools', 'R1']})
+        self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9']})
+        self.assertNotIn('title', items['Q7'])
+        self.assertEqual((items['UC1']['text'], items['UC2']['text']), ('Open the tin.', 'Pet it.'))
+        self.assertEqual(items['Story 1']['text'], 'As a user, I want a cat.\nThe goal is joy.')
+
+    def test_refuses_a_name_that_is_no_item(self):
+        _items, errors = verify65.items_of(WORK.replace('| - |', '| a bless |'), {**FILES, 's/1.md': FILES['s/1.md'].replace('[Tools]', '[Toys]')})
+        self.assertEqual([e.split(', which')[0] for e in errors], ["Q7 names 'a bless'", "Story 1 names 'Toys'"])
+
+    def test_refuses_a_file_with_no_text(self):
+        _items, errors = verify65.items_of(WORK, {**FILES, 'uc/2.md': FILES['uc/2.md'].replace('Main path', 'Path')})
+        self.assertEqual([e.split(',')[0] for e in errors], ['uc/2.md: has no text of a use case'])
+
+    def test_the_real_trace_holds_the_chain_of_each_facet(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
+        text = open(path).read()
+        trace = json.loads(text)
+        self.assertEqual(verify65.dump_trace(trace), text)
+        self.assertEqual([u for u in trace['facets'] if u not in trace['items']], [])
+        self.assertEqual([u for x in trace['items'].values() for u in x['up'] if u not in trace['items']], [])
 
 
 if __name__ == '__main__':
