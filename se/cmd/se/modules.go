@@ -1,9 +1,6 @@
 package main
 
 import (
-	"se/internal/hub"
-	"se/internal/learn"
-	"se/internal/log"
 	"se/internal/module"
 	"se/internal/sedoc"
 	"se/internal/testsel/part"
@@ -16,6 +13,5 @@ const hostCommand = "modules"
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name.
 func hostParts() map[string]module.Part {
-	return map[string]module.Part{"checks": part.Run, "work": work.Run, "sedoc": sedoc.Run,
-		"log": log.Part(hub.Workspace), "learn": learn.Run}
+	return map[string]module.Part{"checks": part.Run, "work": work.Run, "sedoc": sedoc.Run}
 }

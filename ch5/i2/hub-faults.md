@@ -16,10 +16,10 @@ One run per fault, thirty of the new version, with the integration branch at `4d
 | a. Documents panics in an ask | its host ends; 39 of 41 asks of session b lost, no recovery in 5 s | that ask is refused with the place of the panic; 0 of 55 lost |
 | a. Documents panics in a goroutine | 49 of 52 lost, no recovery | host starts again; 1 of 58 lost, longest wait 189 ms |
 | a. Documents hangs or spins | stays stuck for good, not told | host ended after 30 s and started again; critical finding |
-| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 2 hooks pass and say "not checked"; checked again after 3.3 to 3.4 s; the other session lost 0 |
+| b. Guard hangs or spins, 36 s | 24 hooks of the session pass in silence, no recovery | 3 hooks pass and say "not checked"; checked again after 3.5 s; the other session lost 0 |
 | c. Guard panics in an ask | both processes end; 13 hooks per session lost; values gone | that hook says "not checked"; 0 lost; values stay |
-| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 or 5 per session lost; values gone |
-| c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms |
+| c. Guard panics in a goroutine | 6 or 7 hooks per session lost; values gone | 4 to 6 per session lost; values back by themselves |
+| c. Hub killed, only hooks open | never checked again (150 hooks) | checked again after 222 and 281 ms; values back by themselves |
 | d. New version, 5 times before, 30 after | 4 to 7 hooks per session lost each time; values gone | 0 lost in 30 of 30; values stay |
 | d. `se check --all` started while a new version takes over | 5 of 10 end with "connection closed" | 0 of 10 |
 
@@ -44,6 +44,34 @@ One run per fault, thirty of the new version, with the integration branch at `4d
   that something does not serve now; it becomes a warning when the module host serves again.
 - **The queue.** A request to GitHub now ends after 30 s. A hanging one kept `work/packages` old for good.
 
+## The values after a crash
+
+A fresh hub did not know which projects were open, so no writer started and no value came back. Now the hub tells the
+module host what is open: the top folders and the sessions, no value. The module host gives it to the hub that it
+starts. Nothing is stored. Measured with kill -9, no command and no new chat; before, none was back after 70 s.
+
+| Value | Its writer derives it from | Back after |
+|---|---|---|
+| `settings/effective`, `findings/settings` | `se.yaml`, `.se/sessions/`, the manifests | 0.2 to 0.3 s |
+| `steps/resolved` | the files of the process model | 0.2 to 0.3 s |
+| `items/changed` | nothing changed yet: empty | 0.3 s |
+| `clock/minute` | the clock | 0.2 s |
+| `work/state` | the counted values, the steps, Git | 0.2 s; its counts follow their values |
+| `findings/hub` | the hub: it says that it started again | 0.2 s |
+| `work/packages`, `findings/work` | GitHub | 6.5 s with SE's plan of 439 cards |
+| `findings/checks` | a check of the whole tree | at the next turn of the minute, then the time of the check |
+
+- With changed files that are not committed, `findings/checks` waits for the quiet time (5 minutes) first. Until then
+  it is unknown, and `se push` says so.
+- Two values cannot be derived. `session/events` holds the last event of a chat; the next event writes it.
+  `findings/se` holds faults that a command of SE reported; the next fault writes it.
+- Nobody writes these today, before a crash or after it: `registry/manifests`, `steps/gates`, `trace/current`,
+  `results/tests`, `release/status`, `plan/schedule`, `notes/open`, `benchmark/advice`, `install/record`,
+  `findings/items`, `findings/process`, `findings/install`. A reader gets the default.
+- **GitHub.** A fresh hub reads the plan once: 5 requests for 439 cards. Three clones of one repository cost 15 before,
+  and 5 now, for they share one door. The minutes after it cost nothing while the plan is the same.
+- When the hub and the module host are killed together, nobody starts a hub until the next `se` command.
+
 ## Open for the person
 
 1. May a dangerous act pass when the guard gives no answer? PS3.7 S11 says that every call passes, so that a broken SE
@@ -56,7 +84,6 @@ One run per fault, thirty of the new version, with the integration branch at `4d
 
 - A session's own `se mcp` follows to the next hub at its next call, not before. Until then it answers no other caller.
 - An ask that takes more than 1 s when the hub leaves is cut.
-- Values after a crash of the hub are lost (DEC-U73).
 - Windows passes no socket and no values to the new daemon, and its job object ends the module host with the hub. So
   there a new version loses hooks and values as before, and a crashed hub waits for the next `se` command.
 - A background check run (`se check`, started by the Checks part) that hangs stops all later ones, with no word.

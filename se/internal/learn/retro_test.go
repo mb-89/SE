@@ -129,7 +129,7 @@ func TestOverhaulIsDue(t *testing.T) {
 		t.Errorf("asked for: %+v", o)
 	}
 	c.Advance(time.Hour)
-	if _, err := Log(x, "cli", "se push release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
+	if _, err := Log(x, "cli", "se release", "refused", "suite-only=calc.TestEndToEnd"); err != nil {
 		t.Fatal(err)
 	}
 	if o := mustRetro(t, x, Ask{}).Report.Overhaul; o == nil || !strings.Contains(o.Why, "full suite failed") {
@@ -247,6 +247,18 @@ func (f relFiles) Rel(p string) (string, error) {
 		return r, nil
 	}
 	return "", errors.New("outside")
+}
+
+// A shallow clone holds a part of the history, so the churn is not whole: the version control door says it, also in a
+// linked worktree.
+func TestOverhaulInAShallowClone(t *testing.T) {
+	x, _, g, _, _ := retroWorld(t)
+	for _, on := range []bool{false, true} {
+		g.SetShallow(on)
+		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
+			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
+		}
+	}
 }
 
 // When the Go tool fails, the overhaul names the reach as not checked and still finds the rest.

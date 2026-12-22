@@ -49,6 +49,9 @@ type Doors struct {
 	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
+	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
+	Folder func(top string) string
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string

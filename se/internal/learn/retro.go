@@ -474,7 +474,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se benchmark run")
+	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
 	not("the full test suite", "a retro runs no tests", "se test --all")
 	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
 	paths, err := x.VCS.Files("HEAD")
@@ -495,7 +495,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 			}
 		}
 	}
-	if _, err := x.Files.Read(".git/shallow"); err == nil {
+	if on, err := x.VCS.Shallow(); err == nil && on {
 		not("the whole churn", fmt.Sprintf("this clone holds only the newest %s", count(len(log), "commit", "commits")), "git fetch --unshallow")
 	}
 	t.Packages, err = packages(x, t)

@@ -93,14 +93,17 @@ func TestSameNoteSameId(t *testing.T) {
 	h.Done()
 }
 
-// A-5: an ask with a blank text is refused with Q5 before any call. (A note from a shell has no session: it is kept.)
-func TestBlankTextRefused(t *testing.T) {
+// A-5: an ask with no session, or a blank text, is refused with Q5 before any call.
+func TestNoSessionOrBlankTextRefused(t *testing.T) {
 	h := learnOn(t)
+	noSession := askOf(t, climateAsk)
+	noSession.Session = "" // an agent's note names its session; a person's shell has none (TestNoteFromTheShell)
+	noSession.Actor = "agent"
 	blank := askOf(t, climateAsk)
 	blank.Args["text"] = "   "
 	noText := askOf(t, climateAsk)
 	delete(noText.Args, "text")
-	for name, ask := range map[string]*msg.Request{"blank": blank, "no text": noText} {
+	for name, ask := range map[string]*msg.Request{"no session": noSession, "blank": blank, "no text": noText} {
 		_, err := New(h.Port(), nil).Add(ask)
 		if r := kit.Refused(t, err); r == nil {
 			t.Errorf("%s: not refused", name)
@@ -112,6 +115,18 @@ func TestBlankTextRefused(t *testing.T) {
 	if m := h.Made(); len(m) != 0 {
 		t.Errorf("a refused ask made calls: %+v", m)
 	}
+}
+
+// A note from the person's terminal has no chat: its session is terminal.
+func TestNoteFromTheShell(t *testing.T) {
+	h := learnOn(t)
+	ask := askOf(t, climateAsk)
+	ask.Session = ""
+	h.Script(keepCall(t, ShellSession, textOf(ask)))
+	if _, err := h.Ask(AddName, ask); err != nil {
+		t.Fatal(err)
+	}
+	h.Done()
 }
 
 // A-6: the log line names the note's id and never its text; neither does the answer.

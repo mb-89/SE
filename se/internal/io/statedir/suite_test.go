@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -61,13 +60,22 @@ func suite(t *testing.T, make func(t *testing.T) door) {
 		if _, err := d.Read("n-1.json"); !errors.Is(err, sio.ErrNotFound) {
 			t.Errorf("Read after Delete: %v; want ErrNotFound", err)
 		}
-		_ = d.Write("b.json", []byte("b"))
-		_ = d.Write("a.json", []byte("a"))
-		if got, err := d.List(); err != nil || !slices.Equal(got, []string{"a.json", "b.json", "n-2.json"}) {
-			t.Errorf("List: %v %v; want the three files that are there", got, err)
-		}
 		if got, err := d.Read("n-2.json"); err != nil || string(got) != "n-2.json" {
 			t.Errorf("the other file: %q %v", got, err)
+		}
+	})
+	t.Run("List gives the names, sorted", func(t *testing.T) {
+		d := make(t)
+		if got, err := d.List(); err != nil || len(got) != 0 {
+			t.Errorf("List of an empty folder: %q %v", got, err)
+		}
+		for _, n := range []string{"n-2.json", "n-1.json"} {
+			if err := d.Write(n, []byte(n)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := d.List(); err != nil || strings.Join(got, " ") != "n-1.json n-2.json" {
+			t.Errorf("List: %q %v", got, err)
 		}
 	})
 	t.Run("a bad name is refused", func(t *testing.T) {

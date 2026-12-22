@@ -28,7 +28,7 @@ func (f files) read(p string) ([]byte, error) {
 func collectorOn(t *testing.T, f files, saved ...msg.Message) (*fakehub.Hub, *Learn) {
 	t.Helper()
 	h := fakehub.New(t, instance)
-	l := NewWith(h.Port(), keepOnly{Local{Port: h.Port()}}, saved)
+	l := NewWith(h.Port(), Local{Port: h.Port()}, saved)
 	stop, err := l.Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)

@@ -23,15 +23,14 @@ type NoteStore interface {
 	Read(name string) ([]byte, error)
 	Write(name string, data []byte) error
 	Delete(name string) error
-	List() ([]string, error) // the names of the files, sorted
+	// List gives the names of the files, sorted.
+	List() ([]string, error)
 }
 
 // noteFile is the file of the note id: <id>.json.
-func noteFile(id string) string { return id + noteEnd }
+func noteFile(id string) string { return id + ".json" }
 
-const noteEnd = ".json"
-
-// Notes is the Log element's local notes store (LOG1.3): the one store of the notes. The notes artifact waits (LN1.2).
+// Notes is the Log element's local notes store (LOG1.3): Learn's fallback where the harness has no artifact tools.
 type Notes struct {
 	store NoteStore
 	mu    sync.Mutex // one ask at a time, so a keep cannot race another keep of the same id
@@ -117,7 +116,7 @@ func (n *Notes) list() ([]msg.Message, error) {
 	}
 	var out []msg.Message
 	for _, name := range names {
-		id, ok := strings.CutSuffix(name, noteEnd)
+		id, ok := strings.CutSuffix(name, noteFile(""))
 		if !ok || noteID(id) != nil {
 			continue
 		}

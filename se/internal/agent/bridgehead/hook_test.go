@@ -78,9 +78,9 @@ func (h busHub) Close()                             {}
 func TestARecordedSessionPassesThrough(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[]}`), Reply: reply(allow())},
-		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[]}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	var seen []string
 	for _, ev := range events(t) {
@@ -294,19 +294,24 @@ func saysUnchecked(t *testing.T, what string, b []byte, cause string) {
 }
 
 // A hook gets its answer before the harness stops waiting, whatever in the daemon is stuck or breaks: a tool call
-// passes and says that it was not checked; any other event passes.
+// passes, says that it was not checked and counts as one with no verdict; any other event passes.
 func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	never := make(chan struct{})
 	defer close(never)
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	stuck := Bridge{Clock: due{c}, At: func(string) (Place, bool) { <-never; return Place{}, false }}
-	broken := Bridge{At: func(string) (Place, bool) { panic("planted") }}
+	told := 0
+	missed := &Missed{Tell: func(n int) { told = n }}
+	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
+	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
 	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1.8s")
 	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
 	prompt := []byte(`{"session_id":"s-1","hook_event_name":"UserPromptSubmit","prompt":"x"}`)
 	if got := string(broken.Route("claude", prompt, noHeader)); got != "{}" {
 		t.Errorf("a prompt: %s; want {}", got)
+	}
+	if told != 2 {
+		t.Errorf("%d calls counted; want the two tool calls", told)
 	}
 }
 

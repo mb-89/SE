@@ -87,7 +87,7 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 }
 
 // holds says whether the commit log[0] holds an owned path of the step (C42).
-func holds(g sio.VersionControl, log []sio.Commit, s Step) bool {
+func holds(g sio.VersionControl, log []sio.Commit, s Step) (bool, error) {
 	return wstate.Holds(g, log, workStep(s))
 }
 
@@ -113,12 +113,12 @@ func (st Status) Is(id, state string) bool {
 // unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
 func unknownFinding(unknown []string) api.Finding {
 	if len(unknown) == 0 {
-		return api.Closed(unknownRule, modelPath)
+		return api.Closed(unknownRule, ModelPath)
 	}
-	return api.Finding{Rule: unknownRule, Path: modelPath, Severity: "warning",
+	return api.Finding{Rule: unknownRule, Path: ModelPath, Severity: "warning",
 		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
 			"; those commits are not counted",
-		Remedy: "add each id to renamed_from of its step in " + modelPath + ", or mark the step with se step done <id> --reason <why>"}
+		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -193,7 +193,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+modelPath)
+		return unreadable(err, "check "+ModelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {

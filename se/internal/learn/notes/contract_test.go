@@ -21,15 +21,12 @@ const (
 	localAnswer = "note/a-note-kept-locally.yaml"
 )
 
-// keepOnly is a store that does not list its notes: the element then remembers which are open.
-type keepOnly struct{ Store }
-
 // learnOn serves notes/add on a fake hub as the instance learn, with the saved notes/open and the local store only
 // (the capture tests of LN1.1; the shared store has its own tests, store_test.go).
 func learnOn(t *testing.T, saved ...msg.Message) *fakehub.Hub {
 	t.Helper()
 	h := fakehub.New(t, instance)
-	stop, err := NewWith(h.Port(), keepOnly{Local{Port: h.Port()}}, saved).Serve()
+	stop, err := NewWith(h.Port(), Local{Port: h.Port()}, saved).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}

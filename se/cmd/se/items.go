@@ -3,15 +3,19 @@ package main
 import (
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
+	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/resolve"
 	"se/internal/settings"
 )
 
@@ -39,9 +43,11 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
 	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
 		folder = filepath.Join(hubDir(env), "items", hub.Workspace(top))
 	}
-	fs := disk(env, top)
+	fs, local := disk(env, top), resolve.BuiltinTable().Local
+	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
-		Also: process.ModelFile}
+		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },
+		Local: func(p string) bool { return files.IsLocal(local, p) }}
 	if daemon {
 		_, err := fs.Read(settings.ProjectFile)
 		o.Now = err == nil
@@ -49,9 +55,34 @@ func startItems(env map[string]string, top string, h sio.Hub, daemon bool) func(
 	}
 	stop, err := items.Keep(o)
 	if err != nil {
+		stopSteps()
 		return func() {}
 	}
-	return stop
+	return func() { stop(); stopSteps() }
+}
+
+// followSteps says of a path whether a step of the process owns it, as steps/resolved is now: the state of the steps
+// follows these files, whatever their kind. stop ends it.
+func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
+	var owners atomic.Pointer[files.Owners]
+	set := func(v sio.Value) {
+		o := files.Owners{}
+		for _, m := range v.Messages {
+			if s, ok := m.(*msg.Step); ok {
+				for _, q := range s.Owns {
+					o[q] = s.ID
+				}
+			}
+		}
+		owners.Store(&o)
+	}
+	stop, err := p.Watch("steps/resolved", set)
+	if err != nil {
+		stop = func() {}
+	}
+	v, _ := p.Read("steps/resolved")
+	set(v)
+	return func(path string) bool { return owners.Load().Owner(path) != "" }, stop
 }
 
 // lateStore is the state folder dir, made at the first read or write: a process that never asks the index makes none.

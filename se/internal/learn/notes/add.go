@@ -1,14 +1,12 @@
 // Package notes is the Learn element's note capture (LN1.1). It answers notes/add: it keeps the note in the private
-// store on this machine (Local, notes/local), writes notes/open from what the store holds, without a text, and answers
-// "noted" at once. se retro reads the open notes and closes them (Taken).
+// store on this machine (Listed, notes/local), writes notes/open from what the store holds, without a text, and answers
+// "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
 //
 // Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the collectors with
-// their reports (Collector, Reporter, LN1.3, LN1.4). No program of SE runs them. One local store does the job today; a
-// queue for the artifact that no session drains would only lose notes.
+// their reports (Collector, Reporter, LN1.3, LN1.4).
 package notes
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -16,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -30,6 +27,9 @@ const (
 	SessionsName = "session/events"
 	LogName      = "log/append"
 )
+
+// ShellSession is the session of a note that the person writes in a terminal, outside any chat.
+const ShellSession = "terminal"
 
 // Store is a private note store. Keep keeps the note (id, session, text) and says where it is (LN1.2).
 type Store interface {
@@ -56,11 +56,24 @@ type Lister interface {
 // Local is the store on notes/local, the Log element's local notes store (LOG1.3).
 type Local struct{ Port sio.HubPort }
 
+// Keep calls notes/local with op keep.
+func (s Local) Keep(n *msg.Note) (Kept, error) {
+	a, err := s.Port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Text: n.Text})
+	if err != nil {
+		return Kept{}, err
+	}
+	k, err := kept(answerOf(a))
+	return Kept{Note: k, Where: "locally"}, err
+}
+
 // noNote stands for the id and the session of an ask that names no note (notes/local, list).
 const noNote = "*"
 
+// Listed is Local for the one that owns the count: what the store holds is what is open.
+type Listed struct{ Local }
+
 // List calls notes/local with op list: the kept notes, by id, without their text.
-func (s Local) List() ([]*msg.Note, error) {
+func (s Listed) List() ([]*msg.Note, error) {
 	a, err := s.Port.Call(LocalName, &msg.Note{Op: "list", ID: noNote, Session: noNote})
 	if err != nil {
 		return nil, err
@@ -80,7 +93,7 @@ type Open struct{ ID, Session, Text string }
 // Read gives the open notes with their text from notes/local, by id. unread names each note that does not read, with
 // why.
 func Read(port sio.HubPort) (open []Open, unread map[string]error, err error) {
-	list, err := Local{Port: port}.List()
+	list, err := Listed{Local{Port: port}}.List()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -104,7 +117,7 @@ func Taken(port sio.HubPort, taken []Open) error {
 			errs = append(errs, err)
 		}
 	}
-	_, err := tell(port, Local{Port: port})
+	_, err := tell(port, Listed{Local{Port: port}})
 	return errors.Join(append(errs, err)...)
 }
 
@@ -130,16 +143,6 @@ func tell(port sio.HubPort, s Lister) ([]*msg.Note, error) {
 		list = now
 	}
 	return list, err
-}
-
-// Keep calls notes/local with op keep.
-func (s Local) Keep(n *msg.Note) (Kept, error) {
-	a, err := s.Port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Text: n.Text})
-	if err != nil {
-		return Kept{}, err
-	}
-	k, err := kept(answerOf(a))
-	return Kept{Note: k, Where: "locally"}, err
 }
 
 // Learn is the note capture of the Learn element. It holds notes/open, a set of {id, session} keyed by id.
@@ -201,33 +204,6 @@ func (l *Learn) Serve() (stop func(), err error) {
 	return func() { stopWatch(); stopAdd() }, nil
 }
 
-// Start answers notes/add on the port until stop, and writes notes/open from the store: at once, or as soon as the store
-// answers, looking again each wait of the clock c.
-func (l *Learn) Start(c sio.Clock) (stop func(), err error) {
-	stopAdd, err := l.port.Answer(AddName, l.Add)
-	if err != nil {
-		return nil, err
-	}
-	done := make(chan struct{})
-	go func() {
-		for wait := 50 * time.Millisecond; ; wait = min(2*wait, time.Minute) {
-			next := c.After(wait) // asked before the look, so that no turn of the clock is missed
-			l.mu.Lock()
-			err := l.write()
-			l.mu.Unlock()
-			if err == nil {
-				return
-			}
-			select {
-			case <-done:
-				return
-			case <-next:
-			}
-		}
-	}()
-	return func() { close(done); stopAdd() }, nil
-}
-
 // ID gives the id of the note text in session: "n-" and the first 12 hex digits of SHA-256 of the session, a
 // newline and the text (N3). A retry of the same note gets the same id.
 func ID(session, text string) string {
@@ -246,7 +222,14 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 		return nil, &msg.Refusal{Cause: "the note has no text", Expectation: "a note with a text",
 			Remedy: "write the note after the command: /se:note <text>"}
 	}
-	session := cmp.Or(r.Session, "shell") // a shell has no session of its own
+	session := r.Session
+	if session == "" && r.Actor == "person" { // the person's own shell has no session: the note is theirs all the same
+		session = ShellSession
+	}
+	if session == "" {
+		return nil, &msg.Refusal{Cause: "the note comes from no session", Expectation: "a note with its session",
+			Remedy: "send the note from a session: /se:note in the agent, or se note in a session's shell"}
+	}
 	note := &msg.Note{ID: ID(session, text), Session: session}
 
 	l.mu.Lock()
@@ -258,7 +241,7 @@ func (l *Learn) Add(ask msg.Message) ([]msg.Message, error) {
 	_, had := l.open[note.ID]
 	l.open[note.ID] = note
 	if err := l.write(); err != nil {
-		if _, ok := l.store.(Lister); ok { // the note is kept, and the next look counts it: no reason to send it again
+		if _, ok := l.store.(Lister); ok { // the note is kept, and the next note or retro counts it: no reason to send it again
 			return []msg.Message{&msg.Answer{Text: "noted " + note.ID + " (kept; SE cannot count the open notes now)"}}, nil
 		}
 		if !had {

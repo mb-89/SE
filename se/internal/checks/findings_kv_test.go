@@ -49,9 +49,14 @@ func withIndex(t *testing.T, x sio.IO) sio.IO {
 	if x.Hub == nil {
 		x.Hub = kvHub(t)
 	}
-	own, _ := machines.Load(x.Hub)
-	itemindex.Serve(t, own.(func() sio.Hub)(), x.Files, x.VCS)
+	itemindex.Serve(t, daemonOf(x.Hub), x.Files, x.VCS)
 	return x
+}
+
+// daemonOf gives a bus of the daemon on the machine of the hub h of kvHub.
+func daemonOf(h sio.Hub) sio.Hub {
+	own, _ := machines.Load(h)
+	return own.(func() sio.Hub)()
 }
 
 // kvIO gives an SE project in memory on the hub h.
@@ -131,7 +136,7 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
 	}
-	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: a check of the whole tree is missing" {
 		t.Fatalf("a push after a check of one file: %v; want a refusal, for no check of the tree ran", err)
 	}
 	if err := Resolve(x, one.Rule, one.Path); err != nil {
@@ -168,6 +173,11 @@ func TestOneCheckedFileIsNotTheTree(t *testing.T) {
 	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of the whole tree: %+v %v; want the finding, known", o, err)
 	}
+	_ = tree.Seed("docs/a.md", []byte("They leverage it.\n"))
+	check()
+	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+		t.Errorf("one file checked after the whole tree: %+v %v; want its finding, still known", o, err)
+	}
 
 	x, tree = kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("We leverage it.\n"))
@@ -189,7 +199,7 @@ func TestBlockingReadsTheValue(t *testing.T) {
 	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: findings/checks is missing" {
+	if _, err := Blocking(x, []string{"docs/a.md"}); err == nil || err.Error() != "not checked: a check of the whole tree is missing" {
 		t.Fatalf("with only a fault of SE known: %v; want a refusal, for no check of the tree ran", err)
 	}
 	if _, err := Whole(x, "", nil); err != nil {

@@ -18,6 +18,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
 	"se/internal/testkit/real"
 )
 
@@ -28,6 +29,16 @@ type faultRig struct {
 	token         string
 	env           []string
 	hub           hub.Real
+	installs      int
+}
+
+// passesOn skips t where a program passes no handle on, as on Windows: there the module host ends with the hub, so
+// nobody starts a crashed hub until the next command, and a new build gets neither the socket nor the values.
+func passesOn(t *testing.T) {
+	t.Helper()
+	if !(programs.Process{}).PassesHandles() {
+		t.Skip("this system passes no socket and no values to the next hub, and starts none after a crash")
+	}
 }
 
 func newFaultRig(t *testing.T) *faultRig {
@@ -39,7 +50,11 @@ func newFaultRig(t *testing.T) *faultRig {
 		t.Skip("a real hub: not with the hub off (SE_HUB_OFF=1)")
 	}
 	tmp := t.TempDir()
-	r := &faultRig{t: t, se: filepath.Join(tmp, "se"), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
+	exe := "" // .exe on Windows, as the test binary's own name ends (only the OS door asks the OS)
+	if strings.HasSuffix(os.Args[0], ".exe") {
+		exe = ".exe"
+	}
+	r := &faultRig{t: t, se: filepath.Join(tmp, "se"+exe), proj: filepath.Join(tmp, "proj"), token: strings.Repeat("ab", 32)}
 	for _, d := range []string{"xdg", "cfg/se", "home", "proj"} {
 		if err := os.MkdirAll(filepath.Join(tmp, d), 0o700); err != nil {
 			t.Fatal(err)
@@ -86,6 +101,18 @@ func (r *faultRig) run(args ...string) string {
 	return string(out)
 }
 
+// commit commits the project, so that its tree is quiet.
+func (r *faultRig) commit() {
+	r.t.Helper()
+	for _, a := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "a"}} {
+		c := exec.Command("git", a...)
+		c.Dir = r.proj
+		if out, err := c.CombinedOutput(); err != nil {
+			r.t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+}
+
 // pid gives the process of the daemon that runs now.
 func (r *faultRig) pid() int {
 	st, _ := r.hub.Standing()
@@ -127,8 +154,11 @@ func (r *faultRig) install() {
 	if err == nil {
 		err = os.WriteFile(r.se+".new", b, 0o700)
 	}
-	if err == nil {
-		err = os.Rename(r.se+".new", r.se)
+	if err == nil && os.Rename(r.se+".new", r.se) != nil { // Windows: a running program moves aside (HUB1.12)
+		r.installs++
+		if err = os.Rename(r.se, r.se+".old"+strconv.Itoa(r.installs)); err == nil {
+			err = os.Rename(r.se+".new", r.se)
+		}
 	}
 	if err != nil {
 		r.t.Fatal(err)
@@ -172,6 +202,7 @@ func kill(t *testing.T, pid int) {
 
 // A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
 func TestRealACrashedHubComesBack(t *testing.T) {
+	passesOn(t)
 	r := newFaultRig(t)
 	old := r.pid()
 	kill(t, old)
@@ -183,8 +214,9 @@ func TestRealACrashedHubComesBack(t *testing.T) {
 
 // A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay.
 func TestRealANewBuildLosesNothing(t *testing.T) {
+	passesOn(t)
 	r := newFaultRig(t)
-	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj: ") })
+	r.until("the values are there", 10*time.Second, func() bool { return strings.Contains(r.run("status"), "proj, step") })
 	old := r.pid()
 	r.install()
 	n := 0
@@ -196,13 +228,16 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 			t.Fatal("no new daemon")
 		}
 	}
-	if s := r.run("status"); !strings.Contains(s, "proj: ") {
+	if s := r.run("status"); !strings.Contains(s, "proj, step") {
 		t.Errorf("se status after the handover: %s; want the values of before", s)
 	}
 }
 
 // The parts of the module host answer again after its process ended.
 func TestRealTheModuleHostComesBack(t *testing.T) {
+	if _, err := exec.LookPath("pgrep"); err != nil {
+		t.Skip("no pgrep to find the module host: this system has none")
+	}
 	r := newFaultRig(t)
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)

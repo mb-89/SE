@@ -1,0 +1,127 @@
+// Package toolcall answers a tool call of the agent in a test as SE's daemon does: the harness's PreToolUse event
+// through the bridgehead to the sentinel, over a bus of its own, on the I/O parts the test gives.
+package toolcall
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"se/internal/agent/bridgehead"
+	"se/internal/app"
+	"se/internal/cli"
+	"se/internal/guard"
+	"se/internal/hub"
+	sio "se/internal/io"
+	"se/internal/io/clock"
+	selog "se/internal/log"
+	"se/internal/msg"
+	"se/internal/settings"
+	"se/internal/state"
+)
+
+// bus is one bus as the hub of a workspace.
+type bus struct{ b *hub.Bus }
+
+func (h bus) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
+func (h bus) Close()                             {}
+
+// Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
+// and the lines of the sentinel's log (its kind and its text).
+func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
+	t.Helper()
+	c, err := hub.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	b, err := hub.OpenStatic(hub.NewStatic(clk), clk, "proj-0000abcd", c, hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if p, err := b.Port(selog.ModuleName); err != nil {
+		t.Fatal(err)
+	} else if stop, err := p.Answer(guard.LogName, func(m msg.Message) ([]msg.Message, error) {
+		l := m.(*msg.Log)
+		log = append(log, l.Kind+" "+l.Text)
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	} else {
+		defer stop()
+	}
+	p, err := b.Port(guard.Instance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The owner of the settings, as the daemon starts it (cmd/se/settings.go): the levels of the rules come from it.
+	op, err := b.Port(settings.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OldSettings()}
+	stopOwner, err := owner.Serve(clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stopOwner()
+	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
+		y := x
+		if cwd != "" {
+			if x.At != nil {
+				y = x.At(cwd)
+			}
+			y.Dir = cwd
+		}
+		return y, func() {}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := e.WithSettings(owner.Follow).Serve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	missed := func() { t.Errorf("the sentinel gave no verdict on %s", event) }
+	code, out, errs = bridgehead.RunAt([]byte(event), x.Env, bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) },
+		Foreign: app.Foreign(x), Missed: missed})
+	return code, out, errs, log
+}
+
+// Answer answers the event ev on the project x: a refusal with its cause and remedy, or done with the warnings of
+// the rules at warn and the input that takes the call's place.
+func Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+	t.Helper()
+	event, err := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": ev.Chat, "cwd": ev.Cwd,
+		"tool_name": ev.Name, "tool_input": json.RawMessage(ev.Args)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs, log := Hook(t, x, string(event))
+	if code != 0 {
+		cause, remedy, _ := strings.Cut(strings.TrimSpace(errs), "; remedy: ")
+		return cli.Refuse(cause, remedy), log
+	}
+	a := cli.Result("")
+	if out == "" {
+		return a, log
+	}
+	var o struct {
+		Spec struct {
+			Context string          `json:"additionalContext"`
+			Input   json.RawMessage `json:"updatedInput"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &o); err != nil {
+		t.Fatalf("%q: %v", out, err)
+	}
+	a.Input = string(o.Spec.Input)
+	for l := range strings.Lines(o.Spec.Context) {
+		cause, remedy, _ := strings.Cut(strings.TrimSpace(l), " Remedy: ")
+		a = a.Warn(cause, strings.TrimSuffix(remedy, "."))
+	}
+	return a, log
+}

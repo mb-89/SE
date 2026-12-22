@@ -311,9 +311,14 @@ func Open(s Setup) (stop func(), err error) {
 	return func() { // the posts in hand get their answer first; a hook waits at most 2 s for it
 		d.end()
 		clock.Real{}.Sleep(letGo)
-		_ = ln.Close()
-		<-served // each connection that the socket gave is counted now
-		for end := time.Now().Add(2 * time.Second); busy.any() && time.Now().Before(end); {
+		end := time.Now().Add(2 * time.Second)
+		go func() { _ = ln.Close() }() // a socket that does not let go does not hold the daemon, which ends anyway
+		select {
+		case <-served: // each connection that the socket gave is counted now
+		case <-clock.Real{}.After(2 * time.Second):
+			return
+		}
+		for busy.any() && time.Now().Before(end) {
 			clock.Real{}.Sleep(time.Millisecond)
 		}
 		_ = srv.Close() // not Shutdown: that one drops a post that it reads after its begin
@@ -349,6 +354,9 @@ const letGo = 50 * time.Millisecond
 // one. A hook that comes between the two waits in the socket's queue, and is not lost. Where a program passes no
 // handles (Windows) there is none, and such a hook passes with no check, as with no daemon (DEC-U86).
 type Socket struct {
+	// Keep: this program can pass a handle on (programs.Process.PassesHandles). Else it takes none: on Windows a
+	// second handle takes the socket from Go's poller, and then nothing wakes its Accept or its Close.
+	Keep bool
 	File *os.File // from the last daemon, then this door's own; nil: none
 }
 
@@ -370,8 +378,8 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
-	if t, ok := ln.(*net.TCPListener); ok {
-		s.File, _ = t.File() // none on Windows
+	if t, ok := ln.(*net.TCPListener); ok && s.Keep {
+		s.File, _ = t.File()
 	}
 	return ln, nil
 }

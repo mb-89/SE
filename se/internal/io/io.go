@@ -136,7 +136,8 @@ type VersionControl interface {
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted.
 	Files(ref string) ([]string, error)
-	// Changed gives the paths where the working tree differs from base, untracked files included.
+	// Changed gives the paths where the working tree differs from base, untracked files included. For a base "a..b" it
+	// gives the paths where the commit b differs from the commit a, and does not look at the working tree.
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
@@ -155,6 +156,8 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
+	Shallow() (bool, error)
 	// Checkout moves to a branch, or to a commit id with no branch (detached HEAD). Untracked files stay.
 	Checkout(ref string) error
 	// CheckoutNew makes a branch at HEAD and moves to it.
@@ -199,15 +202,8 @@ type VersionControl interface {
 	// AddWorktree makes a new branch at base and a working tree for it in the folder dir, outside this one. A
 	// folder or a branch that is there already is refused, and nothing changes.
 	AddWorktree(dir, branch, base string) error
-	// WorktreeHooks sets the hook folder of the working tree in dir for that tree only: the main checkout and
-	// Git's global settings keep theirs. "" means no hooks at all.
-	WorktreeHooks(dir, hooks string) error
 	// RemoveWorktree removes the working tree in dir and its folder, changes included. Its branch stays.
 	RemoveWorktree(dir string) error
-	// WorktreeHooksPath gives the core.hooksPath Git uses in the working tree in dir, from any scope (WE1.2): the
-	// tree's own setting first, then the repository's, then the global one. "" when none is set; the null device
-	// when the tree has no hooks (WorktreeHooks with ""). A folder that holds no working tree: an error.
-	WorktreeHooksPath(dir string) (string, error)
 
 	// RemoteTags gives the tags of the repository at url, each with the commit it names (peeled), sorted by name.
 	// It fetches nothing (git ls-remote --tags). A url that cannot be read: git's error.
@@ -344,6 +340,9 @@ type Harness interface {
 	Export(env map[string]string) (string, error)
 	// Caller gives the chat and who made the CLI call that has the environment env.
 	Caller(env map[string]string) Caller
+	// Starter gives the session that started the program with the environment env, such as the agent's MCP server; ""
+	// when none did, or the harness does not say.
+	Starter(env map[string]string) string
 	// Door gives the tool input of an agent's shell call (a pre-tool Bash event of a chat) with the command cmd in
 	// place of its own (the door puts `--chat <id>` after each se, CR-13 #815), for Answer.Input; "" when cmd is the
 	// call's own command. ErrNoRewrite: the dialect cannot rewrite a call.

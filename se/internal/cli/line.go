@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,10 @@ type Line struct {
 	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
 	// request prints its help and "not built yet".
 	Answered func(request string) bool
+	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
+	Caller func() sio.Caller
+	// Here gives the requests that this process answers itself, by name.
+	Here map[string]Here
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -41,22 +46,24 @@ type Line struct {
 	Side func(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 }
 
+// Here answers a request in the process of the caller: an act that needs the caller's folder, its chat or its terminal.
+// The hub's answerers are shared by every session of the workspace, so they have none of the three. t.In is nil when no
+// person is at a terminal, so an agent or a pipe never gives a person's yes.
+type Here func(args map[string]any, t Term) Answer
+
 // instance is the shell's instance in the wiring.
 const instance = ModuleName
 
 // findingsName is the findings family the status reads: every writer present (CK3.4).
 const findingsName = "findings/*"
 
-// checksName is the member of the family that holds the findings on the files; a check of the whole tree provides it.
-const checksName = "findings/checks"
-
-// Flags of the line itself, not of a manifest.
-func helpWord(w string) bool { return w == "-h" || w == "--help" }
+// HelpWord says whether the word asks for help: a flag of the line itself, not of a manifest.
+func HelpWord(w string) bool { return w == "-h" || w == "--help" }
 
 // Run runs one command line: the words after se. It gives the exit code, and false when the first word names no
 // shell command and no group of them, so that the caller may try another table. -h or --help alone gives the list.
 func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
-	if len(args) == 0 || (len(args) == 1 && helpWord(args[0])) {
+	if len(args) == 0 || (len(args) == 1 && HelpWord(args[0])) {
 		fmt.Fprint(stdout, l.Usage())
 		return 0, true
 	}
@@ -67,7 +74,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			return 0, false
 		}
 		prefix := strings.Join(args[:l.groupDepth(args)], " ")
-		if slices.ContainsFunc(args, helpWord) {
+		if slices.ContainsFunc(args, HelpWord) {
 			fmt.Fprint(stdout, table("usage: se "+prefix+" <command>; se "+prefix+" <command> -h gives its usage", group))
 			return 0, true
 		}
@@ -83,7 +90,7 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if !t.In(resolve.PlaceShell) {
 		return refuse(stderr, elsewhere(t)), true
 	}
-	if slices.ContainsFunc(rest, helpWord) {
+	if slices.ContainsFunc(rest, HelpWord) {
 		fmt.Fprint(stdout, Help(t))
 		return 0, true
 	}
@@ -101,6 +108,12 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	case t.Name == "status":
 		f, _ := in["filter"].(string)
 		return l.status(f, stdout, stderr), true
+	case l.Here[t.Request] != nil:
+		term := Term{Out: stdout, Err: stderr}
+		if l.Terminal != nil && l.Stdin != nil && l.Terminal(l.Stdin) {
+			term.In = l.Stdin
+		}
+		return l.Here[t.Request](in, term).Write("se "+strings.Join(args, " "), stdout, stderr), true
 	case t.Request == "" || l.Answered == nil || !l.Answered(t.Request):
 		fmt.Fprint(stdout, Help(t))
 		return notBuilt(stderr, t), true
@@ -120,7 +133,11 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
+		var caller sio.Caller
+		if l.Caller != nil {
+			caller = l.Caller()
+		}
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"), Proof: proof, Session: caller.Chat})
 		return err
 	})
 	if err != nil {
@@ -465,7 +482,7 @@ func notBuilt(stderr io.Writer, t resolve.Tool) int {
 func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int {
 	words := strings.Fields(t.Name)[1:]
 	code, err := 0, error(&msg.Refusal{Cause: "not built yet: this run of se has no launcher of side tools",
-		Expectation: "se tool builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
+		Expectation: "the command line builds and runs the side tool from tools/" + words[0] + "/ of SE's copy (TL1.1)",
 		Remedy:      "run the command from the se program"})
 	if l.Side != nil {
 		code, err = l.Side(words[0], append(slices.Clone(words[1:]), rest...), l.Stdin, stdout, stderr)
@@ -473,7 +490,7 @@ func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int 
 	if err != nil && (l.Side == nil || errors.Is(err, sio.ErrNotImplemented)) {
 		var r *msg.Refusal
 		if !errors.As(err, &r) {
-			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "se tool runs the side tool",
+			r = &msg.Refusal{Cause: "not built yet: " + err.Error(), Expectation: "the command line runs the side tool",
 				Remedy: "se -h lists the commands"}
 		}
 		fmt.Fprint(stdout, Help(t))
@@ -567,11 +584,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		s = &msg.State{Values: map[string]any{}}
 	}
 	if sel == nil {
-		part, err := partOf(p, s)
-		if err != nil {
-			return refuse(stderr, err)
-		}
-		fmt.Fprintln(stdout, summary(s)+part)
+		fmt.Fprintln(stdout, summary(s))
 	} else {
 		fs, err := readFindings(p)
 		if err != nil {
@@ -583,20 +596,6 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
-}
-
-// partOf gives what the line of se status adds when its counts of findings are not whole: no check read the whole tree
-// since the hub started, so they hold the files checked one by one. A ? says it by itself, and SE keeps no findings of a
-// foreign project.
-func partOf(p sio.HubPort, s *msg.State) (string, error) {
-	if s.Values["foreign"] != nil || at(s, "W") == "?" && at(s, "E") == "?" && at(s, "I") == "?" && at(s, "C") == "?" {
-		return "", nil
-	}
-	v, err := p.Count(findingsName)
-	if err != nil || !slices.Contains(v.Missing, checksName) {
-		return "", err
-	}
-	return " (findings of a part of the files only: se check --all checks them all)", nil
 }
 
 // summary is the line of se status: where the work is, and the seven counts.
@@ -614,6 +613,9 @@ func summary(s *msg.State) string {
 	}
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
+	}
+	if x, ok := s.Values["part"]; ok { // the counts of the findings are not whole
+		out += " (" + fmt.Sprint(x) + ")"
 	}
 	return out
 }

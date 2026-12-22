@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 )
@@ -159,5 +161,40 @@ func TestWhoHandsOver(t *testing.T) {
 		if HandsOver(err) {
 			t.Errorf("%v: a handover", err)
 		}
+	}
+}
+
+// What the hub had open outlives a crash of it in the module host, and the next hub opens it: the workspaces whose
+// folder is still there, so that their writers start. A hub that ends in order leaves no module host behind.
+func TestAFreshHubOpensWhatTheCrashedOneHad(t *testing.T) {
+	h := newHostRig(t)
+	h.part()
+	old := newMachineRig(t).ph
+	old.setTell(func(l Left) { _ = h.fwd.conn.Publish(module.StandSubject, mustJSON(l)) })
+	for _, top := range []string{"/w/a", "/w/gone", "/w/b"} {
+		if _, ok := old.workspace(top); !ok {
+			t.Fatal(top)
+		}
+	}
+	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	old.session("s-1", true, now)
+	h.f.Kill()
+	var left Left
+	select {
+	case b := <-h.orphan:
+		if err := json.Unmarshal(b, &left); err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second): // a hang guard only
+		t.Fatal("the module host did not see the crash")
+	}
+	r := newMachineRig(t)
+	r.ph.sessions.take(left.Sessions)
+	r.ph.reopen(left.Open, func(top string) bool { return top != "/w/gone" })
+	if r.started["/w/a"] != 1 || r.started["/w/b"] != 1 || r.started["/w/gone"] != 0 {
+		t.Errorf("the writers started: %v; want those of a and b once", r.started)
+	}
+	if !r.ph.sessions.live(now) {
+		t.Error("the open session is not known: the hub would stop idle under it")
 	}
 }

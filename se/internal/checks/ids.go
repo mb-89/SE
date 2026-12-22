@@ -34,6 +34,7 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if ledger == nil || !changed[p] {
 		return nil
 	}
+	t.rests.git = true // a commit ends it
 	id := vc.ItemID(b)
 	if id == "" || ledger[vc.NormalID(id)] || !vc.TakenPrefix(x.Files, id) {
 		return nil

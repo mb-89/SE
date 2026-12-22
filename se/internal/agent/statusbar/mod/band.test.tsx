@@ -59,6 +59,13 @@ test('counts from se status: two digits, 99 for 99 or more, ?? for not known', a
   await ui.unmount()
 })
 
+test('findings that are not whole: one + after the counts', async ($, on) => {
+  await start($, on, '{ "version": "7.2.0", "part": true, "counts": {"Q": 3, "I": 0, "W": 1, "E": 0, "C": 0} }')
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /^SE7/ }))?.text).toBe('SE7   Q03 N?? S?? I00 W01 E00 C00+')
+  await ui.unmount()
+})
+
 test('a words file that is not JSON gives ?? and no error', async ($, on) => {
   await start($, on, 'not json')
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })

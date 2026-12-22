@@ -93,6 +93,7 @@ func TestRealNoteIsKeptCountedAndRead(t *testing.T) {
 	calls := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}` + "\n" +
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n" +
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"se_note","arguments":{"text":"the agent saw quince"}}}` + "\n"
+	env = append(env, "CLAUDE_CODE_SESSION_ID=s-1") // the harness names the session to the server that it starts
 	if out := sh(calls, se, "mcp"); !noted.MatchString(out) {
 		t.Errorf("se_note: %q; want noted and its id", out)
 	}

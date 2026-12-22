@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -165,8 +166,22 @@ func door(ev sio.Event, cmd string) (string, error) {
 	return strings.TrimSpace(encode(in)), nil
 }
 
+// WithChat gives env with the chat named: a call of se in it is the agent's.
+func WithChat(env map[string]string, chat string) map[string]string {
+	out := map[string]string{chatVar: chat}
+	for k, v := range env {
+		if k != chatVar {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // depthVar is the Claude Code setting of the subagent spawn depth; unset counts as 1 (C39).
 const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
+
+// SessionVar names the session to a program that Claude Code starts, such as the MCP server.
+const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
 func caller(env map[string]string) sio.Caller {
@@ -175,6 +190,9 @@ func caller(env map[string]string) sio.Caller {
 	}
 	return sio.Caller{By: "person"}
 }
+
+// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
+const sessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
@@ -215,8 +233,11 @@ func folders(env map[string]string) []string {
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Event(stdin []byte) (sio.Event, error)          { return parse(stdin) }
-func (dialect) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
+func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
+func (dialect) Starter(env map[string]string) string {
+	return cmp.Or(env[chatVar], env[sessionVar])
+}
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (dialect) Folders(env map[string]string) []string         { return folders(env) }

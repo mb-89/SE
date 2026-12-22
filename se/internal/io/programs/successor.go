@@ -44,6 +44,9 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	return err
 }
 
+// PassesHandles says whether a successor gets a handle on this program's socket: not on Windows.
+func (Process) PassesHandles() bool { return passesHandles }
+
 // Forget takes the variable name out of this program's environment: its children do not see it.
 func (Process) Forget(name string) { _ = os.Unsetenv(name) }
 
