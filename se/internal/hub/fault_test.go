@@ -249,7 +249,7 @@ func TestAModuleThatDoesNotStartIsTold(t *testing.T) {
 		}
 	}
 	missing := testRecord()
-	missing.Components[0].Program = "/no/such/program"
+	missing[0].Program = "/no/such/program"
 	r := newRig(t, missing, nil)
 	r.sup.c.Down = down
 	r.sup.Start()
@@ -313,7 +313,7 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
-	m.ph.up()
+	m.ph.up("modules")
 	for id, want := range map[string]string{"hub.module.down@modules": "warning", "hub.part.stuck@doc/get@a": "warning",
 		"hub.part.stuck@guard/check@a": "critical"} {
 		if got := m.ph.machine.list[id].Severity; got != want {

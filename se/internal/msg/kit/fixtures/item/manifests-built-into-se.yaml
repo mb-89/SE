@@ -878,6 +878,12 @@
         text: The process that runs some parts of SE ended. SE starts it again. When it ends three times in a minute, SE waits a minute, and those parts do not answer. If it stays down, run the setup of SE again.
         topic: hub.module.down
       - kind: rule
+        text: A project names a component that is not installed on this machine, so nothing answers for it. Install it, or take it out of the components of se.yaml. A component with optional set to true may be missing.
+        topic: hub.module.missing
+      - kind: rule
+        text: A folder of an installed module has a fault, so SE does not start that module. The other modules run. The finding names the folder and the fault. Install the module again, or remove its folder.
+        topic: hub.module.broken
+      - kind: rule
         text: SE's hub ended by itself, or a part of it was stuck, and it started again. The finding says why, and whether the values of SE were lost; SE makes them again as you work.
         topic: hub.again
     io:
@@ -894,7 +900,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: e25fad1476dc
+  hash: 2006ec49ae17
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item

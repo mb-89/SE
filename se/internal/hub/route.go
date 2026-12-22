@@ -56,6 +56,8 @@ type Contracts struct {
 	Checker *contract.Checker
 	Wiring  *msg.Wiring
 	Info    []*msg.Refusal // the plan's info findings: resolve.link.direct
+	// Project is what se.yaml says; its Modules are nil when no se.yaml was read.
+	Project resolve.Project
 }
 
 // Embedded gives the contracts built into se: the catalog, and the plan of the built-in modules for a project with
@@ -65,7 +67,9 @@ func Embedded() (Contracts, error) {
 	if err != nil {
 		return Contracts{}, err
 	}
-	return Contracts{Checker: c}.ForProject(nil)
+	out, err := Contracts{Checker: c}.ForProject(nil)
+	out.Project = resolve.Project{}
+	return out, err
 }
 
 // ForProject checks the built-in modules again for the project's se.yaml (components.se.connect) and gives the
@@ -88,7 +92,7 @@ func (c Contracts) ForProject(seYAML []byte) (Contracts, error) {
 	if len(errs) > 0 {
 		return Contracts{}, &resolve.Refused{Errors: errs}
 	}
-	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info}, nil
+	return Contracts{Checker: c.Checker, Wiring: plan.Wiring, Info: plan.Info, Project: p}, nil
 }
 
 // Plan gives the wiring of c.
@@ -169,7 +173,8 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 		return nil, err
 	}
 	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top)
+		conn, b.token, err = startAt(m, clock, registerAsk{Workspace: workspace, Top: top, Names: c.Project.Modules,
+			Optional: c.Project.Optional})
 		return conn, err
 	})
 	if err != nil {

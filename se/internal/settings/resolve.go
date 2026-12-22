@@ -27,7 +27,7 @@ import (
 const Name = "settings/effective"
 
 // ProjectFile is the project's settings file at the top of the project (DEC-U13).
-const ProjectFile = "se.yaml"
+const ProjectFile = resolve.ProjectFile
 
 // The sources of a value (contracts.cue, #Settings.source).
 const (

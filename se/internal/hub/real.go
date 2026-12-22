@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"io/fs"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,6 +55,10 @@ type Doors struct {
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string
+	// Modules gives the folder dir of installed modules as a read-only file system, and Stamp the size and the time of
+	// a file, "" for none. nil: the daemon knows no installed module.
+	Modules func(dir string) fs.FS
+	Stamp   func(path string) string
 	// ModuleHost is the command of the module host, its program and the parts it runs (MOD1.9.2 H3); none: the
 	// daemon starts no module host.
 	ModuleHost []string
@@ -69,11 +73,6 @@ type Doors struct {
 func (d Doors) files(dir string) sio.Files {
 	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner,
 		jsFolder + "/": owner})
-}
-
-// read reads the file at path, outside the runtime folder: the install records (HUB1.4).
-func (d Doors) read(path string) ([]byte, error) {
-	return d.Files(filepath.Dir(path), nil).Read(filepath.Base(path))
 }
 
 // ForSE gives the real machine of the se binary: the runtime folder dir (see Dir), and `se hub` as the daemon.

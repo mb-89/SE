@@ -27,15 +27,12 @@ const (
 	ownBin  = "/ws/c/build/echo"
 )
 
-// testRecord is an install record with echo and twin enabled, off disabled and a side tool.
-func testRecord() Record {
-	return Record{Components: []Component{
-		{Name: "echo", Version: echoV, Program: echoBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true},
-		{Name: "twin", Version: "1.0.0+bbbbbbbb", Program: twinBin, Hub: true, Names: []string{"twin/ask"},
-			Dependencies: []string{"echo"}, Enabled: true},
-		{Name: "off", Version: "1.0.0+dddddddd", Program: "/se/modules/off/off", Hub: true, Names: []string{"off/ask"}},
-		{Name: "page", Version: "1.0.0+eeeeeeee", Program: "/se/modules/page/page", Hub: false, Enabled: true},
-	}}
+// testRecord is echo and twin, which each workspace of a rig uses.
+func testRecord() []Component {
+	return []Component{
+		{Name: "echo", Version: echoV, Program: echoBin, Names: []string{"echo/ask"}},
+		{Name: "twin", Version: "1.0.0+bbbbbbbb", Program: twinBin, Names: []string{"twin/ask"}},
+	}
 }
 
 // waitClock tells the test when a wait starts, so the test moves the fake clock only then.
@@ -101,7 +98,21 @@ func (r *rig) echoMain(names []string, hello func(module.Hello) module.Hello) Fa
 	}
 }
 
-func newRig(t *testing.T, rec Record, own map[string]Record) *rig {
+// slowEcho is echo that waits for slow before it answers "slow", and closes took when it has that ask.
+func (r *rig) slowEcho(slow, took chan struct{}) FakeProgram {
+	return func(p *FakeProc) int {
+		return module.Run(p.Sys(), []string{"echo/ask"}, func(ws, name string, ask []byte) []byte {
+			if string(ask) == `"slow"` {
+				close(took)
+				<-slow
+			}
+			b, _ := json.Marshal(msg.Reply{Answer: p.Env[module.NameEnv] + " " + p.Env[module.VersionEnv]})
+			return b
+		})
+	}
+}
+
+func newRig(t *testing.T, always []Component, own map[string][]Component) *rig {
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := &rig{t: t, f: NewFake(c), c: c, wc: waitClock{c, make(chan time.Duration, 1)}}
 	if err := r.f.Spawn(); err != nil {
@@ -111,13 +122,13 @@ func newRig(t *testing.T, rec Record, own map[string]Record) *rig {
 	r.procs.Program(echoBin, r.echoMain([]string{"echo/ask"}, nil))
 	r.procs.Program(twinBin, r.echoMain([]string{"twin/ask"}, nil))
 	r.procs.Program(ownBin, r.echoMain([]string{"echo/ask"}, nil))
-	r.sup = r.f.Supervise(SuperviseConfig{Clock: r.wc, Procs: r.procs, Record: rec, Locks: "/run",
-		Read: func(path string) ([]byte, error) {
-			rec, ok := own[path]
+	r.sup = r.f.Supervise(SuperviseConfig{Clock: r.wc, Procs: r.procs, Always: always, Locks: "/run",
+		Own: func(dir string) ([]Component, error) {
+			comps, ok := own[dir]
 			if !ok {
 				return nil, os.ErrNotExist
 			}
-			return json.Marshal(rec)
+			return comps, nil
 		}})
 	t.Cleanup(func() {
 		if r.gate != nil {
@@ -217,8 +228,7 @@ func TestOneHubLock(t *testing.T) {
 	}
 }
 
-// T2: the hub starts the enabled modules of the record before any request; a disabled module and a side tool
-// are not started, and a request to the disabled one gets "disabled".
+// T2: the hub starts the components that it always has before any request.
 func TestInstalledModulesStartWithHub(t *testing.T) {
 	r := newRig(t, testRecord(), nil)
 	r.sup.Start()
@@ -230,10 +240,6 @@ func TestInstalledModulesStartWithHub(t *testing.T) {
 	if a := answered(t, conn, "ws-a", "echo/ask", `"hi"`); !strings.HasPrefix(a, "echo "+echoV) ||
 		!strings.HasSuffix(a, `ws-a "hi"`) {
 		t.Errorf("echo answered %q", a)
-	}
-	_, ref := ask(t, conn, "ws-a", "off/ask", `"hi"`)
-	if ref == nil || ref.Cause != "off is disabled" || !strings.Contains(ref.Remedy, "enable off") {
-		t.Errorf("off: %+v; want the refusal off is disabled, with the remedy to enable it", ref)
 	}
 }
 
@@ -264,8 +270,7 @@ func TestStartingAnswersAtOnce(t *testing.T) {
 // T4: two workspaces with different data on one version share one process. A workspace with its own build of
 // echo gets a second process for that version only; twin stays shared.
 func TestOneProcessPerVersion(t *testing.T) {
-	own := map[string]Record{filepath.Join("/ws/c/build", RecordFile): {Components: []Component{
-		{Name: "echo", Version: ownV, Program: ownBin, Hub: true, Names: []string{"echo/ask"}, Enabled: true}}}}
+	own := map[string][]Component{"/ws/c/build": {{Name: "echo", Version: ownV, Program: ownBin, Names: []string{"echo/ask"}}}}
 	r := newRig(t, testRecord(), own)
 	r.sup.Start()
 	a, b, c := r.client("ws-a", ""), r.client("ws-b", ""), r.client("ws-c", "/ws/c/build")
@@ -473,24 +478,6 @@ func TestRouterHasNoElements(t *testing.T) {
 				t.Errorf("%s imports %s", f, p)
 			}
 		}
-	}
-}
-
-// The install record is read strictly, and the version joins the declared version and the program's hash (S3, S4).
-func TestRecordAndVersion(t *testing.T) {
-	b, _ := json.Marshal(testRecord())
-	rec, err := ReadRecord(b)
-	if err != nil || len(rec.Components) != 4 || !rec.Components[1].Enabled || rec.Components[3].Hub {
-		t.Fatalf("%+v %v", rec, err)
-	}
-	if _, err := ReadRecord([]byte(`{"components":[{"name":"echo","colour":"red"}]}`)); err == nil {
-		t.Error("an unknown field passed")
-	}
-	if v := VersionOf("1.2.0", []byte("program")); !strings.HasPrefix(v, "1.2.0+") || len(v) != len("1.2.0+")+8 {
-		t.Errorf("version %q; want 1.2.0+ and 8 hex", v)
-	}
-	if VersionOf("1.2.0", []byte("a")) == VersionOf("1.2.0", []byte("b")) {
-		t.Error("two builds of one declared version have one version")
 	}
 }
 

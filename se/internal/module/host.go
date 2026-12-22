@@ -48,7 +48,7 @@ type Host struct {
 // Part is a module's part: its entry point Run(h Host) (MOD1.9.2 H2). stop ends the part with its process.
 type Part func(h Host) (stop func(), err error)
 
-// HostName is the name of the module host in the install record and in its account (MOD1.9.2).
+// HostName is the name of the module host and of its account (MOD1.9.2).
 const HostName = "modules"
 
 // The subjects of the module host, in its own account.

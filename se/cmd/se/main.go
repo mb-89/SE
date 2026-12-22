@@ -164,14 +164,6 @@ func serveHub(env map[string]string) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	go func() { <-sig; close(done) }()
-	record := env[hub.RecordEnv]
-	if record == "" { // the install record of the installed SE (C01, DEC-U47)
-		home := env["HOME"]
-		if home == "" {
-			home = env["USERPROFILE"]
-		}
-		record = filepath.Join(home, ".se", hub.RecordFile)
-	}
 	idle := hub.IdleStop
 	if d, err := time.ParseDuration(env[IdleEnv]); err == nil && env[hub.DirEnv] != "" && d > 0 {
 		idle = d // a test or development hub of its own folder only (HUB1.11 R1)
@@ -181,7 +173,7 @@ func serveHub(env map[string]string) int {
 	doors.Left = left
 	doors.Folder = folderStamp
 	doors.ModuleHost = append([]string{start, hostCommand}, resolve.BuiltinTable().Parts...)
-	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
+	err := hub.Serve(hubDir(env), idle, done, doors, hub.ModulesDir(env), sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
@@ -238,6 +230,7 @@ func hubDoors() hub.Doors {
 	start := self()
 	return hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: &programs.Modules{}, Redial: programs.Redial,
+		Modules: files.Folder, Stamp: programs.StampOf,
 		Program: func() string { return programs.StampOf(start) }}
 }
 

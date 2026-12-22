@@ -38,16 +38,28 @@ type Plan struct {
 	Info    []*msg.Refusal // resolve.link.direct, one per direct link
 }
 
-// Project is the part of se.yaml the resolver reads: the port changes of the component se (MOD1.2 P2).
+// ProjectFile is the project's settings file at the top of the project (DEC-U13).
+const ProjectFile = "se.yaml"
+
+// Project is the part of se.yaml the resolver reads: the port changes of the component se (MOD1.2 P2), and the
+// installed modules that the project uses.
 type Project struct {
 	Connect map[string]string // <module>.<port> -> a standard name or a link <module>.<port>
+	// Modules are the components of the list that an installed module folder must give, sorted: not se, and not one
+	// that names its own source (path or remote), which is a template module (SET1.3).
+	Modules []string
+	// Optional are those of Modules that may be missing.
+	Optional []string
 }
 
-// ReadProject reads se.yaml: components.se.connect. An empty file is an empty project.
+// ReadProject reads se.yaml: its components. An empty file is an empty project.
 func ReadProject(data []byte) (Project, error) {
 	var doc struct {
 		Components map[string]struct {
-			Connect map[string]string `yaml:"connect"`
+			Connect  map[string]string `yaml:"connect"`
+			Path     string            `yaml:"path"`
+			Remote   string            `yaml:"remote"`
+			Optional bool              `yaml:"optional"`
 		} `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -55,7 +67,18 @@ func ReadProject(data []byte) (Project, error) {
 			Expectation: "se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
 			Remedy:      "correct se.yaml"}
 	}
-	return Project{Connect: doc.Components[Self].Connect}, nil
+	p := Project{Connect: doc.Components[Self].Connect, Modules: []string{}}
+	for _, name := range slices.Sorted(maps.Keys(doc.Components)) {
+		c := doc.Components[name]
+		if name == Self || c.Path != "" || c.Remote != "" {
+			continue
+		}
+		p.Modules = append(p.Modules, name)
+		if c.Optional {
+			p.Optional = append(p.Optional, name)
+		}
+	}
+	return p, nil
 }
 
 // Check builds the wiring of the modules for the project, by the names of the catalog. It is pure: it gives a plan,

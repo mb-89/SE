@@ -84,24 +84,29 @@ func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
 }
 
 // StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
-// their install record (S6); "" for none.
+// a folder per module (S6); "" for none.
 func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "")
+	return startAt(m, c, registerAsk{Workspace: workspace, Modules: modules})
 }
 
-// startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4).
-func startAt(m Machine, c sio.Clock, workspace, modules, top string) (Conn, string, error) {
+// registerAsk is the ask on hub.register.
+type registerAsk struct {
+	Workspace string `json:"workspace"`
+	Modules   string `json:"modules,omitempty"` // the folder of its own module builds (S6)
+	// Top is the top folder of the workspace, when it is known: the daemon then opens the workspace for its parts at
+	// the register, with no hook (HUB1.9 F4).
+	Top string `json:"top,omitempty"`
+	// Names are the installed modules that its project names; null when the caller did not read the project.
+	Names    []string `json:"names"`
+	Optional []string `json:"optional,omitempty"` // those of Names that may be missing
+}
+
+// startAt starts or joins the hub and registers the workspace with a.
+func startAt(m Machine, c sio.Clock, a registerAsk) (Conn, string, error) {
+	workspace := a.Workspace
 	st, admin, err := ensure(m, c)
 	if err != nil {
 		return nil, "", err
-	}
-	a := map[string]string{"workspace": workspace}
-	if modules != "" {
-		a["modules"] = modules
-	}
-	if top != "" {
-		a["top"] = top
 	}
 	ask, _ := json.Marshal(a)
 	b, err := admin.Request(registerSubject, ask, startWait)

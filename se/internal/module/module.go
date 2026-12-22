@@ -2,6 +2,18 @@
 // takes the lock of its version, connects to its own account with the token the hub gives it, serves its names
 // as the endpoints of one service, and says hello to the hub. It ends when its connection closes. The hub is the
 // only path to a module: the module reaches no workspace account.
+//
+// A module is installed as a folder ~/.se/modules/<module> with its program and a module.yaml, whose program: row
+// names the file, its version and the requests it answers:
+//
+//	template: manifest/1
+//	element: echo
+//	program: {file: echo-1.0.0, version: 1.0.0, names: [echo/ask]}
+//
+// The hub reads the folders at its start and again when one changed. It starts the program once, when the first project
+// names the module in the components of its se.yaml. To install another version, write its program under a new name (a
+// program that runs cannot be replaced on Windows) and replace the module.yaml last, in one step: the new version
+// takes over once it serves, and the old one ends.
 package module
 
 import (
@@ -25,7 +37,7 @@ const (
 // The variables the hub gives a module program.
 const (
 	NameEnv    = "SE_MODULE"         // the module's name
-	VersionEnv = "SE_MODULE_VERSION" // its version, as the install record has it
+	VersionEnv = "SE_MODULE_VERSION" // its version, as the hub names it
 	TokenEnv   = "SE_MODULE_TOKEN"   // the token of its account
 	URLEnv     = "SE_MODULE_URL"     // where the hub listens
 	LocksEnv   = "SE_MODULE_LOCKS"   // the folder of the version locks

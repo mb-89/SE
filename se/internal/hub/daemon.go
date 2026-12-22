@@ -15,23 +15,24 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/resolve"
 )
 
-// hostVersion is the version of the module host in the install record: one module host per hub.
+// hostVersion is the version of the module host: one module host per hub.
 const hostVersion = "1.0.0"
 
 // Serve runs the hub daemon `se hub` in the runtime folder dir: the embedded NATS server on a random loopback
 // port, the token book, and the standing file. It returns when done closes, or once no client came for idle; it
 // then removes its standing file. It reaches the files, its process, its modules' processes and the clock through d
-// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
-// record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
+// (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. modules is the folder of the
+// installed modules; the hub starts the programs of those that a project names (HUB1.4). parts are what the program hands the daemon to run
 // beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
 // (HUB1.10): ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session while it
 // ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
 //
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
-func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
+func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, modules string, parts ...Part) (end error) {
 	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
@@ -125,32 +126,55 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		reopen = d.Left.Open
 		handed, *d.Left = d.Left.Handed, Left{}
 	}
-	rec := readRecordFile(d, record)
+	var always []Component
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true})
+		always = append(always, Component{Name: module.HostName, Version: hostVersion, Program: d.ModuleHost[0], Args: d.ModuleHost[1:]})
 	}
 	var fwd atomic.Pointer[forward] // the parts of the module host
-	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
-		URL: s.ClientURL(), Locks: dir, Read: d.read,
+	there := shelfFindings{told: map[string]bool{}, host: ph}
+	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Always: always,
+		URL: s.ClientURL(), Locks: dir,
+		Own: func(dir string) ([]Component, error) {
+			comps, bad := (&shelf{dir: dir, open: d.Modules, stamp: d.Stamp}).load()
+			if len(bad) > 0 {
+				return nil, bad[0]
+			}
+			return comps, nil
+		},
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
 		Gone: func(name string) {
 			if f := fwd.Load(); f != nil && name == module.HostName {
 				f.reset()
 			}
 		},
-		Down: ph.down,
+		Down: ph.down, Kept: ph.kept, Missing: there.missing,
 		Up: func(name string) {
+			ph.up(name)
 			if name == module.HostName {
-				ph.up()
 				ph.stands() // a new process knows nothing yet
 			}
 		}})
+	installed := &shelf{dir: modules, open: d.Modules, stamp: d.Stamp, taken: answeredBySE()}
+	ph.named = func(ws, top string) {
+		if installed.files == nil || sup.Named(ws) { // a client that read the project has said it
+			return
+		}
+		b, err := d.Files(top, nil).Read(resolve.ProjectFile)
+		if err != nil {
+			return
+		}
+		if p, err := resolve.ReadProject(b); err == nil {
+			_ = sup.Register(accountOf(ws), registerAsk{Workspace: ws, Names: p.Modules, Optional: p.Optional})
+		}
+	}
 	ph.hosted = func(ws, name string) bool {
 		f := fwd.Load()
 		return f != nil && f.serves(ws, name)
 	}
 	ph.endHost = func() { sup.End(module.HostName) }
+	comps, bad := installed.load()
+	sup.Installed(comps)
+	there.broken(bad)
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
 	ph.register = func(data []byte) []byte {
@@ -188,7 +212,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}); err != nil {
 		return err
 	}
-	there := func(top string) bool { _, err := d.Files(top, nil).List("."); return err == nil }
+	stands := func(top string) bool { _, err := d.Files(top, nil).List("."); return err == nil }
 	if _, err := (natsConn{nc: nc}).Subscribe(crashSubject, func(b []byte) []byte { // a client started this hub first
 		var k crash
 		if json.Unmarshal(b, &k) != nil {
@@ -199,7 +223,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if k.Why != "" {
 			again(k.Why, k.Sessions != nil)
 		}
-		go ph.reopen(k.Open, there)
+		go ph.reopen(k.Open, stands)
 		return []byte("{}")
 	}); err != nil {
 		return err
@@ -266,7 +290,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if handed { // the last daemon took the claim for this one
 		m.Release()
 	}
-	go ph.reopen(reopen, there)
+	go ph.reopen(reopen, stands)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Runs, d.Program) // a new install replaces the program: this daemon stops (HUB1.10)
@@ -278,6 +302,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			broken = append(broken, s)
 		case <-c.After(tick):
 			sup.Tick()
+			if installed.changed() { // a module came, went or got another version: only that one hears of it
+				comps, bad := installed.load()
+				sup.Installed(comps)
+				there.broken(bad)
+			}
 			ph.starts.renewAll()
 			if t := time.Unix(0, touched.Load()); t.After(w.last) {
 				w.last = t
@@ -374,23 +403,6 @@ func emptyFolder(files sio.Files, dir string) error {
 		}
 	}
 	return nil
-}
-
-// readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
-// without them, and the installer repairs the record.
-func readRecordFile(d Doors, path string) Record {
-	if path == "" {
-		return Record{}
-	}
-	b, err := d.read(path)
-	if err != nil {
-		return Record{}
-	}
-	r, err := ReadRecord(b)
-	if err != nil {
-		return Record{}
-	}
-	return r
 }
 
 // ready polls the server every 200 µs: ReadyForConnections sleeps 25 ms between its looks (SP1 finding).

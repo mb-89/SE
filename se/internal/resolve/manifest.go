@@ -65,6 +65,8 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Program is the program of an installed module, which the hub starts. SE's own modules have none.
+	Program *Program `yaml:"program,omitempty" json:"-"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file
@@ -397,6 +399,9 @@ func (m *Manifest) check(p *problems) {
 		if len(pt.Name) == 0 {
 			p.add(f+".name", "is missing", "give the port its standard name of the catalog")
 		}
+	}
+	if m.Program != nil {
+		m.Program.check(p)
 	}
 	seen := map[string]bool{}
 	for i, c := range m.Commands {

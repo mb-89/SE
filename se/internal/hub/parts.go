@@ -53,7 +53,8 @@ type partHost struct {
 	endHost  func()                     // ends the module host, which then starts again
 	telling  sync.Mutex                 // held while tell runs: the last word is what is open now
 	tell     func(Left)                 // tells the module host what is open, for the hub after a crash; nil: nobody
-	ofHost   []string                   // the critical findings that end when the module host serves again
+	ofModule map[string][]string        // by module: the critical findings that end when it serves again
+	named    func(ws, top string)       // tells the supervisor which modules the project at top names; nil: nobody
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
 
@@ -87,7 +88,7 @@ func (p *partHost) fault(ws string) func(Fault) {
 		why := part + " is stuck: " + f.Cause
 		told := faultFinding("hub.part.stuck", id, "critical", why)
 		if p.hosted != nil && p.hosted(ws, f.Name) {
-			p.untilUp(told) // before the end of the process: the next one takes the finding back
+			p.untilUp(module.HostName, told) // before the end of the process: the next one takes the finding back
 			p.endHost()
 			return
 		}
@@ -110,14 +111,21 @@ func (p *partHost) down(name, text string, broken bool) {
 		p.finding(faultFinding("hub.module.down", name, "warning", name+" ended and was started again: "+text))
 		return
 	}
-	p.untilUp(faultFinding("hub.module.down", name, "critical", "the parts of "+name+" do not answer now: "+text))
+	p.untilUp(name, faultFinding("hub.module.down", name, "critical", "the parts of "+name+" do not answer now: "+text))
 }
 
-// up tells that the module host serves again: what was critical because of it is a warning now, for it did happen.
-func (p *partHost) up() {
+// kept tells that a new version of the module name does not serve; the one before it goes on.
+func (p *partHost) kept(name, text string) {
+	f := faultFinding("hub.module.down", name, "warning", "a new version of "+name+" does not serve, and the one before it goes on: "+text)
+	f.Remedy = "install " + name + " again"
+	p.finding(f)
+}
+
+// up tells that the module name serves again: what was critical because of it is a warning now, for it did happen.
+func (p *partHost) up(name string) {
 	p.mu.Lock()
-	ids := p.ofHost
-	p.ofHost = nil
+	ids := p.ofModule[name]
+	delete(p.ofModule, name)
 	p.mu.Unlock()
 	if len(ids) == 0 {
 		return
@@ -132,10 +140,13 @@ func (p *partHost) up() {
 	}, p.starts.hubs())
 }
 
-// untilUp keeps f, a critical finding that ends when the module host serves again.
-func (p *partHost) untilUp(f msg.Finding) {
+// untilUp keeps f, a critical finding that ends when the module name serves again.
+func (p *partHost) untilUp(name string, f msg.Finding) {
 	p.mu.Lock()
-	p.ofHost = append(p.ofHost, f.ID)
+	if p.ofModule == nil {
+		p.ofModule = map[string][]string{}
+	}
+	p.ofModule[name] = append(p.ofModule[name], f.ID)
 	p.mu.Unlock()
 	p.finding(f)
 }
@@ -282,6 +293,9 @@ func (p *partHost) begin(ws, top string, ready chan struct{}) {
 	}
 	p.buses[ws] = b
 	p.mu.Unlock()
+	if p.named != nil {
+		p.named(ws, top)
+	}
 	if err := module.Caught(func() { p.starts.opened(top, keptBus{b}) }); err != nil {
 		p.fault(ws)(Fault{Name: "the project " + top, Cause: err.Error()})
 	}

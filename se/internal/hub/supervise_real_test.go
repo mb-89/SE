@@ -180,10 +180,10 @@ func TestRealMicroInfo(t *testing.T) {
 	}
 }
 
-// hubDaemon gives the command of a real hub daemon (this test binary) in dir, with the record record.
-func hubDaemon(dir, record string) *exec.Cmd {
+// hubDaemon gives the command of a real hub daemon (this test binary) in dir, with the installed modules of the folder modules.
+func hubDaemon(dir, modules string) *exec.Cmd {
 	c := exec.Command(os.Args[0])
-	c.Env = append(os.Environ(), daemonEnv+"=1", DirEnv+"="+dir, RecordEnv+"="+record)
+	c.Env = append(os.Environ(), daemonEnv+"=1", DirEnv+"="+dir, ModulesEnv+"="+modules)
 	return c
 }
 
@@ -239,51 +239,168 @@ func TestRealHubLock(t *testing.T) {
 	}
 }
 
-// D3: a real hub with a test record starts echo, which answers through the hub; a killed hub leaves no module.
-func TestRealModulesStartAndEnd(t *testing.T) {
-	bin := buildEcho(t)
-	dir := filepath.Join(t.TempDir(), "run")
-	record := filepath.Join(t.TempDir(), RecordFile)
-	rec, _ := json.Marshal(Record{Components: []Component{{Name: "echo", Version: "1.0.0+aaaaaaaa", Program: bin,
-		Hub: true, Names: []string{"echo/ask"}, Enabled: true}}})
-	if err := os.WriteFile(record, rec, 0o600); err != nil {
+// plant installs the program bin as the module name in the folder modules, as an installer does: the program under a new
+// name, then the module.yaml in one step.
+func plant(t *testing.T, modules, name, version, bin string) {
+	t.Helper()
+	dir := filepath.Join(modules, name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	x := realMachine(t, RecordEnv+"="+record)
-	r := x.m.(Real)
-	r.Dir = dir
-	r.Env = append(r.Env, DirEnv+"="+dir)
-	conn, _, err := Start(r, x.c, "ws-one")
+	b, err := os.ReadFile(bin)
 	if err != nil {
-		t.Fatalf("Start: %v", err)
+		t.Fatal(err)
 	}
-	defer conn.Close()
-	subject, _ := Subject("ws-one", "echo/ask")
-	var answer string
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-		b, err := conn.Request(subject, []byte(`"hi"`), 2*time.Second)
+	file := name + "-" + version + filepath.Ext(bin)
+	if err := os.WriteFile(filepath.Join(dir, file), b, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	text := "template: manifest/1\nelement: " + name + "\nprogram: {file: " + file + ", args: [" + name + "/ask], version: " +
+		version + ", names: [" + name + "/ask]}\n"
+	if err := os.WriteFile(filepath.Join(dir, "new"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, "new"), filepath.Join(dir, "module.yaml")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// realModules is a real hub with the modules echo and twin installed, and a project that names them in its se.yaml.
+type realModules struct {
+	t                *testing.T
+	r                Real
+	c                machine
+	ws, modules, bin string
+	conn             Conn
+}
+
+func startModules(t *testing.T) *realModules {
+	x := &realModules{t: t, modules: filepath.Join(t.TempDir(), "modules"), bin: buildEcho(t)}
+	plant(t, x.modules, "echo", "1.0.0", x.bin)
+	plant(t, x.modules, "twin", "1.0.0", x.bin)
+	top := t.TempDir()
+	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("components:\n  echo: {}\n  twin: {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	x.c = realMachine(t, ModulesEnv+"="+x.modules)
+	x.r, x.ws = x.c.m.(Real), Workspace(top)
+	conn, _, err := startAt(x.r, x.c.c, registerAsk{Workspace: x.ws, Top: top}) // the daemon reads the project itself
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	t.Cleanup(conn.Close)
+	x.conn = conn
+	return x
+}
+
+// says asks the module name until its answer fits, and gives the answer. A refusal is no answer.
+func (x *realModules) says(name, body string, fits func(answer string) bool) string {
+	x.t.Helper()
+	subject, _ := Subject(x.ws, name+"/ask")
+	last := ""
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		b, err := x.conn.Request(subject, []byte(body), 5*time.Second)
 		if err != nil {
-			t.Fatalf("ask: %v", err)
+			last = err.Error()
+			continue
 		}
-		if answer = string(b); strings.Contains(answer, `"answer"`) {
-			break
+		var r struct{ Answer string }
+		last = string(b)
+		if json.Unmarshal(b, &r) == nil && r.Answer != "" && fits(r.Answer) {
+			return r.Answer
 		}
 	}
-	if !strings.Contains(answer, `ws-one \"hi\"`) {
-		t.Fatalf("echo answered %s", answer)
+	x.t.Fatalf("%s: the last answer is %s", name, last)
+	return ""
+}
+
+func anyAnswer(string) bool { return true }
+
+// D3: a module of its own program starts once for the project that names it and stays; after a crash it comes back; a
+// killed hub leaves no module.
+func TestRealModuleStartsOnceStaysAndComesBack(t *testing.T) {
+	x := startModules(t)
+	first := x.says("echo", `"hi"`, anyAnswer)
+	if !strings.HasPrefix(first, "echo 1.0.0+") || !strings.HasSuffix(first, x.ws+` "hi"`) {
+		t.Fatalf("echo answered %q", first)
 	}
-	st, _ := r.Standing()
+	twin := pid(x.says("twin", `"hi"`, anyAnswer))
+	for range 200 {
+		if got := pid(x.says("echo", `"hi"`, anyAnswer)); got != pid(first) {
+			t.Fatalf("process %s answers; want %s", got, pid(first))
+		}
+	}
+	subject, _ := Subject(x.ws, "echo/ask")
+	if b, err := x.conn.Request(subject, []byte(`"crash"`), 5*time.Second); err != nil || !strings.Contains(string(b), "stopped while it answered") {
+		t.Errorf("the ask of the crash: %s %v", b, err)
+	}
+	again := x.says("echo", `"hi"`, anyAnswer)
+	if pid(again) == pid(first) {
+		t.Errorf("the dead process %s answers", pid(first))
+	}
+	if got := pid(x.says("twin", `"hi"`, anyAnswer)); got != twin {
+		t.Errorf("twin runs in %s after the crash of echo; want %s", got, twin)
+	}
+	st, _ := x.r.Standing()
 	p, _ := os.FindProcess(st.Pid)
 	_ = p.Kill()
-	lock := module.LockPath(dir, "echo", "1.0.0+aaaaaaaa")
-	for end := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	lock := module.LockPath(x.r.Dir, "echo", strings.Fields(again)[1])
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		unlock, held, err := osdoor.Real{}.TryLock(lock)
 		if err == nil && !held {
 			unlock()
 			return // the module ended with the hub: its lock is free
 		}
 		if time.Now().After(end) {
-			t.Fatal("echo still holds its lock 5 s after the hub was killed")
+			t.Fatal("echo still holds its lock 10 s after the hub was killed")
+		}
+	}
+}
+
+// A new version of echo takes over with no command and no restart of the hub or of twin, and no ask is refused on the
+// way. A module that is removed stops.
+func TestRealModuleIsSwappedAlone(t *testing.T) {
+	x := startModules(t)
+	old, twin := x.says("echo", `"hi"`, anyAnswer), pid(x.says("twin", `"hi"`, anyAnswer))
+	hub, _ := x.r.Standing()
+	plant(t, x.modules, "echo", "2.0.0", x.bin)
+	subject, _ := Subject(x.ws, "echo/ask")
+	var last string
+	for end := time.Now().Add(20 * time.Second); !strings.Contains(last, "echo 2.0.0+"); time.Sleep(2 * time.Millisecond) {
+		b, err := x.conn.Request(subject, []byte(`"hi"`), 5*time.Second)
+		if last = string(b); err != nil || strings.Contains(last, `"refused"`) {
+			t.Fatalf("an ask during the swap: %s %v", b, err)
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the new version does not come: %s", last)
+		}
+	}
+	if got := pid(x.says("twin", `"hi"`, anyAnswer)); got != twin {
+		t.Errorf("twin runs in %s after the swap of echo; want %s", got, twin)
+	}
+	if now, _ := x.r.Standing(); now != hub {
+		t.Error("another hub runs after the swap")
+	}
+	lock := module.LockPath(x.r.Dir, "echo", strings.Fields(old)[1])
+	if err := waitFor(func() bool {
+		unlock, held, err := osdoor.Real{}.TryLock(lock)
+		if err != nil || held {
+			return false
+		}
+		unlock()
+		return true
+	}); err != nil {
+		t.Error("the old version still runs")
+	}
+	if err := os.RemoveAll(filepath.Join(x.modules, "echo")); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := x.conn.Request(subject, []byte(`"hi"`), 5*time.Second); errors.Is(err, ErrNoResponders) {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("echo answers after its folder is gone")
 		}
 	}
 }

@@ -31,8 +31,7 @@ type hostRig struct {
 
 // newHostRig starts the module host through the supervisor, as Serve does (H3), and opens the workspace at top.
 func newHostRig(t *testing.T) *hostRig {
-	rec := Record{Components: []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin,
-		Args: []string{"modules", "probe"}, Hub: true, Enabled: true}}}
+	rec := []Component{{Name: module.HostName, Version: hostVersion, Program: hostBin, Args: []string{"modules", "probe"}}}
 	h := &hostRig{rig: newRig(t, rec, nil), top: "/work/a", got: make(chan sio.Hub, 4),
 		orphan: make(chan []byte, 1), stopped: make(chan struct{}, 4)}
 	parts := map[string]module.Part{"probe": func(host module.Host) (func(), error) {
