@@ -33,8 +33,7 @@ When the person gives you a problem or tells you to do something:
 How you use SE:
 - Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
   `se <command> --help` gives the usage of one.
-- `se new` starts a project (also for a new idea with no repository yet), and `se explain` says which guidance you
-  follow in an open step. A step commits and never pushes. Each
+- `se new` starts a project (also for a new idea with no repository yet). A step commits and never pushes. Each
   answer of SE that names a remedy tells you the next command.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - Only the person changes a setting. When the person asks for a change, give them the typed command to enter:

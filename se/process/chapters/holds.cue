@@ -63,7 +63,7 @@ uses: {
 	}]
 	"3.2": holds: [{
 		in:    "ch3/functional-requirements/"
-		items: {prefix: "F", says: "what the system shall do, one idea", labels: [{name: "From", says: "the use case it comes from"}, {name: "Check", says: "how a test shows it, with an example"}]}
+		items: {prefix: "F", says: "what the system shall do, one idea", labels: [{name: "From", says: "the use case it comes from", short: true}, {name: "Check", says: "how a test shows it, with an example"}]}
 		names: [{prefix: "UC", from: "ch2/use-cases/"}, {prefix: "V", from: "ch1/value-propositions/"}]
 	}]
 	"3.3": holds: [{
@@ -84,12 +84,12 @@ uses: {
 	}]
 	"4.2": holds: [{
 		in:    "ch4/decision-criteria/"
-		items: {prefix: "C", says: "one criterion", labels: [{name: "Weight", says: "its weight and the reason, fixed before the options"}, {name: "Judged by", says: "what we look at to mark an option"}]}
+		items: {prefix: "C", says: "one criterion", labels: [{name: "Weight", says: "its weight and the reason, fixed before the options", short: true}, {name: "Judged by", says: "what we look at to mark an option"}]}
 		skip:  true
 	}]
 	"4.3": holds: [{
 		in:    "ch4/option-search/"
-		items: {prefix: "O", says: "one option for one function: what it does", labels: [{name: "Source", says: "where it comes from"}]}
+		items: {prefix: "O", says: "one option for one function: what it does", labels: [{name: "Source", says: "where it comes from", short: true}]}
 		skip:  true
 	}]
 	"4.4": holds: [{
@@ -118,7 +118,7 @@ uses: {
 	}]
 	"5.5": holds: [{
 		in:    "ch5/element-structure/"
-		items: {prefix: "E", says: "one element: what it does and what it hides", labels: [{name: "Files", says: "where its code is"}]}
+		items: {prefix: "E", says: "one element: what it does and what it hides", labels: [{name: "Files", says: "where its code is", short: true}]}
 		names: [{prefix: "F", from: "ch3/functional-requirements/"}]
 	}]
 	"5.6": holds: [{
@@ -145,7 +145,7 @@ uses: {
 	}]
 	"6.4": holds: [{
 		in:    "ch6/work-packages/"
-		items: {prefix: "W", says: "one package of work", labels: [{name: "Element", says: "the element it builds"}, {name: "Serves", says: "the requirements it makes true"}]}
+		items: {prefix: "W", says: "one package of work", labels: [{name: "Element", says: "the element it builds", short: true}, {name: "Serves", says: "the requirements it makes true", short: true}]}
 		names: [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
 	}]
 	"6.5": holds: [{

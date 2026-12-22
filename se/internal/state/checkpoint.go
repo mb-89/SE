@@ -45,7 +45,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	changed = mine
 	if !slices.ContainsFunc(changed, step.owned) {
-		fix := "write the step's output in " + strings.Join(step.Owns, ", ")
+		fix := "write the step's output in " + Places(step)
 		if st, err := ReadStatus(x); err == nil && slices.Contains(st.Done, step.ID) { // done before: its output may still hold
 			fix += `; if the output still holds after its input changed: se step done ` + step.ID + ` --reason "<why>"`
 		}
@@ -70,7 +70,12 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
+		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
+			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
+	}
+	return done
 }
 
 // notMine names the changed files of other steps that a checkpoint left for their own.
@@ -124,7 +129,7 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
 	trailer := sio.Trailers{{Key: "SE-Tests", Value: fmt.Sprintf("%s, exit %d: %s", want, r.Exit, strings.Join(strings.Fields(command), " "))}}
 	switch {
-	case r.Exit == 126 || r.Exit == 127:
+	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
 		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
 	case noTests.MatchString(out) && !someTests.MatchString(out):
 		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
@@ -144,9 +149,11 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 
 // What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
 var (
-	noTests    = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
-	someTests  = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]`)
-	brokenTest = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
+	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
+	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]`)
+	// the shell could not read the command line itself: that is no red test
+	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
+	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
 )
 
 // commandFile gives the file that names the test command of a step.

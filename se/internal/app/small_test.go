@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/state"
+	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 )
 
@@ -162,6 +163,7 @@ func TestRedAndGreen(t *testing.T) {
 		{0, "Ran 2 tests in 0.001s\nOK", "pass before the build"},
 		{127, "sh: 1: python3: not found", "does not run"},
 		{5, "Ran 0 tests in 0.000s\nNO TESTS RAN", "runs no test"},
+		{2, "/usr/bin/sh: 1: Syntax error: EOF in backquote substitution", "does not run"},
 		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
 	} {
 		tests(c.exit, c.out)
@@ -322,5 +324,41 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
 		t.Errorf("a failed gate: %d %q", code, errs)
+	}
+}
+
+// The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
+func TestAgentsVerdictIsAProposal(t *testing.T) {
+	for _, by := range []string{"agent", "person"} {
+		x, tree := worldWith(t, true, false)
+		_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
+`))
+		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+			t.Fatal(err)
+		}
+		if by == "agent" {
+			x.Env["SE_CHAT"] = "c1"
+		}
+		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
+		code, _, errs := run(x, "", "g")
+		if code != 0 || strings.Contains(errs, "a proposal until the person") != (by == "agent") {
+			t.Errorf("%s: %d %q", by, code, errs)
+		}
+	}
+}
+
+// A project that takes the full process keeps its history: no step of the small one is unknown, and it goes on at the
+// first step of chapter 1.
+func TestFromSmallToFull(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	if code, _, errs := run(x, "", "need"); code != 0 {
+		t.Fatal(errs)
+	}
+	write("se.yaml", "process:\n  size: full\n")
+	code, out, errs := run(x, "", "state")
+	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "se-005") {
+		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
 	}
 }

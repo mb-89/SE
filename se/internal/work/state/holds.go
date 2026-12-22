@@ -141,8 +141,11 @@ func itemFaults(h msg.Hold, text string) []string {
 			if at := labelAt(lead, l.Name); at >= 0 {
 				lead = lead[:at]
 			}
-			if !says(label(body, l.Name, i.Labels)) {
+			switch value := label(body, l.Name, i.Labels); {
+			case labelAt(body, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
+			case l.Short && !tells(value), !l.Short && !says(value):
+				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
 			}
 		}
 		if i.Results {
@@ -152,7 +155,7 @@ func itemFaults(h msg.Hold, text string) []string {
 			case len(r) == 0 || !strings.HasPrefix(r[0], "pass"):
 				out = append(out, id+` of `+h.In+` has no "Result: pass" or "Result: fail"`)
 			}
-		} else if len(words(lead)) < 2 {
+		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
 			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
 		}
 	}
@@ -170,9 +173,19 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 		if err != nil {
 			return "", "", err
 		}
-		return h.Tests, strings.Trim(strings.TrimSpace(line(text, "Test command")), "`*. "), nil
+		return h.Tests, commandIn(line(text, "Test command")), nil
 	}
 	return "", "", nil
+}
+
+// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value.
+func commandIn(v string) string {
+	if _, after, ok := strings.Cut(v, "`"); ok {
+		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
+			return strings.TrimSpace(in)
+		}
+	}
+	return strings.Trim(v, "`*. ")
 }
 
 // Junk are the names of the folders that a build or a test run makes. They are no output of a step.
@@ -248,6 +261,11 @@ func says(text string) bool {
 	return len(seen) >= 3 || len(signs) >= 6
 }
 
+// tells says whether a short value is one: an id, a name or a number, no filler and no single letter.
+func tells(value string) bool {
+	return len(words(value)) > 0 || strings.IndexFunc(value, unicode.IsDigit) >= 0
+}
+
 func squeeze(s string) string { return strings.Join(words(s), " ") }
 
 var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
@@ -280,7 +298,7 @@ func section(text, name string) (string, bool) {
 // line gives the value of the line "<name>: <value>"; list marks and bold around the name are allowed. A value on the
 // next lines, as in a code block, counts too.
 func line(text, name string) string {
-	at := regexp.MustCompile(`(?im)^[\s>*-]*` + regexp.QuoteMeta(name) + `\**\s*:\**[ \t]*(.*)$`).FindStringSubmatchIndex(text)
+	at := regexp.MustCompile(`(?im)^[\s>#*-]*` + regexp.QuoteMeta(name) + `\**\s*:\**[ \t]*(.*)$`).FindStringSubmatchIndex(text)
 	if at == nil {
 		return ""
 	}

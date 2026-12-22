@@ -158,6 +158,7 @@ package msg
 #Named: {
 	name: #Text @go(,type=string)
 	says: #Text @go(,type=string)
+	short?: bool // an id, a name or a number is enough
 }
 
 #HoldItems: {
