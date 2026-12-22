@@ -522,7 +522,7 @@ Agent binding; review: person
 |---|---|---|---|---|---|---|---|
 | AB1.1 | Harness plugin (trivial) | port | Generate the harness plugin from the registry and register it. | harness plugin | RG1.3 | IF1.g, DEC-3a, DEC-3d | 40 |
 | AB1.2 | Hook client (trivial) | port | Turn each hook event into a hub message and a verdict into the answer. | se-hook client | HUB1.2, MSG1.2 | IF1.b, DEC-3b | 22 |
-| AB1.3 | Identify at start | feature | Name SE and its documentation in the first message. | start identification | AB1.2 | F1.b | 52 |
+| AB1.3 | Identify at start | feature | Name SE and its documentation in the first message where no status bar shows. | start identification | AB1.2 | F1.b | 52 |
 | AB1.4 | Guidance to the agent | feature | Give the agent only the guidance its step needs. | guidance delivery | AB1.2, PS1.2 | IF1.c | 52 |
 
 ### AB2 The start port and its ACP adapter
