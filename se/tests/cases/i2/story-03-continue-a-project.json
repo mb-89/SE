@@ -543,11 +543,13 @@
   },
   "want": {
    "stdout_contains": [
-    "next: red: ",
-    "brake-test-rig, step red",
+    "brake-test-rig",
+    "I 0 ",
+    "E 0 C 0",
     "up-to-date"
    ]
   },
-  "status": "ready"
+  "status": "ready",
+  "note": "The commands answer after the session has ended; how far the agent went is its own."
  }
 ]

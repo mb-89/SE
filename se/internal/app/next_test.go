@@ -51,8 +51,8 @@ func TestStatusNamesTheProject(t *testing.T) {
 		t.Fatalf("se next: %d %q %q", code, out, errs)
 	}
 	code, out, errs := run(x, "", "status")
-	if code != 0 || !strings.HasPrefix(out, "brake-test-rig: ") {
-		t.Errorf("se status: %d %q %q; want the line to start with brake-test-rig: ", code, out, errs)
+	if code != 0 || !strings.HasPrefix(out, "brake-test-rig, step kickoff: ") {
+		t.Errorf("se status: %d %q %q; want the line to start with the project and its next step", code, out, errs)
 	}
 }
 
