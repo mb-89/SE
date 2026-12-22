@@ -10,7 +10,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
-	"se/internal/install"
+	"se/internal/installed"
 	sio "se/internal/io"
 	"se/internal/learn"
 	"se/internal/settings"
@@ -412,7 +412,7 @@ func harnessVersion(x sio.IO, dialect string) string {
 // harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
 // keeps them, or the closed finding when the check passes.
 func machinery(x sio.IO) ([]string, api.Finding) {
-	causes := install.Verify(x)
+	causes := installed.Verify(x)
 	if len(causes) == 0 {
 		return nil, api.Closed(machineryRule, "installed SE")
 	}
@@ -434,7 +434,7 @@ func osSuite(x sio.IO) []api.Finding {
 	if x.OS == nil {
 		return nil
 	}
-	tested := install.TestedOn()
+	tested := installed.TestedOn()
 	name, _, err := x.OS.Name()
 	if err != nil || slices.Contains(tested, name) || osSuiteKept(x, name) {
 		return nil

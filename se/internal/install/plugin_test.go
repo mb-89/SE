@@ -9,6 +9,7 @@ import (
 	"se/internal/agent/plugin"
 	"se/internal/agent/start"
 	"se/internal/cli"
+	"se/internal/installed"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
@@ -94,7 +95,7 @@ func TestPersonSettingsUntouched(t *testing.T) {
 	if c3, err := localdoor.Decode(b3); err != nil || c3.Port == c.Port || c3.Token == c.Token {
 		t.Errorf("--new-port: %+v, %v; want another port than %d and a new token", c3, err, c.Port)
 	}
-	if v := Verify(x); len(v) > 0 {
+	if v := installed.Verify(x); len(v) > 0 {
 		t.Errorf("verify after --new-port: %q", v)
 	}
 }
@@ -219,23 +220,23 @@ func TestRepairWritesThePluginAgain(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
 	_ = x.Files.Write(claudePlugin+"hooks/hooks.json", []byte("{}"), files.Installer)
-	if v := Verify(x); len(v) != 1 || v[0] != "SE is not registered in claude" {
+	if v := installed.Verify(x); len(v) != 1 || v[0] != "SE is not registered in claude" {
 		t.Fatalf("verify: %q", v)
 	}
-	if a, _ := run(x, "", "repair"); a.Result != "repaired: the registration in claude" || len(Verify(x)) > 0 {
-		t.Errorf("repair: %+v %q", a, Verify(x))
+	if a, _ := run(x, "", "repair"); a.Result != "repaired: the registration in claude" || len(installed.Verify(x)) > 0 {
+		t.Errorf("repair: %+v %q", a, installed.Verify(x))
 	}
 	// A file that SE did not generate is a skill or a hook the harness loads too.
 	_ = x.Files.Write(claudePlugin+"skills/stray/SKILL.md", []byte("stray"), files.Installer)
-	if v := Verify(x); len(v) != 1 {
+	if v := installed.Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a stray file: %q", v)
 	}
 	run(x, "", "repair")
-	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil || len(Verify(x)) > 0 {
-		t.Errorf("after repair: stray %v, verify %q", err, Verify(x))
+	if _, err := x.Files.Read(claudePlugin + "skills/stray/SKILL.md"); err == nil || len(installed.Verify(x)) > 0 {
+		t.Errorf("after repair: stray %v, verify %q", err, installed.Verify(x))
 	}
 	_ = x.Files.Remove(claudePlugin+"agents/se-prose-review.md", files.Installer)
-	if v := Verify(x); len(v) != 1 {
+	if v := installed.Verify(x); len(v) != 1 {
 		t.Fatalf("verify with a missing file: %q", v)
 	}
 }

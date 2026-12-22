@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"se/internal/cli"
+	"se/internal/installed"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -123,7 +124,7 @@ func TestListFirstLine(t *testing.T) {
 func TestListNamesTheUpgrade(t *testing.T) {
 	x, _ := machine(t)
 	run(x, "", "install")
-	l, err := readLock(x)
+	l, err := installed.Read(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestProgram(t *testing.T) {
 	if b, err := x.Files.Read("/h/.se/bin/se"); err != nil || !bytes.Equal(b, want) {
 		t.Fatalf("bin/se %q %v", b, err)
 	}
-	if l, _ := readLock(x); l.Files["bin/se"] != sum(want) {
+	if l, _ := installed.Read(x); l.Files["bin/se"] != installed.Sum(want) {
 		t.Fatalf("lock %v", l.Files)
 	}
 	_ = x.Files.Write("/h/.se/bin/se", []byte("broken"), files.Installer)
@@ -193,7 +194,7 @@ func TestWindowsProgramNames(t *testing.T) {
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
-	l, _ := readLock(x)
+	l, _ := installed.Read(x)
 	for _, p := range []string{"bin/se.exe", "bin/se-hook.exe"} {
 		if _, err := x.Files.Read("/h/.se/" + p); err != nil || l.Files[p] == "" {
 			t.Errorf("%s: %v; in the lock %q", p, err, l.Files[p])
@@ -279,7 +280,7 @@ func TestNoGitHook(t *testing.T) {
 			t.Errorf("a file of the se component: %s", p)
 		}
 	}
-	if l, _ := readLock(x); len(l.Components) != 1 || l.Components["git"].Version == "" {
+	if l, _ := installed.Read(x); len(l.Components) != 1 || l.Components["git"].Version == "" {
 		t.Fatalf("lock %+v", l)
 	}
 	if len(o.Installed) != 1 || o.Installed["git"] == "" {
@@ -298,7 +299,7 @@ func TestNoHarness(t *testing.T) {
 	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
-	if l, _ := readLock(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
+	if l, _ := installed.Read(x); l.SE != "7.2.0" || len(l.Harnesses) != 0 {
 		t.Fatalf("lock %+v", l)
 	}
 	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {
@@ -320,7 +321,7 @@ func TestInstallOneTakesWhatIsThere(t *testing.T) {
 	if a, _ := run(x, "", "install", "git"); a.Kind != cli.Done || a.Result != "" {
 		t.Fatalf("install git: %+v", a)
 	}
-	if l, _ := readLock(x); l.Components["git"] != (component{Version: "2.43", Source: "apt", Before: true}) {
+	if l, _ := installed.Read(x); l.Components["git"] != (installed.Component{Version: "2.43", Source: "apt", Before: true}) {
 		t.Fatalf("lock %+v", l.Components)
 	}
 	o.Installed["git"] = "2.40" // older than SE requires: installed

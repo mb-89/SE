@@ -903,6 +903,7 @@
   fields:
     code:
       - internal/install
+      - internal/installed
       - cmd/runme
       - internal/runme
     commands: []
@@ -932,7 +933,7 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: 07899e76340a
+  hash: b12cef7a1d64
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
