@@ -215,6 +215,15 @@ func drop(x sio.IO, l *lock, name string) error {
 		}
 		delete(l.Files, p)
 	}
+	for _, p := range slices.Sorted(maps.Keys(l.Files)) { // what the component brought itself, which no release of SE holds
+		if !strings.HasPrefix(p, componentsDir+name+"/") {
+			continue
+		}
+		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return err
+		}
+		delete(l.Files, p)
+	}
 	return nil
 }
 
@@ -443,7 +452,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		}
 	}
 	for _, h := range found {
-		if err := register(s.x, h, s.l.SE); err != nil {
+		if err := register(s.x, h, s.l); err != nil {
 			return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 		}
 	}
@@ -455,7 +464,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if warn != nil {
 			a = a.Warn(warn.Cause, warn.Remedy)
 		}
-		return a
+		return s.tell(a)
 	}
 	if len(found) == 0 {
 		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
@@ -534,9 +543,11 @@ func (s *setup) installOne(name string) cli.Answer {
 	}
 	a := s.installPackage(name, want)
 	if a.Kind == cli.Done {
-		if d := s.done(name); d.Kind != cli.Done {
+		d := s.done(name)
+		if d.Kind != cli.Done {
 			return d
 		}
+		a.Warnings = append(a.Warnings, d.Warnings...)
 	}
 	return a
 }
@@ -546,10 +557,13 @@ func (s *setup) done(name string) cli.Answer {
 	if err := put(s.x, &s.l, name); err != nil {
 		return cli.Fail("cannot write the files of "+name+" ("+err.Error()+")", again)
 	}
+	if err := s.refresh(); err != nil {
+		return cli.Fail("cannot bring the skills of "+name+" to the agent ("+err.Error()+")", repair)
+	}
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), again)
 	}
-	return cli.Result("")
+	return s.tell(cli.Result(""))
 }
 
 // list is `RUNME setup list`: each installed component with its version and source, and the pending upgrades.
@@ -564,10 +578,14 @@ func (s *setup) list() cli.Answer {
 		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
 			in, strings.Join(s.l.TestedOn, ", ")))
 	}
-	for _, p := range packages() {
-		if c, ok := s.l.Components[p]; ok {
-			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
+	brought, _ := s.skillsNow() // a plugin that cannot be made has no skills to name
+	for _, p := range slices.Sorted(maps.Keys(s.l.Components)) {
+		c := s.l.Components[p]
+		line := p + " " + c.Version + " (" + c.Source + ")"
+		if names := brought.of[p]; len(names) > 0 {
+			line += "; skills: " + strings.Join(names, ", ")
 		}
+		lines = append(lines, line)
 	}
 	ups := upgrades(s.x, s.l)
 	if s.l.SE != "" && !slices.ContainsFunc(ups, func(u string) bool { return strings.HasPrefix(u, "se ") }) {
@@ -587,8 +605,15 @@ func (s *setup) repair() cli.Answer {
 	if s.l.SE == "" {
 		return cli.Refuse("SE is not installed", "RUNME setup install")
 	}
-	fixed := differs(s.x, s.l)
-	for _, p := range fixed {
+	var fixed []string
+	var left []cli.Note
+	for _, p := range differs(s.x, s.l) {
+		if foreign(s.x, p) { // SE has no copy of it, and the rest is repaired all the same
+			comp, _, _ := strings.Cut(strings.TrimPrefix(p, componentsDir), "/")
+			left = append(left, cli.Note{Cause: p + " differs from the lockfile, and SE's release does not hold it", Remedy: "remove the component " + comp + " and install it again"})
+			continue
+		}
+		fixed = append(fixed, p)
 		b, err := write(s.x, p)
 		if err != nil {
 			return cli.Fail("cannot write "+p+" ("+err.Error()+")", repair)
@@ -596,13 +621,13 @@ func (s *setup) repair() cli.Answer {
 		s.l.Files[p] = sum(b)
 	}
 	for _, h := range s.l.Harnesses {
-		if !registered(s.x, h, s.l.SE) {
+		if !registered(s.x, h, s.l) {
 			if h == "claude" {
 				if err := ensureDoor(s.x, false); err != nil {
 					return cli.Fail("cannot write the local door's hook.json ("+err.Error()+")", repair)
 				}
 			}
-			if err := register(s.x, h, s.l.SE); err != nil {
+			if err := register(s.x, h, s.l); err != nil {
 				return cli.Fail("cannot register SE in "+h+" ("+err.Error()+")", repair)
 			}
 			fixed = append(fixed, "the registration in "+h)
@@ -611,10 +636,14 @@ func (s *setup) repair() cli.Answer {
 	if err := s.save(); err != nil {
 		return cli.Fail(err.Error(), repair)
 	}
+	a := cli.Result("repaired: " + strings.Join(fixed, ", "))
 	if len(fixed) == 0 {
-		return cli.Result("nothing to repair")
+		a = cli.Result("nothing to repair")
 	}
-	return cli.Result("repaired: " + strings.Join(fixed, ", "))
+	for _, n := range left {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	return s.tell(a)
 }
 
 // removePackage removes a package SE installed; one that was there before stays.
@@ -641,6 +670,9 @@ func (s *setup) remove(name string) cli.Answer {
 	}
 	if err := s.removePackage(name); err != nil {
 		return cli.Fail("could not remove "+name+": "+err.Error(), s.byHand(name))
+	}
+	if err := s.refresh(); err != nil {
+		return cli.Fail(name+" is removed, and its skills are still in the agent ("+err.Error()+")", repair)
 	}
 	return cli.Result("removed " + name + "; used by: " + usedBy()[name])
 }
@@ -817,7 +849,7 @@ func Verify(x sio.IO) []string {
 		out = append(out, "installed SE differs from its lockfile ("+strings.Join(d, ", ")+")")
 	}
 	for _, h := range l.Harnesses {
-		if !registered(x, h, l.SE) {
+		if !registered(x, h, l) {
 			out = append(out, "SE is not registered in "+h)
 		}
 	}
