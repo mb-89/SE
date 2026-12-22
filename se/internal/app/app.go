@@ -44,6 +44,7 @@ func commands() map[string]command {
 		"change":      func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
 		"mcp":         serveMCP,
 		"release-run": releaseRun,
+		"renew":       renew,
 		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Raid(x, args, foreign(x))
 		},
@@ -452,6 +453,9 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
+		}
+		if err := startRenewal(x, ev); err != nil {
+			out.Notice = strings.TrimPrefix(out.Notice+"\nSE cannot look for a newer SE ("+err.Error()+")", "\n")
 		}
 		return out
 	}

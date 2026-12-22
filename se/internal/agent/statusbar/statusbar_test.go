@@ -263,6 +263,11 @@ func TestRetroDueOnTheBand(t *testing.T) {
 	if f.Step != "retro due" {
 		t.Errorf("no state words: %q; want retro due", f.Step)
 	}
+	f = Feed{Step: "3.2"}
+	Notes{Renewal: "SE renews itself"}.apply(&f)
+	if f.Step != "3.2; SE renews itself" {
+		t.Errorf("a renewal shows %q", f.Step)
+	}
 }
 
 type fixed struct{ t time.Time }

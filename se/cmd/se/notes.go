@@ -73,5 +73,6 @@ func readNotes(x sio.IO, pushes *learn.Pushes) statusbar.Notes {
 		}
 	}
 	due, _ := pushes.RetroDue(x, every)
-	return statusbar.Notes{Update: len(install.Upgrades(x)) > 0, RetroDue: due}
+	words, failed := install.Renewal(x)
+	return statusbar.Notes{Update: failed || len(install.Upgrades(x)) > 0, Renewal: words, RetroDue: due}
 }

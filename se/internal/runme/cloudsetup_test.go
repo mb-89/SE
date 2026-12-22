@@ -137,9 +137,76 @@ func TestCloudSetupInstallsFromBranch(t *testing.T) {
 	if b, s, h := c.git(clone, "branch", "--show-current"), c.git(clone, "status", "--porcelain"), c.git(clone, "rev-parse", "HEAD"); b != "work" || s != "" || h != head {
 		t.Errorf("the clone is on %s at %s with %q", b, h, s)
 	}
-	if base, err := c.run(clone, "git", "merge-base", "HEAD", "FETCH_HEAD"); err != nil || strings.TrimSpace(base) != head {
+	if base, err := c.run(clone, "git", "merge-base", "HEAD", c.main()); err != nil || strings.TrimSpace(base) != head {
 		t.Errorf("the clone's branch and main have no common commit: %q %v", base, err)
 	}
+}
+
+// main is the newest commit of main in the repository that the clone comes from.
+func (c *cloud) main() string {
+	return c.git(filepath.Join(filepath.Dir(c.dir), "origin.git"), "rev-parse", "main")
+}
+
+// push puts a commit with this file on main.
+func (c *cloud) push(path, text string) {
+	src := filepath.Join(filepath.Dir(c.dir), "src")
+	c.write(filepath.Join(src, path), text)
+	c.git(src, "add", ".")
+	c.git(src, "commit", "-q", "-m", path)
+	c.git(src, "push", "-q", filepath.Join(filepath.Dir(c.dir), "origin.git"), "main")
+}
+
+// CS.d: the disk of the container is kept for days, so the setup leaves what a later session needs to take a newer
+// main: the renewal asks for the newest commit, installs only another program, and says what it does in the file renew.
+func TestCloudSetupRenews(t *testing.T) {
+	c := newCloud(t, noted)
+	clone, kept := filepath.Join(c.dir, "SE"), filepath.Join(c.home, ".se", "cloud")
+	c.setup("sh", script(t), "SE")
+	from := func() string {
+		b, _ := os.ReadFile(filepath.Join(kept, "from"))
+		return string(b)
+	}
+	if want := c.main() + "\nmain\n" + clone + "\n"; from() != want {
+		t.Fatalf("the setup left %q; want %q", from(), want)
+	}
+	fetched := c.git(clone, "rev-parse", "HEAD") // the session's own fetch: the renewal does not touch it
+	c.write(filepath.Join(clone, ".git", "FETCH_HEAD"), fetched+"\t\tbranch\n")
+	ran := func(when, want, state string) {
+		t.Helper()
+		_ = os.Remove(filepath.Join(c.home, "ran"))
+		if out := c.setup("sh", filepath.Join(kept, "setup.sh"), "--renew"); out != "" {
+			t.Errorf("%s: the renewal said %q", when, out)
+		}
+		if b, _ := os.ReadFile(filepath.Join(kept, "renew")); c.ran() != want || strings.TrimSpace(string(b)) != state {
+			t.Errorf("%s: RUNME.cmd got %q and the state is %q; want %q, %q", when, c.ran(), b, want, state)
+		}
+		if got := c.git(clone, "rev-parse", "FETCH_HEAD"); got != fetched {
+			t.Errorf("%s: the session's FETCH_HEAD is %s; want %s", when, got, fetched)
+		}
+	}
+	ran("the same main", "", "")
+	c.push("notes.md", "a text")
+	ran("a main with the same program", "", "")
+	c.push("se/a.go", "package a")
+	ran("a main with another program", "setup install", "")
+	if !strings.HasPrefix(from(), c.main()) {
+		t.Errorf("after the renewal: %q; want %s", from(), c.main())
+	}
+	at := from()
+	c.push(scriptName, "cat \"$HOME/.se/cloud/renew\" >\"$HOME/seen\"; exit 1\n")
+	ran("a program that does not install", "", "failed")
+	if b, _ := os.ReadFile(filepath.Join(c.home, "seen")); !strings.HasPrefix(string(b), "runs ") || from() != at {
+		t.Errorf("while it ran the state was %q; the record is %q, want %q", b, from(), at)
+	}
+	c.push(scriptName, noted)
+	ran("the installed program again", "", "")
+	c.push("se/b.go", "package a")
+	ran("the next program", "setup install", "")
+	c.push("se/c.go", "package a")
+	if err := os.Rename(filepath.Join(filepath.Dir(c.dir), "origin.git"), filepath.Join(filepath.Dir(c.dir), "away")); err != nil {
+		t.Fatal(err)
+	}
+	ran("no network", "", "")
 }
 
 // CS.b: every failure is one line and exit 0, so the session starts.

@@ -134,14 +134,18 @@ func allGreen(v any) bool {
 // Notes are what the band shows beside the values (AB5.7): a newer SE is out, and a retro is due. The daemon's part
 // reads them from the machine and the project, which the band's writer does not reach.
 type Notes struct {
-	Update   bool // a newer SE or package is on offer (install.Upgrades): the band shows *
-	RetroDue bool // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
+	Update   bool   // a newer SE or package is on offer (install.Upgrades): the band shows *
+	Renewal  string // the renewal of SE in a cloud session (install.Renewal), on line 2
+	RetroDue bool   // the pushes since the last retro reach learn.retro_every: "; retro due" on line 2
 }
 
 // apply adds the notes to the feed. A foreign project gets no retro.
 func (n Notes) apply(f *Feed) {
 	if n.Update {
 		f.Update = true
+	}
+	if n.Renewal != "" {
+		f.Step = strings.TrimPrefix(f.Step+"; "+n.Renewal, "; ")
 	}
 	if n.RetroDue && f.Step != msg.NoMarker {
 		f.Step = strings.TrimPrefix(f.Step+"; retro due", "; ")
