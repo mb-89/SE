@@ -163,6 +163,10 @@
         name:
           - retro/run
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       settings:
         name:
           - settings/effective
@@ -187,7 +191,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 79dead165f81
+  hash: d97def92c552
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -845,6 +849,10 @@
         name:
           - retro/run
         port: call request answer
+      review-import:
+        name:
+          - pages/import
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -860,7 +868,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: be607becd204
+  hash: 2e1a9aec8662
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1668,6 +1676,10 @@
         name:
           - results/tests
         port: in result
+      review-import:
+        name:
+          - pages/import
+        port: answer request answer
       send-back:
         name:
           - work/send-back
@@ -1704,7 +1716,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: 021e37bc8ba9
+  hash: ea9b1ce07ce0
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item

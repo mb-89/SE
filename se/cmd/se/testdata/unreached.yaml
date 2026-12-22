@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
 # The number of functions that no program and no test tool reaches.
-most: 395
+most: 415
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -157,6 +157,7 @@ names:
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
   - {card: "MSG1.10 #2790", names: [host/issues]}
   - {card: "PG1.6 #2661", names: [pages/snapshot]}
+  - {card: "PG3.3 #2562", names: [pages/import]}
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [checks/verdict]}

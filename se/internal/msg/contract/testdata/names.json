@@ -187,6 +187,11 @@
       "unknown": true
     }
   },
+  "pages/import": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "pages/open": {
     "Kind": "request",
     "Type": "request",
