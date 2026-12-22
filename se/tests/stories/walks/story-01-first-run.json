@@ -14,5 +14,19 @@
  {
   "person": "the help",
   "run": "RUNME setup -h"
+ },
+ {
+  "person": "the line again, on a machine set up with an older release",
+  "older": "7.1.0",
+  "run": "RUNME setup install"
+ },
+ {
+  "person": "a session on that machine",
+  "older": "7.1.0",
+  "run": "session"
+ },
+ {
+  "person": "the list that a click on the bar names",
+  "run": "RUNME setup list"
  }
 ]

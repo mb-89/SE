@@ -116,21 +116,24 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e2"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 5
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "1 upgrade: se 7.1.0 -> 7.2.0. Go on?",
+    "[y/N]"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The question is \"Go on?\"; with no answer, SE stays as it is."
  },
  {
   "id": "S1.u3.e3",
@@ -195,20 +198,27 @@
    "S1.r3"
   ],
   "level": "system",
-  "kind": "api",
+  "kind": "installed",
   "setup": [],
   "run": {
-   "args": {
-    "case": "S1.u3.e5"
-   },
-   "call": "pending"
+   "story": "story-01-first-run",
+   "look": [
+    {
+     "ran": 6
+    },
+    {
+     "ran": 7
+    }
+   ]
   },
   "want": {
-   "result": {
-    "written": true
-   }
+   "stdout_contains": [
+    "\"update\":true",
+    "upgrades: se 7.1.0 -> 7.2.0",
+    "setup upgrade"
+   ]
   },
   "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+  "note": "The status bar is drawn by the harness; SE's status file tells it to draw the star, and the list is what the click shows."
  }
 ]

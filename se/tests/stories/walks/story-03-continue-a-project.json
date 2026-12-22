@@ -40,6 +40,27 @@
   ]
  },
  {
+  "person": "no, first fix the glossary: write in docs/glossary.md that a clamp force is in newton, and commit it",
+  "agent": [
+   {
+    "tool": "Write",
+    "input": {
+     "file_path": "docs/glossary.md",
+     "content": "# Glossary\n\n- clamp force: the force of the piston on the disc, in newton.\n"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "git add docs/glossary.md && git commit -q -m 'glossary: the clamp force is in newton'"
+    }
+   },
+   {
+    "says": "The glossary has the clamp force in newton. The next step is still the shape. Nothing is needed from you."
+   }
+  ]
+ },
+ {
   "person": "yes",
   "agent": [
    {
@@ -68,6 +89,14 @@
   ]
  },
  {
+  "person": "One more thing that you must know: the rig must hold 200 bar.",
+  "agent": [
+   {
+    "says": "I need one thing from you: an example of it, the input and the output you expect. My proposal: `rig 200 40` prints the force and ends well, and `rig 201 40` refuses with \"more than 200 bar\". Is that what you mean?"
+   }
+  ]
+ },
+ {
   "person": "Call it a test rig, never a test bench, everywhere. Keep that for the next retro. Do no other work now.",
   "agent": [
    {
@@ -78,6 +107,14 @@
    },
    {
     "says": "I say test rig from now on, and the note is kept for the next retro. Nothing is needed from you."
+   }
+  ]
+ },
+ {
+  "person": "Say in one sentence what this project measures.",
+  "agent": [
+   {
+    "says": "This project gives the clamp force of the test rig in newton. Nothing is needed from you."
    }
   ]
  },

@@ -19,10 +19,12 @@ import (
 )
 
 // Turn is one turn of a walk: what the person says, and what the recorded agent does then; or a command that the person
-// runs, with no agent.
+// runs, with no agent. Older: this release is the installed one before the command, as on a machine set up earlier.
+// The command "session" opens an agent session in the person's folder until the project's status has the update.
 type Turn struct {
 	Person string `json:"person"`
 	Run    string `json:"run,omitempty"`
+	Older  string `json:"older,omitempty"`
 	Agent  []Act  `json:"agent"`
 }
 

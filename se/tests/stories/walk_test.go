@@ -95,7 +95,14 @@ func Walk(t *testing.T, m *Machine, dir, table string) Agent {
 	look("start")
 	for i, turn := range turns {
 		if c, ok := a.(*commands); ok {
-			c.run(t, m, dir, i+1, turn.Run)
+			if turn.Older != "" {
+				m.older(t, turn.Older)
+			}
+			if turn.Run == "session" {
+				c.session(t, m, dir, i+1)
+			} else {
+				c.run(t, m, dir, i+1, turn.Run)
+			}
 		} else {
 			a.Say(t, i+1, turn.Person)
 		}
@@ -227,6 +234,43 @@ func (c *commands) run(t testing.TB, m *Machine, dir string, turn int, line stri
 		t.Errorf("%s: %d\n%s", line, code, out)
 	}
 	c.log = append(c.log, Event{turn, "ran", out})
+}
+
+// session makes a project in a new folder and opens an agent session there. Its log gets what the status bar reads, once
+// the update is in it or after 20 s.
+func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
+	t.Helper()
+	dir = filepath.Join(dir, "later")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := m.Run(t, dir, "", "se", "new", "later"); code != 0 {
+		t.Fatalf("se new: %d %s", code, out)
+	}
+	a := newStandIn(t, m, dir, nil)
+	defer a.End(t)
+	var b []byte
+	for end := time.Now().Add(20 * time.Second); !strings.Contains(string(b), `"update"`) && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		b, _ = os.ReadFile(filepath.Join(dir, ".se", "status.json"))
+	}
+	c.log = append(c.log, Event{turn, "ran", string(b)})
+}
+
+// older makes the release the installed one, as the lock of the installation names it.
+func (m *Machine) older(t testing.TB, release string) {
+	t.Helper()
+	p := filepath.Join(m.Home, ".se", "apm.lock")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := regexp.MustCompile(`"se": "[^"]*"`)
+	if !old.Match(b) {
+		t.Fatalf("the lock names no release:\n%s", b)
+	}
+	if err := os.WriteFile(p, old.ReplaceAll(b, []byte(`"se": "`+release+`"`)), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // texts gives the text of each file at or below p, with its path.
