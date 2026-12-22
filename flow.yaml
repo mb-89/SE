@@ -5,6 +5,9 @@ runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
 
+# How many workers run at once. The default of the flow tool, 3, held ready issues back.
+max_workers: 10
+
 # A design that nobody would notice, and that serves a requirement of the trace, starts without a yes, after a second agent's look.
 # off, or paths and groups like "!se/internal/hub/ !group:ER1", takes the rule back. `flow.html retro` counts what went by it.
 by_rule: "on"

@@ -52,7 +52,7 @@ func Change(x sio.IO, args []string, items Items) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no change requests here", "")
 	}
-	model, err := Model(x.Files)
+	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return unreadable(err, "check "+ModelPath)
 	}
