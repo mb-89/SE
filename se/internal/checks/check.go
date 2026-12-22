@@ -316,9 +316,14 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 }
 
 // paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
-// call, Q1). whole says that ps is the whole tree.
+// call, Q1). whole says that ps is the whole tree. An owner can check the same files beside this run, as at the start of
+// the hub, and the texts that this run read can be the older ones: so the owner checks after it what it kept.
 func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	res, err := unfolded(x, chat, ps, tree, whole)
+	if x.Hub != nil && len(ps) > 0 {
+		// Without an answer there is no owner, and one that comes later reads each file after this run.
+		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+	}
 	res.fold()
 	return res, err
 }

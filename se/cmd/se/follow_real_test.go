@@ -63,10 +63,10 @@ func TestRealNextFollowsTheTree(t *testing.T) {
 	project()
 	next("the folder is a project now, with no commit", "next: 1.0: out of date (no checkpoint yet)")
 	write("docs/goals.md", "g\n")
-	git("add", "se.yaml", "process", "docs") // not .se/, where the hub writes at any time
+	git("add", "-A")
 	git("commit", "-q", "-m", "1", "-m", "SE-Step: 1.0")
 	write("src/x.go", "package x\n")
-	git("add", "src")
+	git("add", "-A")
 	git("commit", "-q", "-m", "2", "-m", "SE-Step: 2.0")
 	next("both checkpoints", done)
 

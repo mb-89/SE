@@ -67,7 +67,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	write("modules.yaml", "format: modules/1\nmodule: []\n")
 	write("docs/a.md", item("REQ-AAAAA", "REQ-BBBBB"))
 	check("docs/a.md", "REQ-AAAAA traces to nothing (no item REQ-BBBBB)") // also before the first commit
-	do("git", "add", "se.yaml", "modules.yaml", "docs")                   // not .se/, where the hub writes at any time
+	do("git", "add", "-A")
 	do("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "start")
 	for i := range 5 {
 		dir := fmt.Sprintf("docs/n%d/deep", i)

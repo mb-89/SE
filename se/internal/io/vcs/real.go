@@ -659,6 +659,13 @@ func (r *Real) Changed(base string) ([]string, error) {
 		}
 		u, free = n.untracked, err
 	}
+	// A new file goes from the untracked ones to the index and to HEAD, and somebody can add it between two starts of git. SE
+	// asks in the same order: the untracked files, then the index, and Files after Changed. So no list misses it.
+	if free != nil {
+		if u, err = r.Untracked(); err != nil {
+			return nil, err
+		}
+	}
 	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
@@ -670,11 +677,6 @@ func (r *Real) Changed(base string) ([]string, error) {
 	d, err := diff()
 	if err != nil {
 		return nil, err
-	}
-	if free != nil {
-		if u, err = r.Untracked(); err != nil {
-			return nil, err
-		}
 	}
 	// git diff calls a file gone that the index does not hold. In the copy of the index it is there, so git compares it.
 	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
@@ -717,9 +719,16 @@ func (r *Real) Tag(name, message string) error {
 	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
+// Untracked: see sio.VersionControl.
 func (r *Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, r.all()...)...)
-	return names(u), err
+	args := []string{"ls-files", "-z", "--others", "--exclude-standard"}
+	if _, err := r.tip("HEAD"); errors.Is(err, errMissing) {
+		args = append(args, "--cached")
+	}
+	out, err := r.git("", append(args, r.all()...)...)
+	u := names(out)
+	sort.Strings(u) // with --cached git gives two lists
+	return u, err
 }
 
 func (r *Real) Staged() ([]string, error) {
