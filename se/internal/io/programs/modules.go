@@ -11,15 +11,13 @@ import (
 )
 
 // Modules starts the hub's module programs (the hub's Procs port, HUB1.4 S17); it moved here from the hub, which
-// is no door (DEC-U63). On Windows each child joins the hub's job object, which ends it when the hub ends (S15,
-// job_windows.go). One hub has one Modules.
-type Modules struct {
-	job jobObject
-}
+// is no door (DEC-U63). A module ends when its connection to the hub closes (S15). No job object of Windows ends it with
+// the hub: the module host outlives a hub that crashed, and starts the next one.
+type Modules struct{}
 
 // Start runs program with this process's environment and the variables env. exited is called once, when the
 // process ends, with its exit code and the last line it wrote to its error stream.
-func (r *Modules) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
+func (Modules) Start(program string, args []string, env map[string]string, exited func(code int, text string)) (sio.Proc, error) {
 	cmd := exec.Command(program, args...)
 	cmd.Env = os.Environ()
 	for k, v := range env {
@@ -30,7 +28,6 @@ func (r *Modules) Start(program string, args []string, env map[string]string, ex
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	r.job.contain(cmd.Process)
 	go func() {
 		code, err := exitOf(cmd.Wait())
 		if err != nil {

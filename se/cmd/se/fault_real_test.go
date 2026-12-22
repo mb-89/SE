@@ -34,17 +34,9 @@ type faultRig struct {
 	installs      int
 }
 
-// passesOn says whether a hub passes its socket and values to the next one, and its module host outlives it and starts
-// the next one. Not on Windows: there a new build starts with neither, so a hook in the gap passes with no check, and the
-// next command starts the hub that crashed.
+// passesOn says whether a hub passes its socket and values to the next one. Not on Windows: there a new build starts with
+// neither, so a hook in the gap passes with no check.
 func passesOn() bool { return programs.Process{}.PassesHandles() }
-
-// wake runs the command that starts a crashed hub, where it does not start by itself.
-func (r *faultRig) wake() {
-	if !passesOn() {
-		r.run("status")
-	}
-}
 
 func newFaultRig(t *testing.T) *faultRig {
 	t.Helper()
@@ -209,13 +201,11 @@ func kill(t *testing.T, pid int) {
 	}
 }
 
-// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again. On
-// Windows the next command starts it.
+// A hub that crashes starts again by itself, with only hooks to reach it: the next tool calls are checked again.
 func TestRealACrashedHubComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	old := r.pid()
 	kill(t, old)
-	r.wake()
 	r.until("a hook after the crash is checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
 		t.Error("the same daemon still stands")
