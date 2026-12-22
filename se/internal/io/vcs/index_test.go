@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -133,4 +134,70 @@ func TestChangedSeesAnEditAtTheCommit(t *testing.T) {
 	if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, []string{"c"}) {
 		t.Fatalf("Changed: %v, %v; want c", got, err)
 	}
+}
+
+// After a clone the files are of the second of the index, and git opens each of them at each comparison. SE lets it look
+// once: the next comparison of any process finds the copy, a change of each kind still shows, and the index stays.
+func TestChangedSettlesANewClone(t *testing.T) {
+	r, dir := indexRepo(t)
+	for i := range racyMost {
+		put(t, dir, "f"+strconv.Itoa(i), "one")
+	}
+	second := time.Now().Add(-time.Minute).Truncate(time.Second)
+	for _, p := range matches(t, filepath.Join(dir, "*")) {
+		if err := os.Chtimes(p, second, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{"add", "."}, {"commit", "-q", "-m", "second"}} {
+		if err := r.run("", args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	index := filepath.Join(dir, ".git", "index")
+	if err := os.Chtimes(index, second, second); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(index)
+	if err != nil || racy(before, second) <= racyMost {
+		t.Fatalf("%d files of the second of the index, %v", racy(before, second), err)
+	}
+	changed := func(want ...string) {
+		t.Helper()
+		if got, err := r.Changed("HEAD"); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("Changed: %v, %v; want %v", got, err, want)
+		}
+	}
+	changed()
+	copies := matches(t, index+settledMark+"*")
+	if len(copies) != 1 {
+		t.Fatalf("the settled copies are %v; want one", copies)
+	}
+	b, err := os.ReadFile(copies[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(copies[0]); err != nil || racy(b, fi.ModTime()) != 0 {
+		t.Errorf("git still opens %d files at each comparison (%v)", racy(b, fi.ModTime()), err)
+	}
+	put(t, dir, "f3", "two") // the same size
+	changed("f3")
+	if after, err := os.ReadFile(index); err != nil || !slices.Equal(before, after) {
+		t.Errorf("Changed wrote the index (%v)", err)
+	}
+	if err := r.run("", "add", "f3"); err != nil { // the index is another one: the old copy does not count
+		t.Fatal(err)
+	}
+	changed("f3")
+	put(t, dir, "f3", "one")
+	changed()
+}
+
+func matches(t *testing.T, glob string) []string {
+	t.Helper()
+	ps, err := filepath.Glob(glob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ps
 }

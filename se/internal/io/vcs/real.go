@@ -423,7 +423,11 @@ func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
 	if err != nil {
 		return env, false, none
 	}
-	b, err := os.ReadFile(index)
+	settled, from, at := settledName(index, st), index, st.ModTime()
+	if fi, err := os.Stat(settled); err == nil {
+		from, at = settled, fi.ModTime()
+	}
+	b, err := os.ReadFile(from)
 	if err != nil {
 		return env, false, none
 	}
@@ -433,11 +437,15 @@ func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
-	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
+	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, at, at) != nil {
 		done()
 		return env, false, none
 	}
-	return append(env, "GIT_INDEX_FILE="+own), true, done
+	env = append(env, "GIT_INDEX_FILE="+own)
+	if from == index && time.Since(at) > 2*time.Second && racy(b, at) > racyMost { // the copy must be of a later second
+		r.settle(env, own, index, settled)
+	}
+	return env, true, done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
