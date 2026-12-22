@@ -682,7 +682,7 @@
     errors:
       - description: SE met an error that no part of it names.
         id: se.unexpected
-        remedy: report it with the line that se printed
+        remedy: report it with the line of the error
       - description: This copy of SE does not hold the side tool.
         id: tools.not-built
         remedy: update SE; se -h lists the commands
@@ -694,7 +694,7 @@
         remedy: repair the source of the tool; the next call builds it again
     help:
       - kind: error
-        text: 'SE met an error that no part of it names. Remedy: report it with the line that se printed.'
+        text: 'SE met an error that no part of it names. Remedy: report it with the line of the error.'
         topic: se.unexpected
       - kind: error
         text: 'This copy of SE does not hold the side tool. Remedy: update SE; se -h lists the commands.'
@@ -835,7 +835,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: e36df4471db8
+  hash: 889a649b94cc
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item

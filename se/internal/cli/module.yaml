@@ -45,7 +45,7 @@ ports:
 errors:
   - id: se.unexpected
     description: SE met an error that no part of it names.
-    remedy: report it with the line that se printed
+    remedy: report it with the line of the error
   - id: tools.not-built
     description: This copy of SE does not hold the side tool.
     remedy: update SE; se -h lists the commands
