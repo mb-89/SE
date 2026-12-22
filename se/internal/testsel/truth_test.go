@@ -183,7 +183,7 @@ func TestUpdateRenewsGolden(t *testing.T) {
 	if a := Test(x, []string{"--update", "a/a_test.go::TestA"}, nil); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no golden file renewed") {
 		t.Errorf("nothing to renew: %+v", a)
 	}
-	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal {
+	if a := Test(x, []string{"--update"}, nil); a.Kind != cli.Refusal || a.Note.Cause != "--update with no test named" { // else it renews every golden file
 		t.Errorf("no name: %+v", a)
 	}
 }
