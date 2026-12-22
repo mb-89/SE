@@ -928,9 +928,9 @@ package msg
 #requests: "vc/read": {
 	asks:    "request"
 	answers: "item"
-	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, remotes (DEC-U11)"
+	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
-	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "remotes", ref?: #Text, path?: #Text})
+	assume: args: close({op: "log" | "head" | "trailed" | "show" | "files" | "changed" | "unmerged" | "remotes", ref?: #Text, path?: #Text})
 	guarantee: #Item
 }
 

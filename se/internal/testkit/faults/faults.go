@@ -203,6 +203,13 @@ func (g git) Untracked() (r0 []string, err error) {
 	return g.VersionControl.Untracked()
 }
 
+func (g git) Unmerged() (r0 []string, err error) {
+	if err = g.d.fails("Unmerged"); err != nil {
+		return
+	}
+	return g.VersionControl.Unmerged()
+}
+
 func (g git) Unpushed(base string, branch string) (r0 []string, err error) {
 	if err = g.d.fails("Unpushed"); err != nil {
 		return

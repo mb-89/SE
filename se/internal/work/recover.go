@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/vc"
@@ -21,11 +23,12 @@ type History interface {
 	state.Git
 	Log(ref string) ([]sio.Commit, error)
 	Show(ref, p string) ([]byte, error)
+	Unmerged() ([]string, error)
 }
 
 // Recovery says of a broken state how plain Git goes back (WQ1.5, F4.e). faults are the faults of the process model: each
 // gets the last commit that changed the model, the last good checkpoint before it, and the revert. Each changed file of a
-// step with a conflict marker is a fault of its own, with the checkpoint that holds the file without one. A file that did
+// step with a conflict is a fault of its own, with the checkpoint that holds the file without one. A file that did
 // not change since the step's checkpoint is not read. It changes nothing, and what Git does not answer is left out.
 func Recovery(g History, f sio.Files, st state.States, steps []state.Step, faults []Fault) []Fault {
 	if len(faults) > 0 {
@@ -34,8 +37,16 @@ func Recovery(g History, f sio.Files, st state.States, steps []state.Step, fault
 	if f == nil {
 		return faults
 	}
+	asked, open := false, []string(nil)
+	unmerged := func(p string) bool { // Git is asked once, and only for a file with a marker
+		if !asked {
+			asked = true
+			open, _ = g.Unmerged() // no answer: the text alone decides
+		}
+		return slices.Contains(open, p)
+	}
 	for _, s := range steps {
-		faults = append(faults, conflicts(g, f, s, st.Changed[s.ID])...)
+		faults = append(faults, conflicts(g, f, s, st.Changed[s.ID], unmerged)...)
 	}
 	return faults
 }
@@ -99,12 +110,12 @@ func good(g History, c sio.Commit) string {
 	return fmt.Sprintf("; the last good checkpoint is %.10s (step %s, %q)", c.ID, c.Trailers.Get(vc.TrailerStep), title(h))
 }
 
-// conflicts gives a fault for the changed files of the step s that hold a conflict marker now: one for each checkpoint
-// that they go back to.
-func conflicts(g History, f sio.Files, s state.Step, changed []string) []Fault {
+// conflicts gives a fault for the changed files of the step s that hold a conflict now: one for each checkpoint that they
+// go back to. A file with a marker holds one when Git says that it is unmerged, or when its text has the whole conflict.
+func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged func(p string) bool) []Fault {
 	var bad []string
 	for _, p := range changed {
-		if b, err := f.Read(p); err == nil && marker(b) {
+		if b, err := f.Read(p); err == nil && marker(b) && (whole(p, b) || unmerged(p)) {
 			bad = append(bad, p)
 		}
 	}
@@ -127,7 +138,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string) []Fault {
 		var here, words []string
 		bad = slices.DeleteFunc(bad, func(p string) bool {
 			b, err := g.Show(c.ID, p)
-			if err != nil || marker(b) {
+			if err != nil || whole(p, b) {
 				return false
 			}
 			here, words = append(here, p), append(words, word(p))
@@ -147,6 +158,31 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string) []Fault {
 func marker(b []byte) bool {
 	for _, m := range []string{"<<<<<<< ", ">>>>>>> "} {
 		if bytes.HasPrefix(b, []byte(m)) || bytes.Contains(b, []byte("\n"+m)) {
+			return true
+		}
+	}
+	return false
+}
+
+// whole says whether the text of the file p holds a conflict as Git writes it: its three marks in their order, each at the
+// start of a line. A test file and a code block of a Markdown file hold examples: there it says no.
+func whole(p string, b []byte) bool {
+	if checks.IsTest(p) {
+		return false
+	}
+	md, fence, seen := path.Ext(p) == ".md", false, 0
+	for l := range strings.Lines(string(b)) {
+		l = strings.TrimRight(l, "\r\n")
+		if t := strings.TrimSpace(l); md && seen == 0 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
+			fence = !fence
+		}
+		switch {
+		case fence:
+		case strings.HasPrefix(l, "<<<<<<< "):
+			seen = 1
+		case seen == 1 && l == "=======":
+			seen = 2
+		case seen == 2 && strings.HasPrefix(l, ">>>>>>> "):
 			return true
 		}
 	}

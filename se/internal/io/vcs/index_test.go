@@ -354,3 +354,29 @@ func matches(t *testing.T, glob string) []string {
 	}
 	return ps
 }
+
+// A file that a merge could not join is unmerged until somebody adds it, whatever its text says.
+func TestUnmergedUntilItIsAdded(t *testing.T) {
+	r, dir := indexRepo(t)
+	run(t, dir, "checkout", "-q", "-b", "side")
+	put(t, dir, "a", "side")
+	run(t, dir, "commit", "-q", "-am", "side")
+	run(t, dir, "checkout", "-q", "-")
+	put(t, dir, "a", "mine")
+	run(t, dir, "commit", "-q", "-am", "mine")
+	is := func(when string, want ...string) {
+		t.Helper()
+		if got, err := r.Unmerged(); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %q %v; want %q", when, got, err, want)
+		}
+	}
+	is("before the merge")
+	if err := r.run("", "merge", "-q", "side"); err == nil {
+		t.Fatal("the merge has no conflict")
+	}
+	is("after the merge", "a")
+	put(t, dir, "a", "both")
+	is("solved, and not added", "a")
+	run(t, dir, "add", "a")
+	is("added")
+}

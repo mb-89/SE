@@ -200,6 +200,61 @@ func TestTheFilesOfAConflict(t *testing.T) {
 	}
 }
 
+// A text that explains conflicts holds none: a code block, a mark that stands alone, an example in a test file. The marks of a
+// conflict that Git still has open count also there.
+func TestATextAboutConflictsIsNone(t *testing.T) {
+	block := "# 3.1\n\n```\n" + marked + "```\n"
+	for _, c := range []struct {
+		p, text string
+		open    bool
+		want    string
+	}{
+		{"3.1.md", block, false, ""},
+		{"3.1.md", strings.ReplaceAll(block, "```", "~~~"), false, ""},
+		{"3.1.md", "The first line is\n<<<<<<< HEAD\nand the last one\n>>>>>>> side\n", false, ""},
+		{"3.1.md", ">>>>>>> side\n=======\n<<<<<<< HEAD\n", false, ""},
+		{"tests/merge_test.go", "const x = `\n" + marked + "`\n", false, ""},
+		{"3.1.md", block + marked, false, "conflict marker in 3.1.md"},
+		{"src/merge.go", "package x\n" + marked, false, "conflict marker in src/merge.go"},
+		{"3.1.md", block, true, "conflict marker in 3.1.md"},
+		{"3.1.md", "one side is solved\n>>>>>>> side\n", true, "conflict marker in 3.1.md"},
+		{"tests/merge_test.go", marked, true, "conflict marker in tests/merge_test.go"},
+		{"3.1.md", "solved, and not added\n", true, ""},
+	} {
+		x := newBus(t, newRig(t))
+		x.steps[0].Owns = []string{"3.1.md", "tests/", "src/"}
+		x.checkpoint("3.1", "# 3.1\n")
+		_ = x.tree.Seed(c.p, []byte(c.text))
+		if c.open {
+			x.g.Open = []string{c.p}
+		}
+		x.resolved()
+		x.start()
+		x.vcOps = nil
+		got := x.ask()
+		if c.want == "" && strings.Contains(got, "broken: ") || !strings.Contains(got, c.want) {
+			t.Errorf("%s (open %v) %q: got %q; want %q", c.p, c.open, c.text, got, c.want)
+		}
+		if n := len(slices.DeleteFunc(x.vcOps, func(op string) bool { return op != "unmerged" })); n > 1 {
+			t.Errorf("%s: asked Git %d times for the open files", c.p, n)
+		}
+	}
+}
+
+// A checkpoint that explains conflicts is a good one to go back to.
+func TestACheckpointWithAnExampleIsGood(t *testing.T) {
+	x := newBus(t, newRig(t))
+	block := "```\n" + marked + "```\n"
+	x.checkpoint("3.1", block)
+	good := x.head()
+	_ = x.tree.Seed("3.1.md", []byte(block+marked))
+	x.resolved()
+	x.start()
+	if m := conflict.FindStringSubmatch(x.ask()); m == nil || x.whole(m[3]) != good {
+		t.Errorf("got %q; want the checkpoint %s", x.ask(), good)
+	}
+}
+
 // Only a line that starts with seven signs and a blank is a marker (D3).
 func TestWhatIsNoMarker(t *testing.T) {
 	for _, text := range []string{"# 3.1\n=======\n", "a <<<<<<< HEAD\n", "    <<<<<<< HEAD\n", ">>>>>>>>> x\n", "<<<<<<<\n"} {

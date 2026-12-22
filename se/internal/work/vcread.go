@@ -97,6 +97,13 @@ func (h HubGit) Changed(base string) ([]string, error) {
 	return out, err
 }
 
+// Unmerged gives the files that a merge left with a conflict.
+func (h HubGit) Unmerged() ([]string, error) {
+	var out []string
+	err := h.decode(map[string]any{"op": "unmerged"}, "unmerged", &out)
+	return out, err
+}
+
 // decode asks vc/read with args and reads the field of the answer's item into out: the wire's commits (id, date,
 // author, message, trailers, files) and lists are the JSON form of the Go values.
 func (h HubGit) decode(args map[string]any, name string, out any) error {

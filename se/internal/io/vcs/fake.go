@@ -71,7 +71,9 @@ type Fake struct {
 	Global map[string]string
 	// Made holds the repositories New made, by folder, with the branch each starts on (a test reads it: the fake
 	// keeps no .git folder).
-	Made      map[string]string
+	Made map[string]string
+	// Open are the files that Unmerged gives: a merge of the fake leaves none.
+	Open      []string
 	identity  *[2]string
 	graph     *graph
 	cut       string // SetCut
@@ -516,6 +518,8 @@ func (f *Fake) Changed(base string) ([]string, error) {
 	}
 	return slices.DeleteFunc(diff(f.treeOf(id), now), f.Tree.IsLocal), nil
 }
+
+func (f *Fake) Unmerged() ([]string, error) { return f.Open, nil }
 
 // Untracked: with no commit on HEAD, every file is untracked.
 func (f *Fake) Untracked() ([]string, error) {
