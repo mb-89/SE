@@ -54,6 +54,12 @@ func Program(w string) string {
 // Shell says whether tool is a shell whose line the rules read (bash, sh, pwsh and the old shells).
 func Shell(tool string) bool { return dialect(tool) != "" }
 
+// Grammar says whether w is a word of the shell's grammar before a command (if, then, a group's braces); the guard
+// reads the command after it.
+func Grammar(w string) bool {
+	return slices.Contains(strings.Fields("! { } if then else elif fi do done while until"), w)
+}
+
 // CheckAll gives every refusal of the shell line of a, one per rule, in the order of the line (SH1.3): a rule
 // that is off or at warn then hides no other rule. The old shell and a line that cannot be read stop the check
 // alone, as nothing else can be read then. A call that is no shell, or a line with no risky form, gives none.

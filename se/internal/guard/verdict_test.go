@@ -207,11 +207,11 @@ func TestAllowedActionNotLogged(t *testing.T) {
 	}
 }
 
-// V8: an act with the proof of a person passes here; the rung is PS3.5's.
+// V8: a reserved act of a person with a proof passes.
 func TestActWithProofAllowed(t *testing.T) {
 	h := served(t, "")
 	a := action("person", "page", "se", "work", "bless")
-	a.Act, a.Proof = "bless", "page button"
+	a.Act, a.Proof = "work/bless", "page button"
 	if v := verdict(t, h, a); !v.Allow {
 		t.Errorf("the verdict: %+v; want allowed", v)
 	}

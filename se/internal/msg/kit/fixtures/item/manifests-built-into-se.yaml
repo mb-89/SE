@@ -1802,6 +1802,11 @@
         text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
         topic: gate review
       - kind: term
+        see:
+          - cockpit
+        text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+        topic: reserved act
+      - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
       - kind: rule
@@ -2064,7 +2069,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: ee99eff783b0
+  hash: cfe3d8a00da2
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

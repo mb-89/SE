@@ -103,7 +103,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 			}
 		}
 		for line, want := range map[string]string{"cp x ../other/se.yaml": "refuse C04", "cd /w/other && cp /tmp/x se.yaml": "refuse C04",
-			"git push -f": "allow", "se hook prompt": "allow"} {
+			"git push -f": "allow", "gh issue close 7": "allow", "se hook prompt": "allow"} {
 			args, _ := json.Marshal(map[string]string{"command": line})
 			if got := kind(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})); got != want {
 				t.Errorf("repo %v: %s: %s, want %s", repo, line, got, want)
@@ -193,4 +193,13 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 		}
 	}
 	t.Errorf("no manifest declares the sentinel rule %s", guard.Outside)
+}
+
+// F64: through the hook, an agent that closes an issue by hand is refused, and the refusal says where the person does it.
+func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
+	x, _ := outsideWorld(t, "{}\n")
+	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "for n in 7 8; do gh issue close $n; done"}`})
+	if a.Kind == cli.Done || a.Note.Remedy != `the person does it: on the page of the issue on GitHub, press "Close issue"` {
+		t.Errorf("%+v; want a refusal that names the place", a)
+	}
 }

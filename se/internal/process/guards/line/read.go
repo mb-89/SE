@@ -15,12 +15,6 @@ import (
 	"se/internal/process/guards/shell"
 )
 
-// reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
-// command after them.
-func reserved(w string) bool {
-	return oneOf("! { } if then else elif fi do done while until", w)
-}
-
 // quiet are the redirect targets that write no file.
 func quiet(w string) bool {
 	return oneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
@@ -175,7 +169,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				targets = append(targets, v)
 			}
 		}
-		for len(args) > 0 && reserved(args[0]) {
+		for len(args) > 0 && shell.Grammar(args[0]) {
 			args = args[1:]
 		}
 		args, chdirs, outs := strip(args, vars)

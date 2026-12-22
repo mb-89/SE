@@ -803,9 +803,11 @@ package msg
 }
 
 #requests: "work/unbacklog": {
-	asks:    "request"
-	answers: "answer"
-	does:    "takes an item out of the backlog into the plan (F53)"
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes an item out of the backlog into the plan (F53)"
+	reserved: true
+	act:      {}
 	assume: args: close({item: #Text})
 	guarantee: #Answer
 }
