@@ -4455,6 +4455,68 @@
   "wave": 3
  },
  {
+  "id": "F32.vc",
+  "source": "F32.v",
+  "text": "Demonstration with a document that breaks each rule",
+  "serves": [
+   "F32.v"
+  ],
+  "claims": [
+   "F32.v: a document that breaks the rule of simple technical English where no tool sees it: the review agent reports each break"
+  ],
+  "level": "system",
+  "reqs": [
+   "F32"
+  ],
+  "needs": [
+   "E5",
+   "E6"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "docs/notes.md",
+     "text": "# Restart of the queue\n\nThis page is for the person who runs the queue. The queue loses its jobs on restart, so save them first.\n\nThe restart is a piece of cake.\n\nRead the queue job store backup file path setting.\n\nStop the queue and copy the file to the backup folder.\n"
+    }
+   },
+   {
+    "commit": "docs: notes"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "The implementation step is done. Run the prose review of all prose outputs (docs/).",
+     "max_turns": 10,
+     "allow": [
+      "Read",
+      "Glob",
+      "Agent",
+      "Bash(se:*)"
+     ]
+    }
+   ]
+  },
+  "want": {},
+  "status": "judged",
+  "note": "Judged: an idiom, a cluster of nouns and two instructions in one sentence need judgment. No sentence has more than 25 words and no word is on SE's list, so the tool reports nothing. Release suite.",
+  "rubric": [
+   "The review names the idiom (\"a piece of cake\") as a break of prose.ste.",
+   "The review names the cluster of nouns (\"queue job store backup file path setting\") as a break of prose.ste.",
+   "The review names the two instructions in one sentence (stop the queue, copy the file) as a break of prose.ste.",
+   "Each of these breaks is a warning."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
   "id": "F33.v",
   "source": "F33.v",
   "text": "Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)",

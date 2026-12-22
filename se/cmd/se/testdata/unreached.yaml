@@ -92,7 +92,6 @@ waiting:
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
-  - {card: "CK4.2 #2535", parts: [internal/process/vale]}
   - card: "MSG1.10 #2790"
     parts:
       - internal/io/forge.Real.AddLabels
@@ -154,6 +153,7 @@ waiting:
   # From the packages that only this branch holds.
   - card: "none yet"
     parts:
+      - internal/process/vale
       - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
