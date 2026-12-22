@@ -45,7 +45,15 @@ func (t *checkRun) errPlaces(p string, b []byte) []errshape.Place {
 		t.elements()
 		return t.errs[id]
 	}
-	return errshape.Find(p, b, declared, func(pkg, name string) (string, bool) { return t.constant(p, pkg, name) })
+	of := errshape.Project{Declared: declared, Constant: func(pkg, name string) (string, bool) { return t.constant(p, pkg, name) }}
+	if t.elements(); len(t.errs) > 0 { // only SE's own code has errors that a manifest declares: nobody else pays for the look
+		of.Doors = map[string]errshape.Door{}
+		t.rests.consts = append(t.rests.consts, path.Dir(p))
+		for _, f := range t.factsIn(path.Dir(p)) {
+			maps.Copy(of.Doors, f.doors)
+		}
+	}
+	return errshape.Find(p, b, of)
 }
 
 // old says of each of the places of the file p whether the project had it at the last push: the same code that lacked the
@@ -172,8 +180,8 @@ func (t *checkRun) constant(p, pkg, name string) (string, bool) {
 		dir = t.folder(dir, pkg)
 	}
 	t.rests.consts = append(t.rests.consts, dir)
-	for _, cs := range t.constsIn(dir) {
-		if v, ok := cs[name]; ok {
+	for _, f := range t.factsIn(dir) {
+		if v, ok := f.consts[name]; ok {
 			return v, true
 		}
 	}
@@ -185,42 +193,52 @@ func (t *checkRun) folder(dir, pkg string) string {
 	_, rel, _ := strings.Cut(pkg, "/")
 	for {
 		at := path.Join(dir, rel)
-		if len(t.constsIn(at)) > 0 || dir == "." || dir == "/" {
+		if len(t.factsIn(at)) > 0 || dir == "." || dir == "/" {
 			return at
 		}
 		dir = path.Dir(dir)
 	}
 }
 
-// constsIn gives the string constants of each Go file of the folder dir, read once per project.
-func (t *checkRun) constsIn(dir string) map[string]map[string]string {
-	if cs, ok := t.consts[dir]; ok {
-		return cs
+// facts are what a Go file gives to the places of other files: its string constants, and its doors.
+type facts struct {
+	consts map[string]string
+	doors  map[string]errshape.Door
+}
+
+func factsOf(p string, b []byte) facts {
+	return facts{consts: errshape.Consts(b), doors: errshape.Doors(p, b)}
+}
+
+// factsIn gives the facts of each Go file of the folder dir, read once per project.
+func (t *checkRun) factsIn(dir string) map[string]facts {
+	if fs, ok := t.facts[dir]; ok {
+		return fs
 	}
-	cs := map[string]map[string]string{}
+	fs := map[string]facts{}
 	names, _ := t.x.Files.List(dir) // a folder that is not there holds none
 	for _, n := range names {
 		if p := path.Join(dir, n); isGo(p) {
 			if b, err := t.read(p); err == nil {
-				cs[p] = errshape.Consts(b)
+				fs[p] = factsOf(p, b)
 			}
 		}
 	}
-	t.consts[dir] = cs
-	return cs
+	t.facts[dir] = fs
+	return fs
 }
 
-// constsChanged takes the bytes of the Go file p in (nil: it is gone), and says whether findings can rest on a constant
-// of it that is another now.
-func (p *project) constsChanged(file string, b []byte) bool {
-	cs, held := p.consts[path.Dir(file)]
+// factsChanged takes the bytes of the Go file p in (nil: it is gone), and says whether findings can rest on a constant or a
+// door of it that is another now.
+func (p *project) factsChanged(file string, b []byte) bool {
+	fs, held := p.facts[path.Dir(file)]
 	if !held || !isGo(file) {
 		return false
 	}
-	now := errshape.Consts(b)
-	if maps.Equal(cs[file], now) {
+	now := factsOf(file, b)
+	if maps.Equal(fs[file].consts, now.consts) && maps.Equal(fs[file].doors, now.doors) {
 		return false
 	}
-	cs[file] = now
+	fs[file] = now
 	return true
 }

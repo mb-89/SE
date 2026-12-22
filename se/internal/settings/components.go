@@ -143,7 +143,7 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 		} `yaml:"components"`
 	}
 	bad := func(cause string) []*msg.Refusal {
-		return []*msg.Refusal{{Cause: where + ": " + cause,
+		return []*msg.Refusal{{ID: "settings.component.list", Cause: where + ": " + cause,
 			Expectation: "components: {<name>: {version: <pin>, optional: <bool>, dev: <bool>}}",
 			Remedy:      "fix the components list of " + where}}
 	}
@@ -162,7 +162,7 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 			case "version", "optional", "dev":
 			case "editable":
 				ok = false
-				probs = append(probs, &msg.Refusal{
+				probs = append(probs, &msg.Refusal{ID: "settings.local.editable",
 					Cause:       where + " tags " + name + " editable",
 					Expectation: "the editable tag is per clone: it goes into " + LocalFile + ", which Git never takes",
 					Remedy:      "move editable of " + name + " from " + where + " to " + LocalFile})
@@ -191,24 +191,24 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 	}
 	only := "only components.<name>.editable: <path> (the per-clone tags)"
 	if err != nil {
-		return nil, []*msg.Refusal{{Cause: LocalFile + " cannot be read: " + err.Error(), Expectation: LocalFile +
+		return nil, []*msg.Refusal{{ID: "settings.file.unreadable", Cause: LocalFile + " cannot be read: " + err.Error(), Expectation: LocalFile +
 			" is readable", Remedy: "check the file's rights; until then every component comes from its release"}}
 	}
 	if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
-		return nil, []*msg.Refusal{{Cause: "Git tracks " + LocalFile,
+		return nil, []*msg.Refusal{{ID: "settings.local.tracked", Cause: "Git tracks " + LocalFile,
 			Expectation: LocalFile + " is per clone and never committed: its paths are true on one machine only",
 			Remedy:      "git rm --cached " + LocalFile + ", add it to .gitignore, and commit that"}}
 	}
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
-		return nil, []*msg.Refusal{{Cause: LocalFile + " is no YAML map: " + api.YAMLCause(err), Expectation: LocalFile +
+		return nil, []*msg.Refusal{{ID: "settings.file.form", Cause: LocalFile + " is no YAML map: " + api.YAMLCause(err), Expectation: LocalFile +
 			" holds " + only, Remedy: "fix the line the cause names in " + LocalFile}}
 	}
 	tags := map[string]string{}
 	var probs []*msg.Refusal
 	for _, k := range slices.Sorted(maps.Keys(top)) {
 		if k != "components" {
-			probs = append(probs, &msg.Refusal{Cause: LocalFile + " sets " + k, Expectation: LocalFile + " holds " + only,
+			probs = append(probs, &msg.Refusal{ID: "settings.local.key", Cause: LocalFile + " sets " + k, Expectation: LocalFile + " holds " + only,
 				Remedy: "move " + k + " to " + ProjectFile + " (or set it for this chat with cfg set), and remove it from " + LocalFile})
 			continue
 		}
@@ -217,7 +217,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 			entry, _ := comps[name].(map[string]any)
 			for _, f := range slices.Sorted(maps.Keys(entry)) {
 				if f != "editable" {
-					probs = append(probs, &msg.Refusal{Cause: LocalFile + ": the entry " + name + " has the field " + f,
+					probs = append(probs, &msg.Refusal{ID: "settings.local.key", Cause: LocalFile + ": the entry " + name + " has the field " + f,
 						Expectation: LocalFile + " holds " + only,
 						Remedy:      "set " + f + " of " + name + " in " + ProjectFile + ", and remove it from " + LocalFile})
 				}
@@ -225,7 +225,7 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 			p, ok := entry["editable"].(string)
 			if !ok || p == "" {
 				if _, has := entry["editable"]; has || len(entry) == 0 {
-					probs = append(probs, &msg.Refusal{Cause: LocalFile + ": the entry " + name + " has no path",
+					probs = append(probs, &msg.Refusal{ID: "settings.local.path", Cause: LocalFile + ": the entry " + name + " has no path",
 						Expectation: "editable: <path> of the working copy", Remedy: "write the path, or remove the entry " + name})
 				}
 				continue
@@ -275,7 +275,7 @@ type tagsOf struct {
 func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 	rs, err := x.VCS.Remotes()
 	if err != nil {
-		return nil, &msg.Refusal{Cause: "the remotes cannot be read: " + firstLine(err),
+		return nil, &msg.Refusal{ID: "settings.component.remotes", Cause: "the remotes cannot be read: " + firstLine(err),
 			Expectation: "a clone with Git remotes: components are found on them", Remedy: "run setup in a Git clone"}
 	}
 	slices.SortStableFunc(rs, func(a, b sio.Remote) int {
@@ -289,7 +289,7 @@ func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 	})
 	lock, err := ReadLock(x.Files)
 	if err != nil {
-		return nil, &msg.Refusal{Cause: firstLine(err), Expectation: LockFile + " as Pin writes it",
+		return nil, &msg.Refusal{ID: "settings.component.lock", Cause: firstLine(err), Expectation: LockFile + " as Pin writes it",
 			Remedy: "remove " + LockFile + " and run setup again: it chooses each release again"}
 	}
 	return &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), remotes: rs, lock: lock,
@@ -300,7 +300,7 @@ func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 func (r *resolver) run() Plan {
 	data, err := r.x.Files.Read(ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return Plan{Refused: []*msg.Refusal{{Cause: ProjectFile + " cannot be read: " + err.Error(),
+		return Plan{Refused: []*msg.Refusal{{ID: "settings.file.unreadable", Cause: ProjectFile + " cannot be read: " + err.Error(),
 			Expectation: ProjectFile + " at the top of the project is readable", Remedy: "check the file's rights"}}}
 	}
 	list, probs := readList(data, ProjectFile)
@@ -328,7 +328,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 		}
 		p, err := parsePin(s.Version)
 		if err != nil {
-			r.refuse(via[len(via)-1]+" pins "+s.Name+" to "+s.Version+": "+err.Error(),
+			r.refuse("settings.component.pin", via[len(via)-1]+" pins "+s.Name+" to "+s.Version+": "+err.Error(),
 				"a pin as ^1.4, ~1.4.2, 1.4, 1.4.2 or >=1.2,<2", "fix the pin of "+s.Name)
 			continue
 		}
@@ -343,7 +343,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 				return true
 			}
 			first := c.uses[0]
-			r.refuse(fmt.Sprintf("%s: no release fits every pin: %s wants %s, %s wants %s", s.Name,
+			r.refuse("settings.component.conflict", fmt.Sprintf("%s: no release fits every pin: %s wants %s, %s wants %s", s.Name,
 				first.path(s.Name), first.text, u.path(s.Name), u.text),
 				"one version per name: a name the tree reaches twice has one release that every pin admits",
 				"change one of the two pins so that one release of "+s.Name+" fits both")
@@ -367,7 +367,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 		c.v, _ = parseVersion("v" + c.item.Version)
 		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			r.refuse(s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
+			r.refuse("settings.component.release", s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
 			continue
 		}
@@ -395,7 +395,7 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 	}
 	data, err := r.x.Files.Read(abs + "/" + ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		r.refuse(s.Name+" (editable "+written+"): its "+ProjectFile+" cannot be read: "+err.Error(),
+		r.refuse("settings.component.copy", s.Name+" (editable "+written+"): its "+ProjectFile+" cannot be read: "+err.Error(),
 			"the working copy is readable", "check the folder's rights")
 		return false
 	}
@@ -413,13 +413,13 @@ func (r *resolver) checkWorkingCopy(name, written, abs string) bool {
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		r.refuse(name+" is editable from "+written+", which holds no "+MarkFile+" (the folder is missing, or it is no component)",
+		r.refuse("settings.component.copy", name+" is editable from "+written+", which holds no "+MarkFile+" (the folder is missing, or it is no component)",
 			"the working copy of "+name+" at the path, with its "+MarkFile, remedy)
 	case err != nil:
-		r.refuse(name+" is editable from "+written+", which cannot be read: "+err.Error(),
+		r.refuse("settings.component.copy", name+" is editable from "+written+", which cannot be read: "+err.Error(),
 			"a working copy that SE can read", remedy)
 	case yaml.Unmarshal(b, &mark) != nil || mark.Name != name:
-		r.refuse(name+" is editable from "+written+", whose "+MarkFile+" names "+strconv.Quote(mark.Name),
+		r.refuse("settings.component.copy", name+" is editable from "+written+", whose "+MarkFile+" names "+strconv.Quote(mark.Name),
 			"the working copy of "+name+": its "+MarkFile+" names "+name, remedy)
 	default:
 		return true
@@ -438,7 +438,7 @@ func (r *resolver) tagsNotMet() {
 			r.fromWorkingCopy(Spec{Name: self}, use{via: []string{r.name}}, r.editable[name])
 			continue
 		}
-		r.refuse(LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
+		r.refuse("settings.component.unused", LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
 			"an editable tag replaces a component the tree needs",
 			"add "+name+" to the components of "+ProjectFile+", or remove its tag from "+LocalFile)
 	}
@@ -484,10 +484,10 @@ func (r *resolver) find(c *choice, pins []use) bool {
 		MarkFile + " and that the pin admits"
 	remedy := "git remote add <name> <the url of any repository of an owner that has " + name + ">"
 	if c.item.Optional {
-		r.plan.Warnings = append(r.plan.Warnings, &msg.Refusal{Cause: cause, Expectation: exp,
+		r.plan.Warnings = append(r.plan.Warnings, &msg.Refusal{ID: "settings.component.not-found", Cause: cause, Expectation: exp,
 			Remedy: remedy + "; " + name + " is optional, so SE works without it"})
 	} else {
-		r.refuse(cause, exp, remedy)
+		r.refuse("settings.component.not-found", cause, exp, remedy)
 	}
 	return false
 }
@@ -539,8 +539,8 @@ func (r *resolver) remoteTags(url string) ([]sio.Tag, error) {
 	return t.tags, t.err
 }
 
-func (r *resolver) refuse(cause, exp, remedy string) {
-	r.plan.Refused = append(r.plan.Refused, &msg.Refusal{Cause: cause, Expectation: exp, Remedy: remedy})
+func (r *resolver) refuse(id, cause, exp, remedy string) {
+	r.plan.Refused = append(r.plan.Refused, &msg.Refusal{ID: id, Cause: cause, Expectation: exp, Remedy: remedy})
 }
 
 func admitsAll(pins []use, v string) bool {

@@ -190,7 +190,7 @@ func schemaRefusal(key string, err error) *msg.Refusal {
 func item(name string, m msg.Message) (*msg.Item, error) {
 	it, ok := m.(*msg.Item)
 	if !ok {
-		return nil, &msg.Refusal{Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
+		return nil, &msg.Refusal{ID: "settings.message", Cause: name + " holds a " + msg.NameOf(m) + ", not an item",
 			Expectation: name + " holds items (contracts.cue)",
 			Remedy:      "fix the writer of " + name}
 	}
@@ -206,7 +206,7 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	out := map[string]Entry{}
 	var top map[string]any
 	if err := yaml.Unmarshal(data, &top); err != nil {
-		return out, []*msg.Refusal{{
+		return out, []*msg.Refusal{{ID: "settings.file.form",
 			Cause:       name + " is no YAML map: " + api.YAMLCause(err),
 			Expectation: name + " holds settings as key-value pairs in YAML (DEC-U13)",
 			Remedy:      "fix the line the cause names in " + name + "; until then the defaults apply"}}
@@ -233,7 +233,7 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
 				for f := range sub {
 					if f != "value" && f != "why" && f != "by" {
-						probs = append(probs, &msg.Refusal{
+						probs = append(probs, &msg.Refusal{ID: "settings.file.field",
 							Cause:       fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
 							Expectation: "the long form of a setting has the fields value, why and by",
 							Remedy:      "remove the field " + f + " from " + key + " in " + name})
@@ -265,7 +265,7 @@ func hasValue(m map[string]any) bool { _, ok := m["value"]; return ok }
 // put adds one entry; a key written twice (nested and dotted) is a problem, and the first one stays.
 func put(name string, out map[string]Entry, key string, e Entry, probs *[]*msg.Refusal) {
 	if _, ok := out[key]; ok {
-		*probs = append(*probs, &msg.Refusal{
+		*probs = append(*probs, &msg.Refusal{ID: "settings.key.twice",
 			Cause:       name + " sets " + key + " twice",
 			Expectation: "each key once, nested or dotted",
 			Remedy:      "keep one of the two lines of " + key + " in " + name})
@@ -368,7 +368,7 @@ func unknown(keys []string, key, where string) *msg.Refusal {
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}
-	return &msg.Refusal{
+	return &msg.Refusal{ID: "settings.key.unknown",
 		Cause:       where + " sets " + key + ", which no element registers",
 		Expectation: "a key that a manifest declares (se cfg get * lists them)",
 		Remedy:      remedy}
@@ -400,13 +400,13 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	got, err := sc.Check(v)
 	if err != nil {
 		want := sc.Allowed()
-		return nil, &msg.Refusal{
+		return nil, &msg.Refusal{ID: "settings.value",
 			Cause:       fmt.Sprintf("%s sets %s to %v", where, p.Key, v),
 			Expectation: p.Key + " takes " + want,
 			Remedy:      "set " + p.Key + " to a value it takes (" + want + ") in " + where + "; until then the layer below applies"}
 	}
 	if NeedsReason(p.Key, got, sc.Default(), why) {
-		return nil, &msg.Refusal{
+		return nil, &msg.Refusal{ID: "settings.no-reason",
 			Cause:       where + " sets the guard " + p.Key + " to " + fmt.Sprint(got) + " with no reason",
 			Expectation: "a guard away from its default comes with a reason (why)",
 			Remedy: "write it as " + p.Key + ": {value: " + fmt.Sprint(got) + ", why: <the reason>} in " + ProjectFile +

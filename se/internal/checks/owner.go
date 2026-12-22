@@ -523,7 +523,7 @@ func (o *Owner) check(ps []string) error {
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
 		}
-		if o.constsChanged(p, t.texts[p]) {
+		if o.factsChanged(p, t.texts[p]) {
 			o.dueWhere(func(f followed) bool { return slices.Contains(f.rests.consts, path.Dir(p)) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) {

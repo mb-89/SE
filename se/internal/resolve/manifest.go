@@ -315,7 +315,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		p := path.Join(root, n)
 		data, err := fs.ReadFile(fsys, n)
 		if err != nil {
-			errs = append(errs, &msg.Refusal{Cause: p + ": " + err.Error(), Expectation: "a readable file",
+			errs = append(errs, &msg.Refusal{ID: "resolve.manifest.unreadable", Cause: p + ": " + err.Error(), Expectation: "a readable file",
 				Remedy: "check the file's permissions"})
 			continue
 		}
@@ -330,7 +330,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 	clash := func(m *Manifest, what, name string) {
 		key := what + " " + name
 		if first, ok := owner[key]; ok {
-			errs = append(errs, &msg.Refusal{
+			errs = append(errs, &msg.Refusal{ID: "resolve.declared-twice",
 				Cause:       fmt.Sprintf("%s: the %s %q is declared in %s too", m.path, what, name, first),
 				Expectation: "each element, command, parameter, sentinel rule and error is declared in one manifest",
 				Remedy:      fmt.Sprintf("keep the %s %q in one of the two manifests", what, name),
@@ -358,7 +358,7 @@ func Load(fsys fs.FS, root string) ([]*Manifest, error) {
 		for _, e := range m.Help {
 			for _, s := range e.See {
 				if _, ok := owner["command "+s]; !ok {
-					errs = append(errs, &msg.Refusal{
+					errs = append(errs, &msg.Refusal{ID: "resolve.help.see",
 						Cause:       fmt.Sprintf("%s: the help entry %q sees %q, and no manifest declares that command", m.path, e.Topic, s),
 						Expectation: "each command a help entry sees is declared in a manifest",
 						Remedy:      "correct the command's name, or declare the command",

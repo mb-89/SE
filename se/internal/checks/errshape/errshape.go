@@ -28,32 +28,40 @@ type Place struct {
 
 // source is the parsed file and what tells its error places.
 type source struct {
-	src      []byte
-	fset     *token.FileSet
-	imports  map[string]string // the local name of an import -> its path
-	in       string            // msgPath or cliPath in a file of that package, else ""
-	declared func(id string) bool
-	constant func(pkg, name string) (string, bool)
-	out      []Place
+	src     []byte
+	fset    *token.FileSet
+	imports map[string]string // the local name of an import -> its path
+	in      string            // msgPath or cliPath in a file of that package, else ""
+	Project
+	own map[string]Door // the doors of the file itself, while they are looked for
+	out []Place
 }
 
-// Find gives the places of the Go file p that break the shape: each literal of msg.Refusal, and each call of cli.Refuse
-// or cli.Fail, with no ID, an ID that declared does not know, no remedy, or the remedy none without its why. constant
-// gives the value of a string constant that another file declares: of the package with the import path pkg, "" for
-// the file's own. An ID or a remedy of any other form is not followed. A file that does not parse has no place.
-func Find(p string, src []byte, declared func(id string) bool, constant func(pkg, name string) (string, bool)) []Place {
-	s := source{src: src, fset: token.NewFileSet(), imports: map[string]string{}, declared: declared, constant: constant}
+// Project is what the places of a file rest on beside its own code.
+type Project struct {
+	Declared func(id string) bool                  // whether a manifest declares the ID of an error
+	Constant func(pkg, name string) (string, bool) // the string constants of the packages; "" is the file's own
+	Doors    map[string]Door                       // the doors of the file's package, by name
+}
+
+// Door is a function that puts its parameter id into an error: each call of it makes one. ID and Remedy are the places of
+// the parameters id and remedy; Remedy is -1 where it has none.
+type Door struct{ ID, Remedy int }
+
+// parse reads the Go file p; nil where it does not parse, or where it names neither package and must be of no use.
+func parse(p string, src []byte, of Project, must bool) (*source, *ast.File) {
+	s := &source{src: src, fset: token.NewFileSet(), imports: map[string]string{}, Project: of}
 	for _, own := range []string{msgPath, cliPath} {
 		if strings.HasSuffix("/"+path.Dir(p), strings.TrimPrefix(own, "se")) {
 			s.in = own
 		}
 	}
-	if s.in == "" && !bytes.Contains(src, []byte(`"`+msgPath+`"`)) && !bytes.Contains(src, []byte(`"`+cliPath+`"`)) {
-		return nil // most files: no parse
+	if !must && s.in == "" && !bytes.Contains(src, []byte(`"`+msgPath+`"`)) && !bytes.Contains(src, []byte(`"`+cliPath+`"`)) {
+		return nil, nil // most files: no parse
 	}
 	f, err := parser.ParseFile(s.fset, p, src, 0)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
@@ -62,6 +70,111 @@ func Find(p string, src []byte, declared func(id string) bool, constant func(pkg
 			local = im.Name.Name
 		}
 		s.imports[local] = ip
+	}
+	return s, f
+}
+
+// Doors gives the doors that the Go file p declares: the functions and the methods, by name.
+func Doors(p string, src []byte) map[string]Door {
+	s, f := parse(p, src, Project{}, false)
+	if s == nil {
+		return nil
+	}
+	s.own = map[string]Door{}
+	for n := -1; n != len(s.own); { // a door behind a door
+		n = len(s.own)
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
+				if at, is := s.door(fn.Type, fn.Body); is {
+					s.own[fn.Name.Name] = at
+				}
+			}
+		}
+	}
+	return s.own
+}
+
+// door says whether a function puts its parameter id into an error, and where its parameters are.
+func (s *source) door(t *ast.FuncType, body *ast.BlockStmt) (Door, bool) {
+	at, i := Door{ID: -1, Remedy: -1}, 0
+	for _, f := range t.Params.List {
+		for _, n := range f.Names {
+			switch n.Name {
+			case "id":
+				at.ID = i
+			case "remedy":
+				at.Remedy = i
+			}
+			i++
+		}
+	}
+	if at.ID < 0 {
+		return at, false
+	}
+	isID := func(e ast.Expr) bool {
+		i, ok := e.(*ast.Ident)
+		return ok && i.Name == "id"
+	}
+	is := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.CompositeLit:
+			for _, e := range n.Elts {
+				if kv, ok := e.(*ast.KeyValueExpr); ok && s.is(n.Type, msgPath, "Refusal") {
+					k, _ := kv.Key.(*ast.Ident)
+					is = is || k != nil && k.Name == "ID" && isID(kv.Value)
+				}
+			}
+		case *ast.CallExpr:
+			if d, ok := s.doorOf(n); ok {
+				is = is || isID(n.Args[d.ID])
+			}
+		}
+		return !is
+	})
+	return at, is
+}
+
+// doorOf gives the door that the call goes through: cli.Refuse, cli.Fail, a closure of the file or a door of the package.
+func (s *source) doorOf(c *ast.CallExpr) (Door, bool) {
+	at, ok := Door{}, false
+	switch fn := c.Fun.(type) {
+	case *ast.Ident:
+		if fn.Obj != nil { // a closure, or a function of the file
+			as, _ := fn.Obj.Decl.(*ast.AssignStmt)
+			if as != nil && len(as.Rhs) == 1 {
+				if l, is := as.Rhs[0].(*ast.FuncLit); is {
+					at, ok = s.door(l.Type, l.Body)
+				}
+			}
+			if _, is := fn.Obj.Decl.(*ast.FuncDecl); !is {
+				break
+			}
+		}
+		if at, ok = s.own[fn.Name]; !ok {
+			at, ok = s.Doors[fn.Name]
+		}
+	case *ast.SelectorExpr:
+		if x, is := fn.X.(*ast.Ident); is && x.Obj == nil && s.imports[x.Name] != "" {
+			break // of another package
+		}
+		if at, ok = s.own[fn.Sel.Name]; !ok {
+			at, ok = s.Doors[fn.Sel.Name]
+		}
+	}
+	if !ok && len(c.Args) == 3 && (s.is(c.Fun, cliPath, "Refuse") || s.is(c.Fun, cliPath, "Fail")) {
+		return Door{ID: 0, Remedy: 2}, true
+	}
+	return at, ok && at.ID < len(c.Args) && at.Remedy < len(c.Args)
+}
+
+// Find gives the places of the Go file p that break the shape: each literal of msg.Refusal, and each call of cli.Refuse,
+// of cli.Fail or of a door, with no ID, an ID that no manifest declares, no remedy, or the remedy none without its why. An ID
+// or a remedy of any other form than a text or a constant is not followed. A file that does not parse has no place.
+func Find(p string, src []byte, of Project) []Place {
+	s, f := parse(p, src, of, len(of.Doors) > 0)
+	if s == nil {
+		return nil
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -89,14 +202,14 @@ func Find(p string, src []byte, declared func(id string) bool, constant func(pkg
 				}
 			}
 		case *ast.CallExpr:
-			if !s.is(n.Fun, cliPath, "Refuse") && !s.is(n.Fun, cliPath, "Fail") {
-				break
-			}
-			switch len(n.Args) {
-			case 3:
-				s.place(n, n.Args[0], n.Args[2])
-			case 2: // as the code was before the ID came first: the cause and the remedy
-				s.place(n, nil, n.Args[1])
+			if d, ok := s.doorOf(n); ok {
+				remedy := ast.Expr(&ast.BadExpr{}) // the door gives its own
+				if d.Remedy >= 0 {
+					remedy = n.Args[d.Remedy]
+				}
+				s.place(n, n.Args[d.ID], remedy)
+			} else if len(n.Args) == 2 && (s.is(n.Fun, cliPath, "Refuse") || s.is(n.Fun, cliPath, "Fail")) {
+				s.place(n, nil, n.Args[1]) // as the code was before the ID came first: the cause and the remedy
 			}
 		}
 		return true
@@ -141,7 +254,7 @@ func (s *source) place(n ast.Node, id, remedy ast.Expr) {
 	switch v, known := s.value(id); {
 	case known && strings.TrimSpace(v) == "":
 		misses = append(misses, "no ID")
-	case known && !s.declared(v):
+	case known && !s.Declared(v):
 		misses = append(misses, fmt.Sprintf("the ID %q, which no module.yaml declares", v))
 	}
 	if v, known := text(remedy); known {
@@ -169,7 +282,7 @@ func (s *source) value(e ast.Expr) (string, bool) {
 	switch e := e.(type) {
 	case *ast.Ident:
 		if e.Obj == nil {
-			return s.constant("", e.Name)
+			return s.Constant("", e.Name)
 		}
 		if spec, ok := e.Obj.Decl.(*ast.ValueSpec); ok && e.Obj.Kind == ast.Con {
 			v, ok := consts(spec)[e.Name]
@@ -178,7 +291,7 @@ func (s *source) value(e ast.Expr) (string, bool) {
 		return "", false
 	case *ast.SelectorExpr:
 		if x, ok := e.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] != "" {
-			return s.constant(s.imports[x.Name], e.Sel.Name)
+			return s.Constant(s.imports[x.Name], e.Sel.Name)
 		}
 		return "", false
 	}

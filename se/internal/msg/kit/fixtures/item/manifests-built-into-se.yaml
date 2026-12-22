@@ -1167,6 +1167,51 @@
       - description: The hooks of SE read their port from the file hook.json, which cannot be read.
         id: hub.port.config
         remedy: run RUNME setup install --new-port; it writes the file
+      - description: A module.yaml breaks a rule of its form, so SE does not use the module.
+        id: resolve.manifest
+        remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one
+      - description: SE cannot open a module.yaml.
+        id: resolve.manifest.unreadable
+        remedy: check that the file is there and that you may read it
+      - description: Two modules declare the same command, setting, guard, error or name.
+        id: resolve.declared-twice
+        remedy: keep it in one of the two files that the line names
+      - description: A help text points to a command that no module has.
+        id: resolve.help.see
+        remedy: correct the name of the command in the module.yaml that the line names
+      - description: A module declares a command and does not say what the command is for.
+        id: resolve.command.purpose
+        remedy: write its purpose in the module.yaml
+      - description: A module declares a command and does not say where it can be typed.
+        id: resolve.command.place
+        remedy: give it at least one of the places shell, session and tool in the module.yaml
+      - description: SE cannot read se.yaml, so it does not know how the modules of the project connect.
+        id: resolve.project
+        remedy: correct the line of se.yaml that the message names
+      - description: Two modules say that the same file or folder is theirs.
+        id: resolve.owns.two
+        remedy: 'remove the path from owns: in one of the two modules'
+      - description: Two modules give the same value, or answer the same request. Only one may.
+        id: resolve.writer.two
+        remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect
+      - description: The file se.yaml connects a module or a port that the project does not have.
+        id: resolve.link.unknown
+        remedy: correct the name in se.yaml, or add the module to components
+      - description: The file se.yaml connects two modules directly. It works, but a third module cannot join.
+        id: resolve.link.direct
+        remedy: use a standard name in se.yaml in place of the port, if you can
+      - description: A module needs something that no module of the project gives.
+        id: resolve.name.missing
+        remedy: add a module that gives it, or connect the port in se.yaml to one that does
+      - description: A port of a module names something that SE's list of standard names does not have.
+        id: resolve.name.unknown
+        remedy: correct the name in the module.yaml or in se.yaml
+      - description: A port of a module has another type than the name that it is connected to.
+        id: resolve.type.mismatch
+        remedy: connect the port to a name of its type, or correct its type in the module.yaml
+      - description: SE cannot connect the port of a module, because its declaration is wrong.
+        id: resolve.port.bad
+        remedy: correct the port in the module.yaml that the line names
     help:
       - kind: error
         text: 'The hub of this machine does not answer. Remedy: run the command again; se starts a new hub.'
@@ -1306,6 +1351,51 @@
       - kind: error
         text: 'The hooks of SE read their port from the file hook.json, which cannot be read. Remedy: run RUNME setup install --new-port; it writes the file.'
         topic: hub.port.config
+      - kind: error
+        text: 'A module.yaml breaks a rule of its form, so SE does not use the module. Remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one.'
+        topic: resolve.manifest
+      - kind: error
+        text: 'SE cannot open a module.yaml. Remedy: check that the file is there and that you may read it.'
+        topic: resolve.manifest.unreadable
+      - kind: error
+        text: 'Two modules declare the same command, setting, guard, error or name. Remedy: keep it in one of the two files that the line names.'
+        topic: resolve.declared-twice
+      - kind: error
+        text: 'A help text points to a command that no module has. Remedy: correct the name of the command in the module.yaml that the line names.'
+        topic: resolve.help.see
+      - kind: error
+        text: 'A module declares a command and does not say what the command is for. Remedy: write its purpose in the module.yaml.'
+        topic: resolve.command.purpose
+      - kind: error
+        text: 'A module declares a command and does not say where it can be typed. Remedy: give it at least one of the places shell, session and tool in the module.yaml.'
+        topic: resolve.command.place
+      - kind: error
+        text: 'SE cannot read se.yaml, so it does not know how the modules of the project connect. Remedy: correct the line of se.yaml that the message names.'
+        topic: resolve.project
+      - kind: error
+        text: 'Two modules say that the same file or folder is theirs. Remedy: remove the path from owns: in one of the two modules.'
+        topic: resolve.owns.two
+      - kind: error
+        text: 'Two modules give the same value, or answer the same request. Only one may. Remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect.'
+        topic: resolve.writer.two
+      - kind: error
+        text: 'The file se.yaml connects a module or a port that the project does not have. Remedy: correct the name in se.yaml, or add the module to components.'
+        topic: resolve.link.unknown
+      - kind: error
+        text: 'The file se.yaml connects two modules directly. It works, but a third module cannot join. Remedy: use a standard name in se.yaml in place of the port, if you can.'
+        topic: resolve.link.direct
+      - kind: error
+        text: 'A module needs something that no module of the project gives. Remedy: add a module that gives it, or connect the port in se.yaml to one that does.'
+        topic: resolve.name.missing
+      - kind: error
+        text: 'A port of a module names something that SE''s list of standard names does not have. Remedy: correct the name in the module.yaml or in se.yaml.'
+        topic: resolve.name.unknown
+      - kind: error
+        text: 'A port of a module has another type than the name that it is connected to. Remedy: connect the port to a name of its type, or correct its type in the module.yaml.'
+        topic: resolve.type.mismatch
+      - kind: error
+        text: 'SE cannot connect the port of a module, because its declaration is wrong. Remedy: correct the port in the module.yaml that the line names.'
+        topic: resolve.port.bad
       - kind: rule
         text: A part of SE broke while it worked on one request. SE refused that request and went on. Report the text of the finding as a fault of SE.
         topic: hub.part.panic
@@ -1332,7 +1422,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 060ee30e7f49
+  hash: 0438323e269a
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -2772,6 +2862,103 @@
           - scope: project
           - key: guard.*
     element: settings
+    errors:
+      - description: The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool.
+        id: settings.no-mark
+        remedy: run se new at the top of the repository; it adds the key and keeps the rest
+      - description: This folder is no SE project, so SE keeps no settings here.
+        id: settings.no-project
+        remedy: run se new to make it one, or go to the folder of your project
+      - description: The command would change the setting for one chat, and a shell has no chat.
+        id: settings.no-chat
+        remedy: add --project to change it for the project, or type the command in the chat
+      - description: A change of a guard or of the project's settings needs a reason, so that others can follow it.
+        id: settings.no-reason
+        remedy: 'give it with --why "<why>", or as why: beside the value in se.yaml'
+      - description: Only the person changes settings, never the agent.
+        id: settings.person-only
+        remedy: type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat
+      - description: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
+        id: settings.query
+        remedy: give the name of a setting; se cfg get '*' lists them all
+      - description: A part of SE sent a message about the settings that another part cannot read.
+        id: settings.message
+        remedy: run RUNME setup install, so that all parts of SE have one version
+      - description: No setting has this name.
+        id: settings.key.unknown
+        remedy: look the name up with se cfg get '*', then correct it
+      - description: An older part of SE keeps this setting, and se cfg does not reach it.
+        id: settings.key.old
+        remedy: use se config show and se config set for it, as the line says
+      - description: The name fits more than one setting. SE changes many at once only when you say so.
+        id: settings.key.many
+        remedy: give the full name of one setting, or add --batch to change them all
+      - description: A settings file sets the same key two times, so nobody can tell which value counts.
+        id: settings.key.twice
+        remedy: delete one of the two lines
+      - description: The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect.
+        id: settings.key.moved
+        remedy: move it to the place that the line names
+      - description: The key stands in se.yaml under a module that it does not belong to, so it has no effect.
+        id: settings.module.unknown
+        remedy: move it to the place that the line names
+      - description: The setting does not take this value, so it has no effect.
+        id: settings.value
+        remedy: use one of the values that the line names
+      - description: A module declares a setting whose rule for its values SE cannot read.
+        id: settings.param.schema
+        remedy: correct the schema of the setting in the module.yaml that the line names
+      - description: A module declares a setting that has no default value.
+        id: settings.param.no-default
+        remedy: mark the default with * in the schema of the setting, like *"warn" or *5
+      - description: SE cannot open a settings file. Until it can, the values of that file do not count.
+        id: settings.file.unreadable
+        remedy: check that the file is there and that you may read it
+      - description: 'A settings file is not written as key: value lines, so SE does not use it.'
+        id: settings.file.form
+        remedy: correct the line that the message names; se status shows it again
+      - description: A setting that is written over several lines has a part that SE does not know.
+        id: settings.file.field
+        remedy: keep only value, why and by under the key
+      - description: Git keeps the file with your local paths. These paths are right on your machine only.
+        id: settings.local.tracked
+        remedy: take the file out of Git and add it to .gitignore; the line gives the commands
+      - description: The file for your local paths holds a setting that belongs to the whole project.
+        id: settings.local.key
+        remedy: move it to se.yaml
+      - description: An entry in the file for your local paths names a component and no folder.
+        id: settings.local.path
+        remedy: write the folder of your copy after editable:, or remove the entry
+      - description: The file se.yaml says where your own copy of a component is. That is true on your machine only.
+        id: settings.local.editable
+        remedy: move editable from se.yaml to the file for local paths that the line names
+      - description: The list components in se.yaml is not written in the form that SE reads.
+        id: settings.component.list
+        remedy: 'write each entry as <name>: {version: <version>}'
+      - description: SE cannot read the version that is asked for a component.
+        id: settings.component.pin
+        remedy: write it like 1.4.2, ^1.4 or >=1.2,<2
+      - description: Two parts of the project ask for versions of one component that do not fit together.
+        id: settings.component.conflict
+        remedy: change one of the two versions that the line names, so that one release fits both
+      - description: SE cannot read the chosen release of a component from its remote.
+        id: settings.component.release
+        remedy: check that you reach the remote; else remove the component from se.lock, and SE chooses a release again
+      - description: The folder that you named as your copy of a component is not a copy that SE can use.
+        id: settings.component.copy
+        remedy: correct the folder in the file for local paths, or remove the entry to use the release
+      - description: You named a folder for a component that the project does not use.
+        id: settings.component.unused
+        remedy: add the component to components in se.yaml, or remove the entry
+      - description: None of the remotes of this clone leads to a release of the component that fits.
+        id: settings.component.not-found
+        remedy: add a remote of an owner who has the component, with git remote add
+      - description: Git does not say which remotes this clone has, and SE looks for components there.
+        id: settings.component.remotes
+        remedy: run the setup in a clone of the repository
+      - description: SE cannot read se.lock, the list of the releases that it chose.
+        id: settings.component.lock
+        remedy: delete se.lock and run the setup again; SE then chooses each release again
     help:
       - kind: command
         text: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
@@ -2791,6 +2978,102 @@
       - kind: guard
         text: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
         topic: guard.settings.agent-change
+      - kind: error
+        text: 'The file se.yaml has no key project:, the mark of an SE project. Without it, the file can belong to another tool. Remedy: run se new at the top of the repository; it adds the key and keeps the rest.'
+        topic: settings.no-mark
+      - kind: error
+        text: 'This folder is no SE project, so SE keeps no settings here. Remedy: run se new to make it one, or go to the folder of your project.'
+        topic: settings.no-project
+      - kind: error
+        text: 'The command would change the setting for one chat, and a shell has no chat. Remedy: add --project to change it for the project, or type the command in the chat.'
+        topic: settings.no-chat
+      - kind: error
+        text: 'A change of a guard or of the project''s settings needs a reason, so that others can follow it. Remedy: give it with --why "<why>", or as why: beside the value in se.yaml.'
+        topic: settings.no-reason
+      - kind: error
+        text: 'Only the person changes settings, never the agent. Remedy: type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat.'
+        topic: settings.person-only
+      - kind: error
+        text: 'SE cannot read what you asked for. It takes a key, a key with *, or a filter. Remedy: give the name of a setting; se cfg get ''*'' lists them all.'
+        topic: settings.query
+      - kind: error
+        text: 'A part of SE sent a message about the settings that another part cannot read. Remedy: run RUNME setup install, so that all parts of SE have one version.'
+        topic: settings.message
+      - kind: error
+        text: 'No setting has this name. Remedy: look the name up with se cfg get ''*'', then correct it.'
+        topic: settings.key.unknown
+      - kind: error
+        text: 'An older part of SE keeps this setting, and se cfg does not reach it. Remedy: use se config show and se config set for it, as the line says.'
+        topic: settings.key.old
+      - kind: error
+        text: 'The name fits more than one setting. SE changes many at once only when you say so. Remedy: give the full name of one setting, or add --batch to change them all.'
+        topic: settings.key.many
+      - kind: error
+        text: 'A settings file sets the same key two times, so nobody can tell which value counts. Remedy: delete one of the two lines.'
+        topic: settings.key.twice
+      - kind: error
+        text: 'The key belongs to a module of SE, and it stands at the top of se.yaml. There it has no effect. Remedy: move it to the place that the line names.'
+        topic: settings.key.moved
+      - kind: error
+        text: 'The key stands in se.yaml under a module that it does not belong to, so it has no effect. Remedy: move it to the place that the line names.'
+        topic: settings.module.unknown
+      - kind: error
+        text: 'The setting does not take this value, so it has no effect. Remedy: use one of the values that the line names.'
+        topic: settings.value
+      - kind: error
+        text: 'A module declares a setting whose rule for its values SE cannot read. Remedy: correct the schema of the setting in the module.yaml that the line names.'
+        topic: settings.param.schema
+      - kind: error
+        text: 'A module declares a setting that has no default value. Remedy: mark the default with * in the schema of the setting, like *"warn" or *5.'
+        topic: settings.param.no-default
+      - kind: error
+        text: 'SE cannot open a settings file. Until it can, the values of that file do not count. Remedy: check that the file is there and that you may read it.'
+        topic: settings.file.unreadable
+      - kind: error
+        text: 'A settings file is not written as key: value lines, so SE does not use it. Remedy: correct the line that the message names; se status shows it again.'
+        topic: settings.file.form
+      - kind: error
+        text: 'A setting that is written over several lines has a part that SE does not know. Remedy: keep only value, why and by under the key.'
+        topic: settings.file.field
+      - kind: error
+        text: 'Git keeps the file with your local paths. These paths are right on your machine only. Remedy: take the file out of Git and add it to .gitignore; the line gives the commands.'
+        topic: settings.local.tracked
+      - kind: error
+        text: 'The file for your local paths holds a setting that belongs to the whole project. Remedy: move it to se.yaml.'
+        topic: settings.local.key
+      - kind: error
+        text: 'An entry in the file for your local paths names a component and no folder. Remedy: write the folder of your copy after editable:, or remove the entry.'
+        topic: settings.local.path
+      - kind: error
+        text: 'The file se.yaml says where your own copy of a component is. That is true on your machine only. Remedy: move editable from se.yaml to the file for local paths that the line names.'
+        topic: settings.local.editable
+      - kind: error
+        text: 'The list components in se.yaml is not written in the form that SE reads. Remedy: write each entry as <name>: {version: <version>}.'
+        topic: settings.component.list
+      - kind: error
+        text: 'SE cannot read the version that is asked for a component. Remedy: write it like 1.4.2, ^1.4 or >=1.2,<2.'
+        topic: settings.component.pin
+      - kind: error
+        text: 'Two parts of the project ask for versions of one component that do not fit together. Remedy: change one of the two versions that the line names, so that one release fits both.'
+        topic: settings.component.conflict
+      - kind: error
+        text: 'SE cannot read the chosen release of a component from its remote. Remedy: check that you reach the remote; else remove the component from se.lock, and SE chooses a release again.'
+        topic: settings.component.release
+      - kind: error
+        text: 'The folder that you named as your copy of a component is not a copy that SE can use. Remedy: correct the folder in the file for local paths, or remove the entry to use the release.'
+        topic: settings.component.copy
+      - kind: error
+        text: 'You named a folder for a component that the project does not use. Remedy: add the component to components in se.yaml, or remove the entry.'
+        topic: settings.component.unused
+      - kind: error
+        text: 'None of the remotes of this clone leads to a release of the component that fits. Remedy: add a remote of an owner who has the component, with git remote add.'
+        topic: settings.component.not-found
+      - kind: error
+        text: 'Git does not say which remotes this clone has, and SE looks for components there. Remedy: run the setup in a clone of the repository.'
+        topic: settings.component.remotes
+      - kind: error
+        text: 'SE cannot read se.lock, the list of the releases that it chose. Remedy: delete se.lock and run the setup again; SE then chooses each release again.'
+        topic: settings.component.lock
       - kind: term
         see:
           - cfg get
@@ -2806,11 +3089,6 @@
           - cfg get
         text: A value in se.yaml that SE cannot use has no effect; SE takes the default. The finding says why. Correct the value, or take it out.
         topic: settings.not-in-force
-      - kind: rule
-        see:
-          - new
-        text: 'The key project: in se.yaml marks an SE project. Without it, a se.yaml can belong to another tool. Run se new at the top of the repository: it adds the key and keeps the rest.'
-        topic: settings.no-mark
     io:
       - se-yaml
     outside:
@@ -2895,7 +3173,7 @@
         name: settings.agent-change
         remedy: tell the person to type /se-config
     title: Settings
-  hash: ee53c042a447
+  hash: 82ee04248b93
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item

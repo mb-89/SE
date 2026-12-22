@@ -48,13 +48,12 @@ type project struct {
 	mode      string // state.Mode; "" while nobody asked
 	chat      string // the chat of in
 	in        *state.Layers
-	formats   map[string]string // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
-	manifests *resolve.Checker  // checks the module.yaml files that the project brings
-	mods      []Module          // the elements with a manifest: a module for each folder of their code
-	errs      map[string]bool   // the IDs of the errors that the manifests declare, read with mods
-	built     bool              // mods and errs are read
-	// consts are the string constants of the folders that err.shape asked for: folder -> file -> name -> value
-	consts map[string]map[string]map[string]string
+	formats   map[string]string           // the stored formats of the modules' owns: (MOD1.5, C41): path -> format
+	manifests *resolve.Checker            // checks the module.yaml files that the project brings
+	mods      []Module                    // the elements with a manifest: a module for each folder of their code
+	errs      map[string]bool             // the IDs of the errors that the manifests declare, read with mods
+	built     bool                        // mods and errs are read
+	facts     map[string]map[string]facts // what err.shape asked of the Go files: folder -> file -> its facts
 	// pushed is the commit up to which the project is settled, as seen from the commit pushedAt
 	pushed, pushedAt string
 	// mods0 are the modules of modules.yaml, and modsErr says why there are none
@@ -75,7 +74,7 @@ type rests struct {
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves
 	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
-	// consts are the folders of the packages whose constants it names as the ID of an error
+	// consts are the folders of the packages whose constants or doors its errors use
 	consts []string
 }
 
@@ -93,7 +92,7 @@ func newRun(x sio.IO) *checkRun {
 
 func newProject() *project {
 	return &project{formats: resolve.BuiltinTable().Formats, manifests: resolve.NewChecker(),
-		errs: map[string]bool{}, consts: map[string]map[string]map[string]string{}}
+		errs: map[string]bool{}, facts: map[string]map[string]facts{}}
 }
 
 // se says whether the tree is an SE project: only there findings are kept (C13).

@@ -16,7 +16,7 @@ func found(p, src string) []string {
 		return v, ok
 	}
 	var out []string
-	for _, x := range Find(p, []byte(src), declared, consts) {
+	for _, x := range Find(p, []byte(src), Project{Declared: declared, Constant: consts, Doors: Doors(p, []byte(src))}) {
 		out = append(out, fmt.Sprintf("%d: %s", x.Line, strings.Join(x.Misses, ", ")))
 	}
 	return out
@@ -67,6 +67,47 @@ func TestErrorWithoutID(t *testing.T) {
 	}
 	check(t, "inside package cli", "se/internal/cli/p.go", "package cli\n\nvar a = Refuse(\"\", \"c\", \"r\")\n", "3: no ID")
 	check(t, "a package cli of another project", "app/cli/p.go", "package cli\n\nvar a = Refuse(\"\", \"c\", \"r\")\n")
+}
+
+// ER1.3, new 6.5 sentence: a refusal inside a list, with no type of its own, is an error place.
+func TestRefusalInAListIsAPlace(t *testing.T) {
+	const head = "package plant\n\nimport \"se/internal/msg\"\n\n"
+	check(t, "a list", "internal/plant/p.go", head+"var e = []*msg.Refusal{{Cause: \"c\", Remedy: \"r\"}}\n", "5: no ID")
+}
+
+// ER1.3, new 6.5 sentence: a function or a closure that puts its parameter id into a refusal is a door, and each call of it
+// is an error place: a planted call that hands over an undeclared ID gives one finding.
+func TestHelperGivesNoID(t *testing.T) {
+	const (
+		head = "package plant\n\nimport (\n\t\"se/internal/cli\"\n\t\"se/internal/msg\"\n)\n\n"
+		door = "func refuse(cause, id, remedy string) error { return &msg.Refusal{ID: id, Cause: cause, Remedy: remedy} }\n"
+	)
+	const bad = `the ID "hub.new", which no module.yaml declares`
+	for name, c := range map[string]struct {
+		code string
+		want []string
+	}{
+		"an undeclared ID": {door + `var a = refuse("c", "hub.new", "r")`, []string{"9: " + bad}},
+		"no ID, no remedy": {door + `var a = refuse("c", "", "")`, []string{"9: no ID, no remedy"}},
+		"a declared ID":    {door + `var a = refuse("c", "hub.port-taken", "r")`, nil},
+		"a method": {"type t struct{}\nfunc (t) fail(id string) cli.Answer { return cli.Fail(id, \"c\", \"r\") }\nvar a = t{}.fail(\"hub.new\")",
+			[]string{"10: " + bad}},
+		"a closure": {"func f() {\n\tno := func(id string) cli.Answer { return cli.Refuse(id, \"c\", \"r\") }\n\tno(\"hub.new\")\n}",
+			[]string{"10: " + bad}},
+		"a door behind a door":    {door + "func more(id string) error { return refuse(\"c\", id, \"r\") }\nvar a = more(\"hub.new\")", []string{"10: " + bad}},
+		"an id of something else": {"func load(id string) error { return &msg.Refusal{ID: \"hub.port-taken\", Cause: id, Remedy: \"r\"} }\nvar a = load(\"NOTE-1\")", nil},
+	} {
+		check(t, name, "internal/plant/p.go", head+c.code+"\n", c.want...)
+	}
+	// The door is in another file of the package, and the file with the call imports neither package.
+	var got []string
+	for _, x := range Find("internal/plant/q.go", []byte("package plant\n\nvar a = refuse(\"c\", \"\", \"r\")\n"),
+		Project{Declared: func(string) bool { return false }, Doors: Doors("internal/plant/p.go", []byte(head+door))}) {
+		got = append(got, strings.Join(x.Misses, ", "))
+	}
+	if !slices.Equal(got, []string{"no ID"}) {
+		t.Errorf("a door of another file: %q", got)
+	}
 }
 
 // ER1.0 T3, new 6.5 sentence: a remedy "none: <why>" gives no finding.

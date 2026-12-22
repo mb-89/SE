@@ -59,14 +59,14 @@ func New(ms []*Manifest) (*Registry, error) {
 			where := fmt.Sprintf("the command %q of the element %s", c.Name, m.Element)
 			switch first, twice := owner[c.Name]; {
 			case twice:
-				errs = append(errs, &msg.Refusal{Cause: where + " is declared by the element " + first + " too",
+				errs = append(errs, &msg.Refusal{ID: "resolve.declared-twice", Cause: where + " is declared by the element " + first + " too",
 					Expectation: registered, Remedy: fmt.Sprintf("keep the command %q in one manifest", c.Name)})
 				continue
 			case strings.TrimSpace(c.Purpose) == "":
-				errs = append(errs, &msg.Refusal{Cause: where + " has no purpose", Expectation: registered,
+				errs = append(errs, &msg.Refusal{ID: "resolve.command.purpose", Cause: where + " has no purpose", Expectation: registered,
 					Remedy: "write the command's purpose in its manifest (C5)"})
 			case len(c.Places) == 0:
-				errs = append(errs, &msg.Refusal{Cause: where + " declares no place", Expectation: registered,
+				errs = append(errs, &msg.Refusal{ID: "resolve.command.place", Cause: where + " declares no place", Expectation: registered,
 					Remedy: "declare what the command does in the shell, the session or the agent's tool"})
 			}
 			owner[c.Name] = m.Element

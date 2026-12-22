@@ -155,6 +155,51 @@ errors:
   - id: hub.port.config
     description: The hooks of SE read their port from the file hook.json, which cannot be read.
     remedy: run RUNME setup install --new-port; it writes the file
+  - id: resolve.manifest
+    description: A module.yaml breaks a rule of its form, so SE does not use the module.
+    remedy: correct the fields that the line names; se/internal/resolve/testdata/example.yaml shows a right one
+  - id: resolve.manifest.unreadable
+    description: SE cannot open a module.yaml.
+    remedy: check that the file is there and that you may read it
+  - id: resolve.declared-twice
+    description: Two modules declare the same command, setting, guard, error or name.
+    remedy: keep it in one of the two files that the line names
+  - id: resolve.help.see
+    description: A help text points to a command that no module has.
+    remedy: correct the name of the command in the module.yaml that the line names
+  - id: resolve.command.purpose
+    description: A module declares a command and does not say what the command is for.
+    remedy: write its purpose in the module.yaml
+  - id: resolve.command.place
+    description: A module declares a command and does not say where it can be typed.
+    remedy: give it at least one of the places shell, session and tool in the module.yaml
+  - id: resolve.project
+    description: SE cannot read se.yaml, so it does not know how the modules of the project connect.
+    remedy: correct the line of se.yaml that the message names
+  - id: resolve.owns.two
+    description: Two modules say that the same file or folder is theirs.
+    remedy: "remove the path from owns: in one of the two modules"
+  - id: resolve.writer.two
+    description: Two modules give the same value, or answer the same request. Only one may.
+    remedy: remove one of the two modules, or give its port another name in se.yaml under components.se.connect
+  - id: resolve.link.unknown
+    description: The file se.yaml connects a module or a port that the project does not have.
+    remedy: correct the name in se.yaml, or add the module to components
+  - id: resolve.link.direct
+    description: The file se.yaml connects two modules directly. It works, but a third module cannot join.
+    remedy: use a standard name in se.yaml in place of the port, if you can
+  - id: resolve.name.missing
+    description: A module needs something that no module of the project gives.
+    remedy: add a module that gives it, or connect the port in se.yaml to one that does
+  - id: resolve.name.unknown
+    description: A port of a module names something that SE's list of standard names does not have.
+    remedy: correct the name in the module.yaml or in se.yaml
+  - id: resolve.type.mismatch
+    description: A port of a module has another type than the name that it is connected to.
+    remedy: connect the port to a name of its type, or correct its type in the module.yaml
+  - id: resolve.port.bad
+    description: SE cannot connect the port of a module, because its declaration is wrong.
+    remedy: correct the port in the module.yaml that the line names
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
