@@ -66,7 +66,7 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
@@ -117,11 +117,16 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if name == "" {
 		return nil
 	}
-	if path.Ext(p) != ".md" && to == nil {
-		if _, in := ModuleOf(append(t.modules(""), t.elements()...), p); in {
+	code := path.Ext(p) != ".md"
+	inModule := func() bool {
+		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
+		return in
+	}
+	if code && to == nil {
+		if inModule() {
 			return nil
 		}
-		return []Finding{{Cause: p + " has no traces line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line traces: <id>"}}
+		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
 	}
 	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
 		return nil
@@ -129,15 +134,21 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if one, ok := t.holds("trc-001", traceIDs(to)); one || !ok {
 		return nil
 	}
-	cause := name + " traces to nothing"
+	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
+		return nil
+	}
+	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
+	if code {
+		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>"
+	}
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
-	return []Finding{{Cause: cause, Remedy: "name an existing item in its traces"}}
+	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
 // tracesOf gives the name of the item or the code file p and what it traces to; a name of "" when p needs no trace. A
-// code file with no traces line has none (nil).
+// code file with no serves line has none (nil).
 func tracesOf(p string, b []byte) (name string, to []string) {
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
@@ -146,7 +157,7 @@ func tracesOf(p string, b []byte) (name string, to []string) {
 		}
 		return it.id, it.traces
 	}
-	lines := comments(b, "traces")
+	lines := comments(b, "serves", "traces")
 	if len(lines) == 0 {
 		return p, nil
 	}
@@ -169,11 +180,12 @@ func traceIDs(to []string) []string {
 	return out
 }
 
-// comments gives the values of the comment lines `<key>: ...` of a code file.
-func comments(b []byte, key string) []string {
+// comments gives the values of the comment lines `<key>: ...` of a code file, in any letter case. The word that SE's
+// messages use is serves; traces counts as well.
+func comments(b []byte, keys ...string) []string {
 	var out []string
 	for _, m := range commentAt.FindAllSubmatch(b, -1) {
-		if string(m[1]) == key {
+		if slices.Contains(keys, strings.ToLower(string(m[1]))) {
 			out = append(out, string(m[2]))
 		}
 	}
