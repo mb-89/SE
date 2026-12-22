@@ -435,6 +435,8 @@ func (f *Fake) Show(ref, p string) ([]byte, error) {
 
 func (f *Fake) Files(ref string) ([]string, error) {
 	at, below, part := strings.Cut(ref, ":")
+	below = path.Clean(below)
+	part = part && below != "."
 	id, err := f.resolve(at)
 	if err != nil {
 		return nil, err

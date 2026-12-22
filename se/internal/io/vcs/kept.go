@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -248,7 +249,7 @@ func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
-		_, typ, b, err := r.ask("contents", tree)
+		oid, typ, b, err := r.ask("contents", tree)
 		if errors.Is(err, errMissing) {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
@@ -258,14 +259,11 @@ func (r *Real) Files(ref string) ([]string, error) {
 		if typ != "tree" {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
+		size := len(oid) / 2 // the bytes of an ID in a tree: 20, or 32 in a SHA-256 repository
 		for len(b) > 0 {
 			sp := bytes.IndexByte(b, ' ')
 			nul := bytes.IndexByte(b, 0)
-			if sp < 0 || nul < sp {
-				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
-			}
-			size := idSize(b[nul+1:])
-			if size == 0 {
+			if sp < 0 || nul < sp || len(b) < nul+1+size {
 				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
 			}
 			mode, name := string(b[:sp]), string(b[sp+1:nul])
@@ -283,9 +281,11 @@ func (r *Real) Files(ref string) ([]string, error) {
 		}
 		return nil
 	}
-	tree, prefix := ref+"^{tree}", ""
-	if _, p, ok := strings.Cut(ref, ":"); ok {
-		_, typ, _, err := r.ask("info", ref)
+	at, p, _ := strings.Cut(ref, ":")
+	tree, prefix := at+"^{tree}", ""
+	if p = path.Clean(p); p != "." {
+		tree, prefix = at+":"+p, p+"/"
+		_, typ, _, err := r.ask("info", tree)
 		switch {
 		case errors.Is(err, errMissing):
 			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
@@ -294,18 +294,8 @@ func (r *Real) Files(ref string) ([]string, error) {
 		case typ == "blob":
 			return []string{p}, nil
 		}
-		tree, prefix = ref, p+"/"
 	}
 	err := walk(tree, prefix)
 	sort.Strings(out)
 	return out, err
-}
-
-// idSize is the size of an object id in a tree entry: 20 bytes for SHA-1. A SHA-256 repository is not read yet
-// (VC1.1 Open 4); it gives 0 when fewer bytes remain.
-func idSize(rest []byte) int {
-	if len(rest) < 20 {
-		return 0
-	}
-	return 20
 }

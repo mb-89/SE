@@ -194,3 +194,48 @@ func TestLinkedWorktree(t *testing.T) {
 		t.Error("the worktree of another repository is the same place")
 	}
 }
+
+// run runs git in dir as another program would.
+func run(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	c := exec.Command("git", args...)
+	c.Dir, c.Env = dir, append(os.Environ(), author...)
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, out)
+	}
+}
+
+// A repository may name its objects by SHA-256: the IDs are longer.
+func TestSHA256(t *testing.T) {
+	r := keptRepo(t)
+	from := t.TempDir()
+	run(t, from, "init", "-q", "-b", "main", "--object-format=sha256")
+	put(t, from, "a.md", "a\n")
+	if err := os.Mkdir(filepath.Join(from, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, from, "d/x", "x\n")
+	big := real(t, &Real{Dir: from, Env: author})
+	id, err := big.Commit("all", nil, []string{"."})
+	if err != nil || len(id) != 64 {
+		t.Fatalf("commit: %q %v", id, err)
+	}
+	show(t, big)
+	for ref, want := range map[string][]string{"HEAD": {"a.md", "d/x"}, id + ":d": {"d/x"}} {
+		if fs, err := big.Files(ref); err != nil || !reflect.DeepEqual(fs, want) {
+			t.Errorf("files at %s: %v %v; want %v", ref, fs, err, want)
+		}
+	}
+	if c, err := big.Head("HEAD"); err != nil || c.ID != id {
+		t.Errorf("head: %+v %v", c, err)
+	}
+	if _, id, err := (big.MergeInto("main", "new", "m", nil)); err != nil {
+		t.Errorf("merge into a new branch: %v %v", id, err)
+	}
+	if err := big.Tag("v1", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := r.ShowRemote(from, "v1", "a.md"); err != nil || string(b) != "a\n" { // from a repository with short IDs
+		t.Errorf("a file of a tag there: %q %v", b, err)
+	}
+}

@@ -736,10 +736,17 @@ func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 	}
 	defer os.RemoveAll(tmp)
 	t := &Real{Dir: tmp, Env: r.Env}
-	if _, err := t.git("", "init", "-q", "--bare"); err != nil {
-		return nil, err
+	for _, format := range []string{"sha1", "sha256"} { // git fetches only between two repositories of one format
+		if _, err := (&Real{Dir: tmp, Env: r.Env}).git("", "init", "-q", "--bare", "--object-format="+format, format); err != nil {
+			return nil, err
+		}
+		t.Dir = filepath.Join(tmp, format)
+		if _, err = t.git("", "fetch", "-q", "--depth", "1", "--no-tags", "--", url, "refs/tags/"+tag); err == nil ||
+			!strings.Contains(err.Error(), "mismatched algorithms") {
+			break
+		}
 	}
-	if _, err := t.git("", "fetch", "-q", "--depth", "1", "--no-tags", "--", url, "refs/tags/"+tag); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	out, err := t.git("", "cat-file", "blob", "FETCH_HEAD:"+path.Clean(p))

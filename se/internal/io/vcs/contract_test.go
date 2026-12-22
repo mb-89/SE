@@ -293,7 +293,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal(err)
 		}
 		r.write("a/new.md", "not committed\n")
-		for p, want := range map[string]string{"a": "a/b/y.md a/x.md", "a/x.md": "a/x.md"} {
+		for p, want := range map[string]string{"a": "a/b/y.md a/x.md", "a/x.md": "a/x.md", "": "a/b/y.md a/x.md",
+			"a/": "a/b/y.md a/x.md", "./a/b": "a/b/y.md", "./": "a/b/y.md a/x.md"} {
 			if fs, err := r.g.Files(two + ":" + p); err != nil || strings.Join(fs, " ") != want {
 				t.Errorf("files at %s: %v %v; want %s", p, fs, err, want)
 			}
