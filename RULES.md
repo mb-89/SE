@@ -11,17 +11,17 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **Agents use MCP, people use the CLI** (from iteration 2, reverses CR-13 #814). Both are generated from the one registry, never by hand. Short, speaking tool names; descriptions load on demand. A spike first: how `se mcp` learns its chat.
 - **No special treatment** for single commands (such as `se push release`).
 - **A missing version is the latest.** Whatever wants an old version declares it.
-- **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence, and a card that
-  fails a check never leaves the box: it is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
-  card, it does not gate it: blocked by the card it depends on, or a blocker of one of the next milestones.
-- **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault
-  (Markdown notes) built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
+- **No card without a trace.** Every card serves requirement facets that have a 6.5 sentence. A card that
+  fails a check never leaves the box. It is written only through se-flow (`node flow.html new` or `push`, TR1). The plan places a
+  card, it does not gate it. The card is blocked by the card it depends on, or a blocker of one of the next milestones.
+- **obs and obs-html for documents.** Reports, field reports, retros, handovers and review documents are an obs vault.
+  A vault is Markdown notes, built into one page with obs-html. Use what they provide; do not build a page by hand. obs and
   obs-html are accepted dependencies of SE's first iteration, Python and uv included, until the Go port replaces them.
   A handover is also published as a private artifact, so that it is not lost.
 - **Bottom line up front, then progressive disclosure.** A document opens with its bottom line at the very top:
   the verdict and the actions. Then it goes over the whole matter again, with more detail on each pass. A reader
-  reads from the top and stops at the depth they need; they never go through details to reach the actions. In an
-  obs vault each chapter has one `[!bluf]` callout, whose first paragraph goes up into the abstract, and the
+  reads from the top and stops at the depth they need. They never go through details to reach the actions. In an
+  obs vault each chapter has one `[!bluf]` callout, whose first paragraph goes up into the abstract. The
   chapters are ordered actions first, record last. In a retro the bottom line is what went badly and what we change.
 - **Forgiveness, not permission.** Decide, record the choice and carry on. A question that `ch5/i2/records.md`
   answers is never asked again: follow the record and cite its id. Settled and not to be asked again: the proof of
@@ -30,13 +30,13 @@ Every agent that works on SE follows these rules. They were moved here from `HAN
 - **Merge and rerun before the report.** Every worker brief keeps this step: merge the integration branch, run all
   checks again, then report. A test must not depend on which fixtures or files other packages add.
 - **The cockpit holds only what needs the person.** Every package's design input and output reach the cockpit,
-  except boilerplate: the packages the plan marks trivial (DEC-U32), which the agent blesses and merges. Each item
+  except boilerplate. Boilerplate is the packages the plan marks trivial (DEC-U32), which the agent blesses and merges. Each item
   opens with an executive summary of exactly what the person blesses, in their terms; the documents are
   only for when that is unclear. A
   technical choice inside SE is the agent's, and recorded. A point settled in the chat leaves the cockpit.
 - **Scrutiny grows with reach.** Errors and warnings may live in our own box: local work, a draft, a buffer of
-  cards being written. Whatever leaves the box must pass, and the more public it is, the more the checks block:
-  warnings are allowed on dev, nothing on the release branch. Dev is the exception; anything else public that
+  cards being written. Whatever leaves the box must pass, and the more public it is, the more the checks block.
+  Warnings are allowed on dev, nothing on the release branch. Dev is the exception. Anything else public that
   keeps an error needs its reason written down. So a card with a known defect is refused before it reaches GitHub,
   as code with an error is refused at the push (TR1).
 - **A rule earns its keep.** A new process rule needs a failure that happened more than once or cost much. A slip

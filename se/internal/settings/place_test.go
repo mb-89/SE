@@ -3,26 +3,21 @@ package settings
 import (
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"se/internal/msg"
 )
 
-// placeOf writes settings/effective from the se.yaml text with SE's own manifests and gives the settings and the
+// placeOf resolves the se.yaml text with SE's own manifests and gives the settings and the
 // problems.
 func placeOf(t *testing.T, yaml string) ([]*msg.Settings, []*msg.Refusal) {
 	t.Helper()
-	x := fakeWriter(t, fstest.MapFS{ProjectFile: {Data: []byte(yaml)}}, nil)
+	x := owner(t, map[string]string{ProjectFile: yaml})
 	x.h.Given("registry/manifests", "item/manifests-built-into-se.yaml")
-	probs, err := x.w.Write()
+	l, err := x.s.layers(x.s.files())
 	if err != nil {
-		t.Fatalf("Write: %v", err)
+		t.Fatalf("layers: %v", err)
 	}
-	var out []*msg.Settings
-	for _, m := range x.h.Read(Name).Messages {
-		out = append(out, m.(*msg.Settings))
-	}
-	return out, probs
+	return l.effective()
 }
 
 // T1 (card, MOD1.13): a module's key under components.se.config.<module> is read; its source is the project.

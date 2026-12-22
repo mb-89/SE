@@ -14,4 +14,4 @@ ports:
   vc-read: {port: call request item, name: vc/read}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/install]
+code: [internal/install, cmd/runme, internal/runme]

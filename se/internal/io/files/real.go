@@ -18,6 +18,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/osdoor"
 )
 
 // Real is the files module on the disk. Relative paths are under Root, the repository. With Rules.Repo unset, the
@@ -229,90 +230,29 @@ func (r Real) Update(p, by string, change func(old []byte) ([]byte, error)) erro
 	return r.replace(full, data)
 }
 
-// The lock of a file: a lock file in the system temp folder, named by the hash of the file's path, so the
-// repository holds no lock file. A lock older than staleLock was left by a stopped process. Every wait and every
-// age goes by the module's clock (C40).
-const (
-	lockWait  = 30 * time.Second
-	staleLock = 10 * time.Second
-)
+// lockWait is how long a caller waits for a file's lock, by the module's clock (C40).
+const lockWait = 30 * time.Second
 
-// lock takes the file's lock. The lock file holds the name of the temp file it was linked from, its holder's
-// token: unlock removes the lock only while it is still its holder's. A stale lock is removed only by the holder
-// of a second lock file (".break"), who looks again first, so two waiters cannot both remove locks and both hold one.
+// lock takes the file's lock: an OS lock (osdoor.TryLock) on a file in the system temp folder, named by the hash of
+// the file's path, so the repository holds no lock file. The OS frees the lock when its holder ends. So no lock is
+// stale, and no age can take it from a holder that is slow.
 func (r Real) lock(full string) (unlock func(), err error) {
 	abs, err := filepath.Abs(full)
 	if err != nil {
 		return nil, err
 	}
 	h := sha256.Sum256([]byte(abs))
-	l := filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
+	l := filepath.Join(os.TempDir(), "se-oslock-"+hex.EncodeToString(h[:12]))
 	c := r.clock()
-	for end := c.Now().Add(lockWait); ; {
-		token, err := take(l)
-		if err == nil {
-			return func() {
-				if b, err := os.ReadFile(l); err == nil && string(b) == token {
-					_ = os.Remove(l)
-				}
-			}, nil
-		}
-		if !errors.Is(err, os.ErrExist) {
-			return nil, err
+	for end := c.Now().Add(lockWait); ; c.Sleep(2 * time.Millisecond) {
+		unlock, held, err := osdoor.Real{}.TryLock(l)
+		if err != nil || !held {
+			return unlock, err
 		}
 		if c.Now().After(end) {
 			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)
 		}
-		if r.stale(l) {
-			r.breakLock(l)
-		} else {
-			c.Sleep(2 * time.Millisecond)
-		}
 	}
-}
-
-// take makes the lock file l with a new token, or fails with os.ErrExist when it is there.
-func take(l string) (string, error) {
-	t, err := os.CreateTemp(filepath.Dir(l), filepath.Base(l)+".tmp-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(t.Name())
-	token := filepath.Base(t.Name())
-	_, err = t.WriteString(token)
-	if err = errors.Join(err, t.Close()); err != nil {
-		return "", err
-	}
-	if err := os.Link(t.Name(), l); err != nil {
-		if _, serr := os.Lstat(l); serr == nil {
-			return "", os.ErrExist
-		}
-		return "", err
-	}
-	return token, nil
-}
-
-// stale says whether the lock file l is older than staleLock by the clock.
-func (r Real) stale(l string) bool {
-	st, err := os.Stat(l)
-	return err == nil && r.clock().Now().Sub(st.ModTime()) > staleLock
-}
-
-// breakLock removes the stale lock l under the second lock l.break; a break lock that is stale itself is removed.
-func (r Real) breakLock(l string) {
-	b := l + ".break"
-	f, err := os.OpenFile(b, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if r.stale(b) {
-			_ = os.Remove(b)
-		}
-		return
-	}
-	_ = f.Close()
-	if r.stale(l) {
-		_ = os.Remove(l)
-	}
-	_ = os.Remove(b)
 }
 
 // clock gives the module's clock: the system clock unless the module names one.

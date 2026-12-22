@@ -1370,7 +1370,7 @@
  {
   "id": "CT.agent.notes/artifact.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "agent notes/artifact: Refuses error case \"the harness has no artifact tools\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -2592,6 +2592,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.checks.findings/se.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks findings/se: Writes the default: with only the inputs of the default, the value equals the default",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.findings/se.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.checks.guard/check.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "checks guard/check: Takes the answer of example \"a force push by the agent\": the fake responder gives it; the caller does not fail",
@@ -2858,7 +2882,7 @@
  {
   "id": "CT.checks.release/confirm.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/confirm: Refuses an agent (F64): example \"press Release 1.2.0\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Release\"; nothing is written",
+  "text": "checks release/confirm: Refuses an agent (F64): example \"press Release 1.2.0\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Release\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -2882,7 +2906,7 @@
  {
   "id": "CT.checks.release/confirm.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks release/confirm: Refuses an agent (F64): example \"y at the shell prompt\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Release\"; nothing is written",
+  "text": "checks release/confirm: Refuses an agent (F64): example \"y at the shell prompt\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Release\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -6026,7 +6050,7 @@
  {
   "id": "CT.items.items/put.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "items items/put: Refuses error case \"a path the caller does not own\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "items items/put: Refuses error case \"a path the caller does not own\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -8402,7 +8426,7 @@
  {
   "id": "CT.pages.pages/snapshot.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages pages/snapshot: Refuses error case \"a page with no rule\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "pages pages/snapshot: Refuses error case \"a page with no rule\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9770,7 +9794,7 @@
  {
   "id": "CT.process.gate/verdict.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses error case \"an item has no answer\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process gate/verdict: Refuses error case \"an item has no answer\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9794,7 +9818,7 @@
  {
   "id": "CT.process.gate/verdict.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"bless gate 6\" with actor agent and no proof; a refusal with Q5 whose remedy names \"on gate 6, press \"Bless\"\"; nothing is written",
+  "text": "process gate/verdict: Refuses an agent (F64): example \"bless gate 6\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9818,7 +9842,7 @@
  {
   "id": "CT.process.gate/verdict.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 passed with fixes\" with actor agent and no proof; a refusal with Q5 whose remedy names \"on gate 6, press \"Bless\"\"; nothing is written",
+  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 passed with fixes\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9842,7 +9866,7 @@
  {
   "id": "CT.process.gate/verdict.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 failed\" with actor agent and no proof; a refusal with Q5 whose remedy names \"on gate 6, press \"Bless\"\"; nothing is written",
+  "text": "process gate/verdict: Refuses an agent (F64): example \"gate 6 failed\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on gate 6, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9914,7 +9938,7 @@
  {
   "id": "CT.process.guard/check.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process guard/check: Refuses error case \"an unknown actor or a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -9938,7 +9962,7 @@
  {
   "id": "CT.process.guard/check.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process guard/check: Refuses error case \"a missing proof\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10370,7 +10394,7 @@
  {
   "id": "CT.process.project/new.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "process project/new: Refuses error case \"the folder is already a Git repository\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10778,7 +10802,7 @@
  {
   "id": "CT.sedoc.doc/create.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/create: Refuses error case \"a mark the template does not allow\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/create: Refuses error case \"a mark the template does not allow\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10850,7 +10874,7 @@
  {
   "id": "CT.sedoc.doc/get.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/get: Refuses error case \"a home a person broke\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/get: Refuses error case \"a home a person broke\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -10922,7 +10946,7 @@
  {
   "id": "CT.sedoc.doc/patch.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "sedoc doc/patch: Refuses error case \"a stale base\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "sedoc doc/patch: Refuses error case \"a stale base\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11258,7 +11282,7 @@
  {
   "id": "CT.settings.cfg/set.8",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"project scope from an agent\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"project scope from an agent\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11282,7 +11306,7 @@
  {
   "id": "CT.settings.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11306,7 +11330,7 @@
  {
   "id": "CT.settings.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11330,7 +11354,7 @@
  {
   "id": "CT.settings.cfg/set.11",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a project setting from the shell\" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"a project setting from the shell\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11354,7 +11378,7 @@
  {
   "id": "CT.settings.cfg/set.12",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"every guard off for the chat\" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"every guard off for the chat\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11378,7 +11402,7 @@
  {
   "id": "CT.settings.cfg/set.13",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a guard off for the project\" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"a guard off for the project\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11402,7 +11426,7 @@
  {
   "id": "CT.settings.cfg/set.14",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a component off for the project\" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"a component off for the project\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11426,7 +11450,7 @@
  {
   "id": "CT.settings.cfg/set.15",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"the deadline\" with actor agent and no proof; a refusal with Q5 whose remedy names `se cfg set`; nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"the deadline\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11460,6 +11484,30 @@
   "run": {
    "args": {
     "case": "CT.settings.cfg/set.16"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.findings/settings.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings findings/settings: Writes the default: with only the inputs of the default, the value equals the default",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.findings/settings.1"
    },
    "call": "pending"
   },
@@ -11834,7 +11882,7 @@
  {
   "id": "CT.vc.host/issues.4",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc host/issues: Refuses error case \"the body changed since it was read\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc host/issues: Refuses error case \"the body changed since it was read\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -11906,7 +11954,7 @@
  {
   "id": "CT.vc.ids/take.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc ids/take: Refuses error case \"an unknown prefix with no description\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc ids/take: Refuses error case \"an unknown prefix with no description\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12026,7 +12074,7 @@
  {
   "id": "CT.vc.vc/read.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/read: Refuses error case \"a ref with no commit\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc vc/read: Refuses error case \"a ref with no commit\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12098,7 +12146,7 @@
  {
   "id": "CT.vc.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case; nothing is written",
+  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13010,7 +13058,7 @@
  {
   "id": "CT.work.plan/bless.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work plan/bless: Refuses an agent (F64): example \"bless the plan\" with actor agent and no proof; a refusal with Q5 whose remedy names \"on the plan, press \"Bless\"\"; nothing is written",
+  "text": "work plan/bless: Refuses an agent (F64): example \"bless the plan\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"on the plan, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13970,7 +14018,7 @@
  {
   "id": "CT.work.work/backlog.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/backlog: Refuses an agent (F64): example \"backlog F12\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Backlog\"\"; nothing is written",
+  "text": "work work/backlog: Refuses an agent (F64): example \"backlog F12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Backlog\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -14114,7 +14162,7 @@
  {
   "id": "CT.work.work/bless.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/bless: Refuses an agent (F64): example \"the design input of WP-12\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\"; nothing is written",
+  "text": "work work/bless: Refuses an agent (F64): example \"the design input of WP-12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -14138,7 +14186,7 @@
  {
   "id": "CT.work.work/bless.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/bless: Refuses an agent (F64): example \"the output of WP-12\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\"; nothing is written",
+  "text": "work work/bless: Refuses an agent (F64): example \"the output of WP-12\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -14162,7 +14210,7 @@
  {
   "id": "CT.work.work/bless.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/bless: Refuses an agent (F64): example \"the architecture\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\"; nothing is written",
+  "text": "work work/bless: Refuses an agent (F64): example \"the architecture\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -14186,7 +14234,7 @@
  {
   "id": "CT.work.work/bless.8",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work work/bless: Refuses an agent (F64): example \"the inputs of WP-15 to WP-19\" with actor agent and no proof; a refusal with Q5 whose remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\"; nothing is written",
+  "text": "work work/bless: Refuses an agent (F64): example \"the inputs of WP-15 to WP-19\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names \"press \"Bless\"\", \"keep each switch at its proposal\", \"press \"Bless input\"\", \"on the architecture, press \"Bless\"\". Nothing is written",
   "serves": [
    "Q11.b"
   ],

@@ -83,7 +83,7 @@
    ]
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). If the suite-only test ran, se test would list it (e2e_test.go::TestEndToEnd: fail) and say 1 failed; \"1 passed\" alone does not show that (CR-13 #840). That the push to release runs it is F15.vd (CR-13 part 2 #22). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). If the suite-only test ran, se test would list it (e2e_test.go::TestEndToEnd: fail) and say 1 failed; \"1 passed\" alone does not show that (CR-13 #840). That the push to release runs it is F15.vd (CR-13 part 2 #22).",
   "wave": 3
  },
  {
@@ -376,7 +376,7 @@
    }
   },
   "status": "ready",
-  "note": "The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 0: a failed test is a result, not a refusal (C43.u1). CK3.1 (bless change 2): se test --all runs only the touched tests, so a change comes first.",
+  "note": "The programs fake answers as go does (the go step, CR-13 #836). TestLeaksToGit fails with git cut off; TestNext passes on its own; TestRealGit is the I/O module's suite and reaches git. C19.u6 is CR-13 part 2 #23. Exit 0: a failed test is a result, not a refusal (C43.u1).",
   "wave": 3
  }
 ]

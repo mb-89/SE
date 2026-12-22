@@ -577,8 +577,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, counts(s, fs, sel, f))
 	}
 	if !v.Provided {
-		fmt.Fprintln(stderr, "se: warning: no element writes work/state yet, so ? marks what is unknown; remedy: "+
-			"none needed; the counts come when the work queue is built")
+		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
 }
@@ -686,7 +685,10 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f strin
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
 		if k.more == "" { // a finding count: its items are in the findings family
 			list := fs[k.letter]
-			if len(list) == 0 {
+			switch {
+			case len(list) == 0 && cell == "??":
+				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
+			case len(list) == 0:
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {

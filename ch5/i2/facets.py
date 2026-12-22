@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """5.1 facet engine: best option per facet that fits the box.
 
 Reads ch4/i2/box/box.json, ch5/i2/criteria.json and every ch5/i2/facets/g*.json (the fresh scorers' marks).

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Build ch5/i2/5.1-pugh.md: the note head, the pugh fence (note51.py) and the tabs after it."""
 import json, os, random, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

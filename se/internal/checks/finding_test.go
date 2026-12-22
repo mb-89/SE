@@ -143,8 +143,8 @@ func TestIDRule(t *testing.T) {
 	}
 }
 
-// T5: Publish refuses a finding out of the shape and two findings with one id; nothing is written.
-func TestPublishRefusesABrokenFinding(t *testing.T) {
+// T5: a write refuses a finding out of the shape and two findings with one id; nothing is written.
+func TestAWriteRefusesABrokenFinding(t *testing.T) {
 	good := New("links.missing", "error", "docs/plan.md", 14, "", "c", "e", "r")
 	noExpectation := good
 	noExpectation.ID, noExpectation.Expectation = "links.missing@docs/plan.md:15", ""
@@ -153,7 +153,7 @@ func TestPublishRefusesABrokenFinding(t *testing.T) {
 		"two with one id": {good, good},
 	} {
 		h := fakehub.New(t, "checks")
-		kit.Refused(t, Publish(h.Port(), fs))
+		kit.Refused(t, publish(h.Port(), fs))
 		if v := h.Read(FindingsName); v.Provided {
 			t.Errorf("%s: findings/checks is written", name)
 		}

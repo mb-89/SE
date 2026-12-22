@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# go test ./internal/resolve -update; do not edit it by hand.
+# se test --update se/internal/resolve; do not edit it by hand.
 - body: ""
   fields:
     agents:
@@ -7,6 +7,7 @@
     code:
       - internal/agent
       - internal/mcp
+      - cmd/se-hook
     commands: []
     element: agent
     help: []
@@ -21,14 +22,14 @@
         event: UserPromptSubmit
       - command: '{install}/bin/se hook PostToolUse'
         event: PostToolUse
+        matcher: Write|Edit|MultiEdit
       - command: '{install}/bin/se hook PreCompact'
         event: PreCompact
       - door: true
         event: PreCompact
-      - command: '{install}/bin/se hook Stop'
-        event: Stop
       - command: '{install}/bin/se hook SessionEnd'
         event: SessionEnd
+        matcher: clear
       - door: true
         event: SessionEnd
     io:
@@ -190,7 +191,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ff485e74e4cd
+  hash: 9a1a2ebf191b
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -201,6 +202,9 @@
       - internal/checks
       - internal/release
       - internal/testsel
+      - internal/land
+      - internal/testkit
+      - tests
     commands:
       - help: Merges into the release branch and runs the release suite and every monitor at full strictness, in the background. It lists what passes and what fails. Once all pass, it asks for your yes.
         name: release
@@ -339,6 +343,7 @@
         nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
     owns:
+      - path: .se/faults
       - path: .se/findings
       - format: io-suites/1
         path: .se/io-suites.yaml
@@ -483,6 +488,10 @@
         name:
           - release/confirm
         port: answer request verdict
+      faults:
+        name:
+          - findings/se
+        port: out finding
       findings:
         name:
           - findings/checks
@@ -569,7 +578,7 @@
         name: files.outside
         remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
     title: Checks
-  hash: b336d3bf5ce4
+  hash: 4f776aaf0c4e
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -578,6 +587,9 @@
   fields:
     code:
       - internal/cli
+      - cmd/se
+      - internal/app
+      - internal/tools
     commands:
       - help: Offers one recording device that carries your microphone and the call's playback. It runs on Windows only, needs no admin rights and installs no driver. It only routes audio; it stores and sends nothing. Tell the others on the call that the agent follows it.
         name: tool call-listener start
@@ -712,7 +724,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: d9c558343b35
+  hash: 70ca9620c26c
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -770,6 +782,12 @@
   fields:
     code:
       - internal/hub
+      - cmd/se-hub
+      - internal/api
+      - internal/io
+      - internal/module
+      - internal/msg
+      - internal/resolve
     commands: []
     element: hub
     help: []
@@ -787,7 +805,7 @@
         port: out finding
     sentinel: []
     title: Hub
-  hash: 616fb5670582
+  hash: 6e5f1d6f53c1
   path: se/internal/hub/module.yaml
   template: manifest/1
   type: item
@@ -796,6 +814,8 @@
   fields:
     code:
       - internal/install
+      - cmd/runme
+      - internal/runme
     commands: []
     element: install
     help: []
@@ -823,7 +843,7 @@
         port: call request item
     sentinel: []
     title: Installation
-  hash: af4aae7b4dd2
+  hash: 07899e76340a
   path: se/internal/install/module.yaml
   template: manifest/1
   type: item
@@ -1613,6 +1633,8 @@
     code:
       - internal/process
       - internal/guard
+      - internal/guidance
+      - process
     commands:
       - help: Makes a Git repository with se.yaml and names the first step of the process.
         inputs:
@@ -1691,6 +1713,7 @@
     hooks:
       - command: '{install}/bin/se-hook --se hook PreToolUse'
         event: PreToolUse
+        matcher: Bash|Write|Edit|MultiEdit|NotebookEdit
       - door: true
         event: PreToolUse
     io:
@@ -1874,7 +1897,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 23b4676b9ba7
+  hash: cb2b38229db3
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -1883,6 +1906,8 @@
   fields:
     code:
       - internal/sedoc
+      - internal/templates
+      - std
     commands:
       - help: Creates a document, such as a Pugh matrix, from a template of se-std. The gate checks every value. A wrong value is refused with the place, the values the template allows there and a remedy; nothing is written. A draft may miss values; a complete document has them all. The document lives as a Markdown file in the project, with a history beside it.
         inputs:
@@ -2015,7 +2040,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: dd4403c17edd
+  hash: c76cf51302e4
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -2024,10 +2049,11 @@
   fields:
     code:
       - internal/settings
+      - internal/state
     commands:
       - help: Shows each setting that matches the query, with its value, its source (chat, project or SE) and who set it. Give * for every setting.
         inputs:
-          - help: a key, or a pattern with *; * gives every setting
+          - help: a key, a pattern with *, or a filter; * gives every setting
             name: query
             positional: true
             required: true
@@ -2068,7 +2094,7 @@
         places:
           session: changes a setting for this chat, or for the project when the person typed it
           shell: changes a project setting; the shell has no chat
-          tool: changes a chat setting for the agent; a project setting or a guard is refused
+          tool: refuses the agent, because only the person changes settings, and gives the command that the person types
         purpose: change a setting for the chat or the project
         replaces:
           - edit se.yaml by hand
@@ -2106,6 +2132,9 @@
       se-yaml:
         what: se.yaml at the top of the project (DEC-U13)
     owns:
+      - path: se.yaml
+      - local: true
+        path: .se/sessions/
       - path: se.lock
       - local: true
         path: se.local.yaml
@@ -2127,6 +2156,10 @@
         name:
           - settings/effective
         port: out settings
+      findings:
+        name:
+          - findings/settings
+        port: out finding
       get:
         name:
           - cfg/get
@@ -2153,7 +2186,7 @@
         port: answer request settings
     sentinel: []
     title: Settings
-  hash: 7d8843bb7bb7
+  hash: 946bee4c81d4
   path: se/internal/settings/module.yaml
   template: manifest/1
   type: item
@@ -2162,6 +2195,7 @@
   fields:
     code:
       - internal/vc
+      - internal/private
     commands:
       - help: Gives new IDs such as REQ-7K3MQ, unique on this machine and its branches, with no network. se id REQ 3 gives three. A new prefix needs --for, what it names; SE adds it to se.yaml. Take an ID here for every new item; an ID made by hand shows as a finding.
         inputs:
@@ -2223,7 +2257,7 @@
         port: answer request answer
     sentinel: []
     title: Version control
-  hash: 8e5a42846627
+  hash: ad23e4542908
   path: se/internal/vc/module.yaml
   template: manifest/1
   type: item
@@ -2232,6 +2266,8 @@
   fields:
     code:
       - internal/work
+      - internal/delegate
+      - internal/issues
     commands:
       - help: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         name: next
@@ -2305,15 +2341,12 @@
         topic: status bar
     owns:
       - path: .gitignore
-      - local: true
-        path: .se/sessions/
       - format: change/1
         path: docs/changes/
       - format: handover/1
         local: true
         path: .se/handover.md
       - path: process/
-      - path: se.yaml
     parameters:
       - default: []
         help: the repositories, as owner/name, whose package issues plan publish matches; empty means the origin remote
@@ -2455,7 +2488,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: e4248910f89d
+  hash: cf1dad4aec57
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

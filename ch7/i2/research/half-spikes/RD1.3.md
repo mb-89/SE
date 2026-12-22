@@ -38,7 +38,7 @@ For one package, run the same script inside its folder (it counts the sub-folder
 
 Each package is rewritten fresh from its tests and its contract, not trimmed: the trimming angle is used up (phase 1
 of ch7/i2/research/half-the-code.md). The moves below are where the gain comes from.
-- One shell reader. `internal/checks/shell.go` and `process/guards/shell/lex.go` are two lexers of one language (the second is a port of the first, with a PowerShell mode). Make one lexer that keeps what the old guard needs: redirect targets, the end of each word, subshell marks and the raw quotes that decide whether $VAR and ~ expand. A named dependency may replace both: mvdan.cc/sh/v3/syntax (bash only; the PowerShell mode stays ours). Report it in "New dependencies".
+- One shell reader. `internal/checks/shell.go` and `process/guards/shell/lex.go` are two lexers of one language (the second is a port of the first, with a PowerShell mode). Make one lexer that keeps what the old guard needs. It needs redirect targets, the end of each word, subshell marks and the raw quotes that decide whether $VAR and ~ expand. A named dependency may replace both: mvdan.cc/sh/v3/syntax (bash only; the PowerShell mode stays ours). Report it in "New dependencies".
 - The option grammar of the programs is already one table (steps 11 and 18). Turn the per-program effects (curl, wget, tar, unzip, sed, copy and link) into rows of that table where the effect is a pattern.
 - Rewrite `verdict.go`, `findings.go` and `check.go` fresh from their tests: one finding builder, one level table, one merge of finding sets.
 - boundary: one walker (done) and one rule table.
@@ -59,7 +59,7 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 - `gofmt -l .` gives nothing (in `se/`).
 - `go vet ./...` passes, and `GOOS=windows go vet ./...` passes.
 - The full test suite passes. SE's guard refuses a direct `go test` in an agent session: run `se test --all` (build
-  `se` from the branch first). It selects only the tests that the uncommitted changes touch, so mark every test
+  `se` from the branch first). It selects only the tests that the uncommitted changes touch. So mark every test
   file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite,
   TestTodaysTree (the tree-wide boundary test) and the contract tests included. A log with "0 selected" is a failure.
   On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.

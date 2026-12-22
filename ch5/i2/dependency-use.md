@@ -6,8 +6,10 @@ kind: review (analysis and proposal; no production code changed)
 ---
 # How SE uses its big dependencies
 
-Outcome: the person can decide, card by card, which hand-rolled parts of SE give way to NATS, CUE, Git and GitHub
-as those tools are meant to be used, and which dependencies SE drops.
+Outcome: the person can decide two things, card by card:
+
+- which hand-rolled parts of SE give way to NATS, CUE, Git and GitHub as those tools are meant to be used;
+- which dependencies SE drops.
 
 ## For the person
 
@@ -17,18 +19,18 @@ as those tools are meant to be used, and which dependencies SE drops.
    framework, WebSocket and the monitoring calls are already compiled in and unused. Proposal: turn on JetStream
    in the hub (about 1.1 ms more start, SP1) and use it as below. Risk: a store folder on disk per machine.
 2. **Values in a NATS key-value bucket, not in the writer's memory.** Today a value lives in a map in the writer's
-   process, which answers each read with a request on `<subject>.read`; when the writer is gone the hub falls back
+   process, which answers each read with a request on `<subject>.read`. When the writer is gone the hub falls back
    to the contract default (`hub/route.go`, `Write`, `Read`, `fallback`). DEC-U41 then adds "save values on idle
-   stop and load them at start", and DEC-U46 adds "the process model per workspace" and "a sidecar per module and
+   stop and load them at start". DEC-U46 adds "the process model per workspace" and "a sidecar per module and
    workspace in the hub's memory". One KV bucket per workspace does all four: a value outlives its writer, a read
-   is a get, `Watch` is a KV watch, and a module's state set is a key range. Goes away: the held map, the `.read`
+   is a get, and `Watch` is a KV watch. A module's state set is a key range. Goes away: the held map, the `.read`
    responders, the save and load on idle stop, and the planned hand-made state sets. Risk: low; KV is NATS's own
    "last value" store with history and compare-and-set.
 3. **The Log, notes, findings and the index store move onto JetStream.** The Log writes one text file per session
    (`log/append.go`, `log/read.go`, `io/logfile`, about 630 lines) and is DEC-10d's "hub log" by name. A stream
    per workspace gives append, read back by session, limits and replay. Local notes (`log/notes.go`), findings
    (`checks/findings.go`, `.se/findings.json`) and the saved warm index (`items/index.go`, Store) become KV
-   buckets; the editor's language server (CK6.1) and the status bar (AB5) watch them instead of polling.
+   buckets. The editor's language server (CK6.1) and the status bar (AB5) watch them instead of polling.
    Goes away: `io/logfile`, the file half of `io/statedir`, own file formats and their parsers. Risk: medium;
    people read log files with a text editor today, so `se log` must stay the reader. Settings and branch claims
    stay in Git: DEC-7a and DEC-9c rejected the hub KV for state that a second machine must see.
@@ -40,7 +42,7 @@ as those tools are meant to be used, and which dependencies SE drops.
    key per claim, not from a hand-made lease. Risk: low.
 5. **Pages talk to the hub over NATS WebSocket.** DEC-U54 says every page is served first; DEC-U55 says a comment
    on a served page reaches the server at once and an agent is told. No HTTP server exists yet. The embedded
-   server can open a loopback WebSocket port, and the page then reads values, watches them and calls requests
+   server can open a loopback WebSocket port. The page then reads values, watches them and calls requests
    with the same contracts as every other client. Goes away: a planned own HTTP data API and push channel
    (PG1.2 `pages/data/`). A small static file server stays for the page itself. Risk: medium; the workspace token
    reaches the browser (loopback only), and the page carries the NATS JavaScript client (about 50 KB).
@@ -48,23 +50,23 @@ as those tools are meant to be used, and which dependencies SE drops.
    `cue` command to write `hub/contracts/contracts.json`; `msg/types.go` and `msg/check.go` (about 450 lines)
    restate each CUE type and rule in Go, kept equal by a test. `msg/wiring.go` (357 lines) and
    `registry/manifest.go` (461 lines) check YAML with hand-written strict rules. Proposal: take
-   `cuelang.org/go` v0.15.4 (SP2: +8.9 MB stripped), let the hub and the modules check messages, wiring,
-   manifests, `se.yaml` and front matter against CUE definitions, and generate the Go types with
+   `cuelang.org/go` v0.15.4 (SP2: +8.9 MB stripped). Let the hub and the modules check messages, wiring,
+   manifests, `se.yaml` and front matter against CUE definitions. Generate the Go types with
    `cue exp gengotypes`. Goes away: `msg/check.go`, the hand-written types, the strict-reading code of the
    wiring and manifest loaders, and the JSON export step. Risk: medium; compile of `contracts.cue` is 58 ms, so
    it runs in the long-lived hub and modules, never in the 50 ms hook process.
 7. **Template inheritance: CUE narrows, it does not replace.** The person blessed PS2.1 with "a child can widen
    or replace a parent field, like normal inheritance". CUE cannot do that (SP2, correction 3). CUE's intended
    way: a parent leaves out, or gives only a default for (`*"open" | string`), any field a child may change; a
-   child embeds the parent. Where a real replace is needed, SE resolves the chain itself before CUE sees it:
-   the child names its parent, SE copies the parent's fields and lets the child's fields win, then CUE closes
+   child embeds the parent. Where a real replace is needed, SE resolves the chain itself before CUE sees it.
+   The child names its parent, and SE copies the parent's fields and lets the child's fields win. Then CUE closes
    and checks the result. Proposal: both, with the narrowing form as the default and a marked override as the
    exception. Risk: medium; the person should confirm the rule.
 8. **Drop what does not pull its weight.** jj (planned for undo only, SP3 not run) does what Git's reflog already
-   does for a commit, a merge and a checkout: drop SP3, build UN1 on the reflog. `BurntSushi/toml` serves three
+   does for a commit, a merge and a checkout. Drop SP3 and build UN1 on the reflog. `BurntSushi/toml` serves three
    old readers (`state/setting.go`, `learn/retro.go`, `checks/blocklist.go`) that DEC-U13 and PS2.5 retire: drop
-   it with ST1.5. `gopkg.in/yaml.v3` goes once CUE reads the YAML (CUE brings its own copy, `go.yaml.in/yaml/v3`;
-   keep only that one where a comment-keeping edit of `se.yaml` needs a node API). Git, GitHub, Vale, git-cliff
+   it with ST1.5. `gopkg.in/yaml.v3` goes once CUE reads the YAML. CUE brings its own copy, `go.yaml.in/yaml/v3`.
+   Keep only that one where a comment-keeping edit of `se.yaml` needs a node API. Git, GitHub, Vale, git-cliff
    and obs-html are used as intended.
 
 ## How big each dependency is
@@ -104,9 +106,9 @@ to do by hand.
 | Config reload | no | swap of a module version (DEC-U46, bench2: two reloads, about 1 ms each) | as planned | HUB1.4 | as planned |
 | JetStream, streams | no (SP1: "later") | none | turn on in the hub (`JetStream: true`, store in the runtime or state folder). One stream per workspace for the Log: `log.<workspace>.<session>`, read back by subject filter, limits by age and size. Replaces `log/append.go`, `log/read.go`, `io/logfile/logfile.go`. The step log and the op log (`learn/steplog.go`, `learn/oplog.go`) become subjects of the same stream | LOG1.1, LOG1.2, LN, HUB1.1 | medium |
 | JetStream, key-value | no | DEC-U41 "save values on idle stop"; DEC-U46 state sets, sidecars, the process model `pm.<workspace>` answered "from memory" | one bucket per workspace for values (`Write` puts, `Read` gets, `Watch` watches; the contract default is written once when the bucket is made, so `fallback` goes). One bucket per workspace for module state sets (keys `<module>.<key>`). Buckets for local notes, findings and the index snapshot | HUB1.2, HUB1.4, LOG1.3, IT1.1, CK1, CL1 | medium |
-| KV compare-and-set and per-key TTL | no | DEC-U46 claims ("free at zero claims, die with their claimer"); "a second copy must never start" | a claim is a KV key made with `Create` (fails if it exists); the hub deletes the keys of a connection when the server reports its disconnect. Module "one copy" lock: `Create` of `module.<name>.<version>`, freed on disconnect. The hub itself keeps its OS lock, since no server runs before it | HUB1.7, HUB1.4 | small |
+| KV compare-and-set and per-key TTL | no | DEC-U46 claims ("free at zero claims, die with their claimer"); "a second copy must never start" | a claim is a KV key made with `Create` (fails if it exists). The hub deletes the keys of a connection when the server reports its disconnect. Module "one copy" lock: `Create` of `module.<name>.<version>`, freed on disconnect. The hub itself keeps its OS lock, since no server runs before it | HUB1.7, HUB1.4 | small |
 | Object store | no | none | no fit found. Snapshots and review copies are files for people (DEC-U55); module binaries come from the remotes (DEC-U47). Do not use | | none |
-| Micro service framework (`nats.go/micro`) | no | named in DEC-U46, no card | every module is a micro service: name, version and protocol version in metadata (the start handshake), endpoints per request name, queue group, `$SRV.PING` and `$SRV.INFO` for discovery, `$SRV.STATS` for counts, errors and processing time. Replaces the `answering` map in `route.go`, the planned own handshake and the per-request timing of DEC-U44 | HUB1.6 (new), HUB1.4, EX1 (help can list services) | medium |
+| Micro service framework (`nats.go/micro`) | no | named in DEC-U46, no card | every module is a micro service. It has name, version and protocol version in metadata (the start handshake). It has endpoints per request name, a queue group, `$SRV.PING` and `$SRV.INFO` for discovery, and `$SRV.STATS` for counts, errors and processing time. Replaces the `answering` map in `route.go`, the planned own handshake and the per-request timing of DEC-U44 | HUB1.6 (new), HUB1.4, EX1 (help can list services) | medium |
 | System events (`$SYS`) | no | none | connect and disconnect events drive claims, module crash detection and restart limits (DEC-U46), and the idle check in `daemon.go` (now a ticker over `NumClients`) | HUB1.7 | small |
 | Monitoring (`Varz`, `Connz`, `Accountz`, `Jsz`, in process, no HTTP port) | no | none | the status bar (AB5) and the machinery check (CK1.4) read connections, modules, slow consumers and store use from the server object; no own counters | AB5, CK1.4 | small |
 | WebSocket listener | no | pages are served first (DEC-U54), comments reach the server at once (DEC-U55) | open a loopback WebSocket port; pages use the NATS JavaScript client with the workspace token, under the same contracts as every other client. No own HTTP data API, no own push channel | PG1.2, PG3.1, CP1 later | medium |
@@ -115,9 +117,12 @@ to do by hand.
 | Leaf nodes, clustering, gateways | no | none | no: GitHub is the only shared state between machines (DEC-U43) and a cloud session cannot be reached | | none |
 | Auth callout, JWT, nkeys | no (compiled in as indirect deps) | none | no: per-workspace tokens against mistakes are enough (SP1 threat model) | | none |
 
-What stays SE's own, on purpose: the standing file `hub.json` (a client must find the hub before NATS can help),
-the start claim `hub.starting`, the hub's OS lock, and the token book `workspaces.json` (it is read before the
-first client is checked; moving it into KV gains little).
+What stays SE's own, on purpose:
+
+- the standing file `hub.json` (a client must find the hub before NATS can help);
+- the start claim `hub.starting`;
+- the hub's OS lock;
+- the token book `workspaces.json` (it is read before the first client is checked; moving it into KV gains little).
 
 ## CUE
 
@@ -125,12 +130,12 @@ CUE today is a design-time tool behind a Python script. SE's Go code restates it
 
 | Feature | Used | Planned | Proposal | Packages affected | Effort |
 |---|---|---|---|---|---|
-| Schemas and validation | `cue export` in `contracts63.py`; Go restates the rules in `msg/check.go` and `msg/types.go`, kept equal by `TestFieldsMatchContracts` | PS2.2 items against templates | embed `contracts.cue` (`go:embed`), compile it once in the hub and in each module, check every message that crosses the hub against its definition with SP2's field walk (all errors, each with field and line). Delete `msg/check.go`. Hooks do not compile CUE: their messages are checked by the hub on arrival | MSG1.4 (new), HUB1.2 | medium |
+| Schemas and validation | `cue export` in `contracts63.py`; Go restates the rules in `msg/check.go` and `msg/types.go`, kept equal by `TestFieldsMatchContracts` | PS2.2 items against templates | embed `contracts.cue` (`go:embed`) and compile it once in the hub and in each module. Check every message that crosses the hub against its definition with SP2's field walk (all errors, each with field and line). Delete `msg/check.go`. Hooks do not compile CUE: their messages are checked by the hub on arrival | MSG1.4 (new), HUB1.2 | medium |
 | Go types from CUE (`cue exp gengotypes`, CUE v0.12 and later) | no; types are hand-written | none | generate `msg/types.go` from `contracts.cue` with `go generate`; the field test goes. The command is marked experimental: pin it with the library version | MSG1.4 | small |
 | Defaults | `contracts.json` carries a default per value; `route.go` `fallback` decodes it by hand | settings defaults per manifest | defaults are CUE defaults (`*x \| T`); the value bucket is seeded from them; `se.yaml` defaults come from the same definitions | HUB1.2, ST1.1 | small |
-| Unification for wiring and manifests | no: `msg/wiring.go` and `registry/manifest.go` read YAML strictly by hand | MF1.1 "manifest schema and loader" | `#Manifest` and `#Wiring` definitions in CUE; a wiring entry unifies with the name it binds, so a type mismatch or an unknown name is a CUE error at the line. The files stay YAML (DEC-6a); CUE reads YAML. The Go loaders keep only the binding | MF1.1, MSG1.3 | medium |
+| Unification for wiring and manifests | no: `msg/wiring.go` and `registry/manifest.go` read YAML strictly by hand | MF1.1 "manifest schema and loader" | `#Manifest` and `#Wiring` definitions in CUE; a wiring entry unifies with the name it binds. So a type mismatch or an unknown name is a CUE error at the line. The files stay YAML (DEC-6a); CUE reads YAML. The Go loaders keep only the binding | MF1.1, MSG1.3 | medium |
 | Config merge (`se.yaml` layers) | `settings/resolve.go` walks layers by hand (session over project over default) | ST1.1 to ST1.4 | CUE checks each layer and fills defaults. CUE does not do "later layer wins"; two concrete values conflict. So SE keeps the precedence walk and the source of each value (CUE does not record where a value came from; DEC-6b, SP2). The type checks and the default table in `resolve.go` go | ST1.1 | small |
-| Templates and derivation | none built | PS2.1 to PS2.6, blessed with "a child can widen or replace a parent field" | CUE derives by embedding and only narrows (SP2). CUE's way to allow change: the parent gives a default or leaves the field out. For a true replace, SE resolves the chain first: the child names its parent with an `@extends()` attribute, SE builds the child from the parent's fields with the child's fields winning (about 100 lines over `cue.Value`), then CUE closes and checks it. Propose the narrowing form as the rule and `@override` on a field as the marked exception | PS2.1 | medium |
+| Templates and derivation | none built | PS2.1 to PS2.6, blessed with "a child can widen or replace a parent field" | CUE derives by embedding and only narrows (SP2). CUE's way to allow change: the parent gives a default or leaves the field out. For a true replace, SE resolves the chain first: the child names its parent with an `@extends()` attribute. SE builds the child from the parent's fields with the child's fields winning (about 100 lines over `cue.Value`). Then CUE closes and checks it. Propose the narrowing form as the rule and `@override` on a field as the marked exception | PS2.1 | medium |
 | Nested and parameterised steps | none built | PS1.1, PS1.2 | as SP2: steps close their parameters, tags as a set, two hashes per use | PS1 | as planned |
 | Computed fields and derivations | none | IT2.3 computes derivations from named values, refuses flow, caches with inputs | write a derivation as a CUE expression over named values; CUE computes it and refuses a cycle. SE keeps the cache key (the input hashes) and the flow rule | IT2.3 | medium |
 | Policy data | block list in TOML (`checks/blocklist.go`), guard rules in Go (`checks/guard.go`) | PS3 guards as settings | the block list becomes CUE data with a schema, checked at load. The shell parsing in `guard.go` stays Go: CUE is not a parser | PS3.1, PS3.2 | small |
@@ -148,10 +153,16 @@ is natural: CUE lives in the hub and the modules, which compile once.
 
 ## Git
 
-Git is used as intended: commits with trailers for checkpoints (DEC-4b), one kept `cat-file --batch-command`
-process for reads and a process per other call (SP10, `io/git/kept.go`, `io/git/real.go`), tags, merges,
-fast-forward, a tracked pre-push hook (DEC-7e), and worktrees for workers (WE1). Remotes are the person's special
-case and are left as they are.
+Git is used as intended:
+
+- commits with trailers for checkpoints (DEC-4b);
+- one kept `cat-file --batch-command` process for reads and a process per other call (SP10, `io/git/kept.go`,
+  `io/git/real.go`);
+- tags, merges and fast-forward;
+- a tracked pre-push hook (DEC-7e);
+- worktrees for workers (WE1).
+
+Remotes are the person's special case and are left as they are.
 
 | Feature | Used | Planned | Proposal | Packages affected | Effort |
 |---|---|---|---|---|---|
@@ -165,14 +176,19 @@ case and are left as they are.
 
 ## GitHub
 
-Used enough, and as intended: issues as the plan, labels for states, comments for answers, ETag polling with the
-head probe, and blocked-by issue dependencies read from `issue_dependencies_summary` (SP4).
+Used enough, and as intended:
+
+- issues as the plan;
+- labels for states;
+- comments for answers;
+- ETag polling with the head probe;
+- blocked-by issue dependencies read from `issue_dependencies_summary` (SP4).
 
 | Feature | Used | Planned | Proposal | Packages affected | Effort |
 |---|---|---|---|---|---|
 | Issues, labels, comments, ETags | yes (cockpit, `gh api`) | VC3.1, WQ2 | keep | | none |
 | Issue dependencies (blocked by) | probed in SP4 | WQ2.1 reads links | make the card's `in:` list the blocked-by links; "ready" then needs no read of its own (SP4) | WQ2.1 | as planned |
-| Sub-issues | no | none | a group of `packages.yaml` (for example HUB1) as a parent issue with its packages as sub-issues: the cockpit gets the grouping and a progress count from GitHub | WQ2.1, IS1 | small |
+| Sub-issues | no | none | a group of `packages.yaml` (for example HUB1) as a parent issue with its packages as sub-issues. The cockpit gets the grouping and a progress count from GitHub | WQ2.1, IS1 | small |
 | Projects, issue types | no | none | no: the cockpit is the view (DEC-U43) | | none |
 | Actions | no | none | no: checks run before push on the worker's machine (DEC-7e); a second run on GitHub would be a second gate | | none |
 | Releases and Pages | no | VC3.2, CK5.6 | as planned | | as planned |
@@ -223,7 +239,7 @@ Changed packages:
 
 - **SP1 answer 3** ("JetStream: later") is closed by HUB1.5: JetStream now.
 - **HUB1.1** adds the custom dialer that follows the hub to its new port.
-- **HUB1.4** follows DEC-U46 (its card still says "on first use"), and builds on HUB1.5 to HUB1.7: state sets are KV
+- **HUB1.4** follows DEC-U46 (its card still says "on first use"), and builds on HUB1.5 to HUB1.7. State sets are KV
   key ranges, not hub memory; no save and load on idle stop.
 - **MSG1.3** (wiring) and **MF1.1** (manifests): the schema is a CUE definition; the loader keeps only the binding.
 - **LOG1.1 and LOG1.2**: a JetStream stream per workspace, subject per session; `se log` reads it. **LOG1.3**:

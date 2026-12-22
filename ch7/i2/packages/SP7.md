@@ -49,5 +49,5 @@ scheduled-task route. The shell route stays open and needs the Bash guard of AB4
 - Question for the person: the hook input carries no sender. Is the proof "the line came in on the session's input
   channel" strong enough, when an agent with a shell can start `claude -p "/se:cfg ..."` itself? The note, finding 2,
   gives the options. No record answers it.
-- The desktop app, VS Code and a line the person types in the Claude app for a cloud session need the person's
-  machine or the person's hands. The note, "Needs the person", lists the steps.
+- These need the person's machine or the person's hands. They are the desktop app, VS Code, and a line the
+  person types in the Claude app for a cloud session. The note, "Needs the person", lists the steps.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """6.4 cut check (ad hoc, until the Go plan tool PL1 replaces it). Reads ch6/i2/packages.yaml and checks:
 fields and kinds, unique IDs, inputs that exist, no cycle, every requirement unit of the 5.6 trace and every 5.4
 decision served, every standard name of 6.3 owned by exactly one package, every page of IF4.c its own page package,

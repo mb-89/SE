@@ -7,7 +7,8 @@ title: "build your product on two fronts"
 # Story 11: build your product on two fronts
 
 **Want**
-As a user, I want SE to plan the build of my product and run it on two fronts, design ahead and build behind, so that agents work in parallel and I only review.
+
+As a user, I want SE to plan the build of my product and run it on two fronts, design ahead and build behind. The goal is that agents work in parallel and I only review.
 
 | You do | SE does |
 |---|---|

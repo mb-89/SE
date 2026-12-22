@@ -78,6 +78,7 @@ func newRouter(name string, closed error) *router {
 // of the subject.
 type sub struct {
 	conn    *memConn
+	group   bool // a responder: one of them gets each request
 	fn      func([]byte) []byte
 	pattern string
 	any     func(subject string, data []byte) []byte
@@ -185,13 +186,20 @@ func (c *memConn) Publish(subject string, data []byte) error {
 }
 
 func (c *memConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, &sub{conn: c, fn: fn})
+}
+
+func (c *memConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, &sub{conn: c, fn: fn, group: true})
+}
+
+func (c *memConn) subscribe(subject string, s *sub) (func(), error) {
 	if strings.ContainsAny(subject, " *>") {
 		return nil, fmt.Errorf("%s takes no wildcard subject: %q", c.r.name, subject)
 	}
 	if _, err := c.subs(subject); err != nil {
 		return nil, err
 	}
-	s := &sub{conn: c, fn: fn}
 	key := c.account + " " + subject
 	c.r.mu.Lock()
 	c.r.subs[key] = append(c.r.subs[key], s)
@@ -215,13 +223,18 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 		}
 		return reply, nil
 	}
-	ask := func() []byte {
+	ask := func() (first []byte) { // every subscriber gets the request, as on the real hub, and one responder
+		answered := false
 		for _, s := range subs {
-			if r := s.fn(slices.Clone(data)); r != nil {
-				return r
+			if s.group && answered {
+				continue
+			}
+			answered = answered || s.group
+			if r := s.fn(slices.Clone(data)); first == nil {
+				first = r
 			}
 		}
-		return nil
+		return first
 	}
 	var r []byte
 	if c.r.clock == nil {

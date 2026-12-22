@@ -9,8 +9,8 @@ estimate_min: 90
 ---
 # CP1 Cockpit as one HTML file on GitHub
 
-Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
-queues fill one item at a time (CP1.2).
+Outcome: the person opens the cockpit and sees within about one second whether it is connected. Then the person
+sees the queues fill one item at a time (CP1.2).
 
 ## For the person
 
@@ -20,8 +20,8 @@ You bless these points. Everything after this list is technical and mine to deci
    install, keeps no data of its own and talks only to GitHub.
 2. **What you see:** three collapsible queues with counts: "Waiting for you", "Being worked on" and "Buffer" (work
    agents can do without you). Done work and blocked work are not shown; a line at the bottom counts them.
-3. **How you answer:** a waiting item opens with its "For the person" summary, a link to the full issue, and three
-   buttons: Bless (or Accept), Bless with changes, Send back. The last two need typed text.
+3. **How you answer:** a waiting item opens with its "For the person" summary and a link to the full issue. It has
+   three buttons: Bless (or Accept), Bless with changes, Send back. The last two need typed text.
 4. **Your answer is written once:** a comment with your text and a fingerprint of what you read, then a label. If the
    issue changed after you opened it, the page refuses the answer and shows the new version.
 5. **Token:** a fine-grained GitHub token for this repository only (issues read and write). The page keeps it in
@@ -44,13 +44,13 @@ the proof rule was relaxed by the person during the build; the rule below is the
    shows who wrote each answer and the app it came through, if any. There is no bot-account fallback.
 
 What this adds to the build: tests T13, T14 and T15. An answered item shows its author, for example "by
-pat-person via claude". An item whose state says answered but whose newest answer is missing, unreadable or does
-not fit the state shows under "Problems" as "no valid answer". The setting "Person's login" is gone.
+pat-person via claude". Sometimes an item's state says answered, but its newest answer is missing, unreadable or does
+not fit the state. Such an item shows under "Problems" as "no valid answer". The setting "Person's login" is gone.
 
 ## Bottom line
 
 The cockpit is a hand-written HTML file with plain JavaScript and no build step. It reads the work packages from
-the issues of one repository, sorts them into three queues by their `se:` state label, and writes the person's
+the issues of one repository and sorts them into three queues by their `se:` state label. It writes the person's
 answers back as one comment and one label change. Agents and the cockpit never talk; the issues are the only
 shared state. This file also fixes the issue protocol that IS1.1, WQ2 and WQ5 must write and read. You decide the
 six points above.
@@ -76,9 +76,9 @@ six points above.
 | D3 | Talk to `api.github.com` only, through REST, with `X-GitHub-Api-Version: 2022-11-28`. | GitHub answers `Access-Control-Allow-Origin: *` and exposes `ETag` and the rate headers, so a `file://` page (origin `null`) can call it with a token (checked against this repository). | GraphQL: no ETags, every query costs points. A local proxy or server: an install, and DEC-U43 forbids it. |
 | D4 | Poll with SP4's head probe: `GET /issues?labels=se:package&state=all&sort=updated&direction=desc&per_page=1` with `If-None-Match`, every 5 seconds (setting, minimum 2). On a 200, one `since=` read of the changed issues. Every request uses `fetch` with `cache: "no-store"`; the page keeps the ETags itself. | A 304 costs no rate (SP4: 24 of 24). `no-store` stops the browser from serving GitHub's `max-age=60` copy (SP4 finding 6). `state=all` lets the page see a close and drop the item. | Polling every page (5 calls, a page re-read for one change). The browser's own HTTP cache: it can serve a 60-second-old list. Events API: it lags by minutes. |
 | D5 | Ask GitHub for rendered HTML (`Accept: application/vnd.github.full+json`), and pass `body_html` through an allowlist sanitizer before it enters the page. | GitHub renders the issue as the person sees it on github.com. The sanitizer is a second wall: the token sits in this page's storage. | A Markdown library in the page: more code, and its own escape bugs. Trusting `body_html` alone: one GitHub bug would expose the token. A sandboxed iframe per summary: sizing and links get awkward; the allowlist is simpler. |
-| D6 | The summary is the section under the heading "For the person" in the body: the first one for a design input, the one inside "Output" for an output. Without it, the item shows "No summary" and only Send back is offered. | The brief already demands this section in every package file, and IS1.2 copies the file into the body. A missing summary is a broken package, not a reason to bless blind. | A summary in a separate comment: two places to keep in step. The first N lines of the body: front matter and headings come first. |
+| D6 | The summary is the section under the heading "For the person" in the body. For a design input it is the first one. For an output it is the one inside "Output". Without it, the item shows "No summary" and only Send back is offered. | The brief already demands this section in every package file, and IS1.2 copies the file into the body. A missing summary is a broken package, not a reason to bless blind. | A summary in a separate comment: two places to keep in step. The first N lines of the body: front matter and headings come first. |
 | D7 | Each answer carries `body_sha256`, the SHA-256 of the raw issue body the person read (WebCrypto). | WQ5.3 binds a bless to its content. An agent can check that the person blessed what it wrote. | The issue's `updated_at`: it also changes for a label or a comment. |
-| D8 | Write once, in SP4's order: read the issue again with `If-None-Match`; on 304, post the answer comment, then change the labels; on 200, refuse and show the new version. | GitHub has no `If-Match` on issues (SP4). This keeps the open window to one round trip. | Writing blind: an answer to text the person never saw. |
+| D8 | Write once, in SP4's order: read the issue again with `If-None-Match`. On 304, post the answer comment, then change the labels. On 200, refuse and show the new version. | GitHub has no `If-Match` on issues (SP4). This keeps the open window to one round trip. | Writing blind: an answer to text the person never saw. |
 | D9 | The comment is the record; the label is the index. If the label change fails after the comment, the page retries it on the next poll. | One comment is the person's answer with its text; labels are only for filtering and can be fixed from the comment. | Label first: a label without its text loses the person's words. |
 | D10 | Token in `localStorage` under `se-cockpit.token`. "Forget token" deletes it. The help says how to revoke it on GitHub. | The person asked for local storage. A repository-only token with issues access limits the harm. | Session storage only: the person types the token after every browser restart. A token in the file: the file goes into Git. |
 | D11 | The API base can change only to `http://127.0.0.1` or `http://localhost` (for the fake), through `#api=` in the page address. | The tests need a fake GitHub. Any other host could steal the token through a crafted link. | A free setting for the API base. |
@@ -146,8 +146,8 @@ any host other than the fake fails the test.
 |---|---|---|
 | T1 | The page opens from disk with only the fake reachable; it loads no other resource; the file is one file under 100 KB. | No install, no other host |
 | T2 | First use with empty storage shows the token help with every step; the menu opens it again; "Forget token" empties `se-cockpit.token`. | Token help walks a first use |
-| T3 | A fake with one issue per state row puts each in the right queue, with the right counts; closed, accepted and blocked issues are not shown; the bottom line counts them; each queue collapses. | Three queues |
-| T4 | A waiting item shows exactly its "For the person" section (input or output section by its label), the issue link and three buttons; an item without the section offers only Send back. | Summary |
+| T3 | A fake with one issue per state row puts each in the right queue, with the right counts. Closed, accepted and blocked issues are not shown; the bottom line counts them. Each queue collapses. | Three queues |
+| T4 | A waiting item shows exactly its "For the person" section (input or output section by its label), the issue link and three buttons. An item without the section offers only Send back. | Summary |
 | T5 | Bless writes one comment with the machine line and the right `body_sha256`, then removes the wait label and adds the new one. Bless with changes and Send back refuse an empty text. | A bless writes a label and a comment |
 | T6 | The fake changes the body after the page shows it; Bless writes nothing and the new version shows. | Write once on a stale read |
 | T7 | Twenty polls with nothing changed: every request carries `If-None-Match`, the fake answers 304, and the fake's rate count does not move. The fake answers `Cache-Control: max-age=60`, and it still sees every poll. | Unchanged poll costs no rate |
@@ -155,10 +155,10 @@ any host other than the fake fails the test.
 | T9 | A body with `<script>`, an `onerror` attribute and a `javascript:` link shows none of them and runs nothing. | Sanitizer |
 | T10 | A 401 opens the help with "token refused"; a 403 with `Retry-After` stops polling for that time and says so; | Errors |
 | T11 | `#api=https://example.com` is refused, and the token goes to no host but the API base. | Token stays home |
-| T13 | Answered items in the fake: answers by the person, by the person through an app, and by a bot all count, and each shows its author and app. An answer that does not fit the state, and a missing answer, show under "Problems" as "no valid answer". | Who answered |
+| T13 | Answered items in the fake: answers by the person, by the person through an app, and by a bot all count. Each shows its author and app. An answer that does not fit the state, and a missing answer, show under "Problems" as "no valid answer". | Who answered |
 | T14 | A bot's token blesses an item, and GitHub marks the comment with an app; the item moves on and shows "by agent[bot] via claude". | Any token answers |
 | T15 | A colleague's token answers an item; the comment carries the colleague's login, and the page shows it as their answer. | Any account |
-| T12 | Read probe, not in the normal suite: the page, from `file://`, reads `mb-89/SE` twice with the head probe; the second read is a 304 and `X-RateLimit-Used` does not move. No write. | Real GitHub, read only |
+| T12 | Read probe, not in the normal suite: the page, from `file://`, reads `mb-89/SE` twice with the head probe. The second read is a 304 and `X-RateLimit-Used` does not move. No write. | Real GitHub, read only |
 
 ## Findings for later packages
 
@@ -195,8 +195,9 @@ tests against the fake pass, three runs in a row after the last change from the 
 ### For the person
 
 1. **What you accept:** the file `tools/cockpit/cockpit.html`. Open it from disk; the help shows on first use.
-2. **It does what you blessed:** three queues with counts, the summary, the link and three buttons per waiting item,
-   one comment and one label change per answer, polling (every 10 seconds since part 3) at no rate when nothing changed.
+2. **It does what you blessed:** three queues with counts, and the summary, the link and three buttons per waiting
+   item. One comment and one label change per answer. Polling (every 10 seconds since part 3) costs no rate when
+   nothing changed.
 3. **Who answered, as you asked:** every answer counts, from any login, through an app or not. Each answered item
    shows its author and app, for example "by pat-person via claude". An answered state without a fitting answer
    shows under "Problems".
@@ -250,9 +251,9 @@ The person added three requests to the same send back.
    repository, with a link to help. The other repositories still work, and the line goes once the repository answers.
 3. **Clearer problems:** the list now says, for example, "state se:sent-back has no answer comment", or "does not
    fit the newest answer comment". The help chapter "Problems" explains each one and what to do.
-4. **Help chapter "For agents":** the full issue format: labels, the blocked rule, the title, the body sections,
-   who writes what, the answer comment, how an agent reads it and moves on, and one example each for an input and
-   an output. It is marked as for agents, and it names no organisation.
+4. **Help chapter "For agents":** the full issue format. It gives labels, the blocked rule, the title, the body
+   sections, who writes what and the answer comment. It gives how an agent reads the comment and moves on, and one
+   example each for an input and an output. It is marked as for agents, and it names no organisation.
 5. **Where agents find it:** at the top of the HTML file, in `<script type="text/llms.txt" id="for-agents">`,
    with a pointer comment above it. The help chapter shows the same text.
 
@@ -264,13 +265,13 @@ The person added three requests to the same send back.
   puts the same Markdown inline, in `<script type="text/llms.txt">`. Browsers ignore that script type, so the
   person does not see it; an agent that reads the raw HTML does. No standards body has adopted it.
 
-The page follows that proposal, with the llms.txt shape, and adds `id="for-agents"` and a comment at the top of the
+The page follows that proposal, with the llms.txt shape. It adds `id="for-agents"` and a comment at the top of the
 file, so that a plain search finds it. The chapter says so.
 
 **Tests.** T21 (several repositories, a 404 and a 403 repository) was written first and failed for its reason: the
 fake knew only one repository (`Cannot read properties of undefined (reading 'add')`). T22 (the agent block) was
-written after the block and passed at once; it has no red run. T2, T13, T17 and T19 changed with the requirements:
-the stored setting is now a list, the problem texts are new, and there are seven chapters. All 21 tests pass in six
+written after the block and passed at once. It has no red run. T2, T13, T17 and T19 changed with the requirements.
+Now the stored setting is a list, the problem texts are new, and there are seven chapters. All 21 tests pass in six
 runs in a row.
 
 ### Send back 1, part 3: poll every 10 seconds, spread over the repositories
@@ -292,14 +293,14 @@ and, with four repositories, the round-robin order and the even spread. All 22 t
 1. **"Help":** the menu button reads just "Help", on every screen and before the first use. The token chapter
    still opens by itself on the first use.
 2. **An answer moves the item at once:** after Bless, Accept or Send back, the item leaves "Waiting for you" at
-   once and shows in the queue of its new state. A bless or a send back goes to the Buffer; an accept is done and
+   once. It shows in the queue of its new state. A bless or a send back goes to the Buffer; an accept is done and
    is no longer shown. The page does not wait for a poll; the next poll confirms the new state.
 3. **A failed write puts it back:** if GitHub refuses the write, or the issue changed in the meantime, the item
-   returns to "Waiting for you", open, with the reason and with your typed text kept.
+   returns to "Waiting for you". It is open, with the reason and with your typed text kept.
 
 Tests: T2 now checks the "Help" label; it was red first (`got "Help: set up the token"`). T24 was red first
-(`timeout waiting for moved to the buffer at once`); it checks the move within one second with a slow GitHub, no
-poll, and the put-back with the error and the text after a failed write. All 23 tests pass, three runs in a row.
+(`timeout waiting for moved to the buffer at once`). It checks the move within one second with a slow GitHub and no
+poll. It also checks the put-back with the error and the text after a failed write. All 23 tests pass, three runs in a row.
 
 ### Send back 1, part 5: the ticket itself, bottom line first
 
@@ -310,7 +311,7 @@ The person asked to see the ticket itself, written BLUF with progressive disclos
 1. **The ticket, not only the summary:** an open item shows the issue body, rendered by GitHub. Open: the title,
    "For the person" and "Bottom line". Every other section is folded and opens on a tap.
 2. **Output first:** for an output, "Output" comes first, with its "For the person" open and its other parts
-   folded; the whole design input is folded below it.
+   folded. The whole design input is folded below it.
 3. **Safe:** the only raw HTML kept from a body is `<details>` and `<summary>`. No script runs, and no image loads:
    an image shows as a link. Wide tables scroll inside their own box, so the page does not scroll sideways on a phone.
 4. **For agents:** the chapter now states the rule: write the body BLUF, with progressive disclosure; plain
@@ -322,7 +323,7 @@ they are cleaned.
 
 Tests: T25 (the ticket: what is open, what is folded, the output order, the image link, `<details>` kept) was red
 first (`assert: For the person open`). T26 (the open ticket at 412 px, every fold open) passed at once before the
-build, because there was nothing to fold yet; after the build it checks the folds and the table. T22 now checks the
+build, because there was nothing to fold yet. After the build it checks the folds and the table. T22 now checks the
 format rule. All 25 tests pass, three runs in a row.
 
 ### Bug: an item stayed in the wrong state after an answer
@@ -373,7 +374,7 @@ All 29 tests pass, three runs in a row.
 **For the person:**
 
 1. **Replies come to the cockpit:** when an agent answers your send back or your note, its comments show at the top
-   of the item as "Reply to your note", newest first, rendered like the body. The queue marks the item "reply". Only
+   of the item. They show as "Reply to your note", newest first, rendered like the body. The queue marks the item "reply". Only
    comments written after your latest answer count.
 2. **Estimates:** each item shows its calibrated time, for example "about 30 min". The page measures each finished
    build from the issue events (`se:build` added to `se:wait-output` added). It reads them once per item and keeps
@@ -385,7 +386,8 @@ All 29 tests pass, three runs in a row.
    setting, default 90 min) it says "meets the target", or "below target: bless about 50 min more". Items without
    an estimate are counted apart ("1 without estimate").
 5. **For agents:** how to reply (an ordinary comment, never an `se:answer` comment, no plain confirmations, state
-   back to the wait label), and the `estimate_min` rule (always your own guess; you never see the calibration).
+   back to the wait label). The chapter also has the `estimate_min` rule (always your own guess; you
+   never see the calibration).
 
 Rate: comments are read with ETags for waiting items too, only when the issue changed. Events cost one read per
 finished item, ever, and one read per running build per page start.
@@ -406,7 +408,7 @@ check the new help and agent text. All 32 tests pass, three runs in a row.
    is done, n packages become free (it is their only open blocker). "DEP n": n open packages depend on it, directly
    or through others. A zero is dimmed. Links across repositories count.
 3. **Cache:** the page keeps its last state in IndexedDB. A reload shows it at once ("from cache, checking…"), then
-   asks one head probe per repository; unchanged, that is 2 requests and 0 rate for two repositories. Only changed
+   asks one head probe per repository. Unchanged, that is 2 requests and 0 rate for two repositories. Only changed
    issues are read again, with their comments and links.
 4. **Settings** shows the requests of this page load and of all page loads. **Clear cache** deletes the cache and
    reads everything again. "Read everything again" in the menu skips the cache. "Forget token" also clears it.
@@ -418,8 +420,8 @@ more. T1 now allows 150 KB.
 
 Rate: dependency links are read only for issues that have blockers, and again only when such an issue changed.
 
-Tests: T34 (versions), T35 (BUF and DEP, cross-repository, reads only where needed, 412 px) and T36 (reload from
-cache, two head probes, counter, Clear cache, help) were red first. Red lines: `assert: versions first: fold`,
+The tests are T34 (versions), T35 (BUF and DEP, cross-repository, reads only where needed, 412 px) and T36.
+T36 covers reload from cache, two head probes, counter, Clear cache and help. All three were red first. Red lines: `assert: versions first: fold`,
 `timeout waiting for tags of #1`, `timeout waiting for cache saved`. T14 now waits for the poll that confirms the
 app. All 35 tests pass, four runs in a row.
 
@@ -429,8 +431,8 @@ The person removed the buffer target: the 90 minutes was only an example, and th
 
 **For the person:**
 
-1. The target is gone: no setting, no "below target" or "meets the target" text, no "bless about N min more", and
-   nothing about it in the help.
+1. The target is gone: no setting, no "below target" or "meets the target" text. There is also no
+   "bless about N min more", and nothing about it in the help.
 2. Kept: the two calibrated durations. The Buffer says how long it is ("Buffer: about 40 min with 4 workers"), and
    "Being worked on" says how long the builds still need.
 
@@ -440,8 +442,8 @@ step had read the queues before a new start was done. All 35 tests pass, four ru
 
 ### CP1.2: connection first, then the queues fill one item at a time
 
-Outcome: the person opens the cockpit and sees within about one second whether it is connected, then sees the
-queues fill one item at a time. **Reached.**
+Outcome: the person opens the cockpit and sees within about one second whether it is connected. Then the person
+sees the queues fill one item at a time. **Reached.**
 
 **For the person:**
 
@@ -485,8 +487,8 @@ queues fill one item at a time. **Reached.**
 `cp1-10`, so the first load after the update reads everything once. Open issues come in pages of 25, closed ones in
 pages of 100. A blocker outside the schedule (not built, not blessed) does not hold an item back in the schedule.
 
-Tests: T39 (order), T40 (connection first, fill by page and by item), T41 (error part-way), T42 (help X) and T43
-(the schedule with a small dependency tree, 4 and 2 workers) are new. T36 now tests the saved state in local
+The new tests are T39 (order), T40 (connection first, fill by page and by item) and T41 (error part-way). Also new
+are T42 (help X) and T43 (the schedule with a small dependency tree, 4 and 2 workers). T36 now tests the saved state in local
 storage. Each was red first against the page before it. Red lines: `assert: connection before the lists`,
 `page.waitForSelector: Timeout 600ms exceeded.`, `assert what loaded stays: got "[]", want "[4,7]"`, `assert no close
 button at the bottom: got 1, want 0`, a timeout on the queue time, `assert: no rendered bodies, no full bodies`. T19,
@@ -536,5 +538,5 @@ in `se/` passes.
    GitHub with a default colour.
 3. **Rate on a shared address:** without a token, GitHub limits by address. The page handles it with a pause; the
    help says a token is needed.
-4. **Device check:** the person's first use is the real browser test with a token: the queues fill, a poll gives
+4. **Device check:** the person's first use is the real browser test with a token. The queues fill, a poll gives
    304, and one bless on a test issue writes one comment and one label change.

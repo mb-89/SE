@@ -30,7 +30,7 @@ model tokens. It shows in the terminal and in a cloud session followed in the Cl
 
 ## What refutes it
 
-- The row does not show in a cloud session in the app: then the bar is a terminal extra, and the start report and
+- If the row does not show in a cloud session in the app, the bar is a terminal extra. Then the start report and
   `se check` stay for the app.
 - No part of the row can be a link on any surface: then the counts are plain text, and `se check` stays.
 

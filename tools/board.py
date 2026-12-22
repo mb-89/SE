@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Board write planner for the SE whiteboard artifact.
 
 Turns a set of element changes into the fewest db_write calls the board rules allow:

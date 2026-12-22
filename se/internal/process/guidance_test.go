@@ -2,6 +2,7 @@ package process
 
 import (
 	"fmt"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"se/internal/msg"
 	"se/internal/testkit/cost"
+	"se/internal/testkit/golden"
 	processfiles "se/process"
 )
 
@@ -186,10 +188,16 @@ func TestChangedNoteDrifts(t *testing.T) {
 	}
 }
 
-// G-7: the installed guidance has no drift from se/process/pins.cue. Run `go run ./internal/process/writepins`
-// in se/ after a change of a note: the diff of pins.cue is what a reviewer reads.
+// G-7: the installed guidance has no drift from se/process/pins.cue. After a change of a note, run
+// this test with se test --update: the diff of pins.cue is what a reviewer reads.
 func TestInstalledPins(t *testing.T) {
 	r, fs := InstalledGuidance(Full)
+	if golden.Renew() {
+		if err := os.WriteFile("../../process/pins.cue", r.Pins(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r, fs = InstalledGuidance(Full)
+	}
 	if len(fs) != 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
@@ -197,7 +205,7 @@ func TestInstalledPins(t *testing.T) {
 		t.Errorf("6.3 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
-		t.Errorf("pins.cue is not as Pins writes it; run go run ./internal/process/writepins")
+		t.Errorf("pins.cue is not as Pins writes it; remedy: %s", golden.Remedy(t))
 	}
 }
 

@@ -12,11 +12,11 @@ uses: {
 		owns:   ["ch6/usage-in-the-stories/"]
 		model: {
 			suppliers: [
-				"Chapter 2: the stories and use cases (`stories/`, `use-cases/`)",
-				"Chapter 3: the requirements",
-				"5.5: the elements and the outside interfaces",
-				"quackitect: the example format (`spec/design_output/examples.md`)",
-				"The person",
+				"Chapter 2: the stories and use cases (`stories/`, `use-cases/`).",
+				"Chapter 3: the requirements.",
+				"5.5: the elements and the outside interfaces.",
+				"quackitect: the example format (`spec/design_output/examples.md`).",
+				"The person.",
 			]
 			inputs: [
 				"Each story row (\"You do, SE does\")",
@@ -24,22 +24,22 @@ uses: {
 				"The frame of the pages: obs, obs-html, obs-html-style-generic",
 			]
 			process: [
-				"1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action) and the expected result.",
+				"1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action). Also give, for each row, the expected result.",
 				"2. Fence: each block names where it runs: shell, session, cloud or page.",
 				"3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.",
 				"4. Lean: a warning or another small reaction is not a row.",
 				"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change on the board.",
 			]
 			outputs: [
-				"Each story with its usage: the acceptance tests",
-				"The outside interfaces: commands, agent tools, page actions",
-				"The design changes with their reasons; new spikes",
+				"Each story with its usage: the acceptance tests.",
+				"The outside interfaces: commands, agent tools, page actions.",
+				"The design changes with their reasons; new spikes.",
 			]
 			customers: [
-				"6.2 Consistency check: what the walk changed",
-				"6.3 Contracts: the outside side of each element",
-				"6.6 Integration tests",
-				"Chapter 7: each package's design input",
+				"6.2 Consistency check: what the walk changed.",
+				"6.3 Contracts: the outside side of each element.",
+				"6.6 Integration tests.",
+				"Chapter 7: each package's design input.",
 			]
 			enablers: [
 				"Specification by example (Adzic)",
@@ -70,7 +70,7 @@ uses: {
 			]
 			process: [
 				"1. Tools first: trace, cases, RAID, reuse and plan; each error is fixed.",
-				"2. Read (a fresh reader with the export and the repository, not one session's memory): the new work against itself and against the rest of the system.",
+				"2. Read (a fresh reader with the export and the repository, not one session's memory). Read the new work against itself and against the rest of the system.",
 				"3. Each new synergy: is it used? Each conflict: resolve it, or name why not.",
 				"4. Feed forward: each finding goes into the board and the design inputs.",
 			]
@@ -113,15 +113,15 @@ uses: {
 			process: [
 				"1. Update (tool, agent): each 5.5 interface against the usage of 6.1; each crossing flow and each shared store.",
 				"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).",
-				"3. Ports (agent): each element names the types it sends and reads, locally; a wiring file binds each port to a hub subject with one writer.",
+				"3. Ports (agent): each element names the types it sends and reads, locally. A wiring file binds each port to a hub subject with one writer.",
 				"4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.",
 				"5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module.",
 			]
 			outputs: [
-				"One contract per message type, with its examples",
-				"The ports per element and the wiring file",
-				"The contract tests per element",
-				"The tool report",
+				"One contract per message type, with its examples.",
+				"The ports per element and the wiring file.",
+				"The contract tests per element.",
+				"The tool report.",
 			]
 			customers: [
 				"6.4 Work packages: a contract can change a package's shape",
@@ -157,10 +157,10 @@ uses: {
 				"What each requirement needs (the trace)",
 			]
 			process: [
-				"1. Cut (agent): the work into packages, each doing one thing (DEC-U26): one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.",
+				"1. Cut (agent): the work into packages, each doing one thing (DEC-U26). Each package has: one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.",
 				"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts (F56.g). They go from the plan to the merge under the plan bless, with no review of their own.",
-				"3. Prepare: each card gives its worker what it needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early.",
-				"4. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on, each as a package.",
+				"3. Prepare: each card gives its worker what it needs to start at once. That is: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early.",
+				"4. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on. Each is a package.",
 				"5. Draft locally; publish the packages when the cut is done.",
 			]
 			outputs: [
@@ -198,7 +198,7 @@ uses: {
 				"Each verification sentence and the packages that serve it",
 			]
 			process: [
-				"1. Split (tool): a sentence served by one package goes to that package. A sentence served by packages on one chain goes to the last of them; its test runs against the real earlier packages. A sentence served by unordered packages goes on to 6.6.",
+				"1. Split (tool): a sentence served by one package goes to that package. A sentence served by packages on one chain goes to the last of them. Its test runs against the real earlier packages. A sentence served by unordered packages goes on to 6.6.",
 				"2. Contracts (tool): each package gets the contract tests of the contracts it offers, generated from the 6.3 schemas.",
 				"3. Check (agent): each allocation against the sentence's words; a sentence a story acceptance test already checks is not tested again.",
 				"No package test is written here: a worker writes them in the design input, in the loop (DEC-U30).",
@@ -320,7 +320,7 @@ uses: {
 			]
 			process: [
 				"1. Run (tool): every test, in the acceptance runner's red mode. Before the runner is built, the tool checks the plan: each test turns green only after its case exists.",
-				"2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with \"no responder\".",
+				"2. Each fails for the right reason. An element that is not built does not answer on the hub, so a test across it fails with \"no responder\".",
 				"3. Each want can fail: a test that passes before the build, or that holds if SE does nothing, tests nothing.",
 			]
 			outputs: [

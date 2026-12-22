@@ -3,12 +3,12 @@
 ## The criteria
 
 Each requirement sits in one criterion only. "How judged" is what 5.1 marks each line on against the datum (line A),
-before the benchmark exists; a probe's measurement counts where one was taken. Efficiency is judged by proxy until
+before the benchmark exists. A probe's measurement counts where one was taken. Efficiency is judged by proxy until
 the benchmark (F55) runs; the Pugh note records the proxy.
 
 | # | Criterion | Weight | Definition | How judged in 5.1 | Source | Requirements |
 |---|---|---|---|---|---|---|
-| 1 | Efficiency | 3 | Same or better quality than a plain agent at a lower total effort: tokens, and the person's answers, blessings and correction rounds | Proxy: per typical step, the model calls the line needs and the times the person is asked, counted from its cells; plus the per-call overhead the probes measured | VP Efficiency | Q1, Q2, F55 |
+| 1 | Efficiency | 3 | Same or better quality than a plain agent at a lower total effort. Effort is tokens, and the person's answers, blessings and correction rounds | Proxy: per typical step, the model calls the line needs and the times the person is asked, counted from its cells. It adds the per-call overhead the probes measured | VP Efficiency | Q1, Q2, F55 |
 | 2 | Guidance | 3 | The agent gets only the guidance and tools a step needs, and SE can say which it followed and why | How the line loads guidance (on demand or always) and whether it can explain a step's guidance, from rows 3 and 6 | VP Guidance | F7, F8 (not b) |
 | 3 | Two fronts | 3 | The person designs ahead while blessed work is built; each item reaches the person twice through one queue | Whether building and designing run at once without the person waiting, and what a crash mid-stream loses, from rows 4 and 9 | Group: UC14, UC15 | F56, F57, F58, Q18, Q19.a |
 | 4 | Guardrails | 3 | Improper work does not land or reach a release; walls are few, overrides are logged | Which acts the line can stop (action, push, landing, release, reserved act), and how each can be got around, from row 7 and its probes | VP Guardrails | F10, F26, F51, F15.c |
@@ -25,9 +25,9 @@ The 7 value propositions are seeded, not rated; only the groups that fill the li
 
 ## Pairwise comparison
 
-Each cell names the more important of the two criteria (row against column). Wins per criterion give the order;
-the weights follow from the cuts: the bet and the three ways SE produces it (3), what makes the work stay right (2),
-what makes SE fit and last (1). Weights were fixed before the first candidate.
+Each cell names the more important of the two criteria (row against column). Wins per criterion give the order.
+The weights follow from the cuts. The cuts are the bet and the three ways SE produces it (3). Then comes what makes
+the work stay right (2), and what makes SE fit and last (1). Weights were fixed before the first candidate.
 
 | | Eff | Gui | Two | Grd | Tls | Lean | State | Bnd | Mod | Ver | W/o | Wins |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -57,19 +57,20 @@ Close calls:
 - State over Bnd: recovery is needed on every restart; leaving bounds needs a foreign project.
 - Bnd over Mod: leaving bounds harms someone else's files (R5, R8 are I4).
 - Mod over Ver: components are the base that version moves stand on.
-- Ver over W/o: an update that breaks a project (R6, I4) hurts more than a step needing an agent; CLI and HTML keep most steps open.
+- Ver over W/o: an update that breaks a project (R6, I4) hurts more than a step needing an agent. CLI and HTML keep
+  most steps open.
 
 Findings: no cycle and no unjudged pair; a strict order, 10 to 0 wins, the same as the order on the board. Without an
 agent lost every pair and stays as a seeded value proposition.
 
 ## The four requirement groups that fill the list to 11
 
-Rated from the RAID register where an entry threatens the group: importance (I) and difficulty (P of that entry), on
-the register's 1 to 5 scale (1 and 2 low, 3 medium, 4 and 5 high).
+Rated from the RAID register where an entry threatens the group. The ratings are importance (I) and difficulty (P
+of that entry). They are on the register's 1 to 5 scale (1 and 2 low, 3 medium, 4 and 5 high).
 
 | Group | Requirements | RAID | I | Difficulty | In |
 |---|---|---|---|---|---|
-| Two fronts | F56, F57, F58, Q18, Q19.a | No RAID entry. Importance: UC14, UC15, the iteration's goal. Difficulty: F56 to F58 have no prior build in SE; the person's experience with a similar process at work; public analogue: dual-track agile (Sy 2007; Cagan) | 5 | 4 | yes |
+| Two fronts | F56, F57, F58, Q18, Q19.a | No RAID entry. Importance: UC14, UC15, the iteration's goal. Difficulty: F56 to F58 have no prior build in SE. The person has experience with a similar process at work. Public analogue: dual-track agile (Sy 2007; Cagan) | 5 | 4 | yes |
 | Stays in bounds | Q3, F13 | R5, R8 | 4 | 4 | yes |
 | Project state and recovery | F4, Q19 (b on), C13 | R18 | 4 | 3 | yes |
 | Version moves | F1.e, Q6 | R6 | 4 | 3 | yes |

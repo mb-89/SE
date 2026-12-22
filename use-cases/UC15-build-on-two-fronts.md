@@ -2,6 +2,7 @@
 kind: use-case
 id: UC15
 title: "Build on two fronts"
+traces: [Story 11]
 ---
 
 # UC15 Build on two fronts

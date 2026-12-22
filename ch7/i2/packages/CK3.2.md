@@ -14,7 +14,7 @@ estimate_min: 60
 # CK3.2 Contract shortcut
 
 Outcome: After a change to a helper, the users of that helper stay closed when its contract suite passed for its
-current inputs at any earlier run, not only in the same run.
+current inputs. The pass may come from any earlier run, not only from the same run.
 
 ## For the person
 
@@ -34,7 +34,7 @@ current inputs at any earlier run, not only in the same run.
 | # | Decision | Reason | Rejected |
 |---|---|---|---|
 | C1 | Move the contract logic of CK3.1 (`suiteOK`, the contract branch of `goInputs`) into `contract.go`, behind one function `contractHeld(module) bool`. | The card's `where`; one place for the rule. | Leave it in `golang.go`. |
-| C2 | `contractHeld` is true when the suite ran in this call and passed, or when each test of the suite has a kept pass for its inputs now (`passed()` over `.se/results/`). | F29.c: "keep their results", not "ran now". | Only a run in the same call (CK3.1 today). |
+| C2 | `contractHeld` is true when the suite ran in this call and passed. It is also true when each test of the suite has a kept pass for its inputs now (`passed()` over `.se/results/`). | F29.c: "keep their results", not "ran now". | Only a run in the same call (CK3.1 today). |
 | C3 | No kept pass: the user's inputs hold the helper's code, so the user runs. The suite is never added to the ask. | F29.b (in doubt, run); CK3.1 S9 (the AND rule). | Start the suite first on its own. |
 | C4 | The same rule applies in the dry selection that `Pending` uses. So the PostToolUse hook gives no open finding for a closed user. | "Closed" means no open finding (F26.b, CK3.4). | Shortcut only in `se test`. |
 | C5 | A suite with a test that is not a pass for its inputs now (fail, pending, none) does not hold. | One failed contract test means the contract changed. | A majority rule. |
@@ -83,7 +83,7 @@ Element tests in `se/internal/testsel/contract_test.go`, with the programs fake 
 1. Outcome reached. You change a helper, then run `se test` on its users only. When the helper's contract suite has
    a kept pass for the code now, the users do not run. The answer counts them under "stopped at a passing contract".
 2. With no kept pass, or with one kept fail, the users run as before. SE never starts the suite on its own.
-3. The hook (`Pending`) already gave no finding for such users before this package: there the suite is part of the
+3. The hook (`Pending`) already gave no finding for such users before this package. There the suite is part of the
    dry run, and its kept pass held the contract. K-4 now locks that in.
 4. Risk: a kept pass from another tree counts. The suite's inputs hash holds each file it builds from, so the same
    hash means the same code.

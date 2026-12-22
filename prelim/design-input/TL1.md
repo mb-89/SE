@@ -11,9 +11,9 @@ review: SE agent
 
 ## Bottom line
 
-`se tool <name>` runs a side tool from any folder: it builds the tool from its source on the first call, caches the
-binary in the installation, runs it without an SE session or agent, and says plainly where a tool does not run. A
-side tool does one thing, is called directly, and nothing depends on it (5.5).
+`se tool <name>` runs a side tool from any folder. On the first call it builds the tool from its source.
+It caches the binary in the installation, and runs it without an SE session or agent. It says plainly where a tool does
+not run. A side tool does one thing, is called directly, and nothing depends on it (5.5).
 
 ## Decisions to bless
 
@@ -21,7 +21,7 @@ side tool does one thing, is called directly, and nothing depends on it (5.5).
 |---|---|---|---|
 | D1 | Each side tool is a folder `tools/<name>/` with its own Go module and a `tool.yaml`: name, one-line purpose, systems (`windows`, `linux`), entry package | Source only, one folder per tool (F62.c); one data language (C10) | One shared module for all tools: a tool's dependencies would reach SE |
 | D2 | First call: `go build -trimpath` into the installation's tool cache, keyed by the hash of the tool's folder; a changed source rebuilds once | Built on its first call (F62.c); Go is already installed by RUNME | Ship binaries: the repository holds no binary |
-| D3 | `se tool` with no name lists the tools with their purpose and systems; on a system the tool does not declare, it says which systems it runs on and why (Q5) | F62.d | Fail with a build error |
+| D3 | `se tool` with no name lists the tools with their purpose and systems. On a system the tool does not declare, it says which systems it runs on and why (Q5) | F62.d | Fail with a build error |
 | D4 | `se tool` needs no hub, no project and no session: it is a thin launcher in the `se` binary | Standalone (F62.b); side tools depend only on infrastructure | Route through the daemon |
 
 ## Open points

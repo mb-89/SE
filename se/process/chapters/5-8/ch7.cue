@@ -12,10 +12,10 @@ uses: {
 		owns:   ["ch7/design-input/"]
 		model: {
 			suppliers: [
-				"6.7: the plan and the package's card",
-				"6.3: the contracts it uses and offers",
-				"6.5: the sentences and contract tests it must pass",
-				"Earlier packages: the findings handed forward",
+				"6.7: the plan and the package's card.",
+				"6.3: the contracts it uses and offers.",
+				"6.5: the sentences and contract tests it must pass.",
+				"Earlier packages: the findings handed forward.",
 			]
 			inputs: [
 				"The package's card",
@@ -137,8 +137,8 @@ uses: {
 				"The package, its failure and what the worker tried",
 			]
 			process: [
-				"1. Name it (agent): a test that looks wrong; a contract that lacks something; a design input that does not say; a part of the outside world that does not answer as assumed.",
-				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request (story 3.2); a test defect -> a finding on the package, with the evidence.",
+				"1. Name it (agent): a test that looks wrong; a contract that lacks something. It can also be a design input that does not say; a part of the outside world that does not answer as assumed.",
+				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request (story 3.2). Also: a test defect -> a finding on the package, with the evidence.",
 				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.",
 				"4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.",
 			]

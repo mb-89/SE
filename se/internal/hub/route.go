@@ -140,7 +140,8 @@ type Bus struct {
 	checker   *contract.Checker // checks each message the bus receives
 	o         Options
 
-	values Bucket // the workspace's values (HUB1.5)
+	values   Bucket     // the workspace's values (HUB1.5)
+	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
 	answering map[string]bool // the requests this process answers
@@ -217,7 +218,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 func (b *Bus) connect(conn Conn) (*Bus, error) {
 	bk, err := conn.Bucket(BucketName(b.workspace))
 	if err == nil {
-		err = seed(bk, b.defaults)
+		err = seed(bk, b.checker.Hash(), b.defaults)
 	}
 	if err != nil {
 		conn.Close()
@@ -368,18 +369,12 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	if err != nil {
 		return err
 	}
-	data, err := p.list(name, n.Type, ms, false, false)
-	if err != nil {
-		return err
+	if n.Group != "" {
+		return p.change(name, n, nil, func([]msg.Message) ([]msg.Message, error) { return ms, nil }, true)
 	}
-	// a value is checked by its writer before it goes into the bucket: a bad value would stay there and fail every
-	// read (MSG1.4)
-	for _, m := range ms {
-		if e, _ := msg.Encode(m); e != nil {
-			if err := p.b.checker.Check(e); err != nil {
-				return err
-			}
-		}
+	data, err := p.entry(name, n, p.records(name, n.Type), ms)
+	if data == nil || err != nil {
+		return err
 	}
 	if _, err := p.b.values.Put(name, data); err != nil {
 		return p.lost(err)
@@ -387,28 +382,104 @@ func (p *port) Write(name string, ms ...msg.Message) error {
 	return nil
 }
 
-func (p *port) Read(name string) (sio.Value, error) {
+// entry gives the entry of ms on name, or nil when it is equal to old, the entry's records now (nil: no write yet).
+// An equal write is not published: it would wake each watcher for nothing. A value whose writes are events is
+// published each time.
+//
+// A value is checked by its writer, and only here: a bad value would stay in the bucket, and no reader checks it
+// (MSG1.4). A record of old was checked when it was written, so a change of one record in a set costs one check.
+func (p *port) entry(name string, n msg.Name, old, ms []msg.Message) ([]byte, error) {
+	data, err := p.list(name, n.Type, ms, false, false)
+	if err != nil {
+		return nil, err
+	}
+	was := make([]string, len(old))
+	checked := make(map[string]bool, len(old))
+	for i, m := range old {
+		was[i] = p.content(m)
+		checked[was[i]] = true
+	}
+	now := make([]string, len(ms))
+	for i, m := range ms {
+		now[i] = p.content(m)
+		if checked[now[i]] {
+			continue
+		}
+		e, err := msg.Encode(m)
+		if err == nil {
+			err = p.b.checker.Check(e)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if old != nil && !n.Event && slices.Equal(was, now) {
+		return nil, nil
+	}
+	return data, nil
+}
+
+// records gives the records that the bucket holds for name; nil when no writer wrote it.
+func (p *port) records(name, typ string) []msg.Message {
+	data, _, err := p.b.values.Get(name)
+	if err != nil || !written(data) {
+		return nil
+	}
+	ms, err := decodeValue(data, typ)
+	if err != nil {
+		return nil // nothing is known as checked: the writer checks every record
+	}
+	return ms
+}
+
+// content gives m as JSON without the parts of its stamp that each write sets anew.
+func (p *port) content(m msg.Message) string {
+	s := msg.StampOf(m)
+	bare := s
+	always, _ := p.b.checker.Keeps(msg.NameOf(m))
+	if !slices.Contains(always, "at") {
+		bare.At = ""
+	}
+	if !slices.Contains(always, "source") {
+		bare.Source = ""
+	}
+	msg.SetStamp(m, bare)
+	b, _ := json.Marshal(m)
+	msg.SetStamp(m, s)
+	return string(b)
+}
+
+func (p *port) Read(name string, groups ...string) (sio.Value, error) {
 	n, _, err := p.role(name, msg.KindValue, false)
+	if err == nil && len(groups) > 0 {
+		err = grouped(name, n)
+	}
 	if err != nil {
 		return sio.Value{}, err
 	}
-	if msg.IsFamily(name) {
-		return p.family(name, n)
-	}
-	return p.value(name, n)
+	return p.each(name, func(m string) (sio.Value, error) { return p.value(m, n, groups...) })
 }
 
-// family gives the value of a family: the messages of each member that has a writer, in name order (MOD1 D13).
+// each gives one(name), or for a family the value of all its members that have a writer, in name order (MOD1 D13).
 // It is provided when a member is provided, and unknown when none is provided and a member is unknown.
-func (p *port) family(name string, n msg.Name) (sio.Value, error) {
-	out := sio.Value{Name: name}
+func (p *port) each(name string, one func(member string) (sio.Value, error)) (sio.Value, error) {
+	if !msg.IsFamily(name) {
+		return one(name)
+	}
+	out := sio.Value{Name: name, Counts: map[string]int{}}
 	unknown := false
 	for _, m := range p.b.wiring.Members(name) {
-		v, err := p.value(m, n)
+		v, err := one(m)
 		if err != nil {
 			return sio.Value{}, err
 		}
 		out.Messages = append(out.Messages, v.Messages...)
+		for k, c := range v.Counts {
+			out.Counts[k] += c
+		}
+		if !v.Provided {
+			out.Missing = append(out.Missing, m)
+		}
 		out.Provided = out.Provided || v.Provided
 		unknown = unknown || v.Unknown
 	}
@@ -417,7 +488,7 @@ func (p *port) family(name string, n msg.Name) (sio.Value, error) {
 }
 
 // value gives the value of name from the bucket: the last write, or the default, not provided.
-func (p *port) value(name string, n msg.Name) (sio.Value, error) {
+func (p *port) value(name string, n msg.Name, groups ...string) (sio.Value, error) {
 	data, _, err := p.b.values.Get(name)
 	if errors.Is(err, ErrNoKey) {
 		return sio.Value{}, refused("the hub's bucket holds no entry of "+name,
@@ -426,6 +497,13 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 	}
 	if err != nil {
 		return sio.Value{}, p.lost(err)
+	}
+	if n.Group != "" && headIn(data).Counts != nil {
+		ms, err := p.members(name, n, groups)
+		if err != nil {
+			return sio.Value{}, err
+		}
+		return sio.Value{Name: name, Messages: flat(ms), Provided: true}, nil
 	}
 	if !written(data) {
 		var e struct {
@@ -437,7 +515,7 @@ func (p *port) value(name string, n msg.Name) (sio.Value, error) {
 		}
 		return p.b.defaultValue(name, n.Type, e.Default)
 	}
-	ms, err := p.b.decodeList(data, n.Type)
+	ms, err := decodeValue(data, n.Type)
 	if err != nil {
 		return sio.Value{}, causedBy("the value "+name+": ", err)
 	}
@@ -449,14 +527,14 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if msg.IsFamily(name) {
-		return p.watchFamily(name, n, fn)
+	if n.Group != "" {
+		return p.watchCounts(name, n, fn)
 	}
 	stop, err := p.b.values.Watch(name, func(data []byte) {
 		if !written(data) {
 			return // a reset to the default is no write (V7)
 		}
-		if ms, err := p.b.decodeList(data, n.Type); err == nil { // a write this build cannot read is not delivered
+		if ms, err := decodeValue(data, n.Type); err == nil { // a write this build cannot read is not delivered
 			fn(sio.Value{Name: name, Messages: ms, Provided: true})
 		}
 	})
@@ -466,20 +544,28 @@ func (p *port) Watch(name string, fn func(sio.Value)) (func(), error) {
 	return stop, nil
 }
 
-// watchFamily calls fn with the family's value after each write of a member.
-func (p *port) watchFamily(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+// watchCounts calls fn with the counts of the set in groups name after each write that changes the set; for a family,
+// a write of a member (MOD1 D13). It reads no member of the set.
+func (p *port) watchCounts(name string, n msg.Name, fn func(sio.Value)) (func(), error) {
+	sets := []string{name}
+	if msg.IsFamily(name) {
+		sets = p.b.wiring.Members(name)
+	}
 	var stops []func()
 	stopAll := func() {
 		for _, s := range stops {
 			s()
 		}
 	}
-	for _, m := range p.b.wiring.Members(name) {
+	var mu sync.Mutex // each member has a watch of its own: without it, fn could get older counts last
+	for _, m := range sets {
 		stop, err := p.b.values.Watch(m, func(data []byte) {
-			if !written(data) {
-				return // a reset to the default is no write (V7)
+			if h := headIn(data); h.Counts == nil || h.Open {
+				return // a reset to the default is no write (V7); an open head has its write to come
 			}
-			if v, err := p.family(name, n); err == nil {
+			mu.Lock()
+			defer mu.Unlock()
+			if v, err := p.count(name, n); err == nil {
 				fn(v)
 			}
 		})
@@ -528,7 +614,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 		return nil, refused(p.instance+" answers "+name+" twice", "one responder per request",
 			"stop the first responder before a second one answers")
 	}
-	stop, err := b.conn.Subscribe(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
+	stop, err := b.conn.Answer(subject, func(data []byte) []byte { return p.respond(name, n, fn, data) })
 	if err != nil {
 		b.mu.Lock()
 		delete(b.answering, name)
@@ -631,8 +717,18 @@ func causedBy(where string, err error) error {
 }
 
 // decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
-// contracts.
+// contracts: it reads what another party sent.
 func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
+	return decode(data, typ, b.checker.Check)
+}
+
+// decodeValue reads a written value of the bucket, strictly. Its writer checked it with the same contracts (seedHash).
+func decodeValue(data []byte, typ string) ([]msg.Message, error) {
+	return decode(data, typ, func([]byte) error { return nil })
+}
+
+// decode reads one message or a JSON list of messages of type typ, strictly, and gives each to check.
+func decode(data []byte, typ string, check func([]byte) error) ([]msg.Message, error) {
 	var parts []json.RawMessage
 	if t := bytes.TrimSpace(data); len(t) > 0 && t[0] == '[' {
 		if err := json.Unmarshal(t, &parts); err != nil {
@@ -647,7 +743,7 @@ func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
 		if err := msg.DecodeInto(p, m); err != nil {
 			return nil, err
 		}
-		if err := b.checker.Check(p); err != nil {
+		if err := check(p); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

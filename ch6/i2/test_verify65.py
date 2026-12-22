@@ -1,3 +1,4 @@
+# traces: F54.e
 """Tests of verify65.load_plan: the two refusals of CS1. Run: python3 -m unittest discover -s ch6/i2 -p 'test_*.py'."""
 import json
 import os

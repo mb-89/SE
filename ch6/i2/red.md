@@ -4,7 +4,7 @@
 
 The concept form of the red run. The real red run is AT1.3 (round 17), with the iteration 1 red and can-fail modes (F57.b). Each test below is red at that run for the reason shown: a package it needs is not built yet. Each integration test has a then clause that fails if SE does nothing.
 
-52 tests (37 integration, 15 story); can fail: 37 of 37 integration tests (judged ones not counted as weak). Contract tests on 90 packages: 386 red at the red run, 277 written red in the build of a package before it, with the contract kit (MSG1.2). Their can-fail check is the runner's can-fail mode at the red run. Errors: {len(errors)}.
+52 tests (37 integration, 15 story); can fail: 37 of 37 integration tests (judged ones not counted as weak). Contract tests on 90 packages: 386 red at the red run. 277 were written red in the build of a package before it, with the contract kit (MSG1.2). Their can-fail check is the runner's can-fail mode at the red run. Errors: 0.
 
 ## Each test and its red reason
 

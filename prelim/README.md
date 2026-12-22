@@ -1,13 +1,13 @@
 # Preliminary planning and design input, iteration 2
 
 **Preliminary.** Everything in this folder was written without the walk with the person. It is a starting point for
-chapters 5.6, 6 and 7, not a decision: those chapters replace it, and anything here may be dropped or rewritten.
+chapters 5.6, 6 and 7, not a decision. Those chapters replace it, and anything here may be dropped or rewritten.
 
 - [plan.yaml](plan.yaml): the work packages, one card each (the source). [plan.md](plan.md) and
   [schedule.svg](schedule.svg) are generated from it by [plan.py](plan.py), which also checks the cards and the
   coverage of the requirements and the 5.4 decisions.
 - [reuse.yaml](reuse.yaml): what each package builds on in quackitect v1 to v5, the old SE components and iteration 1's
-  `se/`, with the open points where the earlier code chose differently. [reuse.md](reuse.md) and the "Builds on"
+  `se/`. It has the open points where the earlier code chose differently. [reuse.md](reuse.md) and the "Builds on"
   section of every design input are generated from it by [reuse.py](reuse.py). The plan holds no time estimates
   (DEC-U26); work packages are measured, and the times stay private.
 - [design-input/](design-input/): design input for the packages whose design could be settled without the walk; each lists its open points. Spikes have the spike
@@ -28,8 +28,8 @@ Front matter: `id`, `title`, `status: preliminary`, `element`, `serves`, `in`, `
 9. **Test plan**: per goal, the test that shows it.
 10. **Builds on**: the earlier code it reuses (generated from `reuse.yaml`).
 11. **Sources**: the requirements, records, spikes and code it rests on.
-12. **Align notes** (only when an input changed after the freeze so that a decision, goal or test must change):
-    what changed and what it means for this package (F57.i). A smaller change the agent aligns itself, without a note.
+12. **Align notes** (only when an input changed after the freeze so that a decision, goal or test must change).
+    They say what changed and what it means for this package (F57.i). A smaller change the agent aligns itself, without a note.
 
 The page of a design input also shows its version history (DEC-U29).
 
@@ -52,7 +52,7 @@ form; the work item page's own work package designs the form.
 
 ## Packages without design input yet
 
-They wait for a spike or for the walk: PS1 and PS2 (SP2, CUE), WQ2 to WQ6 (SP4, and the bless model in the walk),
-PG1 to PG4 (SP5), IT2 (named values need the person's view on derivations), CK2 (the trace's scope after the board),
-CK5 and CK6 (release flow and editor support come late), LN2 (the retro after LN1), BM1 (the benchmark is owned by
-its own manager session).
+They wait for a spike or for the walk. These are PS1 and PS2 (SP2, CUE) and WQ2 to WQ6 (SP4, and the bless model
+in the walk). The others are PG1 to PG4 (SP5), IT2 (named values need the person's view on derivations) and CK2 (the
+trace's scope after the board). So are CK5 and CK6 (release flow and editor support come late) and LN2 (the retro
+after LN1). So is BM1 (the benchmark is owned by its own manager session).

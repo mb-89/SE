@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# traces: F54.e
 """Check and schedule the preliminary package plan (plan.yaml).
 
 Checks: every `in` names a package, no cycles, every package has the card's fields, every requirement of the

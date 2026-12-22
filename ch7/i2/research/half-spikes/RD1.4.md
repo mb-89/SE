@@ -39,7 +39,8 @@ For one package, run the same script inside its folder (it counts the sub-folder
 Each package is rewritten fresh from its tests and its contract, not trimmed: the trimming angle is used up (phase 1
 of ch7/i2/research/half-the-code.md). The moves below are where the gain comes from.
 - One settings resolver. state.Schema and state.Layers read settings as text; settings.Resolve reads typed YAML. Make one resolver that gives both wordings the tests pin, from one table of message forms.
-- Check module.yaml with a CUE schema and one error mapper that gives the refusal texts the tests pin (about 70 lines of CUE; report them as data).
+- Check module.yaml with a CUE schema and one error mapper that gives the refusal texts the tests pin. It is about 70
+  lines of CUE (report them as data).
 - cli/line.go: one generic path for parse, corrections, help and counts, driven by the manifests.
 - Keep settings/components.go and the other test-only functions of "Low value, high cost"; rewriting them smaller is in scope, removing them is not.
 
@@ -59,10 +60,10 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 - `gofmt -l .` gives nothing (in `se/`).
 - `go vet ./...` passes, and `GOOS=windows go vet ./...` passes.
 - The full test suite passes. SE's guard refuses a direct `go test` in an agent session: run `se test --all` (build
-  `se` from the branch first). It selects only the tests that the uncommitted changes touch, so mark every test
-  file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite,
-  TestTodaysTree (the tree-wide boundary test) and the contract tests included. A log with "0 selected" is a failure.
-  On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.
+  `se` from the branch first). It selects only the tests that the uncommitted changes touch. So mark every test
+  file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite.
+  TestTodaysTree (the tree-wide boundary test) and the contract tests are included. A log with "0 selected" is a
+  failure. On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.
 - `python3 ch6/i2/verify65.py` prints "errors 0".
 - Two tests fail in the cloud container on the baseline already: TestNoDaemonStillTakes and
   TestElementSuitesHubOff. Check them on main before the spike starts; do not count them against the spike.

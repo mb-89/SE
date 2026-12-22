@@ -136,6 +136,12 @@ func TestStartAddsNoReport(t *testing.T) {
 	if b, _ := tree.Read(".se/op.log"); !strings.Contains(string(b), "session start") {
 		t.Errorf("op log %q; want the session start logged", b)
 	}
+	_ = tree.Seed(stepsFile, []byte("no process"))
+	for _, src := range []string{"startup", "resume", "compact"} { // each start says that the process cannot be read
+		if a := Start(x, schema, startEvent(src)); a.Kind != cli.Done || len(a.Warnings) != 1 {
+			t.Errorf("%s with a broken process: got %+v; want one warning", src, a)
+		}
+	}
 }
 
 // AB5.5 (F6): after a compaction or a clear the agent lost its context, so the start gives the state and the next
@@ -368,9 +374,9 @@ func TestConfigNamesTheWrongWord(t *testing.T) {
 	}
 }
 
-// C04 error 4 (A14): with no chat file the chat layer is rebuilt from the person's /se-config commands in the chat's
-// transcript, in order; a refused command, a project set and the agent's words count for nothing. A later set
-// keeps what was rebuilt.
+// C04 error 4 (A14): when the chat file is gone, a resumed session writes it from the person's /se-config commands in
+// the chat's transcript, in order; a refused command, a project set and the agent's words count for nothing. se config
+// does the same when no resume came between, and a later set keeps what was rebuilt.
 func TestChatLayerFromTheTranscript(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	user := func(text string) string {
@@ -385,6 +391,9 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 		`{"type":"assistant","message":{"role":"assistant","content":"/se-config set rule.tst-002.level info"}}`,
 		user("<command-name>/se-config</command-name>\n<command-args>set learn.retro_every 9</command-args>"),
 	}
+	if a := Start(x, schema, startEvent("resume")); a.Kind != cli.Done || len(a.Warnings) > 0 {
+		t.Fatalf("resume: %+v", a)
+	}
 	in := Read(x, schema, "c1")
 	for key, want := range map[string]Value{"rule.tst-002.level": {"warning", "chat"}, "learn.retro_every": {9, "chat"},
 		"rule.doc-003.on": {false, "project"}} {
@@ -392,6 +401,7 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 			t.Errorf("%s: %+v %v", key, v, err)
 		}
 	}
+	tree.Delete(".se/sessions/c1.yaml")
 	if a := config(x, schema, "c1", "prompt", "/se-config set", []string{"set", "rule.tst-002.level", "info"}); a.Kind != cli.Done {
 		t.Fatalf("set: %+v", a)
 	}

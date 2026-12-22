@@ -1,6 +1,6 @@
 # Shell quoting: why agents keep breaking commands, and what SE does about it
 
-The person sees the same failure in almost every session on Windows: an agent writes a command, the shell changes
+The person sees the same failure in almost every session on Windows. An agent writes a command, the shell changes
 its quotes, and the command fails or does something else. Earlier field reports name it too ("a one-liner was
 mangled by native-command quoting"). This note collects what others found and what SE does.
 
@@ -27,9 +27,9 @@ The problem is common. Agent projects on Windows report the same failures:
   ([claude-code #53068](https://github.com/anthropics/claude-code/issues/53068)). So the same agent meets different
   quoting rules on different machines.
 
-The fixes others use: tell the agent which shell it is in and that shell's rules; never wrap a command in a second
-shell; put any script into a file and run the file; use single-quoted here-strings; or refuse risky commands before
-they run ([open-garden-planner #1033](https://github.com/cofade/open-garden-planner/issues/1033)). Reminders alone
+The fixes others use are these. Tell the agent which shell it is in and that shell's rules. Never wrap a command in
+a second shell. Put any script into a file and run the file. Use single-quoted here-strings. Or refuse risky commands
+before they run ([open-garden-planner #1033](https://github.com/cofade/open-garden-planner/issues/1033)). Reminders alone
 do not hold: the same mistake comes back in the next session. A check that refuses the command does hold.
 
 ## What SE does (DEC-U28)
@@ -45,7 +45,7 @@ do not hold: the same mistake comes back in the next session. A check that refus
 4. **SE's own tools never use a shell.** SE is Go: it starts programs with an argument list (`exec.Command`), never
    a joined string. Every `se` command that takes long text takes a file or standard input.
 5. **A guard refuses the risky forms before they run** (the shell-safe enabler, SH1). It answers `guard/check` for a
-   shell call: a nested shell with an inline script, `python -c` or `node -e` with quotes, a backtick or `$` inside
-   double quotes in PowerShell, an expanding here-string. Its remedy names the file route. Its test cases are the
-   failures above and those in the field reports.
+   shell call. The risky forms are a nested shell with an inline script, and `python -c` or `node -e` with quotes.
+   So are a backtick or `$` inside double quotes in PowerShell, and an expanding here-string. Its remedy names
+   the file route. Its test cases are the failures above and those in the field reports.
 6. **The brief names the shell.** The brief says which shell the worker runs in, and points to rules 1 and 2.

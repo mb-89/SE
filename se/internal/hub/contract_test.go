@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -103,6 +104,45 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		defer b.Close()
 		exchange(t, a, b)
+	})
+	t.Run("one responder of two processes gets a request", func(t *testing.T) {
+		x := newMachine(t)
+		a, token, err := Start(x.m, x.c, "ws-one")
+		if err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		defer a.Close()
+		b, err := Join(x.m, x.c, map[string]string{TokenEnv: token})
+		if err != nil {
+			t.Fatalf("Join: %v", err)
+		}
+		defer b.Close()
+		var done, seen atomic.Int32
+		count := func(n *atomic.Int32, reply []byte) func([]byte) []byte {
+			return func([]byte) []byte { n.Add(1); return reply }
+		}
+		for _, c := range []Conn{a, b} {
+			if _, err := c.Answer("do", count(&done, []byte("ok"))); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.Subscribe("do", count(&seen, nil)); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Flush(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 5 {
+			if _, err := a.Request("do", []byte("x"), 5*time.Second); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i := 0; i < 100 && seen.Load() < 10; i++ { // the last messages may still run
+			time.Sleep(10 * time.Millisecond)
+		}
+		if done.Load() != 5 || seen.Load() != 10 {
+			t.Errorf("5 requests were done %d times and seen %d times; want 5, one responder each, and 10", done.Load(), seen.Load())
+		}
 	})
 	t.Run("workspaces do not see each other", func(t *testing.T) {
 		x := newMachine(t)

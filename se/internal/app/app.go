@@ -95,6 +95,9 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
+// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
+func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {
 	out := map[string]any{}
@@ -214,6 +217,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	}
 	if len(args) > 0 && args[0] == "id" { // VC2.6: the vc part answers ids/take, in the daemon or, hub off, here
 		line.Answered = answeredBy(idRequests(x))
+	}
+	if args[0] == "cfg" {
+		line.Answered = answeredBy(settingRequests(x))
 	}
 	line.Stdin = stdin // RG1.6: a reserved act asks y/N on the terminal; RG1.7: - reads long text
 	if x.Programs != nil {
@@ -433,23 +439,34 @@ func retro(x sio.IO, _ []string, t cli.Term) cli.Answer {
 
 // answer sends a hook event to the element that answers it.
 func answer(x sio.IO, ev sio.Event) cli.Answer {
-	switch {
-	case ev.Kind == "typed-command":
+	switch ev.Kind {
+	case "typed-command":
 		return state.Typed(x, schema(), ev)
-	case ev.Kind == "session-start":
+	case "session-start":
 		return state.Start(x, schema(), ev)
-	case ev.Kind == "session-end":
+	case "session-end":
 		return state.End(x, ev)
-	case ev.Kind == "pre-compact":
+	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
-	case ev.Kind == "pre-tool":
+	case "pre-tool":
 		return checks.Guard(x, ev)
-	case ev.Kind == "post-tool":
+	case "post-tool":
 		return checks.After(x, ev, testsel.AfterChange)
-	case ev.Kind == "agent-end":
-		return cli.Result("") // the step measures come from the log (LN2.1); the agent's end writes nothing
-	case state.Mode(x) != "SE":
-		return cli.Result("") // outside an SE project the agent works as usual (UC6, CR-9 K1)
 	}
-	return cli.Stub()
+	return cli.Result("") // an event with no work for SE: a session keeps the hook rows of the plugin it started with
+}
+
+// Prompt applies the prompt that the person typed in the chat when it is a /se-config command (C33), and gives the
+// answer's text; false: any other prompt. The harness knows no command of that name, so the line comes as a prompt.
+// open gives the modules of the chat's repository; most prompts need none.
+func Prompt(open func() sio.IO, chat, prompt string) (string, bool) {
+	args, ok := state.TypedLine(prompt)
+	if !ok {
+		return "", false
+	}
+	x := withCalls(open())
+	a := report(x, state.Typed(x, schema(), sio.Event{Kind: "typed-command", Name: "se-config", Args: args, Chat: chat}))
+	var out strings.Builder
+	a.Write("/se-config "+args, &out, &out)
+	return strings.TrimSpace(out.String()), true
 }

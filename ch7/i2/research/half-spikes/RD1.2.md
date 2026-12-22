@@ -47,7 +47,7 @@ For one package, run the same script inside its folder (it counts the sub-folder
 Each package is rewritten fresh from its tests and its contract, not trimmed: the trimming angle is used up (phase 1
 of ch7/i2/research/half-the-code.md). The moves below are where the gain comes from.
 - vcs real: one table of git commands and one parser per git output format; Head reads through the Log parser.
-- vcs fake: already one commit graph (step 12). Take the next cut from the world-building API: keep each method that tests in other packages call, and build each on the graph in a few lines.
+- vcs fake: already one commit graph (step 12). Take the next cut from the world-building API. Keep each method that tests in other packages call, and build each on the graph in a few lines.
 - programs: Real.run, Fake.Run and Interactive share one path: check the list, look up, build the command.
 - harness: Real and Fake share Path, Export and Transcript through one store interface.
 - files, statedir, logfile: one atomic write and one real-path resolver (started in phase 1: files.Replace).
@@ -70,7 +70,7 @@ of ch7/i2/research/half-the-code.md). The moves below are where the gain comes f
 - `gofmt -l .` gives nothing (in `se/`).
 - `go vet ./...` passes, and `GOOS=windows go vet ./...` passes.
 - The full test suite passes. SE's guard refuses a direct `go test` in an agent session: run `se test --all` (build
-  `se` from the branch first). It selects only the tests that the uncommitted changes touch, so mark every test
+  `se` from the branch first). It selects only the tests that the uncommitted changes touch. So mark every test
   file for the run (append one unique comment line, run, remove the line again). Then it selects the whole suite,
   TestTodaysTree (the tree-wide boundary test) and the contract tests included. A log with "0 selected" is a failure.
   On a CI runner with no guard, `go test -count=1 ./...` in `se/` is the same gate.

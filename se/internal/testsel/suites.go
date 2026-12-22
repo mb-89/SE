@@ -18,11 +18,13 @@ const (
 )
 
 // IOStale says whether the I/O module's files (its folder: code, contract suite) differ from the hash of its last
-// real pass (F39). With no pass kept, or a file SE cannot read, it is not stale.
-func IOStale(x sio.IO, module, folder string) bool {
+// real pass (F39). With no pass kept, nobody knows: sio.NotChecked.
+func IOStale(x sio.IO, module, folder string) (bool, error) {
+	not := sio.NotChecked{Input: ioSuitesPath, Remedy: "run the suite of " + module + " against the real module, and keep its hash in " + ioSuitesPath}
 	b, err := x.Files.Read(ioSuitesPath)
 	if err != nil {
-		return false
+		not.Err = err
+		return false, not
 	}
 	var file struct {
 		Format string `yaml:"format"`
@@ -30,12 +32,16 @@ func IOStale(x sio.IO, module, folder string) bool {
 			Hash string `yaml:"hash"`
 		} `yaml:"suite"`
 	}
-	if api.YAML(ioSuitesPath, ioSuitesFormat, b, &file) != nil {
-		return false
+	if not.Err = api.YAML(ioSuitesPath, ioSuitesFormat, b, &file); not.Err != nil {
+		return false, not
 	}
 	last := file.Suite[module].Hash
+	if last == "" {
+		not.Input = "the pass of " + module + " in " + ioSuitesPath
+		return false, not
+	}
 	now, err := moduleHash(x, folder)
-	return last != "" && err == nil && now != last
+	return err == nil && now != last, err
 }
 
 // moduleHash is the hash of the files of the folder in the work tree, each by its path and bytes.
@@ -64,5 +70,5 @@ func IOStaleCall(x sio.IO, args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil || a.Module == "" || a.Folder == "" {
 		return nil, fmt.Errorf("io_stale needs a module and its folder")
 	}
-	return IOStale(x, a.Module, a.Folder), nil
+	return IOStale(x, a.Module, a.Folder)
 }

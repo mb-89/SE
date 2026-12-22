@@ -2,6 +2,7 @@
 kind: use-case
 id: UC10
 title: "Read the work without SE"
+traces: [Story 8]
 ---
 
 # UC10 Read the work without SE

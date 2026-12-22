@@ -180,6 +180,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if v := r.h.Version("c3", ""); v != "" {
 			t.Fatalf("no transcript: %q", v)
 		}
+		pad := `{"type":"user","text":"` + strings.Repeat("x", 20_000) + `"`
+		r.transcript("c4", []string{pad + `,"version":"2.1.35"}`, pad + `,"version":"2.1.36"}`, pad + `}`, pad + `}`, pad + `}`})
+		if v := r.h.Version("c4", ""); v != "2.1.36" { // the entry lies across the start of the part read first
+			t.Fatalf("a long transcript: %q", v)
+		}
 	})
 	t.Run("folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)", func(t *testing.T) {
 		h := make(t).h

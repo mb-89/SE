@@ -26,7 +26,7 @@ How we work on the book (every chapter)
 - Bless: a person's approval of a work item's design input or output. A blessed input is frozen.
 - Tab: one part of a work item's page that a person can send back with a note.
 - Pool: the waiting actions of one role.
-- Registry: the one list of SE's commands, tools and steps; the shell commands, session commands and agent tools are generated from it, each where its command declares a place.
+- Registry: the one list of SE's commands, tools and steps. The shell commands, session commands and agent tools are generated from it, each where its command declares a place.
 - Operation log: the one log of what SE did, with timestamps (Q14).
 - Private list: what the private check removes.
 - Autonomy: what an actor may decide alone, on rungs from lowest: blocked, mechanical, operational, tactical, strategic, ideation. A reserved act needs the top rung (F64).
@@ -62,7 +62,7 @@ A step that frames a solution starts from a live scan of what exists, our old sy
 Where an outside framework solves a problem, we use it, or weigh it against building our own by benchmark.
 
 **1 Understandable and in form**
-First, explain the work back in your own words, from what is written alone: one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once (elephant-goldfish, left)?
+First, explain the work back in your own words, from what is written alone. Write one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once (elephant-goldfish, left)?
 Fill: the explanation, and each finding with where. Work that cannot be understood from what is written cannot be judged: the gate fails.
 
 **2 Verify: built it right**
@@ -86,7 +86,7 @@ Fill: what is missing, wrong or out of scope; assumptions to log.
 A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
 
 **No forward assertions, no history**
-A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+A part describes only itself as it stands. It holds no claims about other parts, no decisions about the method, and no account of how it got there.
 
 **Story shape** (Cockburn's usage narrative)
 One sitting, start to end. Left: one want, as "As a ___, I want ___, so that ___". Right: the steps the user takes, each with what SE does in response. Below: what it assumes.
@@ -154,7 +154,7 @@ Fill: the case, in its best form.
 Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with its place. A finding about a later chapter is a note for that chapter's review; it does not count in this verdict. The gate changes nothing: it only writes its report.
 
 **Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
-- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches. An admitted rule is also cheap to follow. One rule that blocks several classes beats several rules.
 - Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
 - One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
 - Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
@@ -168,19 +168,19 @@ Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes o
 Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guidelines/blob/main/SRS-Template.md), [INCOSE 2010: Writing and managing interface requirements](https://web.mst.edu/%7Elib-circ/files/Special%20Collections/INCOSE2010/Writing%20and%20Managing%20Interface%20Requirements.pdf), [INCOSE 2010: interfaces tutorial](https://web.mst.edu/lib-circ/files/Special%20Collections/INCOSE2010/Everything%20you%20wanted%20to%20know%20avout%20interfaces,%20but%20were%20afraid%20to%20ask.pdf), [NASA IRD outline](https://www.nasa.gov/reference/appendix-l-interface-requirements-document-outline/)
 
 **8 Verdict, by the person**
-Passed; passed, once the listed fixes are made (after the gate, with no second review); or failed, which brings a new preparation and a second gate.
-Failed means: it is clear or very likely that the work does not meet its goals, or the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
+Passed; passed, once the listed fixes are made (after the gate, with no second review). The third verdict is failed, which brings a new preparation and a second gate.
+Failed means one of two things. The first is that it is clear or very likely that the work does not meet its goals. The second is that the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
 Each point is rated: impact and difficulty; blocking is impact H, or M with difficulty H. A blocking point is a listed fix. An open point is carried, with where, and does not stop the pass. Agents always find something, so most findings are open points.
 
-**Requirement template** (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements)
+**Requirement template** (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements).
 [Condition,] SE shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details].
 - Condition: When <event>; While <state>; If <unwanted event>, then; Where <feature is present>. A requirement without one always applies.
-- Middle part: none when SE acts by itself; "provide <whom> with the ability to" when a person acts; "be able to" when an outside system acts.
+- Middle part: none when SE acts by itself. It is "provide <whom> with the ability to" when a person acts, and "be able to" when an outside system acts.
 - "shall" binds, "should" is a wish.
-- Structure (as a German statute: § and Absätze): the first sentence is the general rule; facets a, b, c each refine it with one idea in one sentence, with their own verification; exceptions come last ("does not apply when"); terms live only in the glossary. Cited as F4.b. Tests are atomic per facet.
-- Checks: active voice; no vague words (fast, easy, user-friendly) and no escape clauses (if possible, as appropriate); every number has a unit and a source, or is marked as a guess; says what, never how.
+- Structure (as a German statute: § and Absätze): the first sentence is the general rule. Facets a, b, c each refine it with one idea in one sentence, with their own verification. Exceptions come last ("does not apply when"). Terms live only in the glossary. Cited as F4.b. Tests are atomic per facet.
+- Checks: active voice; no vague words (fast, easy, user-friendly) and no escape clauses (if possible, as appropriate). Every number has a unit and a source, or is marked as a guess. The requirement says what, never how.
 
-From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context. The reason is that the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
 
 **Template: decision criterion** (4.2, 5.1)
 - Name: a few words.
@@ -290,7 +290,7 @@ A heuristic guides action; a pattern is one. A good one makes sense in its domai
 Use: a test for our guidance notes.
 
 **Governance rules** (SyA 01)
-State the architecture's rules from day one, each with how it is enforced: by review, by a change board, or best by a tool. Without them the architecture drifts.
+State the architecture's rules from day one, each with how it is enforced. A rule is enforced by review, by a change board, or best by a tool. Without them the architecture drifts.
 Use: chapter 4; for SE, the guardrails.
 
 **Views and arc42** (SyA 21)
@@ -322,12 +322,12 @@ Choose the review by its goal: quick or full, measured or judged, 3 to 5 key are
 Use: chapter 7; every gate.
 
 **Function structure** (Pahl & Beitz, IDEF0, INCOSE)
-A function turns an input flow into an output flow: verb plus noun, and the output differs from the input. Requirements say what a person gets; flows say what passes inside.
+A function turns an input flow into an output flow. It is written as verb plus noun, and its output differs from its input. Requirements say what a person gets; flows say what passes inside.
 A flow record: id, name, kind (artifact, signal, store, control), type, unit where it has one, producer, consumers. Checks: no untyped flow; types match at each join; levels balance.
 The function DSM (also the N² chart) is derived from the joins, never drawn. Clustering it gives the clusters, one or two levels. With the allocation (a DMM), the element DSM follows: DSM(elements) = DMMᵀ · DSM(functions) · DMM. A flow between two box rows also marks which options fit together: a type mismatch rules the pair out. Use: 4.1, 4.4, 5.5.
 
 **Trace view** (quack prototype, 25 Sep)
-One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
+One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion. For code, there is a call graph.
 Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
 Use: 5.5, 5.6, chapter 7.
 
@@ -347,7 +347,7 @@ Modularity is change impact: a change to one element has minimal impact on the o
 1. Decision DSM: rows and columns are the decisions (5.4) and the design rules (the hub, the message types, outside formats and services). x depends on y when a change to y may force a change to x. Depend on the shared record (the log, an item, a message type), never on whoever produces it.
 2. A fresh agent checks the dependencies before any score is read.
 3. Candidates group the decisions into elements; design rules stay apart. Flow clustering may propose candidates; it never scores them.
-4. Scores, by tool: M-score over every element (small modules that change alone: size penalty above 5, density across layers and inside); evenness (1 minus the Gini of the element sizes) without infrastructure and side tools, which may be small; the signal is the square root of M-score times evenness, high only when both are high, and a wide gap between the two shows imbalance. Propagation cost checks the whole design. Every cycle between elements is named.
+4. Scores, by tool: M-score over every element (small modules that change alone: size penalty above 5, density across layers and inside). The next score is evenness (1 minus the Gini of the element sizes) without infrastructure and side tools, which may be small. The signal is the square root of M-score times evenness, high only when both are high. A wide gap between the two shows imbalance. Propagation cost checks the whole design. Every cycle between elements is named.
 5. Checks: infrastructure is used by many: one used by fewer than two elements is a bad sign. A side tool does one thing, is used directly by a person or an agent, nobody depends on it, and it depends only on infrastructure. A function repeated across several elements points to a missing infrastructure element. Every element reaches outside tools through a port with adapters (best first, a person last), behind a lean interface.
 6. Choose among the candidates where neither score rises without the other falling, by drivers. For each element: the types crossing its edge, and whether each side runs without the other.
 Known bias: one agent writes the dependencies (hence 2).

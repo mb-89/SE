@@ -1,12 +1,15 @@
 package checks
 
 import (
+	"cmp"
+	"errors"
 	"path"
-	"se/internal/resolve"
 	"slices"
+	"strings"
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/vc"
 )
 
@@ -19,6 +22,7 @@ type treeIndex struct {
 	bytes  map[string][]byte // the Markdown and code files of the tree, read once
 	ids    map[string]bool   // the IDs of the tree's items and the names of its modules
 	served map[string]bool   // the contract uses that a `serves:` comment of a code file names
+	mods   []Module          // the elements with a manifest: a module for each folder of their code
 	kept   []keptFile        // the findings the run keeps, written once at its end (flush)
 	// formats are the stored formats of the modules' owns: (MOD1.5, C41): path -> format, read once per run
 	formats map[string]string
@@ -31,6 +35,51 @@ type treeIndex struct {
 	changed  map[string]bool
 	idRead   bool
 	headRead bool
+	// mods0 are the modules of modules.yaml and modsErr why there are none, read once per run
+	mods0    []Module
+	modsErr  error
+	modsRead bool
+	missed   []Missed // the rules that could not do their work
+	broken   error    // an input that is there and cannot be read: the run gives no answer
+}
+
+// Missed is an input that is missing, and the rules that did not check because of it.
+type Missed struct {
+	sio.NotChecked
+	Rules []string
+}
+
+// miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
+// stops the run. A nil error is no miss.
+func (t *treeIndex) miss(rule string, err error) {
+	var n sio.NotChecked
+	switch {
+	case err == nil:
+		return
+	case !errors.As(err, &n) || !n.Missing():
+		t.broken = cmp.Or(t.broken, err)
+		return
+	}
+	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
+	if i < 0 {
+		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
+	}
+	if !slices.Contains(t.missed[i].Rules, rule) {
+		t.missed[i].Rules = append(t.missed[i].Rules, rule)
+	}
+}
+
+// modules gives the modules of modules.yaml, for rule; rule "" does its work without them, and only a file that does not
+// read stops it.
+func (t *treeIndex) modules(rule string) []Module {
+	if !t.modsRead {
+		t.modsRead = true
+		t.mods0, t.modsErr = Modules(t.x.Files)
+	}
+	if rule != "" || !errors.Is(t.modsErr, sio.ErrNotFound) {
+		t.miss(rule, t.modsErr)
+	}
+	return slices.Clone(t.mods0)
 }
 
 // keptFile is one keep of the run: the findings of path p by the rules ids (nil: every rule).
@@ -56,8 +105,15 @@ func (t *treeIndex) build() {
 	}
 	t.built = true
 	t.bytes, t.ids, t.served = map[string][]byte{}, map[string]bool{}, map[string]bool{}
-	tree, _ := Tree(headOnce{t.x.VCS, t})
+	tree, err := Tree(headOnce{t.x.VCS, t})
+	t.miss("", err)
 	for _, p := range tree {
+		if planted(p) {
+			continue
+		}
+		if path.Base(p) == manifestName {
+			t.mods = append(t.mods, t.element(p)...)
+		}
 		md := path.Ext(p) == ".md"
 		if !md && !isCode(p) {
 			continue
@@ -70,6 +126,11 @@ func (t *treeIndex) build() {
 		if it, ok := itemOf(b); md && ok {
 			t.ids[it.id] = true
 		}
+		if md {
+			for _, m := range partID.FindAllSubmatch(b, -1) {
+				t.ids[string(m[1])] = true
+			}
+		}
 		if !md {
 			for _, l := range comments(b, "serves") {
 				for _, id := range ids(l) {
@@ -78,10 +139,42 @@ func (t *treeIndex) build() {
 			}
 		}
 	}
-	ms, _ := Modules(t.x.Files)
-	for _, m := range ms {
+	for _, m := range t.modules("") {
 		t.ids[m.Name] = true
 	}
+}
+
+// manifestName is the file name of an element's manifest (manifest/1).
+const manifestName = "module.yaml"
+
+// element gives the modules of the manifest at p: one for its own folder, and one for each folder of its code:, which
+// counts from the folder that holds the module's own code folder. A file that is no manifest gives none.
+func (t *treeIndex) element(p string) []Module {
+	b, err := t.x.Files.Read(p)
+	if err != nil {
+		return nil
+	}
+	m, err := resolve.Parse(p, b)
+	if err != nil {
+		return nil
+	}
+	dir := path.Dir(p)
+	out := []Module{{Name: m.Element, Folder: dir}}
+	for _, c := range m.Code {
+		if root, ok := strings.CutSuffix(dir, c); ok {
+			for _, c := range m.Code {
+				out = append(out, Module{Name: m.Element, Folder: root + c})
+			}
+			break
+		}
+	}
+	return out
+}
+
+// elements gives the modules of the tree's manifests.
+func (t *treeIndex) elements() []Module {
+	t.build()
+	return t.mods
 }
 
 // read gives the bytes of p: from the index when it holds them, else from the files port.
@@ -115,20 +208,15 @@ func (t *treeIndex) keep(p string, ids []string, found []Finding) error {
 	return nil
 }
 
-// flush writes the run's findings to the set, in the order the run kept them, with one write.
-func (t *treeIndex) flush() error {
-	if len(t.kept) == 0 {
+// flush writes the run's findings, in the order the run kept them, with one write per set. A run of the whole tree
+// writes an empty set too: only then is "no findings" known.
+func (t *treeIndex) flush(whole bool) error {
+	if len(t.kept) == 0 && !whole {
 		return nil
 	}
 	ks := t.kept
 	t.kept = nil
-	return change(t.x, func(set []msg.Finding) ([]msg.Finding, bool, error) {
-		out := set
-		for _, k := range ks {
-			out = replace(out, k.p, k.ids, k.shaped)
-		}
-		return out, !slices.EqualFunc(set, out, same), nil
-	})
+	return keepAll(t.x, ks, whole)
 }
 
 // headOnce is the version control port that reads the committed tree once per run (CK1.6): the index and

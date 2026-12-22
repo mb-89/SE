@@ -17,6 +17,11 @@ const instance = "work"
 func write(t *testing.T, h *fakehub.Hub, w Writer) *msg.State {
 	t.Helper()
 	w.Port = h.Port()
+	c, err := ReadCounts(w.Port)
+	if err != nil {
+		t.Fatalf("ReadCounts: %v", err)
+	}
+	w.Counts = c
 	sent, err := w.Write()
 	if err != nil {
 		t.Fatalf("Write: %v", err)

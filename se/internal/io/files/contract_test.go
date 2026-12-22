@@ -10,8 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"crypto/sha256"
-	"encoding/hex"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"time"
@@ -39,7 +37,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {
-			if err := f.Write(p, nil, "work"); err != nil {
+			if err := f.Write(p, nil, "settings"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -162,7 +160,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := in.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := in.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("demo/se.yaml"); err != nil || string(b) != "s" {
@@ -182,7 +180,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("an absolute path in the repository is a path of the repository", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write(r.Repo+"/se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
@@ -204,7 +202,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("symbolic links: the real paths are compared (finding 4 of the wave 3 review)", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write("se.yaml", []byte("s"), "work"); err != nil {
+		if err := f.Write("se.yaml", []byte("s"), "settings"); err != nil {
 			t.Fatal(err)
 		}
 		// The event's folder names the repository through a link (macOS /tmp and /var, a linked home folder).
@@ -437,13 +435,13 @@ func TestRealWriteIsWhole(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := f.List(".se"); len(l) != 1 {
-		t.Fatalf("left %v", l)
+	if l, err := f.List("."); err != nil || len(l) != 1 {
+		t.Fatalf("left %v (%v), want modules.yaml only", l, err)
 	}
 }
 
-// Finding 19 of the wave 3 review (C40, C36): the lock waits and ages by the module's clock, so a test never waits;
-// a stale lock is taken over, and its old holder's unlock leaves the new holder's lock alone.
+// Finding 19 of the wave 3 review (C40): the lock waits by the module's clock, so a test never waits. A lock has no
+// age: however long its holder works, another se waits and then refuses; it never takes the lock over.
 func TestRealLockByTheClock(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real module: set SE_REAL=1")
@@ -455,43 +453,15 @@ func TestRealLockByTheClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer unlockA()
-	l := lockFile(t, full)
-	st, err := os.Stat(l)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// a clock an hour before the lock was taken: never stale, so the wait ends after 30 s of the clock
-	c := clock.NewFake(st.ModTime().Add(-time.Hour))
+	c := clock.NewFake(time.Now().Add(time.Hour)) // an hour after the lock was taken
 	b := Real{Root: root, Rules: Rules{Owners: owned()}, Clock: c}
 	if _, err := b.lock(full); err == nil || !strings.Contains(err.Error(), "locked for 30s") {
 		t.Fatalf("a held lock: %v", err)
 	}
-	// at the lock's time the lock gets stale after 10 s of the clock, and b takes it over
-	c.Set(st.ModTime())
+	unlockA()
 	unlockB, err := b.lock(full)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if got := c.Now().Sub(st.ModTime()); got <= staleLock || got > staleLock+time.Second {
-		t.Fatalf("taken over after %v", got)
-	}
-	unlockA()
-	if _, err := os.Stat(l); err != nil {
-		t.Fatalf("the old holder removed the new holder's lock: %v", err)
+		t.Fatalf("a free lock: %v", err)
 	}
 	unlockB()
-	if _, err := os.Stat(l); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("unlock left the lock: %v", err)
-	}
-}
-
-// lockFile gives the lock file of the file full.
-func lockFile(t *testing.T, full string) string {
-	abs, err := filepath.Abs(full)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := sha256.Sum256([]byte(abs))
-	return filepath.Join(os.TempDir(), "se-lock-"+hex.EncodeToString(h[:12]))
 }

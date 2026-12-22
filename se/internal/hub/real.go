@@ -196,21 +196,29 @@ func (c natsConn) onReconnect(fn func()) {
 func (c natsConn) Publish(subject string, data []byte) error { return c.nc.Publish(subject, data) }
 
 func (c natsConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, false)
+	return c.subscribe(subject, "", fn, false)
 }
 
-// subscribeEach is Subscribe with each message in a goroutine of its own (the supervisor's forward, S11).
-func (c natsConn) subscribeEach(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, fn, true)
+// answerers is the queue group of the responders: the hub gives each request to one member.
+const answerers = "answer"
+
+func (c natsConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, false)
 }
 
-func (c natsConn) subscribe(subject string, fn func([]byte) []byte, each bool) (func(), error) {
+// answerEach is Answer with each message in a goroutine of its own (the supervisor's forward, S11).
+func (c natsConn) answerEach(subject string, fn func([]byte) []byte) (func(), error) {
+	return c.subscribe(subject, answerers, fn, true)
+}
+
+// subscribe gives fn the messages on subject; the members of a queue group that is not "" share them.
+func (c natsConn) subscribe(subject, group string, fn func([]byte) []byte, each bool) (func(), error) {
 	answer := func(m *nats.Msg) {
 		if r := fn(m.Data); r != nil && m.Reply != "" {
 			_ = m.Respond(r)
 		}
 	}
-	s, err := c.nc.Subscribe(subject, func(m *nats.Msg) {
+	s, err := c.nc.QueueSubscribe(subject, group, func(m *nats.Msg) {
 		if each {
 			go answer(m)
 		} else {
@@ -299,6 +307,32 @@ func (b jsBucket) Keys() ([]string, error) {
 		return nil, nil
 	}
 	return keys, err
+}
+
+// Under reads the entries in one stream, not one request for each: a set can have hundreds of groups.
+func (b jsBucket) Under(key string) (map[string][]byte, error) {
+	c, cancel := ctx()
+	defer cancel()
+	w, err := b.kv.Watch(c, key+".*", jetstream.IgnoreDeletes())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = w.Stop() }()
+	out := map[string][]byte{}
+	for {
+		select {
+		case e, ok := <-w.Updates():
+			if !ok { // the connection closed: what came so far is a part of the set
+				return nil, errors.New("the connection closed while the entries of " + key + " were read")
+			}
+			if e == nil { // each entry of the start was given
+				return out, nil
+			}
+			out[e.Key()] = e.Value()
+		case <-c.Done():
+			return nil, c.Err()
+		}
+	}
 }
 
 // Watch watches key for the puts after the watch began (V7, HUB1.13). It notes the key's revision first, then takes
