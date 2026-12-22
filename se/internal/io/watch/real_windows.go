@@ -25,7 +25,7 @@ type Real struct {
 	stop windows.Handle // the event that ends run
 	// mark is the start of the path of a mark's file, in the .git of the root, else in its .se (a linked worktree has a
 	// .git that is a file): the system reports it in the one queue with the changes under the root. "" with no such
-	// folder: each mark then comes after a Lost.
+	// folder: Mark then gives an error.
 	mark string
 	// dirs are the folders under the root, by their path: a folder that goes or moves names no file in it. Only run
 	// reads and changes them after Open.
@@ -217,9 +217,7 @@ func (r *Real) Mark(n uint64) error {
 	default:
 	}
 	if r.mark == "" {
-		r.send(sio.Change{Lost: true, Err: errors.New("watch: no place for a mark")})
-		r.send(sio.Change{Mark: n})
-		return nil
+		return errors.New("watch: no place for a mark") // only run sends: it closes the channel at its end
 	}
 	f := filepath.Join(r.root, filepath.FromSlash(r.mark)+strconv.FormatUint(n, 10))
 	return errors.Join(os.WriteFile(f, nil, 0o600), os.Remove(f)) // the system has noted it by now

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -50,7 +51,7 @@ type Owner struct {
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
 	head    string                       // the commit at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
-	whole   bool                         // a check of the whole tree goes: at its end the open findings are known
+	left    *keptFile                    // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
 
@@ -157,20 +158,35 @@ func (o *Owner) step() (more bool, err error) {
 	}
 	if len(batch) > 0 {
 		err = o.check(batch)
-	} else if o.whole && len(o.bad) == 0 {
-		var res Result
-		for _, p := range slices.Sorted(maps.Keys(o.files)) {
-			res.add(o.files[p].res)
-		}
-		if err = keepAll(o.x, []keptFile{res.left()}, true); err == nil {
-			o.whole = false
-		}
+	} else {
+		err = o.leave()
 	}
 	o.tell(cmp.Or(err, o.failure()))
 	if len(batch) == 0 && o.told != nil {
 		o.told(nil)
 	}
 	return len(batch) > 0, err
+}
+
+// leave keeps the rules that the tree leaves out, when no file is due and they are not those that were kept last. From
+// then on the open findings are known. The caller holds o.mu.
+func (o *Owner) leave() error {
+	if len(o.due) > 0 || len(o.bad) > 0 {
+		return nil
+	}
+	var res Result
+	for _, p := range slices.Sorted(maps.Keys(o.files)) {
+		res.add(Result{Missed: o.files[p].res.Missed})
+	}
+	now := res.left()
+	if o.left != nil && reflect.DeepEqual(*o.left, now) {
+		return nil
+	}
+	err := keepAll(o.x, []keptFile{now}, o.left == nil)
+	if err == nil {
+		o.left = &now
+	}
+	return err
 }
 
 // restsOn says whether the project of a run is read from p, so that findings of the whole tree rest on it: the settings,
@@ -305,7 +321,7 @@ func (o *Owner) again(tree map[string]bool) error {
 	}
 	o.project = newProject()
 	o.files, o.inputs, o.outside = map[string]followed{}, map[string][sha256.Size]byte{}, map[string]bool{}
-	o.suites, o.due, o.bad, o.whole = map[string]bool{}, map[string]bool{}, map[string]error{}, true
+	o.suites, o.due, o.bad, o.left = map[string]bool{}, map[string]bool{}, map[string]error{}, nil
 	for p := range tree {
 		if restsOn(p) {
 			o.inputs[p] = o.sum(p)
@@ -463,9 +479,9 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	}()
 	if all {
 		until := o.x.Clock.Now().Add(allWait)
-		for len(o.due) > 0 || o.whole && len(o.bad) == 0 {
+		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
-				return items.Record(RunName, Result{Due: max(len(o.due), 1)})
+				return items.Record(RunName, Result{Due: len(o.due)})
 			}
 			if _, err := o.step(); err != nil {
 				return nil, err
@@ -477,7 +493,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		ps = slices.Sorted(maps.Keys(o.files))
 	}
 	res, err := o.findings(r.Session, ps)
-	if err != nil {
+	if err = cmp.Or(err, o.leave()); err != nil {
 		return nil, err
 	}
 	return items.Record(RunName, res)

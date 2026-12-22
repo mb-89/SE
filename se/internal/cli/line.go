@@ -683,8 +683,8 @@ func shortKind(w string) (string, string, bool) {
 }
 
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
-// what it counts, and where to look. Under I, W, E and C come their findings, one line each: ID, place and remedy
-// (CK3.4). Q, N and S have no items in the hub yet, so a count above 0, or not known, says so.
+// what it counts, and where to look. Under I, W, E and C come their findings, one line each: the rule, the place, the
+// cause and the remedy (CK3.4). The items of Q, N and S are at the place that the line names.
 func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f string) string {
 	var b strings.Builder
 	run := filter.NewRunner(sel)
@@ -711,12 +711,12 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f strin
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {
-				fmt.Fprintf(&b, "     %s  %s; remedy: %s\n", x.ID, place(x), first(x.Remedy))
+				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), first(x.Cause), first(x.Remedy))
 			}
 			continue
 		}
-		if cell != "00" {
-			b.WriteString("     the items are not known yet: work/state holds only the counts\n")
+		if cell == "??" {
+			b.WriteString("     not known: no part of SE gave this count\n")
 		}
 	}
 	if b.Len() == 0 {
@@ -793,7 +793,7 @@ func Show(m msg.Message) string {
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
 		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
-		if a.By != "" {
+		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
 		if a.Why != "" {
