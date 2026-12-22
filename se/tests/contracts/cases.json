@@ -3650,7 +3650,7 @@
  {
   "id": "CT.checks.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "checks vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "checks vc/write: Takes the answer of example \"a new sandbox project\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -3660,6 +3660,102 @@
   "run": {
    "args": {
     "case": "CT.checks.vc/write.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.vc/write.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/write: Passes on the refusal of error case \"a Git repository exists here\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/write.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.vc/write.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/write: Passes on the refusal of error case \"no GitHub token\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/write.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.vc/write.5",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/write: Passes on the refusal of error case \"the repository name is taken\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/write.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.checks.vc/write.6",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "checks vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.checks.vc/write.6"
    },
    "call": "pending"
   },
@@ -11354,7 +11450,7 @@
  {
   "id": "CT.process.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "process vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "process vc/write: Takes the answer of example \"a new sandbox project\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -11364,6 +11460,102 @@
   "run": {
    "args": {
     "case": "CT.process.vc/write.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.vc/write.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process vc/write: Passes on the refusal of error case \"a Git repository exists here\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.vc/write.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.vc/write.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process vc/write: Passes on the refusal of error case \"no GitHub token\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.vc/write.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.vc/write.5",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process vc/write: Passes on the refusal of error case \"the repository name is taken\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.vc/write.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.vc/write.6",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.vc/write.6"
    },
    "call": "pending"
   },
@@ -12794,7 +12986,7 @@
  {
   "id": "CT.vc.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "vc vc/write: Answers example \"a new sandbox project\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -12818,7 +13010,7 @@
  {
   "id": "CT.vc.vc/write.3",
   "source": "se/internal/msg/contracts.cue",
-  "text": "vc vc/write: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "vc vc/write: Refuses error case \"a Git repository exists here\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12828,6 +13020,102 @@
   "run": {
    "args": {
     "case": "CT.vc.vc/write.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/write.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/write: Refuses error case \"no GitHub token\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/write.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/write.5",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/write: Refuses error case \"the repository name is taken\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/write.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/write.6",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/write: Refuses error case \"the remote moved\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/write.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.vc.vc/write.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "vc vc/write: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.vc.vc/write.7"
    },
    "call": "pending"
   },
@@ -14570,7 +14858,7 @@
  {
   "id": "CT.work.vc/write.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "work vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "work vc/write: Takes the answer of example \"a new sandbox project\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -14580,6 +14868,102 @@
   "run": {
    "args": {
     "case": "CT.work.vc/write.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/write.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/write: Passes on the refusal of error case \"a Git repository exists here\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/write.3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/write.4",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/write: Passes on the refusal of error case \"no GitHub token\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/write.4"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/write.5",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/write: Passes on the refusal of error case \"the repository name is taken\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/write.5"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.work.vc/write.6",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "work vc/write: Passes on the refusal of error case \"the remote moved\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.work.vc/write.6"
    },
    "call": "pending"
   },

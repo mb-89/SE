@@ -494,6 +494,18 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 	return &Real{Dir: filepath.Join(r.Dir, filepath.FromSlash(dir)), Env: r.Env}, nil
 }
 
+// Init: see sio.VersionControl.
+func (r *Real) Init(branch string) error {
+	_, err := r.git("", "init", "-q", "-b", branch)
+	return err
+}
+
+// AddRemote: see sio.VersionControl.
+func (r *Real) AddRemote(name, url string) error {
+	_, err := r.git("", "remote", "add", name, url)
+	return err
+}
+
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
 type RealIdentity struct{ Env []string }
 
