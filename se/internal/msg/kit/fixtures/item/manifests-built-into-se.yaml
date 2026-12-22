@@ -36,10 +36,6 @@
         path: .se/status.json
     parameters: []
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -63,6 +59,10 @@
       cockpit:
         name:
           - pages/open
+        port: call request answer
+      decide:
+        name:
+          - retro/decide
         port: call request answer
       doc-create:
         name:
@@ -196,7 +196,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 5e0789c46166
+  hash: 17d0268dd728
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -338,6 +338,16 @@
       - kind: rule
         see:
           - release
+        text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+        topic: datalang.other
+      - kind: rule
+        see:
+          - release
+        text: Each row of the list of files in another data language covers a file, so that the list only shrinks. Take the row off.
+        topic: datalang.stale
+      - kind: rule
+        see:
+          - release
         text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
         topic: dep-001
       - kind: rule
@@ -425,6 +435,11 @@
           - release
         text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
         topic: prose.vale
+      - kind: rule
+        see:
+          - retro
+        text: A retro report holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores. Take a report out with git rm --cached.
+        topic: ret-001
       - kind: rule
         see:
           - id
@@ -707,7 +722,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 14a8341b3ca4
+  hash: 309f0a249ea5
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1350,6 +1365,8 @@
   v: 1
 - body: ""
   fields:
+    agents:
+      - agents/se-retro.md
     code:
       - internal/learn
     commands:
@@ -1372,6 +1389,9 @@
           - help: run an overhaul now, due or not
             name: overhaul
             type: bool
+          - help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
+            name: findings
+            type: text
         name: retro
         needs_agent: true
         places:
@@ -1391,6 +1411,9 @@
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
         topic: private.list
+      - kind: guard
+        text: A retro and its times are private, so no commit adds a retro report.
+        topic: guard.git.retro
       - kind: term
         see:
           - note
@@ -1400,7 +1423,7 @@
       - kind: term
         see:
           - retro
-        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+        text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
         topic: retro
     owns:
       - format: bench/1
@@ -1425,10 +1448,6 @@
         schema: string | *"~/.se/private.local"
     part: true
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: answer request answer
       add:
         name:
           - notes/add
@@ -1440,6 +1459,10 @@
       collect:
         name:
           - notes/collect
+        port: answer request answer
+      decide:
+        name:
+          - retro/decide
         port: answer request answer
       issues:
         name:
@@ -1493,9 +1516,15 @@
         name:
           - notes/local
         port: call note note
-    sentinel: []
+    sentinel:
+      - expectation: a commit adds no retro report (F57.h)
+        help: A retro and its times are private, so no commit adds a retro report.
+        level: block
+        match: []
+        name: git.retro
+        remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
     title: Learn
-  hash: 53f439992ef5
+  hash: fa54dd82f594
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -1630,10 +1659,6 @@
     parameters: []
     part: true
     ports:
-      accept:
-        name:
-          - retro/accept
-        port: call request answer
       advice:
         name:
           - benchmark/advice
@@ -1658,6 +1683,10 @@
         name:
           - release/confirm
         port: call request verdict
+      decide:
+        name:
+          - retro/decide
+        port: call request answer
       doc-create:
         name:
           - doc/create
@@ -1823,7 +1852,7 @@
         name: pages.act-forge
         remedy: ask the person to press the button on the page
     title: Pages
-  hash: 5803d1e972f5
+  hash: 1c454ce355b3
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -2413,9 +2442,15 @@
       - kind: command
         text: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash); a code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
         topic: trust
+      - kind: guard
+        text: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        topic: guard.templates.home
       - kind: topic
         text: 'A project can have its own templates for items, in the folder templates/. Its module.yaml lists them (templates, with data and the names), and each has a folder with a content.cue. A template with extends "se-std/item/requirement" starts from the requirement of SE. "#Requirement: open & {owner!: string}" adds a field, and a field that SE has can only become stricter. An item names it as before (template requirement), and the version is the one in the header.'
         topic: templates of the project
+      - kind: rule
+        text: Each item has one home. A page that SE derives from an item, such as one of se doc render, is out of date at the next change of the item, so no commit takes it. Delete the page, or take it out of the commit with git rm --cached. SE derives it again when needed.
+        topic: templates.home
     io:
       - se-documents
     note: the write gate of SE documents; its part answers in each workspace from the module host (SET1.1, MOD1.9.2)
@@ -2447,9 +2482,19 @@
         name:
           - doc/trust
         port: answer request answer
-    sentinel: []
+      vc-read:
+        name:
+          - vc/read
+        port: call request item
+    sentinel:
+      - expectation: each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)
+        help: A page that SE derives from an item is out of date at the next change of the item, so no commit takes it (PS2.4).
+        level: block
+        match: []
+        name: templates.home
+        remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     title: Documents
-  hash: 8c8be771643f
+  hash: 9b38ed2ce907
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

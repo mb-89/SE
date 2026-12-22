@@ -7,13 +7,20 @@ import (
 )
 
 // Finding is one thing the retro found, with its evidence and the one planned action (F22.d, LN2.11).
-type Finding struct{ What, Evidence, Action string }
+type Finding struct {
+	What     string `yaml:"what"`
+	Evidence string `yaml:"evidence"`
+	Action   string `yaml:"action"`
+}
 
 // Class groups the findings with one cause. One work item per class finds and fixes every instance.
 type Class struct {
-	Name     string
-	Findings []Finding
+	Name     string    `yaml:"name"`
+	Findings []Finding `yaml:"findings"`
 }
+
+// stepsRepeat is the class whose action is a tool.
+const stepsRepeat = "Steps that repeat"
 
 // The limits of the proposals (LN2.3).
 const (
@@ -83,7 +90,7 @@ func Classes(r Report) []Class {
 			fs = append(fs, Finding{sequence(s), count(s.Count, "time", "times"), "build one tool for it"})
 		}
 	}
-	add("Steps that repeat", fs)
+	add(stepsRepeat, fs)
 
 	fs = nil
 	for _, g := range refusals {
@@ -105,6 +112,12 @@ func Classes(r Report) []Class {
 		fs = append(fs, Finding{code(s), "switched off in this project", "fix the rule, or remove it"})
 	}
 	add("Rules that are switched off", fs)
+
+	fs = nil
+	for _, c := range r.Corrections {
+		fs = append(fs, Finding{c, "you said it, and nothing checks it", "make it a rule"})
+	}
+	add("Corrections without a rule", fs)
 
 	fs = nil
 	for _, b := range r.Leftover {

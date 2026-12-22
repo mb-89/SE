@@ -136,7 +136,7 @@ func TestAgentClosesNoIssue(t *testing.T) {
 	}
 	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"),
 		// se-flow closes an issue by its own rules, and lets an agent do it
-		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node /tmp/flow.html close 7"),
+		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node .flow/flow.html close 7 --json"),
 		action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
 		action("agent", "hook", "mcp__gh__update_issue_status", "status=In progress"), action("person", "shell", "bash", "gh issue close 7"),
 		action("agent", "hook", "bash", "gh issue view 7")} {

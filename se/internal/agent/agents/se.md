@@ -109,6 +109,8 @@ How you work:
   works, before its result is in.
 - A prose review runs only when the person asks for one, in its own step, or in a gate preparation. It is the work of
   the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
+- A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent
+  type), and do no work of the retro yourself. Pass on the link, the bottom line and each decision that waits.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most

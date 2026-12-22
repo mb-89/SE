@@ -47,3 +47,5 @@ se-std/step/value-propositions@1.0.0: 739b6e0df605edbd
 se-std/step/when-stuck@1.0.0: ae0045a18c14852a
 se-std/step/work-plan@1.0.0: 1ce0f889248a2b16
 se-std/step@1.0.0: ac57eab51a124f37
+se-std/retro@1.0.0: 80b509f1044559fb
+se-std/retro@1.1.0: 08cf17b7372e9e15

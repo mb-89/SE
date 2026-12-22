@@ -698,6 +698,18 @@ func (r *Real) Untracked() ([]string, error) {
 	return names(u), err
 }
 
+func (r *Real) Staged() ([]string, error) {
+	index, err := r.index()
+	if err != nil {
+		return nil, err // git diff itself would read its arguments as files, with no repository
+	}
+	if n, err := r.look(index); err == nil && n.sure || errors.Is(err, ErrLate) {
+		return n.staged, err
+	}
+	d, err := r.git("", append([]string{"diff", "--cached", "--name-only", "--no-renames", "-z"}, r.all()...)...)
+	return names(d), err
+}
+
 func (r *Real) Unmerged() ([]string, error) {
 	if _, err := r.where(); err != nil {
 		return nil, err // git diff itself would compare two files, with no repository

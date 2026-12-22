@@ -80,27 +80,27 @@ func forms() []form {
 	}
 }
 
-// guarded are the guards that read a command line, each with a command that it judges.
-func guarded() map[string]string {
-	return map[string]string{
-		"git.force-push":        "git push --force",
-		"git.no-verify":         "git push --no-verify",
-		"git.hooks-path":        "git config core.hooksPath x",
-		"git.push-release":      "git push origin HEAD:release",
-		"git.dev-branch":        "git push origin HEAD:main",
-		"git.flow-merge":        "gh pr merge 12 --squash",
-		"tests.direct":          "go test ./...",
-		"settings.files":        "cp a.txt se.yaml",
-		"settings.agent-change": "se config set rule.x off",
-		"files.outside":         "cp a.txt /etc/hosts",
-		"files.link-outside":    "ln -s /etc/hosts hosts",
-		"card.direct-write":     "gh issue edit 7 --body-file card.md",
-		"acts.reserved":         "gh issue close 7",
-		"shell.nested":          "bash -c ls",
-		"shell.inline-code":     `python3 -c "print(1)"`,
-		"shell.long-text":       "git commit -m \"a\nb\"",
-		"shell.wrong-shell":     "Get-ChildItem -Recurse",
-		"shell.old-shell":       "powershell -File x.ps1",
+// guarded are the guards that read a command line, each with a command that it judges, or more.
+func guarded() map[string][]string {
+	return map[string][]string{
+		"git.force-push":        {"git push --force"},
+		"git.no-verify":         {"git push --no-verify"},
+		"git.hooks-path":        {"git config core.hooksPath x"},
+		"git.push-release":      {"git push origin HEAD:release"},
+		"git.dev-branch":        {"git push origin HEAD:main"},
+		"git.flow-merge":        {"gh pr merge 12 --squash"},
+		"tests.direct":          {"go test ./..."},
+		"settings.files":        {"cp a.txt se.yaml"},
+		"settings.agent-change": {"se config set rule.x off"},
+		"files.outside":         {"cp a.txt /etc/hosts"},
+		"files.link-outside":    {"ln -s /etc/hosts hosts"},
+		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
+		"acts.reserved":         {"gh issue close 7", "gh api graphql -F query=@close.graphql"},
+		"shell.nested":          {"bash -c ls"},
+		"shell.inline-code":     {`python3 -c "print(1)"`},
+		"shell.long-text":       {"git commit -m \"a\nb\""},
+		"shell.wrong-shell":     {"Get-ChildItem -Recurse"},
+		"shell.old-shell":       {"powershell -File x.ps1"},
 	}
 }
 
@@ -108,7 +108,7 @@ func guarded() map[string]string {
 // tells it: another guard may refuse the line first.
 func TestEachGuardReadsEachForm(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
-	for p, text := range map[string]string{"se.yaml": "{}\n", "card.md": "---\ntemplate: work-item\n---\n"} {
+	for p, text := range map[string]string{"se.yaml": "{}\n", "close.graphql": "mutation { closeIssue(input: {issueId: 7}) { issue { id } } }", "card.md": "---\ntemplate: work-item\n---\n"} {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
@@ -129,8 +129,9 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 			Release: func() string { return "release" }, Flow: func() bool { return true }}, func() {}
 	})
 	read := 0
-	for name, cmd := range guarded() {
-		for _, f := range forms() {
+	for name, cmds := range guarded() {
+		for i := range len(cmds) * len(forms()) {
+			cmd, f := cmds[i/len(forms())], forms()[i%len(forms())]
 			if strings.Contains(cmd, `"`) && !f.quoted {
 				continue
 			}
@@ -151,7 +152,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 // the table above, but for those that judge no command of bash.
 func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
-	other := []string{"no-example", "git.handover", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	other := []string{"no-example", "git.handover", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {
 		if _, ok := rules[name]; !ok {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)

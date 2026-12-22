@@ -117,6 +117,13 @@ func card(b *strings.Builder, d Drawing, x data.Decision) {
 	if x.Says != "" {
 		fmt.Fprintf(b, "<p>%s</p>\n", esc(x.Says))
 	}
+	if len(x.Facts) > 0 {
+		b.WriteString("<ul>")
+		for _, f := range x.Facts {
+			b.WriteString("<li>" + esc(f) + "</li>")
+		}
+		b.WriteString("</ul>\n")
+	}
 	if a := x.Answer; a != nil {
 		said(b, x, *a)
 	}

@@ -18,6 +18,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/templates"
 )
 
 // schema is the key schema of a push: E6.s settings and E8.s.
@@ -338,6 +339,26 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 	if b, _ := g.Branch(); b != "work" {
 		t.Fatalf("branch %q", b)
+	}
+}
+
+// PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+func TestPushDevRefusesADerivedPage(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
+	if _, err := g.CommitAll("work: a page", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1 derived file in the commit: docs/a.html (from docs/a.md)") {
+		t.Fatalf("got %+v", a)
+	}
+	_ = tree.Remove("docs/a.html", "")
+	if _, err := g.CommitAll("work: no page", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("without the page: %+v", a)
 	}
 }
 

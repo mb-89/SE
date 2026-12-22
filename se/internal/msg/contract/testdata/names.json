@@ -291,7 +291,7 @@
     "Answers": "",
     "Default": {}
   },
-  "retro/accept": {
+  "retro/decide": {
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"

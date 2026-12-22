@@ -21,6 +21,7 @@ const (
 type Decision struct {
 	ID, Title string
 	Says      string   // what a yes does, in one or two sentences
+	Facts     []string // what it rests on, one line each
 	Options   []Option // the ways to do it; none: only the one that Says tells
 	Suggest   string   // the ID of the option that SE recommends; "" for none
 	Acts      []string // what the person may do: ActBless, ActDecline, ActAsk and ActPick

@@ -199,3 +199,18 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 		t.Fatal(a.Result)
 	}
 }
+
+// ret-001 (LN2.12, F57.h): a retro report in the repository is an error, so it stops a push too. The code of the retro is none.
+func TestARetroReportInTheRepository(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/retros/retro-1.md": "# Retro\n", "ch7/retro.md": "# Retro\n", "a/retro.txt": "x\n"})
+	for p, want := range map[string]string{"docs/retros/retro-1.md": "ret-001:a retro report is in the repository",
+		"ch7/retro.md": "ret-001:a retro report is in the repository", "a/retro.txt": ""} {
+		if got := rulesOf(t, x, p); !strings.Contains(got, want) || want == "" && strings.Contains(got, "ret-001") {
+			t.Errorf("%s: %s; want %q", p, got, want)
+		}
+	}
+	r, err := Blocking(x, []string{"ch7/retro.md"})
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "ret-001" {
+		t.Errorf("a push: %+v %v; want ret-001", r.Blocking, err)
+	}
+}

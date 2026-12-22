@@ -3,6 +3,7 @@ package guard_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/state"
+	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
@@ -762,11 +764,12 @@ func TestGuardPushRelease(t *testing.T) {
 
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
-// .se/, and a commit with no handover in it pass.
-func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
+// .se/, and a commit with no handover in it pass. The same holds for the report of a retro (LN2.12, F57.h).
+func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("old\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -778,15 +781,18 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
 	}
 	_ = tree.Seed("HANDOVER.md", []byte("changed\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("changed\n"))
+	_ = tree.Seed(".se/retros/retro-1/manifest.md", []byte("x\n"))
 	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n"))
 	_ = tree.Seed("notes/a.md", []byte("a\n"))
 	if a := commit(); a.Kind == cli.Refusal {
-		t.Fatalf("no handover added: %+v", a)
+		t.Fatalf("no private file added: %+v", a)
 	}
-	for _, p := range []string{"docs/handover.md", "handover.md", "notes/HANDOVER.md"} {
+	for p, what := range map[string]string{"docs/handover.md": "a handover", "handover.md": "a handover", "notes/HANDOVER.md": "a handover",
+		"docs/retros/retro-1.md": "a retro", "ch8/retro.md": "a retro"} {
 		_ = tree.Seed(p, []byte("x\n"))
 		a := commit()
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover ("+p+")") {
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds "+what+" ("+p+")") {
 			t.Errorf("%s: %+v", p, a)
 		}
 		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {
@@ -794,6 +800,80 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		}
 		_ = tree.Remove(p, "")
 	}
+}
+
+// PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
+// line does not add stays out of the commit, so it stops none.
+func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	refused := func(line string, want bool) {
+		t.Helper()
+		in, _ := json.Marshal(map[string]string{"command": line})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)})
+		if got := a.Kind == cli.Refusal; got != want || got && (!strings.Contains(a.Note.Cause, "(from docs/a.md)") ||
+			!strings.Contains(a.Note.Remedy, "git rm --cached")) {
+			t.Errorf("%s: %+v; want refused %v", line, a, want)
+		}
+	}
+	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
+	refused("git add -A && git commit -m wip", false)
+	_ = tree.Seed("docs/a page.html", page)
+	for line, want := range map[string]bool{
+		"git add -A && git commit -m wip":                  true,
+		"git add . && git commit -m wip":                   true,
+		"git add docs && git commit -m wip":                true,
+		"cd docs && git add '*.html' && git commit -m wip": true,
+		"git add 'docs/a page.html' && git commit -m wip":  true,
+		"git add docs/a.md && git commit -m wip":           false,
+		"git add -u && git commit -m wip":                  false,
+		"git commit -am wip":                               false,
+		"git commit -m wip":                                false,
+		"git add -A":                                       false,
+		"git status":                                       false,
+	} {
+		refused(line, want)
+	}
+	for i := range 30 { // more files than the guard reads before it asks Git
+		_ = tree.Seed(fmt.Sprintf("data/%d.json", i), []byte("{}"))
+	}
+	refused("git commit -m wip", false)
+	refused("git add docs && git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+	refused("git add -A && git commit -m wip", false)
+	g.Stage("docs/a page.html")
+	_ = tree.Seed("docs/a page.html", page)
+	refused("git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+
+	// A page that Git holds and that was rendered again stops only the commit that takes it.
+	_ = tree.Seed("old.html", page)
+	for line, want := range map[string]bool{
+		"git commit -m wip":                      false,
+		"git add docs/a.md && git commit -m wip": false,
+		"git commit -m wip docs/a.md":            false,
+		"git add -u docs && git commit -m wip":   false,
+		"git commit -am wip":                     true,
+		"git commit -m wip old.html":             true,
+		"git add -u && git commit -m wip":        true,
+		"git add old.html && git commit -m wip":  true,
+		"git add -A && git commit -m wip":        true,
+	} {
+		refused(line, want)
+	}
+	g.Stage("old.html")
+	refused("git commit -m wip", true)
+	_ = tree.Remove("old.html", "")
+	refused("git commit -am wip", false)
 }
 
 // C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se

@@ -28,6 +28,9 @@ commands:
       - name: overhaul
         type: bool
         help: run an overhaul now, due or not
+      - name: findings
+        type: text
+        help: findings that an agent judged, a YAML list; they join the newest report, and no retro runs
     needs-agent: true # AB6 T1: the typed /se:retro needs the agent's judgement or context
 parameters:
   - key: private.list
@@ -40,8 +43,18 @@ help:
     see: [note, retro]
   - topic: retro
     kind: term
-    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
+    text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You bless or decline each one.
     see: [retro]
+
+# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
+sentinel:
+  - name: git.retro
+    help: A retro and its times are private, so no commit adds a retro report.
+    expectation: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
+
+# The agent files of the module: the one that runs a retro (LN2.11).
+agents: [agents/se-retro.md]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -56,7 +69,7 @@ ports:
   list: {port: answer request note, name: notes/list}
   collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
-  accept: {port: answer request answer, name: retro/accept}
+  decide: {port: answer request answer, name: retro/decide}
   store-best: {port: call note note, name: notes/artifact}
   store-local: {port: call note note, name: notes/local}
   read-log: {port: call request log, name: log/read}

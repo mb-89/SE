@@ -159,6 +159,8 @@ type VersionControl interface {
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
+	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
+	Staged() ([]string, error)
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.

@@ -1,12 +1,14 @@
 package app
 
 import (
+	"slices"
 	"sync"
 
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 	"se/internal/release"
 	"se/internal/state"
 )
@@ -22,19 +24,40 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	keys := schema()
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		type open struct{ untracked, changed []string }
+		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
+			u, c, err := x.VCS.Uncommitted()
+			return open{u, c}, err
+		})
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Handover: func() string {
-				ps, err := checks.Handovers(x, "", "HEAD")
-				if err != nil || len(ps) == 0 {
-					return ""
+			Adds: func() (out []line.Entry) {
+				o, err := uncommitted()
+				if err != nil {
+					return nil
 				}
-				cause, _ := checks.HandoverRefusal(ps)
-				return cause
+				all := slices.Concat(o.untracked, o.changed)
+				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.HandoverRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
+				}
+				if ps, err := checks.Retros(x, all, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.RetroRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
+				}
+				return out
+			},
+			Home: func(rd line.Reading) *msg.Refusal {
+				o, err := uncommitted()
+				if err != nil {
+					return nil
+				}
+				r, _ := checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				return r
 			},
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil

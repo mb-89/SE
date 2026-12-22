@@ -189,6 +189,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.retro",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.no-example",
   "Value": "warn",
   "Source": "project",
@@ -260,6 +267,13 @@
  },
  {
   "Key": "guard.shell.wrong-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.templates.home",
   "Value": "block",
   "Source": "default",
   "By": "se",
