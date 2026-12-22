@@ -62,7 +62,8 @@ func main() {
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
 func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static) sio.IO {
-	top := vcs.Top(dir)
+	vc := vcs.At(dir)
+	top := vc.Dir
 	home := env["HOME"]
 	if home == "" {
 		home = env["USERPROFILE"]
@@ -70,7 +71,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	install := home + "/.se"
 	copyDir := seCopy()
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
-	vc := &vcs.Real{Dir: top, Local: owned.Local}
+	vc.Local = owned.Local
 	*opened = append(*opened, vc)
 	h := seHub(env, top, static)
 	return sio.IO{

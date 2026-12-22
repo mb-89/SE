@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -36,6 +37,14 @@ type Real struct {
 	alone bool     // a variable that binds git to another repository does not count (Bound)
 	kept  kept     // the kept process of the object reads (kept.go)
 	heads sync.Map // the commit that Head gave last for a ref (string -> sio.Commit)
+	list  atomic.Pointer[listed]
+	known memo // where the repository is, and its settings (plain.go)
+}
+
+// listed are the files of one commit, as Files gave them last.
+type listed struct {
+	id    string
+	files []string
 }
 
 // Bound are the variables that bind git to one repository, or to the call that set them (git rev-parse
@@ -154,10 +163,7 @@ func (r *Real) run(stdin string, args ...string) error {
 
 // Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
 func Top(dir string) string {
-	if h, err := (&Real{Dir: dir}).home(); err == nil && h.top != "" {
-		return h.top
-	}
-	return dir
+	return At(dir).Dir
 }
 
 // Line is the line of git's message that says what happened, as SE answers in one line (C43): for a refused push
@@ -397,7 +403,7 @@ func trailers(s string) sio.Trailers {
 
 // index gives the path of the index of this working tree; git refuses with no repository, or one of another user.
 func (r *Real) index() (string, error) {
-	h, err := r.home()
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
@@ -535,16 +541,18 @@ func lines(s string) []string {
 }
 
 func (r *Real) Branch() (string, error) {
-	h, err := r.home()
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
 	if s, err := h.ref("HEAD"); err == nil {
 		if b, ok := strings.CutPrefix(s, "ref: refs/heads/"); ok {
 			return b, nil
+		} else if isID(s) {
+			return "", errors.New("fatal: ref HEAD is not a symbolic ref") // git's words
 		}
 	}
-	b, err := r.git("", "symbolic-ref", "--short", "HEAD") // no branch, in git's words
+	b, err := r.git("", "symbolic-ref", "--short", "HEAD")
 	return strings.TrimSpace(b), err
 }
 
@@ -557,7 +565,7 @@ func (r *Real) Shallow() (bool, error) {
 // Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
 // worktree, of the main repository.
 func (r *Real) Cut() (string, error) {
-	h, err := r.home()
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
@@ -570,8 +578,8 @@ func (r *Real) Cut() (string, error) {
 
 // DefaultBranch: see sio.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
-	h, err := r.home()
-	if errors.Is(err, ErrNoRepo) {
+	h, err := r.where()
+	if err != nil {
 		return "", "", err
 	}
 	c, err := r.config()
@@ -794,7 +802,7 @@ func (r *Real) FastForward(branch, id string) error {
 
 // treeOn gives the other working tree that has the branch checked out; nil: none, or one whose folder is gone.
 func (r *Real) treeOn(branch string) (*Real, error) {
-	if h, err := r.home(); err != nil {
+	if h, err := r.where(); err != nil {
 		return nil, err
 	} else if _, err := os.Stat(filepath.Join(h.common, "worktrees")); errors.Is(err, os.ErrNotExist) {
 		return nil, nil // Git keeps a folder there for each working tree but the first

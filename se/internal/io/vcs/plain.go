@@ -27,31 +27,33 @@ type home struct {
 	tree   place  // the top folder, when git answered
 }
 
-// memo keeps the answers of git for the life of the program, by what was asked and in which environment.
-type memo struct{ homes, configs sync.Map }
-
-var known memo
+// memo keeps the answers of git for the life of a Real.
+type memo struct {
+	homed, configured sync.Mutex // each lets one caller ask git
+	home              home
+	config            config
+}
 
 // errAsk: the files do not say it plainly, so git must.
 var errAsk = errors.New("ask git")
 
-// key tells a folder in one environment of git from another.
-func (r *Real) key() string {
-	env := slices.DeleteFunc(r.command(nil, nil, "rev-parse").Env, func(kv string) bool {
-		name, _, _ := strings.Cut(kv, "=")
-		return !strings.HasPrefix(name, "GIT_") && name != "HOME" && name != "XDG_CONFIG_HOME"
-	})
-	return r.Dir + "\x00" + strings.Join(env, "\x00")
+// At gives the git of the repository that holds the folder dir, in its top folder; in dir where there is none.
+func At(dir string) *Real {
+	r := &Real{Dir: dir}
+	if h, err := r.where(); err == nil && h.top != "" {
+		r.Dir, r.known.home.at = h.top, h.tree
+	}
+	return r
 }
 
-// home asks git for the repository of r.Dir, the first time and when the repository is another one than before. A
+// where asks git for the repository of r.Dir, the first time and when the repository is another one than before. A
 // refusal of git is asked again each time.
-func (r *Real) home() (home, error) {
-	key := r.key()
-	if v, ok := known.homes.Load(key); ok {
-		if h := v.(home); h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top)) {
-			return h, nil
-		}
+func (r *Real) where() (home, error) {
+	k := &r.known
+	k.homed.Lock()
+	defer k.homed.Unlock()
+	if h := k.home; h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top)) {
+		return h, nil
 	}
 	h := home{at: placeOf(r.Dir)}
 	out, err := r.git("", "rev-parse", "--absolute-git-dir", "--git-common-dir", "--show-toplevel")
@@ -67,7 +69,7 @@ func (r *Real) home() (home, error) {
 		h.common = filepath.Join(r.Dir, h.common)
 	}
 	h.tree = placeOf(h.top)
-	known.homes.Store(key, h)
+	k.home = h
 	return h, nil
 }
 
@@ -125,7 +127,7 @@ func (r *Real) tip(ref string) (string, error) {
 		strings.ContainsAny(ref, "^~:@{?*[\\ ") || strings.Contains(ref, "..") {
 		return "", errAsk
 	}
-	h, err := r.home()
+	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
@@ -160,13 +162,10 @@ func stamp(p string) string {
 
 // config gives the settings of the repository: git lists them once, and again when one of their files changed.
 func (r *Real) config() (config, error) {
-	h, err := r.home()
-	if err != nil {
-		return config{}, err
-	}
-	key := r.key()
-	if v, ok := known.configs.Load(key); ok {
-		c := v.(config)
+	k := &r.known
+	k.configured.Lock()
+	defer k.configured.Unlock()
+	if c := k.config; c.files != nil {
 		same := true
 		for p, was := range c.files {
 			same = same && stamp(p) == was
@@ -185,10 +184,22 @@ func (r *Real) config() (config, error) {
 		person = env["USERPROFILE"]
 	}
 	c := config{values: map[string][]string{}, files: map[string]string{}}
-	for _, p := range []string{filepath.Join(h.common, "config"), filepath.Join(h.dir, "config.worktree"), env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_SYSTEM"],
-		filepath.Join(person, ".gitconfig"), filepath.Join(person, ".config", "git", "config"), filepath.Join(env["XDG_CONFIG_HOME"], "git", "config")} {
+	add := func(p, from string) string { // a file that is not there counts too: it can come
+		if below, ok := strings.CutPrefix(p, "~/"); ok {
+			p = filepath.Join(person, below)
+		}
+		if p = filepath.FromSlash(p); !filepath.IsAbs(p) {
+			p = filepath.Join(from, p)
+		}
+		if _, was := c.files[p]; !was {
+			c.files[p] = stamp(p)
+		}
+		return p
+	}
+	for _, p := range []string{env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_SYSTEM"], "~/.gitconfig", "~/.config/git/config",
+		filepath.Join(env["XDG_CONFIG_HOME"], "git", "config")} {
 		if p != "" {
-			c.files[p] = stamp(p) // also one that is not there: it can come
+			add(p, r.Dir)
 		}
 	}
 	out, err := r.git("", "config", "--list", "--show-origin", "-z")
@@ -196,19 +207,29 @@ func (r *Real) config() (config, error) {
 		return config{}, err
 	}
 	parts := strings.Split(out, "\x00")
+	own := false                           // a setting can count in one working tree or on one branch only
 	for i := 0; i+1 < len(parts); i += 2 { // <origin> NUL <name> LF <value> NUL
+		in := ""
 		if p, ok := strings.CutPrefix(parts[i], "file:"); ok {
-			if p = filepath.FromSlash(p); !filepath.IsAbs(p) {
-				p = filepath.Join(r.Dir, p)
-			}
-			if _, was := c.files[p]; !was {
-				c.files[p] = stamp(p)
-			}
+			in = add(p, r.Dir)
 		}
 		name, value, _ := strings.Cut(parts[i+1], "\n")
 		c.values[name] = append(c.values[name], value)
+		if strings.HasPrefix(name, "include") && strings.HasSuffix(name, ".path") {
+			add(value, filepath.Dir(in))
+			own = true
+		}
+		own = own || name == "extensions.worktreeconfig"
 	}
-	known.configs.Store(key, c)
+	if own || c.values["core.repositoryformatversion"] == nil { // git lists the person's settings where it finds no repository
+		h, err := r.where()
+		if err != nil {
+			return config{}, err
+		}
+		add("HEAD", h.dir)
+		add("config.worktree", h.dir)
+	}
+	k.config = c
 	return c, nil
 }
 

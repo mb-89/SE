@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -98,7 +99,7 @@ var errMissing = errors.New("missing")
 // settings may name programs, and a process that gets its repository by --git-dir does not ask. The process works at the
 // root of the volume, which is always there: Windows removes no folder in which a program works.
 func (k *kept) start(r *Real) error {
-	h, err := r.home()
+	h, err := r.where()
 	if err != nil {
 		return err
 	}
@@ -247,9 +248,16 @@ func (r *Real) Show(ref, p string) ([]byte, error) {
 }
 
 // Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
-// path, as `git ls-tree -r` lists it.
+// path, as `git ls-tree -r` lists it. The list of the last commit is kept: no process starts for it again.
 func (r *Real) Files(ref string) ([]string, error) {
 	var out []string
+	id, err := r.tip(ref)
+	if err == nil {
+		if l := r.list.Load(); l != nil && l.id == id {
+			return slices.Clone(l.files), nil
+		}
+		ref = id
+	}
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
 		oid, typ, b, err := r.ask("contents", tree)
@@ -298,7 +306,10 @@ func (r *Real) Files(ref string) ([]string, error) {
 			return []string{p}, nil
 		}
 	}
-	err := walk(tree, prefix)
+	walked := walk(tree, prefix)
 	sort.Strings(out)
-	return out, err
+	if err == nil && walked == nil {
+		r.list.Store(&listed{id, slices.Clone(out)})
+	}
+	return out, walked
 }

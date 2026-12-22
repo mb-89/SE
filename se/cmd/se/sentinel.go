@@ -33,11 +33,12 @@ func startSentinel(env map[string]string, top string, h sio.Hub, follow func() e
 		return func() {}
 	}
 	x := sio.IO{Files: disk(env, top), Harness: harness.NewReal(top, env), Env: env}
+	g := &vcs.Real{Dir: top} // one for all calls: it knows the repository, and ends its process when nothing is read
+	x.VCS = g
 	e, err := app.Sentinel(p, func(cwd string) (sio.IO, func()) {
-		g := &vcs.Real{Dir: top} // it keeps a git process for its reads, so each call has its own and closes it
 		y := x
-		y.VCS, y.Dir = g, cwd
-		return y, func() { _ = g.Close() }
+		y.Dir = cwd
+		return y, func() {}
 	})
 	if err != nil {
 		return func() {}
@@ -46,5 +47,5 @@ func startSentinel(env map[string]string, top string, h sio.Hub, follow func() e
 	if err != nil {
 		return func() {}
 	}
-	return stop
+	return func() { stop(); _ = g.Close() }
 }

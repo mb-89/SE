@@ -17,7 +17,8 @@ func answers(r *Real) string {
 		}
 		out = append(out, name+" "+got)
 	}
-	add("top", Top(r.Dir), nil)
+	h, err := r.where()
+	add("top", h.top, err)
 	b, err := r.Branch()
 	add("branch", b, err)
 	for _, ref := range []string{"HEAD", "refs/heads/main", "refs/heads/not/there", "refs/remotes/origin/main"} {
@@ -100,12 +101,14 @@ func TestPlainAnswersStartNoGit(t *testing.T) {
 	run(t, r.Dir, "worktree", "add", "-q", "-b", "side", tree, "main")
 	check("a linked working tree", real(t, &Real{Dir: tree, Env: author}), "origin "+far, "origin")
 	run(t, r.Dir, "checkout", "-q", "--detach")
-	t.Setenv("PATH", path)
-	if got, want := answers(r), asGit(t, r, "origin "+far, "origin"); got != want { // git says why there is no branch
-		t.Errorf("on no branch: SE says\n%s\nwant\n%s", got, want)
-	}
+	check("no branch", r, "origin "+far, "origin")
+	more := filepath.Join(t.TempDir(), "more")
+	run(t, r.Dir, "config", "include.path", filepath.ToSlash(more))
+	check("a file of settings that is not there", r, "origin "+far, "origin")
+	put(t, filepath.Dir(more), "more", "[remote \"next\"]\n\turl = /next\n")
+	check("the file is there", r, "next /next\nremote origin "+far, "origin")
 	run(t, r.Dir, "config", "url./other/.insteadOf", filepath.ToSlash(filepath.Dir(far))+"/")
-	if rs, err := r.Remotes(); err != nil || len(rs) != 1 || rs[0].URL != "/other/far.git" {
+	if rs, err := r.Remotes(); err != nil || len(rs) != 2 || rs[1].URL != "/other/far.git" {
 		t.Errorf("a URL that the settings change: %v %v", rs, err)
 	}
 }
