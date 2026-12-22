@@ -300,23 +300,14 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
-// A push to dev with a hub that knows no findings is refused, and the dev branch stays: "no error finding" is not
-// known. After a check of the whole tree the same push goes through.
-func TestPushRefusesWhenNothingIsKnown(t *testing.T) {
-	x, _, g := world(t)
+// A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
+func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
+	x, _, _ := world(t)
 	x.Hub = fakeHub(t) // the hub started again: it lost the findings
-	before, _ := g.Log("main")
-	a := Push(x, schema())
-	if a.Kind != cli.Refusal || a.Note.Cause != "not checked: a check of the whole tree is missing" || !strings.Contains(a.Note.Remedy, "se check --all") {
-		t.Fatalf("%+v; want a refusal that says what is not known", a)
-	}
-	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
-		t.Error("the refused push moved main")
-	}
-	if a := checks.Check(x, []string{"--all"}); a.Kind != cli.Done {
-		t.Fatalf("se check --all: %+v", a)
-	}
 	if a := Push(x, schema()); a.Kind != cli.Done {
-		t.Errorf("after se check --all: %+v; want the push", a)
+		t.Errorf("%+v; want the push", a)
+	}
+	if o, err := checks.Open(x); err != nil || !o.Known {
+		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
 	}
 }
