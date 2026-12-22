@@ -39,15 +39,19 @@ type kept struct {
 }
 
 // place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written; in a linked worktree, its .git file. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// written; in a linked worktree, its .git file; and the user it belongs to. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
 type place struct {
 	dir    os.FileInfo
+	owner  uint64
 	config string
 }
 
 func placeOf(dir string) place {
 	p := place{}
 	p.dir, _ = os.Stat(dir)
+	if p.dir != nil {
+		p.owner = owner(p.dir)
+	}
 	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
 	if err != nil { // a linked worktree: .git is a file that names its repository
 		fi, err = os.Stat(filepath.Join(dir, ".git"))
@@ -59,7 +63,7 @@ func placeOf(dir string) place {
 }
 
 func (p place) same(q place) bool {
-	return p.config == q.config && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
+	return p.config == q.config && p.owner == q.owner && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
 }
 
 // keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
@@ -94,11 +98,11 @@ var errMissing = errors.New("missing")
 // settings may name programs, and a process that gets its repository by --git-dir does not ask. The process works at the
 // root of the volume, which is always there: Windows removes no folder in which a program works.
 func (k *kept) start(r *Real) error {
-	dir, err := r.git("", "rev-parse", "--absolute-git-dir")
+	h, err := r.home()
 	if err != nil {
 		return err
 	}
-	c := r.command(nil, []string{"--git-dir=" + strings.TrimRight(dir, "\r\n")}, "cat-file", "--batch-command")
+	c := r.command(nil, []string{"--git-dir=" + h.dir}, "cat-file", "--batch-command")
 	c.Dir = filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
 	in, err := c.StdinPipe()
 	if err != nil {
@@ -219,9 +223,12 @@ func (r *Real) keptPid() int {
 	return r.kept.cmd.Process.Pid
 }
 
-// id gives the commit id that ref names, through the kept process.
+// id gives the commit id that ref names, from Git's own files or else through the kept process.
 func (r *Real) id(ref string) (string, error) {
-	id, _, _, err := r.ask("info", ref+"^{commit}")
+	id, err := r.tip(ref)
+	if errors.Is(err, errAsk) {
+		id, _, _, err = r.ask("info", ref+"^{commit}")
+	}
 	return id, err
 }
 
