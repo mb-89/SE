@@ -29,7 +29,8 @@ const (
 // Ask is what a page's content gets: the workspace that asks.
 type Ask struct {
 	Workspace string
-	Served    bool // SE serves the page now; else it goes into a file
+	Served    bool   // SE serves the page now; else it goes into a file
+	Item      string // which one the page is about, such as the number of a retro; "" is the newest
 }
 
 // Page is one page of the page list (D7). A Vault page gives Content, a Ready page Bytes.
@@ -40,6 +41,11 @@ type Page struct {
 	Content  func(Ask) (frame.Page, error)
 	Bytes    func(ask Ask, choices map[string]string) ([]byte, error)
 	Rule     Rule // what a snapshot holds; nil: the page cannot be snapshotted (D12)
+
+	// Decisions gives what a Ready page asks the person to decide (PG4). It is read again at each press. Decide takes the
+	// answers of one press: it does the good ones, and gives an outcome for each.
+	Decisions func(Ask) ([]Decision, error)
+	Decide    func(Who, []Answer) ([]Outcome, error)
 }
 
 // Question is one question a rule asks the person before a snapshot (D13).
