@@ -3,11 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptrace"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,7 +28,6 @@ type faultRig struct {
 	t             *testing.T
 	se, proj, url string
 	token         string
-	phases        string
 	env           []string
 	hub           hub.Real
 }
@@ -124,14 +121,6 @@ func (r *faultRig) hook() string {
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")
-	at := time.Now()
-	var conn, sent, first time.Duration
-	q = q.WithContext(httptrace.WithClientTrace(q.Context(), &httptrace.ClientTrace{
-		ConnectDone:          func(string, string, error) { conn = time.Since(at) },
-		WroteRequest:         func(httptrace.WroteRequestInfo) { sent = time.Since(at) },
-		GotFirstResponseByte: func() { first = time.Since(at) },
-	}))
-	defer func() { r.phases = fmt.Sprintf("conn %s sent %s first %s", conn, sent, first) }()
 	res, err := (&http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}).Do(q)
 	if err != nil {
 		return ""
@@ -183,12 +172,10 @@ func TestRealACommandOutlastsTheHandover(t *testing.T) {
 	}
 	for range 3 {
 		old := r.pid()
-		t0 := time.Now()
 		r.install()
 		// The hub looks at its file once a second, so a time bounds the wait: a fast machine does many checks before that.
 		r.until("a new daemon stands", 10*time.Second, func() bool {
 			out := r.run("check", "--all")
-			t.Logf("DIAG check done at %s, pid %d -> %d", time.Since(t0), old, r.pid())
 			if !strings.Contains(out, "checked ") || strings.Contains(out, "the hub") || strings.Contains(out, "connection") {
 				t.Fatalf("a check in the handover: %s", out[:min(len(out), 400)])
 			}
@@ -232,44 +219,25 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 		want, _, _ = strings.Cut(r.run("status"), "\n")
 		return strings.Contains(want, "proj, step") && strings.Contains(want, " E 0")
 	})
-	old := r.pid()
-	t0 := time.Now()
-	r.install()
-	t.Logf("DIAG installed in %s, pid %d", time.Since(t0), old)
-	n := 0
-	stop := make(chan struct{})
-	gone := make(chan struct{})
-	go func() {
-		defer close(gone)
-		for last := old; ; time.Sleep(10 * time.Millisecond) {
-			if p := r.pid(); p != last {
-				t.Logf("DIAG %s pid %d -> %d", time.Since(t0), last, p)
-				last = p
-			}
-			select {
-			case <-stop:
-				return
-			default:
-			}
-		}
-	}()
-	defer func() { t.Logf("DIAG end %s hooks %d", time.Since(t0), n); close(stop); <-gone }()
-	for end := time.Now().Add(30 * time.Second); r.pid() == old || n%50 != 0; n++ {
+	old, n := r.pid(), 0
+	stands := func() bool { p := r.pid(); return p != old && p != 0 }
+	checked := func() {
+		t.Helper()
 		at := time.Now()
-		got := r.hook()
-		if d := time.Since(at); n%10 == 0 || d > 100*time.Millisecond {
-			t.Logf("DIAG hook %d at %s took %s: %s", n, time.Since(t0), d, r.phases)
+		if got := r.hook(); got != "deny" {
+			t.Fatalf("hook %d in the handover, after %s: %q; want the guard's answer", n, time.Since(at), got)
 		}
-		if got != "deny" {
-			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
-		}
-		if time.Now().After(end) {
-			t.Fatal("no new daemon")
-		}
+		n++
+	}
+	r.install()
+	r.until("a new daemon stands", 10*time.Second, func() bool { checked(); return stands() })
+	// With no limit in time: a hook of a push asks git nine times, which takes 0.1 s on Windows and more on a busy machine.
+	for range 50 {
+		checked()
 	}
 	old = r.pid()
 	r.install()
-	r.until("the second new daemon stands", 10*time.Second, func() bool { return r.pid() != old && r.pid() != 0 })
+	r.until("the second new daemon stands", 10*time.Second, stands)
 	if s, _, _ := strings.Cut(r.run("status"), "\n"); s != want {
 		t.Errorf("se status after two handovers: %s; want the values of before: %s", s, want)
 	}
