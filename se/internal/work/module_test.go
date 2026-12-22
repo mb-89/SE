@@ -351,6 +351,16 @@ func TestTheKeptHistoryTellsAsTheWhole(t *testing.T) {
 		{"a merge of an older checkpoint", func() { _, _, err := r.g.Merge("side", "merge", nil); must(err) }},
 		{"the first commit", func() { must(r.g.Checkout(start)) }},
 		{"and the branch again", func() { must(r.g.Checkout(branch)) }},
+		{"another history with an older checkpoint", func() {
+			r.g.Init("old")
+			_, err := r.g.CommitEmpty("step 3.2", sio.Trailers{{Key: "SE-Step", Value: "3.2"}, {Key: "SE-Inputs", Value: "old"}})
+			must(err)
+			must(r.g.Checkout(branch))
+			r.checkpoint("3.2", "# newer\n")
+			x.minute()
+			_, _, err = r.g.Merge("old", "merge", nil)
+			must(err)
+		}},
 		{"a clone with the newest commit only", func() { r.g.SetCut(x.head()) }},
 		{"a commit there", func() { commit("README.md", "# short\n") }},
 		{"a fetch of some older commits", func() { r.g.SetCut(middle) }},

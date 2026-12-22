@@ -241,9 +241,10 @@ type readGit struct {
 func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
 	head := now.head
 	if g.head != "" && g.cut == now.cut { // else older commits came
-		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log.
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
+		// does the beginning, which counts while there is no checkpoint.
 		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
-		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0) {
+		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
 			return append(more, g.marks...), g.from, g.held, nil
 		}
 	}

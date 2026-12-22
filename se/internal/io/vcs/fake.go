@@ -357,6 +357,9 @@ func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err err
 		for _, p := range f.parents(a) {
 			edges[p] = edges[p] || out[p]
 		}
+		if len(f.parents(a)) == 0 { // a history begins in the range
+			edges[a] = true
+		}
 	}
 	slices.Reverse(cs)
 	if !ranged {

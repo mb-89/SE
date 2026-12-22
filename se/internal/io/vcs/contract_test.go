@@ -35,6 +35,8 @@ type rig struct {
 	norepo  func(t *testing.T) sio.VersionControl // the module on a folder that is not a repository
 	config  func(key, value string)               // git config in the repository
 	stage   func(path string)                     // git add of the path (the fake has no index: nothing to do)
+	orphan  func(name string)                     // a new branch with no commit, checked out
+	join    func(ref string) string               // a merge of ref, whose history is another one: its id
 	head    func(remote, branch string)           // the branch the remote's HEAD names (origin/HEAD)
 	// refs gives every ref by its full name with the commit it names, tags peeled (git for-each-ref)
 	refs func() map[string]string
@@ -280,6 +282,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		want(c+".."+m, []string{c}, d)
 		want(e+".."+m, []string{e, c}, d) // the merge brings a commit that is no descendant of e
+		r.orphan("old")
+		o := commit("o", step)
+		if err := r.g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		n := r.join("old")
+		want(m+".."+n, []string{m, o}, o) // the history of o begins in the range
 		if _, _, err := r.g.Trailed("nowhere", "SE-Step"); err == nil {
 			t.Error("a ref that is not there: no error")
 		}
@@ -1239,8 +1248,16 @@ func TestFake(t *testing.T) {
 			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: f.SetConfig,
 			stage:  func(string) {},
-			head:   f.SetRemoteHEAD,
-			refs:   f.Refs,
+			orphan: f.Init,
+			join: func(ref string) string {
+				id, _, err := f.Merge(ref, "join", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return id
+			},
+			head: f.SetRemoteHEAD,
+			refs: f.Refs,
 			far: func(remote, branch string) ([]string, bool) {
 				url, _ := f.RemoteURL(remote)
 				b := f.Bare(url)
@@ -1369,6 +1386,11 @@ func realSuite(t *testing.T, env []string) {
 			norepo: func(t *testing.T) sio.VersionControl { return real(t, &Real{Dir: t.TempDir()}) },
 			config: func(k, v string) { sh(dir, "config", k, v) },
 			stage:  func(p string) { sh(dir, "add", "--", p) },
+			orphan: func(n string) { sh(dir, "checkout", "-q", "--orphan", n); sh(dir, "rm", "-q", "-r", "-f", ".") },
+			join: func(ref string) string {
+				sh(dir, "merge", "-q", "--allow-unrelated-histories", "--no-ff", "-m", "join", ref)
+				return strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))
+			},
 			head: func(remote, branch string) {
 				sh(dir, "symbolic-ref", "refs/remotes/"+remote+"/HEAD", "refs/remotes/"+remote+"/"+branch)
 			},
