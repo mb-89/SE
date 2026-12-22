@@ -41,6 +41,7 @@ type world struct {
 	mu   sync.Mutex
 	asks []*msg.Request
 	logs []*msg.Log
+	fail error // vc/read refuses with it
 }
 
 func newWorld(t *testing.T) *world {
@@ -71,7 +72,11 @@ func newWorldWith(t *testing.T, owners files.Owners) *world {
 	if _, err := vcPort.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		w.mu.Lock()
 		w.asks = append(w.asks, ask.(*msg.Request))
+		fail := w.fail
 		w.mu.Unlock()
+		if fail != nil {
+			return nil, fail
+		}
 		data, err := msg.Encode(ask)
 		if err != nil {
 			return nil, err
