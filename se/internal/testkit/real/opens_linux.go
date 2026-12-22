@@ -2,6 +2,7 @@ package real
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -64,6 +65,22 @@ func (o *Opens) Take() map[string]int {
 				got[strings.TrimPrefix(o.dir[e.Wd]+"/"+name, "./")]++
 			}
 			b = b[syscall.SizeofInotifyEvent+e.Len:]
+		}
+	}
+}
+
+// Hold puts a pipe in the place of file: an open of it waits, as when a virus scanner holds the file, until free gives
+// it these bytes.
+func Hold(t *testing.T, file string) (free func(b []byte)) {
+	t.Helper()
+	_ = os.Remove(file)
+	if err := syscall.Mkfifo(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func(b []byte) {
+		t.Helper()
+		if err := os.WriteFile(file, b, 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

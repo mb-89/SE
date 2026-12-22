@@ -143,6 +143,10 @@ func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
 	}
 	mark, _ := r.Args[FieldMark].(string)
 	ch := s.x.Since(mark)
-	ch.Files = files.Share(s.tree, ch.Paths)
+	ps := ch.Paths
+	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
+		ps = files.Opened(s.tree)
+	}
+	ch.Files = files.Share(s.tree, ps)
 	return Record(SinceName, ch)
 }

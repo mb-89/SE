@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,12 +34,14 @@ func during(t *testing.T, o *real.Opens, do func()) map[string]int {
 // a file of the project when it changed, and else not at all, also after a restart.
 func TestRealOpensOfTheProject(t *testing.T) {
 	r := newFaultRig(t)
+	var made []string
 	for i := range 30 {
 		for p, text := range map[string]string{
 			fmt.Sprintf("docs/d%02d.md", i):  fmt.Sprintf("---\nid: REQ-AAA%02d\n---\n# Doc\n\nSee [the next](d%02d.md).\n", i, (i+1)%30),
 			fmt.Sprintf("src/p%02d/x.go", i): fmt.Sprintf("// Package p%02d is small.\npackage p%02d\n", i, i),
 		} {
 			f := filepath.Join(r.proj, p)
+			made = append(made, p)
 			if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -46,8 +50,21 @@ func TestRealOpensOfTheProject(t *testing.T) {
 			}
 		}
 	}
-	r.commit()                  // the files and the index of Git are of one second, as after a clone: git opens each file at each diff
-	time.Sleep(3 * time.Second) // SE stops that when the second is over
+	// The files and the index of Git are of one second, as after a clone: git opens each file at each diff, until SE stops
+	// that. It does not for a few files, so none may be of another second.
+	same := func(ps ...string) {
+		fi, err := os.Stat(filepath.Join(r.proj, "se.yaml"))
+		for _, p := range ps {
+			err = errors.Join(err, os.Chtimes(filepath.Join(r.proj, p), fi.ModTime(), fi.ModTime()))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	same(made...)
+	r.commit()
+	time.Sleep(3 * time.Second)
+	same(".git/index")
 	o := real.NewOpens(t, r.proj)
 
 	// budget checks that the opens of what are at most those of most; a file that most does not name has 0.
@@ -86,5 +103,37 @@ func TestRealOpensOfTheProject(t *testing.T) {
 	}
 	for _, p := range []string{"src/p03/x.go", "docs/d03.md"} {
 		budget("an edit of "+p, during(t, o, edit(p)), map[string]int{p: 2}) // that of the edit, and one of SE
+	}
+}
+
+// The kept memory only saves time: while a virus scanner holds it at a start, the guard checks each call, and the stop
+// does not wait for it.
+func TestRealGuardDoesNotWaitForTheKeptMemory(t *testing.T) {
+	r := newFaultRig(t)
+	kept := ""
+	r.until("SE keeps what it read", 30*time.Second, func() bool {
+		_ = filepath.WalkDir(filepath.Dir(r.proj), func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.Name() == memoryFile {
+				kept = p
+			}
+			return nil
+		})
+		return kept != ""
+	})
+	real.StopHub(r.pid())
+	real.Hold(t, kept)
+	r.run("next")
+	for range 3 {
+		if got := r.hook(); got != "deny" {
+			t.Errorf("a forced push while the kept memory is held: %q; want deny", got)
+		}
+	}
+	gone, pid := make(chan struct{}), r.pid()
+	go func() { real.StopHub(pid); close(gone) }()
+	select {
+	case <-gone:
+	case <-time.After(3 * time.Second):
+		t.Error("the stop waits for the kept memory")
+		<-gone
 	}
 }

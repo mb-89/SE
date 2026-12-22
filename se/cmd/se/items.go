@@ -64,13 +64,13 @@ func remembers(mem *files.Memory) func(module.Part) module.Part {
 			})
 			end, err := p(h)
 			return func() {
-				end()
 				mu.Lock()
-				defer mu.Unlock()
-				for top, stop := range stops {
+				for top, stop := range stops { // first: then no part waits for the kept memory any more
 					stop()
 					delete(stops, top)
 				}
+				mu.Unlock()
+				end()
 			}, err
 		}
 	}
@@ -88,13 +88,13 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	if err != nil {
 		return func() {}
 	}
-	fs, local := disk(mem, env, top), resolve.BuiltinTable().Local
+	fs, local := files.Patient(disk(mem, env, top)), resolve.BuiltinTable().Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also:  func(p string) bool { return process.ModelFile(p) || owned(p) },
 		Local: func(p string) bool { return files.IsLocal(local, p) || files.IsTemp(p) }}
 	if daemon {
-		_, err := fs.Read(settings.ProjectFile)
+		_, err := disk(mem, env, top).Read(settings.ProjectFile) // the start of the workspace waits for this one
 		o.Now = err == nil
 		o.Source = func() (sio.Watcher, error) { return watch.Open(top) }
 	}

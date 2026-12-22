@@ -4,11 +4,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/testkit/real"
 )
 
 // project is a folder on the disk with one file, last written a while ago.
@@ -35,7 +38,7 @@ func put(t *testing.T, file, text string) {
 func want(t *testing.T, m *Memory, file, text string, opened bool) {
 	t.Helper()
 	was := m.grew
-	b, err := m.read(file)
+	b, err := m.read(file, false)
 	if err != nil || string(b) != text {
 		t.Errorf("read: %q %v; want %q", b, err, text)
 	}
@@ -60,10 +63,10 @@ func TestRealMemoryOpensAFileOnce(t *testing.T) {
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.read(file); !errors.Is(err, os.ErrNotExist) {
+	if _, err := m.read(file, false); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a file that is gone: %v", err)
 	}
-	if _, err := m.read(filepath.Dir(file)); err == nil {
+	if _, err := m.read(filepath.Dir(file), false); err == nil {
 		t.Error("a folder was read")
 	}
 }
@@ -99,6 +102,20 @@ func TestRealMemoryDoesNotTrustAFileThatIsNew(t *testing.T) {
 	}
 }
 
+// started gives the memory of a process that starts with what dir keeps of the project at top, and its save and end.
+func started(t *testing.T, dir, top string) (*Memory, func()) {
+	t.Helper()
+	m := NewMemory()
+	stop := m.Keep(dir, "files.gob", top, []string{".se/"}, clock.Real{})
+	return m, func() {
+		t.Helper()
+		if err := m.save(placeOf(dir, "files.gob", top, []string{".se/"}), nil); err != nil {
+			t.Error(err)
+		}
+		stop()
+	}
+}
+
 // The kept memory: the next process opens only what changed, two processes keep in one file, and bytes that are not
 // right give nothing.
 func TestRealMemoryOutlivesTheProcess(t *testing.T) {
@@ -111,10 +128,7 @@ func TestRealMemoryOutlivesTheProcess(t *testing.T) {
 	put(t, local, "x: 1")
 	time.Sleep(2 * tick)
 	dir := t.TempDir()
-	start := func() (*Memory, func()) {
-		m := NewMemory()
-		return m, m.Keep(dir, "files.gob", top, []string{".se/"}, clock.Real{})
-	}
+	start := func() (*Memory, func()) { return started(t, dir, top) }
 	a, stopA := start()
 	b, stopB := start()
 	want(t, a, file, "one", true)
@@ -161,8 +175,7 @@ func TestRealMemoryOutlivesTheProcess(t *testing.T) {
 		}
 		stopE()
 	}
-	f, stopF := NewMemory(), func() {}
-	stopF = f.Keep(dir, "files.gob", t.TempDir(), nil, clock.Real{}) // of another project
+	f, stopF := started(t, dir, t.TempDir()) // of another project
 	want(t, f, file, "two", true)
 	stopF()
 }
@@ -196,6 +209,25 @@ func TestRealMemoryIsShared(t *testing.T) {
 	if Learn(f, b); opened() != 0 {
 		t.Error("an older share took the place of a newer read")
 	}
+	for p, n := range map[string]int{"big1": shareMost / 2, "big2": shareMost, "small": 9} {
+		put(t, filepath.Join(top, p), strings.Repeat("x", n))
+	}
+	time.Sleep(2 * tick)
+	ps := []string{"big1", "big2", "small"}
+	for _, p := range ps {
+		if _, err := f.Read(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := slices.Sorted(slices.Values(Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
+		t.Errorf("this process opened %v", got)
+	}
+	b = Share(f, ps)
+	clear(f.Memory.files)
+	Learn(f, b)
+	if len(f.Memory.files) != 2 {
+		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.Memory.files))
+	}
 	Learn(f, []byte("no share"))
 	if Share(f, []string{"gone.md"}) != nil || Share(NewFake(Rules{}), []string{"a.md"}) != nil {
 		t.Error("a share of nothing")
@@ -212,11 +244,12 @@ func TestRealMemoryIsTakenInByACommandThatReadsMany(t *testing.T) {
 	time.Sleep(2 * tick)
 	dir := t.TempDir()
 	m := NewMemory()
-	stop := m.Keep(dir, "files.gob", top, nil, clock.Real{})
 	for i := range 3 * few {
 		want(t, m, filepath.Join(top, name(i)), "one", true)
 	}
-	stop()
+	if err := m.save(placeOf(dir, "files.gob", top, nil), nil); err != nil {
+		t.Fatal(err)
+	}
 	put(t, filepath.Join(top, "late"), "one")
 	time.Sleep(2 * tick)
 	for _, late := range []bool{true, false} { // the first command adds the file that the daemon did not read
@@ -244,5 +277,113 @@ func TestRealReadGoesThroughTheMemory(t *testing.T) {
 	}
 	if m.grew != 1 {
 		t.Errorf("%d opens; want 1", m.grew)
+	}
+}
+
+// A virus scanner can hold the kept memory for seconds. The start does not wait for it, a read waits a moment and opens
+// its file then, and a patient reader waits longer. The stop frees each reader, and writes nothing.
+func TestRealMemoryComesInBehindTheReads(t *testing.T) {
+	top, file := project(t)
+	other := filepath.Join(top, "b.md")
+	put(t, other, "six")
+	time.Sleep(2 * tick)
+	dir := t.TempDir()
+	a, stopA := started(t, dir, top)
+	want(t, a, file, "one", true)
+	want(t, a, other, "six", true)
+	stopA()
+	kept := filepath.Join(dir, "files.gob")
+	b, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func() (*Memory, *clock.Fake, func(b []byte), func()) {
+		free, m, c := real.Hold(t, kept), NewMemory(), clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
+		return m, c, free, m.Keep(dir, "files.gob", top, nil, c)
+	}
+	read := func(m *Memory, file string, patient bool) (ended func(what string)) {
+		got := make(chan error, 1)
+		go func() {
+			_, err := m.read(file, patient)
+			got <- err
+		}()
+		return func(what string) {
+			t.Helper()
+			select {
+			case err := <-got:
+				if err != nil {
+					t.Errorf("%s: %v", what, err)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatalf("%s: the read still waits", what)
+			}
+		}
+	}
+
+	m, c, free, stop := start()
+	brief, long := read(m, file, false), read(m, other, true)
+	c.Sleep(loadWait)
+	brief("a read after a moment")
+	if m.grew != 1 {
+		t.Errorf("%d opens; want 1, of the read that did not wait longer", m.grew)
+	}
+	free(b)
+	long("a patient read once the memory is there")
+	if m.grew != 1 {
+		t.Errorf("%d opens; the patient read opened its file", m.grew)
+	}
+	stop()
+
+	m, _, _, stop = start()
+	long = read(m, other, true)
+	stop()
+	long("a patient read at the stop")
+	if fi, err := os.Lstat(kept); err != nil || fi.Mode().IsRegular() {
+		t.Errorf("the stop wrote the kept memory (%v)", err)
+	}
+}
+
+// A process that is killed in its save leaves a temp file: the next save takes it away, and no other file.
+func TestRealMemoryRemovesTheRestOfASave(t *testing.T) {
+	top, file := project(t)
+	dir := t.TempDir()
+	for _, p := range []string{".files.gob.tmp-12", ".index.json.tmp-12"} {
+		put(t, filepath.Join(dir, p), "half")
+	}
+	m, stop := started(t, dir, top)
+	want(t, m, file, "one", true)
+	stop()
+	es, err := os.ReadDir(dir)
+	if err != nil || len(es) != 2 || es[0].Name() != ".index.json.tmp-12" || es[1].Name() != "files.gob" {
+		t.Errorf("the folder has %v (%v); want the kept memory and the file of another", es, err)
+	}
+}
+
+// A patient reader waits until the bytes of a file that changed just now stand for its stamp, so nobody opens it again.
+func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
+	top, file := project(t)
+	f := Patient(Real{Root: top, Memory: NewMemory()}).(Real)
+	put(t, file, "two")
+	for range 3 {
+		if b, err := f.Read("a.md"); err != nil || string(b) != "two" {
+			t.Fatalf("%q %v", b, err)
+		}
+	}
+	if f.Memory.grew != 1 {
+		t.Errorf("%d opens; want 1", f.Memory.grew)
+	}
+}
+
+// The stop writes nothing, so a big change is kept soon: after a switch of the branch, a restart does not open each file
+// again. An edit waits.
+func TestMemoryIsWrittenWhenItIsWorthIt(t *testing.T) {
+	for _, c := range []struct {
+		opened int
+		ago    time.Duration
+		want   bool
+	}{{0, time.Hour, false}, {1, keepPace, false}, {1, keepRest, true}, {many, keepPace, true}} {
+		if got := worth(c.opened, c.ago); got != c.want {
+			t.Errorf("%d files, %v after the last write: %v; want %v", c.opened, c.ago, got, c.want)
+		}
 	}
 }

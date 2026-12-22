@@ -28,7 +28,8 @@ type Real struct {
 	Rules
 	Clock sio.Clock
 	// Memory is what the process remembers of the files that it read; nil: nothing.
-	Memory *Memory
+	Memory  *Memory
+	patient bool // Patient made it
 	// Private makes folders with mode 0700 and files with mode 0600: only the user reads them (the hub's runtime
 	// folder, which holds tokens). Else folders get 0755 and files 0644.
 	Private bool
@@ -131,11 +132,12 @@ func (r Real) Read(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	read := r.Memory.read
-	if r.Memory == nil { // the hub's own files are no files of a project
-		read = ReadWhole
+	var b []byte
+	if full := r.full(q, a); r.Memory == nil { // the hub's own files are no files of a project
+		b, err = ReadWhole(full)
+	} else {
+		b, err = r.Memory.read(full, r.patient)
 	}
-	b, err := read(r.full(q, a))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, sio.ErrNotFound
 	}

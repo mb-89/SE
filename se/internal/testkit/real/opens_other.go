@@ -16,3 +16,10 @@ func NewOpens(t *testing.T, _ string) *Opens {
 
 // Take gives nothing.
 func (*Opens) Take() map[string]int { return nil }
+
+// Hold skips the test.
+func Hold(t *testing.T, _ string) (free func(b []byte)) {
+	t.Helper()
+	t.Skip("on this system no file waits at its open")
+	return nil
+}

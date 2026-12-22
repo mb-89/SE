@@ -100,6 +100,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
+	x.Files = files.Patient(x.Files) // it reads the whole project, in the background
 	b := testsel.NewBackground(x)
 	var stopOwner func()
 	b.Checks = func(on bool) {
