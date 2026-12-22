@@ -22,6 +22,9 @@ const instance = agent.ModuleName
 // prefix starts the name of each of SE's typed commands: the plugin se.
 const prefix = "se:"
 
+// Ours says whether the typed command with this name is one of SE's.
+func Ours(name string) bool { return strings.HasPrefix(name, prefix) }
+
 // Proof is the proof of a person that a typed command carries (DEC-U22).
 const Proof = "typed command"
 

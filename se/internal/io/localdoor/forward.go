@@ -28,14 +28,15 @@ import (
 // Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
 // longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
 // needs, has the time that git and the checks need on a slow machine. For an edit and a compaction it is shorter, as the
-// harness waits all of it for a hub that hangs: their work goes on after it, and the next start waits for that.
+// harness waits all of it for a hub that hangs: their work goes on after it, and the next start waits for that. A typed
+// command is rare too, and the person waits for its answer: /se:new makes a repository, with nine starts of git.
 func Wait(event string) time.Duration {
 	switch event {
 	case "SessionStart":
 		return 30 * time.Second
 	case "PostToolUse":
 		return 12 * time.Second
-	case "PreCompact":
+	case "PreCompact", "UserPromptExpansion":
 		return 10 * time.Second
 	case "SessionEnd":
 		return time.Second

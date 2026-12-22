@@ -117,7 +117,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if harness != "claude" {
 		return pass()
 	}
-	a := unfinished(event, cause)
+	a := unfinished(event, cause, body)
 	if event == "PreToolUse" {
 		a = unchecked("pre-tool", cause, missed)
 	}
@@ -126,8 +126,9 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 }
 
 // unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
-// finding, and like a session that SE knows. At any other event nobody misses the work: no answer.
-func unfinished(event, cause string) sio.Answer {
+// finding, like a session that SE knows, and like a typed command of SE that the agent has to do. At any other event nobody
+// misses the work: no answer.
+func unfinished(event, cause string, body []byte) sio.Answer {
 	a := sio.Answer{Notice: "SE did not finish its work for the hook " + event + ": " + cause}
 	switch event {
 	case "PostToolUse":
@@ -139,6 +140,16 @@ func unfinished(event, cause string) sio.Answer {
 		a.Context = "[SE] SE did not finish the start of this session (" + cause + "); remedy: run se status, which names the next step"
 	case "PreCompact":
 		a.Event = "pre-compact"
+	case "UserPromptExpansion":
+		var m struct {
+			Command string `json:"command_name"`
+		}
+		if _ = json.Unmarshal(body, &m); !typed.Ours(m.Command) {
+			return sio.Answer{}
+		}
+		a.Event = "typed-command"
+		a.Context = "[SE] SE did not finish /" + m.Command + " (" + cause + "), and its work may go on: do not do it a second time; " +
+			"remedy: run se status, which shows what is there"
 	default:
 		return sio.Answer{}
 	}
