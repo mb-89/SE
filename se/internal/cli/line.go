@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +27,8 @@ type Line struct {
 	// Answered says whether an element of this build answers the request. nil: none does, so every command with a
 	// request prints its help and "not built yet".
 	Answered func(request string) bool
+	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
+	Caller func() sio.Caller
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
@@ -117,7 +120,11 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
-		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: "person", Proof: proof})
+		var caller sio.Caller
+		if l.Caller != nil {
+			caller = l.Caller()
+		}
+		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"), Proof: proof, Session: caller.Chat})
 		return err
 	})
 	if err != nil {
