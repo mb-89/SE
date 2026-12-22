@@ -331,15 +331,24 @@ func (p *partHost) clear(id string) { p.machine.clear(id, p.starts.hubs()) }
 // handover hooks already wait for the next one.
 const stopWait = time.Second
 
+// partStopWait is stopWait for a part of the program: the door answers the hooks it took, which wait 2 s at most.
+const partStopWait = 5 * time.Second
+
+// within runs stop and goes on after limit when it has not come back: a daemon that waits for a part that does not
+// stop would keep its place for ever, and nobody would notice.
+func within(limit time.Duration, stop func()) {
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); _ = module.Caught(stop) }()
+	select {
+	case <-stopped:
+	case <-clock.Real{}.After(limit):
+	}
+}
+
 // close stops the starts and closes the buses of the parts. A part that does not come back from its stop, or an item
 // index that still reads the project, ends with the process.
 func (p *partHost) close() {
-	stopped := make(chan struct{})
-	go func() { defer close(stopped); _ = module.Caught(p.starts.stop) }()
-	select {
-	case <-stopped:
-	case <-clock.Real{}.After(stopWait):
-	}
+	within(stopWait, p.starts.stop)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, b := range p.buses {

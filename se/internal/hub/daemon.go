@@ -208,7 +208,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if err != nil {
 			return err
 		}
-		defer stop()
+		defer within(partStopWait, stop)
 	}
 	go ph.reopen(reopen, func(top string) bool {
 		_, err := d.Files(top, nil).List(".")

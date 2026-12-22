@@ -150,7 +150,7 @@ const IdleEnv = "SE_HUB_IDLE"
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
 	b, handle, _ := programs.Process{}.Left() // what the daemon left whose place this one takes (hub.HandsOver)
-	socket := &localdoor.Socket{File: handle}
+	socket := &localdoor.Socket{File: handle, Keep: programs.Process{}.PassesHandles()}
 	left := &hub.Left{}
 	if json.Unmarshal(b, left) != nil {
 		left = &hub.Left{}
