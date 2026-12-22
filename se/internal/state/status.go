@@ -130,7 +130,7 @@ func unknownFinding(unknown []string) api.Finding {
 const OutputRule = "step.output-says"
 
 // outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
-// one that closes it.
+// one that closes it. A step whose input is not green waits for it: its output is judged once the input is done.
 func outputFindings(st Status) []api.Finding {
 	var out []api.Finding
 	for _, s := range st.Model {
@@ -138,6 +138,10 @@ func outputFindings(st Status) []api.Finding {
 			continue
 		}
 		at := s.Holds[0].In
+		if slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Is(in, "out of date") || st.Is(in, "unknown") }) {
+			out = append(out, api.Closed(OutputRule, at))
+			continue
+		}
 		if len(st.Missing[s.ID]) == 0 {
 			if slices.Contains(st.Green, s.ID) {
 				out = append(out, api.Closed(OutputRule, at))

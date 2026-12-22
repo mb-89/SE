@@ -265,6 +265,30 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	}
 }
 
+// A new requirement that nobody answered yet makes no error of the finished steps: they wait for the need, and se state
+// says so. Once the need is ended with it, each output that does not name it is an error.
+func TestANewRequirementIsNoErrorOfTheNextSteps(t *testing.T) {
+	x, write, _ := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	lacks := func() bool {
+		if _, _, errs := run(x, "", "state"); errs != "" {
+			t.Fatal(errs)
+		}
+		return strings.Contains(findingsOf(x), state.OutputRule)
+	}
+	write("docs/need.md", strings.Replace(goodNeed, "- R1:", "- R7: It is quick. Check: run it on 10 photos and see the end in 1 s.\n- R1:", 1))
+	if lacks() {
+		t.Errorf("the shape is an error before the need is done: %s", findingsOf(x))
+	}
+	run(x, "", "need")
+	if !lacks() {
+		t.Errorf("the shape does not name R7, and no finding says it: %s", findingsOf(x))
+	}
+}
+
 // A project that outgrows the small process gets the full one proposed, in one sentence; the person decides.
 func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
 	x, write, _ := small(t)

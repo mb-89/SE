@@ -90,6 +90,22 @@ func TestTraces(t *testing.T) {
 	}
 }
 
+// trc-001: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in
+// its line serves: is traced; one that names another is not.
+func TestServesNamesARequirementOfTheNeed(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"se.yaml":         "process:\n  size: small\n",
+		"docs/need.md":    "# Need\n\n- R1: It counts. Check: run it and see 3.\n",
+		"tests/test_a.py": "# serves: R1\n", "tests/test_b.py": "# serves: R9\n",
+	})
+	if got := rulesOf(t, x, "tests/test_a.py"); got != "" {
+		t.Errorf("a test of R1: %q", got)
+	}
+	if got := rulesOf(t, x, "tests/test_b.py"); got != "trc-001:tests/test_b.py serves nothing (no item R9)" {
+		t.Errorf("a test of R9, which nobody wrote: %q", got)
+	}
+}
+
 // trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
 // starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
 func TestMentionIsNoItem(t *testing.T) {

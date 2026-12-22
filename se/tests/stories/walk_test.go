@@ -199,7 +199,9 @@ func sight(t testing.TB, m *Machine, dir string, a Agent, l Look) (string, int) 
 		return of("given", l.Given), 0
 	case l.Answer != "":
 		log := a.Log()
-		i := slices.IndexFunc(log, func(e Event) bool { return e.Kind == "call" && strings.Contains(e.Text, l.Answer) })
+		i := slices.IndexFunc(log, func(e Event) bool {
+			return e.Kind == "call" && strings.Contains(strings.ReplaceAll(e.Text, l.Answer+" --help", ""), l.Answer)
+		})
 		for i >= 0 && i+1 < len(log) {
 			if i++; log[i].Kind == "answer" {
 				return log[i].Text, 0

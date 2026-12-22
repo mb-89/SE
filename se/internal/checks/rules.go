@@ -148,6 +148,11 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
 	}
+	if code {
+		if _, ok := t.shaped(p, b); ok { // R1 of docs/need.md: a line in a document, and no item of its own
+			return nil
+		}
+	}
 	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
 	if code {
 		cause, remedy = name+" serves nothing", "name an existing item in its comment line serves: <id>"

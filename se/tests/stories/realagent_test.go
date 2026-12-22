@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func (a *real) Say(t testing.TB, turn int, words string) {
 	c := exec.CommandContext(ctx, a.m.find("claude"), args...)
 	c.Dir, c.Env = a.dir, a.m.Env
 	out, err := c.Output()
-	calls := map[string]string{}
+	calls := map[string]int{} // where each call stands in the log
 	for _, l := range strings.Split(string(out), "\n") {
 		var e struct {
 			Type    string
@@ -86,15 +87,44 @@ func (a *real) Say(t testing.TB, turn int, words string) {
 					a.log = append(a.log, Event{turn, "says", p.Text})
 				}
 			case "tool_use":
-				calls[p.ID] = callText(p.Name, p.Input)
-				a.log = append(a.log, Event{turn, "call", calls[p.ID]})
+				calls[p.ID] = len(a.log)
+				a.log = append(a.log, Event{turn, "call", callText(p.Name, p.Input)})
 			case "tool_result":
-				a.log = append(a.log, Event{turn, "answer", resultText(p.Content)})
+				a.log = answered(a.log, calls, p.ToolUse, Event{turn, "answer", resultText(p.Content)})
 			}
 		}
 	}
 	if err != nil {
 		t.Fatalf("turn %d: claude: %v", turn, err)
+	}
+}
+
+// answered puts the answer after its call id: an agent can make several calls at once, and their answers come later.
+func answered(log []Event, calls map[string]int, id string, answer Event) []Event {
+	at, ok := calls[id]
+	if !ok {
+		return append(log, answer)
+	}
+	for c, i := range calls {
+		if i > at {
+			calls[c] = i + 1
+		}
+	}
+	return slices.Insert(log, at+1, answer)
+}
+
+func TestAnAnswerStandsAfterItsCall(t *testing.T) {
+	log := []Event{{1, "call", "a"}, {1, "call", "b"}, {1, "call", "c"}}
+	calls := map[string]int{"1": 0, "2": 1, "3": 2}
+	for _, id := range []string{"1", "3", "2"} {
+		log = answered(log, calls, id, Event{1, "answer", id})
+	}
+	var got []string
+	for _, e := range log {
+		got = append(got, e.Text)
+	}
+	if !slices.Equal(got, []string{"a", "1", "b", "2", "c", "3"}) {
+		t.Errorf("the log %v", got)
 	}
 }
 
