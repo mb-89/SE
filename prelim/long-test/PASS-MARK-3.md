@@ -24,3 +24,8 @@ the other.
 - All arms of part C get the same repository, with the need file and its numbered tests.
 - Both parts together cost at most 200 dollars. An arm stops early when it can no longer change the verdict.
 - A chain that breaks for a reason outside the arm, such as a lost connection, runs again. The report names it.
+
+**Added after the first results of part C, before the run it speaks of.** The method saw each silent edit in Git, called it
+"not mine" and left it alone. SE slim tells the agent of the edit and also has a sentence that says what to do with it. A
+control arm gives the method that sentence and nothing else, twice. It does not count for the mark. When it misses no edit
+either, the sentence is what works, and SE has no share in it that this test can show.
