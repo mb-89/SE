@@ -314,7 +314,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
-		if _, none := x.VCS.Head("HEAD"); errors.Is(none, sio.ErrNotFound) {
+		if _, none := x.VCS.Head("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
 			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
 		}
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")

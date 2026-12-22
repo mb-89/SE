@@ -56,6 +56,10 @@ func TestNoCommitToCompareWith(t *testing.T) {
 	if a := Test(x, nil, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "has no commit yet") || a.Note.Remedy != "make the first commit, then se test" {
 		t.Errorf("%+v", a)
 	}
+	x.VCS = vcs.NewFake(x.Files.(*files.Fake))
+	if a := Test(x, nil, nil); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "has no commit yet") {
+		t.Errorf("in no repository: %+v", a)
+	}
 }
 
 // A test that only waits for its run is no fault to repair: its remedy is the run.
