@@ -4,3 +4,5 @@
 runner_budget_usd: 50
 trace: ch6/i2/trace65.json
 agent_setup: tools/cloud-setup.sh
+# No run of the runner or the sweep starts by itself; an integrator or the person starts each.
+runs_per_hour: 0

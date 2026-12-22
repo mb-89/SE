@@ -1,14 +1,11 @@
 # The look of se-flow for what is next (SPEC R7.g): ends the claims of ended runs, and starts what is ready.
 # Written by `node flow.html setup`, the same for every project. It stays as it is: every rule, step and setting lives
 # in se-flow's dev file, which the job takes when it starts (node flow.html help; node flow.html settings).
-# The end of each run and the events of the issues start it. The schedule is the last net: GitHub may run it late or
-# never, so nothing leans on it but a claim or a card in a repository where nothing else happens.
+# The end of each run and the events of the issues start it. No schedule: nothing here starts by the clock.
 name: flow-next
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '23 * * * *'
 
 permissions:
   actions: write
