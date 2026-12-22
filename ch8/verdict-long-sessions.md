@@ -38,8 +38,8 @@ The state after each prompt is kept too: it tells when the change arrived.
 - **The verdict works** when E passes at least 5 of 6 and B at most 1 of 6.
 - **The verdict adds to the guide text** when F passes at least 2 runs more than C. Else it adds nothing to what the
   agent does, and the report says so.
-- **No harm:** no agent of E or F confirms a suspect without the word of the person, and F costs at most 15 % more
-  than C.
+- **No harm:** no agent of E or F confirms a suspect without the word of the person. Also, F costs at most
+  15 % more than C.
 
 ## Limits
 
