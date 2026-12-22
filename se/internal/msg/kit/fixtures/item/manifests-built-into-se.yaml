@@ -197,6 +197,7 @@
   fields:
     code:
       - internal/checks
+      - internal/lsp
       - internal/release
       - internal/testsel
       - internal/land
@@ -297,6 +298,11 @@
           - cfg get
         text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
         topic: finding
+      - kind: topic
+        see:
+          - cfg get
+        text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs an extension that starts any language server; give it the command se and the argument lsp. The findings are those of se findings --open.
+        topic: lsp
       - kind: term
         see:
           - release
@@ -503,7 +509,6 @@
     note: the language server is the one I/O module of Checks; the rest of Checks is pure
     outside:
       editor:
-        nodoor: the editor talks to SE's language server, which is not built
         what: the editor, through SE's language server (8b)
     owns:
       - path: .se/faults
@@ -644,6 +649,10 @@
         name:
           - settings/effective
         port: in settings
+      shown:
+        name:
+          - findings/*
+        port: in finding
       since:
         name:
           - files/since
@@ -700,7 +709,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: e383938a2120
+  hash: a18bfb4a1ab4
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -1088,11 +1097,12 @@
       leads:
         - harness
         - local-door
+        - editor
     element: localdoor
     help: []
     parameters: []
     sentinel: []
-  hash: 37a483751cea
+  hash: 9de98ba69f96
   path: se/internal/io/localdoor/module.yaml
   template: manifest/1
   type: item

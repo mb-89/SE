@@ -2,4 +2,4 @@
 template: manifest/1
 element: localdoor
 door:
-  leads: [harness, local-door]
+  leads: [harness, local-door, editor]
