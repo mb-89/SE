@@ -16,6 +16,8 @@ import (
 
 // Rules are the shell rules with what the install record tells them.
 type Rules struct {
+	// Env is the known environment of the call: the variables that the line does not set.
+	Env map[string]string
 	// Pwsh is the installed PowerShell version of the install record; "" while unknown.
 	Pwsh string
 	// Read reads a body file that a gh write names, for the rule card.direct-write (TR1); nil leaves body files
@@ -67,7 +69,8 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	case d == "ps" && old(r.Pwsh):
 		return []*msg.Verdict{refuse("old-shell", "the installed PowerShell is "+r.Pwsh)}
 	}
-	l, err := lex(strings.Join(a.Args, " "), d == "ps")
+	line := strings.Join(a.Args, " ")
+	l, err := lex(line, d == "ps")
 	if err != nil {
 		return []*msg.Verdict{refuse("unparsed", err.Error())}
 	}
@@ -82,12 +85,18 @@ func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
 	if d == "ps" && l.heredoc {
 		add(refuse("wrong-shell", "a bash here-document (<<) in PowerShell"))
 	}
-	line := strings.Join(a.Args, " ")
-	for _, c := range l.commands {
-		for _, v := range r.command(strip(c), d == "ps") {
+	runs, err := Runs(line, d == "ps", r.Env)
+	for _, x := range runs {
+		for _, v := range r.command(x.c, d == "ps") {
 			add(v)
 		}
-		add(r.cardWrite(strip(c), line))
+		add(r.cardWrite(x.c, x.Line))
+		if what := x.Unread(d == "ps"); what != "" {
+			add(refuse("unparsed", "the guard cannot see what "+what+" runs"))
+		}
+	}
+	if err != nil {
+		add(refuse("unparsed", err.Error()+", or one inside it"))
 	}
 	return out
 }
@@ -136,19 +145,11 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 	return out
 }
 
-// strip removes what runs the rest of the command: variable assignments, the call operator, and the programs env,
-// sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf and wsl with their options. An option that takes a
-// value (nice -n 5, sudo -u me) takes its value with it (ported from the old guard, PS3.7).
-func strip(c command) command {
-	c, _ = stripVars(c)
-	return c
-}
-
 // prefixValues are the short options of each prefix program that take a value in the next word (ported from
 // grammars of se/internal/process/guards/line).
 func prefixValues() map[string]string {
 	return map[string]string{"env": "uCS", "sudo": "ugCDhprtU", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
-		"command": "", "time": "fo", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}
+		"command": "", "time": "fo", "setsid": "", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}
 }
 
 // longValue says whether the long option w of a prefix takes its value in the next word.
@@ -166,10 +167,19 @@ func assignment(w word) bool {
 // varForm is the name of a shell variable.
 var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// stripVars is strip that also gives the assignments it removed: before the command and as arguments of env.
+// stripVars removes what runs the rest of the command: the words of Opening, variable assignments, the call operator, and
+// the programs env, sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf, setsid and wsl with their options. An
+// option that takes a value (nice -n 5, sudo -u me) takes its value with it (ported from the old guard, PS3.7). It also
+// gives the assignments: before the command and as arguments of env.
 func stripVars(c command) (command, map[string]string) {
 	vars := map[string]string{}
 	for len(c) > 0 {
+		if ws := wordsOf(c); Looked(ws) {
+			return c, vars
+		} else if n := Opening(ws); n > 0 {
+			c = c[n:]
+			continue
+		}
 		t := c[0].text
 		if t == "&" || t == "." && len(c) > 1 {
 			c = c[1:]
@@ -190,7 +200,7 @@ func stripVars(c command) (command, map[string]string) {
 		for len(c) > 0 {
 			w := c[0].text
 			switch {
-			case p == "timeout" && duration(w):
+			case p == "timeout" && (duration(w) || strings.HasPrefix(w, "$")):
 				c = c[1:]
 				goto next
 			case p == "env" && assignment(c[0]):

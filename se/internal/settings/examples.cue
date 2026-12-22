@@ -91,7 +91,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "finding.no-example", value: "warn", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "a project setting is set in the shell or on the cockpit's settings view", expectation: "the person sets a project setting", remedy: "type se cfg set ... --project in the shell, or use the cockpit's settings view"}
+		reply: refused: {cause: "a project setting is set in the shell", expectation: "the person sets a project setting", remedy: "type se cfg set ... --project in the shell"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set finding.* warn"}

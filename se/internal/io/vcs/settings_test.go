@@ -210,6 +210,7 @@ func reads(r *Real) map[string]error {
 	_, _, out["Trailed"] = r.Trailed("HEAD", "SE-Step")
 	_, out["Changed"] = r.Changed("HEAD")
 	_, out["Untracked"] = r.Untracked()
+	_, out["Unmerged"] = r.Unmerged()
 	_, out["Shallow"] = r.Shallow()
 	_, out["Tips"] = r.Tips()
 	return out

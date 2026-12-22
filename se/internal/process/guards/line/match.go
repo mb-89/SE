@@ -104,7 +104,7 @@ func special(w string) bool {
 }
 
 // wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
-// starts with +; a long option is also a start of it longer than half of it (git takes a unique start, --no-verif),
+// starts with +, `*/x` one that ends in /x (the path of an API); a long option is also a start of it longer than half of it (git takes a unique start, --no-verif),
 // with or without =value; a word is the same word, case aside (git's keys ignore case).
 func wordIs(w, a string) bool {
 	switch {
@@ -112,6 +112,8 @@ func wordIs(w, a string) bool {
 		return !strings.HasPrefix(a, "-")
 	case w == "+*":
 		return strings.HasPrefix(a, "+")
+	case strings.HasPrefix(w, "*/"):
+		return strings.HasSuffix(a, w[1:])
 	case strings.HasPrefix(w, "--") && strings.HasPrefix(a, "--"):
 		a, _, _ = strings.Cut(a, "=")
 		return len(a) > len(w)/2 && strings.HasPrefix(w, a)

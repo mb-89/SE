@@ -254,6 +254,12 @@
         text: the level of the finding that two items hold the same sentence of 12 or more words
         topic: finding.prose.once
       - kind: parameter
+        text: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
+        topic: finding.prose.ste
+      - kind: parameter
+        text: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
+        topic: finding.prose.baseball
+      - kind: parameter
         text: the level of the finding that Vale, the prose checker, does not run
         topic: finding.prose.vale
       - kind: parameter
@@ -366,6 +372,31 @@
           - release
         text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
         topic: prose.once
+      - kind: rule
+        see:
+          - release
+        text: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early. Move the point to the top.
+        topic: prose.bluf
+      - kind: rule
+        see:
+          - cfg get
+        text: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it. Use common words, no idiom, no long cluster of nouns, and one instruction in each sentence.
+        topic: prose.ste
+      - kind: rule
+        see:
+          - release
+        text: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d). Move them out of the prose.
+        topic: prose.shape
+      - kind: rule
+        see:
+          - release
+        text: A document names its reader, and holds only what that reader can act on or use (F32.e). Name the reader, and take out the rest.
+        topic: prose.reader
+      - kind: rule
+        see:
+          - cfg get
+        text: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f). Say what the reader needs in plain words.
+        topic: prose.baseball
       - kind: topic
         see:
           - release
@@ -480,7 +511,6 @@
       - format: results/1
         local: true
         path: .se/results/
-      - path: cliff.toml
       - format: modules/1
         path: modules.yaml
     parameters:
@@ -519,6 +549,12 @@
         schema: '"off" | "info" | *"warn" | "error" | "critical"'
       - help: the level of the finding that two items hold the same sentence of 12 or more words
         key: finding.prose.once
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
+        key: finding.prose.ste
+        schema: '"off" | "info" | *"warn" | "error" | "critical"'
+      - help: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
+        key: finding.prose.baseball
         schema: '"off" | "info" | *"warn" | "error" | "critical"'
       - help: the level of the finding that Vale, the prose checker, does not run
         key: finding.prose.vale
@@ -660,7 +696,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 4ffe3972b67c
+  hash: 484fcb05daeb
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -981,6 +1017,7 @@
       clock:
         what: the system clock
     parameters: []
+    part: true
     ports:
       minute:
         name:
@@ -988,7 +1025,7 @@
         port: out state
     sentinel: []
     title: Clock
-  hash: f92f18d5dedc
+  hash: fc4f8f4eec52
   path: se/internal/io/clock/module.yaml
   template: manifest/1
   type: item
@@ -1081,7 +1118,6 @@
     door:
       leads:
         - go
-        - git-cliff
         - obs
         - terminal
         - installation
@@ -1090,11 +1126,8 @@
     io:
       - go
       - vale
-      - git-cliff
       - jj
     outside:
-      git-cliff:
-        what: git-cliff, the release notes
       go:
         what: 'the Go tool: tests, builds'
       jj:
@@ -1115,7 +1148,7 @@
         port: answer request answer
     sentinel: []
     title: Programs
-  hash: 63a68ca985a9
+  hash: d925da2808ee
   path: se/internal/io/programs/module.yaml
   template: manifest/1
   type: item
@@ -1209,6 +1242,15 @@
         text: Every item has the fields that its template requires. Add the field that the finding names.
         topic: items.field-missing
       - kind: rule
+        text: An item stays on the version of its template that it started with, also when the template changes. To move it, write the version that the finding names into the field template.
+        topic: items.template-old
+      - kind: rule
+        text: SE has the version of the template that an item names, in SE or in the folder .se/frozen, so that it can check the item. Write the version that the finding names into the field template.
+        topic: items.template-version-missing
+      - kind: rule
+        text: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed. Restore the folder from Git.
+        topic: templates.frozen-edited
+      - kind: rule
         text: A text that shows a named value links to a value that exists. Correct the name, or define the value in the item.
         topic: values.missing
       - kind: rule
@@ -1279,7 +1321,7 @@
         port: call request item
     sentinel: []
     title: Items
-  hash: 6066aa749bb4
+  hash: c9e36ba26a90
   path: se/internal/items/module.yaml
   template: manifest/1
   type: item
@@ -1636,7 +1678,7 @@
       - page button
     sentinel: []
     title: Pages
-  hash: ea9b1ce07ce0
+  hash: 5e79e0144303
   path: se/internal/pages/module.yaml
   template: manifest/1
   type: item
@@ -1657,6 +1699,13 @@
             name: name
             positional: true
             type: text
+          - default: project
+            help: what the repository holds, a project or a module of SE
+            name: kind
+            type: text
+            values:
+              - project
+              - module
         name: new
         places:
           session: makes the project here, or in a new folder
@@ -1688,6 +1737,9 @@
         text: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
         topic: guard.git.dev-branch
       - kind: guard
+        text: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+        topic: guard.git.flow-merge
+      - kind: guard
         text: A handover is private. In version control it is a leak (HND1).
         topic: guard.git.handover
       - kind: guard
@@ -1714,6 +1766,9 @@
       - kind: guard
         text: The old shells pass arguments to programs as one string and break quotes and empty arguments.
         topic: guard.shell.old-shell
+      - kind: guard
+        text: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+        topic: guard.acts.reserved
       - kind: guard
         text: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         topic: guard.card.direct-write
@@ -1753,6 +1808,11 @@
           - next
         text: A step is one part of the process, with its guidance, its tools, its parameters and its outputs. se next proposes the step to work on.
         topic: step
+      - kind: term
+        see:
+          - new
+        text: A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills.
+        topic: module repository
       - kind: topic
         see:
           - next
@@ -1768,6 +1828,11 @@
           - cockpit
         text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
         topic: gate review
+      - kind: term
+        see:
+          - cockpit
+        text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+        topic: reserved act
       - kind: term
         text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
         topic: DSM
@@ -1808,6 +1873,7 @@
         local: true
         path: .se/load-ledger
       - path: AGENTS.md
+      - path: skills/.gitkeep
       - format: madr/4
         path: docs/decisions/
       - items: true
@@ -1888,6 +1954,9 @@
         port: answer request verdict
     sentinel:
       - expectation: an agent pushes through se push, which merges and checks first
+        flow:
+          expectation: an agent pushes the branch of its card through se push, which checks first and never forces
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A force push is refused so that no worker loses another's work.
         level: block
         match:
@@ -1902,6 +1971,9 @@
         name: git.force-push
         remedy: call se push
       - expectation: every push runs the pre-push checks
+        flow:
+          expectation: every push runs the pre-push checks
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A push that skips its checks can bring an error to the shared branch. A project that needs such a push lowers the level to warn or off.
         level: block
         match:
@@ -1910,6 +1982,9 @@
         name: git.no-verify
         remedy: call se push, which runs the checks
       - expectation: git runs the tracked hooks of the project
+        flow:
+          expectation: git runs the tracked hooks of the project
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: Another hooks folder skips the tracked hooks and the pre-push checks.
         level: block
         match:
@@ -1930,6 +2005,9 @@
         name: git.push-release
         remedy: se release
       - expectation: the default branch moves only through se push
+        flow:
+          expectation: a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
         help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
         level: warn
         match:
@@ -1963,6 +2041,26 @@
           - cause: push to dev by hand
             pattern: git fetch {dev}
         name: git.dev-branch
+        remedy: se push
+      - expectation: a project without se-flow merges as it wants
+        flow:
+          expectation: only the merge of the flow writes the default branch, after the person's yes
+          level: block
+          remedy: call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)
+        help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+        level: "off"
+        match:
+          - cause: a push into the default branch past the flow
+            pattern: git push {dev}
+          - cause: gh pr merge merges past the flow
+            pattern: gh pr merge
+          - cause: the API merges past the flow
+            pattern: gh api */merge
+          - cause: the API merges past the flow
+            pattern: gh api */merges
+          - cause: the tool merges past the flow
+            pattern: mcp__github__merge_pull_request
+        name: git.flow-merge
         remedy: se push
       - expectation: a commit adds no handover file
         help: A handover is private. In version control it is a leak (HND1).
@@ -2018,6 +2116,12 @@
         match: []
         name: shell.old-shell
         remedy: run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
+      - expectation: only a person does a reserved act (F64)
+        help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+        level: block
+        match: []
+        name: acts.reserved
+        remedy: the person does it
       - expectation: a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)
         help: 'A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1).'
         level: block
@@ -2031,7 +2135,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: ee99eff783b0
+  hash: 9bbb80ca1f9e
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item
@@ -2170,6 +2274,8 @@
     outside:
       se-documents:
         what: 'the SE documents of the project: each Markdown home, its history file and its HTML page (SET1.1)'
+    owns:
+      - path: .se/frozen/
     parameters: []
     part: true
     ports:
@@ -2195,7 +2301,7 @@
         port: answer request answer
     sentinel: []
     title: Documents
-  hash: 3db012e912f7
+  hash: 43235ec092fb
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item
@@ -2495,11 +2601,11 @@
           tool: gives the agent the next step for its role
         purpose: propose the next step toward the goal, with its reason
         request: next/get
-      - help: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
+      - help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
         name: push
         places:
           shell: checks the committed work and pushes it to the remote
-          tool: checks the committed work and pushes it to the remote; for a package, merges the base and pushes the package branch; the answer says what the remote holds and what is left, so no Git command is needed after it
+          tool: checks the committed work and pushes it to the remote; in a project that se-flow manages, pushes the branch of the card; the answer says what the remote holds and what is left, so no Git command is needed after it
         purpose: push the committed work, once the checks pass
         replaces:
           - git push by the agent
@@ -2522,7 +2628,7 @@
         text: Proposes one step with its reason. It changes no file, commit or setting. Answer in plain words to start it, or say what to do instead.
         topic: next
       - kind: command
-        text: A project's work goes to its default branch on the remote. A worker that claimed a package pushes the package - it merges the latest base into the package branch work/<id>, asks the checks for a verdict on the merged tree, and pushes work/<id>, never the base. When another push moved the branch, it merges and checks again, up to three times. A raw git push by the agent is refused and names this tool.
+        text: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. There the guard refuses a git push into the default branch.
         topic: push
       - kind: command
         text: 'Prints the status summary that the status bar shows - the items that wait for you (Q), the open notes (N), the specification issues (S), the open findings by severity (I W E C), and what is in work. A filter lists what is behind the counts it selects, one line each - for example kind: S, or S for short. The filter is the one filter language of SE - words, name: value, and, or, not, brackets, * and /patterns/. In a session, type /se:status or /se:status S.'
@@ -2677,7 +2783,7 @@
         port: call request verdict
     sentinel: []
     title: Work queue
-  hash: 0e8d6d0a54fd
+  hash: fc8b168e4f30
   path: se/internal/work/module.yaml
   template: manifest/1
   type: item

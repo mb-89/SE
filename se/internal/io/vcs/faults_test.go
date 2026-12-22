@@ -67,6 +67,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		"Changed":       func(r *Real) (any, error) { return pair(r.Changed("HEAD")) },
 		"Changed range": func(r *Real) (any, error) { return pair(r.Changed("work..HEAD")) },
 		"Untracked":     func(r *Real) (any, error) { return pair(r.Untracked()) },
+		"Unmerged":      func(r *Real) (any, error) { return pair(r.Unmerged()) },
 		"Branch":        func(r *Real) (any, error) { return pair(r.Branch()) },
 		"Branches":      func(r *Real) (any, error) { return pair(r.Branches()) },
 		"Tips":          func(r *Real) (any, error) { tips, err := r.Tips(); return len(tips), err },

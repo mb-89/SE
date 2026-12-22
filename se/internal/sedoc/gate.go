@@ -6,12 +6,9 @@ package sedoc
 // instance, without the wrong value.
 
 import (
-	"sync"
-
 	"encoding/json"
 	"fmt"
 	"maps"
-	"se/std"
 	"slices"
 	"strconv"
 	"strings"
@@ -374,36 +371,15 @@ func pointer(p []any) string {
 	return b.String()
 }
 
-// Checker checks instances against templates of se-std without writing, and keeps the templates it loaded. It is safe
-// for use by several goroutines.
-type Checker struct {
-	mu    sync.Mutex
-	temps map[string]*Template
-}
-
-// NewChecker gives a checker with no template loaded.
-func NewChecker() *Checker { return &Checker{temps: map[string]*Template{}} }
-
-// Check gives the errors of the instance inst under the template ref of se-std (se-std/item/card@1.0.0) in the
-// state complete, and writes nothing (SET1.4, W4): the readers of items use it, so a file edited by hand gets the
-// errors that the write gate gives. A template or version that SE does not have is an error of the call.
-func (c *Checker) Check(ref string, inst any) ([]Error, error) {
-	name := TemplateName(ref)
-	c.mu.Lock()
-	defer c.mu.Unlock() // CUE's context is not safe for use by several goroutines
-	t, ok := c.temps[name]
-	if !ok {
-		var err error
-		if t, err = Load(std.FS, name); err != nil {
-			return nil, err
-		}
-		c.temps[name] = t
+// CheckOnly gives the errors of the instance inst under the template reference ref in the state complete, and writes
+// nothing (SET1.4, W4): the readers of items use it, so a file edited by hand gets the errors that the write gate
+// gives. A template or version that SE does not have is an error of the call.
+func (s *Service) CheckOnly(ref string, inst any) ([]Error, error) {
+	t, err := s.template(ref)
+	if err != nil {
+		return nil, err
 	}
-	if _, v, ok := strings.Cut(ref, "@"); ok && v != t.Version {
-		return nil, fmt.Errorf("the document needs %s; SE has %s", ref, t.Ref())
-	}
+	s.mu.Lock()
+	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
 	return t.Check(inst, Complete), nil
 }
-
-// Check is Checker.Check on a checker of its own: it loads the template for this one call.
-func Check(ref string, inst any) ([]Error, error) { return NewChecker().Check(ref, inst) }

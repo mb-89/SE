@@ -606,6 +606,11 @@ func (r *Real) Untracked() ([]string, error) {
 	return names(u), err
 }
 
+func (r *Real) Unmerged() ([]string, error) {
+	u, err := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
+	return names(u), err
+}
+
 // names are the paths of git's -z output: NUL after each, no quotes, every byte as it is (C37 porcelain).
 func names(s string) []string {
 	var out []string
@@ -841,8 +846,7 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 		return "", nil, err
 	}
 	if _, err := r.git("", "merge", "-q", "--no-ff", "--no-edit", "-m", Message(message, trailers), ref); err != nil {
-		u, _ := r.git("", "diff", "--name-only", "-z", "--diff-filter=U")
-		conflicts := names(u)
+		conflicts, _ := r.Unmerged()
 		if len(conflicts) == 0 {
 			return "", nil, err
 		}

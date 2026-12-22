@@ -45,6 +45,22 @@ func (h HubGit) Files(ref string) ([]string, error) {
 	return out, unheld(err)
 }
 
+// Log gives the commits of ref with their files, newest first; a range "a..b" gives the commits of b that a lacks.
+func (h HubGit) Log(ref string) ([]sio.Commit, error) {
+	var out []sio.Commit
+	err := h.decode(map[string]any{"op": "log", "ref": ref}, "log", &out)
+	return out, err
+}
+
+// Show gives the file p at ref, or sio.ErrNotFound.
+func (h HubGit) Show(ref, p string) ([]byte, error) {
+	it, err := h.call(map[string]any{"op": "show", "ref": ref, "path": p})
+	if err != nil {
+		return nil, unheld(err)
+	}
+	return []byte(it.Body), nil
+}
+
 // Head gives the newest commit of ref, with no files (VC1.5): one commit, whatever the history. A ref with no commit
 // gives sio.ErrNotFound.
 func (h HubGit) Head(ref string) (sio.Commit, error) {
@@ -78,6 +94,13 @@ func unheld(err error) error {
 func (h HubGit) Changed(base string) ([]string, error) {
 	var out []string
 	err := h.decode(map[string]any{"op": "changed", "ref": base}, "changed", &out)
+	return out, err
+}
+
+// Unmerged gives the files that a merge left with a conflict.
+func (h HubGit) Unmerged() ([]string, error) {
+	var out []string
+	err := h.decode(map[string]any{"op": "unmerged"}, "unmerged", &out)
 	return out, err
 }
 

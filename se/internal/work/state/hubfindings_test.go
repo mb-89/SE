@@ -1,9 +1,11 @@
 package state
 
 import (
+	"slices"
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 )
 
@@ -23,14 +25,19 @@ func TestCCountHasHubFindings(t *testing.T) {
 	}
 }
 
-// A family where only the hub answered says nothing about the tree: the zero counts stay "?", and the finding that is
-// there counts. With the checks' set known and empty, they are 0.
-func TestCountsAreUnknownUntilTheTreeIsChecked(t *testing.T) {
+// While a writer of findings has not written yet, nobody knows what it will find: the zero counts stay "?", and the
+// finding that is there counts. Once each writer that writes at the start of a workspace wrote its set, they are 0.
+func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
 	h := fakehub.New(t, instance)
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",
 		Rule: "hub.port.taken", Severity: "critical", Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222", Link: "se help hub.port.taken"})
-	for _, want := range []any{"?", 0} {
+	writers := []string{"findings/checks", "findings/process", "findings/settings"}
+	for i := range len(writers) + 1 {
+		want := any("?")
+		if i == len(writers) {
+			want = 0
+		}
 		counts, err := ReadCounts(h.Port())
 		if err != nil {
 			t.Fatal(err)
@@ -41,12 +48,41 @@ func TestCountsAreUnknownUntilTheTreeIsChecked(t *testing.T) {
 		}
 		for _, l := range []string{"I", "W", "E"} {
 			if m.Values[l] != want {
-				t.Errorf("%s is %v; want %v", l, m.Values[l], want)
+				t.Errorf("after %v: %s is %v; want %v", writers[:i], l, m.Values[l], want)
 			}
 		}
 		if m.Values["C"] != 1 {
 			t.Errorf("C is %v; want 1", m.Values["C"])
 		}
-		h.GivenMessages("findings/checks")
+		if i < len(writers) {
+			h.GivenMessages(writers[i])
+		}
+	}
+}
+
+// Each writer of findings that a module declares either writes at the start of a workspace, as each case of
+// TestCountsAreUnknownUntilEachWriterWrote does, or is one that no count waits for. A writer in neither list would
+// leave a "?" in the status for ever.
+func TestEachWriterOfFindingsIsWaitedForOrNot(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := append(silent(), "findings/hub", "findings/checks", "findings/process", "findings/settings")
+	n := 0
+	for _, m := range ms {
+		for _, p := range m.Ports {
+			if p.Port != "out finding" {
+				continue
+			}
+			for _, name := range p.Name {
+				if n++; !slices.Contains(known, name) {
+					t.Errorf("%s writes %s: see that it writes at the start of a workspace and add it here, or add it to silent", m.Element, name)
+				}
+			}
+		}
+	}
+	if n != len(known) {
+		t.Errorf("%d writers of findings, and %d are listed: %v", n, len(known), known)
 	}
 }

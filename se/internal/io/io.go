@@ -159,6 +159,8 @@ type VersionControl interface {
 	Changed(base string) ([]string, error)
 	// Untracked gives the files of the working tree that Git does not track.
 	Untracked() ([]string, error)
+	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
+	Unmerged() ([]string, error)
 	// Unpushed gives the ids of the commits of branch that base does not hold, oldest first: a commit base holds,
 	// or whose change a commit of base repeats (a cherry-pick, a rebase), is not counted (git cherry).
 	Unpushed(base, branch string) ([]string, error)

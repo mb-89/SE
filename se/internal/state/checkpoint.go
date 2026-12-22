@@ -317,7 +317,7 @@ func noStep(model []Step, id string) cli.Answer {
 const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
 
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
-// writes the default branch. A commit with no branch checked out, or with no default branch known, is refused as
+// writes the default branch, or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
 // well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
@@ -337,17 +337,22 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	case remote == "" && cur == def:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
-		return def + " is the default branch; only se push writes it", work, true
+		by, to := "se push", work
+		if Flow(g) {
+			by, to = "the merge of the flow", ToCard
+		}
+		return def + " is the default branch; only " + by + " writes it", to, true
 	}
 	return "", "", false
 }
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
+		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
 	}

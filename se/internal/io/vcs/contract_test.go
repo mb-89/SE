@@ -318,6 +318,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there: no error")
 		}
 	})
+	t.Run("a commit some steps back, and none before the first", func(t *testing.T) {
+		r := make(t)
+		first, err := r.g.Head("HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []string{"1", "2"} {
+			r.write("a.md", s)
+			if _, err := r.g.Commit(s, nil, []string{"a.md"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c, err := r.g.Head("HEAD~2"); err != nil || c.ID != first.ID {
+			t.Errorf("HEAD~2 is %s, %v; want %s", c.ID, err, first.ID)
+		}
+		if _, err := r.g.Head("HEAD~3"); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("HEAD~3: %v; want not found", err)
+		}
+	})
 	t.Run("the files at a path of a commit", func(t *testing.T) {
 		r := make(t)
 		r.write("a/x.md", "x\n")

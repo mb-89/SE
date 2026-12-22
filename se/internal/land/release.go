@@ -37,8 +37,8 @@ const releases = ".se/releases/"
 // again with the project settings, and E7 runs every test of every language there (the release suite, F15). It
 // shows the report. Any open warning, error or critical finding (tests that did not run are the warning se-007), or
 // a failed test, gives no push and no tag (F16). Else it moves the release branch to the tree and asks the person;
-// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, and
-// pushes the tag. At the end the branch of the call is checked out again.
+// on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
+// notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
@@ -155,7 +155,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}
-	version, kind, note := nextVersion(x.Programs, last, since)
+	version, kind := nextVersion(last, since)
 	items := report(version, kind, branch, since, suite, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
@@ -167,9 +167,6 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return a
 	}
 	a := testsel.Tell(cli.Result(""), suite)
-	if note != nil {
-		a = a.Warn(note.Cause, note.Remedy)
-	}
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
@@ -203,7 +200,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, id); err != nil {
 		return stuck(branch, err, "se release")
 	}
-	if err := x.VCS.Tag(name, "release "+version+"\n\n"+strings.Join(items, "\n")+"\n"); err != nil {
+	if err := x.VCS.Tag(name, "release "+version+"\n\n"+notes(since)+strings.Join(items, "\n")+"\n"); err != nil {
 		return cli.Fail("cannot tag "+name+" ("+vcs.Line(err)+")", "se release again")
 	}
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
@@ -293,24 +290,14 @@ func mustSemver(s string) [3]int { v, _ := semver(s); return v }
 
 func less(a, b [3]int) bool { return slices.Compare(a[:], b[:]) < 0 }
 
-// nextVersion gives the version of the release (Semantic Versioning 2.0) and the kind of the bump: git-cliff's
-// `--bumped-version` (C32 standard, the rules of cliff.toml), else the Conventional Commits 1.0 types of the
-// commits since the last tag: a breaking change ("!" or a BREAKING CHANGE footer) is major, feat minor, anything
-// else patch. With no tag the first release is 0.1.0. When git-cliff does not run, a note says so.
-func nextVersion(p sio.Programs, last string, since []sio.Commit) (string, string, *cli.Note) {
+// nextVersion gives the version of the release (Semantic Versioning 2.0) and the kind of the bump, from the Conventional
+// Commits 1.0 types of the commits since the last tag: a breaking change ("!" or a BREAKING CHANGE footer) is major, feat
+// minor, anything else patch. With no tag the first release is 0.1.0.
+func nextVersion(last string, since []sio.Commit) (string, string) {
 	if last == "" {
-		return "0.1.0", "first release", nil
+		return "0.1.0", "first release"
 	}
 	from := mustSemver(last)
-	r, err := p.Run("git-cliff", []string{"--bumped-version"}, "")
-	if v, ok := semver(lastLine(r.Stdout)); err == nil && r.Exit == 0 && ok {
-		return format(v), bump(from, v), nil
-	}
-	cause := "git-cliff did not run"
-	if err != nil {
-		cause += " (" + err.Error() + ")"
-	}
-	note := &cli.Note{Cause: cause + ": the version comes from the commit types", Remedy: "RUNME setup repair"}
 	// the header of a Conventional Commits 1.0 message: "type(scope)!: description"
 	conventional := regexp.MustCompile(`^(\w+)(\([^)]*\))?(!)?: `)
 	level := 2 // 0 major, 1 minor, 2 patch
@@ -328,7 +315,7 @@ func nextVersion(p sio.Programs, last string, since []sio.Commit) (string, strin
 	for i := level + 1; i < 3; i++ {
 		v[i] = 0
 	}
-	return format(v), bump(from, v), note
+	return format(v), bump(from, v)
 }
 
 func format(v [3]int) string { return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2]) }
@@ -341,11 +328,6 @@ func bump(a, b [3]int) string {
 		}
 	}
 	return "no change"
-}
-
-func lastLine(s string) string {
-	ls := strings.Split(strings.TrimSpace(s), "\n")
-	return ls[len(ls)-1]
 }
 
 // report gives the lines of the report the person confirms, which the record keeps (C32): the version on the

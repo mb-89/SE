@@ -15,20 +15,9 @@ import (
 	"se/internal/process/guards/shell"
 )
 
-// reserved are the words of the shell's grammar before a command (if, then, a group's braces); the guard reads the
-// command after them.
-func reserved(w string) bool {
-	return oneOf("! { } if then else elif fi do done while until", w)
-}
-
 // quiet are the redirect targets that write no file.
 func quiet(w string) bool {
 	return oneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
-}
-
-// shells run the line after their option -c.
-func shells(w string) bool {
-	return oneOf("sh bash zsh dash ksh ash mksh", w)
 }
 
 // maxDepth bounds the shells within shells the guard reads (sh -c "sh -c '...'").
@@ -61,10 +50,11 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
 // command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
 // rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then.
-func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
+// stands: se push refuses then. In a project that se-flow manages (flow) each usual name of one stands for it.
+func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
 	var out []Hit
-	def, cur, read := "", "", false
+	var defs []string
+	cur, read := "", false
 	for _, h := range rd.Hits {
 		if h.branch == "" {
 			out = append(out, h)
@@ -72,7 +62,9 @@ func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
 		}
 		if !read {
 			if d, _, err := g.DefaultBranch(); err == nil {
-				def = d
+				defs = []string{d}
+			} else if flow() {
+				defs = []string{"main", "master"}
 			}
 			cur, _ = g.Branch()
 			read = true
@@ -89,9 +81,14 @@ func (rd Reading) Standing(g sio.VersionControl, rel string) []Hit {
 		}):
 			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
 			out = append(out, h)
-		case h.branch == devBranch && def != "" && slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) }):
-			h.Cause += ": " + cmd + " writes " + def + ", the default branch"
-			out = append(out, h)
+		case h.branch == devBranch:
+			i := slices.IndexFunc(defs, func(def string) bool {
+				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
+			})
+			if i >= 0 {
+				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
+				out = append(out, h)
+			}
 		}
 	}
 	return out
@@ -134,7 +131,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		vars map[string]string
 	}
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
-	for _, c := range cmds {
+	for _, c := range turned(cmds) {
 		if n := len(subshells); c.Sub > 0 {
 			subshells = append(subshells, frame{dir, maps.Clone(vars)})
 			continue
@@ -145,7 +142,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			continue
 		}
 		for _, w := range slices.Concat(c.Words, c.Redirects) { // the shell runs their substitutions first
-			for _, in := range inner(w) {
+			for _, in := range shell.Substitutions(w) {
 				if depth < maxDepth {
 					rd.line(in, maps.Clone(vars), dir, depth+1)
 				}
@@ -165,8 +162,13 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			words = words[1:]
 		}
 		var args []string
+		split := false // a variable gave more than one word
 		for _, w := range words {
 			v, _ := expand(w, lookup)
+			if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
+				args, split = append(args, fs...), true
+				continue
+			}
 			args = append(args, v)
 		}
 		var targets []string
@@ -175,9 +177,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				targets = append(targets, v)
 			}
 		}
-		for len(args) > 0 && reserved(args[0]) {
-			args = args[1:]
-		}
+		args = args[shell.Opening(args):]
 		args, chdirs, outs := strip(args, vars)
 		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
 		for _, d := range chdirs {
@@ -187,7 +187,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 		add := func(base string, ts []string) {
 			for _, t := range ts {
 				switch {
-				case !isKnown(t):
+				case !isKnown(t) || t == "{}": // the file that find or xargs puts there
 					continue
 				case path.IsAbs(t):
 					t = path.Clean(t)
@@ -245,8 +245,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		rd.guarded(written, astray, trees)
-		if k := len(c.Words) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
-			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] {
+		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
 			}
 		}
@@ -265,7 +265,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 			continue
 		}
-		if inner, ok := wrapped(args); ok {
+		if inner, ok := shell.Wrapped(args); ok {
 			if depth < maxDepth {
 				rd.line(inner, maps.Clone(vars), at, depth+1)
 			}
@@ -280,6 +280,41 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	}
 }
 
+// maxTurns bounds the turns of a loop that the guard reads.
+const maxTurns = 16
+
+// turned gives the commands with each command of a for loop once per turn: before it stands an assignment of the loop's
+// variable. After a loop, and for cd, whose folder each turn takes from the call's own, the variable is unknown.
+func turned(cmds []shell.Simple) []shell.Simple {
+	values := map[string][]string{}
+	var out []shell.Simple
+	set := func(n, v string) { out = append(out, shell.Simple{Words: []string{n + "=" + v}, Ends: []int{0}}) }
+	for _, c := range cmds {
+		if len(c.Words) > 3 && c.Words[0] == "for" && c.Words[2] == "in" {
+			values[c.Words[1]] = c.Words[3:min(len(c.Words), 3+maxTurns)]
+			set(c.Words[1], "$(")
+		}
+		name := ""
+		for _, w := range slices.Concat(c.Words, c.Redirects) {
+			for n := range values {
+				if strings.Contains(w, "$"+n) || strings.Contains(w, "${"+n) {
+					name = n
+				}
+			}
+		}
+		if name == "" || slices.Contains(c.Words, "cd") {
+			out = append(out, c)
+			continue
+		}
+		for _, v := range values[name] {
+			set(name, v)
+			out = append(out, c)
+		}
+		set(name, "$(")
+	}
+	return out
+}
+
 // WithChat gives the shell line with ` --chat <chat>` after each se it runs (CR-13 #815), read with the environment
 // env: se reads it as the agent's chat; every other command stays as it was typed, so the person's permission rules of the
 // harness still read it. Inside sh -c or eval the door cannot place it: such an se runs as the person's.
@@ -290,17 +325,9 @@ func WithChat(line string, env map[string]string, chat string) string {
 	at := Read(line, env, func(string) (string, bool) { return "", false }, nil, nil).chats
 	rs := []rune(line)
 	for i := len(at) - 1; i >= 0; i-- {
-		rs = slices.Insert(rs, at[i], []rune(" --chat "+shellWord(chat))...)
+		rs = slices.Insert(rs, at[i], []rune(" --chat "+shell.Quote(chat))...)
 	}
 	return string(rs)
-}
-
-// shellWord gives s as one shell word: as it is when it has only safe characters, else in single quotes.
-func shellWord(s string) string {
-	if strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == "" {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // git reads a git command in the repository: the entries with {dev} or {release} it matches, with the branches it
@@ -321,37 +348,12 @@ func (rd *Reading) git(args []string, vars map[string]string) {
 	}
 }
 
-// wrapped gives the line that a shell runs with -c, or that eval runs.
-func wrapped(args []string) (string, bool) {
-	prog := path.Base(args[0])
-	if prog == "eval" {
-		return strings.Join(args[1:], " "), true
-	}
-	if !shells(prog) {
-		return "", false
-	}
-	c := false
-	for i := 1; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "-o" || a == "+o" || a == "-O" || a == "+O" || a == "--rcfile" || a == "--init-file":
-			i++
-		case strings.HasPrefix(a, "--"):
-		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
-			c = c || a[0] == '-' && strings.ContainsRune(a, 'c')
-		default:
-			return a, c // a script file without -c: the guard cannot read it
-		}
-	}
-	return "", false
-}
-
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
 // assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
 // its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
 // command to, in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
-	for len(args) > 0 {
+	for len(args) > 0 && !shell.Looked(args) {
 		prog := path.Base(args[0])
 		g := grammars()[prog]
 		if !g.prefix {

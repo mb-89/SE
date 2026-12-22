@@ -204,9 +204,12 @@ func TestStory6RemoveSE(t *testing.T) {
 		t.Errorf("RUNME setup remove with nobody to say yes: %d %s", code, out)
 	}
 	Walk(t, m, dir, "story-06-remove-se")
+	if m.stopHub() {
+		t.Error("a hub of SE runs after the remove, and writes into the project")
+	}
 	for p, text := range below(t, dir) {
 		if was, ok := project[p]; !ok || was != text {
-			t.Errorf("the project's %s is another one after the remove", p)
+			t.Errorf("the project's %s is another one after the remove: it was\n%s\nand is\n%s", p, was, text)
 		}
 		delete(project, p)
 	}
@@ -239,8 +242,8 @@ func below(t *testing.T, dir string) map[string]string {
 			return nil
 		}
 		b, err := os.ReadFile(p)
-		if rel == ".se/status.json" { // the feed of the band: the hub writes its time and its counts there every few seconds, until the remove stops it
-			b = []byte("the feed of the band")
+		if rel == ".se/status.json" { // the hub writes the counts there when it has them, until the remove stops it
+			b = nil
 		}
 		out[rel] = string(b)
 		return err

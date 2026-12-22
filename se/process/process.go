@@ -19,9 +19,10 @@ var Small embed.FS
 //go:embed chapters
 var Chapters embed.FS
 
-// Full holds the full process (process.size: full): the chapters and their gates (PS5.1).
+// Full holds the full process (process.size: full): the chapters, their gates (PS5.1) and the steps that several chapters
+// can use.
 //
-//go:embed chapters gates
+//go:embed chapters gates steps
 var Full embed.FS
 
 // Guidance holds the installed guidance notes, guidance/**/*.md, and their pins, pins.cue (PS1.2).
