@@ -4,14 +4,14 @@
     "Match": "se.yaml",
     "Do": "refuse",
     "Cause": "only se config changes the settings (C04)",
-    "Remedy": "tell the person to type /se-config set \u003ckey\u003e \u003cvalue\u003e"
+    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e in a terminal"
   },
   {
     "Module": "files",
     "Match": ".se/sessions/",
     "Do": "refuse",
     "Cause": "only se config changes the settings (C04)",
-    "Remedy": "tell the person to type /se-config set \u003ckey\u003e \u003cvalue\u003e"
+    "Remedy": "ask the person to run se config set \u003ckey\u003e \u003cvalue\u003e in a terminal"
   },
   {
     "Module": "git",
@@ -171,14 +171,14 @@
     "Module": "harness",
     "Match": "se config set",
     "Do": "refuse",
-    "Cause": "only the person changes settings: type /se-config set {args}",
-    "Remedy": "/se-config set {args}"
+    "Cause": "only the person changes settings",
+    "Remedy": "ask the person to run se config set {args} in a terminal"
   },
   {
     "Module": "harness",
     "Match": "se config reset",
     "Do": "refuse",
-    "Cause": "only the person changes settings: type /se-config reset {args}",
-    "Remedy": "/se-config reset {args}"
+    "Cause": "only the person changes settings",
+    "Remedy": "ask the person to run se config reset {args} in a terminal"
   }
 ]

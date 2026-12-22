@@ -510,6 +510,10 @@
   "run": {
    "steps": [
     {
+     "cmd": "se check --all",
+     "by": "agent"
+    },
+    {
      "cmd": "se push",
      "by": "agent"
     },
@@ -546,7 +550,8 @@
     "refs/remotes/origin/main",
     "refs/heads/release",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",

@@ -394,7 +394,14 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 2,
@@ -403,7 +410,8 @@
    ],
    "remedy": "",
    "unchanged": [
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "remote": {
     "origin/main": null
@@ -452,7 +460,14 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -471,7 +486,8 @@
    "unchanged": [
     "refs/heads/main",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",

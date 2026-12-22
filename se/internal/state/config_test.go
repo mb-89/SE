@@ -191,7 +191,7 @@ func TestAgentCallNamesTheChat(t *testing.T) {
 func TestUnknownKeyClosest(t *testing.T) {
 	x, _, _ := project(t, "work")
 	for args, want := range map[string]string{
-		"learn.retro_evry 5":      "/se-config set learn.retro_every 5",
+		"learn.retro_evry 5":      "se config set learn.retro_every 5",
 		"rule.tst-002.levl loud":  "use rule.tst-002.level",
 		"rule.doc-003.of 1":       "use rule.doc-003.on",
 		"learn.retro_every.x yes": "use learn.retro_every",
@@ -289,12 +289,12 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 	if a := typed("reset rule.doc-03.on"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no setting rule.doc-03.on") {
 		t.Fatalf("unknown key: %+v", a)
 	}
-	if a := typed("reset"); a.Kind != cli.Refusal || a.Note.Remedy != "/se-config reset <key>" {
+	if a := typed("reset"); a.Kind != cli.Refusal || a.Note.Remedy != "se config reset <key>" {
 		t.Fatalf("no key: %+v", a)
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if a := Config(x, schema, []string{"reset", "rule.tst-002.level"}); a.Kind != cli.Refusal ||
-		a.Note.Cause != "only the person changes settings: type /se-config reset rule.tst-002.level" {
+		a.Note.Remedy != "ask the person to run se config reset rule.tst-002.level in a terminal" {
 		t.Fatalf("the agent's reset: %+v", a)
 	}
 }

@@ -54,6 +54,10 @@
         name:
           - person/ask
         port: answer request answer
+      benchmark:
+        name:
+          - benchmark/run
+        port: call request answer
       cfg-get:
         name:
           - cfg/get
@@ -97,6 +101,10 @@
       help:
         name:
           - help/ask
+        port: call request answer
+      history:
+        name:
+          - benchmark/history
         port: call request answer
       id:
         name:
@@ -162,6 +170,10 @@
         name:
           - settings/effective
         port: in settings
+      snapshot:
+        name:
+          - pages/snapshot
+        port: call request answer
       start:
         name:
           - session/start
@@ -178,7 +190,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: 82e35fc91325
+  hash: ff485e74e4cd
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -590,6 +602,10 @@
         name:
           - benchmark/advice
         port: in answer
+      benchmark:
+        name:
+          - benchmark/run
+        port: call request answer
       cfg-get:
         name:
           - cfg/get
@@ -634,6 +650,10 @@
         name:
           - help/ask
         port: call request answer
+      history:
+        name:
+          - benchmark/history
+        port: call request answer
       id:
         name:
           - ids/take
@@ -670,6 +690,10 @@
         name:
           - retro/run
         port: call request answer
+      snapshot:
+        name:
+          - pages/snapshot
+        port: call request answer
       status:
         name:
           - work/state
@@ -681,7 +705,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: d872f7ea5c19
+  hash: 805f7bcef001
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item

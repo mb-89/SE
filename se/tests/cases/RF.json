@@ -1590,7 +1590,8 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -1659,7 +1660,8 @@
    },
    "unchanged": [
     "refs/heads/stable",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -1762,7 +1764,8 @@
    ],
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -1861,7 +1864,8 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -1995,7 +1999,8 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -2076,7 +2081,8 @@
     "refs/tags/v0.1.0",
     "origin/stable",
     "origin/v0.1.0",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -2231,7 +2237,8 @@
    },
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -2949,7 +2956,14 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -2968,7 +2982,8 @@
    "unchanged": [
     "refs/heads/main",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -3040,6 +3055,9 @@
      }
     },
     {
+     "cmd": "se check --all"
+    },
+    {
      "cmd": "se push"
     }
    ]
@@ -3052,7 +3070,8 @@
    "remedy": "RUNME setup repair",
    "unchanged": [
     ".se",
-    ".fake"
+    ".fake",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -3096,7 +3115,14 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "steps": [
+    {
+     "cmd": "se check --all"
+    },
+    {
+     "cmd": "se push"
+    }
+   ]
   },
   "want": {
    "exit": 0,
@@ -3110,7 +3136,8 @@
    "unchanged": [
     "refs/heads/master",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
@@ -5267,7 +5294,8 @@
    ],
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",

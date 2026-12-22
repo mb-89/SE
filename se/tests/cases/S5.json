@@ -59,7 +59,8 @@
    ],
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "remote": {
     "origin/release": null
@@ -131,7 +132,8 @@
    "remedy": "",
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "remote": {
     "origin/release": null
@@ -208,7 +210,8 @@
    "remedy": "",
    "unchanged": [
     "refs/heads/release",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "remote": {
     "origin/release": null
@@ -359,7 +362,8 @@
     "origin/release",
     "origin/v0.1.0",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ],
    "commit_files": {
     "v0.1.0": {
@@ -444,7 +448,8 @@
     "origin/release",
     "origin/v0.1.0",
     "HEAD",
-    ".se"
+    ".se",
+    "{hub}/findings/checks"
    ]
   },
   "status": "ready",
