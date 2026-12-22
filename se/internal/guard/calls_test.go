@@ -3,6 +3,7 @@ package guard_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/templates"
 	"se/internal/testkit/toolcall"
 )
 
@@ -776,6 +778,59 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		}
 		_ = tree.Remove(p, "")
 	}
+}
+
+// PS2.4 (F44.c): a git commit that takes a page which SE derived is refused. A page that Git does not track and that the
+// line does not add stays out of the commit, so it stops none.
+func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	refused := func(line string, want bool) {
+		t.Helper()
+		in, _ := json.Marshal(map[string]string{"command": line})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)})
+		if got := a.Kind == cli.Refusal; got != want || got && !strings.Contains(a.Note.Cause, "(from docs/a.md)") {
+			t.Errorf("%s: %+v; want refused %v", line, a, want)
+		}
+	}
+	page := templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>"))
+	_ = tree.Seed("docs/a.md", []byte("---\nid: A1\n---\n"))
+	refused("git add -A && git commit -m wip", false)
+	_ = tree.Seed("docs/a page.html", page)
+	for line, want := range map[string]bool{
+		"git add -A && git commit -m wip":                  true,
+		"git add . && git commit -m wip":                   true,
+		"git add docs && git commit -m wip":                true,
+		"cd docs && git add '*.html' && git commit -m wip": true,
+		"git add 'docs/a page.html' && git commit -m wip":  true,
+		"git add docs/a.md && git commit -m wip":           false,
+		"git add -u && git commit -m wip":                  false,
+		"git commit -am wip":                               false,
+		"git commit -m wip":                                false,
+		"git add -A":                                       false,
+		"git status":                                       false,
+	} {
+		refused(line, want)
+	}
+	for i := range 30 { // more files than the guard reads before it asks Git
+		_ = tree.Seed(fmt.Sprintf("data/%d.json", i), []byte("{}"))
+	}
+	refused("git commit -m wip", false)
+	refused("git add docs && git commit -m wip", true)
+	_ = tree.Remove("docs/a page.html", "")
+	refused("git add -A && git commit -m wip", false)
+	_ = tree.Seed("old.html", page) // Git has it: a commit is where it leaves
+	refused("git commit -am wip", true)
+	_ = tree.Remove("old.html", "")
+	refused("git commit -am wip", false)
 }
 
 // C29 use 1, CR-13 #815: an allowed shell call of the agent comes back with the chat ID after each se in it (`se

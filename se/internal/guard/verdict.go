@@ -63,6 +63,9 @@ type Place struct {
 	Release func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
+	// Home gives the cause why a commit now takes a file that SE derived (PS2.4), "" when it takes none. adds is what
+	// the line adds first (line.Reading.Adds).
+	Home func(adds []string) string
 }
 
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.

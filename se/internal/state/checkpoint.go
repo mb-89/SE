@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -42,6 +43,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		}
 	}
 	changed = mine
+	if r := templates.Home(x.Files, changed); r != nil { // PS2.4
+		return cli.Refuse(r.Cause, r.Remedy+"; then run se "+stepID)
+	}
 	if !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"sync"
+
 	"se/internal/checks"
 	"se/internal/guard"
 	sio "se/internal/io"
@@ -20,6 +22,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 	keys := schema()
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		changed := sync.OnceValues(func() ([]string, error) { return x.VCS.Changed("HEAD") }) // read once for the rules of a commit
 		return guard.Place{IO: x,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
@@ -27,12 +30,25 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return branch
 			},
 			Handover: func() string {
-				ps, err := checks.Handovers(x, "", "HEAD")
+				ps, err := changed()
+				if err == nil {
+					ps, err = checks.Handovers(x, ps, "HEAD")
+				}
 				if err != nil || len(ps) == 0 {
 					return ""
 				}
 				cause, _ := checks.HandoverRefusal(ps)
 				return cause
+			},
+			Home: func(adds []string) string {
+				ps, err := changed()
+				if err != nil {
+					return ""
+				}
+				if r, err := checks.Views(x, ps, adds); err == nil && r != nil {
+					return r.Cause
+				}
+				return ""
 			}}, done
 	}), nil
 }

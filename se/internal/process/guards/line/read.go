@@ -41,6 +41,7 @@ type Reading struct {
 	Links   [][2]string // each link ln, cp or rsync makes and the file it leads to, as targets are given
 	Hits    []Hit       // the entries the line meets
 	Commits bool        // the line runs git commit in this repository
+	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 
 	paths    []Entry // the paths of the repository a rule guards
 	commands []Entry // the commands the rules match
@@ -234,6 +235,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
 				rd.git(args, vars)
+				rd.adds(gitAt, args)
 			}
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
 				trees = append(trees, tree{dir: gitAt, untracked: true})
@@ -319,6 +321,42 @@ func (rd *Reading) git(args []string, vars map[string]string) {
 	if b, ok := switched(sub, rest); ok {
 		rd.branch, rd.moved = b, true
 	}
+}
+
+// adds keeps what a git add takes that Git does not track yet: the paths it names, from the folder at, or all with
+// --all and no path. A path that the guard cannot read is left out.
+func (rd *Reading) adds(at string, args []string) {
+	sub, rest, _ := gitSub(args[1:])
+	if sub != "add" {
+		return
+	}
+	c := grammar{long: "chmod pathspec-from-file"}.read(rest)
+	if len(c.plain) == 0 && c.has("A", "all") {
+		rd.Adds = append(rd.Adds, ".")
+	}
+	for _, p := range c.plain {
+		if !isKnown(p) || c.has("u", "update") {
+			continue
+		}
+		if q, ok := rd.rel(join(at, p)); ok {
+			rd.Adds = append(rd.Adds, q)
+		}
+	}
+}
+
+// Takes says whether one of the adds takes the path p of the repository.
+func Takes(adds []string, p string) bool {
+	return slices.ContainsFunc(adds, func(a string) bool {
+		if a == "." {
+			return true
+		}
+		for q := p; q != "."; q = path.Dir(q) {
+			if ok, _ := path.Match(a, q); ok || a == q {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // wrapped gives the line that a shell runs with -c, or that eval runs.

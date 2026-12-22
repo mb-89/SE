@@ -7,6 +7,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
+	"se/internal/templates"
 )
 
 // writeTools are the harness tools that write the file their input names; any other tool with a path reads it.
@@ -43,6 +44,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
 		if cause := at.Handover(); cause != "" {
 			out = append(out, line.Entry{Rule: handover, Cause: cause})
+		}
+	}
+	if rd.Commits && at.Home != nil {
+		if cause := at.Home(rd.Adds); cause != "" {
+			out = append(out, line.Entry{Rule: templates.RuleHome, Cause: cause})
 		}
 	}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
