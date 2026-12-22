@@ -324,6 +324,16 @@
       - kind: rule
         see:
           - release
+        text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
+        topic: datalang.other
+      - kind: rule
+        see:
+          - release
+        text: Each row of the list of files in another data language covers a file, so that the list only shrinks. Take the row off.
+        topic: datalang.stale
+      - kind: rule
+        see:
+          - release
         text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
         topic: dep-001
       - kind: rule
@@ -660,7 +670,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 4ffe3972b67c
+  hash: 9f0718b200d1
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
