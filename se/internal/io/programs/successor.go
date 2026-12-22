@@ -46,7 +46,7 @@ func (p Process) Successor(exe string, args, env []string, left []byte, door *os
 	}
 	cmd.ExtraFiles = append(cmd.ExtraFiles, says)
 	cmd.Env = append(slices.Clone(env), successorEnv+"="+mark)
-	cmd.Stdin = in
+	cmd.Stdin, cmd.Dir = in, os.TempDir() // as Detached
 	err = cmd.Start()
 	_, _ = in.Close(), says.Close()
 	if err != nil {
