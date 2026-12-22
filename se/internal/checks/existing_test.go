@@ -1,10 +1,12 @@
 package checks
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -93,5 +95,24 @@ func TestPagesOfADocsSite(t *testing.T) {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q; want %q", p, got, want)
 		}
+	}
+}
+
+// The first edit of a central file reaches every test of the project. The answer names some and counts the rest, and all are
+// kept.
+func TestAnEditThatReachesManyTests(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"a/a.go": "package a\n"})
+	many := func(sio.IO, string, string) (fs []Finding, line string) {
+		for i := range 279 {
+			fs = append(fs, Finding{Rule: "tst-001", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
+		}
+		return fs, "tests: 279 open"
+	}
+	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "a/a.go"}`}, many)
+	if n := strings.Count(a.Result, "\n"); n > 8 || !strings.Contains(a.Result, "and 274 more of tst-001; remedy: se test\ntests: 279 open") {
+		t.Errorf("%d lines:\n%s", n, a.Result)
+	}
+	if o, err := Open(x); err != nil || len(o.Findings) != 279 {
+		t.Errorf("%d open findings, %v; want 279", len(o.Findings), err)
 	}
 }

@@ -40,10 +40,17 @@ func pytestStopped(r sio.Result, err error) error {
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
 		return errors.New("pytest-testmon is not installed; remedy: se test --all runs every test without it; or pip install pytest-testmon")
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
-		return fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, lastLine(r.Stdout+"\n"+r.Stderr))
+		said := lastLine(r.Stdout + "\n" + r.Stderr)
+		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests
+			return fmt.Errorf("pytest stopped with exit %d: %s (%s); remedy: install what the tests import, or repair what the error names", r.Exit, m[1], said)
+		}
+		return fmt.Errorf("pytest stopped with exit %d: %s", r.Exit, said)
 	}
 	return nil
 }
+
+// pytestError is the line of an error in pytest's report: "E   ModuleNotFoundError: No module named 'flask'".
+var pytestError = regexp.MustCompile(`(?m)^E\s+(\w*(?:Error|Exception)\b.*?)\s*$`)
 
 // pytestRan reads the short test summary of `pytest -rA`: one line per test ("PASSED tests/test_y.py::test_f",
 // "FAILED ... - why", "SKIPPED [1] tests/test_s.py:3: why"), and the deselected and skipped counts of its last line.

@@ -148,7 +148,7 @@ func missing(f sio.Files, name, before string, starters []Starter) ([]string, er
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
-	have := strings.Split(string(old), "\n")
+	have := strings.Split(strings.ReplaceAll(string(old), "\r\n", "\n"), "\n")
 	var lack []string
 	for _, l := range resolve.BuiltinTable().Local { // the local paths of the modules' owns: (MOD1.5)
 		if !slices.Contains(have, l) {

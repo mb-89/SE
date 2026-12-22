@@ -371,6 +371,10 @@ func isProse(x sio.IO, p string) bool {
 	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)
 }
 
+// maxMore is how many findings of other elements the answer to a tool call names: a change of a central file reaches
+// hundreds of tests, and the remedy is one. All are kept.
+const maxMore = 5
+
 // After answers a tool call after it ran (C29): the findings on the file that Write, Edit or MultiEdit changed go
 // to the agent, the prose rules' on a prose file included (E6, F32); a relative path is the call's folder's. No check runs
 // in a foreign project (C13), or on a file outside the repository. Nothing is logged.
@@ -396,7 +400,10 @@ func After(x sio.IO, ev sio.Event, more func(x sio.IO, chat, p string) ([]Findin
 	if more != nil && err == nil {
 		var fs []Finding
 		fs, line = more(x, ev.Chat, p)
-		found, err = append(found, fs...), apply(x, ev.Chat, fs)
+		found, err = append(found, fs[:min(len(fs), maxMore)]...), apply(x, ev.Chat, fs)
+		if n := len(fs) - maxMore; n > 0 {
+			line = strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", n, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
+		}
 	}
 	if err != nil {
 		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
