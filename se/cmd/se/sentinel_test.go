@@ -163,3 +163,20 @@ func TestNoSettingsIsSaid(t *testing.T) {
 		t.Errorf("no owner: decision %q, reason %q; want a deny that says it", d, reason)
 	}
 }
+
+// A key that SE itself writes in se.yaml is no unknown key: se id adds the prefix of a project there.
+func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
+	if err := tree.Seed("se.yaml", []byte("ids.prefixes.XYZ: an example\nrule.trc-001.on: false\nnope: 1\n")); err != nil {
+		t.Fatal(err)
+	}
+	_, b := liveOn(t, tree)
+	p, err := b.Port("agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := p.Read("findings/*")
+	if err != nil || len(v.Messages) != 1 || !strings.Contains(v.Messages[0].(*msg.Finding).Cause, "nope") {
+		t.Errorf("%+v %v; want one finding, on the key nope", v.Messages, err)
+	}
+}

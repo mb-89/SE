@@ -311,7 +311,9 @@ func effectiveMode(x sio.IO) Mode {
 	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(checks.ModuleName); err == nil {
-			v, _ = port.Read(SettingsName)
+			if got, err := port.Read(SettingsName); err == nil {
+				v = got
+			}
 		}
 	}
 	return ReadMode(v)

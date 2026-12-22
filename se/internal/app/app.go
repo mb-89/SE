@@ -25,6 +25,7 @@ import (
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
+	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -95,8 +96,12 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSetting says whether key is a setting of the old elements: they read se.yaml by themselves.
-func OldSetting(key string) bool { _, ok := schema()[key]; return ok }
+// OldSetting says whether key is a setting with a reader of se.yaml of its own: the old elements, and the project's ID
+// prefixes, which se id writes there.
+func OldSetting(key string) bool {
+	_, ok := schema()[key]
+	return ok || strings.HasPrefix(key, vc.PrefixKeys)
+}
 
 // manifestSettings gives the parameters of the built-in manifests with their defaults; none when they cannot load.
 func manifestSettings() map[string]any {

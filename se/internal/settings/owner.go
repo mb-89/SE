@@ -49,7 +49,7 @@ func ChatFile(chat string) string {
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
-	// Elsewhere says that a key is a setting of the old elements, which read se.yaml by themselves. nil: none is.
+	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
 	Elsewhere func(key string) bool
 
 	mu   sync.Mutex
