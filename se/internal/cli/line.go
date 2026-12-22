@@ -544,8 +544,11 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
-// RefusedLine gives an error as the refusal line: se: refused: <cause>; expected: <expectation>; remedy: <remedy>.
-// An error that is no *msg.Refusal is its cause.
+// Unexpected is the ID of an error that no module made: a bare Go error at the command line.
+const Unexpected = "se.unexpected"
+
+// RefusedLine gives an error as the refusal line: se: refused: <id>: <cause>; expected: <expectation>; remedy: <remedy>.
+// An error that is no *msg.Refusal is the cause of Unexpected.
 func RefusedLine(err error) string {
 	var all *resolve.Refused
 	if errors.As(err, &all) { // a refused start: every error of the wiring, one line each (MOD1.2)
@@ -557,18 +560,14 @@ func RefusedLine(err error) string {
 	}
 	var r *msg.Refusal
 	if !errors.As(err, &r) {
-		r = &msg.Refusal{Cause: err.Error(), Expectation: "the command runs", Remedy: "run it again; if it fails again, report it"}
+		r = &msg.Refusal{ID: Unexpected, Cause: err.Error(), Expectation: "the command runs", Remedy: "report it with this line"}
 	}
 	return "se: refused: " + line(r)
 }
 
 // line gives a refusal as one line; its ID, where it has one, comes first (DEC-U81).
 func line(r *msg.Refusal) string {
-	id := ""
-	if r.ID != "" {
-		id = r.ID + ": "
-	}
-	return id + first(r.Cause) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
+	return named(r.ID, first(r.Cause)) + "; expected: " + first(r.Expectation) + "; remedy: " + first(r.Remedy)
 }
 
 // status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and

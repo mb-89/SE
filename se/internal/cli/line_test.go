@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -620,9 +621,17 @@ func TestGroupsAndUnknownWords(t *testing.T) {
 
 // E-5 (TL1.2, DEC-U81): the refusal line gives the refusal's ID first.
 func TestRefusedLineWithID(t *testing.T) {
-	got := cli.RefusedLine(&msg.Refusal{ID: "tool-no-go", Cause: "c", Expectation: "e", Remedy: "r"})
-	if got != "se: refused: tool-no-go: c; expected: e; remedy: r" {
+	got := cli.RefusedLine(&msg.Refusal{ID: "tools.no-go", Cause: "c", Expectation: "e", Remedy: "r"})
+	if got != "se: refused: tools.no-go: c; expected: e; remedy: r" {
 		t.Errorf("%q; want the ID after se: refused:", got)
+	}
+}
+
+// ER1.0 T5, new 6.5 sentence: a bare Go error at the command line prints se: refused: se.unexpected: ... with its remedy.
+func TestUnexpectedAtTheBoundary(t *testing.T) {
+	got := cli.RefusedLine(errors.New("a bare error\nwith more"))
+	if got != "se: refused: se.unexpected: a bare error; expected: the command runs; remedy: report it with this line" {
+		t.Errorf("%q", got)
 	}
 }
 

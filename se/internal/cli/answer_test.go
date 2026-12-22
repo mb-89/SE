@@ -16,7 +16,7 @@ func TestOneLine(t *testing.T) {
 		{"\n \nfatal: no branch\nmore\n", "fatal: no branch"},
 		{"one line", "one line"},
 	} {
-		for _, a := range []Answer{Refuse(c.cause, "r\nmore"), Fail(c.cause, "r\nmore"), Result("ok").Warn(c.cause, "r\nmore")} {
+		for _, a := range []Answer{Refuse("", c.cause, "r\nmore"), Fail("", c.cause, "r\nmore"), Result("ok").Warn(c.cause, "r\nmore")} {
 			var out, errs strings.Builder
 			a.Write("x", &out, &errs)
 			if e := errs.String(); e != "se: "+[]string{"", "refused", "critical"}[a.Kind]+": "+c.want+"; remedy: r\n" && a.Kind != Done ||
@@ -31,12 +31,35 @@ func TestOneLine(t *testing.T) {
 func TestNoIdentityHasItsRemedy(t *testing.T) {
 	for _, cause := range []string{"cannot merge work (Committer identity unknown\n\n*** Please)", "no commit (fatal: unable to auto-detect email address (got 'a@b.(none)'))",
 		"no commit (fatal: empty ident name (for <a@b>) not allowed)"} {
-		if got := Fail(cause, "se push again").Note.Remedy; got != IdentityRemedy+"; then se push again" {
+		if got := Fail("", cause, "se push again").Note.Remedy; got != IdentityRemedy+"; then se push again" {
 			t.Errorf("%s: %q", cause, got)
 		}
 	}
-	if got := Fail("Author identity unknown", IdentityRemedy).Note.Remedy; got != IdentityRemedy {
+	if got := Fail("", "Author identity unknown", IdentityRemedy).Note.Remedy; got != IdentityRemedy {
 		t.Errorf("twice: %q", got)
+	}
+}
+
+// ER1.0 T7, new 6.5 sentence: cli.Refuse with an ID prints the ID first on the line and in the hook's reason.
+func TestRefusalLineHasID(t *testing.T) {
+	for _, c := range []struct {
+		a    Answer
+		line string
+	}{
+		{Refuse("tools.no-go", "c", "r"), "se: refused: tools.no-go: c; remedy: r\n"},
+		{Fail("tools.no-go", "c", "r"), "se: critical: tools.no-go: c; remedy: r\n"},
+		{Refuse("", "c", "r"), "se: refused: c; remedy: r\n"},
+		{RefuseAll("stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}}), "se: refused: tools.no-go: c; remedy: r\n"},
+		{RefuseAll("stop it", "r", []Note{{ID: "tools.no-go", Cause: "c", Remedy: "r"}, {Cause: "d", Remedy: "s"}}),
+			"se: refused: 2 errors stop it; remedy: r\n  1. tools.no-go: c; remedy: r\n  2. d; remedy: s\n"},
+	} {
+		var out, errs strings.Builder
+		if c.a.Write("x", &out, &errs); errs.String() != c.line {
+			t.Errorf("%q; want %q", errs.String(), c.line)
+		}
+	}
+	if e := Refuse("tools.no-go", "c", "r").Event("pre-tool"); e.Reason != "se: refused: tools.no-go: c" || e.Remedy != "r" {
+		t.Errorf("the reason of the hook: %+v", e)
 	}
 }
 
