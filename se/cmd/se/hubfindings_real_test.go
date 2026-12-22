@@ -45,12 +45,12 @@ func startWorld(t *testing.T) daemonWorld {
 	}
 	d.se = d.build(t, "se")
 	for _, kv := range os.Environ() {
-		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && !strings.HasPrefix(k, "XDG_") && k != "HOME" && k != "APPDATA" && k != "USERPROFILE" {
+		if k, _, _ := strings.Cut(kv, "="); k != hub.DirEnv && !strings.HasPrefix(k, "XDG_") && k != "HOME" && k != "APPDATA" && k != "USERPROFILE" && k != "LOCALAPPDATA" {
 			d.env = append(d.env, kv)
 		}
 	}
 	d.env = append(d.env, "XDG_RUNTIME_DIR="+xdg, "XDG_CONFIG_HOME="+d.cfg, "HOME="+d.home,
-		"APPDATA="+d.cfg, "USERPROFILE="+d.home)
+		"APPDATA="+d.cfg, "USERPROFILE="+d.home, "LOCALAPPDATA="+filepath.Join(d.home, ".local", "state")) // as on Linux
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: filepath.Join(xdg, "se"), Doors: hub.Doors{Files: files.Private, Process: programs.Process{},
 			Clock: clock.Real{}}}

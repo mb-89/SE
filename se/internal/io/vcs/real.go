@@ -38,6 +38,18 @@ func (r *Real) git(stdin string, args ...string) (string, error) {
 	return r.gitWith(nil, stdin, args...)
 }
 
+// causeFirst gives git's error text without its warnings of line ends, where it says more: with core.autocrlf, as Git
+// for Windows sets it, one stands for each file before the cause.
+func causeFirst(text string) string {
+	ls := slices.DeleteFunc(strings.Split(text, "\n"), func(l string) bool {
+		return strings.HasPrefix(l, "warning: ") && strings.Contains(l, " will be replaced by ")
+	})
+	if rest := strings.TrimSpace(strings.Join(ls, "\n")); rest != "" {
+		return rest
+	}
+	return text
+}
+
 // gitWith is git with more variables of the environment for this one call.
 func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
 	c := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
@@ -48,7 +60,7 @@ func (r *Real) gitWith(env []string, stdin string, args ...string) (string, erro
 	var o, e bytes.Buffer
 	c.Stdout, c.Stderr = &o, &e
 	if err := c.Run(); err != nil {
-		msg := strings.TrimSpace(e.String())
+		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
 			return "", ErrNoRepo
 		}
