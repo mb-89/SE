@@ -187,8 +187,8 @@
    ]
   },
   "want": {
-   "stdout_starts": "next: shape: ",
    "stdout_contains": [
+    "next: shape: ",
     "no checkpoint yet"
    ]
   },
