@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"maps"
 	"slices"
 	"sync"
 
@@ -71,14 +72,17 @@ func startSteps(f sio.Files, h sio.Hub) func() {
 	return stop
 }
 
-// modelSum is a digest of the model's files: their names and bytes.
+// modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read
+// writes the steps.
 func modelSum(f sio.Files) string {
-	names, _ := f.List(process.ModelDir)
+	model, err := process.ModelFiles(f)
 	h := sha256.New()
-	for _, n := range names {
-		b, _ := f.Read(process.ModelDir + "/" + n)
-		h.Write([]byte(n + "\x00"))
-		h.Write(b)
+	if err != nil {
+		h.Write([]byte(err.Error()))
+	}
+	for _, p := range slices.Sorted(maps.Keys(model)) {
+		h.Write([]byte(p + "\x00"))
+		h.Write(model[p].Data)
 	}
 	return string(h.Sum(nil))
 }
