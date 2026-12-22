@@ -76,11 +76,128 @@ class Trace(unittest.TestCase):
         self.assertEqual(trace['facets'], {'F9.a': 'Test: one works', 'Q7': 'Analysis', 'IF2': 'Test per facet',
                                            'IF2.a': 'Test per facet', 'IF2.b': 'Test per facet'})
 
+    def test_the_letters_of_and_are_no_facets(self):
+        ver, _b, _l = verify65.verification_column(['| Q8 | Eight. a. One.<br>b. Two. | Quality | a and b: Test: both | x |\n'])
+        self.assertEqual(ver, {'Q8.a': 'Test: both', 'Q8.b': 'Test: both'})
+
     def test_the_real_trace_is_written_beside_verification_md(self):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
         facets = json.load(open(path))['facets']
         self.assertIn('F56.a', facets)
         self.assertTrue(all(facets.values()))
+
+
+WORK = '''**Tools**
+Need: routine by hand.
+SE: a tool.
+Measure: time.
+
+| F9 | Nine lives. SE shall live:<br>a. Eat: the cat eats.<br>b. Backlogged: two. | Functional | a. Test | It lives | UC1 to UC3, Tools, R1 | x |
+| Q7 | SE shall be fast. | Performance: time behaviour, 5a | Analysis | Speed | - | Fast enough, everywhere |
+| R1 | Risk | It dies | 1 | 5 | F9 | open |
+| R2 | Risk | Nobody names it | 1 | 5 | F9 | open |
+'''
+FILES = {
+    'uc/1.md': '---\nkind: use-case\nid: UC1\ntitle: "Feed"\ntraces: [Story 1]\n---\n# UC1\n\nMain path: open the tin.\nFailures: none.\n',
+    'uc/2.md': '---\nkind: use-case\nid: UC2\ntitle: "Pet"\ntraces: [Story 1]\n---\nMain path, only at home: pet it.\n',
+    'uc/3.md': '---\nkind: use-case\nid: UC3\nstate: backlogged\ntitle: "Later"\n---\n',
+    's/1.md': '---\nkind: story\nid: Story 1\ntitle: "keep a cat"\ntraces: [Tools]\n---\n**Want**\n\nAs a user, I want a cat.\nThe goal is joy.\n\nMore.\n',
+    's/README.md': 'no front matter\n',
+}
+
+
+class Chain(unittest.TestCase):
+    """F31: the chain from a requirement up to its use cases, its stories and its value propositions."""
+
+    def test_each_item_names_what_it_serves(self):
+        items, errors = verify65.items_of(WORK, FILES, 'w.md')
+        self.assertEqual(errors, [])
+        self.assertEqual({k: x['up'] for k, x in items.items()}, {
+            'F9': ['UC1', 'UC2', 'Tools', 'R1'], 'F9.a': ['F9'], 'Q7': [], 'UC1': ['Story 1'], 'UC2': ['Story 1'],
+            'Story 1': ['Tools'], 'Tools': [], 'R1': []})
+        self.assertEqual(items['F9'], {'kind': 'requirement', 'title': 'Nine lives', 'text': 'SE shall live:',
+                                       'why': 'It lives', 'path': 'w.md', 'up': ['UC1', 'UC2', 'Tools', 'R1'],
+                                       'way': ['UC1', 'Story 1', 'Tools']})
+        self.assertEqual(items['F9.a'], {'title': 'Eat', 'text': 'The cat eats.', 'up': ['F9'], 'way': ['UC1', 'Story 1', 'Tools']})
+        self.assertEqual(items['Q7']['title'], 'Fast enough', 'no name in the text: the first words of Adds')
+        self.assertEqual((items['UC1']['text'], items['UC2']['text']), ('Open the tin.', 'Pet it.'))
+        self.assertEqual(items['Story 1']['text'], 'As a user, I want a cat.\nThe goal is joy.')
+
+    def ways(self, cells):
+        """The ways of requirements with these From cells, each with the parts a to d: UC1 leads to S1 (Tools), UC2 to S1
+        and S2 (Fast, Lean), UC4 to S3, which names nothing."""
+        value = '**{0}**\nNeed: a.\nSE: b.\nMeasure: c.\n'
+        work = ''.join(value.format(v) + '\n' for v in ('Tools', 'Fast', 'Lean')) + ''.join(
+            f'| {r} | {r}. SE shall:<br>a. A: a.<br>b. B: b.<br>c. C: c.<br>d. D: d. | Functional | a. Test | w | {c} | x |\n' for r, c in cells.items())
+        up = {'UC1': '[S1]', 'UC2': '[S1, S2]', 'UC4': '[S3]', 'S1': '[Tools]', 'S2': '[Fast, Lean]', 'S3': '[]'}
+        text = '---\nkind: {}\nid: {}\ntitle: "t"\ntraces: {}\n---\nMain path: p.\n**Want**\n\nI want.\n'
+        items, errors = verify65.items_of(work, {i: text.format('story' if i[0] == 'S' else 'use-case', i, t) for i, t in up.items()})
+        return items, errors
+
+    def test_the_way_is_the_first_use_case_and_the_value_and_the_story_that_names_it(self):
+        items, errors = self.ways({'F1': 'UC2, UC1, Lean', 'F2': 'UC1', 'F3': 'UC2', 'F4': 'UC4', 'F5': '-', 'F6': 'Tools, UC2', 'F7': 'F1, UC1', 'F8': 'UC4, Fast', 'F9': 'F1'})
+        self.assertEqual(errors, [])
+        self.assertEqual({i: x['way'] for i, x in items.items() if x.get('kind') == 'requirement'}, {
+            'F1': ['UC2', 'S2', 'Lean'],    # its first use case, and the story that names its value
+            'F2': ['UC1', 'S1', 'Tools'],   # the only value of the only story
+            'F3': ['UC2', 'S1', None],      # two stories: nobody has said which value
+            'F4': ['UC4', 'S3', None],
+            'F5': [None, None, None],
+            'F6': ['UC2', 'S1', 'Tools'],
+            'F7': ['UC1', 'S1', 'Tools'],   # the use case it names comes with its value
+            'F9': ['UC2', 'S2', 'Lean'],    # what it does not name comes from the requirement it names
+            'F8': ['UC4', 'S3', 'Fast']})   # stated, and the story does not name it
+        self.assertEqual([w.split(' (')[0] for w in verify65.lost(items)], ['F8 states Fast, and no story on its way names it'])
+
+    def test_a_part_names_what_differs_and_takes_the_rest_from_its_requirement(self):
+        items, errors = self.ways({'F1': 'UC2, Lean<br>a: UC1, Tools<br>b, c: Fast<br>d: UC1'})
+        self.assertEqual(errors, [])
+        self.assertEqual([items['F1.' + x]['way'] for x in 'abcd'],
+                         [['UC1', 'S1', 'Tools'], ['UC2', 'S2', 'Fast'], ['UC2', 'S2', 'Fast'], ['UC1', 'S1', 'Tools']])
+        self.assertEqual([items['F1.' + x]['up'] for x in 'ad'], [['F1', 'UC1', 'Tools'], ['F1', 'UC1']])
+
+    def test_a_quality_requirement_leads_to_the_value_quality(self):
+        value, uc = '**{}**\nNeed: a.\nSE: b.\nMeasure: c.\n\n', '---\nkind: use-case\nid: UC1\ntitle: "t"\ntraces: [S1]\n---\nMain path: p.\n'
+        story = '---\nkind: story\nid: S1\ntitle: "t"\ntraces: [Fast]\n---\n**Want**\n\nI want.\n'
+        row = '| {} | Nine: a. | {} | a. Test | w | {} | x |\n'
+        rows = row.format('Q1', 'Security: integrity, 3', 'UC1') + row.format('Q2', 'Flexibility: adaptability and installability, 4 and 5a', 'UC1, Fast') + row.format('F1', 'Functional, 5a', '-')
+        items, errors = verify65.items_of(value.format('Fast') + value.format('Quality') + rows, {'u': uc, 's': story})
+        self.assertEqual(errors, [])
+        self.assertEqual({i: (items[i]['way'], items[i]['up'], items[i].get('quality')) for i in ('Q1', 'Q2', 'F1')}, {
+            'Q1': (['UC1', 'S1', 'Quality'], ['UC1', 'Quality'], 'Security: integrity'),
+            'Q2': (['UC1', 'S1', 'Fast'], ['UC1', 'Fast', 'Quality'], 'Flexibility: adaptability and installability'),
+            'F1': ([None, None, None], [], None)})
+        self.assertEqual(verify65.lost(items), [], 'no story can name a quality')
+        self.assertEqual([i for i in items if items[i].get('implied')], ['Quality'])
+        self.assertEqual(verify65.items_of(value.format('Fast') + rows, {'u': uc, 's': story})[0]['Q1']['way'][2], 'Fast', 'a project without this value proposition')
+        _items, errors = verify65.items_of(rows.replace('Security: integrity', 'Constraint'), {'u': uc, 's': story})
+        self.assertEqual(errors[0].split(',')[0], 'Q1: names no ISO quality')
+
+    def test_every_marks_what_holds_for_every_issue(self):
+        items, errors = self.ways({'F1': 'UC1, every<br>a: UC2<br>b: UC2, every', 'F2': 'UC1<br>c: every'})
+        self.assertEqual(errors, [])
+        self.assertEqual([i for i, x in items.items() if x.get('every')], ['F1', 'F1.b', 'F1.c', 'F1.d', 'F2.c'], 'a line of its own says it itself')
+        self.assertEqual((items['F1']['up'], items['F2.c']['way']), (['UC1'], ['UC1', 'S1', 'Tools']))
+
+    def test_refuses_a_from_line_of_no_part(self):
+        _items, errors = self.ways({'F1': 'UC1<br>e: UC2<br>and UC2'})
+        self.assertEqual(errors, ["F1: the From line 'and UC2' names no part, expected `c: ...`", "F1: the From line of 'e' names no part of it"])
+
+    def test_refuses_a_name_that_is_no_item(self):
+        _items, errors = verify65.items_of(WORK.replace('| - |', '| a bless |'), {**FILES, 's/1.md': FILES['s/1.md'].replace('[Tools]', '[Toys]')})
+        self.assertEqual([e.split(', which')[0] for e in errors], ["Q7 names 'a bless'", "Story 1 names 'Toys'"])
+
+    def test_refuses_a_file_with_no_text(self):
+        _items, errors = verify65.items_of(WORK, {**FILES, 'uc/2.md': FILES['uc/2.md'].replace('Main path', 'Path')})
+        self.assertEqual([e.split(',')[0] for e in errors], ['uc/2.md: has no text of a use case'])
+
+    def test_the_real_trace_holds_the_chain_of_each_facet(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'trace65.json')
+        text = open(path).read()
+        trace = json.loads(text)
+        self.assertEqual(verify65.dump_trace(trace), text)
+        self.assertEqual([u for u in trace['facets'] if u not in trace['items']], [])
+        self.assertEqual([u for x in trace['items'].values() for u in x['up'] if u not in trace['items']], [])
 
 
 if __name__ == '__main__':

@@ -8,7 +8,9 @@ of a chain when the packages that serve it are ordered; 6.6 when they are not. C
 every package's design input.
 Step 2 (contracts): gives every generated contract test of contracts.md to one package of its instance's element.
 Step 3 (agent): moves a 6.6 sentence that a story acceptance test checks in full out of 6.6 (verify65-stories.yaml).
-Writes ch6/i2/verification.md, and beside it trace65.json: every facet with its sentence (TR1). Usage: python3 -I ch6/i2/verify65.py. Exit 1 on an error."""
+Writes ch6/i2/verification.md, and beside it trace65.json: every facet with its sentence (TR1), and the chain from each
+requirement up to its use cases, stories and value propositions (F31), with the one way of each that the cockpit draws
+on a card (ways_of). Usage: python3 -I ch6/i2/verify65.py. Exit 1 on an error; a value that is lost on the way is a warning."""
 import json, os, re, sys
 from collections import defaultdict
 import yaml
@@ -95,7 +97,7 @@ def verification_column(lines):
         for p in parts:
             mm = re.match(r'^([a-z](?:\s*(?:,|and|to)\s*[a-z])*)\s*[.:]\s+(.*)$', p)
             if mm:
-                letters = re.findall(r'[a-z]', mm.group(1))
+                letters = re.findall(r'\b[a-z]\b', mm.group(1))   # not the letters of "and"
                 if ' to ' in mm.group(1):
                     a, z = letters[0], letters[-1]
                     letters = [chr(c) for c in range(ord(a), ord(z) + 1)]
@@ -122,13 +124,195 @@ def trace_of(ver, backlogged, letters=None):
             'facets': {u: units[u] for u in sorted(units) if u not in backlogged}}
 
 
+LEVELS = ['requirement', 'use case', 'story', 'value proposition']   # the chain, bottom to top
+# The kinds of file in it, each with its level and where its text stands.
+FILES = {'use-case': (LEVELS[1], r'^Main path[^:\n]*: (.*)'), 'story': (LEVELS[2], r'^\*\*Want\*\*\s*\n+((?:.+\n?)+)')}
+
+
+def _named(text, sep):
+    """The short name a text starts with ("Send back: the person ..."), and the rest: ('', text) without one."""
+    m = re.match(r'([^.:;|]{2,45})' + re.escape(sep) + r' (?=\S)', text)
+    if not m or re.search(r'\b(shall|should)\b', m.group(1)):
+        return '', text
+    return m.group(1), text[m.end():]
+
+
+def _item(kind, title, text, up, path='', why=''):
+    text = text.replace('<br>', '\n').strip()
+    return {k: v for k, v in (('kind', kind), ('title', title), ('text', text[:1].upper() + text[1:]),
+                              ('why', why.replace('<br>', '\n')), ('path', path), ('up', up)) if v or k == 'up'}
+
+
+def from_cell(cell):
+    """The From cell of a requirement, as {letter: names}; the letter '' is the requirement itself. Its first line names
+    what the requirement serves, the main use case and the main value proposition first; a line `c: ...` or `a, b: ...`
+    names what differs for those parts. The word EVERY marks what holds for every issue. (names, errors)."""
+    out, errors = {}, []
+    for n, line in enumerate(cell.split('<br>')):
+        m = re.match(r'([a-z](?:, [a-z])*): (.*)', line.strip())
+        if n and not m:
+            errors.append(f'the From line {line.strip()!r} names no part, expected `c: ...`')
+            continue
+        line = re.sub(r'UC(\d+) to UC(\d+)', lambda r: ', '.join(f'UC{i}' for i in range(int(r[1]), int(r[2]) + 1)), m[2] if m else line)
+        for x in m[1].split(', ') if m else ['']:
+            out[x] = [u.strip() for u in line.split(',') if u.strip() not in ('', '-')]
+    return out, errors
+
+
+def items_of(work, files, work_path='board-export/work.md'):
+    """The chain as (items, errors). `work` is the text of work.md, `files` maps the path of each use case and story to
+    its text. An item is {kind, title, text, why, path, up}: `up` names the items it serves. A facet has no kind, its
+    `up` is its requirement, and what its own From line names. A requirement goes up by its From column, a use case and
+    a story by the `traces` of its front matter. A risk, a decision and the like is an item only where a From column
+    names it."""
+    out, errors, raid, off, rows = {}, [], {}, set(), []
+    for line in work.split('\n'):
+        m = re.match(r'\| ((?:F|IF|C|Q)\d+) \| ', line)
+        if m:
+            rows.append((m.group(1), [c.strip() for c in line.strip().strip('|').split(' | ')]))
+        m = re.match(r'\| ([A-Z]+\d+) \| (Risk|Assumption|Issue|Dependency|Decision|Debt) \| (.*?) \| ', line)
+        if m:
+            raid[m.group(1)] = _item(m.group(2).lower(), '', m.group(3), [], work_path)
+    for rid, c in rows:
+        parts = re.split(r'(?:^|<br>)(?=[a-z]\. )', c[1])
+        title, text = _named(parts[0], '.')
+        # a requirement whose text starts with no name takes the first words of its Adds column
+        title = title or re.split(r'[,;:.] ', c[6])[0].replace('*', '')
+        source, bad = from_cell(c[5])
+        errors += [f'{rid}: {e}' for e in bad]
+        out[rid] = _item(LEVELS[0], title, text, source.pop(''), work_path, c[4])
+        if rid[0] == 'Q':
+            m = re.match(r'([A-Z][a-z]+: [^,]+)', c[2])
+            if m:
+                out[rid]['quality'] = m[1]
+            else:
+                errors.append(f'{rid}: names no ISO quality, expected such as `Flexibility: installability` in the column Quality')
+        for p in parts[1:]:
+            title, text = _named(p[3:], ':')
+            if title != 'Backlogged':
+                out[f'{rid}.{p[0]}'] = _item('', title, text, [rid] + source.pop(p[0], []))
+        errors += [f'{rid}: the From line of {x!r} names no part of it' for x in source]
+    for path, text in sorted(files.items()):
+        m = re.match(r'---\n(.*?)\n---\n(.*)', text, re.S)
+        front = yaml.safe_load(m.group(1)) if m else {}
+        if front.get('kind') not in FILES:
+            continue
+        if front.get('state') == 'backlogged':
+            off.add(front['id'])
+            continue
+        kind, where = FILES[front['kind']]
+        says = re.search(where, m.group(2), re.M)
+        if not says:
+            errors.append(f'{path}: has no text of a {kind}, expected {where}')
+        out[front['id']] = _item(kind, front['title'], says.group(1) if says else '', front.get('traces') or [], path)
+    for m in re.finditer(r'^\*\*([^*\n]+)\*\*\n(Need: .*\nSE: .*\nMeasure: .*)$', work, re.M):
+        out[m.group(1)] = _item(LEVELS[3], '', m.group(2), [], work_path)
+    if QUALITY in out:
+        out[QUALITY]['implied'] = True
+    for x in out.values():
+        if 'quality' in x and QUALITY in out and QUALITY not in x['up']:
+            x['up'].append(QUALITY)
+    for x in out.values():
+        x['up'] = [u for u in x['up'] if u not in off]
+    for i, way in ways_of(out).items():
+        out[i].update(way)
+    for i, x in list(out.items()):
+        x['up'] = [u for u in x['up'] if u != EVERY]
+        for u in x['up']:
+            if u in raid:
+                out.setdefault(u, raid[u])
+            elif u not in out:
+                errors.append(f'{i} names {u!r}, which is no use case, story, value proposition, requirement or RAID entry')
+    return out, errors
+
+
+EVERY = 'every'   # the word of a From cell that names no item
+# The value proposition that every quality requirement serves, where the project has it, after the one its From cell
+# names. Above the requirements nobody knows a concrete quality, so a story leads to it without naming it (`implied`):
+# which quality it is stands in the item of the requirement (`quality`).
+QUALITY = 'Quality'
+
+
+def _names(items, i, kind, seen=()):
+    """The items of a kind that i names; where it names none, those of the requirements it names."""
+    up = items[i]['up']
+    own = [u for u in up if items.get(u, {}).get('kind') == kind]
+    if own:
+        return own
+    seen = {*seen, i}
+    return [v for u in up if u not in seen and items.get(u, {}).get('kind') == LEVELS[0] for v in _names(items, u, kind, seen)]
+
+
+def _values(items, i):
+    """The values that i serves: those it names; else, where it names a use case, that of the story, if the use case has
+    one story and this names one value; else those of the requirements it names, or of its story."""
+    up, cases = items[i]['up'], _names(items, i, LEVELS[1])
+    values = _names(items, i, LEVELS[3])
+    if values and (values[0] in up or not cases or cases[0] not in up):
+        return values
+    stories = _names(items, cases[0], LEVELS[2]) if cases else []
+    only = _names(items, stories[0], LEVELS[3]) if len(stories) == 1 else []
+    return only if len(only) == 1 else values
+
+
+def ways_of(items):
+    """What the cockpit draws of each requirement and part: {id: {way: [use case, story, value proposition], every}}.
+    The way is the first use case it names, else that of its requirement; the first of its values; and the first story
+    of the use case that names the value, else the first. A step nobody names is None. `every` marks what holds for
+    every issue: it is not what one issue is for."""
+    out = {}
+    for i, x in items.items():
+        if x.get('kind', LEVELS[0]) != LEVELS[0]:
+            continue
+        case = (_names(items, i, LEVELS[1]) or [None])[0]
+        stories = _names(items, case, LEVELS[2]) if case else []
+        values = _values(items, i)
+        story = next((s for s in stories if values and values[0] in items[s]['up']), stories[0] if stories else None)
+        out[i] = {'way': [case, story, values[0] if values else None]}
+        # a part with a From line of its own says there whether it holds for every issue
+        if EVERY in items[i if 'kind' in x or x['up'][1:] else x['up'][0]]['up']:
+            out[i]['every'] = True
+    return out
+
+
+def lost(items):
+    """Where a requirement or a part states a value, and no story of any of its use cases names it."""
+    out = []
+    for i, x in items.items():
+        if x.get('kind', LEVELS[0]) != LEVELS[0] or ('kind' not in x and not x['up'][1:]):
+            continue
+        cases = _names(items, i, LEVELS[1])
+        stories = list(dict.fromkeys(s for c in cases for s in _names(items, c, LEVELS[2])))
+        for v in _values(items, i):
+            if v != QUALITY and stories and not any(v in items[s]['up'] for s in stories):
+                out.append(f'{i} states {v}, and no story on its way names it ({", ".join(cases)}: {", ".join(stories)}); '
+                           f'remedy: name {v} in the `traces` of the story that delivers it, or correct the From cell')
+    return out
+
+
+def dump_trace(trace):
+    """The trace as JSON with one line per facet and per item, so that a diff shows what changed."""
+    one = lambda x: json.dumps(x, ensure_ascii=False)
+    table = lambda d: '{\n' + ',\n'.join(f'  {one(k)}: {one(v)}' for k, v in d.items()) + '\n }'
+    return '{\n' + ',\n'.join(f' {one(k)}: {table(v) if isinstance(v, dict) else one(v)}' for k, v in trace.items()) + '\n}\n'
+
+
 def main():
 
     # requirements: the verification column, split per facet; facets that only name what is backlogged
-    ver, backlogged, letters = verification_column(open(os.path.join(R, 'board-export', 'work.md')))
+    work = open(os.path.join(R, 'board-export', 'work.md')).read()
+    ver, backlogged, letters = verification_column(work.splitlines())
 
     # the cut
     Y, P, errors = load_plan(open(os.path.join(D, 'packages.yaml')).read())
+    # the chain up from the requirements
+    facets = trace_of(ver, backlogged, letters)
+    files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories')
+             for f in os.listdir(os.path.join(R, d)) if f.endswith('.md')}
+    items, wrong = items_of(work, files)
+    errors += wrong + [f'{u}: has a verification sentence, and is no requirement and no facet of one'
+                       for u in facets['facets'] if u not in items]
+
     served = defaultdict(set)
     for pid, p in P.items():
         if p['kind'] == 'spike':   # a spike delivers a note, not the function: it owns no verification sentence
@@ -269,8 +453,9 @@ def main():
             L.append(f"| {pid} | {', '.join(sorted(pkg[pid])) or '-'} | {', '.join(f'`{n}` {k}' for n, k in sorted(c.items())) or '-'} |")
     open(os.path.join(D, 'verification.md'), 'w').write('\n'.join(L) + '\n')
     with open(os.path.join(D, 'trace65.json'), 'w') as f:
-        json.dump(trace_of(ver, backlogged, letters), f, indent=1, ensure_ascii=False)
-        f.write('\n')
+        f.write(dump_trace({**facets, 'levels': LEVELS, 'items': items}))
+    for w in lost(items):   # before the summary: the CI reads the last line
+        print('WARNING', w)
     print(f'{len(rows)} sentences: one {cnt("one package")}, chain {cnt("last of a chain")}, 6.6 {cnt("6.6")}, '
           f'cross {cnt("every package")}, story {cnt("story")}; contract tests {sum(len(v) for v in contract.values())} '
           f'in {sum(1 for v in contract.values() if v)} packages; errors {len(errors)}')

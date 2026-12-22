@@ -2,6 +2,7 @@
 kind: story
 id: Story 1
 title: "first run"
+traces: [Efficiency, Guidance]
 ---
 
 # Story 1: first run

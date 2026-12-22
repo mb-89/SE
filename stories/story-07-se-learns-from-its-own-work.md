@@ -2,6 +2,7 @@
 kind: story
 id: Story 7
 title: "SE learns from its own work"
+traces: [Guardrails, Tools]
 ---
 
 # Story 7: SE learns from its own work

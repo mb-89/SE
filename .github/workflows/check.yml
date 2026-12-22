@@ -51,6 +51,8 @@ jobs:
         run: go install cuelang.org/go/cmd/cue@v0.18.1
       - name: Plan check
         run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
+      - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
+        run: git diff --exit-code ch6/i2/trace65.json
 
   # Without SE_REAL=1 these tests skip themselves, so no other job shows that they do not run. A test that skips here,
   # because the runner has no such tool, is a warning on the run and a line of its summary.
