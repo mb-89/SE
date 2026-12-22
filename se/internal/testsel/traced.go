@@ -3,7 +3,6 @@ package testsel
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -62,12 +61,12 @@ func SeenCall(x sio.IO, _ json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// HoldsCall is the call E7.holds {files}: the result of each test that holds for the files as they are now, by its id. A
+// HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
 // result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15).
 func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Files []string }
+	var a struct{ Tests []string }
 	if err := json.Unmarshal(args, &a); err != nil {
-		return nil, fmt.Errorf("holds needs the test files")
+		return nil, fmt.Errorf("holds needs the ids of the tests")
 	}
 	code, err := codeHash(x)
 	if err != nil {
@@ -89,13 +88,14 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			}
 		}
 	}
-	open := func(p string) bool {
-		return language(p) == "go" && !slices.ContainsFunc(slices.Collect(maps.Keys(out)), func(id string) bool { return strings.HasPrefix(id, p+"::") })
-	}
-	if !slices.ContainsFunc(a.Files, open) {
+	open := slices.DeleteFunc(slices.Clone(a.Tests), func(id string) bool {
+		file, _, _ := strings.Cut(id, "::")
+		return out[id] != "" || language(file) != "go"
+	})
+	if len(open) == 0 { // the usual case: go list is not needed
 		return out, nil
 	}
-	r, err := goTests(x, selection{all: true, ask: Ask{Names: a.Files}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
+	r, err := goTests(x, selection{all: true, ask: Ask{Names: open}, fresh: true, work: true, dry: true, passed: passed(x.Files)})
 	if err != nil {
 		return out, nil // go does not run: its tests have no result
 	}

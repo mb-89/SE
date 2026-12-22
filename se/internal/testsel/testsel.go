@@ -500,6 +500,15 @@ func (o Outcome) FailedIDs() []string {
 	return ids
 }
 
+// TreeNow names the state of the files now: treeOf with what changed since HEAD.
+func TreeNow(x sio.IO) (string, error) {
+	changed, err := x.VCS.Changed("HEAD")
+	if err != nil {
+		return "", err
+	}
+	return treeOf(x, changed)
+}
+
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
 func treeOf(x sio.IO, changed []string) (string, error) {

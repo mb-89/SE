@@ -146,9 +146,15 @@ func TestGoResultsHoldForTheInputs(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	x.Calls = sio.Calls{"E7.seen": SeenCall, "E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
-	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
-	p.Teach("go test -json -count=1 -run ^(TestA|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+	p.Teach("go test -json -count=1 -run ^(TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA2"}
+{"Action":"pass","Package":"m/a"}
+{"Action":"pass","Package":"m/b","Test":"TestB"}
+{"Action":"pass","Package":"m/b"}
+`})
+	p.Teach("go test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
+{"Action":"pass","Package":"m/a","Test":"TestA2"}
 {"Action":"pass","Package":"m/a"}
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 {"Action":"pass","Package":"m/b"}
@@ -160,5 +166,10 @@ func TestGoResultsHoldForTheInputs(t *testing.T) {
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n")) // b builds from c
 	if got := reqStates(t, x); got != "R1 fine, R2 not run" {
 		t.Errorf("after a change of c: %s", got)
+	}
+	x.Clock.(*clock.Fake).Advance(time.Minute)
+	Test(x, []string{"a/a_test.go::TestA2", "b"}, nil) // on the new code, and not TestA
+	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
+		t.Errorf("after a run of its neighbour: %s", got)
 	}
 }

@@ -327,3 +327,44 @@ func (p meterPort) Change(name string, groups []string, fn func([]msg.Message) (
 		return ms, err
 	})
 }
+
+// A prompt of the person tells the agent each suspect: the person changed a requirement by hand and asks for something
+// else. The agent need not run a check to see it. With no suspect, no page of requirements, or no SE project, a prompt
+// adds nothing.
+func TestPromptTellsTheSuspects(t *testing.T) {
+	x, tree := world(t, true)
+	var s Suspects
+	ask := func() string { return s.Tell(x) }
+	if got := ask(); got != "" {
+		t.Errorf("no requirement: %q", got)
+	}
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n- R2: no test\n"))
+	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"))
+	if _, err := x.VCS.Commit("fees", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask(); got != "" {
+		t.Errorf("no suspect: %q", got)
+	}
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 20 euros\n- R2: no test\n"))
+	got := ask()
+	for _, want := range []string{"se: 1 requirement is suspect: its text changed after its test. ", "R1 suspect (docs/requirements.md:1)",
+		"a day costs at most 15 euros", "a day costs at most 20 euros"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "R2") {
+		t.Errorf("it names more than the suspects:\n%s", got)
+	}
+	m := &reads{read: map[string]int{}} // the next prompt with no change between reads the changed files only
+	if again := s.Tell(m.over(x)); again != got || m.read["tests/test_fee.py"] != 0 {
+		t.Errorf("the second prompt reads %v and tells %q", m.read, again)
+	}
+	if err := x.Files.Remove("se.yaml", "settings"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask(); got != "" {
+		t.Errorf("a foreign project: %q", got)
+	}
+}

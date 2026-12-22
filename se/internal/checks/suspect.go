@@ -337,10 +337,10 @@ func Requirements(x sio.IO) ([]ReqVerdict, []string, error) {
 	var asked []string
 	for _, ts := range v.tests {
 		for _, s := range ts {
-			asked = append(asked, s.File)
+			asked = append(asked, s.ID)
 		}
 	}
-	args, _ := json.Marshal(map[string][]string{"files": slices.Compact(slices.Sorted(slices.Values(asked)))})
+	args, _ := json.Marshal(map[string][]string{"tests": slices.Compact(slices.Sorted(slices.Values(asked)))})
 	got, err := api.Call(x, "E7.holds", args)
 	if err != nil {
 		return nil, nil, err
@@ -601,6 +601,31 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 		}
 	}
 	return lines, findingsOfReqs(vs), nil
+}
+
+// SuspectText is what SE tells the agent of the suspects with the person's prompt; "" for none. It needs no test result.
+func SuspectText(x sio.IO) (string, error) {
+	t := newTreeIndex(x, true)
+	v := t.judged()
+	if err := errors.Join(t.broken, v.err); err != nil {
+		return "", err
+	}
+	var lines []string
+	n := 0
+	for _, r := range v.all {
+		if r.State == StateSuspect {
+			n++
+			lines = append(lines, r.lines()...)
+		}
+	}
+	if n == 0 {
+		return "", nil
+	}
+	head := "se: 1 requirement is suspect: its text changed after its test. "
+	if n > 1 {
+		head = fmt.Sprintf("se: %d requirements are suspect: their texts changed after their tests. ", n)
+	}
+	return head + "Bring the test and the code to the text now, with what the person asks for, and tell the person.\n" + strings.Join(lines, "\n"), nil
 }
 
 // few names the first three of the ids and counts the rest.
