@@ -83,15 +83,25 @@ func Counts(v sio.Value) (map[string]any, error) {
 		}
 		return map[string]any{"S": n}, nil
 	}
-	// A zero needs the checks of the tree: a family where only another writer answered says nothing about the tree.
-	out := map[string]any{}
+	out, all := map[string]any{}, Settled(v)
 	for l, severity := range map[string]string{"I": "info", "W": "warning", "E": "error", "C": "critical"} {
 		out[l] = "?"
-		if n := v.Counts[severity]; n > 0 || v.Provided && !slices.Contains(v.Missing, checksName) {
+		if n := v.Counts[severity]; n > 0 || all {
 			out[l] = n
 		}
 	}
 	return out, nil
+}
+
+// silent are the members of Findings that nobody writes at the start of a workspace, so a count cannot wait for them:
+// findings/se gets a fault of SE from the command that had it, findings/items comes with the first item that SE writes,
+// and nothing writes findings/install yet.
+func silent() []string { return []string{"findings/se", "findings/items", "findings/install"} }
+
+// Settled says whether v, the family Findings, has the findings of each writer that gives them at the start of a
+// workspace. Until then no count of them is a zero, and nobody can say that there is no finding.
+func Settled(v sio.Value) bool {
+	return v.Provided && !slices.ContainsFunc(v.Missing, func(m string) bool { return !slices.Contains(silent(), m) })
 }
 
 // Critical puts the count of the open critical findings into s as it is now. Each reader of work/state calls it: such a

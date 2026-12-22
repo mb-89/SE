@@ -59,6 +59,9 @@ func TestContractWritesSeStatus(t *testing.T) {
 	h := fakehub.New(t, instance)
 	h.Given("steps/resolved", "step/brake-test-rig-iteration-2-step-3.2.yaml")
 	h.Given("findings/checks", "finding/i2-w1.yaml")
+	for _, none := range []string{"findings/hub", "findings/process", "findings/settings"} {
+		h.GivenMessages(none)
+	}
 	h.Given("notes/open", "note/two-open.yaml")
 	h.Given("trace/current", "trace/four-issues.yaml")
 	h.Given("work/packages", "package/three-waiting.yaml")
