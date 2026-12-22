@@ -181,6 +181,12 @@ def items_of(work, files, work_path='board-export/work.md'):
         source, bad = from_cell(c[5])
         errors += [f'{rid}: {e}' for e in bad]
         out[rid] = _item(LEVELS[0], title, text, source.pop(''), work_path, c[4])
+        if rid[0] == 'Q':
+            m = re.match(r'([A-Z][a-z]+: [^,]+)', c[2])
+            if m:
+                out[rid]['quality'] = m[1]
+            else:
+                errors.append(f'{rid}: names no ISO quality, expected such as `Flexibility: installability` in the column Quality')
         for p in parts[1:]:
             title, text = _named(p[3:], ':')
             if title != 'Backlogged':
@@ -202,6 +208,9 @@ def items_of(work, files, work_path='board-export/work.md'):
     for m in re.finditer(r'^\*\*([^*\n]+)\*\*\n(Need: .*\nSE: .*\nMeasure: .*)$', work, re.M):
         out[m.group(1)] = _item(LEVELS[3], '', m.group(2), [], work_path)
     for x in out.values():
+        if 'quality' in x and QUALITY in out and QUALITY not in x['up']:
+            x['up'].append(QUALITY)
+    for x in out.values():
         x['up'] = [u for u in x['up'] if u not in off]
     for i, way in ways_of(out).items():
         out[i].update(way)
@@ -216,6 +225,10 @@ def items_of(work, files, work_path='board-export/work.md'):
 
 
 EVERY = 'every'   # the word of a From cell that names no item
+# The value proposition that every quality requirement serves, where the project has it, after the one its From cell
+# names. Above the requirements
+# nobody knows a concrete quality, so no story can name it for them: which quality it is stands in the item (`quality`).
+QUALITY = 'Quality'
 
 
 def _names(items, i, kind, seen=()):
@@ -228,21 +241,30 @@ def _names(items, i, kind, seen=()):
     return [v for u in up if u not in seen and items.get(u, {}).get('kind') == LEVELS[0] for v in _names(items, u, kind, seen)]
 
 
+def _values(items, i):
+    """The values that i serves: those it names; else, where it names a use case, that of the story, if the use case has
+    one story and this names one value; else those of the requirements it names, or of its story."""
+    up, cases = items[i]['up'], _names(items, i, LEVELS[1])
+    values = _names(items, i, LEVELS[3])
+    if values and (values[0] in up or not cases or cases[0] not in up):
+        return values
+    stories = _names(items, cases[0], LEVELS[2]) if cases else []
+    only = _names(items, stories[0], LEVELS[3]) if len(stories) == 1 else []
+    return only if len(only) == 1 else values
+
+
 def ways_of(items):
     """What the cockpit draws of each requirement and part: {id: {way: [use case, story, value proposition], every}}.
-    The way is the first use case and the first value it names; a part takes from its requirement what it does not name.
-    A value nobody names is that of the use case's story, where it has one story and this names one value. The story is
-    the first of the use case that names the value, else its first. A step nobody names is None. `every`
-    marks what holds for every issue: it is not what one issue is for."""
+    The way is the first use case it names, else that of its requirement; the first of its values; and the first story
+    of the use case that names the value, else the first. A step nobody names is None. `every` marks what holds for
+    every issue: it is not what one issue is for."""
     out = {}
     for i, x in items.items():
         if x.get('kind', LEVELS[0]) != LEVELS[0]:
             continue
         case = (_names(items, i, LEVELS[1]) or [None])[0]
         stories = _names(items, case, LEVELS[2]) if case else []
-        values = _names(items, i, LEVELS[3])
-        if not values and len(stories) == 1 and len(_names(items, stories[0], LEVELS[3])) == 1:
-            values = _names(items, stories[0], LEVELS[3])
+        values = _values(items, i)
         story = next((s for s in stories if values and values[0] in items[s]['up']), stories[0] if stories else None)
         out[i] = {'way': [case, story, values[0] if values else None]}
         # a part with a From line of its own says there whether it holds for every issue
@@ -259,8 +281,8 @@ def lost(items):
             continue
         cases = _names(items, i, LEVELS[1])
         stories = list(dict.fromkeys(s for c in cases for s in _names(items, c, LEVELS[2])))
-        for v in _names(items, i, LEVELS[3]):
-            if stories and not any(v in items[s]['up'] for s in stories):
+        for v in _values(items, i):
+            if v != QUALITY and stories and not any(v in items[s]['up'] for s in stories):
                 out.append(f'{i} states {v}, and no story on its way names it ({", ".join(cases)}: {", ".join(stories)}); '
                            f'remedy: name {v} in the `traces` of the story that delivers it, or correct the From cell')
     return out
