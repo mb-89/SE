@@ -152,7 +152,7 @@ help:
     see: [next]
   - topic: module repository
     kind: term
-    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project, a module.yaml that names the module, and a folder skills/ for its skills."
+    text: "A module repository holds one module of SE. se new --module <name> makes it, with the files of a project. Its se.yaml has the section module:, which says that it is a module, and the folder skills/ is for its skills."
     see: [new]
   - topic: how a step works
     kind: topic
@@ -221,8 +221,7 @@ owns:
   - {path: ".se/corrections.yaml", format: corrections/1}
   - {path: ".se/load-ledger", format: ledger/1, local: true}
   - {path: "AGENTS.md"}
-  # The files of a module repository that se new --module writes (PS6.1).
-  - {path: "module.yaml"}
+  # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}

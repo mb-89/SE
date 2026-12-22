@@ -26,8 +26,8 @@ func made(t *testing.T, name string, starters ...state.Starter) (sio.IO, *files.
 	return x, tree, state.New(x, []string{name}, starters...)
 }
 
-// T1 and T2 of PS6.1 (F11.h): a module's first commit holds the files of a project, byte for byte, with the module.yaml
-// that names it and its folder of skills.
+// T1 and T2 of PS6.1 (F11.h): a module is a project whose se.yaml says that it is a module, with a folder for its
+// skills. The rest is a project's, byte for byte, and all of it is in the first commit.
 func TestModuleRepository(t *testing.T) {
 	starter, err := process.Module("demo")
 	if err != nil {
@@ -41,25 +41,28 @@ func TestModuleRepository(t *testing.T) {
 	if err != nil || len(log) != 1 || log[0].Trailers.Get("SE-Version") == "" {
 		t.Fatalf("the commits %+v, %v", log, err)
 	}
-	for _, p := range []string{"se.yaml", ".gitignore", "module.yaml", "skills/.gitkeep"} {
-		if _, err := x.VCS.Show("HEAD", p); err != nil {
-			t.Errorf("the first commit holds no %s: %v", p, err)
-		}
-	}
-	b, _ := tree.Read("module.yaml")
-	if m, err := resolve.Parse("module.yaml", b); err != nil || m.Element != "demo" || m.Title != "demo" {
-		t.Errorf("module.yaml reads as %+v, %v:\n%s", m, err, b)
-	}
 	_, project, _ := made(t, "demo")
-	for _, p := range []string{"se.yaml", ".gitignore"} {
-		m, _ := tree.Read(p)
-		if want, err := project.Read(p); err != nil || string(m) != string(want) {
-			t.Errorf("%s of a module %q, of a project %q, %v", p, m, want, err)
+	want := project.Snapshot()
+	want["se.yaml"] = append(want["se.yaml"], "module:\n  template: manifest/1\n"...)
+	want["skills/.gitkeep"] = nil
+	got := tree.Snapshot()
+	if !slices.Equal(slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want))) {
+		t.Errorf("a module holds %v, want %v", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+	}
+	for p, b := range want {
+		if string(got[p]) != string(b) {
+			t.Errorf("%s of a module: %q, want %q", p, got[p], b)
 		}
+		if c, err := x.VCS.Show("HEAD", p); err != nil || string(c) != string(b) {
+			t.Errorf("%s in the first commit: %q, %v", p, c, err)
+		}
+	}
+	if sio.MarkOf(got["se.yaml"]) != sio.Marked {
+		t.Error("a module is no SE project")
 	}
 }
 
-// T3 of PS6.1 (F11.h): a name that a module.yaml cannot have is refused, with what to do.
+// T3 of PS6.1 (F11.h): a name that a module cannot have is refused, with what to do.
 func TestModuleNameIsRefused(t *testing.T) {
 	for _, name := range []string{"Demo", "demo_1", "1demo", "a/b", "", "demo\n"} {
 		_, err := process.Module(name)
@@ -69,21 +72,8 @@ func TestModuleNameIsRefused(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"null", "true", "a-1"} { // words that YAML reads as something else
-		if _, err := process.ModuleFiles(name); err != nil {
+		if _, err := process.Module(name); err != nil {
 			t.Errorf("the name %q: %v", name, err)
-		}
-	}
-}
-
-// T4 of PS6.1 (Q17.d): a module brings its module.yaml and its own skills, and nothing else.
-func TestModuleFilesAreItsOwn(t *testing.T) {
-	fs, err := process.ModuleFiles("demo")
-	if err != nil || len(fs) != 2 {
-		t.Fatalf("%v, %v", fs, err)
-	}
-	for _, p := range slices.Sorted(maps.Keys(fs)) {
-		if p != "module.yaml" && !strings.HasPrefix(p, "skills/") {
-			t.Errorf("a module gets %s", p)
 		}
 	}
 }
