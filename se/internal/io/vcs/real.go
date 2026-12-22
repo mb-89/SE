@@ -107,7 +107,7 @@ func quiet() []string { return []string{"core.fsmonitor=false", "core.hooksPath=
 // are the flags that name the repository; args begins with the name of the command.
 func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	set := settings()
-	if slices.Contains([]string{"cat-file", "diff", "ls-files", "status"}, args[0]) {
+	if slices.Contains([]string{"cat-file", "diff", "ls-files", "status", "update-index"}, args[0]) {
 		set = append(set, quiet()...)
 	}
 	for _, s := range set {
@@ -398,30 +398,30 @@ func (r *Real) gitPath(name string) (string, error) {
 // ownIndex gives the environment in which git reads a copy of the index, and the end of the copy. git diff writes the
 // index again after an edit, also with GIT_OPTIONAL_LOCKS=0, and holds .git/index.lock for it. SE compares in the
 // background, so a git add of the person or the agent at that moment would fail. The copy keeps the time of the index:
-// git takes a file for unchanged when its entry is older than the index. With no copy, git reads the index itself.
-// The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
+// git takes a file for unchanged when its entry is older than the index. With no copy
+// (copied is false), git reads the index itself. The variable GIT_OPTIONAL_LOCKS=0 is for the git status that git diff starts in each submodule: that one reads the
 // index of the submodule, and would write it again.
-func (r *Real) ownIndex(index string) (env []string, done func()) {
+func (r *Real) ownIndex(index string) (env []string, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	b, err := os.ReadFile(index)
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	dir, err := os.MkdirTemp("", indexTemp)
 	if err != nil {
-		return env, none
+		return env, false, none
 	}
 	done = func() { _ = os.RemoveAll(dir) }
 	own := filepath.Join(dir, "index")
 	if os.WriteFile(own, b, 0o600) != nil || os.Chtimes(own, st.ModTime(), st.ModTime()) != nil {
 		done()
-		return env, none
+		return env, false, none
 	}
-	return append(env, "GIT_INDEX_FILE="+own), done
+	return append(env, "GIT_INDEX_FILE="+own), true, done
 }
 
 func (r *Real) Changed(base string) ([]string, error) {
@@ -433,9 +433,15 @@ func (r *Real) Changed(base string) ([]string, error) {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
-	env, done := r.ownIndex(index)
+	env, copied, done := r.ownIndex(index)
 	defer done()
-	d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+	diff := func() ([]string, error) {
+		d, err := r.gitWith(env, "", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
+		ps := names(d)
+		sort.Strings(ps)
+		return ps, err
+	}
+	d, err := diff()
 	if err != nil {
 		return nil, err
 	}
@@ -443,31 +449,20 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := append(names(d), u...)
+	// git diff calls a file gone that the index does not hold. In the copy of the index it is there, so git compares it.
+	both := func(p string) bool { _, ok := slices.BinarySearch(d, p); return ok }
+	if back := slices.DeleteFunc(slices.Clone(u), func(p string) bool { return !both(p) }); copied && len(back) > 0 {
+		in := strings.Join(back, "\x00") + "\x00"
+		if _, err := r.gitWith(env, in, "update-index", "--add", "--replace", "--info-only", "-z", "--stdin"); err == nil {
+			u = slices.DeleteFunc(u, both)
+			if d, err = diff(); err != nil {
+				return nil, err
+			}
+		} // a file that git cannot read counts as changed
+	}
+	out := append(d, u...)
 	sort.Strings(out)
-	var twice []string // git diff calls a file gone that the index does not hold: its content tells
-	for i := 1; i < len(out); i++ {
-		if out[i] == out[i-1] && !strings.Contains(out[i], "\n") {
-			twice = append(twice, out[i])
-		}
-	}
-	out = slices.Compact(out)
-	if len(twice) == 0 {
-		return out, nil
-	}
-	now, err := r.git(strings.Join(twice, "\n")+"\n", "hash-object", "--stdin-paths")
-	ids := lines(now)
-	if err != nil || len(ids) != len(twice) {
-		return out, nil // a file that git cannot read counts as changed
-	}
-	return slices.DeleteFunc(out, func(p string) bool {
-		i, ok := slices.BinarySearch(twice, p)
-		if !ok {
-			return false
-		}
-		was, _, _, err := r.ask("info", base+":"+p)
-		return err == nil && was == ids[i]
-	}), nil
+	return slices.Compact(out), nil
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.

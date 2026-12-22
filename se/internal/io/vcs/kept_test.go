@@ -1,10 +1,13 @@
 package vcs
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -303,5 +306,37 @@ func TestCutFollowsAFetch(t *testing.T) {
 	run(t, clone.Dir, "fetch", "-q", "--unshallow")
 	if last := cut(); first == "" || second == "" || first == second || last != "" {
 		t.Errorf("cut %q, then %q, then %q; want two marks and none", first, second, last)
+	}
+}
+
+// A file that a commit removed and that is back: git tells its mode and a link from the file, as after a commit of it.
+func TestAFileThatIsBackWithAnotherMode(t *testing.T) {
+	r := keptRepo(t)
+	base := strings.TrimSpace(gitOut(t, r.Dir, "rev-parse", "HEAD"))
+	run(t, r.Dir, "rm", "-q", "a.md")
+	run(t, r.Dir, "commit", "-q", "-m", "gone")
+	want := func(what string, want ...string) {
+		t.Helper()
+		if ch, err := r.Changed(base); err != nil || !slices.Equal(ch, want) {
+			t.Errorf("%s: changed %v %v; want %v", what, ch, err, want)
+		}
+	}
+	put(t, r.Dir, "a.md", "a\n")
+	want("as before")
+	p := filepath.Join(r.Dir, "a.md")
+	if err := os.Chmod(p, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(p); err != nil || fi.Mode()&0o100 == 0 {
+		t.Skip("no such mode here") // Windows
+	}
+	want("a file that runs", "a.md")
+	put(t, r.Dir, "b.md", "a\n")
+	if err := errors.Join(os.Remove(p), os.Symlink("b.md", p)); err != nil {
+		t.Fatal(err)
+	}
+	want("a link", "a.md", "b.md")
+	if st := gitOut(t, r.Dir, "status", "--porcelain"); st != "?? a.md\n?? b.md\n" {
+		t.Errorf("the index of the person: %q; want it as it was", st)
 	}
 }
