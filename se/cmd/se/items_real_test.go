@@ -13,6 +13,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/testkit/real"
 )
 
 // SE_REAL=1: the built se and its daemon follow the files of a project. Each check comes right after the edit, with no
@@ -34,9 +35,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
 		if st, err := r.Standing(); err == nil {
-			if p, err := os.FindProcess(st.Pid); err == nil {
-				_ = p.Kill()
-			}
+			real.StopHub(st.Pid)
 		}
 	})
 	do := func(name string, args ...string) string {

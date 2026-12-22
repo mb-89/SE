@@ -34,8 +34,8 @@ func LeadsSession(pid int) (bool, error) {
 // passesHandles says whether a detached program gets its starter's handles.
 const passesHandles = true
 
-// inherited gives the first handle beyond the standard streams, closed to the children of this program.
-func inherited() *os.File {
-	syscall.CloseOnExec(3)
-	return os.NewFile(3, "door")
+// inherited gives the handle fd of the starter, closed to the children of this program.
+func inherited(fd int) *os.File {
+	syscall.CloseOnExec(fd)
+	return os.NewFile(uintptr(fd), "inherited")
 }

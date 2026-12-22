@@ -430,6 +430,24 @@ func TestBenchByTheClock(t *testing.T) {
 	}
 }
 
+// An agent writes its files with shell commands too, which no hook sees: the end of a step checks what it commits, and
+// its answer names what it found. A rule of the whole tree is for se push and se check.
+func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
+	x, tree := world(t, true)
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n\nSee [the plan](missing.md).\n"))
+	code, out, errs := run(x, "", "kickoff")
+	if code != 0 || !strings.Contains(out, "committed") || !strings.Contains(out, "ch6/goals.md:3: ") || !strings.Contains(out, "(doc-001)") ||
+		strings.Contains(out, "trc-001") {
+		t.Errorf("se kickoff: %d %q %q; want the commit and the broken link", code, out, errs)
+	}
+	if got := findingsOf(x); !strings.Contains(got, "doc-001") {
+		t.Errorf("the open findings: %s; want the broken link", got)
+	}
+}
+
 // E4 behaviour 2, C42 uses 5 and 9 (CR-8 H1; finding 3 of the wave 4 review): a step target is up to date only
 // when the step is green: its latest checkpoint carries SE-Inputs equal to the hash of its inputs now and its input
 // steps are green. A step with no checkpoint is never up to date, however often it is asked. An input folder counts

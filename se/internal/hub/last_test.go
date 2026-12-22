@@ -167,3 +167,82 @@ func errText(err error) string {
 	}
 	return err.Error()
 }
+
+// A client whose next hub does not come refuses each operation, and goes on once a hub answers again.
+func TestAClientOutlastsAHubThatDoesNotCome(t *testing.T) {
+	f, c := fakeMachine()
+	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func() error { return portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now())) }
+	f.Silent = true
+	f.Kill()
+	for range 2 {
+		if err := write(); err == nil {
+			t.Error("a write with no hub gave no error")
+		}
+	}
+	f.Silent = false
+	f.Kill()
+	if err := write(); err != nil {
+		t.Errorf("a write after the hub came back: %v", err)
+	}
+	f.Silent = true
+	f.Kill()
+	_ = write()
+	b.Close()
+}
+
+// A start that fails on the next hub is tried again, and holds no other: each watch hears that hub in the end.
+func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
+	f, c := fakeMachine()
+	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	last := b.conn.(*lasting)
+	starts, seen := 0, 0
+	if _, err := last.keep(func() (func(), error) {
+		if starts++; starts == 2 {
+			return nil, errCut
+		}
+		return func() {}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stop, err := portOf(t, b, "checks").Watch(clock.Name, func(sio.Value) { seen++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Kill()
+	for i := range 2 {
+		_ = portOf(t, b, "clock").Write(clock.Name, clock.Message(c.Now().Add(time.Duration(i)*time.Minute)))
+	}
+	if starts != 3 || seen == 0 {
+		t.Errorf("the start that failed ran %d times, the other watch heard %d writes; want 3 and 1 or more", starts, seen)
+	}
+	stop()
+}
+
+// A command that answers its own ask needs no hub for it: the end of the hub does not cut the ask.
+func TestAnOwnAnswerOutlastsTheHub(t *testing.T) {
+	f, c := fakeMachine()
+	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	last := b.conn.(*lasting)
+	last.conn = cutConn{last.conn}
+	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+		f.Kill()
+		return line("REQ-7K3MQ")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if ms, err := portOf(t, b, "agent").Call("ids/take", takeID()); err != nil || len(ms) != 1 {
+		t.Errorf("an own answer while the hub ends: %v %v", ms, err)
+	}
+}

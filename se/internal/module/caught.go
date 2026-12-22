@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"runtime/debug"
 	"strings"
+	"time"
+
+	"se/internal/io/clock"
 )
 
 // Caught runs fn and gives a panic of it as an error, with the place that panicked. It ends the panic for the one ask
@@ -16,6 +19,18 @@ func Caught(fn func()) (err error) {
 	}()
 	fn()
 	return nil
+}
+
+// AtMost runs fn, waits for it at most d and says whether it came back; else it goes on by itself.
+func AtMost(d time.Duration, fn func()) bool {
+	done := make(chan struct{})
+	go func() { defer close(done); fn() }()
+	select {
+	case <-done:
+		return true
+	case <-clock.Real{}.After(d):
+		return false
+	}
 }
 
 // place gives the file and line of the panic in the stack: the first frame after the one of panic itself.

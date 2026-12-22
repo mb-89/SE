@@ -40,4 +40,4 @@ func LeadsSession(int) (bool, error) { return false, ErrSessionsUnknown }
 // passesHandles: the starter (cmd /c start) passes none on.
 const passesHandles = false
 
-func inherited() *os.File { return nil }
+func inherited(int) *os.File { return nil }

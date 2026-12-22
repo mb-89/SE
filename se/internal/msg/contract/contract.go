@@ -41,15 +41,21 @@ const (
 	IDAbsent  = "msg.rule.absent"      // a field that a rule of #types forbids here (a step's state)
 )
 
-// renewAfter is how many checks one CUE context serves. A context keeps every value compiled in it for as long as it
-// lives, about 80 KB per message, so a process that lives long takes a fresh one from time to time.
-const renewAfter = 500
+// renewAfter is how many checks one CUE context serves, and renewBytes how many bytes of messages. A context keeps every
+// value compiled in it for as long as it lives, about 80 KB per message and 15 times the bytes of a big one or more, so
+// a process that lives long takes a fresh one from time to time.
+const (
+	renewAfter = 500
+	renewBytes = 1 << 19
+)
 
 // Checker holds the compiled contracts. One check runs at a time: a CUE context is not for many goroutines.
 type Checker struct {
 	src   string
 	mu    sync.Mutex
-	used  int
+	used  int           // the checks since the last renewal
+	bytes int           // the bytes of their messages
+	fresh bool          // the fresh contracts are on their way
 	next  chan *Checker // the fresh contracts, once they are compiled
 	now   *Checker      // the contracts that check now; nil: this one's own
 	ctx   *cue.Context
@@ -101,7 +107,9 @@ func (c *Checker) Check(data []byte) error {
 	c.runs.Add(1)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.used++; c.used == renewAfter {
+	c.used++
+	if c.bytes += len(data); !c.fresh && (c.used >= renewAfter || c.bytes >= renewBytes) {
+		c.fresh = true
 		go func() {
 			if n, err := Compile(c.src); err == nil {
 				c.next <- n
@@ -110,7 +118,7 @@ func (c *Checker) Check(data []byte) error {
 	}
 	select {
 	case c.now = <-c.next:
-		c.used = 0
+		c.used, c.bytes, c.fresh = 0, 0, false
 	default:
 	}
 	if c.now != nil {
