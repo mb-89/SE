@@ -1173,7 +1173,7 @@
           tool: records a note for the agent
         purpose: record a note with its source, and go on
         request: notes/add
-      - help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+      - help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies and old names. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         inputs:
           - help: run an overhaul now, due or not
             name: overhaul
@@ -1192,7 +1192,7 @@
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro lists them.
         topic: note
       - kind: command
-        text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+        text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies and old names. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
         text: the path of your private list - one term per line, taken out of the report of the retro; keep it outside every repository
@@ -1266,7 +1266,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 7bdd28750714
+  hash: a38396cd39e6
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item

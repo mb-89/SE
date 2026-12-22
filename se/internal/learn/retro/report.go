@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"se/internal/learn/principles"
 )
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
@@ -40,7 +38,6 @@ type Noted struct{ ID, Session, Text string }
 type Overhaul struct {
 	Why        string // why this retro is an overhaul
 	Hotspots   []Hotspot
-	Principles []principles.Table
 	NeverFired []string
 	Limits     Limits
 }
@@ -59,7 +56,6 @@ func (r Report) Kind() string {
 // note is one chapter of the vault.
 type note struct {
 	slug, title, body string
-	under             bool // a part of the chapter before it
 }
 
 // Vault gives the files of the report as an obs vault, by path: the cover with its two title lines, the chapters
@@ -70,7 +66,7 @@ func Vault(r Report) map[string]string {
 	classes := Classes(r)
 	notes := []note{b.actions(r, classes)}
 	if r.Overhaul != nil {
-		notes = append(notes, b.overhaul(*r.Overhaul)...)
+		notes = append(notes, b.overhaul(*r.Overhaul))
 	}
 	if len(r.Noted) > 0 {
 		notes = append(notes, b.noted(r))
@@ -78,11 +74,7 @@ func Vault(r Report) map[string]string {
 	notes = append(notes, b.time(r), b.repeats(r), b.guards(r), b.sessions(r), b.unchecked(r), anything(r))
 	var list strings.Builder
 	for _, n := range notes {
-		indent := ""
-		if n.under {
-			indent = "  "
-		}
-		fmt.Fprintf(&list, "%s- [[%s|%s]]\n", indent, n.slug, n.title)
+		fmt.Fprintf(&list, "- [[%s|%s]]\n", n.slug, n.title)
 		files[n.slug+".md"] = "---\ntitle: " + n.title + "\n---\n# " + n.title + "\n\n" + strings.TrimSpace(n.body) + "\n"
 	}
 	files["manifest.md"] = fmt.Sprintf("---\ntitle: \"SE: %s #%d\"\ndocument type: %s report\n---\n\n%s", r.Kind(), r.Number, r.Kind(), list.String())
@@ -113,15 +105,6 @@ func BottomLine(r Report) string {
 		}
 		if len(central) > 0 {
 			out = append(out, fmt.Sprintf("A change reaches too far from %s, first of all %s.", count(len(central), "file", "files"), central[0]))
-		}
-		n := 0
-		for _, t := range o.Principles {
-			if !strings.EqualFold(t.Name, "locality") {
-				n += t.Open()
-			}
-		}
-		if n > 0 {
-			out = append(out, fmt.Sprintf("The code leaves the design principles in %s without a written reason.", count(n, "place", "places")))
 		}
 	}
 	shares, _ := Shares(r.Chats)
@@ -195,7 +178,7 @@ func (b *book) actions(r Report, cs []Class) note {
 	return note{slug: "what-we-change", title: "What we change", body: s.String()}
 }
 
-func (b *book) overhaul(o Overhaul) []note {
+func (b *book) overhaul(o Overhaul) note {
 	kinds := map[string]int{}
 	for _, h := range o.Hotspots {
 		kinds[h.Kind]++
@@ -237,85 +220,7 @@ func (b *book) overhaul(o Overhaul) []note {
 		}
 		s.WriteString(b.table(strings.ReplaceAll(strings.ToLower(k.title), " ", "-"), head, rows))
 	}
-	out := []note{{slug: "central-files", title: "Central files, copies and old names", body: s.String()}}
-	if len(o.Principles) == 0 {
-		return out
-	}
-	var sum [][]string
-	most := o.Principles[0]
-	var under []note
-	for _, t := range o.Principles {
-		if t.Open() > most.Open() {
-			most = t
-		}
-		sum = append(sum, []string{"[[" + slug(t.Name) + "\\|" + t.Name + "]]", fmt.Sprint(len(t.Rows)), fmt.Sprint(len(t.Rows) - t.Open())})
-		under = append(under, b.principle(t))
-	}
-	line := "The code keeps every principle that this report can measure."
-	if most.Open() > 0 {
-		line = fmt.Sprintf("%s is broken most: %s without a written reason.", most.Name, count(most.Open(), "place", "places"))
-	}
-	out = append(out, note{slug: "principles", title: "Design principles", body: bluf(line) +
-		"The principles are those of `PRINCIPLES.md`, in its order. Each one has its own table. A place may be right as it is: then " +
-		"the code states the reason, and the table shows it.\n\n" +
-		b.table("", []string{"Principle", "Places", "With a written reason"}, sum)})
-	return append(out, under...)
-}
-
-// marker gives the comment that states the reason for a principle.
-func marker(principle string) string {
-	return map[string]string{"many by default": "one", "batch by default": "unbatched", "read once, share the answer": "uncached",
-		"pure functions": "impure"}[strings.ToLower(principle)]
-}
-
-// broken says in words how n places do not keep the principle.
-func broken(principle string, n int) string {
-	switch strings.ToLower(principle) {
-	case "many by default":
-		return count(n, "place fixes a count of one", "places fix a count of one")
-	case "batch by default":
-		return count(n, "loop calls an outside service once per item", "loops call an outside service once per item")
-	case "read once, share the answer":
-		return count(n, "read is made again or apart", "reads are made again or apart")
-	case "pure functions":
-		return count(n, "function outside a door computes and does I/O", "functions outside a door compute and do I/O")
-	case "locality":
-		return count(n, "file reaches too far or is a copy", "files reach too far or are copies")
-	}
-	return count(n, "place does not keep it", "places do not keep it")
-}
-
-func (b *book) principle(t principles.Table) note {
-	var s strings.Builder
-	line := "No place was found."
-	if n := len(t.Rows); n > 0 {
-		line = broken(t.Name, n) + "."
-		if with := n - t.Open(); with > 0 {
-			line += " " + sentenceStart(count(with, "of them states its reason", "of them state their reason")) + "."
-		}
-	}
-	s.WriteString(bluf(line))
-	if t.Share != "" {
-		s.WriteString(t.Share + "\n\n")
-	}
-	if len(t.Rows) > 0 {
-		head := []string{"Place", "Finding", "Reason"}
-		if t.Open() == len(t.Rows) { // no place has a reason: no column for it
-			head = head[:2]
-		}
-		var rows [][]string
-		for _, r := range t.Rows {
-			rows = append(rows, []string{code(r.Place), strings.ReplaceAll(r.Finding, "|", "\\|"), strings.ReplaceAll(r.Reason, "|", "\\|")}[:len(head)])
-		}
-		s.WriteString(b.table(slug(t.Name), head, rows))
-	}
-	if m := marker(t.Name); m != "" && t.Open() > 0 {
-		s.WriteString("\nTo keep a place as it is, write the reason there: " + code("// "+m+": <reason>") + ".\n")
-	}
-	if t.Unchecked != "" {
-		s.WriteString("\nNot checked: " + t.Unchecked + ".\n")
-	}
-	return note{slug: slug(t.Name), title: t.Name, body: s.String(), under: true}
+	return note{slug: "central-files", title: "Central files, copies and old names", body: s.String()}
 }
 
 func (b *book) time(r Report) note {
@@ -561,11 +466,6 @@ func code(s string) string {
 		return ""
 	}
 	return "`" + strings.NewReplacer("`", "'", "\\|", "\\|", "|", "\\|", "\n", " ").Replace(s) + "`"
-}
-
-// slug gives the file name of a title: lower-case letters, digits and hyphens.
-func slug(title string) string {
-	return strings.Join(splitName(strings.ToLower(title)), "-")
 }
 
 func sentenceStart(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
