@@ -50,6 +50,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
 		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
+	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
+		go guardHub(env)
+	}
 	var opened []*vcs.Real // the git modules: each keeps a git process for its reads, closed when SE stops (VC1.1)
 	code := app.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, modules(dir, env, &opened, hub.NewStatic(clock.Real{})))
 	for _, g := range opened {
@@ -226,6 +229,20 @@ func reviveHub(start string) func(stand []byte) {
 			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil)
 		}
 	}
+}
+
+// guardHub keeps a hub on the machine while this program runs (hub.Guard).
+func guardHub(env map[string]string) {
+	m, err := hub.ForSE(hubDir(env), env, hubDoors())
+	if err != nil {
+		return
+	}
+	g := hub.Guard{Machine: m, Clock: clock.Real{}, Again: func(why string) (hub.Machine, bool) {
+		next, ok := hub.AgainEnv(m.Env, why, clock.Real{}.Now())
+		m.Env = next
+		return m, ok
+	}}
+	g.Run(nil)
 }
 
 // hubDir is the hub's runtime folder on this machine.
