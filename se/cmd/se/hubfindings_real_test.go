@@ -93,7 +93,7 @@ func (d daemonWorld) door(t *testing.T, port int) {
 // commit commits the project as it is.
 func (d daemonWorld) commit(t *testing.T) {
 	t.Helper()
-	for _, a := range [][]string{{"config", "user.name", "a"}, {"config", "user.email", "a@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "init"}} {
+	for _, a := range [][]string{{"config", "core.autocrlf", "false"}, {"config", "user.name", "a"}, {"config", "user.email", "a@example.com"}, {"add", "-A"}, {"commit", "-q", "-m", "init"}} {
 		if out := d.run("", "git", a...); out != "" {
 			t.Fatalf("git %v: %s", a, out)
 		}
