@@ -104,7 +104,7 @@ func TestRetroReadsFromTheLastOne(t *testing.T) {
 		t.Errorf("the missing log is not named: %+v", r.Missing)
 	}
 	h.Chats = map[string][]string{}
-	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "the session logs of this machine", "no session log") {
+	if r := mustRetro(t, x, Ask{}).Report; !names(r.Missing, "a session log since the last retro", "no session log") {
 		t.Errorf("no log at all: %+v", r.Missing)
 	}
 }

@@ -124,6 +124,11 @@ func TestReportWithoutSessions(t *testing.T) {
 	if !strings.HasPrefix(BottomLine(r), "No session log is on this machine") {
 		t.Errorf("%q", BottomLine(r))
 	}
+	later := r
+	later.Since = later.Since.AddDate(2026, 0, 0)
+	if !strings.HasPrefix(BottomLine(later), "No session log is newer than the last retro") {
+		t.Errorf("%q", BottomLine(later))
+	}
 	if v := Vault(r); !strings.Contains(v["time.md"], "Not measured") || !strings.Contains(v["anything-else.md"], "read no source.") {
 		t.Errorf("time:\n%s\nlast:\n%s", v["time.md"], v["anything-else.md"])
 	}

@@ -365,6 +365,9 @@ func (r Real) Transcripts(since time.Time, at string) (map[string][]string, erro
 			if _, ok := all[chat]; ok {
 				continue
 			}
+			if fi, err := os.Stat(n); err != nil || fi.ModTime().Before(since) {
+				continue // not written since then: it holds no entry to keep, and is not opened
+			}
 			if b, err := os.ReadFile(n); err == nil {
 				all[chat] = lines(string(b))
 			}

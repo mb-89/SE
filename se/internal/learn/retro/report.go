@@ -135,7 +135,11 @@ func BottomLine(r Report) string {
 	}
 	switch {
 	case len(r.Chats) == 0:
-		out = append([]string{"No session log is on this machine, so no working time is measured."}, out...)
+		where := "on this machine"
+		if !r.Since.IsZero() {
+			where = "newer than the last retro"
+		}
+		out = append([]string{"No session log is " + where + ", so no working time is measured."}, out...)
 	case len(r.Missing) > 0:
 		out = append(out, "Logs are missing: the shares hold only for the sessions listed.")
 	}

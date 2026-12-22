@@ -193,7 +193,11 @@ func readLogs(x sio.IO, r *retro.Report) {
 
 	chats, err := x.Harness.Transcripts(r.Since, Transcript(x))
 	if err != nil {
-		r.Missing = append(r.Missing, retro.Missing{What: "the session logs of this machine", Why: err.Error(), Remedy: "turn on the session log of the harness"})
+		m := retro.Missing{What: "the session logs of this machine", Why: err.Error(), Remedy: "turn on the session log of the harness"}
+		if !r.Since.IsZero() {
+			m.What, m.Remedy = "a session log since the last retro", "work first, then run the next retro; if you did, turn on the session log of the harness"
+		}
+		r.Missing = append(r.Missing, m)
 	}
 	var ids []string
 	for id := range chats {
