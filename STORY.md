@@ -3,7 +3,8 @@
 An empty folder, one wish, and a small tool that works. You need five minutes of your own time; the agent then works
 alone for some more. Your installed SE stays as it is: the trial has a home folder of its own, `~/se-trial`.
 
-You need Git, Go and Claude Code. The steps are for Linux, macOS or WSL. They were tried on Linux only.
+You need Git, Go and Claude Code. The steps are for Linux, macOS or WSL. They were tried word
+by word on Linux only, on a machine where Claude Code needed no login.
 
 ## 1. Get this branch
 
@@ -79,8 +80,7 @@ se status
 ```
 
 If Git shows its list in a pager, press `q`. You see `docs`, `src` and `tests`, one commit for each step, and
-`green: need, shape, red, build, acceptance`. Now run your tool with the
-command that the agent named.
+`green: need, shape, red, build, acceptance`. Now run your tool with the command that the agent named.
 
 ## Undo
 
@@ -91,9 +91,11 @@ rm -rf ~/se-trial
 ```
 
 That is all. SE put nothing outside this folder, and nothing on GitHub. Go keeps the packages it fetched in its usual
-cache, as for each Go program. SE's background program ends by itself when the folder is gone. Do not type `/logout` in the trial: on a Mac it can also log out your own Claude Code.
+cache, as for each Go program. SE's background program ends by itself when the folder is gone.
+
+Do not type `/logout` in the trial: on a Mac it may also log out your own Claude Code. That was not tried.
 
 ## What does not work yet
 
-- A project on Windows without WSL was not tried.
+- Windows without WSL was not tried.
 - `se push` needs a remote of your own. The trial makes none, and needs none.
