@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,6 +177,9 @@ func caller(env map[string]string) sio.Caller {
 	return sio.Caller{By: "person"}
 }
 
+// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
+const sessionVar = "CLAUDE_CODE_SESSION_ID"
+
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
 	if d, err := strconv.Atoi(env[depthVar]); err == nil && d >= 0 {
@@ -215,8 +219,11 @@ func folders(env map[string]string) []string {
 // dialect holds the calls that Real and Fake answer alike, through the Claude Code adapter.
 type dialect struct{}
 
-func (dialect) Event(stdin []byte) (sio.Event, error)          { return parse(stdin) }
-func (dialect) Caller(env map[string]string) sio.Caller        { return caller(env) }
+func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
+func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
+func (dialect) Starter(env map[string]string) string {
+	return cmp.Or(env[chatVar], env[sessionVar])
+}
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
 func (dialect) Folders(env map[string]string) []string         { return folders(env) }
