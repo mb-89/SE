@@ -1,6 +1,6 @@
 package hub
 
-// The handover (HUB1.10): a daemon that ends for a new build, or because a part of it is stuck, leaves its values
+// The handover (HUB1.10): a daemon that ends while somebody needs a hub (HandsOver says when) leaves its values
 // and its open sessions to the daemon that takes its place. They go from memory to memory and are never stored: a hub
 // that is off still starts at the defaults (DEC-U73).
 //
@@ -20,8 +20,13 @@ import (
 // new one starts in its place.
 var ErrStuck = errors.New("a part of the hub is stuck: the hub starts again")
 
+// ErrWoken is the end of an idle daemon that a session of the harness reached while it ended.
+var ErrWoken = errors.New("a session opened while the idle hub ended: the hub starts again")
+
 // HandsOver says whether a daemon that ended with err leaves its place to another one.
-func HandsOver(err error) bool { return errors.Is(err, ErrReplaced) || errors.Is(err, ErrStuck) }
+func HandsOver(err error) bool {
+	return errors.Is(err, ErrReplaced) || errors.Is(err, ErrStuck) || errors.Is(err, ErrWoken)
+}
 
 // Left is what a daemon leaves to the next one.
 type Left struct {

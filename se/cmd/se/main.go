@@ -184,14 +184,14 @@ func serveHub(env map[string]string) int {
 	doors.Folder = folderStamp
 	doors.ModuleHost = append([]string{self(), hostCommand}, resolve.BuiltinTable().Parts...)
 	err := hub.Serve(hubDir(env), idle, done, doors, record, sentinel(env), band(env), stepsPart(env), vcPart(env), itemsPart(env), answersPart(env), localDoor(env, socket))
-	if hub.HandsOver(err) { // a new build (HUB1.10) or a stuck part: another daemon takes over, with the lock now free
+	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := os.Environ()
 		if errors.Is(err, hub.ErrStuck) {
 			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		if err := (programs.Process{}).Successor(self(), []string{"hub"}, next, b, socket.File); err != nil {
-			fmt.Fprintln(os.Stderr, "se hub: the new build did not start:", err)
+			fmt.Fprintln(os.Stderr, "se hub: the next hub did not start:", err)
 			return 1
 		}
 		return 0

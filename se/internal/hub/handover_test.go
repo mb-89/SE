@@ -189,9 +189,9 @@ func TestTwoProjectsStuckAtOnce(t *testing.T) {
 	}
 }
 
-// Only a new build and a stuck part hand over to another daemon.
+// Only an end while somebody needs a hub hands over to another daemon.
 func TestWhoHandsOver(t *testing.T) {
-	for _, err := range []error{ErrReplaced, ErrStuck} {
+	for _, err := range []error{ErrReplaced, ErrStuck, ErrWoken} {
 		if !HandsOver(err) {
 			t.Errorf("%v: no handover", err)
 		}

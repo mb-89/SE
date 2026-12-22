@@ -106,6 +106,35 @@ func TestRealAHubAfterACrashHoldsOn(t *testing.T) {
 	}
 }
 
+// An idle hub whose door greets a session while it ends leaves its place to another hub, which knows the session. A hub
+// that a person ends stays off.
+func TestRealASessionAtTheIdleEndGetsAHub(t *testing.T) {
+	for _, stopped := range []bool{false, true} {
+		d := realDoors()
+		d.Left = &Left{}
+		dir := filepath.Join(t.TempDir(), "run")
+		r, done, end := served(t, dir, 200*time.Millisecond, d, func(h Host) (func(), error) {
+			return func() { h.Session("s-1", true) }, nil // the last hook that the door took
+		})
+		if stopped {
+			close(done)
+		}
+		err := ended(t, end)
+		if HandsOver(err) == stopped {
+			t.Errorf("stopped by a person %v: the hub ended with %v", stopped, err)
+		}
+		if stopped {
+			continue
+		}
+		if _, ok := d.Left.Sessions["s-1"]; !ok || !d.Left.Handed {
+			t.Errorf("the next hub gets %+v; want the open session", *d.Left)
+		}
+		if ok, _ := r.Claim(); ok {
+			t.Error("the start claim is free: a client could start a hub in between")
+		}
+	}
+}
+
 // A part that was stuck and came back is no reason to end the hub: its finding becomes a warning. The first look
 // finds the tries of this minute used up; without a new look, the hub would end once they are free.
 func TestRealAPartThatCameBackIsLeftAlone(t *testing.T) {

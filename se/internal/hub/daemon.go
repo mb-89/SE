@@ -26,7 +26,8 @@ const hostVersion = "1.0.0"
 // (DEC-U63). Ported from quackitect's StartBus (bus.go) through SP1's probe. record is the path of the install
 // record components.json; the hub starts its modules (HUB1.4). parts are what the program hands the daemon to run
 // beside its modules (AB1.5, DEC-U88): the hub names none of them. It also returns when its program file changes
-// (HUB1.10): ErrReplaced for a new build, nil for a removed one.
+// (HUB1.10): ErrReplaced for a new build, nil for a removed one. An idle daemon whose door took a session while it
+// ended returns ErrWoken: that session was greeted and needs a hub (HUB1.11).
 //
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
@@ -222,8 +223,13 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		hosted = f.starter
 	}
 	var broken []stuck // the parts that are stuck now
-	defer func() {     // after the door took its last hook, and before the parts and the module host stop
+	idled := false
+	defer func() { // after the door took its last hook, and before the parts and the module host stop
+		if idled && ph.sessions.live(c.Now()) {
+			end = ErrWoken
+		}
 		if HandsOver(end) {
+			_, _ = Real{Dir: dir, Doors: d}.Claim()
 			ph.drop(broken) // no ask waits for a part that is stuck
 			stand = ph.stand()
 			ph.leave()
@@ -266,19 +272,16 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 				w.last = c.Now()
 			}
 			if w.done(c.Now(), users(s)) {
+				idled = true
 				return nil
 			}
 			if stop, err := pw.check(); stop {
-				if HandsOver(err) {
-					_, _ = Real{Dir: dir, Doors: d}.Claim()
-				}
 				return err
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
 		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
 			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
-				_, _ = Real{Dir: dir, Doors: d}.Claim()
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)
