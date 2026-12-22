@@ -323,3 +323,18 @@ func TestANewPrefixNeedsAnSEProject(t *testing.T) {
 		t.Errorf("se.yaml %q", got)
 	}
 }
+
+// The id of a page of a docs site is no ID of an item; an id with the form of an ID is, and so is any id of a page that says
+// what the item is.
+func TestItemIDOfAPage(t *testing.T) {
+	for front, want := range map[string]string{
+		"id: intro": "", "id: 1_simple_cli\ntitle: A CLI": "", "id: getting-started\nsidebar_position: 2": "", "id: a-guide": "", "id: tab-panes": "", "id: 404": "",
+		"id: R1": "R1", "id: REQ-7K3MQ": "REQ-7K3MQ", "id: req-aaaaa": "req-aaaaa", "id: A": "A", "id: F31.a": "F31.a", `id: "UC-2"`: "UC-2",
+		"id: Budget\nkind: requirement": "Budget", "id: Story 4\ntraces: []": "Story 4",
+		"title: x\n  id: R1": "",
+	} {
+		if got := ItemID([]byte("---\n" + front + "\n---\n# T\n")); got != want {
+			t.Errorf("%q: %q; want %q", front, got, want)
+		}
+	}
+}

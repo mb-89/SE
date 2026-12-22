@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -34,7 +35,10 @@ type WatchOptions struct {
 	Session string      // the session of the asks; "" gives "se"
 	Source  sio.Watcher // the file watcher door; nil: no watcher, and each Fresh reads what Git says changed
 	// Open, when set, gives another watcher door a minute after one ended or did not open. What changed in between counts.
-	Open   func() (sio.Watcher, error)
+	Open func() (sio.Watcher, error)
+	// Moved, when set, is called when the folder at the path of the tree is another one than the watched one. The index is
+	// then of a folder that is gone, and the watcher ends.
+	Moved  func()
 	Clock  sio.Clock // the clock port: the timer of a burst
 	Window time.Duration
 	// Reporter, when set, reports the findings of the index at start and after each burst that changed it (IT1.5).
@@ -71,7 +75,8 @@ type Watcher struct {
 	done chan struct{}
 	once sync.Once
 
-	flushing sync.Mutex // one flush at a time: the watcher's, or a rescan of Fresh
+	moved    atomic.Bool // the folder is another one: what the index holds is not of it
+	flushing sync.Mutex  // one flush at a time: the watcher's, or a rescan of Fresh
 	marks    sync.Mutex
 	src      sio.Watcher           // the watcher door in use; nil while there is none
 	last     uint64                // the last mark that Fresh asked for
@@ -143,6 +148,9 @@ func (w *Watcher) Fresh() error {
 			case <-w.o.Clock.After(markWait):
 			}
 		}
+		if !src.Here() { // asked only when the mark did not come: it reads the disk
+			w.moved.Store(true)
+		}
 	}
 	return w.flush(nil, true).Err
 }
@@ -169,6 +177,13 @@ func (w *Watcher) run() {
 	for {
 		if src != nil {
 			w.follow(src)
+			if w.o.Moved != nil && !w.stopped() && !src.Here() {
+				w.moved.Store(true)
+				w.use(nil)
+				_ = src.Close()
+				go w.o.Moved()
+				return
+			}
 		}
 		if w.o.Open == nil {
 			return
@@ -187,6 +202,16 @@ func (w *Watcher) run() {
 		if b := w.flush(nil, true); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
+	}
+}
+
+// stopped says whether Close was called.
+func (w *Watcher) stopped() bool {
+	select {
+	case <-w.stop:
+		return true
+	default:
+		return false
 	}
 }
 

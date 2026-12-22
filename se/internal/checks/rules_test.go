@@ -90,6 +90,21 @@ func TestTraces(t *testing.T) {
 	}
 }
 
+// trc-001: the code of a project that holds no item and no module is one finding with a count, for all has one cause.
+func TestNoItemNoTrace(t *testing.T) {
+	const bare = "the project has no item, so nothing says what its code is for: 1 code file with no serves line, such as app.py"
+	x := ruleWorld(t, map[string]string{"app.py": "x = 1\n", "b.py": "# serves: R9\nx = 1\n", "README.md": "# App\n"})
+	for p, want := range map[string]string{"app.py": "trc-001:" + bare, "b.py": "trc-001:b.py serves nothing (no item R9)"} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+	x = ruleWorld(t, map[string]string{"app.py": "x = 1\n", "docs/S1.md": "---\nid: S1\nkind: story\n---\n"})
+	if got := rulesOf(t, x, "app.py"); got != "trc-001:app.py has no serves line" {
+		t.Errorf("with an item: %q", got)
+	}
+}
+
 // trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
 // starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
 func TestMentionIsNoItem(t *testing.T) {

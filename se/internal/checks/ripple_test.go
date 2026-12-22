@@ -277,6 +277,19 @@ func TestWhereTheLooksBegin(t *testing.T) {
 	wantOpen(t, x, "the line holds", "R3<UC2")
 }
 
+// A script in a session gives the word with no chat: the record does not say that a person gave it.
+func TestAScriptInASessionIsNoPerson(t *testing.T) {
+	x, write, _ := chain(t)
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	x.Env = map[string]string{"CLAUDECODE": "1"}
+	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "R1 still fits UC1 (the cap is the same)") {
+		t.Errorf("%q %v; want the word of the agent", got, err)
+	}
+}
+
 // The word of an agent is kept as its own, with the reason, and the person reads it as a group.
 func TestWhoSaidThatItFits(t *testing.T) {
 	x, write, _ := chain(t)

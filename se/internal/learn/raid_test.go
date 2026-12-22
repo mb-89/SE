@@ -70,6 +70,22 @@ func TestRaid(t *testing.T) {
 	}
 }
 
+// An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
+// their own.
+func TestRaidSource(t *testing.T) {
+	for want, env := range map[string]map[string]string{"chat s-1": {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1"},
+		"agent": {"CLAUDECODE": "1"}, "person": {"TERM": "xterm"}} {
+		x, tree := project()
+		x.Env = env
+		if a := Raid(x, []string{"add", "issue", "y"}, ""); a.Result != "I1 added" {
+			t.Fatalf("%+v", a)
+		}
+		if b, _ := tree.Read(raidPath); !strings.Contains(string(b), "| "+want+" |") {
+			t.Errorf("%v: the source is not %s:\n%s", env, want, b)
+		}
+	}
+}
+
 // C31 use 3: the bench times each use on the reference task's scale, warns over a limit or when a use is not
 // timed, and keeps the run in .se/bench/ (bench/1). The clock moves only when a use moves it.
 func TestBench(t *testing.T) {

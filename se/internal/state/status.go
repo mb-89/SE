@@ -119,7 +119,7 @@ func unpushed(g sio.VersionControl) string {
 	if far, err := g.Head(remote + "/" + branch); err == nil && far.ID == near.ID {
 		return ""
 	}
-	return fmt.Sprintf("not pushed: the last checkpoints of %s are not on %s", branch, remote)
+	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }
 
 // Is says whether the step id is in the state ("green", "unknown" or "out of date").
@@ -207,6 +207,9 @@ func (st Status) ranges(ids []string) string {
 func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		return cli.Refuse("se state takes no arguments but --json", "se state")
+	}
+	if Mode(x) == "foreign" {
+		return Foreign(x, "SE keeps no state here", "")
 	}
 	st, err := ReadStatus(x)
 	if err != nil {

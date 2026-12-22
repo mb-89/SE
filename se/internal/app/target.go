@@ -73,16 +73,7 @@ func checked(x sio.IO, a cli.Answer) cli.Answer {
 	if err != nil || len(head) == 0 {
 		return a
 	}
-	var ps []string
-	if len(head) > 1 {
-		ps, err = x.VCS.Changed(head[1].ID)
-	} else {
-		ps, err = x.VCS.Files("HEAD")
-	}
-	if err != nil {
-		return a.Warn("cannot list the files of the step ("+err.Error()+")", "se check")
-	}
-	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, ps)
+	r, err := checks.Edited(x, x.Harness.Caller(x.Env).Chat, head[0].Files)
 	if err != nil {
 		return a.Warn("cannot check the files of the step ("+err.Error()+")", "se check")
 	}

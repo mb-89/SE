@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -20,6 +21,8 @@ import (
 // Real is the watcher on the real file system.
 type Real struct {
 	root string
+	was  os.FileInfo // the folder at root when the watch began
+	gone atomic.Bool // it went: the system can give its number to the next folder there
 	// marks is a folder of its own in the temp folder. Mark makes a file in it, which the system reports in the one
 	// queue with the changes under the root, after those that were made before it (inotify).
 	marks string
@@ -42,10 +45,11 @@ func Open(root string) (*Real, error) {
 	if err != nil {
 		return nil, err
 	}
-	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
+	fi, err := os.Stat(abs)
+	if err != nil || !fi.IsDir() {
 		return nil, fmt.Errorf("watch: %s is not a folder", root)
 	}
-	r := &Real{root: abs, out: make(chan sio.Change, buffer), done: make(chan struct{})}
+	r := &Real{root: abs, was: fi, out: make(chan sio.Change, buffer), done: make(chan struct{})}
 	if r.marks, err = os.MkdirTemp("", "se-watch-"); err != nil {
 		return nil, fmt.Errorf("watch: %w", err)
 	}
@@ -149,6 +153,11 @@ func (r *Real) run() {
 				}
 				continue
 			}
+			if e.Name == r.root && (e.Has(fsnotify.Remove) || e.Has(fsnotify.Rename)) { // the folder went: another one can come
+				r.gone.Store(true)
+				r.send(sio.Change{Lost: true, Err: errors.New("watch: the folder " + r.root + " went or moved")})
+				return
+			}
 			rel, ok := r.rel(e.Name)
 			if !ok || skip(rel) || e.Op == fsnotify.Chmod {
 				continue
@@ -198,12 +207,19 @@ func (r *Real) marked(name string) {
 	r.send(sio.Change{Mark: n})
 }
 
-// Mark makes the file of the mark n; its event becomes the mark.
+// Here says whether the folder is still the one that is watched.
+func (r *Real) Here() bool { return !r.gone.Load() && here(r.root, r.was) }
+
+// Mark makes the file of the mark n; its event becomes the mark. The marks are not under the root, so a root that went with
+// the folder above it, which no event tells, gives an error.
 func (r *Real) Mark(n uint64) error {
 	select {
 	case <-r.done:
 		return os.ErrClosed
 	default:
+	}
+	if !r.Here() {
+		return fmt.Errorf("watch: %s is another folder now", r.root)
 	}
 	return os.WriteFile(filepath.Join(r.marks, strconv.FormatUint(n, 10)), nil, 0o600)
 }

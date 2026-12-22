@@ -183,12 +183,16 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's.
+// withinVar is set in each program that a Claude Code session starts.
+const withinVar = "CLAUDECODE"
+
+// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
+// session started with no chat says so (Within).
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person"}
+	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
 }
 
 // sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.

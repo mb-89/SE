@@ -42,7 +42,7 @@ func TestProcessNoFormatLine(t *testing.T) {
 // The rules that read modules.yaml tell with the answer that they did not run, once per run; a file that does not read
 // stops the check: "0 findings" would be false.
 func TestMissingModulesAreSaid(t *testing.T) {
-	x := ruleWorld(t, map[string]string{"a/a.go": "package a // traces: s\n", "a/b.go": "package a // traces: s\n"})
+	x := ruleWorld(t, map[string]string{"a/a.go": "// serves: Q9\npackage a\n", "a/b.go": "// serves: Q9\npackage a\n"})
 	a := Check(x, []string{"--all"})
 	if a.Kind != cli.Done || len(a.Warnings) != 1 ||
 		a.Warnings[0].Cause != "mod-001, tst-003 not checked: modules.yaml is missing" || a.Warnings[0].Remedy == "" {

@@ -448,6 +448,20 @@ func TestTheEndOfAStepChecksItsFiles(t *testing.T) {
 	}
 }
 
+// The end of a step tells nothing of a file that it did not commit: another agent works on it.
+func TestTheEndOfAStepTellsNothingOfOtherFiles(t *testing.T) {
+	x, tree := world(t, true)
+	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	_ = tree.Seed("notes/wip.md", []byte("See [the plan](missing.md).\n"))
+	code, out, errs := run(x, "", "kickoff")
+	if code != 0 || !strings.Contains(out, "committed") || strings.Contains(out, "notes/wip.md:") {
+		t.Errorf("se kickoff: %d %q %q; want the commit and no finding of notes/wip.md", code, out, errs)
+	}
+}
+
 // E4 behaviour 2, C42 uses 5 and 9 (CR-8 H1; finding 3 of the wave 4 review): a step target is up to date only
 // when the step is green: its latest checkpoint carries SE-Inputs equal to the hash of its inputs now and its input
 // steps are green. A step with no checkpoint is never up to date, however often it is asked. An input folder counts

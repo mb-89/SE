@@ -9,9 +9,12 @@ import (
 	"slices"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
+	"se/internal/vc"
 )
 
 // Module is one module of `modules.yaml` (C17, modules/1): its folder, whether it is an I/O module, its contract
@@ -31,7 +34,8 @@ const (
 )
 
 // Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file, or one that does
-// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none.
+// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
+// have a modules.yaml too: a file that reads and has neither key is theirs, and SE's own is missing.
 func Modules(f sio.Files) ([]Module, error) {
 	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
 	b, err := f.Read(modulesPath)
@@ -44,9 +48,21 @@ func Modules(f sio.Files) ([]Module, error) {
 		Module []Module `yaml:"module"`
 	}
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
+		if otherModules(b) {
+			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
+				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (se config set rule.<id>.on false --project --reason <why>)"}
+		}
 		return nil, not
 	}
 	return file.Module, nil
+}
+
+// otherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
+func otherModules(b []byte) bool {
+	var top any
+	err := yaml.Unmarshal(b, &top)
+	keys, _ := top.(map[string]any)
+	return err == nil && top != nil && keys["format"] == nil && keys["module"] == nil
 }
 
 // ModuleOf gives the module whose folder holds p.
@@ -76,7 +92,7 @@ type item struct {
 	traces          []string
 }
 
-// itemOf reads the front matter of a Markdown file; false when it names no id.
+// itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
 	s, ok := strings.CutPrefix(string(b), "---\n")
 	if !ok {
@@ -98,7 +114,7 @@ func itemOf(b []byte) (item, bool) {
 			it.traces = append(it.traces, state.List(v)...)
 		}
 	}
-	return it, ok && it.id != ""
+	return it, ok && vc.ItemID(b) != ""
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
@@ -123,11 +139,18 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
 		return in
 	}
-	if code && to == nil {
+	bare := func() []Finding { // no line of the code names an item
 		if inModule() {
 			return nil
 		}
-		return []Finding{{Cause: p + " has no serves line", Remedy: "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"}}
+		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
+		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
+			remedy = noItem
+		}
+		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
+	}
+	if code && to == nil {
+		return bare()
 	}
 	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
 		return nil
@@ -137,6 +160,9 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	}
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
+	}
+	if code && !slices.ContainsFunc(to, vc.ItemForm) { // words that are no trace: serves: static files
+		return bare()
 	}
 	cause, remedy := name+" traces to nothing", "name an existing item in its traces"
 	if code {

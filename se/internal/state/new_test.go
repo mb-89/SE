@@ -53,3 +53,23 @@ func TestNewInsideARepository(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// A .gitignore with Windows line ends has the lines of SE too: a second se new adds nothing.
+func TestNewReadsWindowsLineEnds(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = New(x, nil)
+	b, _ := tree.Read(".gitignore")
+	_ = tree.Seed(".gitignore", []byte(strings.ReplaceAll(string(b), "\n", "\r\n")))
+	if a := New(x, nil); strings.Contains(a.Result, "wrote") {
+		t.Errorf("%+v; want nothing written", a)
+	}
+}
+
+// se state in a project of no SE says so, as se next does: it has no steps to tell.
+func TestStateInAForeignProject(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed("se.yaml", []byte("runme:\n  x: 1\n"))
+	if a := State(x, nil, nil); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "foreign project: ") {
+		t.Errorf("%+v", a)
+	}
+}

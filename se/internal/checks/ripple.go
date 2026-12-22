@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -802,7 +801,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		}
 		said = append(said, n+word)
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: cmp.Or(x.Harness.Caller(x.Env).By, "person")})
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail("cannot commit it ("+err.Error()+")", usage)

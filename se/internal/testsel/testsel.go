@@ -154,7 +154,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 func noRunner(langs []string) []cli.Note {
 	var out []cli.Note
 	for _, l := range langs {
-		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand"})
+		out = append(out, cli.Note{Cause: l + " tests not run: SE has no test runner for " + l, Remedy: "run them by hand, or name the command that runs them: " + SetCommand})
 	}
 	return out
 }
@@ -229,11 +229,14 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
-		case err != nil && !hasTests(x, s, l):
+		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
-			if !ok {
+			switch {
+			case tools()[l] != "" && cause == tools()[l]+" is not installed": // a tool of the project, which SE does not bring
+				remedy = "install " + tools()[l] + ", or name the command that runs the project's tests: " + SetCommand
+			case !ok:
 				remedy = "RUNME setup repair"
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
@@ -311,6 +314,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
+		if _, none := x.VCS.Head("HEAD"); errors.Is(none, sio.ErrNotFound) && state.InRepo(x.VCS) {
+			return cli.Refuse("the repository has no commit yet, and se test compares with the last one", "make the first commit, then se test")
+		}
 		return cli.Refuse(err.Error(), "run se test in a Git repository with a commit")
 	}
 	if mutate {
@@ -468,15 +474,14 @@ func findings(tests []Result) []api.Finding {
 	}
 	for _, t := range tests {
 		file, name, _ := strings.Cut(t.ID, "::")
-		cause := name + failed
+		cause, remedy := name+failed, "fix it, then se test"
 		switch {
 		case t.Result == "pending":
-			cause = name + noPass
+			cause, remedy = name+noPass, "se test"
 		case t.Result != "fail":
 			continue
 		}
-		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause,
-			Remedy: "fix it, then se test"})
+		out = append(out, api.Finding{Rule: TestRule, Path: file, Line: t.line, Severity: "error", Cause: cause, Remedy: remedy})
 	}
 	return out
 }

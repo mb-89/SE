@@ -180,7 +180,7 @@ help:
     text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
   - topic: des-004
     kind: rule
-    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out.
+    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out. SE reads each contracts.json as its own. For the file of another tool, a person switches the rule off.
   - topic: doc-001
     kind: rule
     text: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises. Correct the link, or add the file.
@@ -195,7 +195,7 @@ help:
     text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
   - topic: tst-001
     kind: rule
-    text: Every test passes before the work is pushed. Read the failure, fix the code or the test, and run se test again.
+    text: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it. Read the failure, fix the code or the test, and run se test again.
   - topic: tst-002
     kind: rule
     text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.

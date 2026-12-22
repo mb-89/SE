@@ -35,6 +35,7 @@ type keeper struct {
 	mu     sync.Mutex
 	last   *run // the last start; nil before the first
 	closed bool
+	end    chan struct{} // closed with the element
 }
 
 // run is one start of the index and what it gave.
@@ -42,7 +43,7 @@ type run struct {
 	ready chan struct{} // closed once the start ended; the other fields are set then
 	s     *Server       // nil when err says why the start failed
 	err   error
-	stop  func() // nil when err says why the start failed
+	w     *Watcher // nil when err says why the start failed
 }
 
 // Keep answers the requests of items on o.Port with an index of the workspace, until stop.
@@ -50,7 +51,7 @@ func Keep(o KeepOptions) (stop func(), err error) {
 	if o.Port == nil || o.Tree == nil || o.Store == nil || o.Clock == nil {
 		return nil, errors.New("items: Keep needs a port, the working tree, a store and a clock")
 	}
-	k := &keeper{o: o}
+	k := &keeper{o: o, end: make(chan struct{})}
 	stopAnswers, err := answerAll(o.Port, k.ask)
 	if err != nil {
 		return nil, err
@@ -61,15 +62,19 @@ func Keep(o KeepOptions) (stop func(), err error) {
 	return func() { stopAnswers(); k.close() }, nil
 }
 
-// start gives the running index, or starts it in the background: the first time, and again after a start that failed.
+// start gives the running index, or starts it in the background: the first time, and again after a start that failed or
+// when another folder is at the path of the project.
 func (k *keeper) start() *run {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.last != nil {
 		select {
 		case <-k.last.ready:
-			if k.last.err == nil {
+			if k.last.err == nil && !k.last.w.moved.Load() {
 				return k.last
+			}
+			if k.last.err == nil {
+				go k.last.w.Close()
 			}
 		default:
 			return k.last
@@ -107,33 +112,60 @@ func (k *keeper) open(r *run) error {
 		return fail(err)
 	}
 	w, err := Watch(x, WatchOptions{Port: k.o.Port, Tree: k.o.Tree, Session: k.o.Session, Source: src, Open: k.o.Source, Clock: k.o.Clock,
-		Also: k.o.Also, Local: k.o.Local})
+		Also: k.o.Also, Local: k.o.Local, Moved: k.again})
 	if err != nil {
 		return fail(err)
 	}
-	r.stop = w.Close
+	r.w = w
 	r.s = NewServer(x, k.o.Tree)
 	r.s.Fresh = w.Fresh
 	r.s.on(k.o.Port)
 	return nil
 }
 
+// again starts the index for the folder that is at the path now. It tries until one starts: the folder can be missing yet.
+func (k *keeper) again() {
+	for {
+		r := k.start()
+		<-r.ready
+		if r.err == nil {
+			return
+		}
+		select {
+		case <-k.end:
+			return
+		case <-k.o.Clock.After(openWait):
+		}
+	}
+}
+
 // close stops the index: it waits for a start that runs.
 func (k *keeper) close() {
 	k.mu.Lock()
 	k.closed = true
+	close(k.end)
 	r := k.last
 	k.mu.Unlock()
 	if r != nil {
 		<-r.ready
 		if r.err == nil {
-			r.stop()
+			r.w.Close()
 		}
 	}
 }
 
-// ask answers one ask once the index is there.
+// ask answers one ask once the index is there. An answer from the index of a folder that is gone is none: the next start
+// gives it.
 func (k *keeper) ask(ask msg.Message) ([]msg.Message, error) {
+	out, r, err := k.once(ask)
+	if r.w != nil && r.w.moved.Load() {
+		out, _, err = k.once(ask)
+	}
+	return out, err
+}
+
+// once answers one ask from the index that runs now, and gives the run.
+func (k *keeper) once(ask msg.Message) ([]msg.Message, *run, error) {
 	r := k.start()
 	select {
 	case <-r.ready:
@@ -141,13 +173,14 @@ func (k *keeper) ask(ask msg.Message) ([]msg.Message, error) {
 		select {
 		case <-r.ready: // a clock that a test moved
 		default:
-			return nil, refuse("SE still reads the project's items for the first time",
+			return nil, &run{}, refuse("SE still reads the project's items for the first time",
 				"the item index is there before it is asked", "wait some seconds, then run the command again")
 		}
 	}
 	if r.err != nil {
-		return nil, refuse("the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
+		return nil, &run{}, refuse("the item index did not start: "+r.err.Error(), "SE reads the project's items at its start",
 			"check the files and Git as the cause says, then run the command again")
 	}
-	return r.s.Ask(ask)
+	out, err := r.s.Ask(ask)
+	return out, r, err
 }
