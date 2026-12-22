@@ -504,7 +504,7 @@ func (f *Fake) Changed(base string) ([]string, error) {
 	return slices.DeleteFunc(diff(f.treeOf(id), now), f.Tree.IsLocal), nil
 }
 
-// Untracked: with no commit on HEAD, every file is untracked.
+// Untracked: see sio.VersionControl. The fake has no index.
 func (f *Fake) Untracked() ([]string, error) {
 	if !f.repo {
 		return nil, ErrNoRepo

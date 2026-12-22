@@ -520,6 +520,12 @@ func (r *Real) Changed(base string) ([]string, error) {
 		d, err := r.git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
 		return names(d), err
 	}
+	// A new file goes from the untracked ones to the index and to HEAD, and somebody can add it between two starts of git. SE
+	// asks in the same order: the untracked files, then the index, and Files after Changed. So no list misses it.
+	u, err := r.Untracked()
+	if err != nil {
+		return nil, err
+	}
 	git, copied, done := r.ownIndex(index)
 	defer done()
 	diff := func() ([]string, error) {
@@ -529,10 +535,6 @@ func (r *Real) Changed(base string) ([]string, error) {
 		return ps, err
 	}
 	d, err := diff()
-	if err != nil {
-		return nil, err
-	}
-	u, err := r.Untracked()
 	if err != nil {
 		return nil, err
 	}
@@ -577,9 +579,16 @@ func (r *Real) Tag(name, message string) error {
 	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
+// Untracked: see sio.VersionControl.
 func (r *Real) Untracked() ([]string, error) {
-	u, err := r.git("", append([]string{"ls-files", "-z", "--others", "--exclude-standard"}, r.all()...)...)
-	return names(u), err
+	args := []string{"ls-files", "-z", "--others", "--exclude-standard"}
+	if _, err := r.tip("HEAD"); errors.Is(err, errMissing) {
+		args = append(args, "--cached")
+	}
+	out, err := r.git("", append(args, r.all()...)...)
+	u := names(out)
+	sort.Strings(u) // with --cached git gives two lists
+	return u, err
 }
 
 // names are the paths of git's -z output: NUL after each, no quotes, every byte as it is (C37 porcelain).
