@@ -20,6 +20,9 @@ const (
 	modelPath  = processDir + "/" // the folder, as findings and remedies name it
 )
 
+// Hold is one thing that the output of a step must say (#Hold).
+type Hold = msg.Hold
+
 // Step is one step of the process model (C42).
 type Step struct {
 	ID          string     `json:"id"`

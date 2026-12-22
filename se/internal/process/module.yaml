@@ -19,7 +19,7 @@ parameters:
     type: text
     default: small
     values: [small, full]
-    help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+    help: the installed process - small keeps the chain from the need to the build in three steps, full has the chapters with their gates
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

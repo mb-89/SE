@@ -1793,7 +1793,7 @@
         text: Makes a Git repository with se.yaml and names the first step of the process.
         topic: new
       - kind: parameter
-        text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        text: the installed process - small keeps the chain from the need to the build in three steps, full has the chapters with their gates
         topic: process.size
       - kind: guard
         text: A force push is refused so that no worker loses another's work.
@@ -1896,7 +1896,7 @@
         remedy: write under docs/, outside docs/findings/ and docs/retro/
     parameters:
       - default: small
-        help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+        help: the installed process - small keeps the chain from the need to the build in three steps, full has the chapters with their gates
         key: process.size
         type: text
         values:
@@ -2061,7 +2061,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 39ba58bdf2a2
+  hash: 3c85ab9153ee
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

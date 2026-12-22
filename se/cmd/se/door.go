@@ -18,6 +18,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route. The program
@@ -53,7 +54,7 @@ func localDoor(env map[string]string) hub.Part {
 			p = bridgehead.Place{Hub: hb, Files: fs, Notes: stateNotes(top), Feed: &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top)},
 				Prompt: func(chat, prompt string) (string, bool) {
 					var opened []*vcs.Real // the git modules: each keeps a git process for its reads
-					return app.Prompt(func() (sio.IO, func()) {
+					open := func() (sio.IO, func()) {
 						x := modules(top, env, &opened, nil)
 						x.Hub = hb
 						return x, func() {
@@ -61,7 +62,14 @@ func localDoor(env map[string]string) hub.Part {
 								_ = g.Close()
 							}
 						}
-					}, chat, prompt)
+					}
+					if text, ok := app.Prompt(open, chat, prompt); ok {
+						return text, true
+					}
+					x, end := open()
+					defer end()
+					text := state.Tell(x)
+					return text, text != ""
 				}}
 			mu.Lock()
 			places[cwd] = p

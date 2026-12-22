@@ -54,6 +54,10 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a := says(x, step); a != nil {
 		return *a
 	}
+	if a := oldTests(x, model, step); a != nil {
+		return *a
+	}
+	touched := touchedLines(x, step)
 	ran, a := runTests(x, step)
 	if a != nil {
 		return *a
@@ -70,7 +74,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(later)}, append(touched, after(x)...)...), "\n"))
 	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
 		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
 			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")

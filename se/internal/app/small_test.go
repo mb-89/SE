@@ -16,28 +16,8 @@ import (
 const (
 	goodNeed = `# Find duplicate photos
 
-## Who and why
-
-Kim keeps the family photos in one folder. Many stand there twice, and Kim compares them by eye today.
-
-## Requirements
-
-- R1: It lists the photos with the same content. Check: put a copy of one photo in the folder; the two names stand in one group.
-- R2: It changes no file. Check: list the folder before and after a run; both lists are equal.
-
-## Not in it
-
-It finds no similar photos, only equal ones.
-`
-	goodShape = `# Shape
-
-## Shape
-
-Kim runs "dupes FOLDER" and reads one group per line. It compares a hash of the bytes; names and dates say nothing.
-
-## Parts
-
-- src/dupes.py: walks the folder, groups the files by hash and prints the groups (R1). It opens files only to read (R2).
+- R1 It lists the photos with the same content | example: a.jpg and its copy b.jpg -> one group with both
+- R2 It changes no file | example: list the folder before and after a run -> both lists are equal
 
 Test command: ` + "`python3 -m unittest discover -s tests`" + `
 `
@@ -50,12 +30,7 @@ class Dupes(unittest.TestCase):
     def test_r2_changes_nothing(self):
         self.assertEqual(dupes.written(), [])
 `
-	goodCode       = "def groups(names):\n    return [names]\n\n\ndef written():\n    return []\n"
-	goodAcceptance = `# Acceptance
-
-- R1: Result: pass. Seen: "dupes photos" on three real photos printed the two equal names in one group.
-- R2: Result: pass. Seen: "ls -l photos" gave the same list before and after the run.
-`
+	goodCode = "def groups(names):\n    return [names]\n\n\ndef written():\n    return []\n"
 )
 
 const testLine = "sh -c python3 -m unittest discover -s tests"
@@ -84,20 +59,18 @@ func green(t *testing.T, x sio.IO) []string {
 	return st.Green
 }
 
-// A new project goes from the need to the acceptance with one call per step: each checkpoint names the next step and
+// A new project goes from the need to the build with one call per step: each checkpoint names the next step and
 // what its output must hold.
-func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
+func TestSmallProcessFromNeedToBuild(t *testing.T) {
 	x, write, tests := small(t)
 	code, out, _ := run(x, "", "need")
-	if code != 0 || !strings.Contains(out, "docs/need.md") || !strings.Contains(out, "Who and why") || !strings.Contains(out, "Check") {
+	if code != 0 || !strings.Contains(out, "docs/need.md") || !strings.Contains(out, "example: ...") || !strings.Contains(out, "Test command") {
 		t.Fatalf("se need: %d %q", code, out)
 	}
 	for _, s := range []struct{ id, path, text, next string }{
-		{"need", "docs/need.md", goodNeed, "next: shape"},
-		{"shape", "docs/shape.md", goodShape, "next: red"},
+		{"need", "docs/need.md", goodNeed, "next: red"},
 		{"red", "tests/test_dupes.py", goodTest, "next: build"},
-		{"build", "src/dupes.py", goodCode, "next: acceptance"},
-		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done"},
+		{"build", "src/dupes.py", goodCode, "the work is done"},
 	} {
 		switch s.id {
 		case "red":
@@ -111,7 +84,7 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 			t.Fatalf("se %s: %d %q %q", s.id, code, out, errs)
 		}
 	}
-	if got := green(t, x); !slices.Equal(got, []string{"need", "shape", "red", "build", "acceptance"}) {
+	if got := green(t, x); !slices.Equal(got, []string{"need", "red", "build"}) {
 		t.Errorf("green: %v", got)
 	}
 }
@@ -120,12 +93,10 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
 	x, write, tests := small(t)
 	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
-	good := map[string]string{"docs/need.md": goodNeed, "docs/shape.md": goodShape, "tests/test_dupes.py": goodTest,
-		"src/dupes.py": goodCode, "docs/acceptance.md": goodAcceptance}
+	good := map[string]string{"docs/need.md": goodNeed, "tests/test_dupes.py": goodTest, "src/dupes.py": goodCode}
 	for _, s := range []struct{ id, path, names string }{
-		{"need", "docs/need.md", "docs/need.md"}, {"shape", "docs/shape.md", "docs/shape.md"},
+		{"need", "docs/need.md", "docs/need.md"},
 		{"red", "tests/test_dupes.py", "tests/"}, {"build", "src/dupes.py", "src/"},
-		{"acceptance", "docs/acceptance.md", "docs/acceptance.md"},
 	} {
 		if s.id == "build" {
 			tests(0, "Ran 2 tests in 0.001s\nOK")
@@ -153,8 +124,6 @@ func TestRedAndGreen(t *testing.T) {
 	x, write, tests := small(t)
 	write("docs/need.md", goodNeed)
 	run(x, "", "need")
-	write("docs/shape.md", goodShape)
-	run(x, "", "shape")
 	write("tests/test_dupes.py", goodTest)
 	for _, c := range []struct {
 		exit      int
@@ -190,18 +159,6 @@ func TestRedAndGreen(t *testing.T) {
 	}
 }
 
-// A result "fail" stops the acceptance, and a requirement that nobody answers is named.
-func TestAcceptanceNamesWhatFails(t *testing.T) {
-	x, write, _ := small(t)
-	write("docs/need.md", goodNeed)
-	run(x, "", "need")
-	write("docs/acceptance.md", "- R1: Result: fail. Seen: the run on real photos printed no group at all.\n")
-	_, _, errs := run(x, "", "acceptance")
-	if !strings.Contains(errs, "R1 of docs/acceptance.md failed") || !strings.Contains(errs, "does not name R2") {
-		t.Errorf("acceptance: %q", errs)
-	}
-}
-
 // An output that a hand commit empties makes its step out of date again, with a finding that names what is missing.
 func TestEmptiedOutputIsAFinding(t *testing.T) {
 	x, write, _ := small(t)
@@ -218,7 +175,7 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	}
 	found := false
 	for _, f := range st.Found {
-		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
+		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Test command")
 	}
 	if !found {
 		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
@@ -233,9 +190,9 @@ func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
 	x, write, _ := small(t)
 	many := goodNeed
 	for i := 3; i < 16; i++ {
-		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + ": It does one more thing. Check: run it once and see that thing.\n"
+		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + " It does one more thing | example: one photo -> that thing\n"
 	}
-	write("docs/need.md", strings.Replace(many, "## Not in it", "## Left out", 1)+"\n## Not in it\n\nNo similar photos are found.\n")
+	write("docs/need.md", many)
 	code, out, errs := run(x, "", "need")
 	if code != 0 || strings.Count(out, "has grown") != 1 || !strings.Contains(out, "process.size full") {
 		t.Errorf("a grown project: %d %q %q", code, out, errs)
@@ -246,7 +203,7 @@ func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
 func TestNewNamesTheProcess(t *testing.T) {
 	x, _ := world(t, false)
 	code, out, errs := run(x, "", "new", "dupes")
-	if code != 0 || !strings.Contains(out, "process: small, need, shape, red, build, acceptance") || !strings.Contains(out, "se need") {
+	if code != 0 || !strings.Contains(out, "process: small, need, red, build") || !strings.Contains(out, "se need") {
 		t.Fatalf("se new dupes: %d %q %q", code, out, errs)
 	}
 	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
@@ -260,9 +217,8 @@ func TestSeveralStepsWrittenAtOnce(t *testing.T) {
 	x, write, tests := small(t)
 	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
 	write("docs/need.md", goodNeed)
-	write("docs/shape.md", goodShape)
 	write("tests/test_dupes.py", goodTest)
-	for _, c := range []struct{ id, left string }{{"need", "docs/shape.md"}, {"shape", "tests/test_dupes.py"}, {"red", ""}} {
+	for _, c := range []struct{ id, left string }{{"need", "tests/test_dupes.py"}, {"red", ""}} {
 		code, out, errs := run(x, "", c.id)
 		if code != 0 || !strings.Contains(out, c.left) || strings.Contains(out, "left for") != (c.left != "") {
 			t.Fatalf("se %s: %d %q %q", c.id, code, out, errs)
@@ -360,5 +316,68 @@ func TestFromSmallToFull(t *testing.T) {
 	code, out, errs := run(x, "", "state")
 	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "se-005") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
+	}
+}
+
+// built is a small project with every step green.
+func built(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
+	t.Helper()
+	x, write, tests := small(t)
+	for _, s := range []struct {
+		id, path, text string
+		exit           int
+	}{{"need", "docs/need.md", goodNeed, 0}, {"red", "tests/test_dupes.py", goodTest, 1}, {"build", "src/dupes.py", goodCode, 0}} {
+		write(s.path, s.text)
+		tests(s.exit, "Ran 2 tests in 0.001s")
+		if code, _, errs := run(x, "", s.id); code != 0 {
+			t.Fatalf("se %s: %q", s.id, errs)
+		}
+	}
+	return x, write, tests
+}
+
+// The person changes a line by hand and says nothing: the agent hears of it with their next message, with the words
+// before and after and the tests that name the line.
+func TestAHandEditIsTold(t *testing.T) {
+	x, write, _ := built(t)
+	if got := state.Tell(x); !strings.Contains(got, "every step is green") || strings.Contains(got, "changed since") {
+		t.Errorf("nothing changed: %q", got)
+	}
+	write("docs/need.md", strings.Replace(goodNeed, "discover -s tests", "discover tests", 1))
+	if got := state.Tell(x); strings.Contains(got, "R2") {
+		t.Errorf("only the test command changed: %q", got)
+	}
+	write("docs/need.md", strings.Replace(goodNeed, "one group with both", "two groups", 1))
+	got := state.Tell(x)
+	for _, want := range []string{"R1 was:", "one group with both", "R1 is now:", "two groups", "tests/test_dupes.py", "person's word"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the agent does not hear %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "R2") {
+		t.Errorf("R2 did not change: %q", got)
+	}
+}
+
+// A line that changed and whose tests did not is refused at red, also when another line got its test; a changed test, or
+// the word that the test still fits, ends the step.
+func TestATestOfTheOldWordsIsRefused(t *testing.T) {
+	x, write, tests := built(t)
+	need := strings.Replace(goodNeed, "one group with both", "two groups", 1) +
+		"- R3 It counts the groups | example: two groups -> 2 groups\n"
+	write("docs/need.md", need)
+	code, out, errs := run(x, "", "need")
+	if code != 0 || !strings.Contains(out, "R1 changed (tests: tests/test_dupes.py)") || !strings.Contains(out, "R3 is new") {
+		t.Fatalf("se need: %d %q %q", code, out, errs)
+	}
+	withR3 := goodTest + "\n    def test_r3_counts(self):\n        self.assertEqual(dupes.count(), 2)\n"
+	write("tests/test_dupes.py", withR3)
+	tests(1, "Ran 3 tests in 0.001s\nFAILED (failures=1)")
+	if code, _, errs = run(x, "", "red"); code != 2 || !strings.Contains(errs, "R1 now says") || strings.Contains(errs, "R2 now") {
+		t.Fatalf("a test of the old words: %d %q", code, errs)
+	}
+	write("tests/test_dupes.py", strings.Replace(withR3, `[["a", "b"]]`, `[["a"], ["b"]]`, 1))
+	if code, _, errs = run(x, "", "red"); code != 0 {
+		t.Errorf("a changed test: %q", errs)
 	}
 }

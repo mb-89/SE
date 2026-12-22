@@ -67,6 +67,7 @@ type States struct {
 	Open      []string            // steps with changed owned files after their checkpoint, in model order
 	Changed   map[string][]string // the changed owned files of each open step
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
+	At        map[string]string   // the commit of each step's latest checkpoint
 	Missing   map[string][]string // what the output of a step with a checkpoint does not say
 	Early     []Early
 	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
@@ -79,7 +80,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}}
+		Missing: map[string][]string{}, At: map[string]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -109,6 +110,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			continue
 		case checkpoint[id] == "" && Holds(g, log[i:], byID[id]):
 			checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+			st.At[id] = c.ID
 		}
 		if last == "" {
 			last = c.ID

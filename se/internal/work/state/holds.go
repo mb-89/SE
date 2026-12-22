@@ -408,3 +408,39 @@ func Files(f sio.Files, p string) int {
 	}
 	return n
 }
+
+// Items gives the items of the prefix that a text defines, by id: each as its first paragraph.
+func Items(text, prefix string) map[string]string {
+	out := map[string]string{}
+	for _, id := range itemIDs(text, prefix) {
+		first, _, _ := strings.Cut(item(text, prefix, id), "\n\n") // what stands after a blank line is no part of it
+		out[id] = strings.Join(strings.Fields(first), " ")
+	}
+	return out
+}
+
+// IDs gives the ids of the items that a text defines, in their order.
+func IDs(text, prefix string) []string { return itemIDs(text, prefix) }
+
+// blockStart finds the line that starts a test in the common languages.
+var blockStart = regexp.MustCompile(`^\s*(?:async\s+)?(?:def|func|fn|class|it|test|describe|public|void|@Test|@test)\b`)
+
+// TestsOf gives the tests in a text that name the item id: each from its first line to the next test. A text with no
+// test that names it gives none.
+func TestsOf(text, id string) []string {
+	var blocks []string
+	for i, l := range strings.Split(text, "\n") {
+		if i == 0 || blockStart.MatchString(l) {
+			blocks = append(blocks, l)
+			continue
+		}
+		blocks[len(blocks)-1] += "\n" + l
+	}
+	var out []string
+	for _, b := range blocks {
+		if names(b, id) {
+			out = append(out, strings.TrimSpace(b))
+		}
+	}
+	return out
+}

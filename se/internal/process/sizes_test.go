@@ -21,13 +21,13 @@ func usesOfSize(t *testing.T, size string) []Use {
 	return m.Uses()
 }
 
-// The small process keeps the chain with five steps; the full one ends each chapter with its preparation and gate.
+// The small process keeps the chain with three steps; the full one ends each chapter with its preparation and gate.
 func TestSizes(t *testing.T) {
 	var ids []string
 	for _, u := range usesOfSize(t, Small) {
 		ids = append(ids, u.ID)
 	}
-	if want := []string{"need", "shape", "red", "build", "acceptance"}; !slices.Equal(ids, want) {
+	if want := []string{"need", "red", "build"}; !slices.Equal(ids, want) {
 		t.Errorf("small: %v, want %v", ids, want)
 	}
 	ids = nil

@@ -30,6 +30,7 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
+	At        map[string]string   // the commit of each step's latest checkpoint
 	Size      string              // the size of the installed process: small or full
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1)
@@ -58,7 +59,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
-	st.Missing = ws.Missing
+	st.Missing, st.At = ws.Missing, ws.At
 	st.Size = process.SizeOf(x.Files)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)

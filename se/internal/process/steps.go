@@ -59,7 +59,7 @@ func knowsStepsOf(m, other *Model) {
 			known[r] = true
 		}
 	}
-	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
+	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes", "shape", "acceptance"} // the processes before this one
 	for _, u := range other.uses {
 		add = append(add, u.ID)
 	}
