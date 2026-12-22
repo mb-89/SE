@@ -232,7 +232,7 @@ func (w *owned) tree() []string {
 // IT1.6: a change of the settings, the modules or what Git ignores makes the owner check the whole tree again; a write of
 // the same bytes does not. After lost events it finds what changed.
 func TestOwnerReadsTheTreeAgain(t *testing.T) {
-	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "package src\n", "docs/b.md": "B.\n"})
+	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "// serves: Q9\npackage src\n", "docs/b.md": "B.\n"})
 	if got := w.open(); !slices.Equal(got, []string{"doc-001 docs/a.md", "trc-001 src/f.go"}) {
 		t.Fatalf("at the start: %v", got)
 	}
@@ -254,6 +254,22 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	}
 	if got := w.open(); !slices.Equal(got, []string{"trc-001 docs/new.md"}) {
 		t.Errorf("after lost events: %v", got)
+	}
+}
+
+// trc-001: code with no serves line is a finding from the first item of the project on, and no more after the last one.
+func TestOwnerFollowsTheFirstItem(t *testing.T) {
+	w := newOwned(t, map[string]string{"app.py": "x = 1\n", "docs/a.md": "A.\n"})
+	if got := w.open(); len(got) != 0 {
+		t.Fatalf("a project with no item: %v", got)
+	}
+	w.edit("docs/a.md", "---\nid: S1\nkind: story\n---\n")
+	if got := w.open(); !slices.Equal(got, []string{"trc-001 app.py"}) {
+		t.Errorf("with the first item: %v", got)
+	}
+	w.edit("docs/a.md", "A.\n")
+	if got := w.open(); len(got) != 0 {
+		t.Errorf("without it again: %v", got)
 	}
 }
 

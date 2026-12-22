@@ -272,6 +272,16 @@ func (o *Owner) pull() error {
 		}
 		o.due[p] = o.due[p]
 	}
+	if len(ch.IDs) > 0 && o.project.some != nil { // the first item of the project came, or the last one went
+		n, err := items.AskItems(o.x.Hub, ModuleName)
+		if err != nil {
+			return err
+		}
+		if some := n > 0; some != *o.project.some {
+			o.project.some = &some
+			o.dueWhere(func(f followed) bool { return f.rests.none })
+		}
+	}
 	ids, twice := setOfAll(ch.IDs), setOfAll(ch.Twice)
 	o.dueWhere(func(f followed) bool {
 		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
