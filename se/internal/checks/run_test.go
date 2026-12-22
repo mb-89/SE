@@ -212,3 +212,12 @@ func TestOneFindingsWritePerRun(t *testing.T) {
 		t.Errorf("open findings %d (%v); want the %d the run found", len(o.Findings), err, len(res.Found))
 	}
 }
+
+// A serves line counts in any letter case, for the uses that a contract owes as for the trace of the file.
+func TestServedByAnyLetterCase(t *testing.T) {
+	for _, b := range []string{"// Serves: C1.u1\n", "// serves: C1.u1\n", "# SERVES: C1.u1\n"} {
+		if got := servedBy([]byte(b)); !slices.Equal(got, []string{"C1.u1"}) {
+			t.Errorf("%q serves %v; want C1.u1", b, got)
+		}
+	}
+}
