@@ -16,7 +16,17 @@ type Note struct{ Cause, Remedy string }
 
 // note makes a Note of one line (C43): of a text with several lines, such as a program's output, the first line
 // that is not blank.
-func note(cause, remedy string) Note { return Note{first(cause), first(remedy)} }
+func note(cause, remedy string) Note {
+	n := Note{first(cause), first(remedy)}
+	if sio.NoIdentity(cause) && !strings.Contains(remedy, IdentityRemedy) {
+		n.Remedy = IdentityRemedy + "; then " + n.Remedy
+	}
+	return n
+}
+
+// IdentityRemedy is how the person gives Git an identity by hand. Without it no commit of SE works, so each answer
+// whose cause is Git's word about it names this first.
+const IdentityRemedy = `git config --global user.name "<your name>"; git config --global user.email "<your email>"`
 
 // first gives the first line of s that is not blank. A parenthesis that the cut leaves open is closed, so the line
 // reads whole: "cannot commit in p (Author identity unknown)" (CR-13 #845).

@@ -10,6 +10,7 @@ import (
 	stdio "io"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"se/internal/msg"
@@ -232,6 +233,11 @@ type Moved struct{ Remote, Branch, Now string }
 
 func (m *Moved) Error() string {
 	return "the remote moved: " + m.Remote + "/" + m.Branch + " is at " + m.Now
+}
+
+// NoIdentity says whether the text of Git says that it knows no author or committer.
+func NoIdentity(text string) bool {
+	return strings.Contains(text, "identity unknown") || strings.Contains(text, "auto-detect email") || strings.Contains(text, "empty ident")
 }
 
 // Identity is the identity Git commits with (CR-13 #846). Only Installation uses it (VC1 D4).

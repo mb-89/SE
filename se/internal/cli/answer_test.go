@@ -11,7 +11,7 @@ func TestOneLine(t *testing.T) {
 		{"cannot check out main (error: Your local changes to the following files would be overwritten by checkout:\n\tch6/contracts.json\nPlease commit your changes or stash them before you switch branches.\nAborting)",
 			"cannot check out main (error: Your local changes to the following files would be overwritten by checkout:)"},
 		// CR-13 #845: a parenthesis that the cut leaves open is closed, so the line is whole
-		{"cannot commit in p (Author identity unknown\n\n*** Please tell me who you are.\n)", "cannot commit in p (Author identity unknown)"},
+		{"cannot commit in p (no identity\n\n*** Please tell me who you are.\n)", "cannot commit in p (no identity)"},
 		{"a (b (c\nd))", "a (b (c))"},
 		{"\n \nfatal: no branch\nmore\n", "fatal: no branch"},
 		{"one line", "one line"},
@@ -24,6 +24,19 @@ func TestOneLine(t *testing.T) {
 				t.Errorf("%q", e)
 			}
 		}
+	}
+}
+
+// A commit without an identity of Git: the remedy gives one first, once, and then says how to go on.
+func TestNoIdentityHasItsRemedy(t *testing.T) {
+	for _, cause := range []string{"cannot merge work (Committer identity unknown\n\n*** Please)", "no commit (fatal: unable to auto-detect email address (got 'a@b.(none)'))",
+		"no commit (fatal: empty ident name (for <a@b>) not allowed)"} {
+		if got := Fail(cause, "se push again").Note.Remedy; got != IdentityRemedy+"; then se push again" {
+			t.Errorf("%s: %q", cause, got)
+		}
+	}
+	if got := Fail("Author identity unknown", IdentityRemedy).Note.Remedy; got != IdentityRemedy {
+		t.Errorf("twice: %q", got)
 	}
 }
 

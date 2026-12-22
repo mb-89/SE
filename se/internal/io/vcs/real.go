@@ -619,8 +619,7 @@ type RealIdentity struct {
 func (r RealIdentity) Identity() (string, string, error) {
 	out, err := (&Real{Dir: cmp.Or(r.Dir, "."), Env: r.Env}).git("", "var", "GIT_AUTHOR_IDENT")
 	if err != nil {
-		if m := err.Error(); strings.Contains(m, "identity unknown") || strings.Contains(m, "auto-detect") ||
-			strings.Contains(m, "empty ident") {
+		if sio.NoIdentity(err.Error()) {
 			return "", "", nil
 		}
 		return "", "", err
