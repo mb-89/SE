@@ -1,0 +1,42 @@
+{
+  "id": "D-1",
+  "title": "The brake report names the road",
+  "bottom_line": "The report gains the road surface and loses the free remark.",
+  "overview": "The report of the brake test changes in two places, because two tests could not be compared.",
+  "baseline": "brake-report at version 3",
+  "reason": "Two reports with different roads looked alike.",
+  "changes": [
+    {
+      "id": "C1",
+      "kind": "add",
+      "subject": "Road surface",
+      "to": "dry, wet or ice",
+      "reason": "The distance depends on it.",
+      "traces_to": [
+        "F12"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "remove",
+      "subject": "Remark",
+      "from": "a free text",
+      "reason": "Nobody read it.",
+      "traces_to": [
+        "F12",
+        "Q3"
+      ]
+    }
+  ],
+  "impact": [
+    {
+      "id": "I1",
+      "item": "The template of the report",
+      "touched_by": [
+        "C1",
+        "C2"
+      ],
+      "needs": "a new version"
+    }
+  ]
+}
