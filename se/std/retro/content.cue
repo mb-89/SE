@@ -23,7 +23,8 @@ template: {name: "retro", version: "1.1.0", ancestry: []}
 	}
 })
 
-#Finding: close({what!: string, evidence!: string, action!: string})
+// issue: the issue that the finding went to.
+#Finding: close({what!: string, evidence!: string, action!: string, issue?: int & >0})
 
 #Decision: close({
 	id!:    =~"^decision-[0-9]{2,}$" | "anything-else"

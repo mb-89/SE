@@ -8,7 +8,7 @@ import (
 func same(s string) string { return s }
 
 func classes() []Class {
-	return []Class{{"Costly steps", []Finding{{"`go build`", "31 % of the working time in 9 runs", "make it faster, or run it less often"}}}}
+	return []Class{{"Costly steps", []Finding{plan("`go build`", "31 % of the working time in 9 runs", "make it faster, or run it less often")}}}
 }
 
 func last() []Decision { return []Decision{{ID: AnythingElse, Title: "Anything else?", Says: "x"}} }
@@ -51,7 +51,7 @@ func TestOnlyContestedFindingsAsk(t *testing.T) {
 		t.Errorf("the manifest:\n%s", m)
 	}
 	for file, wants := range map[string][]string{
-		"what-we-change.md": {"The facts. 4 findings in 2 classes. 1 is a decision of yours.",
+		"what-we-change.md": {"The facts. 4 findings in 2 classes. 1 is a decision of yours. 3 have no issue yet.",
 			"| the check of the texts takes long | 31 % of the time \\| one run | [[decision-01\\|your decision]] |", "| the start | a note | start less |"},
 		"the-person-decides.md": {"1 decision waits for you.", "[[decision-01|the check of the texts takes long]]: open"},
 		"decision-01.md":        {"- **A** (recommended): Changed: check what changed", "- **B**: Nightly: check at night", "```pugh\n", "prefer:\n        - today", "Today: every text is checked"},
@@ -121,5 +121,30 @@ func TestJudgeAgain(t *testing.T) {
 	ds[0].Answer = &Answer{Act: Bless}
 	if _, _, _, err := Judge(cs, ds, twoWays, same); err == nil || !strings.Contains(err.Error(), "answered it already") {
 		t.Errorf("an answered decision: %v", err)
+	}
+}
+
+// serves: F22.d
+// The report names the issue of each finding: a whole class at once, or one finding. What a person does on this machine needs
+// none, and neither does a decision.
+func TestTheReportNamesWhereAFindingWent(t *testing.T) {
+	cs, ds, _, err := Judge(append(classes(), Class{missingLogs, []Finding{plan("a log", "gone", "keep it")}}), last(),
+		twoWays+"- {class: Costly steps, what: the lint, evidence: e, action: run it once}\n", same)
+	if err != nil || Unfiled(cs) != 2 {
+		t.Fatalf("%v, %d without an issue", err, Unfiled(cs))
+	}
+	cs, ds, n, err := Judge(cs, ds, "- {class: costly steps, what: the lint, issue: 12}\n- {class: Costly steps, issue: 2950}", same)
+	if err != nil || n != 2 || Unfiled(cs) != 0 {
+		t.Fatalf("%v %d %+v", err, n, cs)
+	}
+	s := Renewed("", "", 3, cs, ds)["what-we-change.md"]
+	if !strings.Contains(s, "| run it once (#12) |") || !strings.Contains(s, "or run it less often (#2950) |") || strings.Contains(s, "no issue yet") || strings.Contains(s, "keep it (#") || strings.Contains(s, "your decision]] (#") {
+		t.Errorf("%s", s)
+	}
+	if again, _, _, _ := Judge(cs, ds, "- {class: Costly steps, what: the lint, evidence: more, action: run it once}", same); again[0].Findings[1].Issue != 12 {
+		t.Errorf("the finding lost its issue: %+v", again[0])
+	}
+	if _, _, _, err := Judge(cs, ds, "- {class: Costly steps, what: other, issue: 5}", same); err == nil || !strings.Contains(err.Error(), "no such finding") {
+		t.Errorf("an issue of nothing: %v", err)
 	}
 }

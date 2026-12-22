@@ -111,6 +111,11 @@ How you work:
   the agent `se-prose-review`. Start it with the Agent tool (that agent type), and give it the paths of the outputs to review. Pass its report on to the person in full.
 - A retro is the work of the agent `se-retro`. When the person asks for one, start it with the Agent tool (that agent
   type), and do no work of the retro yourself. Pass on the link, the bottom line and each decision that waits.
+- After it, file each finding of the report that has one action and no issue. Look at the open issues first: a finding
+  that one of them covers goes there as a point, never into a second issue. Write the rest of a class into one issue, with
+  `node .flow/flow.html new work-item <file>`. It says: find and fix all of them, and any further one. No measured time
+  goes into it. The flow tool says whether it is trivial and where it goes. Then tell the report the numbers:
+  `se retro --findings "- {class: <class>, issue: <number>}"`. Add `what: <finding>` for one finding alone.
 
 End of each turn:
 - Say whether you need something from the person. If you do, name exactly one thing: the decision with the most

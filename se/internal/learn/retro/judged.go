@@ -19,11 +19,47 @@ import (
 // judged is one finding as an agent gives it: with an action, or with a decision when two or more ways are good (F22.d).
 type judged struct {
 	Class, What, Evidence, Action string
+	Issue                         int
 	Decision                      *struct {
 		Today    string
 		Criteria []Criterion
 		Ways     []way
 	}
+}
+
+// filed says whether the finding only names the issue of what the report has already.
+func (j judged) filed() bool {
+	return j.Issue > 0 && j.Evidence == "" && j.Action == "" && j.Decision == nil
+}
+
+// file writes the issue to the finding of its class in cs, or with no what to each one there that has none and is no
+// decision; false: there is none.
+func (j judged) file(cs []Class) bool {
+	any := false
+	for _, c := range cs {
+		for i, f := range c.Findings {
+			if strings.EqualFold(c.Name, j.Class) && (f.What == j.What || j.What == "" && f.Issue == 0 && !f.decision()) {
+				c.Findings[i].Issue, any = j.Issue, true
+			}
+		}
+	}
+	return any
+}
+
+// decision says whether the finding waits for a decision of the person, or got one.
+func (f Finding) decision() bool { return strings.HasPrefix(f.Action, choiceMark) }
+
+// Unfiled counts the findings that go into an issue and have none: those with one good way (F22.d).
+func Unfiled(cs []Class) int {
+	n := 0
+	for _, c := range cs {
+		for _, f := range c.Findings {
+			if f.Issue == 0 && !f.decision() && !here(c.Name) {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 type way struct {
@@ -38,7 +74,8 @@ const choiceMark = "[["
 func (c Class) Each(f func(string) string) Class {
 	c.Name, c.Findings = f(c.Name), slices.Clone(c.Findings)
 	for i, x := range c.Findings {
-		c.Findings[i] = Finding{f(x.What), f(x.Evidence), f(x.Action)}
+		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+		c.Findings[i] = x
 	}
 	return c
 }
@@ -104,7 +141,7 @@ func (j *judged) settle() (faults []string) {
 // better than the others and than today.
 func (j judged) asDecision(id string) Decision {
 	d := Decision{ID: id, Title: j.What, Says: "The recommended option is done, or the one that you pick.", Today: j.Decision.Today, Criteria: j.Decision.Criteria,
-		Findings: []Finding{{j.What, j.Evidence, "the chosen option"}}}
+		Findings: []Finding{plan(j.What, j.Evidence, "the chosen option")}}
 	best, ties := 0, 0
 	for i, w := range j.Decision.Ways {
 		o := Option{ID: string(rune('A' + i)), Text: w.Name + ": " + w.Action, Marks: w.Marks}
@@ -129,7 +166,8 @@ func (j judged) asDecision(id string) Decision {
 // Judge adds the findings in text, a YAML list, to the classes and the decisions of a retro, each text through clean, and
 // gives their number. A class with the name of one that is there joins it. A finding with two or more good ways is a decision
 // of the person (F22.d); every other one has its action, and asks nobody. A finding that its class has already takes the place
-// of the old one, but not once its decision is answered. With a fault, it names all of them and adds nothing.
+// of the old one, but not once its decision is answered. A finding with only its class, its what and an issue says where that
+// finding went; with no what, where the whole class went. With a fault, it names all of them and adds nothing.
 func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([]Class, []Decision, int, error) {
 	refuse := func(cause string) error {
 		return &msg.Refusal{Cause: "the findings are not added: " + cause,
@@ -172,7 +210,16 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 				one(&d.Ways[k].Action)
 			}
 		}
+		if j.filed() {
+			if !j.file(out) {
+				faults = append(faults, fmt.Sprintf("finding %d: the report has no such finding without an issue", i+1))
+			}
+			continue
+		}
 		bad := j.settle()
+		if j.Issue < 0 {
+			bad = append(bad, "the issue is no number of one")
+		}
 		was := slices.IndexFunc(open, func(d Decision) bool { return d.Title == j.What })
 		if was >= 0 && open[was].Answer != nil {
 			bad = append(bad, "the person answered it already")
@@ -194,8 +241,11 @@ func Judge(cs []Class, ds []Decision, text string, clean func(string) string) ([
 		if at < 0 {
 			at, out = len(out), append(out, Class{Name: j.Class})
 		}
-		c, f := &out[at], Finding{j.What, j.Evidence, j.Action}
+		c, f := &out[at], Finding{j.What, j.Evidence, j.Action, j.Issue}
 		if k := slices.IndexFunc(c.Findings, func(o Finding) bool { return o.What == f.What }); k >= 0 {
+			if f.Issue == 0 {
+				f.Issue = c.Findings[k].Issue
+			}
 			c.Findings[k] = f
 		} else {
 			c.Findings = append(c.Findings, f)
