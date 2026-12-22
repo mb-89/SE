@@ -71,7 +71,7 @@ func push(x sio.IO, schema state.Schema) cli.Answer {
 		return slices.ContainsFunc(onMain, func(m sio.Commit) bool { return m.ID == c.ID })
 	})
 	to := target{main: main, remote: remote, far: far, base: base}
-	if from >= 0 {
+	if from > 0 {
 		to.from = mine[from].ID
 	}
 	if from == 0 {
@@ -127,7 +127,7 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 			fix += fmt.Sprintf("; a file that it refuses stays in its commit: git reset --soft %.7s, then commit again without it", to.from)
 		}
 		if to.far != "" && to.far != to.base { // commits from before this push
-			fix += fmt.Sprintf("; what it names in %s itself goes with git branch -f %s %s/%s: that drops the commits %s/%s..%s",
+			fix += fmt.Sprintf("; what it names in %s itself goes when a person runs git branch -f %s %s/%s: that drops the commits %s/%s..%s",
 				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
 		}
 	}

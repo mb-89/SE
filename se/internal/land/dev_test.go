@@ -297,6 +297,30 @@ func TestPushDevToANewRemote(t *testing.T) {
 	}
 }
 
+// The remote refuses commits that stand in the dev branch from before: only a person may move that branch back, for the
+// guard refuses it to an agent. With no new work the answer names no commit of the work branch.
+func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	_ = g.Checkout("main")
+	_ = tree.Seed("d.md", []byte("d\n"))
+	if _, err := g.Commit("d", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{"d.md"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("work")
+	b.Refuse("denied by policy")
+	const back = "goes when a person runs git branch -f main origin/main"
+	refusedDev(t, x, "not pushed, main is as before", back)
+	_ = g.Checkout("main")
+	if err := g.CheckoutNew("none"); err != nil {
+		t.Fatal(err)
+	}
+	refusedDev(t, x, "not pushed, main is as before", back)
+	if a := Push(x, schema()); strings.Contains(a.Note.Remedy, "git reset --soft") {
+		t.Errorf("no new work: %+v", a)
+	}
+}
+
 // HND1 (the person's decision of 20 Dec): a push to dev that would add a handover file is refused, and main stays.
 func TestPushDevRefusesAHandover(t *testing.T) {
 	x, tree, g := world(t)
