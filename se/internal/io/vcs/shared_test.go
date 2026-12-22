@@ -57,9 +57,10 @@ func TestOneStatusSaysWhatTwoCommandsSay(t *testing.T) {
 		{"a file only touched", true, func(_ func(...string), _ func(string, string), dir string) {
 			_ = os.Chtimes(filepath.Join(dir, "a"), time.Now(), time.Now().Add(-time.Hour))
 		}},
-		{"new files, one with a strange name, one ignored, one local", true, func(_ func(...string), put func(string, string), _ string) {
+		{"new files, one with a strange name, one ignored, one local", true, func(_ func(...string), put func(string, string), dir string) {
 			put("new", "x")
-			put("d/ü n \"q\"", "x")
+			put("d/ü n", "x")
+			_ = os.WriteFile(filepath.Join(dir, "d", "ü n \"q\""), []byte("x"), 0o600) // not every file system takes the quotes
 			put("x.log", "x")
 			put(".se/op.log", "x")
 		}},
@@ -434,7 +435,7 @@ func TestAPartOfATreeIsReadOnce(t *testing.T) {
 	if _, err := part("d/in/").Files("HEAD"); err != nil {
 		t.Fatal(err)
 	}
-	same(a, "refs/heads/main:d", "d/in/x", "d/y") // the list of before leaves out d/in/
+	same(a, "refs/heads/main:d", "d/in/x", "d/y")                     // the list of before leaves out d/in/
 	quiet(part(".se/results/"), "refs/heads/main:d", "d/in/x", "d/y") // what it leaves out is elsewhere
 	quiet(part(), "refs/heads/main:d/y", "d/y")
 	quiet(part(), "refs/heads/main:else")
