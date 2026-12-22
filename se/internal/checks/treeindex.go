@@ -123,12 +123,13 @@ func (t *treeIndex) build() {
 			continue
 		}
 		t.bytes[p] = b
-		if it, ok := itemOf(b); md && ok {
-			t.ids[it.id] = true
-		}
 		if md {
-			for _, m := range partID.FindAllSubmatch(b, -1) {
-				t.ids[string(m[1])] = true
+			known := partIDs(b)
+			if it, ok := itemOf(b); ok {
+				known = append(append(known, it.id), facets(it.id, string(b))...)
+			}
+			for _, id := range known {
+				t.ids[id] = true
 			}
 		}
 		if !md {

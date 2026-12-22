@@ -69,9 +69,11 @@ func isCode(p string) bool {
 }
 
 var (
-	// partID is an item that is a part of a page: a row of a table (| F31 | ...) or a section (### DEC-U81 ...).
-	partID    = regexp.MustCompile(`(?m)^(?:\|\s*|#+ )([A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*)(?:\s*\||[ \t]|$)`)
-	facetOf   = regexp.MustCompile(`^(.*\d)\.?[a-z]$`) // a facet of an item: F31.a, DEC-8e
+	rowID     = regexp.MustCompile(`^\s*\|\s*([A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*[a-z]?)\s*\|`)
+	idColumn  = regexp.MustCompile(`(?i)^\s*\|[\s*]*ID[\s*]*\|`)
+	sectionID = regexp.MustCompile(`^#+ ([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
+	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`)          // a facet of an item: F31.a
+	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`) // where the item's text names it: "a. Merge: ..."
 	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*(traces|serves):\s*(.+?)\s*(?:\*/)?$`)
 )
 
@@ -104,6 +106,49 @@ func itemOf(b []byte) (item, bool) {
 		}
 	}
 	return it, ok && it.id != ""
+}
+
+// partIDs gives the items that a page defines beside its own, with their facets: each row of a table whose first column
+// is headed ID (| F31 | ...), and each section that starts with an ID of two parts (### DEC-U81 ...). Another row or
+// heading only mentions an item, or is no item ("## Q4 results"), and an example in a code fence defines none.
+func partIDs(b []byte) []string {
+	var out []string
+	lines, _ := proseLines(b)
+	section, inTable, defines := "", false, false
+	for _, l := range lines {
+		id := section
+		if tableRow.MatchString(l) {
+			if !inTable {
+				inTable, defines = true, idColumn.MatchString(l)
+			}
+			if m := rowID.FindStringSubmatch(l); m != nil && defines {
+				id = m[1]
+				out = append(out, id)
+			}
+		} else {
+			inTable = false
+			if headingLine.MatchString(l) {
+				section, id = "", ""
+				if m := sectionID.FindStringSubmatch(l); m != nil {
+					section, id = m[1], m[1]
+					out = append(out, id)
+				}
+			}
+		}
+		if id != "" {
+			out = append(out, facets(id, l)...)
+		}
+	}
+	return out
+}
+
+// facets gives the facets of the item id that its text names: "F31.a" for "a. Design: ...".
+func facets(id, text string) []string {
+	var out []string
+	for _, m := range facetText.FindAllStringSubmatch(text, -1) {
+		out = append(out, id+"."+m[1])
+	}
+	return out
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
@@ -141,7 +186,7 @@ func untraced(x sio.IO, t *treeIndex, p string, b []byte) []Finding {
 	ks := t.known()
 	if slices.ContainsFunc(to, func(id string) bool {
 		m := facetOf.FindStringSubmatch(id)
-		return ks[id] || m != nil && ks[m[1]]
+		return ks[id] || m != nil && ks[m[1]+"."+m[2]]
 	}) {
 		return nil
 	}
