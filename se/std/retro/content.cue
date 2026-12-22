@@ -36,7 +36,13 @@ template: {name: "retro", version: "1.1.0", ancestry: []}
 	// What exists today. The options are compared with it, by the criteria, with marks from -2 to 2.
 	today?: string & !=""
 	criteria?: [...close({key!: =~"^[a-z][a-z0-9-]*$", label!: string & !="", weight!: int & >=1 & <=5})]
-	options?: [...close({id!: string & !="", text!: string & !="", marks?: [string]: int & >=-2 & <=2})]
+	_keys: [if criteria != _|_ for c in criteria {c.key}]
+	options?: [...close({
+		id!:   string & !=""
+		text!: string & !=""
+		// One mark for each criterion, by its key.
+		if len(_keys) > 0 {marks!: close({for k in _keys {(k)!: int & >=-2 & <=2}})}
+	})]
 	// The option that SE recommends.
 	if options != _|_ {suggest?: or([for o in options {o.id}])}
 	answer?: #Answer
