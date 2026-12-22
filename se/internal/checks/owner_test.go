@@ -357,6 +357,33 @@ func TestOwnerKnowsTheTree(t *testing.T) {
 	}
 }
 
+// The rules that did not run follow the files: they come with the first code file and go with the last one, both in the
+// background and with the answer of se check --all.
+func TestOwnerFollowsTheRulesItLeftOut(t *testing.T) {
+	w := newOwned(t, map[string]string{"docs/a.md": "# A\n"})
+	left := func(what string, want int) {
+		t.Helper()
+		if o, err := Open(w.x); err != nil || !o.Known || len(o.Left) != want {
+			t.Errorf("%s: %+v %v; want %d rules left out", what, o, err, want)
+		}
+	}
+	left("no code", 0)
+	w.edit("src/a.go", "// traces: B\npackage src\n")
+	left("a code file came", 2)
+	w.edit("src/a.go", "")
+	left("the code file went", 0)
+	for _, want := range []int{2, 0} { // the answer of the command, before the owner hears of the change
+		if w.disk().Delete("src/a.go"); want > 0 {
+			_ = w.disk().Seed("src/a.go", []byte("// traces: B\npackage src\n"))
+		}
+		w.src.Emit("src/a.go")
+		if a := Check(w.x, []string{"--all"}); a.Kind != cli.Done || strings.Contains(a.Result, "2 rules not checked") != (want > 0) {
+			t.Errorf("se check --all: %+v; want %d rules left out", a, want)
+		}
+		left("after se check --all", want)
+	}
+}
+
 // With no owner the command checks the tree itself, and leaves the same notes. A tree that every rule checks has none.
 func TestWholeCheckNotesTheRulesItLeftOut(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/a.md": "# A\n", "a/a.go": "package a // traces: s\n"})

@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/msg"
+	wstate "se/internal/work/state"
 )
 
 // Instance is the element instance of the band in the wiring.
@@ -157,6 +158,11 @@ func Refresh(h sio.Hub, fs Files, now time.Time, n Notes) error {
 	} else {
 		if state, err = p.Read(StateName); err != nil {
 			errs = append(errs, err)
+		}
+		for _, m := range state.Messages {
+			if s, ok := m.(*msg.State); ok {
+				errs = append(errs, wstate.Critical(p, s))
+			}
 		}
 		if record, err = p.Read(RecordName); err != nil {
 			errs = append(errs, err)

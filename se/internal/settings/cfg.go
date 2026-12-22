@@ -87,8 +87,14 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	return pick(func(s *msg.Settings) bool { ok, err := run.Match(row{s}); return ok && err == nil }), nil
 }
 
-// noKey is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
-func noKey(ss []*msg.Settings, query string, near []*msg.Settings) error {
+// noKey is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g), or the command of a
+// key that an older part of SE reads.
+func (o *Service) noKey(ss []*msg.Settings, query string, near []*msg.Settings) error {
+	const want = "a key that a manifest declares"
+	if o.Elsewhere != nil && o.Elsewhere(query) {
+		return &msg.Refusal{Cause: "se cfg does not have the key " + query + ": an older part of SE reads it", Expectation: want,
+			Remedy: "run se config show " + query + ", or se config set " + query + ` <value> --project --reason "<why>" in the shell`}
+	}
 	var keys, names []string
 	for _, s := range ss {
 		keys = append(keys, s.Key)
@@ -102,8 +108,11 @@ func noKey(ss []*msg.Settings, query string, near []*msg.Settings) error {
 	if len(names) > 6 {
 		names = append(names[:6], "others")
 	}
-	return &msg.Refusal{Cause: "no setting has the key " + query, Expectation: "a key that a manifest declares",
-		Remedy: "give one of these keys: " + strings.Join(names, ", ")}
+	remedy := "se cfg get '*' lists the keys"
+	if len(names) > 0 {
+		remedy = "give one of these keys: " + strings.Join(names, ", ")
+	}
+	return &msg.Refusal{Cause: "no setting has the key " + query, Expectation: want, Remedy: remedy}
 }
 
 // messages gives ss as messages.
@@ -128,7 +137,7 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, err
 	}
 	if len(out) == 0 {
-		return nil, noKey(ss, query, nil)
+		return nil, o.noKey(ss, query, nil)
 	}
 	return messages(out), nil
 }
@@ -178,7 +187,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case len(matched) == 0, matched[0].Key != key && keyChars(key) && !strings.Contains(key, "*"):
-		return nil, noKey(ss, key, matched) // a bare word is a filter too, and it names no setting the person means
+		return nil, o.noKey(ss, key, matched) // a bare word is a filter too, and it names no setting the person means
 	case len(matched) > 1 && !batch:
 		return nil, &msg.Refusal{Cause: fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
 			Expectation: "a key that matches more than one setting comes with --batch",

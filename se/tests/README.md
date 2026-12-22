@@ -16,7 +16,8 @@ not built yet. The package that turns the line green writes its `setup`, `kind`,
 `source`, `text` and `serves`. The generator keeps a written case while its `text` is the same (under a new id if
 the line moved). A changed line puts it back to pending; a line that is gone removes it. A case that is not built yet
 is red once every package it needs is merged. `ch6/i2/plan.md` and the `needs:` of `ch6/i2/integration.yaml` name the
-packages. A merged package has its design record in `ch7/i2/packages/`. `SE_CASES` with the table
+packages. A merged package has its design record in
+`ch7/i2/packages/`, or its name in `archived.txt` there. `SE_CASES` with the table
 names of `cases/i2` runs only these cases.
 
 The runner is the library `tests/runner` (AT1.1): the case types, the want check, the red and can-fail modes, the
@@ -212,17 +213,6 @@ With `SE_SUITE=1` the runner runs the case, then the grader (`claude -p`, the fi
 the run, its output, the changed files and the transcript. It answers one verdict (pass or fail) and one reason per
 criterion. The case passes by its `pass` rule. The results go to `judged/last.json`. Without `SE_SUITE=1` judged tests
 are skipped and counted.
-
-## Tools (in `ch7/`)
-
-| Tool | Checks |
-|---|---|
-| `python3 ch7/lint.py` | The form of every case: `serves`, status, remedy on every refusal, rubric and pass on every judged test. Also known want keys, and no variable that no contract names. Counts the cases that rely on the exit default. |
-| `python3 ch7/claims.py` | Every unit and the cases that serve it (`ch7/claims.md`). A unit with no ready or judged case is a gap. |
-| `python3 ch7/matrix.py` | The verification matrix. Counts only ready and judged cases; lists the rest as gaps. |
-| `python3 ch7/waves.py` | The waves (`--check` checks them without writing). |
-
-Each exits 1 when it finds an error or a gap.
 
 ## Stand-ins and fakes
 

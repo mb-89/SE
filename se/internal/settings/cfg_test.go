@@ -206,6 +206,22 @@ func TestRefusedSetChangesNothing(t *testing.T) {
 	refused(t, err, "finding.level")
 }
 
+// A setting that an older part of SE reads is no unknown key: the refusal names the command that has it. A key that is
+// like no other gets no guess.
+func TestRefusalOfAKeyNamesWhatHelps(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: ""})
+	x.h.GivenMessages("registry/manifests", types())
+	x.s.Elsewhere = func(key string) bool { return key == "learn.retro_every" }
+	x.serve(t)
+	for key, want := range map[string]string{"learn.retro_every": "run se config show learn.retro_every, or se config set learn.retro_every",
+		"something.else.entirely": "se cfg get '*' lists the keys"} {
+		_, err := x.ask("", GetName, map[string]any{"query": key})
+		refused(t, err, want)
+		_, err = x.ask("s-1", SetName, session(key, "5"))
+		refused(t, err, want)
+	}
+}
+
 // The query forms of cfg get: a key, a key pattern, the short form of a filter and a Bases filter.
 func TestQueryForms(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: "", ChatFile("s-1"): "finding.level: warn\n"})

@@ -16,13 +16,9 @@ func TestPushHasTwoDoors(t *testing.T) {
 	if _, err := x.VCS.Commit("docs: a", nil, []string{"docs"}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := run(x, "", "push"); code != 2 || !strings.Contains(errs, "run se check --all") {
-		t.Errorf("se push before a check: %d %q; want the refusal that names se check --all", code, errs)
-	}
-	run(x, "", "check", "--all")
-	code, out, errs := run(x, "", "push")
+	code, out, errs := run(x, "", "push") // no check ran yet: the push runs it
 	if code != 0 || !strings.Contains(out, "main") {
-		t.Errorf("se push after the check: %d %q %q; want the work on main", code, out, errs)
+		t.Errorf("se push: %d %q %q; want the work on main", code, out, errs)
 	}
 	if b, err := x.VCS.Show("main", "docs/a.md"); err != nil || string(b) != "# A\n" {
 		t.Errorf("main holds docs/a.md: %q %v", b, err)

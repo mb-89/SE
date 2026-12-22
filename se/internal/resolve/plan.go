@@ -9,6 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/api"
 	"se/internal/msg"
 )
 
@@ -50,7 +51,7 @@ func ReadProject(data []byte) (Project, error) {
 		} `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return Project{}, &msg.Refusal{ID: IDProject, Cause: "se.yaml does not read: " + err.Error(),
+		return Project{}, &msg.Refusal{ID: IDProject, Cause: "se.yaml does not read: " + api.YAMLCause(err),
 			Expectation: "se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
 			Remedy:      "correct se.yaml"}
 	}

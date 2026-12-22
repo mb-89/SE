@@ -257,8 +257,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			return slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
 				slices.ContainsFunc(deps, func(d string) bool { return dirs[d] == was }))
 		})
+		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
+			return s.ask.Wants(path.Join(dirs[ip], f) + "::" + buildName)
+		})
 		if len(tests) == 0 {
-			if touched && slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool { return s.ask.Wants(path.Join(dirs[ip], f)) }) {
+			if touched && wanted {
 				build = append(build, ip)
 			}
 			continue
@@ -305,8 +308,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		for _, id := range c.Run {
 			g.tests = append(g.tests, byID[id])
 		}
-		if len(g.tests) > 0 {
+		switch {
+		case len(g.tests) > 0:
 			todo = append(todo, g)
+		case wanted && len(s.ask.Names) > 0: // its code is named, and no test of it
+			build = append(build, ip)
 		}
 	}
 	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
@@ -379,7 +385,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: text,
+			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text),
 				took: report.took[t.key()]})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
@@ -424,7 +430,7 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 			}
 		}
 		for _, ip := range part {
-			text, dir := broken[ip], dirs[ip]
+			text, dir := slashed(broken[ip]), dirs[ip]
 			switch {
 			case text == "":
 				out.built = append(out.built, dir)
@@ -443,6 +449,14 @@ func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]go
 		}
 	}
 	return nil
+}
+
+// windowsPlace is a place that the compiler names on Windows: "a\\a.go:4:11: ".
+var windowsPlace = regexp.MustCompile(`(?m)^(\s*)((?:[\w.+-]+\\)+[\w.+-]+\.go):(\d+)`)
+
+// slashed gives the text of the compiler with its places as every other path of SE: with slashes.
+func slashed(text string) string {
+	return windowsPlace.ReplaceAllStringFunc(text, func(m string) string { return strings.ReplaceAll(m, `\`, "/") })
 }
 
 // buildName is the name of the result of a package that does not build, in the place of a test's name.

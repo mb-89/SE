@@ -23,6 +23,9 @@ const (
 	FlakyRule = "tst-005"
 )
 
+// twoResults ends the cause of the finding of a flaky test.
+const twoResults = " gave a pass and a fail on the same inputs"
+
 // findings gives the findings of the tests that ran: the three rules closed on each test file, then per test an
 // error for a fail (tst-001) or for no pass since a change (tst-004, a pending test), and a note for a flaky
 // result (tst-005).
@@ -45,11 +48,11 @@ func findings(tests []Result) []api.Finding {
 				Cause: name + failed, Remedy: "fix it, then se test"})
 		case "pending":
 			out = append(out, api.Finding{Rule: AffectedRule, Path: file, Line: t.line, Severity: "error",
-				Cause: name + " has no pass since a change it builds from", Remedy: "se test " + file})
+				Cause: name + noPass, Remedy: "se test " + file})
 		}
 		if t.Flaky {
 			out = append(out, api.Finding{Rule: FlakyRule, Path: file, Line: t.line, Severity: "info",
-				Cause:  name + " gave a pass and a fail on the same inputs",
+				Cause:  name + twoResults,
 				Remedy: "make " + name + " give one result for its inputs; the note closes when its inputs change"})
 		}
 	}

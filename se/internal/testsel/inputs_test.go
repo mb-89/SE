@@ -122,7 +122,7 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	ranNow(x, &runs, "--all")
 	fail["m/b.TestB"] = true
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, "another tree", nil); err != nil || o.Failed != 1 {
+	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {

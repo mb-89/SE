@@ -196,12 +196,12 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 	})
 	t.Run("folders: the harness's own folders, Claude Code's config folder and ~/.claude (CR-7 G3)", func(t *testing.T) {
-		h := make(t).h
-		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != "/home/p/.claude" {
+		h, claude := make(t).h, filepath.FromSlash("/home/p/.claude")
+		if got := h.Folders(map[string]string{"HOME": "/home/p"}); len(got) != 1 || got[0] != claude {
 			t.Fatalf("got %q", got)
 		}
 		got := h.Folders(map[string]string{"HOME": "/home/p", "CLAUDE_CONFIG_DIR": "/cfg"})
-		if len(got) != 2 || got[0] != "/cfg" || got[1] != "/home/p/.claude" {
+		if len(got) != 2 || got[0] != "/cfg" || got[1] != claude {
 			t.Fatalf("with the config folder: %q", got)
 		}
 		if got := h.Folders(nil); len(got) != 0 {

@@ -12,13 +12,14 @@ import (
 	"strconv"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/clock"
 )
 
 // The thin hook forwarder (AB1.5 H10, DEC-U84): it posts a hook event as it is to the local door and gives the
 // daemon's answer. It holds no rule, no contract and no hub client. With no answer it gives nothing: the call
 // passes. A SessionStart with no answer starts the hub (H11), unless SE's hub is off (SE_HUB_OFF=1, HUB1.3). A
-// SessionStart that still has no answer tells the agent that SE is not running (PS3.7).
+// SessionStart that still has no answer tells the agent so (PS3.7).
 
 // wait is how long the forwarder waits for the daemon (H10).
 const wait = 2 * time.Second
@@ -31,12 +32,15 @@ type World struct {
 	Read       func(path string) ([]byte, error)
 	Post       func(url string, hdr http.Header, body []byte) ([]byte, error)
 	Spawn      func() error // starts the hub daemon, detached
-	Pause      func()       // waits a little between two tries of a SessionStart
+	Clock      sio.Clock
 }
 
-// tries is how often a SessionStart is posted again after the hub was started: the daemon needs a moment before
-// its door listens (pause each time, 1.5 s in all).
-const Tries = 30
+// StartWait is how long a SessionStart waits for the hub that it started: as long as a start may take (hub.startWait;
+// a test of the hub compares the two). The harness gives this hook more time than that.
+const StartWait = 4 * time.Second
+
+// pause is the time between two posts of a SessionStart that waits.
+const pause = 50 * time.Millisecond
 
 // headers maps each header the daemon reads to the variable it carries (bridgehead's RoleHeader and the others).
 func headers() map[string]string {
@@ -50,11 +54,9 @@ func Forward(w World, in []byte) string {
 		// Nothing starts the daemon but this: start it, and give it a moment, so the session's first message
 		// still names SE. A failed start passes too: the next SessionStart tries again.
 		if w.Spawn() == nil {
-			for range Tries {
-				w.Pause()
-				if answer, err = ask(w, in); err == nil {
-					break
-				}
+			for end := w.Clock.Now().Add(StartWait); err != nil && w.Clock.Now().Before(end); {
+				w.Clock.Sleep(pause)
+				answer, err = ask(w, in)
 			}
 		}
 	}
@@ -62,7 +64,7 @@ func Forward(w World, in []byte) string {
 		// SE is installed, but no daemon answers: say so once. With the hub off on purpose (HUB1.3) it says nothing.
 		if isStart(in) && !errors.Is(err, errNoConfig) && w.Env["SE_HUB_OFF"] != "1" {
 			b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]string{
-				"hookEventName": "SessionStart", "additionalContext": NotRunning}})
+				"hookEventName": "SessionStart", "additionalContext": NoAnswer}})
 			return string(b) + "\n"
 		}
 		return ""
@@ -74,8 +76,10 @@ func Forward(w World, in []byte) string {
 	return string(answer) + "\n"
 }
 
-// NotRunning is the notice of a SessionStart that no daemon answers (PS3.7): every call passes (DEC-U84).
-const NotRunning = "SE is not running: the sentinel does not check tool calls in this session; remedy: RUNME setup repair"
+// NoAnswer is the notice of a SessionStart that no daemon answers in time (PS3.7): every call passes (DEC-U84) until one
+// does. A slow hub can still come, so the notice speaks of now.
+const NoAnswer = "SE does not answer yet: until it does, the sentinel checks no tool call; " +
+	"remedy: run se status, which starts SE; if it is refused, RUNME setup repair"
 
 // errNoConfig: there is no hook.json, so no daemon can answer: SE is not installed for a harness.
 var errNoConfig = errors.New("no hook.json")
@@ -140,5 +144,5 @@ func RealWorld(harness string, env map[string]string, spawn func() error) World 
 	return World{Harness: harness, Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Spawn: spawn,
 		Post: func(url string, hdr http.Header, body []byte) ([]byte, error) {
 			return post(newClient(), url, hdr, body)
-		}, Pause: func() { clock.Real{}.Sleep(50 * time.Millisecond) }}
+		}, Clock: clock.Real{}}
 }

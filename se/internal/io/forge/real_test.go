@@ -34,6 +34,9 @@ func (s *seen) RoundTrip(r *http.Request) (*http.Response, error) {
 // R1 (VC3.1): two reads of the packages of the project on GitHub, read only. Each page of the second is a 304, and
 // X-RateLimit-Used does not move. Needs SE_REAL=1 and SE_PLAN_REPOS (its first repository); it writes nothing.
 func TestUnchangedIssuesCostNoRateReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the real suite runs with SE_REAL=1")
+	}
 	repo := strings.Split(os.Getenv("SE_PLAN_REPOS"), ",")[0]
 	if repo == "" {
 		t.Skip("R1 needs SE_PLAN_REPOS=owner/name and a GitHub token")

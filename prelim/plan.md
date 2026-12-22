@@ -32,54 +32,54 @@ SP1 > MSG1 > HUB1 > IT1 > ST1 > PS3 > PG4 > WQ5 > WQ6 (9 packages)
 | SH1 | Shell-safe commands | Process steps | tool | enabler | - | 2 | 2 | person | medium | - |
 | WE1 | Worker environment | Version control | tool | enabler | SB1 | 2 | 3 | person | medium | - |
 | DI1 | Design input check | Checks | tool | enabler | - | 3 | 3 | person | medium | - |
-| HUB1 | The hub in the se daemon | Hub | enabler | enabler | SP1, MSG1 | 3 | 1 | person | high | [yes](design-input/HUB1.md) |
+| HUB1 | The hub in the se daemon | Hub | enabler | enabler | SP1, MSG1 | 3 | 1 | person | high | yes |
 | RG1 | The tool registry - one source for the command line and MCP | Process steps | port | enabler | MSG1 | 3 | 2 | person | medium | [yes](design-input/RG1.md) |
-| LOG1 | Log | Log | feature | enabler | HUB1 | 4 | 1 | agent | high | [yes](design-input/LOG1.md) |
+| LOG1 | Log | Log | feature | enabler | HUB1 | 4 | 1 | agent | high | yes |
 | SP6 | SE's status bar under the prompt | Agent binding | spike | enabler | - | 4 | 2 | agent | medium | [yes](design-input/SP6.md) |
-| SP7 | Typed commands caught before the model | Agent binding | spike | enabler | - | 4 | 3 | agent | medium | [yes](design-input/SP7.md) |
-| AB1 | The harness plugin and the hook client | Agent binding | port | - | HUB1, MSG1 | 5 | 3 | person | medium | [yes](design-input/AB1.md) |
-| SP4 | GitHub issues as the plan | Work queue | spike | enabler | SB1 | 5 | 2 | agent | high | [yes](design-input/SP4.md) |
-| VC1 | The version control port | Version control | port | enabler | MSG1 | 5 | 1 | agent | high | [yes](design-input/VC1.md) |
+| SP7 | Typed commands caught before the model | Agent binding | spike | enabler | - | 4 | 3 | agent | medium | [yes](https://github.com/mb-89/SE/blob/543b5fc2/prelim/design-input/SP7.md) |
+| AB1 | The harness plugin and the hook client | Agent binding | port | - | HUB1, MSG1 | 5 | 3 | person | medium | yes |
+| SP4 | GitHub issues as the plan | Work queue | spike | enabler | SB1 | 5 | 2 | agent | high | yes |
+| VC1 | The version control port | Version control | port | enabler | MSG1 | 5 | 1 | agent | high | yes |
 | IS1 | Packages as issues and the worker skill | Work queue | tool | enabler | SP4, PC1, RG1, SH1, WE1 | 6 | 1 | person | medium | - |
 | IT1 | Items and the warm index | Items | feature | enabler | HUB1, VC1 | 6 | 2 | person | medium | [yes](design-input/IT1.md) |
-| SP2 | CUE for the process model and the templates | Process steps | spike | - | - | 6 | 3 | agent | high | [yes](design-input/SP2.md) |
+| SP2 | CUE for the process model and the templates | Process steps | spike | - | - | 6 | 3 | agent | high | yes |
 | PL1 | Plan tool - schedule from the issues, shown in the cockpit | Work queue | tool | enabler | IS1 | 7 | 1 | person | high | - |
 | PS2 | Templates with inheritance | Process steps | feature | - | SP2, IT1 | 7 | 3 | person | medium | - |
-| ST1 | Settings | Settings | port | - | IT1 | 7 | 2 | person | high | [yes](design-input/ST1.md) |
-| CK1 | Findings and the push rule | Checks | port | - | MSG1, IT1, ST1 | 8 | 2 | person | high | [yes](design-input/CK1.md) |
+| ST1 | Settings | Settings | port | - | IT1 | 7 | 2 | person | high | yes |
+| CK1 | Findings and the push rule | Checks | port | - | MSG1, IT1, ST1 | 8 | 2 | person | high | yes |
 | IN1 | Installation with the answers file | Installation | port | - | ST1 | 8 | 3 | person | medium | [yes](design-input/IN1.md) |
 | PS3 | Guards and verdicts | Process steps | feature | - | ST1, MSG1, LOG1 | 8 | 1 | person | medium | [yes](design-input/PS3.md) |
 | PS1 | The process model in CUE | Process steps | feature | - | SP2, IT1 | 9 | 1 | person | medium | - |
 | TL1 | Side tools callable as se tool | Installation | tool | - | - | 9 | 2 | agent | high | [yes](design-input/TL1.md) |
-| VC2 | Checkpoints on the work branch | Version control | port | - | VC1 | 9 | 3 | agent | high | [yes](design-input/VC2.md) |
+| VC2 | Checkpoints on the work branch | Version control | port | - | VC1 | 9 | 3 | agent | high | yes |
 | CK2 | Trace derived from what exists | Checks | port | - | IT1, CK1 | 10 | 1 | agent | medium | - |
-| EX1 | Help | Explain | port | - | ST1, PS1 | 10 | 2 | agent | medium | [yes](design-input/EX1.md) |
+| EX1 | Help | Explain | port | - | ST1, PS1 | 10 | 2 | agent | medium | yes |
 | IT2 | Named values | Items | feature | - | IT1, CK1 | 10 | 3 | person | low | - |
-| PS4 | Foreign projects | Process steps | port | - | PS1, PS3 | 11 | 1 | agent | medium | [yes](design-input/PS4.md) |
-| TL2 | Call listener as a side tool | Call listener | tool | - | TL1 | 11 | 2 | person | high | [yes](design-input/TL2.md) |
-| WQ1 | Step states and what next | Work queue | port | - | PS1, VC2, IT1 | 11 | 3 | person | medium | [yes](design-input/WQ1.md) |
-| AB2 | The start port and its ACP adapter | Agent binding | feature | - | HUB1, MSG1, LOG1, IS1 | 12 | 2 | person | high | [yes](design-input/AB2.md) |
-| SP5 | Save in place from a self-contained page | Pages | spike | - | - | 12 | 1 | agent | high | [yes](design-input/SP5.md) |
+| PS4 | Foreign projects | Process steps | port | - | PS1, PS3 | 11 | 1 | agent | medium | yes |
+| TL2 | Call listener as a side tool | Call listener | tool | - | TL1 | 11 | 2 | person | high | yes |
+| WQ1 | Step states and what next | Work queue | port | - | PS1, VC2, IT1 | 11 | 3 | person | medium | yes |
+| AB2 | The start port and its ACP adapter | Agent binding | feature | - | HUB1, MSG1, LOG1, IS1 | 12 | 2 | person | high | yes |
+| SP5 | Save in place from a self-contained page | Pages | spike | - | - | 12 | 1 | agent | high | yes |
 | WQ2 | The plan in GitHub issues | Work queue | feature | - | SP4, PS2, VC1, IS1 | 12 | 3 | person | medium | - |
 | AB4 | Verdicts at the agent's doors and the restated state | Agent binding | feature | - | AB1, AB2, PS3 | 13 | 1 | person | medium | [yes](design-input/AB4.md) |
-| CK3 | Test selection on the Go test cache | Checks | port | - | CK1 | 13 | 3 | agent | medium | [yes](design-input/CK3.md) |
+| CK3 | Test selection on the Go test cache | Checks | port | - | CK1 | 13 | 3 | agent | medium | yes |
 | PG1 | The base page | Pages | feature | - | SP5, IT1 | 13 | 2 | person | medium | - |
-| AB3 | Fallback adapters - headless command line and a person | Agent binding | feature | - | AB2 | 14 | 3 | agent | high | [yes](design-input/AB3.md) |
+| AB3 | Fallback adapters - headless command line and a person | Agent binding | feature | - | AB2 | 14 | 3 | agent | high | yes |
 | PG2 | Forms from templates | Pages | feature | - | PG1, PS2 | 14 | 1 | person | medium | - |
 | PG4 | Reserved acts on a page | Pages | feature | - | PG1, PS3 | 14 | 2 | person | low | - |
 | WQ3 | The dispatcher | Work queue | feature | - | WQ2, AB2 | 15 | 2 | person | medium | - |
 | WQ4 | Workers push their own package to dev | Work queue | feature | - | VC1, CK1, CK3 | 15 | 3 | person | medium | - |
 | WQ5 | Bless and the person's queue | Work queue | feature | - | WQ2, PG2, PG4 | 15 | 1 | person | low | - |
 | LN1 | Notes and the field report | Learn | feature | - | LOG1, AB2, PC1 | 16 | 2 | person | medium | [yes](design-input/LN1.md) |
-| SP3 | jj beside Git for undo only | Undo | spike | - | - | 16 | 3 | agent | high | [yes](design-input/SP3.md) |
+| SP3 | jj beside Git for undo only | Undo | spike | - | - | 16 | 3 | agent | high | yes |
 | WQ6 | The cockpit's queue view | Work queue | feature | - | WQ5, PG1 | 16 | 1 | person | low | - |
 | BM1 | Benchmark replay | Benchmark | tool | - | LOG1, AB1 | 17 | 1 | person | low | - |
-| CK4 | Prose checks through Vale | Checks | feature | - | CK1, IN1 | 17 | 2 | agent | medium | [yes](design-input/CK4.md) |
+| CK4 | Prose checks through Vale | Checks | feature | - | CK1, IN1 | 17 | 2 | agent | medium | yes |
 | CK5 | Release and release notes | Checks | feature | - | CK1, CK3, VC1 | 17 | 3 | person | low | - |
 | CK6 | Findings in the editor | Checks | feature | - | CK1, PS2 | 18 | 1 | agent | low | - |
 | LN2 | The retro | Learn | port | - | LOG1, LN1, WQ2 | 18 | 2 | person | low | - |
 | PG3 | Comments and share for review | Pages | feature | - | PG1 | 18 | 3 | person | medium | - |
-| UN1 | Undo as a side tool | Undo | tool | - | SP3, TL1 | 19 | 1 | agent | high | [yes](design-input/UN1.md) |
+| UN1 | Undo as a side tool | Undo | tool | - | SP3, TL1 | 19 | 1 | agent | high | yes |
 
 ## Cards
 

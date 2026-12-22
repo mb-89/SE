@@ -1,9 +1,0 @@
-base     size=2.7 MB cold_build=4.2 s warm_build=4.12 s run=1.61 ms (mean of 100, includes the check)
-withcue  size=22.3 MB cold_build=17.3 s warm_build=12.70 s run=5.82 ms (mean of 100, includes the check)
-# warm_build above is the first build into the default cache. Two more builds of withcue took 0.14 s each.
-se now:  size=26364293 bytes cold_build=22.7 s
-# se itself, cmd/se, with a file that imports cue, cuecontext and encoding/yaml (in a copy of se/, not committed)
-se       not stripped: 26.4 MB -> 39.5 MB (+13.1 MB); stripped (-s -w): 18.3 MB -> 27.2 MB (+8.9 MB)
-se       cold build (empty GOCACHE): 22.7 s -> 25.7 s (+3.0 s; Go builds CUE in parallel with the rest)
-se       start, `se --help`, mean of 50: 9.4 ms -> 11.3 ms (+1.8 ms; package init of CUE is 3.2 ms in the small probe)
-se       go.mod: +1 direct (cuelang.org/go v0.15.4), +10 indirect modules; x/crypto and x/sys move up one minor

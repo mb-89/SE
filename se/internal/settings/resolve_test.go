@@ -53,7 +53,7 @@ func TestThreeLayersResolveInOrder(t *testing.T) {
 		by            string
 	}{
 		{"all three", proj, sess, "warn", "session", "person"},
-		{"project and default", proj, nil, "info", "project", "person"},
+		{"project and default", proj, nil, "info", "project", "project"}, // SE does not know who wrote the file
 		{"default only", nil, nil, "error", "default", "se"},
 		{"session and default", nil, sess, "warn", "session", "person"},
 	}

@@ -46,9 +46,12 @@ type Doors struct {
 	// Redial gives the dialer of a following client: each dial goes to the URL that url gives then (programs.Redial,
 	// HUB1.7 C9).
 	Redial func(url func() (string, error)) nats.CustomDialer
-	// Program gives the stamp of the daemon's program file (programs.Process.Stamp): "" when the file is gone; nil:
+	// Program gives the stamp of the daemon's program file (programs.StampOf): "" when the file is gone; nil:
 	// the daemon does not follow its program (HUB1.10).
 	Program func() string
+	// Runs is the stamp of the build that this process runs (programs.Process.Stamp): the file can be a newer one from the
+	// first moment on.
+	Runs string
 	// Folder gives the stamp of the top folder of a workspace: another one when the folder is another one, or when it
 	// becomes or stops being an SE project; "" when it is gone. nil: the daemon does not follow the folders.
 	Folder func(top string) string
@@ -62,9 +65,9 @@ type Doors struct {
 	Left *Left
 }
 
-// files gives the files module of the runtime folder dir; the hub owns its three files.
+// files gives the files module of the runtime folder dir; the hub owns its files.
 func (d Doors) files(dir string) sio.Files {
-	return d.Files(dir, map[string]string{standingFile: owner, claimFile: owner, bookFile: owner,
+	return d.Files(dir, map[string]string{folderMark: owner, standingFile: owner, claimFile: owner, bookFile: owner,
 		jsFolder + "/": owner})
 }
 
@@ -94,8 +97,9 @@ const (
 	owner        = ModuleName
 	// jsFolder is the JetStream store folder. It stays empty: every bucket is in memory (HUB1.5, DEC-U73).
 	jsFolder = "jetstream"
-	// jsMark is a file the hub writes at its start, so the files door makes the runtime folder and the store folder,
-	// private to the user. Emptying the store folder removes it again.
+	// folderMark is a file that the first hub makes, so the files door makes the runtime folder, private to the user.
+	folderMark = "hub.folder"
+	// jsMark is the same for the store folder, by the hub that has the lock. Emptying the folder removes it again.
 	jsMark = jsFolder + "/.made"
 )
 
@@ -111,16 +115,20 @@ func (r Real) Standing() (Standing, error) {
 
 // Claim takes the claim file, whose one line is the claimer's time by the clock and a new token. A claim older
 // than claimStale is left behind: it is removed and taken again.
-func (r Real) Claim() (bool, error) {
+func (r Real) Claim() (bool, error) { return r.claim("") }
+
+// handMark ends the line of the claim that a hub takes for the one that it leaves its place to.
+const handMark = " handover"
+
+func (r Real) claim(mark string) (bool, error) {
 	f := r.files(r.Dir)
-	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken()
+	mine := strconv.FormatInt(r.Clock.Now().UnixNano(), 10) + " " + newToken() + mark
 	for range 2 {
 		got, err := f.Head(claimFile, mine, owner)
 		if err != nil || got == mine {
 			return err == nil, err
 		}
-		at, _, _ := strings.Cut(got, " ")
-		if n, err := strconv.ParseInt(at, 10, 64); err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale {
+		if r.fresh(got) {
 			return false, nil
 		}
 		if err := f.Remove(claimFile, owner); err != nil {
@@ -128,6 +136,20 @@ func (r Real) Claim() (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// fresh says whether the claim with this line still counts.
+func (r Real) fresh(line string) bool {
+	at, _, _ := strings.Cut(line, " ")
+	n, err := strconv.ParseInt(at, 10, 64)
+	return err == nil && r.Clock.Now().Sub(time.Unix(0, n)) <= claimStale
+}
+
+// handing says whether a hub has left its place to another one that does not stand yet.
+func (r Real) handing() bool {
+	b, err := r.files(r.Dir).Read(claimFile)
+	line := strings.TrimSpace(string(b))
+	return err == nil && strings.HasSuffix(line, handMark) && r.fresh(line)
 }
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }

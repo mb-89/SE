@@ -1,7 +1,0 @@
-{"type":"system","subtype":"init","claude_code_version":"2.1.346","plugins":[{"name":"se-statusbar-probe","source":"se-statusbar-probe@skills-dir","version":"0.1.0"}]}
-{"type":"system","subtype":"ui_status","plugin":"se-statusbar-probe","text":"SE 0.2 · Q 2 · N 1 · S 0 · I 3 W 1 E 0 C 0 · WP-12 · ? · tick 2","written_at":"2026-12-14T10:11:56.912Z"}
-{"type":"result","num_turns":1,"usage":{"input_tokens":2,"output_tokens":4}}
-{"type":"system","subtype":"ui_status","plugin":"se-statusbar-probe","text":"SE 0.2 · Q 2 · N 1 · S 0 · I 3 W 1 E 0 C 0 · WP-12 · ? · tick 3","written_at":"2026-12-14T10:11:58.916Z"}
-{"type":"system","subtype":"ui_status","plugin":"se-statusbar-probe","text":"SE 0.2 · Q 2 · N 1 · S 0 · I 3 W 1 E 0 C 0 · WP-12 · ? · tick 4","written_at":"2026-12-14T10:12:00.919Z"}
-{"type":"system","subtype":"ui_status","plugin":"se-statusbar-probe","text":"SE 0.2 · Q 2 · N 1 · S 0 · I 3 W 1 E 0 C 0 · WP-12 · ? · tick 5","written_at":"2026-12-14T10:12:02.923Z"}
-{"type":"system","subtype":"ui_status","plugin":"se-statusbar-probe","text":"SE 0.2 · Q 2 · N 1 · S 0 · I 3 W 1 E 0 C 0 · WP-12 · ? · tick 6","written_at":"2026-12-14T10:12:04.928Z"}

@@ -132,13 +132,14 @@ func TestReal(t *testing.T) {
 
 // D3: nothing inside the repository. Open refuses a folder in the repository before it touches the disk.
 func TestOpenRefusesTheRepository(t *testing.T) {
-	for _, dir := range []string{"/w/repo", "/w/repo/.se/log", "/w/repo/../repo/x"} {
-		if _, err := Open(dir, "/w/repo", head); err == nil || !strings.Contains(err.Error(), "repository") {
-			t.Errorf("Open(%s) in the repository /w/repo: %v; want a refusal that names the repository", dir, err)
+	repo := filepath.Join(t.TempDir(), "repo")
+	for _, dir := range []string{repo, filepath.Join(repo, ".se", "log"), repo + "/../repo/x"} {
+		if _, err := Open(dir, repo, head); err == nil || !strings.Contains(err.Error(), "repository") {
+			t.Errorf("Open(%s) in the repository %s: %v; want a refusal that names the repository", dir, repo, err)
 		}
 	}
 	for _, dir := range []string{"", "state/se"} {
-		if _, err := Open(dir, "/w/repo", head); err == nil {
+		if _, err := Open(dir, repo, head); err == nil {
 			t.Errorf("Open(%q): no refusal of a folder that is not absolute", dir)
 		}
 	}

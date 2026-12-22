@@ -38,7 +38,7 @@ func TestDueWhenEachNeedIsMerged(t *testing.T) {
 	check("A1 merged", false, false, false)
 	seed(RecordsDir+"/B2.md", "b\n")
 	check("A1 and B2 merged", true, false, true)
-	seed(RecordsDir+"/C3.md", "c\n")
+	seed(Archived, "C3\nD4\n") // a record that left the working tree counts as well
 	check("all merged", true, true, true)
 	seed(Plan, "no table\n")
 	if _, err := Open(tree); err == nil {

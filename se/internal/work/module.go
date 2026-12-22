@@ -43,6 +43,7 @@ type Module struct {
 	last   *state.States  // the states of the last derivation; nil: none yet
 	fault  *Fault         // why the last derivation failed; nil: it did not
 	past   readGit        // what is known of the history
+	at     tip            // the history that the last derivation read
 }
 
 // Serve answers next/get on the port until stop.
@@ -116,15 +117,15 @@ func (m *Module) touched(v sio.Value) bool {
 	})
 }
 
-// moved says whether the states of the last derivation are not of the head commit, or the last derivation gave none.
+// moved says whether the states of the last derivation are not of the history of now, or the last derivation gave none.
 func (m *Module) moved() bool {
 	if m.foreign() {
 		return false
 	}
-	c, _ := HubGit{m.Port}.Head("HEAD") // one commit, not the history (VC1.5)
+	now, _ := HubGit{m.Port}.tip() // one commit, not the history (VC1.5)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.last == nil || c.ID != m.past.head
+	return m.last == nil || now != m.at
 }
 
 // Refresh writes work/state. With derive, it first derives the step states again from steps/resolved, the log and
@@ -194,20 +195,31 @@ func (m *Module) project() string {
 	return ""
 }
 
+// tip is a state of the history: its head commit ("": none), and the mark of where a shallow clone is cut.
+type tip struct{ head, cut string }
+
+func (h HubGit) tip() (tip, error) {
+	c, cut, err := h.newest("HEAD")
+	if errors.Is(err, sio.ErrNotFound) {
+		return tip{}, nil
+	}
+	return tip{c.ID, cut}, err
+}
+
 // history gives version control at the head commit. Of the log it keeps the checkpoints. When the head commit goes on from
 // the last one, only the commits after that one are read. The caller holds the lock.
 func (m *Module) history() (readGit, error) {
 	g := HubGit{m.Port}
-	c, err := g.Head("HEAD")
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	at, err := g.tip()
+	if err != nil {
 		return readGit{}, err
 	}
-	if c.ID == m.past.head && m.past.between != nil {
+	if at == m.past.tip && m.past.between != nil {
 		return m.past, nil
 	}
-	now := readGit{HubGit: g, head: c.ID, between: map[string][]string{}, held: map[string]error{}}
-	if c.ID != "" {
-		if now.marks, now.from, now.held, err = m.past.upTo(g, c.ID); err != nil {
+	now := readGit{HubGit: g, tip: at, between: map[string][]string{}, held: map[string]error{}}
+	if at.head != "" {
+		if now.marks, now.from, now.held, err = m.past.upTo(g, at); err != nil {
 			return readGit{}, err
 		}
 	}
@@ -219,19 +231,21 @@ func (m *Module) history() (readGit, error) {
 // differ between two commits, and whether a commit holds a path.
 type readGit struct {
 	HubGit
-	head    string // "": no commit
+	tip
 	marks   []sio.Commit
 	from    []string
 	between map[string][]string
 	held    map[string]error // "<commit>:<path>" -> what Files said of it
 }
 
-// upTo gives the checkpoints of head from h, where its history begins, and what is known of its commits.
-func (g readGit) upTo(h HubGit, head string) (marks []sio.Commit, from []string, held map[string]error, err error) {
-	if g.head != "" {
-		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log.
+// upTo gives the checkpoints of now from h, where its history begins, and what is known of its commits.
+func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
+	head := now.head
+	if g.head != "" && g.cut == now.cut { // else older commits came
+		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
+		// does the beginning, which counts while there is no checkpoint.
 		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
-		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0) {
+		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
 			return append(more, g.marks...), g.from, g.held, nil
 		}
 	}
@@ -284,6 +298,7 @@ func (m *Module) derive() error {
 			Remedy: "check that the Version control element runs, then ask again"}
 		return nil
 	}
+	m.at = g.tip
 	st, err := state.Read(steps, g, m.Files)
 	if err != nil {
 		m.fault = &Fault{Cause: "the step states could not be derived: " + err.Error(),
@@ -419,8 +434,8 @@ func fromValue(v sio.Value, steps []state.Step) (state.States, bool) {
 // HandoverPath is the project's local handover note (F6): git-ignored, never committed (HND1).
 const HandoverPath = ".se/handover.md"
 
-// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): the commit its head:
-// line names comes before any newer commit with an SE-Step trailer, or the note names no commit. It gives "" with no
+// handover gives HandoverPath when the local note is newer than the last checkpoint (AB5.7): no checkpoint goes on from
+// the commit that its head: line names, a merge brought none that is newer, or the note names no commit. It gives "" with no
 // note, or a note a checkpoint followed. On a clone there is no note: the state comes from the commits only.
 func (m *Module) handover() string {
 	if m.Files == nil {
@@ -444,8 +459,15 @@ func (m *Module) handover() string {
 		return HandoverPath
 	}
 	later, from, err := g.HubGit.Trailed(head+".."+g.head, vc.TrailerStep)
-	if err != nil || !slices.Contains(from, head) { // the commit is not on this branch: the note may still help
+	switch {
+	case err != nil || !slices.Contains(from, head): // the commit is not on this branch: the note may still help
 		later = g.marks
+	case len(from) > 1: // a merge: the dates tell
+		c, err := g.HubGit.Head(head)
+		if err != nil {
+			return ""
+		}
+		later = slices.DeleteFunc(later, func(x sio.Commit) bool { return x.Date.Before(c.Date) })
 	}
 	if len(later) > 0 {
 		return ""

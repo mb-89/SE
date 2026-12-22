@@ -218,13 +218,16 @@ func version(entries []string) string {
 // configVar names the folder of Claude Code's own files when it is not ~/.claude.
 const configVar = "CLAUDE_CONFIG_DIR"
 
+// homeOf gives the person's home folder: HOME, or USERPROFILE, which Windows sets in its place.
+func homeOf(env map[string]string) string { return cmp.Or(env["HOME"], env["USERPROFILE"]) }
+
 // folders gives Claude Code's own folders under env: CLAUDE_CONFIG_DIR when set, and ~/.claude.
 func folders(env map[string]string) []string {
 	var out []string
 	if c := env[configVar]; c != "" {
 		out = append(out, c)
 	}
-	if h := env["HOME"]; h != "" {
+	if h := homeOf(env); h != "" {
 		out = append(out, filepath.Join(h, ".claude"))
 	}
 	return out
@@ -252,8 +255,8 @@ type Real struct {
 // NewReal gives the adapter of the repository root under the environment env.
 func NewReal(root string, env map[string]string) Real {
 	c := env[configVar]
-	if c == "" && env["HOME"] != "" {
-		c = filepath.Join(env["HOME"], ".claude")
+	if h := homeOf(env); c == "" && h != "" {
+		c = filepath.Join(h, ".claude")
 	}
 	return Real{Root: root, Config: c}
 }
@@ -329,7 +332,7 @@ func (r Real) WorkFolders(env map[string]string) []string {
 		if err != nil {
 			continue
 		}
-		out = append(out, workFolders(b, r.Root, env["HOME"])...)
+		out = append(out, workFolders(b, r.Root, homeOf(env))...)
 	}
 	return out
 }
@@ -354,6 +357,8 @@ func workFolders(b []byte, root, home string) []string {
 		case ok:
 		case filepath.IsAbs(d):
 			out = append(out, filepath.Clean(d))
+		case strings.HasPrefix(d, "/"): // Windows: a folder from the top of the drive of the project
+			out = append(out, filepath.Join(filepath.VolumeName(root)+string(filepath.Separator), d))
 		case root != "":
 			out = append(out, filepath.Join(root, d))
 		}

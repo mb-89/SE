@@ -424,8 +424,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 
 // L6.1 (AB5.2): se status <filter> lists the counts the filter matches, one line each, with what each is and where
 // to look. The filter is DEC-U5's language (IT3.2: the short form or Bases); one letter is short for kind: <letter>.
-// Under I, W, E and C come their findings (CK3.4); work/state holds no other items, so a count above 0 says that its
-// items are not known yet.
+// Under I, W, E and C come their findings (CK3.4): the rule, the place, the cause and the remedy.
 func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
 	h := fakehub.New(t, "shell")
@@ -437,7 +436,7 @@ func TestStatusFilter(t *testing.T) {
 	const (
 		s = "S00  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n"
 		w = "W01  open findings: warnings; more: the findings below\n" +
-			"     f-1  docs/plan.md:14; remedy: fix the link\n"
+			"     links.missing  docs/plan.md:14: a link has no target; remedy: fix the link\n"
 		e = "E00  open findings: errors; more: the findings below\n" +
 			"     no findings\n"
 	)
@@ -453,12 +452,10 @@ func TestStatusFilter(t *testing.T) {
 		{[]string{"findings and not I and not C"}, w + e},
 		{[]string{"/^[WE]$/"}, "no count matches the filter /^[WE]$/\n"}, // a pattern reads the text, not the kind
 		{[]string{"kind: /^[WE]$/"}, w + e},
-		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
-			"     the items are not known yet: work/state holds only the counts\n"},
+		{[]string{"notes"}, "N02  open notes; more: /se:retro (the next retro reads them)\n"},
 		{[]string{"X"}, "no count matches the filter X\n"},
 		{[]string{`kind == "S"`}, s}, // IT3.2: Bases too
-		{[]string{"count >= 2"}, "N02  open notes; more: /se:retro (the next retro reads them)\n" +
-			"     the items are not known yet: work/state holds only the counts\n"},
+		{[]string{"count >= 2"}, "N02  open notes; more: /se:retro (the next retro reads them)\n"},
 	} {
 		code, out, errs := run(l, append([]string{"status"}, c.words...)...)
 		if code != 0 || errs != "" || out != c.out {
@@ -476,6 +473,10 @@ func TestStatusFilter(t *testing.T) {
 	}
 	h = fakehub.New(t, "shell") // the default: every count is not known
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "C")
+	_, q, _ := run(cli.Line{Tools: reg, Hub: h.Hub()}, "status", "Q")
+	if q != "Q??  items wait for you; more: /se:cockpit (the queue)\n     not known: no part of SE gave this count\n" {
+		t.Errorf("Q is not known: %q", q)
+	}
 	if code != 0 || out != "C??  open findings: critical; more: the findings below\n"+
 		"     not known: no check of the whole tree ran; se check --all runs it\n" ||
 		!strings.Contains(errs, "not checked: work/state is missing") {
@@ -483,17 +484,17 @@ func TestStatusFilter(t *testing.T) {
 	}
 }
 
-// CK3.4 T1 and T2: with the port taken, se status C lists hub.port.taken with its place and remedy; with no
+// CK3.4 T1 and T2: with the port taken, se status C lists hub.port.taken with its place, cause and remedy; with no
 // findings, it says there are none.
 func TestStatusListsTheFindings(t *testing.T) {
 	h := fakehub.New(t, "shell")
-	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 1}})
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"C": 0}}) // its writer can be down
 	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
 		Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222, or set SE_LOCAL_PORT", Link: "se help hub.port.taken"})
 	code, out, errs := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C")
 	want := "C01  open findings: critical; more: the findings below\n" +
-		"     hub.port.taken  hub; remedy: stop the other program on port 4222, or set SE_LOCAL_PORT\n"
+		"     hub.port.taken  hub: port 4222 is taken; remedy: stop the other program on port 4222, or set SE_LOCAL_PORT\n"
 	if code != 0 || out != want || errs != "" {
 		t.Errorf("a taken port: %d %q %q; want %q", code, out, errs, want)
 	}
@@ -639,5 +640,18 @@ func TestShellShowsAWarning(t *testing.T) {
 	if want := "se: warning: git.no-verify: --no-verify skips the pre-push checks"; code != 0 || !strings.Contains(errs, want) ||
 		strings.Contains(out, "no-verify") {
 		t.Errorf("%s: exit %d, stdout %q, stderr %q; want exit 0 and %q on standard error only", ex.line, code, out, errs, want)
+	}
+}
+
+// F11.f: a setting shows who set it only when its file says so: a program can write se.yaml too.
+func TestShowNamesTheSetterItKnows(t *testing.T) {
+	for want, s := range map[string]*msg.Settings{
+		"guard.a = off (project, person: why)": {Key: "guard.a", Value: "off", Source: "project", By: "person", Why: "why"},
+		"guard.a = off (project: why)":         {Key: "guard.a", Value: "off", Source: "project", By: "project", Why: "why"},
+		"guard.a = block (default, se)":        {Key: "guard.a", Value: "block", Source: "default", By: "se"},
+	} {
+		if got := cli.Show(s); got != want {
+			t.Errorf("%q; want %q", got, want)
+		}
 	}
 }

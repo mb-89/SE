@@ -34,12 +34,7 @@ func TestRealBackgroundLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	se, hook := filepath.Join(bin, "se"), filepath.Join(bin, "se-hook")
-	for _, p := range []string{"se", "se-hook"} {
-		if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, p), "se/cmd/"+p).CombinedOutput(); err != nil {
-			t.Fatalf("go build %s: %v\n%s", p, err, out)
-		}
-	}
+	se, hook := real.Build(t, bin, "se", "se/cmd/se"), real.Build(t, bin, "se-hook", "se/cmd/se-hook")
 	env := append(os.Environ(), hub.DirEnv+"="+run)
 	t.Cleanup(func() { // the daemon of this test only
 		r := hub.Real{Dir: run, Doors: hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{}}}
@@ -79,7 +74,7 @@ func TestRealBackgroundLive(t *testing.T) {
 	sh(se, "status")
 	c := exec.Command(hook, "--harness", "claude")
 	c.Dir, c.Env = proj, append(env, "CLAUDE_CODE_ENTRYPOINT=remote")
-	c.Stdin = strings.NewReader(`{"session_id":"r-1","cwd":"` + proj + `","hook_event_name":"SessionStart","source":"startup"}`)
+	c.Stdin = strings.NewReader(`{"session_id":"r-1","cwd":` + real.JSON(proj) + `,"hook_event_name":"SessionStart","source":"startup"}`)
 	_ = c.Run()
 
 	counts := regexp.MustCompile(`I (\d+) W (\d+) E (\d+) C (\d+)`)

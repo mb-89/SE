@@ -33,7 +33,9 @@ func TestRealResetAfterAPlantedChange(t *testing.T) {
 
 	reset := func() Result {
 		t.Helper()
-		r, err := Reset(Real(one, bare, env...))
+		o := Real(one, bare, env...)
+		defer o.Close()
+		r, err := Reset(o)
 		if err != nil {
 			t.Fatalf("Reset: %v", err)
 		}

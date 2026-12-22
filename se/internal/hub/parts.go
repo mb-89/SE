@@ -75,26 +75,28 @@ func (s stuck) recovered() bool {
 }
 
 // fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
-// ended with its process: the module host, or this daemon, and the hub or the program starts it again.
+// ended with its process: the module host, or this daemon, and the hub or the program starts it again. The finding
+// names the workspace: the same part can be stuck in two of them, and come back in one.
 func (p *partHost) fault(ws string) func(Fault) {
 	return func(f Fault) {
+		id, part := f.Name+"@"+ws, "the part that serves "+f.Name+" in "+ws
 		if !f.Stuck {
-			p.finding(faultFinding("hub.part.panic", f.Name, "warning", "the part that serves "+f.Name+" broke: "+f.Cause))
+			p.finding(faultFinding("hub.part.panic", id, "warning", part+" broke: "+f.Cause))
 			return
 		}
-		why := "the part that serves " + f.Name + " is stuck: " + f.Cause
-		told := faultFinding("hub.part.stuck", f.Name, "critical", why)
+		why := part + " is stuck: " + f.Cause
+		told := faultFinding("hub.part.stuck", id, "critical", why)
 		if p.hosted != nil && p.hosted(ws, f.Name) {
 			p.untilUp(told) // before the end of the process: the next one takes the finding back
 			p.endHost()
 			return
 		}
-		select {
-		case p.again <- stuck{ws, why, f.Back}:
-		default: // the daemon ends already
-		}
 		p.finding(told)
 		go func() {
+			select {
+			case p.again <- stuck{ws, why, f.Back}: // it waits: the daemon takes one at a time
+			case <-f.Back:
+			}
 			<-f.Back
 			told.Severity, told.Cause = "warning", told.Cause+"; it came back later"
 			p.finding(told)
@@ -640,7 +642,8 @@ func (s *sessions) live(now time.Time) bool {
 	return len(s.last) > 0
 }
 
-// kept gives the open sessions for the next daemon, never nil, and take puts those of the last one back.
+// kept gives the open sessions for the next daemon, never nil, and take puts those of the last one back. A
+// session that had an event here since keeps it.
 func (s *sessions) kept() map[string]time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -651,7 +654,14 @@ func (s *sessions) kept() map[string]time.Time {
 }
 
 func (s *sessions) take(last map[string]time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.last == nil {
+		s.last = map[string]time.Time{}
+	}
 	for id, t := range last {
-		s.seen(id, true, t)
+		if t.After(s.last[id]) {
+			s.last[id] = t
+		}
 	}
 }

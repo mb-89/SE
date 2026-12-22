@@ -248,3 +248,13 @@ func TestProgress(t *testing.T) {
 		t.Fatalf("progress %q, %d runs of go test (each test runs once)", got, calls)
 	}
 }
+
+// The compiler names a place with backslashes on Windows; se test names it as every path of SE, so the finding, the
+// test's ID and the text agree on each system.
+func TestPlacesHaveSlashes(t *testing.T) {
+	in := "# m/c\nc\\d\\c.go:3:13: cannot use \"a\\b\"\n    b\\b_test.go:5:28: undefined: gone\n..\\x\\x.go:1: no\nno\\place here\n"
+	want := "# m/c\nc/d/c.go:3:13: cannot use \"a\\b\"\n    b/b_test.go:5:28: undefined: gone\n../x/x.go:1: no\nno\\place here\n"
+	if got := slashed(in); got != want {
+		t.Errorf("%q; want %q", got, want)
+	}
+}

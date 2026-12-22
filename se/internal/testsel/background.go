@@ -152,7 +152,7 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 		return nil, nil
 	}
 	if err := b.x.Programs.Detach(append([]string{"test"}, ids...)); err != nil {
-		return nil, []api.Finding{{Rule: BackgroundRule, Severity: "warning", Path: "se.yaml",
+		return nil, []api.Finding{{Rule: BackgroundRule, Severity: "warning", Path: "se test", // se test closes it, when it answers
 			Cause:  "tests did not start in the background (" + err.Error() + ")",
 			Remedy: "se test"}}
 	}
