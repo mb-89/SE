@@ -38,6 +38,9 @@ const ledgerHead = "# The IDs that se id gave on this machine (VC2.6). Machine-l
 // settingsFile is the project's settings; its keys ids.prefixes.<P> hold the project's own prefixes (U6).
 const settingsFile = "se.yaml"
 
+// PrefixKeys starts the keys of the project's own prefixes in se.yaml: ids.prefixes.<P>.
+const PrefixKeys = "ids.prefixes."
+
 // Prefixes gives SE's own prefixes and what each names (U6). A project adds its own in se.yaml.
 func Prefixes() map[string]string {
 	return map[string]string{
@@ -205,7 +208,7 @@ func projectPrefixes(f sio.Files) (map[string]string, error) {
 	flat := map[string]any{}
 	flatten("", doc, flat)
 	for k, v := range flat {
-		if p, ok := strings.CutPrefix(k, "ids.prefixes."); ok && prefixForm(strings.ToUpper(p)) {
+		if p, ok := strings.CutPrefix(k, PrefixKeys); ok && prefixForm(strings.ToUpper(p)) {
 			s, _ := v.(string)
 			out[strings.ToUpper(p)] = s
 		}
@@ -233,7 +236,7 @@ func addPrefix(w Workspace, prefix, description string) error {
 	if err != nil {
 		return err
 	}
-	line := "ids.prefixes." + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
+	line := PrefixKeys + prefix + ": " + strings.TrimSpace(string(v)) + "\n"
 	err = w.Files.Update(settingsFile, w.By, func(old []byte) ([]byte, error) {
 		s := string(old)
 		if s == "{}\n" || strings.TrimSpace(s) == "{}" {

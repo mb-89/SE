@@ -26,6 +26,7 @@ import (
 	"se/internal/state"
 	"se/internal/testsel"
 	side "se/internal/tools"
+	"se/internal/vc"
 )
 
 type command func(x sio.IO, args []string, t cli.Term) cli.Answer
@@ -95,11 +96,15 @@ func schema() state.Schema {
 	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
-// OldSettings gives the function that says whether key is a setting of the old elements: they read se.yaml by
-// themselves. It reads the schema once: a call of the sentinel waits for the answer on each key of each settings file.
+// OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
+// elements, and the project's ID prefixes, which se id writes there. It reads the schema once: a call of the sentinel
+// waits for the answer on each key of each settings file.
 func OldSettings() func(key string) bool {
 	s := schema()
-	return func(key string) bool { _, ok := s[key]; return ok }
+	return func(key string) bool {
+		_, ok := s[key]
+		return ok || strings.HasPrefix(key, vc.PrefixKeys)
+	}
 }
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
