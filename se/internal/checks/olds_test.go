@@ -21,49 +21,26 @@ func TestANewRuleSparesTheOldPlaces(t *testing.T) {
 	}
 }
 
-// se-010 is a rule of one line: what the row says is its place, so a row that moves is as old as it was.
-func TestStoredFileOldPlaces(t *testing.T) {
-	const (
-		p    = "docs/raid.md"
-		head = "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
-		old  = "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n"
-		good = "| I1 | issue | Gap |  |  |  |  | person |  |\n"
-	)
+// A push stops for the new places alone, unless the person set the level of the rule.
+func TestAnOldPlaceStopsNoPush(t *testing.T) {
+	const p, use = "s/s.go", "package s\nimport \"net/http\"\n"
 	for name, c := range map[string]struct {
 		text, se string
-		want     string // the severities, by line
-		stops    int    // the findings that stop a push
+		stops    int
 	}{
-		"nothing changed":            {head + old, "{}\n", "warning", 0},
-		"a right row above it":       {head + good + old, "{}\n", "warning", 0},
-		"in other white space":       {head + strings.ReplaceAll(old, "  |", " |"), "{}\n", "warning", 0},
-		"its words changed":          {head + strings.Replace(old, "Big", "Bigger", 1), "{}\n", "error", 1},
-		"a new wrong row beside it":  {head + old + "| R2 | risk | New | 9 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
-		"a new row with the same ID": {head + old + "| R1 | risk | Other | 1 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
-		"the person set the level":   {head + old, "rule.se-010.level: error\n", "error", 1},
-		"it is right now":            {head + good, "{}\n", "", 0},
+		"nothing changed":          {use, "{}\n", 0},
+		"one more use":             {use + "import web \"net/http\"\n", "{}\n", 1},
+		"the person set the level": {use, "rule.mod-001.level: error\n", 1},
+		"it is right now":          {"package s\n", "{}\n", 0},
 	} {
-		x := ruleWorld(t, map[string]string{p: head + old, "se.yaml": "{}\n"})
+		x := ruleWorld(t, map[string]string{p: use, "se.yaml": "{}\n", "modules.yaml": blocked})
 		if err := x.VCS.CheckoutNew("work"); err != nil {
 			t.Fatal(err)
 		}
 		_ = x.Files.(*files.Fake).Seed(p, []byte(c.text))
 		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(c.se))
-		for _, commit := range []bool{false, true} {
-			if _, err := x.VCS.(*vcs.Fake).CommitAll("work", true); commit && err != nil {
-				t.Fatal(err)
-			}
-			res, err := Paths(x, "", []string{p})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got []string
-			for _, f := range res.of([]string{StoredRule}).Found {
-				got = append(got, f.Severity)
-			}
-			if strings.Join(got, " ") != c.want {
-				t.Errorf("%s, committed %v: %q; want %q", name, commit, got, c.want)
-			}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("work", true); err != nil {
+			t.Fatal(err)
 		}
 		r, err := Blocking(x, []string{p, "se.yaml"})
 		if err != nil {
@@ -71,7 +48,7 @@ func TestStoredFileOldPlaces(t *testing.T) {
 		}
 		n := 0
 		for _, f := range r.Blocking {
-			if f.Rule == StoredRule {
+			if f.Rule == "mod-001" {
 				n++
 			}
 		}
@@ -81,6 +58,9 @@ func TestStoredFileOldPlaces(t *testing.T) {
 	}
 }
 
+// blocked are the modules of a project where gitio alone may use net/http.
+const blocked = "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n    suite: gitio/g_test.go\n    blocks: [net/http]\n"
+
 // pastWorld is one case of a rule: the project at the last push, what changes after it, and the severities of the rule's
 // findings then, by file. A text of "-" removes the file.
 type pastWorld struct {
@@ -89,7 +69,7 @@ type pastWorld struct {
 	want          map[string]string
 }
 
-// spares checks each case with the change in the work tree and in a commit, and that a push stops exactly for the errors.
+// spares checks each case with the change in the work tree and in a commit.
 func spares(t *testing.T, rule string, cases []pastWorld, set func(*sio.IO)) {
 	t.Helper()
 	for _, c := range cases {
@@ -158,7 +138,7 @@ func TestNoFormatOldPlaces(t *testing.T) {
 // mod-001: a use of another module's own thing that stood there is old; one more in the same file is new.
 func TestBlockUseOldPlaces(t *testing.T) {
 	const p, old = "s/s.go", "package s\nimport \"net/http\"\n"
-	start := map[string]string{p: old, "modules.yaml": "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n    suite: gitio/g_test.go\n    blocks: [net/http]\n"}
+	start := map[string]string{p: old, "modules.yaml": blocked}
 	spares(t, "mod-001", []pastWorld{
 		{"nothing changed", start, nil, map[string]string{p: "warning"}},
 		{"a line above it", start, map[string]string{p: "// about s\n" + old}, map[string]string{p: "warning"}},

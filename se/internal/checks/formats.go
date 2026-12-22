@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"regexp"
 	"strings"
-
-	sio "se/internal/io"
-	"se/internal/learn"
 )
 
 // formatOf gives the format a file at p names, by the formats of the modules' owns: (C41, MOD1.5), or "" when no
@@ -38,26 +35,4 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 		return nil
 	}
 	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
-}
-
-// StoredRule is the rule of a file that SE stores and that holds an entry its template does not allow (PS2.8).
-const StoredRule = "se-010"
-
-// stored gives for each path that StoredRule reads the function that names what is wrong in the file.
-func stored() map[string]func(b []byte) ([]learn.Problem, error) {
-	return map[string]func(b []byte) ([]learn.Problem, error){learn.RaidPath: learn.RaidProblems}
-}
-
-// wrongStored is se-010: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
-// the file are not checked then.
-func wrongStored(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	ps, err := stored()[p](b)
-	if err != nil {
-		return []Finding{{Line: 1, Cause: "SE cannot check the entries: " + err.Error(), Remedy: "RUNME setup repair"}}
-	}
-	var out []Finding
-	for _, x := range ps {
-		out = append(out, Finding{Line: x.Line, Cause: x.Cause, Remedy: x.Remedy})
-	}
-	return out
 }

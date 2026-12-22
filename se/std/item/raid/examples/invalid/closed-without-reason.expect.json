@@ -1,8 +1,0 @@
-[
-  {
-    "path": "/state",
-    "rule": "doc.value",
-    "observed": "\"closed: \"",
-    "allowed": "\"open\", \"accepted\", =~\"^closed: \\\\S\", =~\"^merged into [A-Z]+-?[0-9]+$\", =~\"^superseded by \\\\S\""
-  }
-]

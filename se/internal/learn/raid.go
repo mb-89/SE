@@ -12,7 +12,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/sedoc"
 )
 
 const (
@@ -122,12 +121,19 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	if e[2] == "" {
 		return refuse("the entry has no text")
 	}
-	t, err := raidTemplate()
-	if err != nil {
-		return e, cli.Fail(errid.LearnRaidTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
+	for _, c := range []int{3, 4} {
+		if n, err := strconv.Atoi(e[c]); e[c] != "" && (err != nil || n < 1 || n > 5) {
+			return refuse(columns()[c] + " " + e[c] + " is not 1 to 5")
+		}
 	}
-	if errs := t.Check(e.instance(""), sedoc.Complete); len(errs) > 0 {
-		return e, refusedRaid(e, errs)
+	if e[1] == "risk" {
+		switch {
+		case e[3] == "" || e[4] == "":
+			return refuse("a risk needs its probability and impact (--p, --i)")
+		case e.impact() >= highImpact && e[5] == "":
+			return e, cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
+				`add --tripwire "<the sign that it comes true>"`)
+		}
 	}
 	if e[7] == "" {
 		e[7] = source(x)

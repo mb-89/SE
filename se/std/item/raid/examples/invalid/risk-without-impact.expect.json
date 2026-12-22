@@ -1,8 +1,0 @@
-[
-  {
-    "path": "/impact",
-    "rule": "doc.missing",
-    "observed": "nothing",
-    "allowed": "uint & >=1 & <=5"
-  }
-]

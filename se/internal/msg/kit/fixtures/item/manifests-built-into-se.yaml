@@ -887,9 +887,6 @@
         text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
         topic: se-009
       - kind: rule
-        text: Every file that SE stores holds what its template allows, also when somebody edited it by hand. SE reads only the right entries, so a wrong one would be lost without a word. The finding names the entry, the line and what to write. se raid writes only right entries.
-        topic: se-010
-      - kind: rule
         text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
         topic: trace.orphan
       - kind: rule
@@ -1100,7 +1097,7 @@
         name: files.link-outside
         remedy: copy the file into the repository, or leave it where it is
     title: Checks
-  hash: 0c732d183c08
+  hash: 8cde0be259ab
   path: se/internal/checks/module.yaml
   template: manifest/1
   type: item
@@ -2506,9 +2503,6 @@
       - description: The entry for the list of risks lacks something, or has a wrong value.
         id: learn.raid.entry
         remedy: add what the line names; the line shows the form
-      - description: SE cannot read its own form of an entry for the list of risks.
-        id: learn.raid.template
-        remedy: run RUNME setup repair
       - description: The list of risks has no entry of this number.
         id: learn.raid.unknown
         remedy: use the number that the line proposes; docs/raid.md has the list
@@ -2564,9 +2558,6 @@
       - kind: error
         text: 'The entry for the list of risks lacks something, or has a wrong value. Remedy: add what the line names; the line shows the form.'
         topic: learn.raid.entry
-      - kind: error
-        text: 'SE cannot read its own form of an entry for the list of risks. Remedy: run RUNME setup repair.'
-        topic: learn.raid.template
       - kind: error
         text: 'The list of risks has no entry of this number. Remedy: use the number that the line proposes; docs/raid.md has the list.'
         topic: learn.raid.unknown
@@ -2680,7 +2671,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 45d5b80c4ef3
+  hash: 6776e75bc8b0
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
@@ -3652,7 +3643,7 @@
       - description: The file is not a page that SE made from a document.
         id: doc.page
         remedy: make the page again from its document
-      - description: The commit would take a page that SE made from a document or another item. Such a page is out of date soon.
+      - description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
         id: doc.derived
         remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
       - description: Changes on this kind of page cannot come back into the document.
@@ -3717,7 +3708,7 @@
         text: 'The file is not a page that SE made from a document. Remedy: make the page again from its document.'
         topic: doc.page
       - kind: error
-        text: 'The commit would take a page that SE made from a document or another item. Such a page is out of date soon. Remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed.'
+        text: 'The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes. Remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed.'
         topic: doc.derived
       - kind: error
         text: 'Changes on this kind of page cannot come back into the document. Remedy: change the document itself, then make the page again.'
@@ -3774,7 +3765,7 @@
         name: templates.home
         remedy: remove the derived file from the commit (delete it, or git rm --cached <file>); SE derives it again when needed
     title: Documents
-  hash: 6db01a8dd37e
+  hash: 493a86d3ebe1
   path: se/internal/sedoc/module.yaml
   template: manifest/1
   type: item

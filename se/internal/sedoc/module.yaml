@@ -149,7 +149,7 @@ errors:
     description: The file is not a page that SE made from a document.
     remedy: make the page again from its document
   - id: doc.derived
-    description: The commit would take a page that SE made from a document or another item. Such a page is out of date soon.
+    description: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
     remedy: delete the page, or take it out of the commit as the line says; SE makes it again when needed
   - id: doc.pull.pushonly
     description: Changes on this kind of page cannot come back into the document.

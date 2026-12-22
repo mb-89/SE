@@ -99,7 +99,7 @@ const (
 	DocArgs known = "doc.args"
 	// DocCodeUntrusted: A module of the project brings code of its own, and nobody said yet that you trust it.
 	DocCodeUntrusted known = "doc.code.untrusted"
-	// DocDerived: The commit would take a page that SE made from a document or another item. Such a page is out of date soon.
+	// DocDerived: The commit would take a page that SE made from a document or another item. Such a page goes out of date when its source changes.
 	DocDerived known = "doc.derived"
 	// DocExists: There is a document at this path already, and SE does not write over it.
 	DocExists known = "doc.exists"
@@ -307,8 +307,6 @@ const (
 	LearnRaidClosed known = "learn.raid.closed"
 	// LearnRaidEntry: The entry for the list of risks lacks something, or has a wrong value.
 	LearnRaidEntry known = "learn.raid.entry"
-	// LearnRaidTemplate: SE cannot read its own form of an entry for the list of risks.
-	LearnRaidTemplate known = "learn.raid.template"
 	// LearnRaidUnknown: The list of risks has no entry of this number.
 	LearnRaidUnknown known = "learn.raid.unknown"
 	// LearnRetroFailed: The retro could not finish.
