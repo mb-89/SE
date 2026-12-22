@@ -29,11 +29,11 @@ You see nothing. Only this window has the new home; your other windows do not ch
 ## 3. Install SE there
 
 ```sh
-se/RUNME.cmd setup install --git-name "Trial" --git-email trial@example.com
+se/RUNME.cmd setup install --git-name "Trial" --git-email trial@example.com < /dev/null
 ```
 
-It builds SE, one minute at most. Then you see `SE 7.2.0 installed for claude`. It also says that there is no terminal,
-or it asks nothing more.
+It builds SE, two minutes at most. Then you see `SE 7.2.0 installed for claude`, and `no terminal: no session started`.
+That is right: the `< /dev/null` keeps the setup from starting the agent here, in the wrong folder.
 
 ## 4. Start in an empty folder
 
@@ -42,8 +42,11 @@ mkdir my-tool && cd my-tool
 claude --agent se:se
 ```
 
-Claude Code does not know this home. It asks for a colour theme, for your login, and whether you trust the folder. Say
-yes to the folder.
+Claude Code does not know this home. It asks for a colour theme and for your login, shows its security notes, and asks
+whether you trust the folder. The marked answer there is "No, exit": choose "Yes, I trust this folder".
+
+Below the input line you then see SE's status bar: `SE7`, the counts, and `no project here yet: say what you want to
+build`.
 
 ## 5. Say what you want
 
@@ -57,9 +60,12 @@ What you see:
 
 1. The agent asks one round of questions, each with its own proposal. One of them is the name of the project.
 2. You answer `yes to all`.
-3. It makes the project here and walks five steps: need, shape, red, build, acceptance. Claude Code asks you before it
-   runs a command or writes a file: say yes, or let it go on without questions.
-4. At the end it says that the tool works, how to start it, and whether it needs something from you.
+3. It makes the project here and walks five steps: need, shape, red, build, acceptance. Claude Code itself asks you
+   before it runs a command: choose `1. Yes` each time. In the try there were about ten such questions.
+4. At the end it says that the tool works, how to start it, and "Nothing is needed from you." In the try this took
+   about one minute.
+
+The agent may offer a command that puts the tool on your PATH. Say no in the trial.
 
 ## 6. Look at the result
 
@@ -72,7 +78,8 @@ se state
 se status
 ```
 
-You see `docs`, `src` and `tests`, one commit for each step, and the five steps as done. Now run your tool with the
+If Git shows its list in a pager, press `q`. You see `docs`, `src` and `tests`, one commit for each step, and
+`green: need, shape, red, build, acceptance`. Now run your tool with the
 command that the agent named.
 
 ## Undo
@@ -83,8 +90,8 @@ Close this window. Open a new one, and remove the folder:
 rm -rf ~/se-trial
 ```
 
-That is all. The trial put nothing outside this folder, and nothing on GitHub. Its background program ends by itself
-when the folder is gone. Do not type `/logout` in the trial: on a Mac it can also log out your own Claude Code.
+That is all. SE put nothing outside this folder, and nothing on GitHub. Go keeps the packages it fetched in its usual
+cache, as for each Go program. SE's background program ends by itself when the folder is gone. Do not type `/logout` in the trial: on a Mac it can also log out your own Claude Code.
 
 ## What does not work yet
 
