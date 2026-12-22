@@ -23,6 +23,7 @@ ports:
   push: {port: call request verdict, name: push/package}
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}
+  github: {port: call request answer, name: github/calls}
   note: {port: call request answer, name: notes/add}
   release-start: {port: call request answer, name: release/start}
   confirm: {port: call request verdict, name: release/confirm}

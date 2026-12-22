@@ -20,6 +20,13 @@ commands:
         help: what the repository holds, a project or a module of SE
         values: [project, module]
         default: project
+  - name: github
+    purpose: say who asked GitHub how often in the last hour
+    help: GitHub lets one account make a number of calls an hour, and every agent and tool of the account shares them. This names each chat on this machine that asked GitHub in the last hour, with the number of its calls and the way it asked. A command that repeats by itself, such as a loop, counts once and is marked.
+    places:
+      shell: prints the calls of the last hour, the chat with the most first
+      tool: gives the agent the calls of the last hour, by the chat that made them
+    request: github/calls
 parameters:
   - key: process.size
     schema: '*"small" | "full"'
@@ -239,6 +246,7 @@ ports:
   guard: {port: answer action verdict, name: guard/check}
   verdict: {port: answer request verdict, name: gate/verdict}
   new: {port: answer request answer, name: project/new}
+  github: {port: answer request answer, name: github/calls}
   collect: {port: call request answer, name: notes/collect}
   checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}

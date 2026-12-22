@@ -95,6 +95,11 @@
     "Type": "action",
     "Answers": "verdict"
   },
+  "github/calls": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "help/ask": {
     "Kind": "request",
     "Type": "request",

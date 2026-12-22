@@ -674,6 +674,14 @@ package msg
 	guarantee: #Answer
 }
 
+#requests: "github/calls": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "gives the calls to GitHub of the last hour that SE saw on this machine, by who made them (VC3.4)"
+	assume: args: close({})
+	guarantee: #Answer
+}
+
 #requests: "notes/add": {
 	asks:     "request"
 	answers:  "answer"

@@ -39,6 +39,9 @@ type Real struct {
 	Client     *http.Client // with a Timeout: a request that gets no answer must end
 	// Now is the clock door's time, for the reset time of the rate limit.
 	Now func() time.Time
+	// Meter counts the calls (VC3.4), under the name Caller; nil: nobody counts.
+	Meter  *issues.Meter
+	Caller string
 
 	listing sync.Mutex // one list at a time: the second one finds the pages of the first
 	mu      sync.Mutex
@@ -144,6 +147,12 @@ func (d *Real) send(method, u string, body io.Reader, ctype, etag string) ([]byt
 		return nil, nil, 0, fmt.Errorf("cannot reach GitHub: %w", err)
 	}
 	defer resp.Body.Close()
+	if d.Meter != nil { // a 304 carries the rate headers too
+		n := func(h string) int { v, _ := strconv.Atoi(resp.Header.Get("X-Ratelimit-" + h)); return v }
+		d.Meter.Add(issues.Call{Caller: d.Caller, Way: "forge", Answered: true, Conditional: etag != "",
+			Free: resp.StatusCode == http.StatusNotModified,
+			Rate: issues.Rate{Limit: n("Limit"), Remaining: n("Remaining"), Used: n("Used")}})
+	}
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("cannot read GitHub's answer: %w", err)

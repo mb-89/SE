@@ -225,3 +225,21 @@ func TestCreateRepo(t *testing.T) {
 		t.Fatalf("want a 422, got %v", err)
 	}
 }
+
+// IF6.b: the door counts each answer of GitHub under its caller, a 304 apart, with the rate that GitHub reported last. The
+// repeated read is conditional and costs no rate.
+func TestDoorCountsItsCalls(t *testing.T) {
+	h := newHub(t, world())
+	d := h.door(t)
+	d.Meter, d.Caller = issues.NewMeter(d.Now), "se release"
+	for range 2 {
+		if _, err := d.ListPulls(repo, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := d.Meter.Text()
+	if h.Rate() != 1 || !strings.Contains(got, "2 calls, 1 conditional, 1 free (304), 1 paid; rate left 4999 of 5000 (used 1)") ||
+		!strings.Contains(got, "\n  se release: 2 calls") || !strings.Contains(got, "(forge 2)") {
+		t.Errorf("rate %d\n%s", h.Rate(), got)
+	}
+}

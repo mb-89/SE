@@ -199,6 +199,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `github/calls`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se github": the fake responder gives it; the caller does not fail
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail
@@ -565,6 +568,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a waiting item with two state labels" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `github/calls`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "se github": the fake responder gives it; the caller does not fail
 - `guard/check`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a force push by the agent": the fake responder gives it; the caller does not fail
@@ -640,7 +646,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 54 tests
+### process (Process steps): 56 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -658,6 +664,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses an agent (F64): example "bless gate 6" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "gate 6 passed with fixes" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
   - Refuses an agent (F64): example "gate 6 failed" with actor agent and no proof. It gives a refusal with Q5. Its remedy names "on gate 6, press "Bless"". Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `github/calls`
+  - Answers example "se github": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `guard/check`
   - Answers example "a force push by the agent": the answer meets guarantee and the example; the calls are the scripted ones, in order

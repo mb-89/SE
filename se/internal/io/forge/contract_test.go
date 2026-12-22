@@ -80,13 +80,23 @@ func (h *hub) serve(w http.ResponseWriter, r *http.Request) {
 	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	if inm := r.Header.Get("If-None-Match"); inm == tag || inm == "W/"+tag {
 		w.Header().Set("ETag", tag)
+		h.rateHeaders(w)
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	h.count()
 	w.Header().Set("ETag", "W/"+tag)
+	h.rateHeaders(w)
 	w.Header().Set("Cache-Control", "private, max-age=60, s-maxage=60")
 	_, _ = w.Write(b)
+}
+
+// rateHeaders says what is left of 5000 calls an hour.
+func (h *hub) rateHeaders(w http.ResponseWriter) {
+	used := h.Rate()
+	for k, v := range map[string]int{"Limit": 5000, "Remaining": 5000 - used, "Used": used} {
+		w.Header().Set("X-RateLimit-"+k, fmt.Sprint(v))
+	}
 }
 
 func (h *hub) count() {

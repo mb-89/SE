@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/process/guards/line"
@@ -46,6 +47,7 @@ type Element struct {
 	follow   func() error
 	unless   func(rule, match string) string
 	place    func(a *msg.Action) (Place, func())
+	meter    *issues.Meter // the calls to GitHub; nil: nobody counts
 }
 
 // Unless gives the element a question it asks before a pattern of a rule refuses: why the pattern does not hold in this
@@ -136,15 +138,36 @@ func NewFrom(port sio.HubPort, session string, ms []*resolve.Manifest) *Element 
 	return &Element{port: port, session: session, commands: commands, writes: writes, rules: rules}
 }
 
-// Serve makes the element the responder of guard/check.
+// Serve makes the element the responder of guard/check, and of github/calls when it counts them.
 func (e *Element) Serve() (stop func(), err error) {
-	return e.port.Answer(Name, e.Check)
+	checks, err := e.port.Answer(Name, e.Check)
+	if err != nil || e.meter == nil {
+		return checks, err
+	}
+	calls, err := e.port.Answer(CallsName, e.calls)
+	if err != nil {
+		checks()
+		return nil, err
+	}
+	return func() { calls(); checks() }, nil
 }
 
-// Check answers one ask of guard/check: a verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
+// Check answers one ask of guard/check, and counts what an action that goes on asks GitHub (VC3.4).
+func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
+	ms, err := e.judge(ask)
+	if err != nil || len(ms) != 1 {
+		return ms, err
+	}
+	if v, ok := ms[0].(*msg.Verdict); ok && v.Allow {
+		e.count(ask.(*msg.Action))
+	}
+	return ms, nil
+}
+
+// judge gives the verdict, or a refusal of the ask (Q5). The rung of a reserved act comes first
 // (F64), then the shell rules, then each simple command against the patterns. The first rule at block refuses. Else the first rule at warn lets the
 // action through and tells why. A rule that is off lets the action through. Each is logged.
-func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
+func (e *Element) judge(ask msg.Message) ([]msg.Message, error) {
 	a, ok := ask.(*msg.Action)
 	if !ok {
 		return nil, &msg.Refusal{Cause: fmt.Sprintf("guard/check got a %s message", msg.NameOf(ask)),

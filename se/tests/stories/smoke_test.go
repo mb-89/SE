@@ -26,6 +26,7 @@ func shellSmoke() map[string][]string {
 		"doc get":    {"docs/pump.md"},
 		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
 		"doc render": {"docs/pump.md"},
+		"github":     {},
 		"help":       {"step"},
 		"id":         {"REQ"},
 		"new":        {}, // in a repository with no name: the files that an SE project lacks
@@ -52,6 +53,7 @@ func toolSmoke() map[string]map[string]any {
 		"se_doc_get":    {"path": "docs/tool.md"},
 		"se_doc_patch":  {"path": "docs/tool.md", "patch": `[{"op":"replace","path":"/title","value":"Which tool?"}]`},
 		"se_doc_render": {"path": "docs/tool.md"},
+		"se_github":     {},
 		"se_help":       {"question": "step"},
 		"se_id":         {"prefix": "RSK"},
 		"se_new":        {},

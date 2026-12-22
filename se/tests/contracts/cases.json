@@ -864,6 +864,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.agent.github/calls.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent github/calls: Takes the answer of example \"se github\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.github/calls.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.agent.guard/check.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "agent guard/check: Takes the answer of example \"a force push by the agent\": the fake responder gives it; the caller does not fail",
@@ -4932,6 +4956,30 @@
   "run": {
    "args": {
     "case": "CT.shell.findings/*.8"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.github/calls.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell github/calls: Takes the answer of example \"se github\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.github/calls.1"
    },
    "call": "pending"
   },
@@ -11172,6 +11220,54 @@
   "run": {
    "args": {
     "case": "CT.process.gate/verdict.8"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.github/calls.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process github/calls: Answers example \"se github\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.github/calls.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.process.github/calls.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process github/calls: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.github/calls.2"
    },
    "call": "pending"
   },

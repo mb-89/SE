@@ -88,6 +88,10 @@
         name:
           - findings/*
         port: in finding
+      github:
+        name:
+          - github/calls
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -188,7 +192,7 @@
       - typed command
     sentinel: []
     title: Agent binding
-  hash: ad724b65f8aa
+  hash: a4ddf30fc8f7
   path: se/internal/agent/module.yaml
   template: manifest/1
   type: item
@@ -774,6 +778,10 @@
         name:
           - findings/*
         port: in finding
+      github:
+        name:
+          - github/calls
+        port: call request answer
       guard:
         name:
           - guard/check
@@ -841,7 +849,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: ba73d16bdb44
+  hash: fab96fce29fb
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1713,11 +1721,21 @@
           tool: makes the project for the agent when you ask for a new one in plain words
         purpose: make a new SE project
         request: project/new
+      - help: GitHub lets one account make a number of calls an hour, and every agent and tool of the account shares them. This names each chat on this machine that asked GitHub in the last hour, with the number of its calls and the way it asked. A command that repeats by itself, such as a loop, counts once and is marked.
+        name: github
+        places:
+          shell: prints the calls of the last hour, the chat with the most first
+          tool: gives the agent the calls of the last hour, by the chat that made them
+        purpose: say who asked GitHub how often in the last hour
+        request: github/calls
     element: process
     help:
       - kind: command
         text: Makes a Git repository with se.yaml and names the first step of the process. In an empty folder the project is made there, else in a new folder with its name. It needs no server; its answer says how to add one.
         topic: new
+      - kind: command
+        text: GitHub lets one account make a number of calls an hour, and every agent and tool of the account shares them. This names each chat on this machine that asked GitHub in the last hour, with the number of its calls and the way it asked. A command that repeats by itself, such as a loop, counts once and is marked.
+        topic: github
       - kind: parameter
         text: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
         topic: process.size
@@ -1900,6 +1918,10 @@
         name:
           - steps/gates
         port: out step
+      github:
+        name:
+          - github/calls
+        port: answer request answer
       guard:
         name:
           - guard/check
@@ -2135,7 +2157,7 @@
         name: shell.unparsed
         remedy: write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)
     title: Process steps
-  hash: 9bbb80ca1f9e
+  hash: 18de334879c0
   path: se/internal/process/module.yaml
   template: manifest/1
   type: item

@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/issues"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
@@ -51,7 +52,7 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
-	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
+	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil, issues.NewMeter(c.Now)))
 	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: busHub{b}, Files: disk(nil, env, top)}, true
 	}}, b
@@ -80,6 +81,20 @@ func decision(t *testing.T, b []byte) (string, string, string) {
 		t.Fatalf("answer %q is no hook JSON: %v", b, err)
 	}
 	return a.Spec.Decision, a.Spec.Reason, a.Spec.Context
+}
+
+// VC3.4: what a chat asks GitHub, posted by the hook, is counted under its name, and github/calls says it.
+func TestHookCountsTheCallsToGitHub(t *testing.T) {
+	br, b := live(t)
+	br.Route("claude", bash("gh api repos/acme/app/issues/7"), noHeader)
+	p, err := busHub{b}.Port("shell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms, err := p.Call("github/calls", &msg.Request{Kind: "github/calls", Args: map[string]any{}, Actor: "person"})
+	if err != nil || len(ms) != 1 || !strings.Contains(ms[0].(*msg.Answer).Text, "\n  chat s-1: 1 call (gh 1)") {
+		t.Errorf("%+v %v", ms, err)
+	}
 }
 
 func noHeader(string) string { return "" }

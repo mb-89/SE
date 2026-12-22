@@ -48,6 +48,14 @@ package msg
 	}
 }
 
+#requests: "github/calls": {
+	commands: ["github"]
+	examples: "se github": {
+		ask:    {args: {}, actor: "person", proof: "typed command"}
+		answer: text: =~"GitHub, last hour"
+	}
+}
+
 #requests: "guard/check": {
 	examples: "a force push by the agent": {
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
