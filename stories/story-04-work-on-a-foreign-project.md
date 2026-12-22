@@ -2,6 +2,7 @@
 kind: story
 id: Story 4
 title: "work on a foreign project"
+traces: [Guidance]
 ---
 
 # Story 4: work on a foreign project

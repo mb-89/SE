@@ -2,6 +2,7 @@
 kind: story
 id: Story 8
 title: "read the work without SE"
+traces: [Without an agent]
 ---
 
 # Story 8: read the work without SE

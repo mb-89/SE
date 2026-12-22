@@ -2,6 +2,7 @@
 kind: story
 id: Story 6
 title: "remove SE"
+traces: [Quality]
 ---
 
 # Story 6: remove SE

@@ -2,6 +2,7 @@
 kind: story
 id: Story 10
 title: "bless a work item"
+traces: [Guardrails]
 ---
 
 # Story 10: bless a work item
