@@ -6,7 +6,7 @@
 test-tools: [internal/checks/boundary, internal/msg/kit, internal/testkit, tests]
 
 # The number of functions that no program and no test tool reaches.
-most: 81
+most: 71
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -76,17 +76,6 @@ waiting:
       - internal/items/filter.Shorthand
       - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
-  - card: "MSG1.10 #2790"
-    parts:
-      - internal/io/forge.Real.AddLabels
-      - internal/io/forge.Real.Blockers
-      - internal/io/forge.Real.Comment
-      - internal/io/forge.Real.Create
-      - internal/io/forge.Real.Labels
-      - internal/io/forge.Real.Link
-      - internal/io/forge.Real.NewLabel
-      - internal/io/forge.Real.Unlink
-      - internal/io/forge.Real.Update
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:

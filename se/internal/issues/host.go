@@ -31,49 +31,22 @@ type Issue struct {
 // Has says whether the issue carries the label.
 func (i Issue) Has(label string) bool { return slices.Contains(i.Labels, label) }
 
-// Ref gives owner/name#number.
-func (i Issue) Ref() string { return fmt.Sprintf("%s#%d", i.Repo, i.Number) }
-
 // Label is one label of a repository.
 type Label struct{ Name, Color, Description string }
-
-// NewIssue is what a create sends.
-type NewIssue struct {
-	Title, Body string
-	Labels      []string
-}
-
-// Change is what an update sends; an empty field is not changed.
-type Change struct {
-	Title, Body string
-	State       string // open or closed
-	StateReason string // with State closed: not_planned or duplicate
-}
 
 // Host is the port to the issues of a repository host (IS1.1 D3). Each call names its repository as owner/name.
 type Host interface {
 	// List gives all issues, open and closed, that carry every one of labels, oldest first. Pull requests are not
 	// issues.
 	List(repo string, labels []string) ([]Issue, error)
-	Create(repo string, in NewIssue) (Issue, error)
-	Update(repo string, number int, c Change) (Issue, error)
-	// AddLabels adds labels to the issue and keeps its other labels.
-	AddLabels(repo string, number int, labels []string) error
-	Comment(repo string, number int, body string) error
-	// Blockers gives the issues that block the issue (its blocked-by links), in any repository.
-	Blockers(repo string, number int) ([]Issue, error)
-	Link(repo string, number int, blocker int64) error
-	Unlink(repo string, number int, blocker int64) error
-	Labels(repo string) ([]Label, error)
-	NewLabel(repo string, l Label) error
 }
 
-// RateLimited is the error of a write that the host refused for its rate limit (403 or 429). Wait is the time the
-// host asks for before the next write.
+// RateLimited is the error of a call that the host refused for its rate limit (403 or 429). Wait is the time the
+// host asks for before the next one.
 type RateLimited struct{ Wait time.Duration }
 
 func (r *RateLimited) Error() string {
-	return fmt.Sprintf("the host refused the write for its rate limit; try again in %s", r.Wait)
+	return fmt.Sprintf("the host refused the call for its rate limit; try again in %s", r.Wait)
 }
 
 // StateLabels gives the state labels of the issue protocol (CP1) in the order of se-flow's

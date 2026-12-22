@@ -107,102 +107,6 @@ func TestListPagesAndETags(t *testing.T) {
 	}
 }
 
-// R1: a body that GitHub cut is an error; a whole one is not.
-func TestBodyLengthReadBack(t *testing.T) {
-	_, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
-		var in map[string]any
-		_ = json.NewDecoder(r.Body).Decode(&in)
-		body, _ := in["body"].(string)
-		if len([]rune(body)) > 5 {
-			body = string([]rune(body)[:5])
-		}
-		out := issueJSON(7, "x")
-		out["body"] = body
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(out)
-	})
-	if _, err := d.Create("acme/app", issues.NewIssue{Title: "x", Body: "ééééé"}); err != nil {
-		t.Fatalf("five characters: %v", err)
-	}
-	if _, err := d.Create("acme/app", issues.NewIssue{Title: "x", Body: "éééééé"}); err == nil || !strings.Contains(err.Error(), "5 of the 6") {
-		t.Fatalf("six characters: %v", err)
-	}
-}
-
-// R1: 403 and 429 with Retry-After, and a used-up limit, give the wait; another 403 is an error.
-func TestRateLimitGivesTheWait(t *testing.T) {
-	for _, c := range []struct {
-		status  int
-		headers map[string]string
-		wait    time.Duration
-	}{
-		{403, map[string]string{"Retry-After": "30"}, 30 * time.Second},
-		{429, map[string]string{"Retry-After": "1200"}, 20 * time.Minute},
-		{403, map[string]string{"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": "1700000600"}, 10 * time.Minute},
-		{403, nil, -1},
-	} {
-		_, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
-			for k, v := range c.headers {
-				w.Header().Set(k, v)
-			}
-			w.WriteHeader(c.status)
-			_, _ = w.Write([]byte(`{"message":"no"}`))
-		})
-		err := d.Link("acme/app", 1, 9002)
-		var rl *issues.RateLimited
-		switch {
-		case c.wait < 0 && (errors.As(err, &rl) || err == nil):
-			t.Errorf("%d %v: %v, want a plain error", c.status, c.headers, err)
-		case c.wait >= 0 && (!errors.As(err, &rl) || rl.Wait != c.wait):
-			t.Errorf("%d %v: %v, want a wait of %s", c.status, c.headers, err, c.wait)
-		}
-	}
-}
-
-// R1: the writes go to the documented routes with the documented fields.
-func TestWriteRoutes(t *testing.T) {
-	s, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPatch {
-			_ = json.NewEncoder(w).Encode(issueJSON(4, "x"))
-			return
-		}
-		if strings.HasSuffix(r.URL.Path, "/labels") && r.Method == http.MethodPost && !strings.Contains(r.URL.Path, "/issues/") {
-			w.WriteHeader(http.StatusUnprocessableEntity) // the label exists
-			return
-		}
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{}`))
-	})
-	steps := []func() error{
-		func() error { return d.Link("acme/app", 4, 9001) },
-		func() error { return d.Unlink("acme/app", 4, 9001) },
-		func() error { return d.AddLabels("acme/app", 4, []string{"se:dropped"}) },
-		func() error { return d.Comment("acme/app", 4, "c") },
-		func() error {
-			_, err := d.Update("acme/app", 4, issues.Change{State: "closed", StateReason: "not_planned"})
-			return err
-		},
-		func() error { return d.NewLabel("acme/app", issues.Label{Name: "se:package", Color: "5319e7"}) },
-	}
-	for k, s := range steps {
-		if err := s(); err != nil {
-			t.Fatalf("step %d: %v", k, err)
-		}
-	}
-	var got []string
-	for _, r := range s.reqs {
-		got = append(got, r.Method+" "+r.URL.Path)
-	}
-	want := []string{
-		"POST /repos/acme/app/issues/4/dependencies/blocked_by", "DELETE /repos/acme/app/issues/4/dependencies/blocked_by/9001",
-		"POST /repos/acme/app/issues/4/labels", "POST /repos/acme/app/issues/4/comments", "PATCH /repos/acme/app/issues/4",
-		"POST /repos/acme/app/labels",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("routes\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // R1: no token is a refusal.
 func TestNoTokenIsRefused(t *testing.T) {
 	if _, err := forge.NewFrom(map[string]string{}, nil, time.Now); err == nil || !strings.Contains(err.Error(), forge.TokenEnv) {
@@ -237,5 +141,35 @@ func TestTokenSources(t *testing.T) {
 	if !errors.As(err, &r) || r.ID != forge.NoTokenID || !strings.Contains(r.Cause, "gh auth token") ||
 		!strings.Contains(r.Remedy, forge.TokenEnv) || !strings.Contains(r.Remedy, "gh auth login") {
 		t.Errorf("no source: %v; want %s with each source", err, forge.NoTokenID)
+	}
+}
+
+// R1: 403 and 429 with Retry-After, and a used-up limit, give the wait; another 403 is an error.
+func TestRateLimitGivesTheWait(t *testing.T) {
+	for _, c := range []struct {
+		status  int
+		headers map[string]string
+		wait    time.Duration
+	}{
+		{403, map[string]string{"Retry-After": "30"}, 30 * time.Second},
+		{429, map[string]string{"Retry-After": "1200"}, 20 * time.Minute},
+		{403, map[string]string{"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": "1700000600"}, 10 * time.Minute},
+		{403, nil, -1},
+	} {
+		_, d := newServer(t, func(w http.ResponseWriter, r *http.Request) {
+			for k, v := range c.headers {
+				w.Header().Set(k, v)
+			}
+			w.WriteHeader(c.status)
+			_, _ = w.Write([]byte(`{"message":"no"}`))
+		})
+		_, err := d.List("acme/app", nil)
+		var rl *issues.RateLimited
+		switch {
+		case c.wait < 0 && (errors.As(err, &rl) || err == nil):
+			t.Errorf("%d %v: %v, want a plain error", c.status, c.headers, err)
+		case c.wait >= 0 && (!errors.As(err, &rl) || rl.Wait != c.wait):
+			t.Errorf("%d %v: %v, want a wait of %s", c.status, c.headers, err, c.wait)
+		}
 	}
 }

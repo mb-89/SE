@@ -5,10 +5,8 @@
 package forge
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -144,17 +142,9 @@ type Error struct {
 
 func (e *Error) Error() string { return fmt.Sprintf("GitHub answered %d: %s", e.Status, e.Message) }
 
-// do sends one request and gives the answer's body. etag, when set, goes as If-None-Match; a 304 gives a nil body.
-func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, int, error) {
-	var body io.Reader
-	if in != nil {
-		b, err := json.Marshal(in)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		body = bytes.NewReader(b)
-	}
-	req, err := http.NewRequest(method, u, body)
+// get sends one request and gives the answer's body. etag, when set, goes as If-None-Match; a 304 gives a nil body.
+func (d *Real) get(u, etag string) ([]byte, http.Header, int, error) {
+	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -162,9 +152,6 @@ func (d *Real) do(method, u string, in any, etag string) ([]byte, http.Header, i
 	req.Header.Set("X-GitHub-Api-Version", Version)
 	req.Header.Set("Authorization", "Bearer "+d.Token)
 	req.Header.Set("User-Agent", "se")
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
@@ -224,7 +211,7 @@ func (d *Real) list(u string) ([][]byte, error) {
 		d.mu.Lock()
 		old := d.pages[u]
 		d.mu.Unlock()
-		b, h, status, err := d.do(http.MethodGet, u, nil, old.etag)
+		b, h, status, err := d.get(u, old.etag)
 		if err != nil {
 			return nil, err
 		}
@@ -279,88 +266,4 @@ func (d *Real) List(repo string, labels []string) ([]issues.Issue, error) {
 		q.Set("labels", strings.Join(labels, ","))
 	}
 	return d.issues(repo, d.repoURL(repo, "/issues?"+q.Encode()))
-}
-
-// written checks a written issue: GitHub must keep the whole body (SP4 finding 2).
-func written(repo string, b []byte, sent string) (issues.Issue, error) {
-	var g ghIssue
-	if err := json.Unmarshal(b, &g); err != nil {
-		return issues.Issue{}, fmt.Errorf("GitHub's answer is no issue: %w", err)
-	}
-	i := g.issue(repo)
-	if sent != "" && len([]rune(i.Body)) != len([]rune(sent)) {
-		return i, fmt.Errorf("GitHub kept %d of the %d characters of the body of %s", len([]rune(i.Body)), len([]rune(sent)), i.Ref())
-	}
-	return i, nil
-}
-
-func (d *Real) Create(repo string, in issues.NewIssue) (issues.Issue, error) {
-	b, _, _, err := d.do(http.MethodPost, d.repoURL(repo, "/issues"), map[string]any{"title": in.Title, "body": in.Body, "labels": in.Labels}, "")
-	if err != nil {
-		return issues.Issue{}, err
-	}
-	return written(repo, b, in.Body)
-}
-
-func (d *Real) Update(repo string, number int, c issues.Change) (issues.Issue, error) {
-	in := map[string]any{} // only the fields the change sets
-	for k, v := range map[string]string{"title": c.Title, "body": c.Body, "state": c.State, "state_reason": c.StateReason} {
-		if v != "" {
-			in[k] = v
-		}
-	}
-	b, _, _, err := d.do(http.MethodPatch, d.repoURL(repo, fmt.Sprintf("/issues/%d", number)), in, "")
-	if err != nil {
-		return issues.Issue{}, err
-	}
-	return written(repo, b, c.Body)
-}
-
-func (d *Real) AddLabels(repo string, number int, labels []string) error {
-	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/labels", number)), map[string]any{"labels": labels}, "")
-	return err
-}
-
-func (d *Real) Comment(repo string, number int, body string) error {
-	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/comments", number)), map[string]any{"body": body}, "")
-	return err
-}
-
-func (d *Real) Blockers(repo string, number int) ([]issues.Issue, error) {
-	return d.issues(repo, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by?per_page=100", number)))
-}
-
-func (d *Real) Link(repo string, number int, blocker int64) error {
-	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by", number)), map[string]any{"issue_id": blocker}, "")
-	return err
-}
-
-func (d *Real) Unlink(repo string, number int, blocker int64) error {
-	_, _, _, err := d.do(http.MethodDelete, d.repoURL(repo, fmt.Sprintf("/issues/%d/dependencies/blocked_by/%d", number, blocker)), nil, "")
-	return err
-}
-
-func (d *Real) Labels(repo string) ([]issues.Label, error) {
-	pages, err := d.list(d.repoURL(repo, "/labels?per_page=100"))
-	if err != nil {
-		return nil, err
-	}
-	var out []issues.Label
-	for _, b := range pages {
-		var ls []issues.Label
-		if err := json.Unmarshal(b, &ls); err != nil {
-			return nil, fmt.Errorf("GitHub's list is no list of labels: %w", err)
-		}
-		out = append(out, ls...)
-	}
-	return out, nil
-}
-
-func (d *Real) NewLabel(repo string, l issues.Label) error {
-	_, _, _, err := d.do(http.MethodPost, d.repoURL(repo, "/labels"), map[string]any{"name": l.Name, "color": l.Color, "description": l.Description}, "")
-	var e *Error
-	if errors.As(err, &e) && e.Status == http.StatusUnprocessableEntity {
-		return nil // the label exists already: it is never changed (IS1.1 D7)
-	}
-	return err
 }

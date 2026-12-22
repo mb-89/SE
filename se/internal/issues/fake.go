@@ -1,11 +1,8 @@
 package issues
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
-	"sort"
-	"strings"
 	"sync"
 	"time"
 )
@@ -212,108 +209,4 @@ func (f *Fake) List(repo string, labels []string) ([]Issue, error) {
 		}
 	}
 	return out, nil
-}
-
-func (f *Fake) Create(repo string, in NewIssue) (Issue, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err := f.write("create", repo, len(f.issues[repo])+1, in.Title); err != nil {
-		return Issue{}, err
-	}
-	fi := f.add(Issue{Repo: repo, Title: in.Title, Body: in.Body, Labels: in.Labels}, f.Lag)
-	return f.get(repo, fi.Number), nil
-}
-
-func (f *Fake) Update(repo string, number int, c Change) (Issue, error) {
-	var what []string
-	for _, x := range [][2]string{{c.Title, "title"}, {c.Body, "body"}, {c.State, c.State + ":" + c.StateReason}} {
-		if x[0] != "" {
-			what = append(what, x[1])
-		}
-	}
-	var out Issue
-	err := f.change("update", repo, number, strings.Join(what, ","), func(fi *fakeIssue) {
-		fi.Title = cmp.Or(c.Title, fi.Title)
-		fi.Body = cmp.Or(c.Body, fi.Body)
-		if c.State != "" {
-			fi.State, fi.StateReason = c.State, c.StateReason
-		}
-		out = f.get(repo, number)
-	})
-	return out, err
-}
-
-func (f *Fake) AddLabels(repo string, number int, labels []string) error {
-	return f.change("labels", repo, number, strings.Join(labels, ","), func(fi *fakeIssue) {
-		for _, l := range labels {
-			if !fi.Has(l) {
-				fi.Labels = append(fi.Labels, l)
-			}
-		}
-	})
-}
-
-func (f *Fake) Comment(repo string, number int, body string) error {
-	return f.change("comment", repo, number, "", func(fi *fakeIssue) { fi.Comments++ })
-}
-
-func (f *Fake) Blockers(repo string, number int) ([]Issue, error) {
-	var out []Issue
-	err := f.on(repo, number, func(fi *fakeIssue) error {
-		f.Reads++
-		for _, id := range fi.blockers {
-			if b := f.byID(id); b != nil {
-				out = append(out, f.get(b.Repo, b.Number))
-			}
-		}
-		return nil
-	})
-	return out, err
-}
-
-func (f *Fake) Link(repo string, number int, blocker int64) error {
-	return f.on(repo, number, func(fi *fakeIssue) error {
-		b := f.byID(blocker)
-		if b == nil {
-			return fmt.Errorf("no issue has the id %d", blocker)
-		}
-		if err := f.write("link", repo, number, b.Ref()); err != nil {
-			return err
-		}
-		fi.setBlockers(append(fi.blockers, blocker))
-		return nil
-	})
-}
-
-func (f *Fake) Unlink(repo string, number int, blocker int64) error {
-	return f.on(repo, number, func(fi *fakeIssue) error {
-		what := fmt.Sprint(blocker)
-		if b := f.byID(blocker); b != nil {
-			what = b.Ref()
-		}
-		if err := f.write("unlink", repo, number, what); err != nil {
-			return err
-		}
-		fi.setBlockers(slices.DeleteFunc(fi.blockers, func(id int64) bool { return id == blocker }))
-		return nil
-	})
-}
-
-func (f *Fake) Labels(repo string) ([]Label, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.Reads++
-	out := slices.Clone(f.labels[repo])
-	sort.Slice(out, func(a, b int) bool { return out[a].Name < out[b].Name })
-	return out, nil
-}
-
-func (f *Fake) NewLabel(repo string, l Label) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err := f.write("label", repo, 0, l.Name); err != nil {
-		return err
-	}
-	f.labels[repo] = append(f.labels[repo], l)
-	return nil
 }
