@@ -56,6 +56,7 @@ module host serves. Such an ask got "no responder" at once.
   that nobody answers yet waits for its responder up to 2 s, for the module host may still start. An ask
   that was cut is not asked again: its responder may have done it, and the refusal says so.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
+  When a client started a hub first, the hub of the module host tells that one why, and what was open, and then ends.
 - **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
   that something does not serve now; it becomes a warning when the module host serves again.
