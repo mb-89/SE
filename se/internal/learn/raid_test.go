@@ -94,7 +94,7 @@ func TestBench(t *testing.T) {
 	if err != nil || !strings.Contains(string(b), `"format": "bench/1"`) || !strings.Contains(string(b), `"seconds": null`) {
 		t.Errorf("record %s %v", b, err)
 	}
-	if n, _ := tree.Read(benchRepo + "/docs/retros/bench.txt"); string(n) != "1\n" {
+	if n, _ := tree.Read(benchRepo + "/" + raidPath); string(n) != "1\n" {
 		t.Errorf("scratch commit: %q", n)
 	}
 	if a := Bench(x, nil, "", uses[1:2]); a.Kind != cli.Done || len(a.Warnings) != 0 {
@@ -169,7 +169,7 @@ func TestRaidClose(t *testing.T) {
 }
 
 // C09 use 1, F22: a RAID entry keeps its check command; the retro runs each open one (sh -c) and names the entries
-// whose check exits 0: "RAID came true: R1".
+// whose check exits 0: "R1 a".
 func TestRaidChecks(t *testing.T) {
 	x, tree := project()
 	progs := programs.NewFake()
@@ -194,7 +194,7 @@ func TestRaidChecks(t *testing.T) {
 	progs.Teach("sh -c test -f none.txt", sio.Result{Exit: 1})
 	progs.Teach("sh -c true", sio.Result{})
 	got, err := cameTrue(x)
-	if err != nil || !slices.Equal(got, []string{"RAID came true: R1"}) {
+	if err != nil || !slices.Equal(got, []string{"R1 a"}) {
 		t.Fatalf("%v %v", got, err)
 	}
 }

@@ -36,7 +36,6 @@ func oldHelp() map[string]string {
 		"new":         "start an SE project, or write what an SE project lacks in this repository: se new [<name>]",
 		"push":        "push the work to the dev branch (se push dev) or to the release branch (se push release)",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
-		"retro":       "run a retro over the chats since the last retro",
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",

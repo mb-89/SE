@@ -1,5 +1,5 @@
 # registry/manifests, the default: the manifests built into SE. Written by
-# se test --update se/internal/resolve; do not edit it by hand.
+# go test ./internal/resolve -update; do not edit it by hand.
 - body: ""
   fields:
     agents:
@@ -709,6 +709,10 @@
         name:
           - release/start
         port: call request answer
+      retro:
+        name:
+          - retro/run
+        port: call request answer
       snapshot:
         name:
           - pages/snapshot
@@ -724,7 +728,7 @@
       - typed command
     sentinel: []
     title: Command line
-  hash: 70ca9620c26c
+  hash: 02bd3d517c42
   path: se/internal/cli/module.yaml
   template: manifest/1
   type: item
@@ -1277,11 +1281,16 @@
           tool: records a note for the agent
         purpose: record a note with its source, and go on
         request: notes/add
-      - help: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+      - help: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
+        inputs:
+          - help: run an overhaul now, due or not
+            name: overhaul
+            type: bool
         name: retro
         needs_agent: true
         places:
           session: runs the retro and gives the link to the report
+          shell: writes the report and prints its bottom line and its place
           tool: runs the retro for the agent
         purpose: run the retro, and the overhaul first when one is due
         request: retro/run
@@ -1291,7 +1300,7 @@
         text: Records your words as a note, with where it came from. Nothing else happens, and the work goes on. The status bar's N count shows the open notes; the next retro reads them.
         topic: note
       - kind: command
-        text: Writes the retro report - where the time went, what repeated, which guards were overridden, the notes and field reports since the last retro, and proposals with their evidence. When an overhaul is due, it runs first.
+        text: Measures the sessions since the last retro and writes the report - what to change, where the time went, what repeated, what guards refused, and what it could not check. Every third retro is an overhaul, which also measures central files, copies, old names and the design principles. It changes nothing in the project. The report stays in .se/retros/, which Git ignores.
         topic: retro
       - kind: parameter
         text: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
@@ -1317,7 +1326,8 @@
       - format: raid/1
         path: docs/raid.md
       - format: retro/1
-        path: docs/retros/
+        local: true
+        path: .se/retros/
       - items: true
         path: docs/findings/
         remedy: write the field report under docs/findings/
@@ -1395,7 +1405,7 @@
         port: call note note
     sentinel: []
     title: Learn
-  hash: 959b105eeace
+  hash: cb483389e140
   path: se/internal/learn/module.yaml
   template: manifest/1
   type: item
