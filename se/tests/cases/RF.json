@@ -3315,7 +3315,10 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "0 open"
+    "? open"
+   ],
+   "stdout_not_contains": [
+    "tst-001"
    ]
   },
   "status": "ready",
